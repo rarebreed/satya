@@ -451,16 +451,25 @@ pub fn format_chat_event_html(ev: &ChatMessageEvent) -> String {
         ev.metadata.client_timestamp_us
     };
     let (ts_short, ts_title) = format_timestamp_us(ts_us);
+    let embedded = satya_rules_book::inspect_embedded_chat_channels(&ev.body);
+    let channel_display =
+        if ev.channel_context == ChannelContext::InCharacter && embedded.has_embedded_ooc {
+            "InCharacter + OOC".to_string()
+        } else if ev.channel_context == ChannelContext::OutOfCharacter && embedded.has_embedded_ic {
+            "OutOfCharacter + IC".to_string()
+        } else {
+            format!("{:?}", ev.channel_context)
+        };
 
     format!(
         r#"<div class="chat-meta">
-            <span><strong>{}</strong> ({:?}) · {:?}</span>
+            <span><strong>{}</strong> ({:?}) · {}</span>
             <span><time class="chat-timestamp" datetime="{}" title="{}">{}</time> · {} · schema v{}</span>
         </div>
         {}"#,
         escape_html(&ev.sender.display_name),
         ev.sender.role,
-        ev.channel_context,
+        escape_html(&channel_display),
         escape_html(&ts_title),
         escape_html(&ts_title),
         escape_html(&ts_short),

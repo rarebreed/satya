@@ -436,3 +436,72 @@ fn mermaid_renders_svg_flowchart_with_arrows_and_no_raw_newlines() {
         "expected subgraph SVG group: {sg_html}"
     );
 }
+
+#[test]
+fn test_embedded_ic_ooc_blocks_rendering_and_inspection() {
+    let mixed_ooc_in_ic = concat!(
+        "I slide the keycard into the relay slot.\n\n",
+        "> [!OOC] Do I need an **Electronics** check or did my bypass cover this?\n",
+        "> - Also checking if my `Tempo` carry applies.\n\n",
+        "```ooc Table Note\n",
+        "Wait—is the guard still on **Tick 5**?\n",
+        "<script>alert('xss')</script>\n",
+        "```\n",
+    );
+    let summary = inspect_embedded_chat_channels(mixed_ooc_in_ic);
+    assert!(summary.has_embedded_ooc);
+    assert!(!summary.has_embedded_ic);
+    assert!(summary.has_outer_text);
+
+    let html = render_rules_markdown_to_html(mixed_ooc_in_ic);
+    assert!(html.contains(r#"<aside class="rules-alert rules-chat-ooc" data-chat-channel="OUT_OF_CHARACTER">"#));
+    assert!(html.contains(r#"<div class="rules-alert-title">OUT OF CHARACTER</div>"#));
+    assert!(html.contains("Do I need an <strong>Electronics</strong> check"));
+    assert!(html.contains("<li>Also checking if my <code class=\"rules-inline-code\">Tempo</code> carry applies.</li>"));
+    assert!(html.contains(r#"<div class="rules-alert-title">OUT OF CHARACTER · Table Note</div>"#));
+    assert!(html.contains("<strong>Tick 5</strong>"));
+    assert!(!html.contains("<script>"));
+    assert!(html.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
+
+    let mixed_ic_in_ooc = concat!(
+        "Quick question before we resolve:\n\n",
+        "> [!in_character]\n",
+        "> \"Hold the elevator,\" *Kael whispers.*\n\n",
+        "```IC Comms\n",
+        "\"We are **live** on channel three.\"\n",
+        "```\n\n",
+        "> [!OUT_OF_CHARACTER]\n",
+        "> Ready whenever you are.\n",
+    );
+    let mixed_summary = inspect_embedded_chat_channels(mixed_ic_in_ooc);
+    assert!(mixed_summary.has_embedded_ic);
+    assert!(mixed_summary.has_embedded_ooc);
+    assert!(mixed_summary.has_outer_text);
+
+    let mixed_html = render_rules_markdown_to_html(mixed_ic_in_ooc);
+    assert!(mixed_html.contains(r#"<aside class="rules-alert rules-chat-ic" data-chat-channel="IN_CHARACTER">"#));
+    assert!(mixed_html.contains(r#"<div class="rules-alert-title">IN CHARACTER</div>"#));
+    assert!(mixed_html.contains(r#"<div class="rules-alert-title">IN CHARACTER · Comms</div>"#));
+    assert!(mixed_html.contains("<em>Kael whispers.</em>"));
+    assert!(mixed_html.contains("<strong>live</strong>"));
+
+    // Regular code blocks and normal blockquotes must not trigger embedded channel detection
+    let code_and_quote_only = concat!(
+        "```rust\n",
+        "// > [!OOC] inside code block\n",
+        "// > [!IC] inside code block\n",
+        "```\n\n",
+        "> Normal blockquote line\n",
+    );
+    let code_summary = inspect_embedded_chat_channels(code_and_quote_only);
+    assert!(!code_summary.has_embedded_ooc);
+    assert!(!code_summary.has_embedded_ic);
+    assert!(code_summary.has_outer_text);
+
+    // Embedded-only message has has_outer_text == false
+    let embedded_only = "> [!OOC] Pure OOC via tag only\n";
+    let embedded_only_summary = inspect_embedded_chat_channels(embedded_only);
+    assert!(embedded_only_summary.has_embedded_ooc);
+    assert!(!embedded_only_summary.has_embedded_ic);
+    assert!(!embedded_only_summary.has_outer_text);
+}

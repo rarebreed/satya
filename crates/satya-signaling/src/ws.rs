@@ -339,10 +339,9 @@ async fn handle_ws_client(
                     continue;
                 }
                 if self_participant.role == SessionRole::Observer
-                    && (channel_context != ChannelContext::OutOfCharacter
-                        || visibility != MessageVisibility::Public)
+                    && !observer_chat_allowed(channel_context, visibility, &body)
                 {
-                    let notice_text = "Observers may only send Public Out-Of-Character (OOC) messages and cannot whisper or declare In-Character actions.";
+                    let notice_text = "Observers may only send Public Out-Of-Character (OOC) messages and cannot whisper or declare In-Character actions (including embedded IC blocks).";
                     if let Ok(meta) = state.storage.registry().build_metadata(
                         state.next_seq(),
                         subjects::CHAT_MESSAGE,
@@ -467,7 +466,7 @@ async fn handle_ws_client(
                                 if self_part_clone.role.is_player_actor()
                                     && !multi_human_players
                                     && visibility == MessageVisibility::Public
-                                    && channel_context == ChannelContext::InCharacter
+                                    && chat_message_has_ic_content(channel_context, &body_clone)
                                 {
                                     trigger_auto_ai_players_for_human_turn(
                                         &state_clone,
@@ -480,7 +479,7 @@ async fn handle_ws_client(
                             });
                         } else if visibility == MessageVisibility::Public
                             && ((self_participant.role.is_player_actor()
-                                && channel_context == ChannelContext::InCharacter
+                                && chat_message_has_ic_content(channel_context, &body)
                                 && (!multi_human_players
                                     || current_roster
                                         .iter()
@@ -1055,4 +1054,21 @@ async fn handle_ws_client(
             )
             .await;
     }
+}
+
+pub(crate) fn observer_chat_allowed(
+    channel_context: ChannelContext,
+    visibility: MessageVisibility,
+    body: &str,
+) -> bool {
+    channel_context == ChannelContext::OutOfCharacter
+        && visibility == MessageVisibility::Public
+        && !satya_rules_book::inspect_embedded_chat_channels(body).has_embedded_ic
+}
+
+pub(crate) fn chat_message_has_ic_content(channel_context: ChannelContext, body: &str) -> bool {
+    let summary = satya_rules_book::inspect_embedded_chat_channels(body);
+    summary.has_embedded_ic
+        || (channel_context == ChannelContext::InCharacter
+            && (summary.has_outer_text || !summary.has_embedded_ooc))
 }

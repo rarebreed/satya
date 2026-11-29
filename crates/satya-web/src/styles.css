@@ -559,6 +559,7 @@ html[data-advanced-roller="true"] .ttrpg-advanced-control { display: flex; }
 .chat-markdown-body p { margin: 0; }
 .chat-markdown-body ul, .chat-markdown-body ol { margin: 2px 0; padding-left: 18px; }
 .chat-markdown-body blockquote { margin: 3px 0; padding: 5px 8px; }
+.chat-markdown-body .rules-alert { margin: 4px 0; padding: 6px 9px; }
 .scenario-dial-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px;
     margin-top: 6px;

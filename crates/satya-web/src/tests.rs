@@ -250,6 +250,30 @@ fn test_chat_events_and_cascade_task_formatters() {
     assert!(chat_html.contains("18:42:15"));
     assert!(chat_html.contains("2026-11-02T18:42:15.123Z"));
     assert!(chat_html.contains("Checking comms!"));
+    assert!(chat_html.contains("OutOfCharacter"));
+    assert!(!chat_html.contains("OutOfCharacter + IC"));
+
+    let mut mixed_ic_ev = chat_ev.clone();
+    mixed_ic_ev.channel_context = satya_schema::ChannelContext::InCharacter;
+    mixed_ic_ev.body = "I slide the keycard.\n\n> [!OOC] Does my bypass cover this?".to_string();
+    let mixed_ic_html = wasm_client::format_chat_event_html(&mixed_ic_ev);
+    assert!(mixed_ic_html.contains("InCharacter + OOC"));
+    assert!(mixed_ic_html.contains("rules-chat-ooc"));
+
+    let mut mixed_ooc_ev = chat_ev.clone();
+    mixed_ooc_ev.channel_context = satya_schema::ChannelContext::OutOfCharacter;
+    mixed_ooc_ev.body = "Quick note.\n\n```ic\n\"Cover me!\"\n```".to_string();
+    let mixed_ooc_html = wasm_client::format_chat_event_html(&mixed_ooc_ev);
+    assert!(mixed_ooc_html.contains("OutOfCharacter + IC"));
+    assert!(mixed_ooc_html.contains("rules-chat-ic"));
+
+    let mixed_md_html = wasm_client::format_chat_markdown_html(
+        "> [!OOC] Table check\n\n```ic\n\"Stay low!\" <script>alert(1)</script>\n```",
+    );
+    assert!(mixed_md_html.contains("rules-chat-ooc"));
+    assert!(mixed_md_html.contains("rules-chat-ic"));
+    assert!(!mixed_md_html.contains("<script>"));
+    assert!(mixed_md_html.contains("&lt;script&gt;"));
 
     let params = satya_engine::CascadeTaskParams::new_k20(3, 12, 0, 0);
     let preview_str = wasm_client::format_cascade_odds_preview(&params);

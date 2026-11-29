@@ -215,7 +215,7 @@ pub fn build_help_command(topic: Option<&str>) -> ChatCommand {
         _ => ChatCommand::Help {
             topic: None,
             help_text: format!(
-                "[HELP: Session Chat Commands]\n{msg_help}\n{roll_help}\nTip: Use Up/Down arrows in the chat box to cycle command history."
+                "[HELP: Session Chat Commands]\n{msg_help}\n{roll_help}\nMixed IC/OOC: Embed > [!OOC] ... or ```ooc ... ``` inside IC messages (and > [!IC] ... or ```ic ... ``` inside OOC messages).\nTip: Use Up/Down arrows in the chat box to cycle command history."
             ),
         },
     }

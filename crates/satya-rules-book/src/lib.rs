@@ -10,7 +10,8 @@ pub mod rules_book_html;
 
 pub use crate::mermaid_svg::render_mermaid_to_html;
 pub use crate::rules_book_html::{
-    escape_html_text, extract_markdown_headings, format_inline_markdown, render_latex_math_to_html,
+    EmbeddedChatChannel, EmbeddedChatChannelSummary, escape_html_text, extract_markdown_headings,
+    format_inline_markdown, inspect_embedded_chat_channels, render_latex_math_to_html,
     render_rules_markdown_to_html, slugify_heading,
 };
 

@@ -753,3 +753,55 @@ async fn test_session_leave_and_user_logout_emit_disconnect_events() {
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_mixed_ic_ooc_observer_guardrail_and_ic_detection() {
+    use crate::ws::{chat_message_has_ic_content, observer_chat_allowed};
+
+    assert!(observer_chat_allowed(
+        ChannelContext::OutOfCharacter,
+        MessageVisibility::Public,
+        "Can I watch this combat round?",
+    ));
+    assert!(!observer_chat_allowed(
+        ChannelContext::OutOfCharacter,
+        MessageVisibility::Private,
+        "Private note",
+    ));
+    assert!(!observer_chat_allowed(
+        ChannelContext::OutOfCharacter,
+        MessageVisibility::Public,
+        "Watch this:\n\n> [!IC] I draw my sidearm.",
+    ));
+    assert!(!observer_chat_allowed(
+        ChannelContext::OutOfCharacter,
+        MessageVisibility::Public,
+        "```ic\nI breach the door.\n```",
+    ));
+    assert!(observer_chat_allowed(
+        ChannelContext::OutOfCharacter,
+        MessageVisibility::Public,
+        "Example markup:\n```text\n> [!IC] literal code sample\n```",
+    ));
+
+    assert!(chat_message_has_ic_content(
+        ChannelContext::InCharacter,
+        "I open the hatch.",
+    ));
+    assert!(chat_message_has_ic_content(
+        ChannelContext::InCharacter,
+        "I open the hatch.\n\n> [!OOC] What is the TN?",
+    ));
+    assert!(!chat_message_has_ic_content(
+        ChannelContext::InCharacter,
+        "> [!OOC] Pure OOC question sent from IC toggle.",
+    ));
+    assert!(chat_message_has_ic_content(
+        ChannelContext::OutOfCharacter,
+        "Table note.\n\n```ic\n\"Covering fire!\"\n```",
+    ));
+    assert!(!chat_message_has_ic_content(
+        ChannelContext::OutOfCharacter,
+        "Just checking initiative order.",
+    ));
+}

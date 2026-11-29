@@ -921,10 +921,68 @@ def test_ai_gm_langgraph_and_fastapi_bridge(space_opera_pack: Any) -> None:
         # Verify OOC rules query handling (`OUT_OF_CHARACTER` channel and rules questions do NOT advance story beats)
         from satya_ml.ai_gm.graph import (
             is_mechanics_rules_query,
+            is_mixed_ic_ooc_turn,
             is_ooc_or_rules_query,
+            parse_chat_channel_segments,
             strip_leaked_ooc_header,
         )
         from satya_ml.ai_gm.tools import get_session_combat_tracker, get_session_map
+
+        # Mixed IC + OOC parsing across both > [!OOC] / > [!IC] and ```ooc / ```ic syntaxes
+        mixed_ic_parsed = parse_chat_channel_segments(
+            "I slide the keycard into the slot.\n\n> [!OOC] How do I use my Tempo, Control and Force pool here?",
+            "IN_CHARACTER",
+        )
+        assert mixed_ic_parsed.is_mixed is True
+        assert mixed_ic_parsed.ic_text == "I slide the keycard into the slot."
+        assert mixed_ic_parsed.ooc_text == "How do I use my Tempo, Control and Force pool here?"
+
+        mixed_ooc_parsed = parse_chat_channel_segments(
+            "Quick table check.\n\n```ic\n\"Hold the elevator!\"\n```",
+            "OUT_OF_CHARACTER",
+        )
+        assert mixed_ooc_parsed.is_mixed is True
+        assert mixed_ooc_parsed.ic_text == '"Hold the elevator!"'
+        assert mixed_ooc_parsed.ooc_text == "Quick table check."
+
+        code_immune_parsed = parse_chat_channel_segments(
+            "Check this log:\n```text\n> [!OOC] literal code\n```",
+            "IN_CHARACTER",
+        )
+        assert code_immune_parsed.is_mixed is False
+        assert code_immune_parsed.has_embedded_ooc is False
+
+        mixed_ic_event = {
+            "channel_context": "IN_CHARACTER",
+            "content": (
+                "I slide the keycard into the relay reader.\n\n"
+                "> [!OOC] ooc: How do I use my Tempo, Control and Force pool here?"
+            ),
+        }
+        assert is_mixed_ic_ooc_turn(mixed_ic_event) is True
+        assert is_ooc_or_rules_query(mixed_ic_event) is False
+        assert is_mechanics_rules_query(mixed_ic_event) is True
+
+        mixed_ooc_event = {
+            "channel_context": "OUT_OF_CHARACTER",
+            "content": "Ready to roll.\n\n```ic\nI breach the server vault.\n```",
+        }
+        assert is_mixed_ic_ooc_turn(mixed_ooc_event) is True
+        assert is_ooc_or_rules_query(mixed_ooc_event) is False
+
+        ic_only_ooc_tag = {
+            "channel_context": "IN_CHARACTER",
+            "content": "```ooc\nWhat is the guard's name?\n```",
+        }
+        assert is_mixed_ic_ooc_turn(ic_only_ooc_tag) is False
+        assert is_ooc_or_rules_query(ic_only_ooc_tag) is True
+
+        ooc_only_ic_tag = {
+            "channel_context": "OUT_OF_CHARACTER",
+            "content": "> [!IC]\n> I sweep the relay corridor.",
+        }
+        assert is_mixed_ic_ooc_turn(ooc_only_ic_tag) is False
+        assert is_ooc_or_rules_query(ooc_only_ic_tag) is False
 
         assert is_ooc_or_rules_query(
             {
@@ -967,6 +1025,10 @@ def test_ai_gm_langgraph_and_fastapi_bridge(space_opera_pack: Any) -> None:
             def invoke(self, messages: list[Any]) -> AIMessage:
                 last_txt = str(getattr(messages[-1], "content", ""))
                 seen_ooc_prompts.append(last_txt)
+                if "MIXED IN_CHARACTER + OUT_OF_CHARACTER TURN" in last_txt:
+                    return AIMessage(
+                        content="You slide the keycard into the slot; the relay clicks open.\n\n> [!OOC]\n> Allocate your Tactical Pool `P_eff = T + C + F` before rolling."
+                    )
                 if "OUT_OF_CHARACTER TABLE QUESTION" in last_txt:
                     return AIMessage(
                         content="[OUT_OF_CHARACTER TABLE QUESTION]\n\nThe operatives are **Kaelen 'Brick' Vance** and **Sloane 'Ghost' Vane**."
@@ -1011,6 +1073,52 @@ def test_ai_gm_langgraph_and_fastapi_bridge(space_opera_pack: Any) -> None:
         assert ooc_res["final_channel"] == "OUT_OF_CHARACTER"
         assert ooc_res["active_director_mandate"] == ""
         assert "Tick_start = max(1, 15 - OODA)" in ooc_res["final_reply"]
+
+        mixed_ic_res = handle_ai_gm_event(
+            AiGmTurnEventPayload(
+                session_id="ep-ooc-and-action-mode",
+                operating_mode="AUTONOMOUS",
+                channel_context="IN_CHARACTER",
+                context_text=(
+                    "I slide the keycard into the slot.\n\n"
+                    "> [!OOC] ooc: How do I use my Tempo, Control and Force pool here?"
+                ),
+            ),
+            authorization="Bearer satya_gm_secret_dev_token",
+        )
+        assert mixed_ic_res["status"] == "ok"
+        assert mixed_ic_res["final_channel"] == "IN_CHARACTER"
+        assert mixed_ic_res["scenario_director"]["turns_since_last_beat"] == 1
+        assert "[MIXED IN_CHARACTER + OUT_OF_CHARACTER TURN" in seen_ooc_prompts[-1]
+        assert "[Satya Rules Reference Excerpt]" in seen_ooc_prompts[-1]
+        assert "> [!OOC]" in mixed_ic_res["final_reply"]
+
+        mixed_ooc_res = handle_ai_gm_event(
+            AiGmTurnEventPayload(
+                session_id="ep-ooc-and-action-mode",
+                operating_mode="AUTONOMOUS",
+                channel_context="OUT_OF_CHARACTER",
+                context_text="Quick table check.\n\n```ic\nI open the blast door.\n```",
+            ),
+            authorization="Bearer satya_gm_secret_dev_token",
+        )
+        assert mixed_ooc_res["status"] == "ok"
+        assert mixed_ooc_res["final_channel"] == "IN_CHARACTER"
+        assert mixed_ooc_res["scenario_director"]["turns_since_last_beat"] == 2
+        assert "[MIXED IN_CHARACTER + OUT_OF_CHARACTER TURN" in seen_ooc_prompts[-1]
+
+        pure_ooc_tag_res = handle_ai_gm_event(
+            AiGmTurnEventPayload(
+                session_id="ep-ooc-and-action-mode",
+                operating_mode="AUTONOMOUS",
+                channel_context="IN_CHARACTER",
+                context_text="> [!OOC] what are the names of our physical security operative and cyber operative?",
+            ),
+            authorization="Bearer satya_gm_secret_dev_token",
+        )
+        assert pure_ooc_tag_res["status"] == "ok"
+        assert pure_ooc_tag_res["final_channel"] == "OUT_OF_CHARACTER"
+        assert pure_ooc_tag_res["scenario_director"]["turns_since_last_beat"] == 2
 
         # Triggering a `combat_encounter` scenario beat automatically initializes Action Mode & syncs the tactical map stub
         combat_beat_res = handle_scenario_beat(
