@@ -280,7 +280,7 @@ def test_solo_co_gm_routing_prompts_party_extraction_and_telemetry(
             config={"configurable": {"thread_id": sid}},
         )
         assert out["operating_mode"] == "solo_co_gm"
-        assert model.system_prompts[0] == SOLO_CO_GM_SYSTEM_PROMPT
+        assert model.system_prompts[0].startswith(SOLO_CO_GM_SYSTEM_PROMPT)
         assert "Available Campaign NPCs" in model.human_prompts[0]
         assert "Dr. Bandajara" in model.human_prompts[0]
         assert "Alex Wen" in model.human_prompts[0]

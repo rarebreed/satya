@@ -24,6 +24,7 @@ from satya_ml.ai_gm.tools import (
     get_session_gm_docs,
     lookup_character_sheet,
     read_gm_documents,
+    roll_satya_d20_check,
     set_session_characters,
     set_session_combat_tracker,
     set_session_gm_docs,
@@ -128,8 +129,15 @@ def test_satya_py_digests_and_categorized_skills_roundtrip() -> None:
     assert "Direction-Finding" in cheatsheet
     assert "metadata" in cheatsheet
     assert "fiber" in cheatsheet
+    assert "Special Economic Zone" in cheatsheet
+    assert "911" in cheatsheet
+    assert "wounded" in cheatsheet
+    assert "DHS" in cheatsheet
+    assert "Dual-Psyche" in cheatsheet
+    assert "tourniquet" in cheatsheet
+    assert "smart" in cheatsheet
     assert "Awakened (2035) Setting & Faction Primer" in cheatsheet
-    assert len(cheatsheet) < 6200
+    assert len(cheatsheet) < 26_000
     combat_primer = get_action_mode_combat_primer()
     assert "Effective TC" in combat_primer
     assert "query_satya_rules" in combat_primer
@@ -139,10 +147,14 @@ def test_satya_py_digests_and_categorized_skills_roundtrip() -> None:
     assert "Direction-Finding" in player_guard
     assert "metadata" in player_guard
     assert "fiber" in player_guard
-    assert len(player_guard) < 2000
+    assert "Special Economic Zone" in player_guard
+    assert "911" in player_guard
+    assert "DHS" in player_guard
+    assert len(player_guard) < 3500
     assert "Blue Lotus" not in player_guard
     assert "Four Pillars" not in player_guard
     assert "Mirror-Hypocris" not in player_guard
+    assert "DAISE_MILITARY_AGI_SUBSIDY" not in player_guard
 
 
 def test_lookup_character_sheet_sections_and_category_filter() -> None:
@@ -270,10 +282,14 @@ def test_graph_frontloads_cheatsheet_equipment_index_and_conditional_combat_prim
         sys_nc, human_nc = captured_turns[-1]
         assert "[SATYA CORE RULES & SKILL DISCIPLINE]" in sys_nc
         assert "CYBER" in sys_nc and "ATHLETIC" in sys_nc
+        assert "Special Economic Zone" in sys_nc
+        assert "911" in sys_nc and "DHS" in sys_nc
         assert "[SATYA ACTION MODE COMBAT PRIMER" not in sys_nc
         assert "TOOLS: COM(tac_mesh -1), MED(ifak)" in human_nc
         assert "PACK:~trauma_kit -1,~burner_phone×2" in human_nc
         assert "Awakened (2035) Setting & Faction Primer" in human_nc
+        assert "Black unmarked DAISE" not in human_nc
+        assert "Corporate Translucent SecOps" not in human_nc
 
         # 2. Combat turn in Solo Co-GM mode: combat primer auto-loads
         set_session_combat_tracker(
@@ -307,9 +323,26 @@ def test_graph_frontloads_cheatsheet_equipment_index_and_conditional_combat_prim
 
         gm_docs = get_campaign_default_gm_docs("awakened")
         assert len(gm_docs) == 1
-        assert 4000 < gm_docs[0]["char_count"] < 14_000
+        assert 4000 < gm_docs[0]["char_count"] < 22_000
         assert "Dual-Psyche" in gm_docs[0]["sanitized_content"]
         assert "Altered Carbon" in gm_docs[0]["sanitized_content"]
+
+        from satya_py.campaign import seed_or_update_world_ledger
+
+        upper_ledger = seed_or_update_world_ledger(
+            "ledger-guard-check",
+            None,
+            {
+                "economic_tier": "UPPER_MIDDLE_CLASS",
+                "zoning": "DOWNTOWN_COMMERCIAL",
+            },
+            "awakened",
+            "awakened",
+        )
+        ledger_blob = repr(upper_ledger)
+        assert "Black unmarked DAISE" not in ledger_blob
+        assert "Corporate Translucent SecOps" not in ledger_blob
+        assert "zero arrest authority" in ledger_blob
     finally:
         set_campaign_pack_override(None)
 
@@ -353,3 +386,94 @@ def test_ai_player_graph_includes_spoiler_free_awakened_guardrails() -> None:
         assert "Mirror-Hypocris" not in sys_txt
     finally:
         set_campaign_pack_override(None)
+
+
+def test_roll_satya_d20_check_rejects_bare_skill_category_and_suggests_canonical_skills() -> None:
+    sid = "bare-category-roll-guard"
+    pc = _sample_pc()
+    pc["skills"]["alertness_situational_awareness"] = 2
+    set_session_characters(sid, [pc])
+
+    # Bare category like "Fieldcraft" or "CYBER" must NOT execute a roll; it returns canonical candidates
+    rejected = roll_satya_d20_check.invoke(
+        {
+            "session_id": sid,
+            "actor_name": "Trevor Atkins",
+            "check_category": "Fieldcraft",
+            "attribute_tn": 13,
+            "skill_rank": 2,
+        }
+    )
+    assert "error" in rejected
+    assert rejected["invalid_category_used_as_skill"] == "FIELDCRAFT"
+    assert any(
+        s["skill_id"] == "alertness_situational_awareness"
+        for s in rejected["matching_skills"]
+    )
+
+    rejected_cyber = roll_satya_d20_check.invoke(
+        {
+            "session_id": sid,
+            "actor_name": "Trevor Atkins",
+            "check_category": "cyber",
+        }
+    )
+    assert "error" in rejected_cyber
+    assert rejected_cyber["invalid_category_used_as_skill"] == "CYBER"
+    assert any(
+        s["skill_id"] == "digital_ai_literacy"
+        for s in rejected_cyber["matching_skills"]
+    )
+
+    # Canonical skill name/ID succeeds normally
+    ok_res = roll_satya_d20_check.invoke(
+        {
+            "session_id": sid,
+            "actor_name": "Trevor Atkins",
+            "check_category": "alertness_situational_awareness",
+            "attribute_tn": 13,
+            "skill_rank": 2,
+        }
+    )
+    assert "error" not in ok_res
+    assert "degree_of_success" in ok_res
+    assert ok_res["skill_level"] == 2
+
+
+def test_ooc_skill_applicability_question_binds_sheet_and_rules_tools() -> None:
+    captured_tools: list[list[str]] = []
+    captured_sys: list[str] = []
+
+    class ToolInspectModel:
+        def bind_tools(self, tools: list[Any]) -> ToolInspectModel:
+            captured_tools.append([t.name for t in tools])
+            return self
+
+        def invoke(self, messages: list[Any]) -> AIMessage:
+            sys_msg = next((m for m in messages if isinstance(m, SystemMessage)), None)
+            captured_sys.append(str(getattr(sys_msg, "content", "")))
+            return AIMessage(content="Yes, Alertness (Visual & Auditory Situational Awareness) applies.")
+
+    sid = "ooc-skill-applicability-test"
+    set_session_characters(sid, [_sample_pc()])
+    set_session_combat_tracker(sid, {"session_id": sid, "combat_active": False, "round": 1, "tick": 1})
+    graph = build_ai_gm_graph(chat_model=ToolInspectModel())
+    graph.invoke(
+        {
+            "session_id": sid,
+            "operating_mode": "autonomous",
+            "trigger_event": {
+                "event_id": "ev-ooc-skill",
+                "channel_context": "OUT_OF_CHARACTER",
+                "actor": {"user_id": "u-trevor", "display_name": "Trevor Atkins"},
+                "content": "OOC: would my Alertness skill apply to spotting a tail?",
+            },
+            "tool_invocations": [],
+        },
+        config={"configurable": {"thread_id": sid}},
+    )
+    assert captured_tools
+    bound = set(captured_tools[-1])
+    assert "lookup_character_sheet" in bound
+    assert "query_satya_rules" in bound
+    assert "[SATYA ACTION MODE COMBAT PRIMER" not in captured_sys[-1]

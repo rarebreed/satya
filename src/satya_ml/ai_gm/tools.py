@@ -1294,10 +1294,15 @@ def lookup_character_sheet(
 ) -> dict[str, Any]:
     """Look up a bound PC sheet (`section=''|'summary'|'skills'|'equipment'|'status'|'full'`).
 
-    Pass `section='skills'` with optional `category` (`ATHLETIC`, `COMBAT`, `TECHNICAL`, `SCIENCE`,
-    `KNOWLEDGE`, `CYBER`, `MEDICAL`, `ARTISTIC`, `SOCIAL`, `FIELDCRAFT`) and/or substring `query`
-    to inspect canonical Satya skills, rank vs. tree-defaulting penalties (`+4`/`+8`/`NO_DEFAULT`),
-    `base_tn = 31 - C`, and tool prerequisites without inventing generic skill names.
+    Pass `section='skills'` with:
+    - broad `category` (`ATHLETIC`, `COMBAT`, `TECHNICAL`, `SCIENCE`, `KNOWLEDGE`, `CYBER`,
+      `MEDICAL`, `ARTISTIC`, `SOCIAL`, `FIELDCRAFT`) to inspect the character's relevant
+      `TRAINED` / `DEFAULT` canonical Satya skills before asking for or rolling a check (NEVER
+      ask a player to roll a bare category filter like `'Fieldcraft'` or `'Cyber'`); and/or
+    - substring `query` (e.g. `query='surveillance'` or `query='streetwise'`) to answer an OOC
+      player question about whether a specific skill applies, inspect rank/tree/prerequisites,
+      `base_tn = 31 - C`, and tool prerequisites (pair with `query_satya_rules` if the full
+      Rules Book definition is needed).
     """
     chars = get_session_characters(session_id)
     base = _signaling_base_url()
@@ -1861,6 +1866,22 @@ def _local_satya_d20_fallback(
     }
 
 
+_BARE_SKILL_CATEGORY_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "ATHLETIC",
+        "COMBAT",
+        "TECHNICAL",
+        "SCIENCE",
+        "KNOWLEDGE",
+        "CYBER",
+        "MEDICAL",
+        "ARTISTIC",
+        "SOCIAL",
+        "FIELDCRAFT",
+    }
+)
+
+
 @satya_gm_tool(pack="core", tier="TIER_1_SATYA_CORE")
 def roll_satya_d20_check(
     session_id: str,
@@ -1878,7 +1899,33 @@ def roll_satya_d20_check(
     force_pool: int | None = None,
     note: str | None = None,
 ) -> dict[str, Any]:
-    """Execute a server-authoritative Satya `2d20xN` cascade check (with optional `combat_technique` and `tempo_pool` / `control_pool` / `force_pool` Tactical Triad split) via `POST /api/gm/sessions/:id/roll`."""
+    """Execute a server-authoritative Satya `2d20xN` cascade check (`check_category` must be an exact canonical Satya skill name or ID from `lookup_character_sheet(section='skills', category=...)`—NEVER a bare SkillCategory filter like `'Fieldcraft'`, `'Cyber'`, or `'Technical'`)."""
+    raw_cat = (check_category or "").strip().upper().replace("-", "_").replace(" ", "_")
+    if raw_cat in _BARE_SKILL_CATEGORY_NAMES:
+        chars = get_session_characters(session_id)
+        matched_sheet = _match_session_character(chars, actor_name.strip()) if actor_name.strip() else None
+        digest = dict(query_character_skills_digest(matched_sheet, category=raw_cat))
+        return {
+            "error": (
+                f"'{check_category}' is a broad SkillCategory filter, NOT a canonical Satya skill name. "
+                f"Re-call `roll_satya_d20_check` using an exact skill `name` or `skill_id` from `matching_skills` "
+                f"(or call `lookup_character_sheet(character_name_or_id='{actor_name}', section='skills', category='{raw_cat}')`)."
+            ),
+            "invalid_category_used_as_skill": raw_cat,
+            "character_relevant_skills": list(digest.get("character_relevant_skills") or []),
+            "matching_skills": [
+                {
+                    "skill_id": row.get("skill_id"),
+                    "name": row.get("name"),
+                    "status": row.get("status"),
+                    "effective_n": row.get("effective_n"),
+                    "char": row.get("char"),
+                    "base_tn": row.get("base_tn"),
+                    "tool": row.get("tool"),
+                }
+                for row in (digest.get("skills") or [])[:10]
+            ],
+        }
     n_pairs = max(1, min(10, int(skill_rank) if int(skill_rank) > 0 else 1))
     norm_stance = combat_stance
     if combat_stance:

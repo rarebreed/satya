@@ -34,7 +34,7 @@ pub const SATYA_ACTION_MODE_COMBAT_PRIMER: &str = "\
 - Action Mode HUD & Trauma: Present concrete Combat Technique + `T/C/F` options (`Snap Shot [3 TC]`, `Combat Sighted Shot [6 TC]`, `Cover Peek [3 TC]`, `Thrust / Punch [3 TC]`, `Grab / Takedown [4 TC]`). Track anatomical hit zones, Bleed Grade, Wound Shock Index (`WSI`), and Fatigue.\n\
 - Deep Rules Escalation: Call `query_satya_rules` for ballistics/penetration, armor DR/BABT, anatomical trauma tables, grappling, suppression, or cover geometry.";
 
-/// Builds the always-on Satya Core Rules & Skill/Tool Cheat-Sheet (~130 tokens).
+/// Builds the always-on Satya Core Rules & Skill/Tool Cheat-Sheet (~170 tokens).
 #[must_use]
 pub fn satya_core_rules_cheatsheet() -> String {
     let cats = SkillCategory::ALL
@@ -45,7 +45,9 @@ pub fn satya_core_rules_cheatsheet() -> String {
     format!(
         "[SATYA CORE RULES & SKILL DISCIPLINE]\n\
 - Resolution: `2d20xN` cascade roll-over (`N` pairs for Skill Rank `N`) vs `TN_eff = 31 - C + Delta_ext + Delta_tool` (`+6` momentum carry on success; `-delta_under` carry on failure). Zero metacurrency.\n\
-- Canonical Skills Only (NEVER invent generic skill names like 'Technology', 'Hacking', or 'Perception'): Valid `SkillCategory` values are [{cats}]. Before calling for or rolling a check, call `lookup_character_sheet(character, section=\"skills\", category=...)` to get the exact Satya skill name, rank or tree-default penalty (`+4` parent/sibling, `+8` grandparent, or `NO_DEFAULT`), base `TN`, and `tool` dependency.\n\
+- Broad Categories vs. Canonical Skills (`141` Skills): [{cats}] are **broad query filter categories ONLY — NEVER skill names**! NEVER ask a player to roll `'Fieldcraft'`, `'Cyber'`, `'Technical'`, or `'Social'`, and NEVER invent generic names like `'Perception'` or `'Hacking'`.\n\
+  * Choosing a Skill Check: Call `lookup_character_sheet(character, section=\"skills\", category=...)` to inspect the character's relevant `TRAINED` / `DEFAULT` canonical Satya skills in that category (`base_tn`, `secondary_char`, `+4`/`+8`/`NO_DEFAULT` tree default, `tool` dependency), then name that exact skill.\n\
+  * OOC Skill-Applicability Questions: When a player asks OOC whether a skill applies to a task, call `lookup_character_sheet(character, section=\"skills\", query=...)` to inspect their rank, tree, and prerequisites, and call `query_satya_rules(\"<skill name>\")` if the skill name alone is not enough to confirm its scope.\n\
 - Equipment & Tool Discipline: Check each PC's `[GM Vault & Session Index]` line (`WPN:`, `ARM:`, `TOOLS:`, `PACK:`). Items under `PACK:` (`~`) are stowed and cost ticks to retrieve; missing a `MANDATORY` tool blocks the check; missing a `SITUATIONAL` tool adds `+8/+12 Delta_ext`; kit `tool_mod` (e.g. `-1`, `-2`) applies `Delta_tool`.\n\
 - Mortal Trauma (Zero HP): No hit points or magic healing; `13` anatomical hit zones track bone fractures, arterial bleeding, Wound Shock (`WSI`), and Fatigue (`C = 4–18` human baseline; `C = 19–20` only via heavy battery/heat-limited 2031–2035 prototype prosthetics).\n\
 - 9-Axis Psyche & Social Combat: Characters carry `9` bipolar traits (`EGO, SLF, OPN, BLG, EXT, CNF, AGG, TRS, CPS`; `1–20`). Persuasion uses `INS`/`ITU` Empathy reads and **Dual-Psyche Wedges** inflicting Cognitive Dissonance—never flat mind-control rolls."
@@ -626,12 +628,18 @@ pub fn build_character_summary_digest(sheet: &CharacterSheetRecord) -> Character
 pub struct ResolvedSkillDigestRow {
     pub skill_id: String,
     pub name: String,
+    pub tree: &'static str,
+    pub skill_type: &'static str,
     pub status: String,
     pub effective_n: usize,
     pub categories: Vec<&'static str>,
     pub char: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secondary_char: Option<String>,
     pub base_tn: i32,
     pub tool: &'static str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parents: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_delta_ext: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -649,6 +657,8 @@ pub struct CharacterSkillsDigest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
     pub skill_count: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub character_relevant_skills: Vec<String>,
     pub skills: Vec<ResolvedSkillDigestRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub available_categories: Option<BTreeMap<&'static str, usize>>,
@@ -702,6 +712,7 @@ pub fn query_character_skills_digest(
                 category_filter: Vec::new(),
                 query: q_opt,
                 skill_count: 0,
+                character_relevant_skills: Vec::new(),
                 skills: Vec::new(),
                 available_categories: None,
                 hint: None,
@@ -720,6 +731,7 @@ pub fn query_character_skills_digest(
             category_filter: Vec::new(),
             query: None,
             skill_count: CANONICAL_SKILL_TREES.len(),
+            character_relevant_skills: Vec::new(),
             skills: Vec::new(),
             available_categories: Some(counts),
             hint: Some(
@@ -771,6 +783,10 @@ pub fn query_character_skills_digest(
         let char_score = characteristic_value(chars_rec, node.primary_char);
         let base_tn = 31 - char_score;
         let char_tag = format!("{}({char_score})", node.primary_char.code());
+        let secondary_char = node
+            .secondary_char
+            .map(|sc| format!("{}({})", sc.code(), characteristic_value(chars_rec, sc)));
+        let parents: Vec<&'static str> = node.parent_prereqs.iter().map(|(pid, _)| *pid).collect();
         let cats: Vec<&'static str> = node.categories.iter().map(|c| c.code()).collect();
         let tool = tool_dependency_upper(node.tool_dependency);
 
@@ -816,12 +832,16 @@ pub fn query_character_skills_digest(
             ResolvedSkillDigestRow {
                 skill_id: node.id.to_string(),
                 name: node.name.to_string(),
+                tree: node.tree.label(),
+                skill_type: node.skill_type.as_str(),
                 status,
                 effective_n,
                 categories: cats,
                 char: char_tag,
+                secondary_char,
                 base_tn,
                 tool,
+                parents,
                 default_delta_ext,
                 default_source,
             },
@@ -836,6 +856,40 @@ pub fn query_character_skills_digest(
     });
     let skills: Vec<ResolvedSkillDigestRow> = rows.into_iter().map(|(_, _, _, row)| row).collect();
     let count = skills.len();
+    let character_relevant_skills: Vec<String> = if sheet.is_some() && (!parsed_cats.is_empty() || q_opt.is_some()) {
+        skills
+            .iter()
+            .filter(|row| row.status == "TRAINED" || row.status == "DEFAULT")
+            .map(|row| {
+                if row.status == "TRAINED" {
+                    format!(
+                        "{} [TRAINED N={}, {} TN {}, tool={}]",
+                        row.name, row.effective_n, row.char, row.base_tn, row.tool
+                    )
+                } else {
+                    let delta = row.default_delta_ext.unwrap_or(4);
+                    let src = row.default_source.as_deref().unwrap_or("tree");
+                    format!(
+                        "{} [DEFAULT +{} from {}, N={}, {} TN {}, tool={}]",
+                        row.name, delta, src, row.effective_n, row.char, row.base_tn, row.tool
+                    )
+                }
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let hint = if trained_only {
+        Some(
+            "Showing trained skills only. Pass `category` (e.g. 'CYBER', 'MEDICAL', 'TECHNICAL') or `query` to inspect untrained and defaultable canonical Satya skills."
+                .to_string(),
+        )
+    } else {
+        Some(
+            "Category filters (e.g. FIELDCRAFT, CYBER, TECHNICAL) are NOT skill names. Pick an exact canonical skill `name` from `character_relevant_skills` or `skills` above; if unsure whether a skill applies to the task, call `query_satya_rules` with the skill name for its full Rules Book definition."
+                .to_string(),
+        )
+    };
 
     CharacterSkillsDigest {
         character_id: char_id,
@@ -843,12 +897,10 @@ pub fn query_character_skills_digest(
         category_filter: cat_codes,
         query: q_opt,
         skill_count: count,
+        character_relevant_skills,
         skills,
         available_categories: trained_only.then(category_counts),
-        hint: trained_only.then(|| {
-            "Showing trained skills only. Pass `category` (e.g. 'CYBER', 'MEDICAL', 'TECHNICAL') or `query` to inspect untrained and defaultable canonical Satya skills."
-                .to_string()
-        }),
+        hint,
         error: None,
         valid_categories: None,
     }
@@ -959,6 +1011,19 @@ mod tests {
         let sheet = sample_sheet();
         let cyber = query_character_skills_digest(Some(&sheet), "CYBER", "");
         assert!(cyber.error.is_none());
+        assert!(!cyber.character_relevant_skills.is_empty());
+        assert!(
+            cyber
+                .character_relevant_skills
+                .iter()
+                .any(|s| s.contains("Digital") && s.contains("TRAINED"))
+        );
+        assert!(
+            cyber
+                .hint
+                .as_deref()
+                .is_some_and(|h| h.contains("NOT skill names") && h.contains("query_satya_rules"))
+        );
         let ew = cyber
             .skills
             .iter()
@@ -966,6 +1031,11 @@ mod tests {
             .expect("EW/SIGINT skill in CYBER");
         assert_eq!(ew.name, "Electronic Warfare, SIGINT & Tactical Comms");
         assert_eq!(ew.tool, "MANDATORY");
+        assert!(ew.tree.contains("Tree 1"));
+        assert!(!ew.skill_type.is_empty());
+        assert!(ew.secondary_char.is_some());
+        assert!(!ew.parents.is_empty());
+
         // Verify FOR characteristic mapping (`31 - 13 = 18`)
         let athletics = query_character_skills_digest(Some(&sheet), "ATHLETIC", "climbing");
         assert_eq!(athletics.skills[0].char, "FOR(13)");
@@ -998,6 +1068,9 @@ mod tests {
             assert!(core.contains(cat.code()));
         }
         assert!(core.contains("lookup_character_sheet"));
+        assert!(core.contains("NEVER skill names"));
+        assert!(core.contains("Fieldcraft"));
+        assert!(core.contains("query_satya_rules"));
         assert!(core.contains("Zero HP"));
         assert!(core.contains("9-Axis Psyche"));
         assert!(SATYA_ACTION_MODE_COMBAT_PRIMER.contains("Tick_start"));

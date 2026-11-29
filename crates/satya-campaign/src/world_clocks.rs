@@ -107,8 +107,8 @@ pub fn seed_default_world_ledger(
                 progress: 0,
                 segments: 6,
                 party_standing: 0,
-                public_rumor: "Black unmarked DAISE compliance vans were spotted scanning RF traffic outside midtown clinics.".to_string(),
-                gm_secret_agenda: Some("Serve sealed containment warrants on unverified anomalous compute hardware without local oversight.".to_string()),
+                public_rumor: "Plain white DAISE utility telemetry vans with roof sensor masts were spotted auditing smart-meter power spikes outside midtown clinics.".to_string(),
+                gm_secret_agenda: Some("Serve federal administrative power-draw inspection warrants on unregistered basement compute rigs under DHS/DAISE statutory authority (while cabinet leadership quietly shields domestic labs).".to_string()),
             },
             FactionClockRecord {
                 faction_id: "plutonomy".to_string(),
@@ -173,7 +173,7 @@ pub fn compute_jurisdiction_profile_and_heat_delta(
         };
         return (
             delta,
-            "Private Estate Rapid-Intervention & DAISE Priority Dispatch".to_string(),
+            "Fast Municipal Police/EMS Response & Licensed Estate Close-Protection (federal DAISE dispatched only on warrant/AI-security incidents)".to_string(),
             3,
         );
     }
@@ -188,7 +188,7 @@ pub fn compute_jurisdiction_profile_and_heat_delta(
         };
         return (
             delta,
-            "Corporate Translucent SecOps & Automated Drone Overwatch".to_string(),
+            "Municipal Police, EMS & Fast-Response Precinct Patrol (supplemented on private corporate campuses by licensed private SecOps with zero arrest authority)".to_string(),
             2,
         );
     }

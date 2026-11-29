@@ -514,7 +514,7 @@ def test_eager_mode_small_custom_tools_and_external_mcp_packs() -> None:
         )
         assert len(model_eager.bound_history[0]) == 47
         assert LOAD_GM_TOOLS_NAME not in model_eager.bound_history[0]
-        assert model_eager.system_prompts[0] == AUTONOMOUS_SYSTEM_PROMPT
+        assert model_eager.system_prompts[0].startswith(AUTONOMOUS_SYSTEM_PROMPT)
 
         model_small = _RecordingChatModel(lambda _i, _m, _b: AIMessage(content="Small ok."))
         graph_small = build_ai_gm_graph(
@@ -534,7 +534,7 @@ def test_eager_mode_small_custom_tools_and_external_mcp_packs() -> None:
             config={"configurable": {"thread_id": sid_small}},
         )
         assert model_small.bound_history[0] == ["lookup_npc_profile"]
-        assert model_small.system_prompts[0] == AUTONOMOUS_SYSTEM_PROMPT
+        assert model_small.system_prompts[0].startswith(AUTONOMOUS_SYSTEM_PROMPT)
 
         def _fetch_campaign_doc(doc_name: str) -> str:
             """Fetch a campaign Google Doc by title."""

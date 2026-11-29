@@ -105,7 +105,7 @@ SCENARIO_DIRECTOR_TASKS: dict[str, dict[str, Any]] = {
         "pillars": ["investigation", "clue", "lore", "discovery"],
         "default_weight": 10.0,
         "summary": (
-            "A physical clue, forensic trace, hidden data-slate, or overheard secret surfaces in the environment, "
+            "A physical clue, forensic trace, encrypted USB/NVMe drive, paper notebook, utility log, or overheard secret surfaces in the environment, "
             "opening a fresh investigative lead."
         ),
         "playbook": (
@@ -120,8 +120,8 @@ SCENARIO_DIRECTOR_TASKS: dict[str, dict[str, Any]] = {
         "pillars": ["survival", "exploration", "hazard", "environment"],
         "default_weight": 10.0,
         "summary": (
-            "The environment turns volatile (hull depressurization, radiation spike, structural collapse, power grid "
-            "failure, or bio-containment alarm), requiring immediate Physical or Mental checks."
+            "The environment turns volatile (substation transformer blowout, rolling blackout, structural failure, "
+            "chemical/smoke hazard, or severe weather), requiring immediate Physical or Mental checks."
         ),
         "playbook": (
             "Trigger an external environmental hazard (`> [!WARNING]`) that forces the crew to react immediately "
@@ -135,12 +135,12 @@ SCENARIO_DIRECTOR_TASKS: dict[str, dict[str, Any]] = {
         "pillars": ["pacing", "tension", "urgency", "clock"],
         "default_weight": 10.0,
         "summary": (
-            "An off-screen threat or faction countdown visibly advances—reinforcements close in, a transport prepares "
-            "to undock, or an antagonist completes a phase of their plan."
+            "An off-screen threat or faction countdown visibly advances—reinforcements close in, a courier van prepares "
+            "to depart, a warrant clock expires, or an antagonist completes a phase of their plan."
         ),
         "playbook": (
-            "Show visible signs that the world is moving forward without waiting on the players: broadcast a station "
-            "alert, faction movement, or countdown update and log it via `upsert_gm_memory`."
+            "Show visible signs that the world is moving forward without waiting on the players: broadcast a dispatch/"
+            "emergency alert, faction movement, or countdown update and log it via `upsert_gm_memory`."
         ),
         "suggested_tools": ["upsert_gm_memory", "advance_combat_tracker", "narrate_to_session"],
     },
@@ -150,7 +150,7 @@ SCENARIO_DIRECTOR_TASKS: dict[str, dict[str, Any]] = {
         "pillars": ["stealth", "heist", "infiltration", "complication"],
         "default_weight": 10.0,
         "summary": (
-            "A guard patrol shifts early, a biometric lock cycles its cipher, a drone sweeps the corridor, or a "
+            "A security shift rotates early, an RFID badge reader logs an anomaly, a loud quadrotor sweeps the alley, or a "
             "bystander nearly spots the crew, demanding clever improvisation."
         ),
         "playbook": (
