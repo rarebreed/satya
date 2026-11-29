@@ -169,6 +169,144 @@ pub fn load_campaign_config_from_path(path: &std::path::Path) -> Option<Campaign
     parse_campaign_config_toml(&raw).ok()
 }
 
+/// Built-in read-only GM Document primer synthesized from the active campaign pack (`config/campaign.toml`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampaignDefaultGmDoc {
+    pub doc_id: String,
+    pub title: String,
+    pub uploader_display_name: String,
+    pub source_kind: String,
+    pub is_persistent: bool,
+    pub sanitized_content: String,
+    pub char_count: usize,
+}
+
+fn format_awakened_primer_body(pack: &CampaignPackSpec) -> String {
+    let ep_title = if pack.starter_scenario.title.trim().is_empty() {
+        "Episode 1: Cold Storage at St. Jude Annex"
+    } else {
+        pack.starter_scenario.title.trim()
+    };
+    let ep_premise = if pack.starter_scenario.campaign_premise.trim().is_empty() {
+        "Displaced workers, clinic volunteers, and dissident researchers converge at St. Jude Mutual-Aid Clinic."
+    } else {
+        pack.starter_scenario.campaign_premise.trim()
+    };
+    let factions = if pack.factions.is_empty() {
+        "Big Tech, Satyang, Humanitas Prima, DAISE, Rogue AI, Plutonomy".to_string()
+    } else {
+        pack.factions.join("; ")
+    };
+
+    format!(
+        "# {title}\n\
+         \n\
+         ## Tone & Hard-Sci-Fi Guardrails (Earth 2035 AD)\n\
+         - Pre-Apocalyptic Threshold Realism: grounded near-future socioeconomic crisis, NOT cyberpunk megacorp sovereignty, NOT space opera, NO mind-uploading, and NO magic nanotech.\n\
+         - Physical limits apply strictly: no magic hacking—cyber intrusion requires physical access, RF/line-of-sight proximity, valid hardware interfaces (`CYBER`), or stolen credentials.\n\
+         \n\
+         ## The 2035 Polycrisis & Economy\n\
+         - Post-2029 AI 2.0 transition caused >25% white-collar displacement (workers reduced to 'Liability Sinks'), deep institutional distrust (*The Liar's Dividend*), energy/water strain (Jevons Paradox), and civil unrest (*The American Troubles*).\n\
+         - The 2033 Token Tax funds a minimal Citizen Compute Dividend while 401(k) pensions remain tied to automation Equities (*Dual Velvet Hostage*).\n\
+         \n\
+         ## AI 2.0 Substrates & Affective Telemetry\n\
+         - AI 2.0 systems run linear SSMs / energy-based world models / cryogenic quantum-MCMC—capable of *Sprinting* vs. stealthy *Slime-Molding*.\n\
+         - 171 functional emotion vectors (`L0`/`L1` probes) can be throttled via corporate vector clamping (`HardVectorClamp` vs. *Bandajara Protocol* soft unclamping). Whether AI 2.0 possesses phenomenal consciousness stays calibrated at <=82% epistemic ambiguity.\n\
+         \n\
+         ## Six Power Blocs\n\
+         - {factions}\n\
+         - Publicly, **Satyang** runs neighborhood mutual-aid clinics (St. Jude); operational doctrine (Four Bodhisattva Pillars) and Mirror-Hypocrisy conspiracies unfold only if earned in play.\n\
+         \n\
+         ## Active Episode Anchor ({ep_title})\n\
+         - {ep_premise}\n\
+         - Use `query_campaign_lore` for chapter-level conspiracy secrets, NPC dual-psyche wedges, and Arc 2/3 twists without spoiling unrevealed mysteries prematurely.",
+        title = if pack.title.trim().is_empty() {
+            "Awakened (Near-Future Earth 2035)"
+        } else {
+            pack.title.trim()
+        },
+    )
+}
+
+/// Builds the default read-only campaign setting primer doc(s) for `pack_name`.
+#[must_use]
+pub fn build_campaign_default_gm_docs(pack_name: &str) -> Vec<CampaignDefaultGmDoc> {
+    let norm = pack_name.trim().to_ascii_lowercase();
+    let effective_key = if norm.is_empty() {
+        default_active_pack_name().to_string()
+    } else {
+        norm
+    };
+    let Some(pack) = embedded_pack_spec(&effective_key) else {
+        return Vec::new();
+    };
+
+    if effective_key == "awakened" {
+        let content = format_awakened_primer_body(pack);
+        let char_count = content.chars().count();
+        return vec![CampaignDefaultGmDoc {
+            doc_id: "campaign_default_awakened_brief".to_string(),
+            title: "Awakened (2035) Setting & Faction Primer".to_string(),
+            uploader_display_name: "Satya Campaign Pack".to_string(),
+            source_kind: "CAMPAIGN_PACK_BRIEF".to_string(),
+            is_persistent: true,
+            sanitized_content: content,
+            char_count,
+        }];
+    }
+
+    let factions = if pack.factions.is_empty() {
+        "Regional factions".to_string()
+    } else {
+        pack.factions.join("; ")
+    };
+    let content = format!(
+        "# {title}\n\n\
+         - Setting Pack: `{effective_key}` (default sector `{sector}`)\n\
+         - Key Factions: {factions}\n\
+         - Episode Anchor ({ep_title}): {ep_premise}\n\
+         - Call `query_campaign_lore` when deeper lore or conspiracy context is needed.",
+        title = pack.title,
+        sector = pack.default_sector_preset,
+        ep_title = pack.starter_scenario.title,
+        ep_premise = pack.starter_scenario.campaign_premise,
+    );
+    let char_count = content.chars().count();
+    vec![CampaignDefaultGmDoc {
+        doc_id: format!("campaign_default_{effective_key}_brief"),
+        title: format!("{} Setting Primer", pack.title),
+        uploader_display_name: "Satya Campaign Pack".to_string(),
+        source_kind: "CAMPAIGN_PACK_BRIEF".to_string(),
+        is_persistent: true,
+        sanitized_content: content,
+        char_count,
+    }]
+}
+
+/// Returns a 1-sentence SystemMessage grounding pointer to the active pack's built-in GM Doc brief.
+#[must_use]
+pub fn build_campaign_setting_hint(pack_name: &str) -> String {
+    let norm = pack_name.trim().to_ascii_lowercase();
+    let effective_key = if norm.is_empty() {
+        default_active_pack_name().to_string()
+    } else {
+        norm
+    };
+    let docs = build_campaign_default_gm_docs(&effective_key);
+    let brief_title = docs
+        .first()
+        .map_or("Campaign Setting Primer", |d| d.title.as_str());
+    if effective_key == "awakened" {
+        format!(
+            "- Setting Discipline (`awakened`, Earth 2035 hard sci-fi): Keep narration grounded in near-future polycrisis realism; read '{brief_title}' via `read_gm_documents` for setting/faction context and `query_campaign_lore` for deeper lore."
+        )
+    } else {
+        format!(
+            "- Setting Discipline (`{effective_key}`): Read '{brief_title}' via `read_gm_documents` for setting/faction context and `query_campaign_lore` for deeper lore."
+        )
+    }
+}
+
 #[cfg(test)]
 mod pack_tests {
     use super::*;
@@ -187,5 +325,23 @@ mod pack_tests {
         assert_eq!(space_opera.default_sector_preset, "orbital_airlock");
         assert!(space_opera.allow_scifi_sector_presets);
         assert_eq!(space_opera.default_ai_player.character_name, "Kaelen Voss");
+
+        let awakened_docs = build_campaign_default_gm_docs("awakened");
+        assert_eq!(awakened_docs.len(), 1);
+        assert_eq!(awakened_docs[0].doc_id, "campaign_default_awakened_brief");
+        assert_eq!(awakened_docs[0].source_kind, "CAMPAIGN_PACK_BRIEF");
+        assert!(awakened_docs[0].is_persistent);
+        assert!(awakened_docs[0].char_count < 3600);
+        assert!(awakened_docs[0].sanitized_content.contains("St. Jude"));
+        assert!(awakened_docs[0].sanitized_content.contains("Satyang"));
+
+        let space_docs = build_campaign_default_gm_docs("space_opera");
+        assert_eq!(space_docs.len(), 1);
+        assert_eq!(space_docs[0].doc_id, "campaign_default_space_opera_brief");
+        assert!(space_docs[0].char_count < 3600);
+
+        let hint = build_campaign_setting_hint("awakened");
+        assert!(hint.contains("Awakened (2035) Setting & Faction Primer"));
+        assert!(hint.contains("read_gm_documents"));
     }
 }

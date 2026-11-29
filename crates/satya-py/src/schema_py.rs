@@ -431,6 +431,8 @@ pub(crate) fn parse_flexible_character_record(
         "equipped_melee_codes",
         "equipped_armor_codes",
         "field_gear_ids",
+        "load_bearing_ids",
+        "carried_equipment",
         "hit_zones",
         "active_status_conditions",
         "audit_violations",

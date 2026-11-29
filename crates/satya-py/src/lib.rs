@@ -11,6 +11,7 @@
 #![allow(clippy::too_many_arguments)]
 
 pub mod awakened_systems_py;
+pub mod character_digest_py;
 pub mod hooks_and_npc_py;
 pub mod psyche_social_py;
 pub mod py_bridge;
@@ -2102,6 +2103,7 @@ pub fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     awakened_systems_py::register_awakened_systems_functions(m)?;
     tech_and_gear_py::register_tech_and_gear_functions(m)?;
     schema_py::register_schema_functions(m)?;
+    character_digest_py::register_character_digest_functions(m)?;
 
     Ok(())
 }

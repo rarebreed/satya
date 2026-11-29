@@ -33,6 +33,7 @@ _RUST_SOURCES: Final[tuple[_RustSourceSpec, ...]] = (
     _RustSourceSpec("schema_py.rs", "Canonical satya-schema DTO normalization, validation, wire enums & Avro schema registry"),
     _RustSourceSpec("tactical_map_py.rs", "Continuous metric tactical maps, LoS/cover, reachability, ballistics & spatial edits"),
     _RustSourceSpec("hooks_and_npc_py.rs", "Motivational hook weaver, procedural NPCs, lifepath anchors & embedded campaign config"),
+    _RustSourceSpec("character_digest_py.rs", "Compact character equipment digests, categorized skills, core/combat primers & campaign brief docs"),
     _RustSourceSpec("psyche_social_py.rs", "9-axis Psyche, social combat, cognitive dissonance, morale & world ledgers"),
     _RustSourceSpec("awakened_systems_py.rs", "Awakened AI substrates, L0/L1 cages, conspiracy ledgers, polycrisis & tradecraft"),
     _RustSourceSpec("tech_and_gear_py.rs", "Ch. 7, 11, 18, and 20-24 stealth, contacts, ordnance, vehicles, hazards, drones & EW"),
@@ -64,6 +65,7 @@ _FN_DECL_RE: Final[re.Pattern[str]] = re.compile(
 _RUST_SIMPLE_TYPES: Final[Mapping[str, str]] = MappingProxyType(
     {
         "&str": "str",
+        "&'static str": "str",
         "String": "str",
         "bool": "bool",
         "f32": "float",

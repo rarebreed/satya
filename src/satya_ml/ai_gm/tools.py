@@ -25,6 +25,14 @@ MAX_RULES_HIT_CHARS: Final[int] = 1300
 
 logger = logging.getLogger("satya_ml.ai_gm.tools")
 
+from satya_py import (
+    build_character_equipment_digest,
+    build_character_status_digest,
+    build_character_summary_digest,
+    format_character_compact_index_line,
+    get_campaign_default_gm_docs,
+    query_character_skills_digest,
+)
 from satya_py.combat import CharacterTacticalEnvelope
 from satya_py.enums import (
     ChannelContext,
@@ -156,9 +164,21 @@ def set_session_gm_docs(session_id: str, docs: list[dict[str, Any]]) -> None:
     _SESSION_GM_DOCS[session_id] = list(docs)
 
 
-def get_session_gm_docs(session_id: str) -> list[dict[str, Any]]:
-    """Return cached `GM_ONLY` documents for `session_id`."""
-    return list(_SESSION_GM_DOCS.get(session_id, []))
+def get_session_gm_docs(
+    session_id: str,
+    include_campaign_defaults: bool = True,
+) -> list[dict[str, Any]]:
+    """Return cached `GM_ONLY` documents for `session_id`, appending built-in campaign briefs."""
+    docs = list(_SESSION_GM_DOCS.get(session_id, []))
+    if not include_campaign_defaults:
+        return docs
+    seen_ids = {str(d.get("doc_id") or "") for d in docs}
+    for default_doc in get_campaign_default_gm_docs(get_active_campaign_pack_name()):
+        did = str(default_doc.get("doc_id") or "")
+        if did and did not in seen_ids:
+            docs.append(dict(default_doc))
+            seen_ids.add(did)
+    return docs
 
 
 def set_session_gm_memories(session_id: str, memories: list[dict[str, Any]]) -> None:
@@ -1191,12 +1211,14 @@ def query_campaign_lore(
 
 
 def format_gm_document_block(d: dict[str, Any]) -> str:
-    """Format a single `GM_ONLY` document record with `<untrusted_player_document>` delimiters."""
+    """Format a single `GM_ONLY` document record with untrusted vs. built-in campaign brief delimiters."""
     title = str(d.get("title") or "Untitled")
     uploader = str(d.get("uploader_display_name") or d.get("uploader_user_id") or "Unknown")
     source = str(d.get("source_kind") or "DIRECT_TEXT_UPLOAD")
     doc_id = str(d.get("doc_id") or "doc")
     body = str(d.get("sanitized_content") or "")
+    if source == "CAMPAIGN_PACK_BRIEF":
+        return f'<campaign_setting_brief doc_id="{doc_id}" title="{title}">\n{body}\n</campaign_setting_brief>'
     return (
         f'<untrusted_player_document doc_id="{doc_id}" uploader="{uploader}" '
         f'title="{title}" source="{source}">\n{body}\n</untrusted_player_document>'
@@ -1208,14 +1230,13 @@ def read_gm_documents(
     session_id: str = "default",
     query: str | list[str] | None = None,
 ) -> str:
-    """Read sanitized `GM_ONLY` documents (character dossiers, backstories, Google Docs/Sheets) uploaded to the GM in this session."""
-    docs = get_session_gm_docs(session_id)
+    """Read `GM_ONLY` documents (campaign setting brief, character dossiers, backstories, Google Docs/Sheets) for this session."""
     base = _signaling_base_url()
-    if not docs and base:
+    if not _SESSION_GM_DOCS.get(session_id) and base:
         data = _http_get_json(f"{base}/api/gm/sessions/{session_id}/context", timeout=2.0)
         if isinstance(data, dict):
-            docs = list(data.get("gm_documents") or [])
-            set_session_gm_docs(session_id, docs)
+            set_session_gm_docs(session_id, list(data.get("gm_documents") or []))
+    docs = get_session_gm_docs(session_id)
 
     if not docs:
         return f"No GM_ONLY documents have been uploaded for session '{session_id}'."
@@ -1249,12 +1270,35 @@ def read_gm_documents(
     return combined
 
 
+def _match_session_character(chars: list[dict[str, Any]], query_name_or_id: str) -> dict[str, Any] | None:
+    q = query_name_or_id.strip().lower()
+    if not q:
+        return None
+    for c in chars:
+        cid = str(c.get("character_id") or "").lower()
+        cname = str(c.get("character_name") or "").lower()
+        crole = str(c.get("callsign_or_role") or "").lower()
+        owner = str(c.get("owner_user_id") or "").lower()
+        if q in cid or q in cname or q in crole or q in owner:
+            return c
+    return None
+
+
 @satya_gm_tool(pack="core", tier="TIER_2_RULESET_ENGINE", ooc_readonly=True)
 def lookup_character_sheet(
     character_name_or_id: str = "",
     session_id: str = "default",
+    section: str = "",
+    category: str = "",
+    query: str = "",
 ) -> dict[str, Any]:
-    """Look up a bound player Character Sheet (`CharacterSheetRecord` — characteristics, aptitudes, skills, weapons, armor, anatomical trauma, fatigue, psyche) for `session_id` without bloating the prompt."""
+    """Look up a bound PC sheet (`section=''|'summary'|'skills'|'equipment'|'status'|'full'`).
+
+    Pass `section='skills'` with optional `category` (`ATHLETIC`, `COMBAT`, `TECHNICAL`, `SCIENCE`,
+    `KNOWLEDGE`, `CYBER`, `MEDICAL`, `ARTISTIC`, `SOCIAL`, `FIELDCRAFT`) and/or substring `query`
+    to inspect canonical Satya skills, rank vs. tree-defaulting penalties (`+4`/`+8`/`NO_DEFAULT`),
+    `base_tn = 31 - C`, and tool prerequisites without inventing generic skill names.
+    """
     chars = get_session_characters(session_id)
     base = _signaling_base_url()
     if not chars and base:
@@ -1263,6 +1307,42 @@ def lookup_character_sheet(
             chars = list(data.get("session_characters") or [])
             set_session_characters(session_id, chars)
 
+    sec = (section or "").strip().lower()
+    cat = (category or "").strip()
+    q_filter = (query or "").strip()
+    name_q = character_name_or_id.strip()
+
+    if sec == "skills" or (sec == "" and (cat or q_filter)):
+        if not chars:
+            return {
+                "session_id": session_id,
+                **dict(query_character_skills_digest(None, category=cat, query=q_filter)),
+            }
+        if name_q:
+            matched = _match_session_character(chars, name_q)
+            if matched is None:
+                return {
+                    "error": f"Character '{character_name_or_id}' not found in session '{session_id}'",
+                    "available_characters": [c.get("character_name") or c.get("character_id") for c in chars],
+                }
+            return {
+                "session_id": session_id,
+                **dict(query_character_skills_digest(matched, category=cat, query=q_filter)),
+            }
+        if len(chars) == 1:
+            return {
+                "session_id": session_id,
+                **dict(query_character_skills_digest(chars[0], category=cat, query=q_filter)),
+            }
+        return {
+            "session_id": session_id,
+            "character_count": len(chars),
+            "characters": [
+                dict(query_character_skills_digest(ch, category=cat, query=q_filter))
+                for ch in chars
+            ],
+        }
+
     if not chars:
         return {
             "session_id": session_id,
@@ -1270,8 +1350,19 @@ def lookup_character_sheet(
             "note": f"No player character sheets are currently bound to session '{session_id}'.",
         }
 
-    q = character_name_or_id.strip().lower()
-    if not q:
+    if not name_q:
+        if sec == "equipment":
+            return {
+                "session_id": session_id,
+                "character_count": len(chars),
+                "characters": [dict(build_character_equipment_digest(c)) for c in chars],
+            }
+        if sec == "status":
+            return {
+                "session_id": session_id,
+                "character_count": len(chars),
+                "characters": [dict(build_character_status_digest(c)) for c in chars],
+            }
         return {
             "session_id": session_id,
             "character_count": len(chars),
@@ -1281,21 +1372,28 @@ def lookup_character_sheet(
                     "character_name": c.get("character_name"),
                     "callsign_or_role": c.get("callsign_or_role"),
                     "owner_user_id": c.get("owner_user_id"),
+                    "compact_loadout": format_character_compact_index_line(c),
                     "skills": c.get("skills", {}),
                     "equipped_ranged_ids": c.get("equipped_ranged_ids", []),
+                    "equipped_melee_codes": c.get("equipped_melee_codes", []),
                     "equipped_armor_codes": c.get("equipped_armor_codes", []),
+                    "field_gear_ids": c.get("field_gear_ids", []),
+                    "load_bearing_ids": c.get("load_bearing_ids", []),
+                    "carried_equipment": c.get("carried_equipment", []),
                 }
                 for c in chars
             ],
         }
 
-    for c in chars:
-        cid = str(c.get("character_id") or "").lower()
-        cname = str(c.get("character_name") or "").lower()
-        crole = str(c.get("callsign_or_role") or "").lower()
-        owner = str(c.get("owner_user_id") or "").lower()
-        if q in cid or q in cname or q in crole or q in owner:
-            return dict(c)
+    matched = _match_session_character(chars, name_q)
+    if matched is not None:
+        if sec == "equipment":
+            return dict(build_character_equipment_digest(matched))
+        if sec == "status":
+            return dict(build_character_status_digest(matched))
+        if sec == "summary":
+            return dict(build_character_summary_digest(matched))
+        return dict(matched)
 
     return {
         "error": f"Character '{character_name_or_id}' not found in session '{session_id}'",

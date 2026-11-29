@@ -67,6 +67,7 @@ pub mod action_catalog_stealth;
 pub mod action_economy;
 pub mod ballistics;
 pub mod character_audit;
+pub mod character_digest;
 pub mod characteristics;
 pub mod combat;
 pub mod combat_techniques;
@@ -98,6 +99,7 @@ pub mod walkthroughs;
 
 pub use action_economy::*;
 pub use character_audit::*;
+pub use character_digest::*;
 pub use characteristics::*;
 pub use combat::*;
 pub use dice_pools::{

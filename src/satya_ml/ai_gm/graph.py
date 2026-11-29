@@ -54,6 +54,11 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from satya_py import (
+    format_character_compact_index_line,
+    get_action_mode_combat_primer,
+    get_core_rules_cheatsheet,
+)
 from satya_ml.ai_gm.tool_registry import (
     GmToolRegistry,
     LAZY_TOOL_MIN_THRESHOLD,
@@ -703,23 +708,30 @@ def build_ai_gm_graph(
 
             new_messages: list[BaseMessage] = []
             existing_msgs = state.get("messages") or []
+            ooc_turn = is_ooc_or_rules_query(trigger) if trigger else False
+            mechanics_rules_q = is_mechanics_rules_query(trigger) if trigger else False
+            active_pack = get_active_campaign_pack_name()
+
             if operating_mode == "solo_co_gm":
                 base_sys_prompt = SOLO_CO_GM_SYSTEM_PROMPT
             elif operating_mode == "co_pilot":
                 base_sys_prompt = CO_PILOT_SYSTEM_PROMPT
             else:
                 base_sys_prompt = AUTONOMOUS_SYSTEM_PROMPT
+
+            sys_sections: list[str] = [
+                base_sys_prompt,
+                get_core_rules_cheatsheet(active_pack),
+            ]
+            if effective_combat_active or mechanics_rules_q:
+                sys_sections.append(get_action_mode_combat_primer())
             if lazy_enabled:
                 deferred_catalog = tool_registry.format_deferred_packs_prompt(
-                    campaign_pack=get_active_campaign_pack_name()
+                    campaign_pack=active_pack
                 )
-                sys_prompt = (
-                    f"{base_sys_prompt}\n\n{deferred_catalog}"
-                    if deferred_catalog
-                    else base_sys_prompt
-                )
-            else:
-                sys_prompt = base_sys_prompt
+                if deferred_catalog:
+                    sys_sections.append(deferred_catalog)
+            sys_prompt = "\n\n".join(sys_sections)
             existing_sys = next((m for m in existing_msgs if isinstance(m, SystemMessage)), None)
             if existing_sys is None or str(getattr(existing_sys, "content", "")) != sys_prompt:
                 sys_id = getattr(existing_sys, "id", None) or f"sys-prompt-{session_id}"
@@ -729,8 +741,6 @@ def build_ai_gm_graph(
                 actor_name = (trigger.get("actor") or {}).get("display_name", "Player")
                 content = trigger.get("content") or ""
                 roll_summary = trigger.get("roll_summary")
-                ooc_turn = is_ooc_or_rules_query(trigger)
-                mechanics_rules_q = is_mechanics_rules_query(trigger)
                 if roll_summary:
                     prompt_text = (
                         f"[Session={session_id} | Mode={operating_mode}] {actor_name} rolled "
@@ -801,12 +811,12 @@ def build_ai_gm_graph(
                         f"GM_ONLY Docs ({len(session_docs)} — call `read_gm_documents` or `search_gm_memory_and_docs` to inspect): {doc_titles}"
                     )
                 if session_chars:
-                    char_titles = ", ".join(
-                        f"{c.get('character_name')} ({c.get('callsign_or_role')})"
+                    char_lines = " ; ".join(
+                        format_character_compact_index_line(c)
                         for c in session_chars[:8]
                     )
                     index_parts.append(
-                        f"Bound Character Sheets ({len(session_chars)} — call `lookup_character_sheet` to inspect): {char_titles}"
+                        f"Bound Character Sheets ({len(session_chars)} — call `lookup_character_sheet(name, section='skills'|'equipment'|'status', category=...)` to inspect): {char_lines}"
                     )
                 if persisted_npcs is not None:
                     if persisted_npcs:

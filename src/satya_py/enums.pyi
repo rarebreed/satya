@@ -58,6 +58,7 @@ class WireEnumName(StrEnum):
     CAGE_INTERVENTION_ACTION = "CageInterventionAction"
     CAMPAIGN_ARC_STAGE = "CampaignArcStage"
     CANONICAL_ACTION_ID = "CanonicalActionId"
+    CAREER_SPECIALTY = "CareerSpecialty"
     CAREER_TERM_TRACK = "CareerTermTrack"
     CARRY_MODE = "CarryMode"
     CASCADE_OUTCOME_KIND = "CascadeOutcomeKind"
@@ -102,6 +103,7 @@ class WireEnumName(StrEnum):
     MELEE_ERGONOMIC_TUNING = "MeleeErgonomicTuning"
     MELEE_MATERIAL_GRADE = "MeleeMaterialGrade"
     MESSAGE_VISIBILITY = "MessageVisibility"
+    MILITARY_SERVICE_GRADE = "MilitaryServiceGrade"
     MORALE_STATE = "MoraleState"
     NETWORK_INTRUSION_PHASE = "NetworkIntrusionPhase"
     NON_FIREARM_WEAPON_ID = "NonFirearmWeaponId"
@@ -166,9 +168,10 @@ class AiGmTurnStatus(StrEnum):
 class AwakenedFactionId(StrEnum):
     SATYANG = "SATYANG"
     BIG_TECH = "BIG_TECH"
-    HUMANIS_PRIMARIS = "HUMANIS_PRIMARIS"
+    HUMANITAS_PRIMA = "HUMANITAS_PRIMA"
     GOVERNMENT_DAISE = "GOVERNMENT_DAISE"
     ROGUE_AI = "ROGUE_AI"
+    PLUTONOMY = "PLUTONOMY"
 
 class BotchRule(StrEnum):
     CLOSEST_MISS = "closest_miss"
@@ -362,6 +365,9 @@ class SectorPreset(StrEnum):
     RESIDENTIAL_APARTMENT = "residential_apartment"
     OFFICE_FLOOR = "office_floor"
     CORNER_BAR = "corner_bar"
+    FAST_FOOD_RESTAURANT = "fast_food_restaurant"
+    BISTRO_DINER = "bistro_diner"
+    FINE_DINING_RESTAURANT = "fine_dining_restaurant"
     URBAN_CROSSROADS = "urban_crossroads"
     WOODED_PARK = "wooded_park"
     GARDEN_ESTATE = "garden_estate"
@@ -480,6 +486,10 @@ class WallEdgeKind(StrEnum):
     DOOR_CLOSED = "DOOR_CLOSED"
     DOOR_OPEN = "DOOR_OPEN"
     WINDOW = "WINDOW"
+    FENCE_WOOD = "FENCE_WOOD"
+    FENCE_WIRE = "FENCE_WIRE"
+    LOW_WALL_STONE = "LOW_WALL_STONE"
+    STALL_PARTITION = "STALL_PARTITION"
 
 class WeaponDamageType(StrEnum):
     EDGED = "edged"
