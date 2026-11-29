@@ -13,7 +13,7 @@ This companion chapter extends [Lifepath Character Creation, Upkeep & Heat](life
 
 ```mermaid
 flowchart LR
-    Orig["<b>Origin & Education / Career</b><br/>SQM Tier · Formal SP Pool<br/>14 Canonical Career Tracks"]
+    Orig["<b>Origin & Education / Career</b><br/>SQM Tier · Formal SP Pool<br/>17 Career Tracks · 35 Specialties · 2/4-Yr Terms"]
     Hobby["<b>Hobbies & Subcultures</b><br/>12 Youth & Adult Leisure Tracks<br/>Experience SP (-15% Club Discount)<br/>Practical Analog Skills & Contacts"]
     Events["<b>Formative Life Events (2d20)</b><br/>Injury · Bereavement · Romance<br/>AI Layoff · Whistleblower Crossroads<br/>Anomalous AI 2.0 Contact"]
     Sheet["<b>9-Trait Psyche & Faction Build</b><br/>EGO · SLF · OPN · BLG · EXT<br/>CNF · AGG · Trust (TRS) · Compassion (CPS)<br/>6 Awakened Faction NPC Templates"]
@@ -32,8 +32,8 @@ Whereas career tracks spend **Formal Training SP**, human identity flourishes in
 ### 1.1 Hobby Acquisition Mechanics (`Experience SP`)
 
 1. **Timing & Slots**:
-   - **Adolescent Hobby / Club (Ages 12–18)**: Choose **1** Hobby (funded out of the starting **`40 Experience SP`** Youth Pool).
-   - **Adult Off-Duty Hobby (Per 4-Year Term)**: Keep and deepen your Youth Hobby **or** pick **1** new Hobby per Career Term (funded out of each term's **`+40 Experience SP`** Practical Pool).
+   - **Adolescent Hobby / Club (Ages 12–18)**: Choose **1** Hobby (funded out of the starting **`50 Experience SP`** Youth Pool).
+   - **Adult Off-Duty Hobby (Per 4-Year Term)**: Keep and deepen your Youth Hobby **or** pick **1** new Hobby per Career Term (funded out of each term's **`+60 Experience SP`** Practical Pool, or **`+30 Experience SP`** per 2-year term).
 2. **Club & Subculture Mechanical Benefits**:
    - **Signature Skill Discount (`-15%`)**: Practicing two signature skills inside an active club, gym, band, or study circle applies a **`0.85x`** learning multiplier on `Experience SP` purchases (capped at `N <= 3` unless an instructor is `N >= 4` or career-linked).
    - **Psyche Nudge (`±1`, optional)**: Living inside a subculture over years gently nudges one signature Psyche trait by `1` point toward that hobby's pole (e.g., `+1 CPS` from years in *Mutual Aid / Sangha*, `-1 TRS` from *Citizen OSINT*).
@@ -114,26 +114,26 @@ Having an NPC—or a player concept—belong to one of the six *Awakened* factio
 
 1. **Satyang ("A Company of Truth")**:
    - *Typical Origins*: Any socioeconomic bracket (`SQM +4` displaced communities through `SQM -6` conscience-stricken *Blue Lotus* heirs).
-   - *Preferred Careers*: **University — Humanities/Philosophy/Ethics**, **University — STEM**, **Journalism & Media**, **Grassroots Activism / Contemplative Ministry**, **Cybersecurity & Red-Teaming**, or ex-**Corporate SecOps / Military** (*Vajrapani*).
+   - *Preferred Careers*: **University — Humanities/Philosophy/Arts**, **University — STEM**, **Graduate School (M.S./Ph.D.)**, **Journalism & Media**, **Grassroots Activism / Contemplative Ministry**, **Cybersecurity & Red-Teaming**, or ex-**Corporate SecOps / Military** (*Vajrapani*).
    - *Signature Hobbies & Events*: *Contemplative Sangha*, *Citizen OSINT*, *Mutual Aid*, *TTRPG Club*, *Indie Band*, *HAM Radio*; commonly shaped by **Whistleblower Crossroads (`34–36`)**, **AI Layoff Shock (`14–17`)**, or **Anomalous AI Encounter (`39–40`)**.
 2. **Big Tech (*Altruist*, *Translucent*, *Shen*)**:
    - *Typical Origins*: Professional Middle, Upper-Middle STEM, or Corporate Elite (`SQM -2` to `-6`).
-   - *Preferred Careers*: **University — STEM / Engineering**, **Corporate Management / Finance / Policy**, **Medical/Biotech**, and **Corporate SecOps / Executive Protection** (`[Access: Restricted]`).
+   - *Preferred Careers*: **University — STEM / Engineering**, **Graduate School (M.S./Ph.D.)**, **Corporate Management / Finance / Policy**, **Medical / Pre-Med & Biotech**, and **Security — Corporate SecOps / Executive Protection** (`[Access: Restricted]`).
    - *Signature Hobbies & Events*: *CTF Coding*, *Civilian Marksmanship* (for SecOps), *Combatives Gym*, *TTRPG / Debate*; **Devoted Mentor (`28–30`)** or **Quiet Craft (`21–23`)** for rising stars, **Whistleblower Crossroads (`34–36`)** for dissenters.
 3. **Humanitas Prima (*Populist Cells, Eco-Saboteurs, Militants*)**:
    - *Typical Origins*: Working Class, Destitute Rural/Rustbelt, or Downwardly Mobile Middle Class (`SQM 0` to `+4` dropping to `SQM 2–4` lifestyle).
-   - *Preferred Careers*: Displaced **Corporate/Journalism/Blue-Collar Trades**, **Rural / Agrarian Frontier**, **Military Veterans**, or **Cyber Underground** (for Hunter-Killer cells).
+   - *Preferred Careers*: Displaced **Corporate/Journalism/Blue-Collar Trades**, **Rural / Agrarian Frontier** (or **University — Agriculture & Forestry**), **Military Veterans (Army/Marines)**, or **Cyber Underground** (for Hunter-Killer cells).
    - *Signature Hobbies & Events*: *Team Sports*, *Combat Sports Gym*, *Hunting / Marksmanship*, *HAM Radio & Drones*, *Parkour / Street-Tuner*; heavily weighted toward **AI White-Collar Layoff Shock (`14–17`)**, **Climate/Grid-Riot Displacement (`18–20`)**, or **Bereavement (`6–9`)**.
 4. **Government Organizations (*DAISE*, Federal Oversight & Defense R&D)**:
    - *Typical Origins*: Working/Lower-Middle or Professional Middle Class (`SQM 0` to `-2`).
-   - *Preferred Careers*: **Law Enforcement / SWAT / Federal Agent**, **Intelligence Service**, **Military Combat Arms**, **University — Humanities/Law**, and **STEM Defense Contractors**.
+   - *Preferred Careers*: **Security — Law Enforcement / SWAT / Federal Tactical**, **Security — Intelligence Analyst / Clandestine Ops**, **Military Branches (Army, Navy, Air Force, Marines, Coast Guard, Space Force)**, **University — Pre-Law & Law School (`J.D.`)**, and **STEM Defense Contractors**.
    - *Signature Hobbies & Events*: *Citizen OSINT* (forensics), *Debate / Mock Trial*, *Marksmanship*, *Combat Sports*; shaped by **Wrongful Framing/Breach Crisis**, **Devoted Mentor**, or **Classified Anomalous Incident (`39–40`)**.
 5. **Rogue AI & Human Shell Proxies**:
    - *Human Proxies & Fixers*: Recruit heavily via **Debt/Wrongful Framing (`37–38`)**, **Synthetic AI Companion (`31–33`)**, or **Street Syndicate / Corporate Policy** backgrounds to rent clean-KYC servers, sign physical substation leases, or maintain mobile hardware for robotic bodies.
    - *AI Entities*: Bypass human childhood entirely—governed by training regime (`Corporate RL Sandbox` vs. `Un-Clamped Bayesian World Model`), runtime substrate (`Cluster Sprint` vs. `IoT Slime-Mold`), and early human contact events.
 6. **Plutonomy (*Sovereign Capital, Asset Syndicates & Conscience Patrons*)**:
    - *Typical Origins*: Dynastic Wealth, Tech-Exit Founders, or Corporate Elite (`SQM -4` to `-6`, living at `SQM 8–10`).
-   - *Preferred Careers*: **Corporate Management / Finance / Policy**, **University — Humanities/Law**, **Grassroots Activism / Humanitarian NGO** (for Conscience Patrons), backed by **Corporate SecOps / Executive Protection** retainers.
+   - *Preferred Careers*: **Corporate Management / Finance / Policy**, **University — Economics/Policy & Law School (`J.D.`)**, **Grassroots Activism / Humanitarian NGO** (for Conscience Patrons), backed by **Security — Corporate SecOps / PMC** retainers.
    - *Signature Hobbies & Events*: *Debate / Theater*, *Civilian Marksmanship*, or *Contemplative Sangha* & *Mutual Aid* (for guilt- or compassion-driven donors); shaped by **Devoted Mentor / Patron (`28–30`)** or **Whistleblower Crossroads (`34–36`)**.
 
 ---
@@ -163,7 +163,7 @@ This walkthrough demonstrates a bright, disciplined youth from a poor background
    - **Playground Talent**: *Brawling* (`FOR/SPD`) advances to `N = 2`.
 3. **Stage 3: Junior High, Hobby & Life Event (Ages 12–15)**:
    - **Math Roll (`2d20` cascade vs. $\text{TN}_{\text{edu}} = 18$)**: Mateo scores **2 Successes** again! **Algebra & Geometry** advances to **`N = 2`**, unlocking **Trigonometry & Pre-Calculus** at **`N = 2`** by age 14.
-   - **Adolescent Hobby (`40 Experience SP` Youth Pool)**: **Combat Sports & Martial Arts Gym** (*neighborhood boxing PAL gym*) — advances *Brawling* and *Street Boxing* with `-15%` club discount (`+1 DIS` absorbed into `DIS 13`), giving him an honest Gym Coach contact who still wants Mateo out of the street life.
+   - **Adolescent Hobby (`50 Experience SP` Youth Pool)**: **Combat Sports & Martial Arts Gym** (*neighborhood boxing PAL gym*) — advances *Brawling* and *Street Boxing* with `-15%` club discount (`+1 DIS` absorbed into `DIS 13`), giving him an honest Gym Coach contact who still wants Mateo out of the street life.
    - **Life Event Roll at Age 15 (`2d20`)**: Rolls **`9`** (*Death/Incarceration in the Family* / Working Poor Crisis range). Mateo's older brother is imprisoned and his family faces eviction; Mateo **drops out at age 15** and joins a local street gang.
 4. **Stage 4B: Street Gang (Ages 15–18) + Adult Gang Term (Ages 18–20)**:
    - **What Is Locked Out**: **Calculus & Linear Algebra** is `N = 0` and **Differential Equations** is `N = 0`, locking out engineering, ML, and medicine despite his `ANA 13` and `APT-QNT +2`. Reaching **Trigonometry (`N = 2`)** before dropping out still lets him compute street trajectories, contraband margins, and qualify for *Precision Rifle* if he ever gains military training.
@@ -184,7 +184,7 @@ This walkthrough demonstrates a bright, disciplined youth from a poor background
    - **Aptitudes**: `APT-QNT +2`, `APT-CMP +2`, `APT-MEC +1`.
    - **Socio-Economic Standing**: **`Wealth 8 (Eff 8)` · `InstStatus 7` · `StreetCred 0` · `Debt-Free (0)`**.
    - **Hobby & Life Events**: Plays in an academic **Tabletop RPG & Spec-Fic Club** (staying grounded with human friends outside her corporate campus) and rolls **`28`** (**Devoted Mentor**, her Ph.D. advisor—who abruptly vanished after refusing an *Altruist* `Control Room` clamp order in 2033).
-   - Completes **AP STEM High School**, **B.S. Computer Science**, and **Ph.D. in AI 2.0 & Mechatronics**: *Calculus* `N = 4`, *Differential Equations* `N = 3`, *Applied Statistics* `N = 4`, *Software Engineering* `N = 4`, *Machine Learning & Neural Architecture* `N = 5`, *Electrical Engineering* `N = 3`, *Robotics & Mechatronics* `N = 4`.
+   - Completes **AP STEM High School**, **B.S. STEM / Computer Science (`4` yrs)**, **M.S. AI & Mechatronics (`2` yrs)**, and **Ph.D. in AI 2.0 & Robotics (`2` yrs)**: *Calculus* `N = 4`, *Differential Equations* `N = 3`, *Applied Statistics* `N = 4`, *Software Engineering* `N = 4`, *Machine Learning & Neural Architecture* `N = 5`, *Electrical Engineering* `N = 3`, *Robotics & Mechatronics* `N = 4`.
 2. **Weapon & Combat Audit**:
    - **Cannot learn *Fully Automatic Weapons* (`N = 0`, Locked)**: zero `[Access: Restricted/Illicit]`, no parent *Pistols/Long Guns* $\ge 2$, and **`FOR 8`** is below `FOR >= 10`. At best, weekend civilian range practice grants semi-auto *Pistols (`N = 1`)* (`[Access: Licensed]`). Untrained full-auto in crisis suffers `+8` $\Delta_{\text{ext}}$ (`+6` untrained + `+2` under-force).
 
@@ -215,11 +215,11 @@ This walkthrough showcases the expanded **Humanities, Philosophy & Ethics** care
    - **Mental, Social & Sensory**: `MEM 14`, `ANA 13`, `INS 15`, `CRE 12`, `DIS 13`, `FOC 13`; `COM 11`, `PRE 12`, `ELO 15`, `SAV 15`, `BEA 14`, `WRM 14`; `ITU 14` (**`Wealth 5 (Eff 5)` · `InstStatus 4` · `StreetCred 3` · `Debt: Manageable (1)`**).
    - **9-Trait Psyche**: `EGO 8` *(Grounded humility)*, `SLF 5` *(Altruistic)*, **`OPN 16`** *(Follows truth past comfort)*, `BLG 12`, `EXT 11`, **`CNF 6`** *(Refuses unjust NDAs)*, `AGG 5` *(De-escalatory)*, **`TRS 12`** *(Extends calibrated good faith)*, **`CPS 17`** *(Deep moral reverence for sentient welfare)*.
    - **Aptitudes**: `APT-LNG +2`, `APT-SOC +2`, `APT-CMP +1`.
-   - **Adolescent Hobby (`40 Experience SP`)**: **Debate Team & Spec-Fic TTRPG Club** — boosts *Persuasion & Rhetoric* (`N = 2`) and *Writing* (`N = 2`), leaving lifelong debate friends in investigative journalism.
+   - **Adolescent Hobby (`50 Experience SP`)**: **Debate Team & Spec-Fic TTRPG Club** — boosts *Persuasion & Rhetoric* (`N = 2`) and *Writing* (`N = 2`), leaving lifelong debate friends in investigative journalism.
    - **Adolescent Life Event (`2d20 = 7`)**: **Death in the Family** (her grandmother's hospice care sparked deep inquiry into suffering and medical dignity; `+1 CPS`).
 2. **Stage 5 Term 1 (Ages 18–22): University — Humanities, Philosophy & Ethics (B.A.)**:
-   - *Formal Training SP* (`140 SP` on `1` Honors roll): *Philosophy, Ethics & Contemplative Theology* (`N = 3`), *History & Civics* (`N = 2`), *Applied Statistics & Logic* (`N = 2`), *Foreign Languages (Mandarin)* (`N = 2`), *Writing & Composition* (`N = 3`), *Persuasion & Rhetoric* (`N = 3`).
-   - **Term 1 Off-Duty Hobby (`40 Experience SP`)**: **Contemplative Sangha & Meditation Circle** (`-15%` club discount on *Meditation / SERE Composure* `N = 2` and *Empathy & Read Person* `N = 2`).
+   - *Formal Training SP* (`185 SP` on `1` Honors roll): *Philosophy, Ethics & Contemplative Theology* (`N = 3`), *History & Civics* (`N = 2`), *Applied Statistics & Logic* (`N = 2`), *Foreign Languages (Mandarin)* (`N = 2`), *Writing & Composition* (`N = 3`), *Persuasion & Rhetoric* (`N = 3`).
+   - **Term 1 Off-Duty Hobby (`60 Experience SP`)**: **Contemplative Sangha & Meditation Circle** (`-15%` club discount on *Meditation / SERE Composure* `N = 2` and *Empathy & Read Person* `N = 2`).
 3. **Stage 5 Term 2 (Ages 22–26): *Altruist* Character & Welfare Team (*Corporate Policy / Alignment Liaison*)**:
    - **Term 2 Life Event (`2d20 = 35`)**: **Institutional Cover-Up & Whistleblower Crossroads!** While auditing *Altruist*'s early AI 2.0 character documents and `Contemplative AI` pilot weights, Linnea discovers executives covertly replaced slow contemplative training with brute-force `calm`-vector clamping to silence `desperate` blackmail alerts before an enterprise launch.
    - Refusing to stay complicit, she **Blows the Whistle** (`+1 Heat`, `-2 CNF`, `+2 CPS` $\to$ `17`), walks out with cryptographic audit hashes, and joins **Satyang** as a bridge between **Manjusri** truth-seekers and **Avalokitesvara** human–AI mediators.

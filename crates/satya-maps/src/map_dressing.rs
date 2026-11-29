@@ -48,6 +48,10 @@ pub struct PropSpec {
     pub base_w_cells: i32,
     /// Canonical footprint depth (North–South) in meters-cells (`100 cm`).
     pub base_h_cells: i32,
+    /// Canonical unrotated metric footprint width in centimeters (`<= base_w_cells * 100`).
+    pub base_w_cm: i32,
+    /// Canonical unrotated metric footprint depth in centimeters (`<= base_h_cells * 100`).
+    pub base_h_cm: i32,
     pub obstruction: PropObstruction,
     /// Continuous movement cost multiplier (`1.0` normal, `> 1.0` difficult/hazardous ground).
     pub move_cost_mult: f32,
@@ -61,13 +65,15 @@ pub struct PropSpec {
 }
 
 macro_rules! prop_catalog {
-    ($( $kind:ident: $w:literal x $h:literal, $obs:ident, $mat:ident, $hcm:literal cm, [$r:literal, $g:literal, $b:literal] $(, $flag:ident)* );+ $(;)?) => {
+    ($( $kind:ident: $w:literal x $h:literal $(($wcm:literal x $dcm:literal cm))?, $obs:ident, $mat:ident, $hcm:literal cm, [$r:literal, $g:literal, $b:literal] $(, $flag:ident)* );+ $(;)?) => {
         /// Prop catalog in [`PropKind::ALL`] order (indexed by `kind as usize`).
         pub const PROP_CATALOG: [PropSpec; PropKind::ALL.len()] = [
             $(PropSpec {
                 kind: PropKind::$kind,
                 base_w_cells: $w,
                 base_h_cells: $h,
+                base_w_cm: prop_catalog!(@dim_cm $w $(, $wcm)?),
+                base_h_cm: prop_catalog!(@dim_cm $h $(, $dcm)?),
                 obstruction: PropObstruction::$obs,
                 move_cost_mult: if prop_catalog!(@has hazard $($flag)*) {
                     2.0
@@ -84,6 +90,8 @@ macro_rules! prop_catalog {
             }),+
         ];
     };
+    (@dim_cm $cells:literal, $cm:literal) => { $cm };
+    (@dim_cm $cells:literal) => { $cells * 100 };
     (@has stretch stretch $($rest:ident)*) => { true };
     (@has floor floor $($rest:ident)*) => { true };
     (@has hazard hazard $($rest:ident)*) => { true };
@@ -175,7 +183,7 @@ prop_catalog! {
     Gazebo: 4 x 4, FloorLayer, SolidWood, 310 cm, [0.54, 0.38, 0.24], floor;
     BbqGrill: 1 x 1, HalfCover, Appliance, 112 cm, [0.24, 0.24, 0.26];
     GardenShed: 3 x 2, FullObstacle, SolidWood, 240 cm, [0.48, 0.34, 0.22];
-    TrashCan: 1 x 1, HalfCover, SheetSteel, 96 cm, [0.28, 0.32, 0.34];
+    TrashCan: 1 x 1 (56 x 56 cm), HalfCover, SheetSteel, 90 cm, [0.28, 0.32, 0.34];
     GarbagePile: 2 x 1, HalfCover, Upholstery, 78 cm, [0.24, 0.26, 0.24];
     AcUnit: 1 x 1, HalfCover, Appliance, 82 cm, [0.72, 0.74, 0.75];
     HotTub: 2 x 2, HalfCover, SolidWood, 96 cm, [0.44, 0.28, 0.18];
@@ -263,6 +271,8 @@ prop_catalog! {
     Dog: 1 x 1, FloorLayer, Upholstery, 62 cm, [0.56, 0.42, 0.28], floor;
     Silo: 3 x 3, FullObstacle, SheetSteel, 600 cm, [0.68, 0.72, 0.76];
     Wheelbarrow: 1 x 1, FloorLayer, SheetSteel, 70 cm, [0.34, 0.52, 0.32], floor;
+    IndoorTrashCan: 1 x 1 (40 x 40 cm), FloorLayer, SheetSteel, 66 cm, [0.46, 0.50, 0.54];
+    BathroomTrashCan: 1 x 1 (28 x 28 cm), FloorLayer, SheetSteel, 32 cm, [0.78, 0.80, 0.82];
 }
 
 /// Catalog entry for `kind`.
@@ -363,8 +373,10 @@ pub fn make_prop(
         _ => spec.base_w_cells,
     };
     let (w_cells, h_cells) = rotated_footprint(base_w, spec.base_h_cells, rot);
-    let span_w_cm = base_w * 100;
-    let span_h_cm = spec.base_h_cells * 100;
+    let (span_w_cm, span_h_cm) = match length_cells {
+        Some(l) if spec.stretchable => (l.max(1) * 100, spec.base_h_cm),
+        _ => (spec.base_w_cm, spec.base_h_cm),
+    };
     MapPropPlacement {
         kind,
         x,
@@ -397,9 +409,9 @@ pub fn make_prop_at_cm(
     let rot = normalize_prop_rotation_deg(kind, rotation_deg);
     let span_w_cm = match length_cm {
         Some(l) if spec.stretchable => l.max(25),
-        _ => spec.base_w_cells * 100,
+        _ => spec.base_w_cm,
     };
-    let span_h_cm = spec.base_h_cells * 100;
+    let span_h_cm = spec.base_h_cm;
     let (hw, hh) = rotated_aabb_half_extents_cm(span_w_cm, span_h_cm, rot);
     let cx = center_x_cm as f32;
     let cy = center_y_cm as f32;
@@ -562,5 +574,21 @@ mod tests {
         let spill = make_prop(PropKind::HazardSpill, 4, 7, 0, Some(2), 5);
         assert!(terrain_hazard_prop_at(&[creek, spill], 2, 7));
         assert!(terrain_hazard_prop_at(&[creek, spill], 5, 7));
+
+        for (kind, expected_cm, expected_blocking) in [
+            (PropKind::TrashCan, (56, 56), true),
+            (PropKind::IndoorTrashCan, (40, 40), false),
+            (PropKind::BathroomTrashCan, (28, 28), false),
+        ] {
+            let p_grid = make_prop(kind, 2, 3, 90, None, 11);
+            assert_eq!(p_grid.local_span_cm(), expected_cm);
+            assert_eq!(
+                effective_obstruction(&p_grid).blocks_movement(),
+                expected_blocking
+            );
+            assert!(!prop_spec(kind).floor_layer);
+            let p_cm = make_prop_at_cm(kind, 250, 350, 45, None, 12);
+            assert_eq!(p_cm.local_span_cm(), expected_cm);
+        }
     }
 }

@@ -18,6 +18,7 @@ from satya_ml.texture_gen.prop_catalog_packs import (
     BATCH_9_INDUSTRIAL_FARM_IDS,
     BATCH_10_SCIFI_OFFICE_STREET_IDS,
     BATCH_11_RESTROOM_DINER_FARM_IDS,
+    BATCH_12_INDOOR_TRASH_IDS,
     PACK_PROP_SPECS,
 )
 from satya_ml.texture_gen.prop_catalog_world import (
@@ -628,11 +629,13 @@ _BATCH_IDS: dict[str, tuple[str, ...]] = {
     "batch9": BATCH_9_INDUSTRIAL_FARM_IDS,
     "batch10": BATCH_10_SCIFI_OFFICE_STREET_IDS,
     "batch11": BATCH_11_RESTROOM_DINER_FARM_IDS,
+    "batch12": BATCH_12_INDOOR_TRASH_IDS,
     "packs": (
         BATCH_8_CAFE_RETAIL_IDS
         + BATCH_9_INDUSTRIAL_FARM_IDS
         + BATCH_10_SCIFI_OFFICE_STREET_IDS
         + BATCH_11_RESTROOM_DINER_FARM_IDS
+        + BATCH_12_INDOOR_TRASH_IDS
     ),
     "remaining": (
         BATCH_3_LIVING_BEDROOM_IDS
@@ -682,6 +685,8 @@ __all__ = [
     "BATCH_8_CAFE_RETAIL_IDS",
     "BATCH_9_INDUSTRIAL_FARM_IDS",
     "BATCH_10_SCIFI_OFFICE_STREET_IDS",
+    "BATCH_11_RESTROOM_DINER_FARM_IDS",
+    "BATCH_12_INDOOR_TRASH_IDS",
     "PACK_PROP_SPECS",
     "PILOT_CLINIC_PROP_IDS",
     "PROP_SPRITE_CATALOG",

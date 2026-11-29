@@ -12,6 +12,7 @@ use crate::characteristics::{
     CharacterAptitudes, CharacterCharacteristics, compute_academic_study_controller,
 };
 use crate::define_coded_enum;
+pub use crate::lifepath_specialties::*;
 use crate::skills_trees::SkillAccessTier;
 
 define_coded_enum! {
@@ -121,6 +122,12 @@ pub struct CareerEntryContext<'a> {
     pub academic_tree_frozen: bool,
     pub prior_tracks: &'a [CareerTermTrack],
     pub prior_honors_count: usize,
+    pub service_grade: Option<MilitaryServiceGrade>,
+    pub specialty: Option<CareerSpecialty>,
+    pub prior_military_terms: usize,
+    pub prior_military_successes: usize,
+    pub prior_total_successes: usize,
+    pub duration_years: u8,
     pub chars: &'a CharacterCharacteristics,
     pub aptitudes: &'a CharacterAptitudes,
     pub echelon_override: Option<CareerEchelonTier>,
@@ -129,6 +136,13 @@ pub struct CareerEntryContext<'a> {
 /// Socio-economic evaluation of entering a specific Stage 5 Career Term (`Socio-Economic -> Lifepath`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CareerTermEntryEvaluation {
+    pub resolved_service_grade: Option<MilitaryServiceGrade>,
+    pub resolved_specialty: Option<CareerSpecialty>,
+    pub duration_years: u8,
+    pub age_start: u32,
+    pub age_end: u32,
+    pub formal_sp_granted: usize,
+    pub experience_sp_granted: usize,
     pub funding_mode: CareerFundingMode,
     pub debt_added: u8,
     /// Net TN_edu modifier (`< 0` patronage/cred edge, `> 0` glass-ceiling or clearance friction).
@@ -349,74 +363,157 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
+    /// Canonical Stage 5 Career, Higher Education, Military Service, or Security/Underworld Track
+    /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum CareerTermTrack [count = 14] {
-        UniversityUndergraduateStem => {
-            code: "UNIVERSITY_STEM",
-            label: "University — STEM / Engineering (B.S. / M.S. / Ph.D.)",
-            aliases: ["UNIVERSITY_UNDERGRADUATE_STEM"],
+    pub enum CareerTermTrack [count = 17] {
+        // === Higher Education & Professional Schools ===
+        #[serde(
+            alias = "UNIVERSITY_STEM",
+            alias = "UNIVERSITY_UNDERGRADUATE_STEM",
+            alias = "UNIV_HUMANITIES",
+            alias = "UNIVERSITY_HUMANITIES_LAW_ETHICS"
+        )]
+        UniversityUndergraduate => {
+            code: "UNIVERSITY_UNDERGRADUATE",
+            label: "University Undergraduate (B.S. / B.A. — 4 yr)",
+            aliases: [
+                "UNIVERSITY_STEM",
+                "UNIVERSITY_UNDERGRADUATE_STEM",
+                "UNIV_HUMANITIES",
+                "UNIVERSITY_HUMANITIES_LAW_ETHICS"
+            ],
         },
-        MedicalSchoolAndResidency => {
-            code: "MEDICAL_SCHOOL",
-            label: "Medical School & Surgical Residency",
-            aliases: ["MEDICAL_SCHOOL_AND_RESIDENCY"],
+        #[serde(alias = "MASTERS_PHD", alias = "GRAD_SCHOOL")]
+        GraduateSchool => {
+            code: "GRADUATE_SCHOOL",
+            label: "Graduate School — Master's / Ph.D. (2 yr/term)",
+            aliases: ["MASTERS_PHD", "GRAD_SCHOOL"],
         },
-        UniversityHumanitiesLawEthics => {
-            code: "UNIV_HUMANITIES",
-            label: "University — Humanities, Law, Philosophy & Ethics (B.A. / J.D. / Ph.D.)",
-            aliases: ["UNIVERSITY_HUMANITIES_LAW_ETHICS"],
+        #[serde(
+            alias = "MEDICAL_SCHOOL",
+            alias = "MEDICAL_SCHOOL_AND_RESIDENCY",
+            alias = "LAW_SCHOOL"
+        )]
+        MedicalAndLawProfessional => {
+            code: "PROFESSIONAL_MED_LAW",
+            label: "Professional School — Medical, Residency, Law & Vet (4 yr)",
+            aliases: [
+                "MEDICAL_AND_LAW_PROFESSIONAL",
+                "MEDICAL_SCHOOL",
+                "MEDICAL_SCHOOL_AND_RESIDENCY",
+                "LAW_SCHOOL"
+            ],
         },
+
+        // === Military Services (6 Branches) ===
+        #[serde(
+            alias = "ARMY",
+            alias = "MILITARY_COMBAT_ARMS",
+            alias = "MILITARY_COMBAT_ARMS_SPEC_OPS"
+        )]
+        MilitaryArmy => {
+            code: "MILITARY_ARMY",
+            label: "Military Service — Army (2 or 4 yr)",
+            aliases: ["ARMY", "MILITARY_COMBAT_ARMS", "MILITARY_COMBAT_ARMS_SPEC_OPS"],
+        },
+        #[serde(alias = "NAVY")]
+        MilitaryNavy => {
+            code: "MILITARY_NAVY",
+            label: "Military Service — Navy (2 or 4 yr)",
+            aliases: ["NAVY"],
+        },
+        #[serde(alias = "AIR_FORCE", alias = "USAF")]
+        MilitaryAirForce => {
+            code: "MILITARY_AIR_FORCE",
+            label: "Military Service — Air Force (2 or 4 yr)",
+            aliases: ["AIR_FORCE", "USAF"],
+        },
+        #[serde(alias = "MARINES", alias = "USMC")]
+        MilitaryMarines => {
+            code: "MILITARY_MARINES",
+            label: "Military Service — Marines (2 or 4 yr)",
+            aliases: ["MARINES", "USMC"],
+        },
+        #[serde(alias = "COAST_GUARD", alias = "USCG")]
+        MilitaryCoastGuard => {
+            code: "MILITARY_COAST_GUARD",
+            label: "Military Service — Coast Guard (2 or 4 yr)",
+            aliases: ["COAST_GUARD", "USCG"],
+        },
+        #[serde(alias = "SPACE_FORCE", alias = "USSF")]
+        MilitarySpaceForce => {
+            code: "MILITARY_SPACE_FORCE",
+            label: "Military Service — Space Force (4 yr)",
+            aliases: ["SPACE_FORCE", "USSF"],
+        },
+
+        // === Unified Security, Law Enforcement, Intelligence & PMC ===
+        #[serde(
+            alias = "LAW_ENFORCEMENT_SWAT",
+            alias = "LAW_ENFORCEMENT_SWAT_DETECTIVE",
+            alias = "CORPORATE_SECOPS",
+            alias = "CORPORATE_SEC_OPS_EXECUTIVE_PROTECTION",
+            alias = "INTELLIGENCE_CLANDESTINE",
+            alias = "INTELLIGENCE_SERVICE_CLANDESTINE"
+        )]
+        SecurityEnforcementIntelligence => {
+            code: "SECURITY_ENFORCEMENT_INTEL",
+            label: "Security, Law Enforcement, Intelligence & PMC",
+            aliases: [
+                "SECURITY_ENFORCEMENT_INTELLIGENCE",
+                "LAW_ENFORCEMENT_SWAT",
+                "LAW_ENFORCEMENT_SWAT_DETECTIVE",
+                "CORPORATE_SECOPS",
+                "CORPORATE_SEC_OPS_EXECUTIVE_PROTECTION",
+                "INTELLIGENCE_CLANDESTINE",
+                "INTELLIGENCE_SERVICE_CLANDESTINE"
+            ],
+        },
+
+        // === Corporate, Civic, Cyber, Underworld, Trades & Rural ===
+        #[serde(alias = "CORPORATE_MANAGEMENT_FINANCE_POLICY")]
         CorporateManagementFinancePolicy => {
             code: "CORPORATE_POLICY",
             label: "Corporate Management, Quantitative Finance & Policy",
             aliases: ["CORPORATE_MANAGEMENT_FINANCE_POLICY"],
         },
+        #[serde(alias = "JOURNALISM_MEDIA_PERFORMING_ARTS")]
         JournalismMediaPerformingArts => {
             code: "JOURNALISM_MEDIA",
             label: "Journalism, Media, PR & Performing Arts",
             aliases: ["JOURNALISM_MEDIA_PERFORMING_ARTS"],
         },
+        #[serde(alias = "GRASSROOTS_ACTIVISM_HUMANITARIAN_NGO")]
         GrassrootsActivismHumanitarianNgo => {
             code: "GRASSROOTS_NGO",
             label: "Grassroots Activism, Humanitarian NGO & Contemplative Ministry",
             aliases: ["GRASSROOTS_ACTIVISM_HUMANITARIAN_NGO"],
         },
+        #[serde(alias = "CYBERSECURITY_AI_RED_TEAMING")]
         CybersecurityAiRedTeaming => {
             code: "CYBER_RED_TEAM",
             label: "Cybersecurity, AI Red-Teaming & Underground Collective",
             aliases: ["CYBERSECURITY_AI_RED_TEAMING"],
         },
-        MilitaryCombatArmsSpecOps => {
-            code: "MILITARY_COMBAT_ARMS",
-            label: "Military Service — Combat Arms / Special Operations",
-            aliases: ["MILITARY_COMBAT_ARMS_SPEC_OPS"],
-        },
-        LawEnforcementSwatDetective => {
-            code: "LAW_ENFORCEMENT_SWAT",
-            label: "Law Enforcement / SWAT / Detective Bureau",
-            aliases: ["LAW_ENFORCEMENT_SWAT_DETECTIVE"],
-        },
-        CorporateSecOpsExecutiveProtection => {
-            code: "CORPORATE_SECOPS",
-            label: "Corporate SecOps, Private Military & Executive Protection",
-            aliases: ["CORPORATE_SEC_OPS_EXECUTIVE_PROTECTION"],
-        },
-        IntelligenceServiceClandestine => {
-            code: "INTELLIGENCE_CLANDESTINE",
-            label: "Intelligence Service / Clandestine Operations",
-            aliases: ["INTELLIGENCE_SERVICE_CLANDESTINE"],
-        },
+        #[serde(alias = "ORGANIZED_CRIME_CARTEL_SYNDICATE")]
         OrganizedCrimeCartelSyndicate => {
             code: "ORGANIZED_CRIME_SYNDICATE",
             label: "Organized Crime / Cartel / Street Syndicate",
             aliases: ["ORGANIZED_CRIME_CARTEL_SYNDICATE"],
         },
+        #[serde(alias = "BLUE_COLLAR_TRADES_MERCHANT_MARINE")]
         BlueCollarTradesMerchantMarine => {
             code: "BLUE_COLLAR_TRADES",
             label: "Blue-Collar Trades / Industrial Tech / Merchant Marine",
             aliases: ["BLUE_COLLAR_TRADES_MERCHANT_MARINE"],
         },
+        #[serde(
+            alias = "RURAL_AGRARIAN_FRONTIER_RANGER",
+            alias = "RURAL_RANGER",
+            alias = "AGRARIAN_RANGER"
+        )]
         RuralAgrarianFrontierRanger => {
             code: "RURAL_AGRARIAN_RANGER",
             label: "Rural, Agrarian, Wilderness Guide & Frontier Ranger",
@@ -426,43 +523,63 @@ define_coded_enum! {
 }
 
 impl CareerTermTrack {
-    /// Institutional `[Access]` tags granted upon entering this Career Term
-    /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
+    /// Parses either a current canonical track code or a legacy 14-track code, returning both
+    /// the resolved [`CareerTermTrack`] and any implied legacy [`CareerSpecialty`].
     #[must_use]
-    pub const fn granted_access_tags(self) -> &'static [SkillAccessTier] {
-        match self {
-            Self::UniversityUndergraduateStem
-            | Self::MedicalSchoolAndResidency
-            | Self::UniversityHumanitiesLawEthics
-            | Self::CorporateManagementFinancePolicy => &[
-                SkillAccessTier::Academic,
-                SkillAccessTier::VocationalLicensed,
-            ],
-            Self::MilitaryCombatArmsSpecOps
-            | Self::LawEnforcementSwatDetective
-            | Self::CorporateSecOpsExecutiveProtection => &[
-                SkillAccessTier::Restricted,
-                SkillAccessTier::VocationalLicensed,
-            ],
-            Self::IntelligenceServiceClandestine => &[
-                SkillAccessTier::Restricted,
-                SkillAccessTier::Illicit,
-                SkillAccessTier::VocationalLicensed,
-            ],
-            Self::CybersecurityAiRedTeaming => &[
-                SkillAccessTier::VocationalLicensed,
-                SkillAccessTier::Illicit,
-            ],
-            Self::OrganizedCrimeCartelSyndicate => &[SkillAccessTier::Illicit],
-            Self::JournalismMediaPerformingArts
-            | Self::GrassrootsActivismHumanitarianNgo
-            | Self::BlueCollarTradesMerchantMarine
-            | Self::RuralAgrarianFrontierRanger => &[SkillAccessTier::VocationalLicensed],
-        }
+    pub fn from_legacy_code_with_specialty(code: &str) -> Option<(Self, Option<CareerSpecialty>)> {
+        let norm = code.trim().to_ascii_uppercase();
+        let legacy_spec = match norm.as_str() {
+            "UNIVERSITY_STEM" | "UNIVERSITY_UNDERGRADUATE_STEM" => {
+                Some(CareerSpecialty::StemEngineeringHardScience)
+            }
+            "UNIV_HUMANITIES" | "UNIVERSITY_HUMANITIES_LAW_ETHICS" => {
+                Some(CareerSpecialty::HumanitiesPhilosophyArts)
+            }
+            "MEDICAL_SCHOOL" | "MEDICAL_SCHOOL_AND_RESIDENCY" => {
+                Some(CareerSpecialty::MedicalSchoolMd)
+            }
+            "LAW_SCHOOL" => Some(CareerSpecialty::LawSchoolJdClerkship),
+            "MILITARY_COMBAT_ARMS" | "MILITARY_COMBAT_ARMS_SPEC_OPS" => {
+                Some(CareerSpecialty::MilCombatArms)
+            }
+            "LAW_ENFORCEMENT_SWAT" | "LAW_ENFORCEMENT_SWAT_DETECTIVE" => {
+                Some(CareerSpecialty::LeSwatFederalTactical)
+            }
+            "CORPORATE_SECOPS" | "CORPORATE_SEC_OPS_EXECUTIVE_PROTECTION" => {
+                Some(CareerSpecialty::CorporateSecOpsExecProtection)
+            }
+            "INTELLIGENCE_CLANDESTINE" | "INTELLIGENCE_SERVICE_CLANDESTINE" => {
+                Some(CareerSpecialty::IntelClandestineOps)
+            }
+            _ => None,
+        };
+        Self::from_code_str(&norm).map(|trk| (trk, legacy_spec))
     }
 
-    /// Maximum skill level advancement (`+1` to `+2`) per 4-year term in a single node
+    /// Institutional `[Access]` tags granted upon entering `(self, specialty)`
     /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
+    #[must_use]
+    pub fn granted_access_tags_for(
+        self,
+        spec: Option<CareerSpecialty>,
+    ) -> &'static [SkillAccessTier] {
+        granted_access_tags_for_track_specialty(self, spec)
+    }
+
+    /// Institutional `[Access]` tags granted by this track's default specialty.
+    #[must_use]
+    pub fn granted_access_tags(self) -> &'static [SkillAccessTier] {
+        self.granted_access_tags_for(self.default_specialty())
+    }
+
+    /// Maximum skill level advancement per term (`+1` for 2-yr terms, `+2` for 4-yr terms)
+    /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
+    #[must_use]
+    pub const fn max_level_gain_for_duration(duration_years: u8) -> usize {
+        if duration_years <= 2 { 1 } else { 2 }
+    }
+
+    /// Maximum skill level advancement (`+1` to `+2`) per 4-year term in a single node.
     #[must_use]
     pub const fn max_level_gain_per_term(self) -> usize {
         2
@@ -471,310 +588,232 @@ impl CareerTermTrack {
     /// Governing characteristic and aptitude values (`(c_mental_or_career, apt_career)`) for term advancement rolls
     /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
     #[must_use]
-    pub fn eval_controllers(
+    pub fn eval_controllers_for(
         self,
+        spec: Option<CareerSpecialty>,
         chars: &CharacterCharacteristics,
         aptitudes: &CharacterAptitudes,
     ) -> (i32, i32) {
-        match self {
-            Self::UniversityUndergraduateStem => {
-                (chars.ana, aptitudes.apt_qnt.max(aptitudes.apt_cmp))
+        use CareerSpecialty::*;
+        let resolved = self.resolve_specialty(spec);
+        match (self, resolved) {
+            (Self::UniversityUndergraduate, Some(PreMedLifeSciences)) => {
+                (chars.mem.max(chars.ana), aptitudes.apt_bio)
             }
-            Self::MedicalSchoolAndResidency => (chars.mem.max(chars.ana), aptitudes.apt_bio),
-            Self::UniversityHumanitiesLawEthics => (
+            (
+                Self::UniversityUndergraduate,
+                Some(PreLawPoliticalScience | HumanitiesPhilosophyArts),
+            ) => (
                 chars.mem.max(chars.ins),
                 aptitudes.apt_lng.max(aptitudes.apt_soc),
             ),
-            Self::CorporateManagementFinancePolicy => (
+            (Self::UniversityUndergraduate, Some(AgricultureForestryVetSci)) => (
+                chars.ins.max(chars.mem),
+                aptitudes.apt_bio.max(aptitudes.apt_mec),
+            ),
+            (Self::UniversityUndergraduate, Some(EconomicsBusinessPolicy)) => (
+                chars.ana.max(chars.elo),
+                aptitudes.apt_qnt.max(aptitudes.apt_soc),
+            ),
+            (Self::UniversityUndergraduate, _) => {
+                (chars.ana, aptitudes.apt_qnt.max(aptitudes.apt_cmp))
+            }
+            (
+                Self::GraduateSchool,
+                Some(MastersHumanitiesPolicyMba | DoctoralPhdHumanitiesSocial),
+            ) => (
+                chars.mem.max(chars.ins).max(chars.elo),
+                aptitudes.apt_lng.max(aptitudes.apt_soc),
+            ),
+            (Self::GraduateSchool, _) => (
+                chars.ana.max(chars.cre),
+                aptitudes.apt_qnt.max(aptitudes.apt_cmp).max(aptitudes.apt_bio),
+            ),
+            (Self::MedicalAndLawProfessional, Some(LawSchoolJdClerkship)) => (
+                chars.mem.max(chars.elo).max(chars.ana),
+                aptitudes.apt_lng.max(aptitudes.apt_soc),
+            ),
+            (Self::MedicalAndLawProfessional, Some(VeterinarySchoolDvm)) => {
+                (chars.mem.max(chars.ins), aptitudes.apt_bio)
+            }
+            (Self::MedicalAndLawProfessional, _) => {
+                (chars.mem.max(chars.ana), aptitudes.apt_bio)
+            }
+            (t, Some(MilMedicalCorps)) if t.is_military_service() => {
+                (chars.mem.max(chars.dex), aptitudes.apt_bio)
+            }
+            (t, Some(MilJagLegal)) if t.is_military_service() => (
+                chars.mem.max(chars.elo).max(chars.ana),
+                aptitudes.apt_lng.max(aptitudes.apt_soc),
+            ),
+            (t, Some(MilHumintCiPsyops)) if t.is_military_service() => (
+                chars.ins.max(chars.elo).max(chars.sav),
+                aptitudes.apt_soc.max(aptitudes.apt_lng),
+            ),
+            (
+                t,
+                Some(
+                    MilSigintEwCyber
+                    | MilOrbitalOperations
+                    | MilNavyNuclearPower
+                    | MilAerospaceMaintenanceEng
+                    | MilEodDivingCbrn,
+                ),
+            ) if t.is_military_service() => (
+                chars.ana.max(chars.foc),
+                aptitudes
+                    .apt_cmp
+                    .max(aptitudes.apt_qnt)
+                    .max(aptitudes.apt_mec),
+            ),
+            (t, Some(MilMechanicsOrdnance)) if t.is_military_service() => {
+                (chars.dex.max(chars.ana), aptitudes.apt_mec.max(aptitudes.apt_fin))
+            }
+            (t, Some(MilLogisticsSupply)) if t.is_military_service() => (
+                chars.ana.max(chars.ins).max(chars.elo),
+                aptitudes.apt_qnt.max(aptitudes.apt_soc),
+            ),
+            (t, Some(MilAviation | MilSpacecraftFlight)) if t.is_military_service() => (
+                chars.dex.max(chars.kin).max(chars.foc),
+                aptitudes.apt_mec.max(aptitudes.apt_kin),
+            ),
+            (t, Some(MilSpecialOperations)) if t.is_military_service() => (
+                chars.for_stat.max(chars.fit).max(chars.dex),
+                aptitudes.apt_kin.max(aptitudes.apt_fin),
+            ),
+            (
+                Self::MilitaryArmy
+                | Self::MilitaryNavy
+                | Self::MilitaryAirForce
+                | Self::MilitaryMarines
+                | Self::MilitaryCoastGuard
+                | Self::MilitarySpaceForce,
+                _,
+            ) => (
+                chars.for_stat.max(chars.dex),
+                aptitudes.apt_fin.max(aptitudes.apt_kin),
+            ),
+            (Self::SecurityEnforcementIntelligence, Some(IntelAnalystSigint)) => (
+                chars.ins.max(chars.ana),
+                aptitudes.apt_cmp.max(aptitudes.apt_soc),
+            ),
+            (Self::SecurityEnforcementIntelligence, Some(IntelClandestineOps)) => (
+                chars.ins.max(chars.elo).max(chars.sav).max(chars.bea),
+                aptitudes.apt_soc.max(aptitudes.apt_cmp),
+            ),
+            (Self::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection)) => (
+                chars.dis.max(chars.sig).max(chars.bea),
+                aptitudes.apt_fin.max(aptitudes.apt_soc),
+            ),
+            (Self::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor)) => (
+                chars.for_stat.max(chars.dex).max(chars.dis),
+                aptitudes.apt_fin.max(aptitudes.apt_kin),
+            ),
+            (Self::SecurityEnforcementIntelligence, _) => (
+                chars.ins.max(chars.sig).max(chars.sav),
+                aptitudes.apt_soc.max(aptitudes.apt_fin),
+            ),
+            (Self::CorporateManagementFinancePolicy, _) => (
                 chars.ana.max(chars.elo).max(chars.bea),
                 aptitudes.apt_qnt.max(aptitudes.apt_soc),
             ),
-            Self::JournalismMediaPerformingArts => (
+            (Self::JournalismMediaPerformingArts, _) => (
                 chars.cre.max(chars.elo).max(chars.sav),
                 aptitudes
                     .apt_lng
                     .max(aptitudes.apt_soc)
                     .max(aptitudes.apt_aud),
             ),
-            Self::GrassrootsActivismHumanitarianNgo => (
+            (Self::GrassrootsActivismHumanitarianNgo, _) => (
                 chars.ins.max(chars.elo).max(chars.wrm),
                 aptitudes.apt_soc.max(aptitudes.apt_bio),
             ),
-            Self::CybersecurityAiRedTeaming => (
+            (Self::CybersecurityAiRedTeaming, _) => (
                 chars.ana.max(chars.cre),
                 aptitudes.apt_cmp.max(aptitudes.apt_qnt),
             ),
-            Self::MilitaryCombatArmsSpecOps => (
-                chars.for_stat.max(chars.dex),
-                aptitudes.apt_fin.max(aptitudes.apt_kin),
-            ),
-            Self::LawEnforcementSwatDetective => (
-                chars.ins.max(chars.sig).max(chars.sav),
-                aptitudes.apt_soc.max(aptitudes.apt_fin),
-            ),
-            Self::CorporateSecOpsExecutiveProtection => (
-                chars.dis.max(chars.sig).max(chars.bea),
-                aptitudes.apt_fin.max(aptitudes.apt_soc),
-            ),
-            Self::IntelligenceServiceClandestine => (
-                chars.ins.max(chars.elo).max(chars.sav).max(chars.bea),
-                aptitudes.apt_soc.max(aptitudes.apt_cmp),
-            ),
-            Self::OrganizedCrimeCartelSyndicate => (
+            (Self::OrganizedCrimeCartelSyndicate, _) => (
                 chars.pre.max(chars.ins).max(chars.sav),
                 aptitudes.apt_soc.max(aptitudes.apt_fin),
             ),
-            Self::BlueCollarTradesMerchantMarine => (chars.dex.max(chars.ana), aptitudes.apt_mec),
-            Self::RuralAgrarianFrontierRanger => (
+            (Self::BlueCollarTradesMerchantMarine, _) => (chars.dex.max(chars.ana), aptitudes.apt_mec),
+            (Self::RuralAgrarianFrontierRanger, _) => (
                 chars.ins.max(chars.sig.max(chars.fit)),
                 aptitudes.apt_bio.max(aptitudes.apt_mec),
             ),
         }
     }
 
-    /// Canonical Socio-Economic Entry & Exit profile for this Stage 5 Career Track.
+    /// Governing characteristic and aptitude values using this track's default specialty.
     #[must_use]
-    pub const fn economic_profile(self) -> CareerEconomicProfile {
-        match self {
-            Self::UniversityUndergraduateStem => CareerEconomicProfile {
-                requires_tuition_wealth_min: Some(6),
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 6,
-                target_institutional_status: 6,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "Faculty Lab Advisor / Tech Incubator Alum",
-                base_contact_reach: 2,
-            },
-            Self::MedicalSchoolAndResidency => CareerEconomicProfile {
-                requires_tuition_wealth_min: Some(7),
-                high_status_institutional: true,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 7,
-                target_institutional_status: 7,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "Attending Trauma Surgeon / Hospital Chief",
-                base_contact_reach: 3,
-            },
-            Self::UniversityHumanitiesLawEthics => CareerEconomicProfile {
-                requires_tuition_wealth_min: Some(6),
-                high_status_institutional: true,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 6,
-                target_institutional_status: 7,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "Law Clerk / Ethics Review Fellow",
-                base_contact_reach: 2,
-            },
-            Self::CorporateManagementFinancePolicy => CareerEconomicProfile {
-                requires_tuition_wealth_min: Some(6),
-                high_status_institutional: true,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 8,
-                target_institutional_status: 8,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "Corporate VP / Regulatory Lobbyist",
-                base_contact_reach: 3,
-            },
-            Self::JournalismMediaPerformingArts => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: true,
-                target_wealth_tier: 5,
-                target_institutional_status: 5,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "Investigative Editor / Producer",
-                base_contact_reach: 2,
-            },
-            Self::GrassrootsActivismHumanitarianNgo => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: true,
-                target_wealth_tier: 4,
-                target_institutional_status: 4,
-                street_cred_gain: 2,
-                heat_gain: 0,
-                contact_role: "Mutual-Aid Director / Union Organizer",
-                base_contact_reach: 2,
-            },
-            Self::CybersecurityAiRedTeaming => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: true,
-                target_wealth_tier: 6,
-                target_institutional_status: 5,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "Zero-Day Broker / Red-Team Lead",
-                base_contact_reach: 2,
-            },
-            Self::MilitaryCombatArmsSpecOps => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 5,
-                target_institutional_status: 6,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "Platoon Sergeant / Arms Quartermaster",
-                base_contact_reach: 2,
-            },
-            Self::LawEnforcementSwatDetective => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: true,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 5,
-                target_institutional_status: 7,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "Precinct Detective / Forensic Lab Supervisor",
-                base_contact_reach: 2,
-            },
-            Self::CorporateSecOpsExecutiveProtection => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: true,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 7,
-                target_institutional_status: 7,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: "SecOps Watch Commander / Private Contractor",
-                base_contact_reach: 3,
-            },
-            Self::IntelligenceServiceClandestine => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: true,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 6,
-                target_institutional_status: 8,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "Desk Handler / Signals Station Liaison",
-                base_contact_reach: 3,
-            },
-            Self::OrganizedCrimeCartelSyndicate => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: true,
-                target_wealth_tier: 6,
-                target_institutional_status: 2,
-                street_cred_gain: 2,
-                heat_gain: 1,
-                contact_role: "Syndicate Fixer / Quartermaster",
-                base_contact_reach: 2,
-            },
-            Self::BlueCollarTradesMerchantMarine => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 5,
-                target_institutional_status: 4,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "Port Master / Union Master Machinist",
-                base_contact_reach: 2,
-            },
-            Self::RuralAgrarianFrontierRanger => CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: false,
-                requires_clean_clearance: false,
-                underworld_or_grassroots: true,
-                target_wealth_tier: 4,
-                target_institutional_status: 4,
-                street_cred_gain: 1,
-                heat_gain: 0,
-                contact_role: "County Warden / Frontier Bush Pilot",
-                base_contact_reach: 2,
-            },
-        }
+    pub fn eval_controllers(
+        self,
+        chars: &CharacterCharacteristics,
+        aptitudes: &CharacterAptitudes,
+    ) -> (i32, i32) {
+        self.eval_controllers_for(self.default_specialty(), chars, aptitudes)
     }
 
-    /// Track-specific role title for a given [`CareerEchelonTier`].
+    /// Canonical Socio-Economic Entry & Exit profile for `(self, specialty)`.
     #[must_use]
-    pub const fn echelon_role_title(self, echelon: CareerEchelonTier) -> &'static str {
-        match (self, echelon) {
-            (Self::UniversityUndergraduateStem, CareerEchelonTier::EntryRank) => "B.S. STEM Undergraduate",
-            (Self::UniversityUndergraduateStem, CareerEchelonTier::MidSpecialist) => "M.S. / Ph.D. Research Fellow",
-            (Self::UniversityUndergraduateStem, CareerEchelonTier::SeniorLeadership) => "Principal Investigator / Lab Lead",
-            (Self::MedicalSchoolAndResidency, CareerEchelonTier::EntryRank) => "Medical Student / Clinical Intern",
-            (Self::MedicalSchoolAndResidency, CareerEchelonTier::MidSpecialist) => "Surgical / Trauma Resident",
-            (Self::MedicalSchoolAndResidency, CareerEchelonTier::SeniorLeadership) => "Attending Physician / Department Chief",
-            (Self::UniversityHumanitiesLawEthics, CareerEchelonTier::EntryRank) => "B.A. Humanities / Pre-Law Scholar",
-            (Self::UniversityHumanitiesLawEthics, CareerEchelonTier::MidSpecialist) => "J.D. Fellow / Policy Ethicist",
-            (Self::UniversityHumanitiesLawEthics, CareerEchelonTier::SeniorLeadership) => "Senior Counsel / Constitutional Scholar",
-            (Self::CorporateManagementFinancePolicy, CareerEchelonTier::EntryRank) => "Liability-Sink Junior Analyst",
-            (Self::CorporateManagementFinancePolicy, CareerEchelonTier::MidSpecialist) => "Director / Quantitative Strategist",
-            (Self::CorporateManagementFinancePolicy, CareerEchelonTier::SeniorLeadership) => "VP / Executive Fast-Track",
-            (Self::JournalismMediaPerformingArts, CareerEchelonTier::EntryRank) => "Stringer / Indie Performer",
-            (Self::JournalismMediaPerformingArts, CareerEchelonTier::MidSpecialist) => "Investigative Beat Correspondent",
-            (Self::JournalismMediaPerformingArts, CareerEchelonTier::SeniorLeadership) => "Senior Editor / Bureau Producer",
-            (Self::GrassrootsActivismHumanitarianNgo, CareerEchelonTier::EntryRank) => "Clinic Volunteer / Field Organizer",
-            (Self::GrassrootsActivismHumanitarianNgo, CareerEchelonTier::MidSpecialist) => "Relief Coordinator / Lead Mediator",
-            (Self::GrassrootsActivismHumanitarianNgo, CareerEchelonTier::SeniorLeadership) => "Coalition Director / Envoy",
-            (Self::CybersecurityAiRedTeaming, CareerEchelonTier::EntryRank) => "SOC Analyst / Bug-Bounty Hunter",
-            (Self::CybersecurityAiRedTeaming, CareerEchelonTier::MidSpecialist) => "Red-Team Exploit Engineer",
-            (Self::CybersecurityAiRedTeaming, CareerEchelonTier::SeniorLeadership) => "Zero-Day Cell Architect",
-            (Self::MilitaryCombatArmsSpecOps, CareerEchelonTier::EntryRank) => "Enlisted Specialist / Infantry",
-            (Self::MilitaryCombatArmsSpecOps, CareerEchelonTier::MidSpecialist) => "Junior Officer (O-1/O-2) or Senior NCO",
-            (Self::MilitaryCombatArmsSpecOps, CareerEchelonTier::SeniorLeadership) => "Special Operations Detachment Commander",
-            (Self::LawEnforcementSwatDetective, CareerEchelonTier::EntryRank) => "Patrol Officer / Junior Agent",
-            (Self::LawEnforcementSwatDetective, CareerEchelonTier::MidSpecialist) => "Detective / SWAT Tactical Operator",
-            (Self::LawEnforcementSwatDetective, CareerEchelonTier::SeniorLeadership) => "Task Force Commander / Bureau Chief",
-            (Self::CorporateSecOpsExecutiveProtection, CareerEchelonTier::EntryRank) => "Site Guard / Perimeter Contractor",
-            (Self::CorporateSecOpsExecutiveProtection, CareerEchelonTier::MidSpecialist) => "Executive Protection Detail Lead",
-            (Self::CorporateSecOpsExecutiveProtection, CareerEchelonTier::SeniorLeadership) => "SecOps Operations Director",
-            (Self::IntelligenceServiceClandestine, CareerEchelonTier::EntryRank) => "Junior Desk Analyst / Watch Officer",
-            (Self::IntelligenceServiceClandestine, CareerEchelonTier::MidSpecialist) => "Clandestine Field Case Officer",
-            (Self::IntelligenceServiceClandestine, CareerEchelonTier::SeniorLeadership) => "Station Chief / Directorate Handler",
-            (Self::OrganizedCrimeCartelSyndicate, CareerEchelonTier::EntryRank) => "Street Soldier / Wheelman / Runner",
-            (Self::OrganizedCrimeCartelSyndicate, CareerEchelonTier::MidSpecialist) => "Crew Enforcer / White-Collar Launderer",
-            (Self::OrganizedCrimeCartelSyndicate, CareerEchelonTier::SeniorLeadership) => "Syndicate Lieutenant / Capo",
-            (Self::BlueCollarTradesMerchantMarine, CareerEchelonTier::EntryRank) => "Apprentice Tradesperson / Deckhand",
-            (Self::BlueCollarTradesMerchantMarine, CareerEchelonTier::MidSpecialist) => "Journeyman Machinist / Chief Mate",
-            (Self::BlueCollarTradesMerchantMarine, CareerEchelonTier::SeniorLeadership) => "Master Foreman / Port Chief Engineer",
-            (Self::RuralAgrarianFrontierRanger, CareerEchelonTier::EntryRank) => "Field Hand / Trainee Tracker",
-            (Self::RuralAgrarianFrontierRanger, CareerEchelonTier::MidSpecialist) => "Licensed Frontier Ranger / Homesteader",
-            (Self::RuralAgrarianFrontierRanger, CareerEchelonTier::SeniorLeadership) => "District Game Warden / Caravan Master",
-        }
+    pub fn economic_profile_for(self, spec: Option<CareerSpecialty>) -> CareerEconomicProfile {
+        economic_profile_for_track_specialty(self, spec)
+    }
+
+    /// Canonical Socio-Economic Entry & Exit profile for this track's default specialty.
+    #[must_use]
+    pub fn economic_profile(self) -> CareerEconomicProfile {
+        self.economic_profile_for(self.default_specialty())
+    }
+
+    /// Track-, grade-, and specialty-specific role title for a given [`CareerEchelonTier`].
+    #[must_use]
+    pub fn echelon_role_title_for_grade(
+        self,
+        grade: Option<MilitaryServiceGrade>,
+        spec: Option<CareerSpecialty>,
+        echelon: CareerEchelonTier,
+    ) -> &'static str {
+        echelon_role_title_for_track_grade_specialty(self, grade, spec, echelon)
+    }
+
+    /// Track- and specialty-specific role title for a given [`CareerEchelonTier`] (default grade).
+    #[must_use]
+    pub fn echelon_role_title_for(
+        self,
+        spec: Option<CareerSpecialty>,
+        echelon: CareerEchelonTier,
+    ) -> &'static str {
+        self.echelon_role_title_for_grade(self.resolve_service_grade(None), spec, echelon)
+    }
+
+    /// Track-specific role title for a given [`CareerEchelonTier`] (default specialty).
+    #[must_use]
+    pub fn echelon_role_title(self, echelon: CareerEchelonTier) -> &'static str {
+        self.echelon_role_title_for(self.default_specialty(), echelon)
     }
 
     /// Evaluates how entering Socio-Economic state (`wealth`, `institutional_status`, `street_cred`, `heat`)
-    /// modifies tuition/debt, advancement TN, and starting Role Echelon for this Career Track.
+    /// modifies tuition/debt, advancement TN, and starting Role Echelon for this Career Track, Grade & Specialty.
     #[must_use]
     pub fn evaluate_socioeconomic_entry(self, ctx: &CareerEntryContext<'_>) -> CareerTermEntryEvaluation {
-        let ep = self.economic_profile();
-        let (c_career, apt_career) = self.eval_controllers(ctx.chars, ctx.aptitudes);
+        let resolved_service_grade = self.resolve_service_grade(ctx.service_grade);
+        let resolved_specialty =
+            self.resolve_specialty_for_grade(resolved_service_grade, ctx.specialty);
+        let duration_years = self
+            .term_duration_policy_for_grade(resolved_service_grade, resolved_specialty)
+            .clamp_years(Some(ctx.duration_years));
+        let mut ep = self.economic_profile_for(resolved_specialty);
+        if resolved_service_grade == Some(MilitaryServiceGrade::CommissionedOfficer) {
+            ep.target_wealth_tier = (ep.target_wealth_tier + 1).min(10);
+            ep.target_institutional_status = (ep.target_institutional_status + 1).min(10);
+        }
+        let (c_career, apt_career) =
+            self.eval_controllers_for(resolved_specialty, ctx.chars, ctx.aptitudes);
         let c_study = compute_academic_study_controller(ctx.chars.dis, c_career, apt_career);
 
-        let has_military = ctx
-            .prior_tracks
-            .contains(&Self::MilitaryCombatArmsSpecOps);
-        let has_degree = ctx.prior_tracks.iter().any(|t| {
-            matches!(
-                t,
-                Self::UniversityUndergraduateStem
-                    | Self::MedicalSchoolAndResidency
-                    | Self::UniversityHumanitiesLawEthics
-            )
-        });
+        let has_military = ctx.prior_tracks.iter().any(|t| t.is_military_service());
+        let has_degree = ctx.prior_tracks.iter().any(|t| t.is_higher_education());
         let same_track_count = ctx.prior_tracks.iter().filter(|&&t| t == self).count();
 
         let (funding_mode, debt_added) = match ep.requires_tuition_wealth_min {
@@ -822,10 +861,24 @@ impl CareerTermTrack {
         }
 
         let natural_echelon = match self {
-            Self::UniversityUndergraduateStem
-            | Self::MedicalSchoolAndResidency
-            | Self::UniversityHumanitiesLawEthics => {
+            Self::UniversityUndergraduate => {
                 if same_track_count >= 1 && (ctx.prior_tracks.len() >= 2 || ctx.institutional_status >= 7) {
+                    CareerEchelonTier::SeniorLeadership
+                } else if has_degree || same_track_count >= 1 {
+                    CareerEchelonTier::MidSpecialist
+                } else {
+                    CareerEchelonTier::EntryRank
+                }
+            }
+            Self::GraduateSchool | Self::MedicalAndLawProfessional => {
+                if (same_track_count >= 1
+                    || resolved_specialty == Some(CareerSpecialty::MedicalInternshipResidency)
+                    || matches!(
+                        resolved_specialty,
+                        Some(CareerSpecialty::DoctoralPhdStem | CareerSpecialty::DoctoralPhdHumanitiesSocial)
+                    ))
+                    && (ctx.prior_tracks.len() >= 2 || ctx.institutional_status >= 7)
+                {
                     CareerEchelonTier::SeniorLeadership
                 } else if has_degree || same_track_count >= 1 {
                     CareerEchelonTier::MidSpecialist
@@ -845,20 +898,27 @@ impl CareerTermTrack {
                     CareerEchelonTier::EntryRank
                 }
             }
-            Self::MilitaryCombatArmsSpecOps => {
-                if same_track_count >= 1
-                    && (has_degree || ctx.institutional_status >= 7 || ctx.chars.pre >= 12)
+            t if t.is_military_service() => {
+                if (same_track_count >= 1 || ctx.prior_military_terms >= 1)
+                    && (resolved_service_grade == Some(MilitaryServiceGrade::CommissionedOfficer)
+                        || has_degree
+                        || ctx.institutional_status >= 7
+                        || ctx.chars.pre >= 12
+                        || resolved_specialty == Some(CareerSpecialty::MilSpecialOperations))
                 {
                     CareerEchelonTier::SeniorLeadership
-                } else if has_degree || same_track_count >= 1 {
+                } else if resolved_service_grade == Some(MilitaryServiceGrade::CommissionedOfficer)
+                    || has_degree
+                    || same_track_count >= 1
+                    || ctx.prior_military_terms >= 1
+                    || resolved_specialty == Some(CareerSpecialty::MilSpecialOperations)
+                {
                     CareerEchelonTier::MidSpecialist
                 } else {
                     CareerEchelonTier::EntryRank
                 }
             }
-            Self::LawEnforcementSwatDetective
-            | Self::CorporateSecOpsExecutiveProtection
-            | Self::IntelligenceServiceClandestine => {
+            Self::SecurityEnforcementIntelligence => {
                 if same_track_count >= 1
                     && (ctx.institutional_status >= 7 || ctx.chars.sav >= 12 || ctx.chars.bea >= 12)
                 {
@@ -887,11 +947,7 @@ impl CareerTermTrack {
                     CareerEchelonTier::EntryRank
                 }
             }
-            Self::JournalismMediaPerformingArts
-            | Self::GrassrootsActivismHumanitarianNgo
-            | Self::CybersecurityAiRedTeaming
-            | Self::BlueCollarTradesMerchantMarine
-            | Self::RuralAgrarianFrontierRanger => {
+            _ => {
                 if same_track_count >= 1
                     && (ctx.street_cred >= 3
                         || ctx.institutional_status >= 7
@@ -910,12 +966,20 @@ impl CareerTermTrack {
             }
         };
         let resolved_echelon = ctx.echelon_override.unwrap_or(natural_echelon);
-        let role_title = self.echelon_role_title(resolved_echelon);
+        let role_title =
+            self.echelon_role_title_for_grade(resolved_service_grade, resolved_specialty, resolved_echelon);
         if notes.is_empty() {
             notes.push("Standard entry".to_string());
         }
 
         CareerTermEntryEvaluation {
+            resolved_service_grade,
+            resolved_specialty,
+            duration_years,
+            age_start: 0,
+            age_end: 0,
+            formal_sp_granted: 0,
+            experience_sp_granted: 0,
             funding_mode,
             debt_added,
             entry_tn_mod,
@@ -925,59 +989,278 @@ impl CareerTermTrack {
         }
     }
 
-    /// Summary of entry prerequisites (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
+    /// Summary of entry prerequisites for `(self, specialty)` (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
     #[must_use]
-    pub const fn entry_prereq_summary(self) -> &'static str {
-        match self {
-            Self::UniversityUndergraduateStem => {
+    pub fn entry_prereq_summary_for(self, spec: Option<CareerSpecialty>) -> &'static str {
+        use CareerSpecialty::*;
+        let resolved = self.resolve_specialty(spec);
+        match (self, resolved) {
+            (Self::UniversityUndergraduate, Some(StemEngineeringHardScience)) => {
                 "High School Diploma (or GED), Trigonometry >= 2, ANA >= 11, DIS >= 10"
             }
-            Self::MedicalSchoolAndResidency => {
-                "General Biology >= 2, General Chemistry >= 2, MEM >= 12, ANA >= 11, DIS >= 12"
+            (Self::UniversityUndergraduate, Some(PreMedLifeSciences)) => {
+                "High School Diploma (or GED), Biology >= 1, Reading >= 2, MEM >= 11, ANA >= 10, DIS >= 11"
             }
-            Self::UniversityHumanitiesLawEthics => {
+            (Self::UniversityUndergraduate, Some(AgricultureForestryVetSci)) => {
+                "High School Diploma (or GED), Biology >= 1, INS >= 9, DIS >= 9"
+            }
+            (Self::UniversityUndergraduate, Some(EconomicsBusinessPolicy)) => {
+                "High School Diploma (or GED), Algebra >= 2, ANA >= 10, ELO >= 10"
+            }
+            (Self::UniversityUndergraduate, _) => {
                 "High School Diploma (or GED), Reading >= 2, Writing >= 2, MEM >= 10, INS >= 10"
             }
-            Self::CorporateManagementFinancePolicy => {
-                "High School Diploma (or University), Algebra >= 2, ANA >= 11, ELO >= 10"
+            (Self::GraduateSchool, _) => {
+                "Academic Unfrozen + Prior University Degree (or ANA/MEM >= 12), DIS >= 11"
             }
-            Self::JournalismMediaPerformingArts => {
-                "Writing >= 2 (or Artistic Portfolio), CRE >= 10 or ELO >= 10"
+            (Self::MedicalAndLawProfessional, Some(MedicalSchoolMd)) => {
+                "Academic Unfrozen, Biology >= 2, Chemistry >= 1, MEM >= 12, ANA >= 11, DIS >= 12"
             }
-            Self::GrassrootsActivismHumanitarianNgo => {
-                "Any Origin (Empathy >= 1 or Persuasion >= 1, INS >= 10 or CPS >= 12)"
+            (Self::MedicalAndLawProfessional, Some(MedicalInternshipResidency)) => {
+                "Medical School / Prior Degree (or Anatomy >= 2), MEM >= 12, DIS >= 12"
             }
-            Self::CybersecurityAiRedTeaming => {
-                "Programming >= 1 or Digital Literacy >= 1, ANA >= 11, CRE >= 10"
+            (Self::MedicalAndLawProfessional, Some(LawSchoolJdClerkship)) => {
+                "Academic Unfrozen, Reading >= 3, Writing >= 2, MEM >= 11, ELO >= 10, DIS >= 11"
             }
-            Self::MilitaryCombatArmsSpecOps => "FOR >= 9, FIT >= 10, HLT >= 10",
-            Self::LawEnforcementSwatDetective => "DIS >= 10, SIG >= 10, INS >= 10",
-            Self::CorporateSecOpsExecutiveProtection => {
+            (Self::MedicalAndLawProfessional, Some(VeterinarySchoolDvm)) => {
+                "Academic Unfrozen, Biology >= 2, Chemistry >= 1, INS >= 10, DIS >= 11"
+            }
+            (t, Some(MilSpecialOperations)) if t.is_military_service() => {
+                "FOR >= 11, FIT >= 12, HLT >= 11, DIS >= 12, FOC >= 11 + >= 1 Prior Military Term with >= 2 Successes (Officer: 4-yr Degree)"
+            }
+            (t, Some(MilAviation | MilSpacecraftFlight)) if t.is_military_service() => {
+                "Pilot (Officer/Army 153A WO): DEX >= 11, FOC >= 11, SIG >= 10, Trig >= 1 (Officer: 4-yr Degree) · Enlisted Crew/Maint: DEX >= 10, ANA >= 9"
+            }
+            (t, Some(MilMedicalCorps)) if t.is_military_service() => {
+                "Enlisted Medic/Corpsman (68W/HM/4N0/HS): INS >= 10, DIS >= 10, HLT >= 10 · Officer Medical Corps: 4-yr Degree + M.D."
+            }
+            (t, Some(MilJagLegal)) if t.is_military_service() => {
+                "Enlisted Paralegal: Academic Unfrozen, Reading >= 2, DIS >= 10 · Officer JAG: 4-yr Degree + Law School (J.D.)"
+            }
+            (t, Some(MilHumintCiPsyops)) if t.is_military_service() => {
+                "INS >= 11, DIS >= 10, ELO >= 10, HLT >= 10 (Officer: 4-yr Degree)"
+            }
+            (t, Some(MilMechanicsOrdnance)) if t.is_military_service() => {
+                "DEX >= 10, ANA >= 9, HLT >= 10 (Officer: 4-yr Degree; Warrant: Prior Military)"
+            }
+            (
+                t,
+                Some(
+                    MilSigintEwCyber
+                    | MilNavySubmarine
+                    | MilNavyNuclearPower
+                    | MilAerospaceMaintenanceEng
+                    | MilEodDivingCbrn
+                    | MilOrbitalOperations,
+                ),
+            ) if t.is_military_service() => "ANA >= 11, DIS >= 11, FOC >= 10, HLT >= 10 (Officer: 4-yr Degree)",
+            (t, _) if t.is_military_service() => {
+                "Enlisted: FOR >= 9, FIT >= 10, HLT >= 10 · Warrant: Prior Military · Officer: 4-yr Degree, DIS >= 11, PRE >= 10"
+            }
+            (Self::SecurityEnforcementIntelligence, Some(LeSwatFederalTactical)) => {
+                "4-yr Bachelor's Degree (FBI / Federal / DAISE), Academic Unfrozen, FOR >= 10, FIT >= 10, DIS >= 11, SIG >= 11"
+            }
+            (Self::SecurityEnforcementIntelligence, Some(IntelAnalystSigint)) => {
+                "4-yr Bachelor's Degree (CIA / NSA / DIA), Academic Unfrozen, ANA >= 11, INS >= 11, DIS >= 11"
+            }
+            (Self::SecurityEnforcementIntelligence, Some(IntelClandestineOps)) => {
+                "4-yr Bachelor's Degree (CIA DO), Academic Unfrozen, INS >= 11, DIS >= 11, ELO >= 10"
+            }
+            (Self::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection)) => {
                 "Military/Police Vet or Academy (FOR >= 10, DIS >= 11, SIG >= 11)"
             }
-            Self::IntelligenceServiceClandestine => "INS >= 11, DIS >= 11, ELO >= 10",
-            Self::OrganizedCrimeCartelSyndicate => {
+            (Self::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor)) => {
+                "FOR >= 10, FIT >= 10, HLT >= 10, DIS >= 10"
+            }
+            (Self::SecurityEnforcementIntelligence, _) => "DIS >= 10, SIG >= 10, INS >= 10",
+            (Self::CorporateManagementFinancePolicy, _) => {
+                "High School Diploma (or University), Algebra >= 2, ANA >= 11, ELO >= 10"
+            }
+            (Self::JournalismMediaPerformingArts, _) => {
+                "Writing >= 2 (or Artistic Portfolio), CRE >= 10 or ELO >= 10"
+            }
+            (Self::GrassrootsActivismHumanitarianNgo, _) => {
+                "Any Origin (Empathy >= 1 or Persuasion >= 1, INS >= 10 or CPS >= 12)"
+            }
+            (Self::CybersecurityAiRedTeaming, _) => {
+                "Programming >= 1 or Digital Literacy >= 1, ANA >= 11, CRE >= 10"
+            }
+            (Self::OrganizedCrimeCartelSyndicate, _) => {
                 "Underworld recruitment or Juvenile Gang background (PRE >= 9 or INS >= 9)"
             }
-            Self::BlueCollarTradesMerchantMarine => "Arithmetic >= 2, Manual Dexterity >= 1",
-            Self::RuralAgrarianFrontierRanger => {
+            (Self::BlueCollarTradesMerchantMarine, _) => "Arithmetic >= 2, Manual Dexterity >= 1",
+            (Self::RuralAgrarianFrontierRanger, _) => {
                 "Foraging & Campcraft >= 2, Agriculture >= 1, or Animal Handling >= 1 (or FIT >= 9 & HLT >= 9)"
             }
+            _ => "Standard career entry",
         }
     }
 
-    /// Check whether a character natively meets the entry prerequisites for this Career Track
+    /// Summary of entry prerequisites using this track's default specialty.
+    #[must_use]
+    pub fn entry_prereq_summary(self) -> &'static str {
+        self.entry_prereq_summary_for(self.default_specialty())
+    }
+
+    /// Check whether a character natively meets the entry prerequisites for `(self, grade, specialty)`
     /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
     #[must_use]
-    pub fn check_entry_qualification(
+    #[allow(clippy::too_many_arguments)]
+    pub fn check_entry_qualification_for_grade(
         self,
+        grade: Option<MilitaryServiceGrade>,
+        spec: Option<CareerSpecialty>,
         chars: &CharacterCharacteristics,
         skills: &BTreeMap<String, usize>,
         academic_tree_frozen: bool,
+        prior_military_terms: usize,
+        prior_military_successes: usize,
+        has_undergrad_degree: bool,
+        has_md_degree: bool,
+        has_jd_degree: bool,
     ) -> (bool, String) {
+        use CareerSpecialty::*;
+        use MilitaryServiceGrade::*;
+        let resolved_grade = self.resolve_service_grade(grade);
+        let resolved = self.resolve_specialty_for_grade(resolved_grade, spec);
         let rank = |id: &str| skills.get(id).copied().unwrap_or(0);
-        match self {
-            Self::UniversityUndergraduateStem => {
+
+        if self.is_military_service() {
+            let grade_val = resolved_grade.unwrap_or(EnlistedNco);
+            let trig = rank("trigonometry");
+            let reading = rank("reading_comprehension");
+
+            let (grade_ok, grade_note) = match (grade_val, self, resolved) {
+                (CommissionedOfficer, _, Some(MilMedicalCorps)) => (
+                    !academic_tree_frozen && has_undergrad_degree && has_md_degree,
+                    format!(
+                        "Officer Medical Corps requires 4-yr Degree ({has_undergrad_degree}) + M.D. ({has_md_degree})"
+                    ),
+                ),
+                (CommissionedOfficer, _, Some(MilJagLegal)) => (
+                    !academic_tree_frozen && has_undergrad_degree && has_jd_degree,
+                    format!(
+                        "Officer JAG Corps requires 4-yr Degree ({has_undergrad_degree}) + J.D. ({has_jd_degree})"
+                    ),
+                ),
+                (CommissionedOfficer, _, _) => (
+                    !academic_tree_frozen
+                        && has_undergrad_degree
+                        && chars.dis >= 11
+                        && chars.pre >= 10,
+                    format!(
+                        "Officer Commission — 4-yr Degree: {has_undergrad_degree}, Academic Unfrozen: {}, DIS {} (>=11), PRE {} (>=10)",
+                        !academic_tree_frozen, chars.dis, chars.pre
+                    ),
+                ),
+                (WarrantOfficer, Self::MilitaryArmy, Some(MilAviation)) => (
+                    true,
+                    "Army 153A Warrant Aviator (Direct Street-to-Seat permitted)".to_string(),
+                ),
+                (WarrantOfficer, _, _) => (
+                    prior_military_terms >= 1 && prior_military_successes >= 1,
+                    format!(
+                        "Warrant Gate — Prior Mil Terms: {prior_military_terms} (>=1), Prior Succ: {prior_military_successes} (>=1)"
+                    ),
+                ),
+                (EnlistedNco, _, _) => (true, "Enlisted / NCO track".to_string()),
+            };
+
+            let (mos_ok, mos_note) = match (grade_val, resolved) {
+                (_, Some(MilSpecialOperations)) => {
+                    let chars_ok = chars.for_stat >= 11
+                        && chars.fit >= 12
+                        && chars.hlt >= 11
+                        && chars.dis >= 12
+                        && chars.foc >= 11;
+                    let svc_ok = prior_military_terms >= 1 && prior_military_successes >= 2;
+                    (
+                        chars_ok && svc_ok,
+                        format!(
+                            "SOF Gate — FOR {} (>=11), FIT {} (>=12), HLT {} (>=11), DIS {} (>=12), FOC {} (>=11); Prior Mil Terms: {prior_military_terms} (>=1), Mil Succ: {prior_military_successes} (>=2)",
+                            chars.for_stat, chars.fit, chars.hlt, chars.dis, chars.foc
+                        ),
+                    )
+                }
+                (CommissionedOfficer | WarrantOfficer, Some(MilAviation | MilSpacecraftFlight)) => {
+                    let ok = chars.dex >= 11
+                        && chars.foc >= 11
+                        && chars.sig >= 10
+                        && chars.hlt >= 10
+                        && trig >= 1;
+                    (
+                        ok,
+                        format!(
+                            "Pilot Gate — DEX {} (>=11), FOC {} (>=11), SIG {} (>=10), HLT {} (>=10), Trig N={trig} (>=1)",
+                            chars.dex, chars.foc, chars.sig, chars.hlt
+                        ),
+                    )
+                }
+                (EnlistedNco, Some(MilAviation | MilMechanicsOrdnance)) => (
+                    chars.dex >= 10 && chars.ana >= 9 && chars.hlt >= 10,
+                    format!(
+                        "DEX {} (>=10), ANA {} (>=9), HLT {} (>=10)",
+                        chars.dex, chars.ana, chars.hlt
+                    ),
+                ),
+                (EnlistedNco, Some(MilSpacecraftFlight)) => (
+                    chars.dex >= 11 && chars.foc >= 11 && chars.hlt >= 10 && trig >= 1,
+                    format!(
+                        "DEX {} (>=11), FOC {} (>=11), HLT {} (>=10), Trig N={trig} (>=1)",
+                        chars.dex, chars.foc, chars.hlt
+                    ),
+                ),
+                (EnlistedNco, Some(MilMedicalCorps)) => (
+                    chars.ins >= 10 && chars.dis >= 10 && chars.hlt >= 10,
+                    format!(
+                        "Medic/Corpsman — INS {} (>=10), DIS {} (>=10), HLT {} (>=10)",
+                        chars.ins, chars.dis, chars.hlt
+                    ),
+                ),
+                (EnlistedNco, Some(MilJagLegal)) => (
+                    !academic_tree_frozen && reading >= 2 && chars.dis >= 10,
+                    format!(
+                        "Paralegal — Academic Unfrozen: {}, Reading N={reading} (>=2), DIS {} (>=10)",
+                        !academic_tree_frozen, chars.dis
+                    ),
+                ),
+                (_, Some(MilHumintCiPsyops)) => (
+                    chars.ins >= 11 && chars.dis >= 10 && chars.elo >= 10 && chars.hlt >= 10,
+                    format!(
+                        "INS {} (>=11), DIS {} (>=10), ELO {} (>=10), HLT {} (>=10)",
+                        chars.ins, chars.dis, chars.elo, chars.hlt
+                    ),
+                ),
+                (
+                    _,
+                    Some(
+                        MilSigintEwCyber
+                        | MilNavySubmarine
+                        | MilNavyNuclearPower
+                        | MilAerospaceMaintenanceEng
+                        | MilEodDivingCbrn
+                        | MilOrbitalOperations,
+                    ),
+                ) => (
+                    chars.ana >= 11 && chars.dis >= 11 && chars.foc >= 10 && chars.hlt >= 10,
+                    format!(
+                        "ANA {} (>=11), DIS {} (>=11), FOC {} (>=10), HLT {} (>=10)",
+                        chars.ana, chars.dis, chars.foc, chars.hlt
+                    ),
+                ),
+                _ => (
+                    chars.for_stat >= 9 && chars.fit >= 10 && chars.hlt >= 10,
+                    format!(
+                        "FOR {} (>=9), FIT {} (>=10), HLT {} (>=10)",
+                        chars.for_stat, chars.fit, chars.hlt
+                    ),
+                ),
+            };
+            return (grade_ok && mos_ok, format!("{grade_note} · {mos_note}"));
+        }
+
+        match (self, resolved) {
+            (Self::UniversityUndergraduate, Some(StemEngineeringHardScience)) => {
                 let trig = rank("trigonometry");
                 let ok = !academic_tree_frozen && trig >= 2 && chars.ana >= 11 && chars.dis >= 10;
                 (
@@ -988,7 +1271,74 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::MedicalSchoolAndResidency => {
+            (Self::UniversityUndergraduate, Some(PreMedLifeSciences)) => {
+                let bio = rank("general_biology_natural_history");
+                let reading = rank("reading_comprehension");
+                let ok = !academic_tree_frozen
+                    && bio >= 1
+                    && reading >= 2
+                    && chars.mem >= 11
+                    && chars.ana >= 10
+                    && chars.dis >= 11;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Bio N={bio} (req >=1), Reading N={reading} (req >=2), MEM {} (req >=11), ANA {} (req >=10), DIS {} (req >=11)",
+                        !academic_tree_frozen, chars.mem, chars.ana, chars.dis
+                    ),
+                )
+            }
+            (Self::UniversityUndergraduate, Some(AgricultureForestryVetSci)) => {
+                let bio = rank("general_biology_natural_history");
+                let ok = !academic_tree_frozen && bio >= 1 && chars.ins >= 9 && chars.dis >= 9;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Bio N={bio} (req >=1), INS {} (req >=9), DIS {} (req >=9)",
+                        !academic_tree_frozen, chars.ins, chars.dis
+                    ),
+                )
+            }
+            (Self::UniversityUndergraduate, Some(EconomicsBusinessPolicy)) => {
+                let alg = rank("elementary_algebra_geometry");
+                let ok = !academic_tree_frozen && alg >= 2 && chars.ana >= 10 && chars.elo >= 10;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Algebra N={alg} (req >=2), ANA {} (req >=10), ELO {} (req >=10)",
+                        !academic_tree_frozen, chars.ana, chars.elo
+                    ),
+                )
+            }
+            (Self::UniversityUndergraduate, _) => {
+                let reading = rank("reading_comprehension");
+                let writing = rank("writing_composition");
+                let ok = !academic_tree_frozen
+                    && reading >= 2
+                    && writing >= 2
+                    && chars.mem >= 10
+                    && chars.ins >= 10;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Reading N={reading} (req >=2), Writing N={writing} (req >=2), MEM {} (req >=10), INS {} (req >=10)",
+                        !academic_tree_frozen, chars.mem, chars.ins
+                    ),
+                )
+            }
+            (Self::GraduateSchool, _) => {
+                let ok = !academic_tree_frozen
+                    && (has_undergrad_degree || chars.ana >= 12 || chars.mem >= 12)
+                    && chars.dis >= 11;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Prior Degree: {has_undergrad_degree} (or ANA/MEM >=12), DIS {} (req >=11)",
+                        !academic_tree_frozen, chars.dis
+                    ),
+                )
+            }
+            (Self::MedicalAndLawProfessional, Some(MedicalSchoolMd)) => {
                 let bio = rank("general_biology_natural_history");
                 let chem = rank("general_chemistry");
                 let ok = !academic_tree_frozen
@@ -1005,23 +1355,130 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::UniversityHumanitiesLawEthics => {
-                let reading = rank("reading_comprehension");
-                let writing = rank("writing_composition");
+            (Self::MedicalAndLawProfessional, Some(MedicalInternshipResidency)) => {
+                let anat = rank("anatomy_physiology");
                 let ok = !academic_tree_frozen
-                    && reading >= 2
-                    && writing >= 2
-                    && chars.mem >= 10
-                    && chars.ins >= 10;
+                    && (has_undergrad_degree || anat >= 2)
+                    && chars.mem >= 12
+                    && chars.dis >= 12;
                 (
                     ok,
                     format!(
-                        "Academic Unfrozen: {}, Reading N={reading} (req >=2), Writing N={writing} (req >=2), MEM {} (req >=10), INS {} (req >=10)",
-                        !academic_tree_frozen, chars.mem, chars.ins
+                        "Academic Unfrozen: {}, Medical/Pre-Med Degree: {has_undergrad_degree} (or Anatomy N={anat} >=2), MEM {} (req >=12), DIS {} (req >=12)",
+                        !academic_tree_frozen, chars.mem, chars.dis
                     ),
                 )
             }
-            Self::CorporateManagementFinancePolicy => {
+            (Self::MedicalAndLawProfessional, Some(LawSchoolJdClerkship)) => {
+                let reading = rank("reading_comprehension");
+                let writing = rank("writing_composition");
+                let ok = !academic_tree_frozen
+                    && reading >= 3
+                    && writing >= 2
+                    && chars.mem >= 11
+                    && chars.elo >= 10
+                    && chars.dis >= 11;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Reading N={reading} (req >=3), Writing N={writing} (req >=2), MEM {} (req >=11), ELO {} (req >=10), DIS {} (req >=11)",
+                        !academic_tree_frozen, chars.mem, chars.elo, chars.dis
+                    ),
+                )
+            }
+            (Self::MedicalAndLawProfessional, Some(VeterinarySchoolDvm)) => {
+                let bio = rank("general_biology_natural_history");
+                let chem = rank("general_chemistry");
+                let ok = !academic_tree_frozen
+                    && bio >= 1
+                    && chem >= 1
+                    && chars.ins >= 10
+                    && chars.dis >= 11;
+                (
+                    ok,
+                    format!(
+                        "Academic Unfrozen: {}, Bio N={bio}, Chem N={chem}, INS {} (req >=10), DIS {} (req >=11)",
+                        !academic_tree_frozen, chars.ins, chars.dis
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, Some(LeSwatFederalTactical)) => {
+                let ok = !academic_tree_frozen
+                    && has_undergrad_degree
+                    && chars.for_stat >= 10
+                    && chars.fit >= 10
+                    && chars.dis >= 11
+                    && chars.sig >= 11;
+                (
+                    ok,
+                    format!(
+                        "4-yr Bachelor's Degree Req (FBI / Federal / DAISE): {has_undergrad_degree}, Academic Unfrozen: {}, FOR {} (>=10), FIT {} (>=10), DIS {} (>=11), SIG {} (>=11)",
+                        !academic_tree_frozen, chars.for_stat, chars.fit, chars.dis, chars.sig
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, Some(IntelAnalystSigint)) => {
+                let ok = !academic_tree_frozen
+                    && has_undergrad_degree
+                    && chars.ana >= 11
+                    && chars.ins >= 11
+                    && chars.dis >= 11;
+                (
+                    ok,
+                    format!(
+                        "4-yr Bachelor's Degree Req (CIA / NSA / DIA): {has_undergrad_degree}, Academic Unfrozen: {}, ANA {} (>=11), INS {} (>=11), DIS {} (>=11)",
+                        !academic_tree_frozen, chars.ana, chars.ins, chars.dis
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, Some(IntelClandestineOps)) => {
+                let ok = !academic_tree_frozen
+                    && has_undergrad_degree
+                    && chars.ins >= 11
+                    && chars.dis >= 11
+                    && chars.elo >= 10;
+                (
+                    ok,
+                    format!(
+                        "4-yr Bachelor's Degree Req (CIA DO): {has_undergrad_degree}, Academic Unfrozen: {}, INS {} (>=11), DIS {} (>=11), ELO {} (>=10)",
+                        !academic_tree_frozen, chars.ins, chars.dis, chars.elo
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection)) => {
+                let ok = chars.for_stat >= 10 && chars.dis >= 11 && chars.sig >= 11;
+                (
+                    ok,
+                    format!(
+                        "FOR {} (req >=10), DIS {} (req >=11), SIG {} (req >=11)",
+                        chars.for_stat, chars.dis, chars.sig
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor)) => {
+                let ok = chars.for_stat >= 10
+                    && chars.fit >= 10
+                    && chars.hlt >= 10
+                    && chars.dis >= 10;
+                (
+                    ok,
+                    format!(
+                        "FOR {} (req >=10), FIT {} (req >=10), HLT {} (req >=10), DIS {} (req >=10)",
+                        chars.for_stat, chars.fit, chars.hlt, chars.dis
+                    ),
+                )
+            }
+            (Self::SecurityEnforcementIntelligence, _) => {
+                let ok = chars.dis >= 10 && chars.sig >= 10 && chars.ins >= 10;
+                (
+                    ok,
+                    format!(
+                        "DIS {} (req >=10), SIG {} (req >=10), INS {} (req >=10)",
+                        chars.dis, chars.sig, chars.ins
+                    ),
+                )
+            }
+            (Self::CorporateManagementFinancePolicy, _) => {
                 let alg = rank("elementary_algebra_geometry");
                 let ok = !academic_tree_frozen && alg >= 2 && chars.ana >= 11 && chars.elo >= 10;
                 (
@@ -1032,7 +1489,7 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::JournalismMediaPerformingArts => {
+            (Self::JournalismMediaPerformingArts, _) => {
                 let writing = rank("writing_composition");
                 let ok = writing >= 2 && (chars.cre >= 10 || chars.elo >= 10);
                 (
@@ -1043,7 +1500,7 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::GrassrootsActivismHumanitarianNgo => {
+            (Self::GrassrootsActivismHumanitarianNgo, _) => {
                 let emp = rank("empathy_social_perception");
                 let pers = rank("persuasion_fast_talk");
                 let ok = (emp >= 1 || pers >= 1) && (chars.ins >= 10 || chars.cps >= 12);
@@ -1055,7 +1512,7 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::CybersecurityAiRedTeaming => {
+            (Self::CybersecurityAiRedTeaming, _) => {
                 let prog = rank("programming_scripting");
                 let lit = rank("digital_ai_literacy");
                 let ok = (prog >= 1 || lit >= 1) && chars.ana >= 11 && chars.cre >= 10;
@@ -1067,47 +1524,7 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::MilitaryCombatArmsSpecOps => {
-                let ok = chars.for_stat >= 9 && chars.fit >= 10 && chars.hlt >= 10;
-                (
-                    ok,
-                    format!(
-                        "FOR {} (req >=9), FIT {} (req >=10), HLT {} (req >=10)",
-                        chars.for_stat, chars.fit, chars.hlt
-                    ),
-                )
-            }
-            Self::LawEnforcementSwatDetective => {
-                let ok = chars.dis >= 10 && chars.sig >= 10 && chars.ins >= 10;
-                (
-                    ok,
-                    format!(
-                        "DIS {} (req >=10), SIG {} (req >=10), INS {} (req >=10)",
-                        chars.dis, chars.sig, chars.ins
-                    ),
-                )
-            }
-            Self::CorporateSecOpsExecutiveProtection => {
-                let ok = chars.for_stat >= 10 && chars.dis >= 11 && chars.sig >= 11;
-                (
-                    ok,
-                    format!(
-                        "FOR {} (req >=10), DIS {} (req >=11), SIG {} (req >=11)",
-                        chars.for_stat, chars.dis, chars.sig
-                    ),
-                )
-            }
-            Self::IntelligenceServiceClandestine => {
-                let ok = chars.ins >= 11 && chars.dis >= 11 && chars.elo >= 10;
-                (
-                    ok,
-                    format!(
-                        "INS {} (req >=11), DIS {} (req >=11), ELO {} (req >=10)",
-                        chars.ins, chars.dis, chars.elo
-                    ),
-                )
-            }
-            Self::OrganizedCrimeCartelSyndicate => {
+            (Self::OrganizedCrimeCartelSyndicate, _) => {
                 let ok = chars.pre >= 9 || chars.ins >= 9 || academic_tree_frozen;
                 (
                     ok,
@@ -1117,11 +1534,11 @@ impl CareerTermTrack {
                     ),
                 )
             }
-            Self::BlueCollarTradesMerchantMarine => {
+            (Self::BlueCollarTradesMerchantMarine, _) => {
                 let arith = rank("arithmetic");
                 (arith >= 1, format!("Arithmetic N={arith} (req >=1)"))
             }
-            Self::RuralAgrarianFrontierRanger => {
+            _ => {
                 let foraging = rank("foraging_campcraft");
                 let ag = rank("agriculture_agronomy_pastoralism");
                 let animal = rank("animal_handling_husbandry_riding");
@@ -1138,248 +1555,72 @@ impl CareerTermTrack {
         }
     }
 
-    /// Ordered list of canonical curriculum & career skills taught by this track (ordered from parent foundation to advanced specialization)
+    /// Check whether a character natively meets the entry prerequisites for `(self, specialty)` (default grade).
+    #[must_use]
+    #[allow(clippy::too_many_arguments)]
+    pub fn check_entry_qualification_for(
+        self,
+        spec: Option<CareerSpecialty>,
+        chars: &CharacterCharacteristics,
+        skills: &BTreeMap<String, usize>,
+        academic_tree_frozen: bool,
+        prior_military_terms: usize,
+        prior_military_successes: usize,
+        has_undergrad_degree: bool,
+    ) -> (bool, String) {
+        self.check_entry_qualification_for_grade(
+            self.resolve_service_grade(None),
+            spec,
+            chars,
+            skills,
+            academic_tree_frozen,
+            prior_military_terms,
+            prior_military_successes,
+            has_undergrad_degree,
+            false,
+            false,
+        )
+    }
+
+    /// Check whether a character natively meets the entry prerequisites for this Career Track (default specialty).
+    #[must_use]
+    pub fn check_entry_qualification(
+        self,
+        chars: &CharacterCharacteristics,
+        skills: &BTreeMap<String, usize>,
+        academic_tree_frozen: bool,
+    ) -> (bool, String) {
+        self.check_entry_qualification_for(
+            self.default_specialty(),
+            chars,
+            skills,
+            academic_tree_frozen,
+            0,
+            0,
+            false,
+        )
+    }
+
+    /// Ordered list of canonical curriculum & career skills taught by `(self, grade, specialty)`
     /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
     #[must_use]
-    pub const fn recommended_skills(self) -> &'static [&'static str] {
-        match self {
-            Self::UniversityUndergraduateStem => &[
-                "elementary_algebra_geometry",
-                "trigonometry",
-                "digital_ai_literacy",
-                "calculus_linear_algebra",
-                "statistics_probability",
-                "programming_scripting",
-                "classical_mechanics_physics",
-                "algorithms_systems_architecture",
-                "differential_equations_vector_calculus",
-                "mechanical_structural_engineering",
-                "electrical_power_systems",
-                "thermodynamics_fluid_dynamics",
-                "machine_learning_ai_engineering",
-                "aerospace_naval_robotics_engineering",
-                "micro_electronics_avionics_cyberware_tech",
-            ],
-            Self::MedicalSchoolAndResidency => &[
-                "hygiene_basic_self_care",
-                "first_aid_bls_cpr",
-                "general_biology_natural_history",
-                "elementary_algebra_geometry",
-                "general_chemistry",
-                "anatomy_physiology",
-                "organic_analytical_chemistry",
-                "paramedic_combat_trauma_care",
-                "nursing_patient_care",
-                "pharmacology_toxicology",
-                "clinical_diagnosis_internal_medicine",
-                "trauma_orthopedic_general_surgery",
-                "psychology_behavioral_analysis_counseling",
-                "genetics_biotech_cyber_implantation",
-            ],
-            Self::UniversityHumanitiesLawEthics => &[
-                "reading_comprehension",
-                "writing_composition",
-                "persuasion_fast_talk",
-                "history_political_science",
-                "rhetoric_oratory_debate",
-                "philosophy_formal_logic_ethics",
-                "research_archival_science",
-                "foreign_language_specific",
-                "law_jurisprudence",
-                "statistics_probability",
-            ],
-            Self::CorporateManagementFinancePolicy => &[
-                "elementary_algebra_geometry",
-                "digital_ai_literacy",
-                "statistics_probability",
-                "economics_finance_accounting",
-                "persuasion_fast_talk",
-                "negotiation_diplomacy",
-                "leadership_command",
-                "rhetoric_oratory_debate",
-                "law_jurisprudence",
-            ],
-            Self::JournalismMediaPerformingArts => &[
-                "writing_composition",
-                "persuasion_fast_talk",
-                "charm_rapport",
-                "deception_bluff",
-                "empathy_social_perception",
-                "sketching_doodling",
-                "digital_ai_literacy",
-                "photography_cinematography_digital_media",
-                "singing_vocal_rhythm",
-                "musical_instrument_specific",
-                "acting_stagecraft_mimicry",
-                "research_archival_science",
-                "rhetoric_oratory_debate",
-            ],
-            Self::GrassrootsActivismHumanitarianNgo => &[
-                "empathy_social_perception",
-                "persuasion_fast_talk",
-                "first_aid_bls_cpr",
-                "deception_bluff",
-                "streetwise_underworld_etiquette",
-                "negotiation_diplomacy",
-                "foreign_language_specific",
-                "psychology_behavioral_analysis_counseling",
-                "rhetoric_oratory_debate",
-                "philosophy_formal_logic_ethics",
-            ],
-            Self::CybersecurityAiRedTeaming => &[
-                "digital_ai_literacy",
-                "elementary_algebra_geometry",
-                "statistics_probability",
-                "programming_scripting",
-                "algorithms_systems_architecture",
-                "cybersecurity_network_intrusion",
-                "cryptography_quantum_computing",
-                "machine_learning_ai_engineering",
-                "alertness_situational_awareness",
-                "stealth_sneaking_hiding",
-                "surveillance_reconnaissance_countersurveillance",
-                "manual_dexterity_tinkering",
-                "lockpicking_physical_intrusion",
-            ],
-            Self::MilitaryCombatArmsSpecOps => &[
-                "manual_dexterity_tinkering",
-                "brawling_unarmed_striking",
-                "balance_footwork",
-                "alertness_situational_awareness",
-                "stealth_sneaking_hiding",
-                "persuasion_fast_talk",
-                "first_aid_bls_cpr",
-                "long_guns_rifles_carbines_shotguns",
-                "pistols_handguns",
-                "fully_automatic_burst_weapons",
-                "leadership_command",
-                "small_unit_tactics_cqb_doctrine",
-                "heavy_weapons_mounted_gunnery_atgms",
-                "martial_arts_striking",
-                "grappling_wrestling_submissions",
-                "short_blades_knife_fighting",
-                "camouflage_concealment",
-                "land_navigation_cartography",
-                "paramedic_combat_trauma_care",
-                "precision_marksmanship_sniping",
-                "demolitions_explosive_ordnance_eod",
-                "piloting_fixed_wing_rotary",
-                "piloting_rotary_wing_helicopter",
-            ],
-            Self::LawEnforcementSwatDetective => &[
-                "manual_dexterity_tinkering",
-                "alertness_situational_awareness",
-                "empathy_social_perception",
-                "intimidation_coercion",
-                "deception_bluff",
-                "persuasion_fast_talk",
-                "brawling_unarmed_striking",
-                "balance_footwork",
-                "pistols_handguns",
-                "long_guns_rifles_carbines_shotguns",
-                "driving_wheeled_tracked",
-                "grappling_wrestling_submissions",
-                "interrogation_counter_interrogation",
-                "surveillance_reconnaissance_countersurveillance",
-                "leadership_command",
-                "small_unit_tactics_cqb_doctrine",
-                "fully_automatic_burst_weapons",
-                "forensics_crime_scene_investigation",
-                "law_jurisprudence",
-            ],
-            Self::CorporateSecOpsExecutiveProtection => &[
-                "manual_dexterity_tinkering",
-                "alertness_situational_awareness",
-                "stealth_sneaking_hiding",
-                "brawling_unarmed_striking",
-                "balance_footwork",
-                "first_aid_bls_cpr",
-                "pistols_handguns",
-                "long_guns_rifles_carbines_shotguns",
-                "tactical_carbine_cqb",
-                "grappling_wrestling_submissions",
-                "surveillance_reconnaissance_countersurveillance",
-                "driving_wheeled_tracked",
-                "high_speed_pursuit_evasive_driving",
-                "paramedic_combat_trauma_care",
-                "small_unit_tactics_cqb_doctrine",
-            ],
-            Self::IntelligenceServiceClandestine => &[
-                "alertness_situational_awareness",
-                "stealth_sneaking_hiding",
-                "deception_bluff",
-                "empathy_social_perception",
-                "persuasion_fast_talk",
-                "intimidation_coercion",
-                "manual_dexterity_tinkering",
-                "pistols_handguns",
-                "foreign_language_specific",
-                "surveillance_reconnaissance_countersurveillance",
-                "interrogation_counter_interrogation",
-                "camouflage_concealment",
-                "disguise_impersonation",
-                "lockpicking_physical_intrusion",
-                "streetwise_underworld_etiquette",
-                "programming_scripting",
-                "cybersecurity_network_intrusion",
-                "forgery_counterfeiting_document_alteration",
-            ],
-            Self::OrganizedCrimeCartelSyndicate => &[
-                "manual_dexterity_tinkering",
-                "brawling_unarmed_striking",
-                "balance_footwork",
-                "intimidation_coercion",
-                "deception_bluff",
-                "empathy_social_perception",
-                "stealth_sneaking_hiding",
-                "alertness_situational_awareness",
-                "streetwise_underworld_etiquette",
-                "pistols_handguns",
-                "short_blades_knife_fighting",
-                "fully_automatic_burst_weapons",
-                "lockpicking_physical_intrusion",
-                "driving_wheeled_tracked",
-                "sleight_of_hand_pickpocketing_palming",
-                "interrogation_counter_interrogation",
-                "armourer_gunsmithing",
-            ],
-            Self::BlueCollarTradesMerchantMarine => &[
-                "manual_dexterity_tinkering",
-                "arithmetic",
-                "elementary_algebra_geometry",
-                "driving_wheeled_tracked",
-                "automotive_small_engine_mechanics",
-                "metalworking_machining_blacksmithing",
-                "electrical_power_systems",
-                "carpentry_woodworking",
-                "masonry_construction",
-                "small_boat_seamanship",
-                "armourer_gunsmithing",
-                "micro_electronics_avionics_cyberware_tech",
-                "piloting_fixed_wing_rotary",
-            ],
-            Self::RuralAgrarianFrontierRanger => &[
-                "foraging_campcraft",
-                "stealth_sneaking_hiding",
-                "alertness_situational_awareness",
-                "manual_dexterity_tinkering",
-                "first_aid_bls_cpr",
-                "general_biology_natural_history",
-                "agriculture_agronomy_pastoralism",
-                "animal_handling_husbandry_riding",
-                "hunting_trapping_field_butchery",
-                "wilderness_survival_biome_specific",
-                "herbalism_ethnobotany_natural_remedies",
-                "veterinary_medicine_livestock_care",
-                "long_guns_rifles_carbines_shotguns",
-                "archery_bows_crossbows",
-                "land_navigation_cartography",
-                "camouflage_concealment",
-                "automotive_small_engine_mechanics",
-                "carpentry_woodworking",
-                "driving_wheeled_tracked",
-                "small_boat_seamanship",
-            ],
-        }
+    pub fn recommended_skills_for_grade(
+        self,
+        grade: Option<MilitaryServiceGrade>,
+        spec: Option<CareerSpecialty>,
+    ) -> Vec<&'static str> {
+        recommended_skills_for_track_grade_specialty(self, grade, spec)
+    }
+
+    /// Ordered list of canonical curriculum & career skills taught by `(self, specialty)` (default grade).
+    #[must_use]
+    pub fn recommended_skills_for(self, spec: Option<CareerSpecialty>) -> Vec<&'static str> {
+        self.recommended_skills_for_grade(self.resolve_service_grade(None), spec)
+    }
+
+    /// Ordered list of canonical curriculum & career skills taught by this track's default specialty.
+    #[must_use]
+    pub fn recommended_skills(self) -> Vec<&'static str> {
+        self.recommended_skills_for(self.default_specialty())
     }
 }

@@ -1,4 +1,4 @@
-//! Canonical 129-Node Skill Catalog across the 8 Hierarchical Skill Trees
+//! Canonical 141-Node Skill Catalog across the 8 Hierarchical Skill Trees
 //! (docs/ttrpg/03-character/skills_and_trees.md §3.1–§3.9).
 //!
 //! Separated from [crate::skills_trees] so that the static DAG catalog and the
@@ -219,6 +219,7 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T1, "thermodynamics_fluid_dynamics", "Thermodynamics & Fluid Dynamics", (5, 4, Kno), [Science, Technical], (ANA, None), [(ANA, 12)], AllOf [("classical_mechanics_physics", 2), ("calculus_linear_algebra", 2)], [Academic], None, false, AptQnt),
     sn!(T1, "quantum_relativity_nuclear_physics", "Quantum, Relativity & Nuclear Physics", (6, 5, Kno), [Science], (ANA, Some(CRE)), [(ANA, 14)], AllOf [("electromagnetism_optics", 3), ("differential_equations_vector_calculus", 3)], [Academic, Restricted], None, false, AptQnt),
     sn!(T1, "astronomy_astrophysics_orbital_mechanics", "Astronomy, Astrophysics & Orbital Mechanics", (5, 5, Kno), [Science, Technical], (ANA, Some(SIG)), [(ANA, 12)], AllOf [("classical_mechanics_physics", 2), ("calculus_linear_algebra", 2)], [Academic], Situational, false, AptQnt),
+    sn!(T1, "electronic_warfare_sigint_comms", "Electronic Warfare, SIGINT & Tactical Comms", (3, 4, PhyKno), [Cyber, Combat, Technical], (ANA, Some(FOC)), [(ANA, 11), (FOC, 10)], AnyOf [("electrical_power_systems", 2), ("programming_scripting", 2)], [Restricted, Academic], Mandatory, false, AptCmp),
     // === Tree2MechanicalCraftPilotage ===
     sn!(T2, "manual_dexterity_tinkering", "Manual Dexterity & Tinkering", (0, 1, Tal), [Technical], (DEX, Some(TAC)), [], AllOf [], [Universal], None, true, AptMec),
     sn!(
@@ -382,6 +383,11 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T2, "piloting_fixed_wing_rotary", "Piloting (Fixed-Wing Aircraft)", (3, 4, PhyKno), [Technical], (DEX, Some(FOC)), [(DEX, 10), (SIG, 10), (FOC, 10)], AllOf [("driving_wheeled_tracked", 2), ("trigonometry", 1)], [VocationalLicensed, Restricted], Mandatory, false, AptMec),
     sn!(T2, "piloting_rotary_wing_helicopter", "Piloting (Rotary-Wing / Helicopter & VTOL)", (4, 5, PhyKno), [Technical], (KIN, Some(DEX)), [(KIN, 12), (DEX, 11), (FOC, 11)], AllOf [("driving_wheeled_tracked", 2), ("trigonometry", 1)], [VocationalLicensed, Restricted], Mandatory, false, AptKin),
     sn!(T2, "spacecraft_orbital_helm", "Spacecraft & Orbital Helm", (4, 5, PhyKno), [Technical, Science], (DEX, Some(ANA)), [(DEX, 11), (ANA, 11)], AllOf [("piloting_fixed_wing_rotary", 2), ("astronomy_astrophysics_orbital_mechanics", 2)], [Restricted], Mandatory, false, AptMec),
+    sn!(T2, "naval_shiphandling_navigation", "Shiphandling, Maritime Navigation & Seamanship", (2, 3, PhyKno), [Technical, Fieldcraft], (ANA, Some(INS)), [(ANA, 9), (INS, 9)], AllOf [("small_boat_seamanship", 2), ("elementary_algebra_geometry", 1)], [VocationalLicensed, Restricted], Mandatory, true, AptMec),
+    sn!(T2, "submarine_sonar_subsurface_ops", "Submarine Operations, Sonar & Subsurface Warfare", (3, 4, PhyKno), [Technical, Combat, Fieldcraft], (HEA, Some(ANA)), [(ANA, 10), (HEA, 10), (DIS, 10)], AllOf [("naval_shiphandling_navigation", 1), ("electrical_power_systems", 1)], [Restricted], Mandatory, false, AptAud),
+    sn!(T2, "nuclear_reactor_power_engineering", "Nuclear Reactor & Power Plant Operations", (4, 5, PhyKno), [Technical, Science], (ANA, Some(FOC)), [(ANA, 11), (FOC, 10), (DIS, 10)], AllOf [("electrical_power_systems", 2), ("trigonometry", 2)], [Restricted, Academic, VocationalLicensed], Mandatory, false, AptQnt),
+    sn!(T2, "tactical_drone_uas_operations", "UAV, FPV Drone & Tactical Swarm Operations", (2, 3, PhyKno), [Technical, Combat, Cyber], (DEX, Some(FOC)), [(DEX, 10), (FOC, 10)], AllOf [("digital_ai_literacy", 2), ("manual_dexterity_tinkering", 2)], [Universal, VocationalLicensed, Restricted, Illicit], Mandatory, true, AptMec),
+    sn!(T2, "orbital_satellite_systems_ops", "Orbital & Satellite Systems Operations", (3, 4, Kno), [Technical, Science, Cyber], (ANA, Some(FOC)), [(ANA, 11), (FOC, 10)], AllOf [("trigonometry", 2), ("digital_ai_literacy", 2)], [Restricted, Academic], Mandatory, false, AptQnt),
     // === Tree3BiologyChemistryMedicine ===
     sn!(T3, "hygiene_basic_self_care", "Hygiene & Basic Self-Care", (0, 1, Tal), [Medical], (INS, Some(MEM)), [], AllOf [], [Universal], None, true, AptBio),
     sn!(
@@ -464,6 +470,8 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T3, "clinical_diagnosis_internal_medicine", "Clinical Diagnosis & Internal Medicine", (4, 4, Kno), [Medical, Science], (ANA, Some(INS)), [(ANA, 12), (MEM, 12)], AllOf [("anatomy_physiology", 3), ("pharmacology_toxicology", 2)], [Academic], Mandatory, false, AptBio),
     sn!(T3, "trauma_orthopedic_general_surgery", "Trauma, Orthopedic & General Surgery", (5, 5, PhyKno), [Medical], (DEX, Some(FOC)), [(DEX, 12), (FOC, 12), (ANA, 11)], AllOf [("clinical_diagnosis_internal_medicine", 2), ("paramedic_combat_trauma_care", 2)], [Academic], Mandatory, false, AptBio),
     sn!(T3, "genetics_biotech_cyber_implantation", "Genetics, Biotech & Cyber-Implantation", (6, 5, PhyKno), [Medical, Science, Cyber], (ANA, Some(DEX)), [(ANA, 14), (DEX, 13)], AllOf [("trauma_orthopedic_general_surgery", 3), ("organic_analytical_chemistry", 3)], [Academic, Restricted], Mandatory, false, AptBio),
+    sn!(T3, "microbiology_genetics_immunology", "Microbiology, Genetics & Immunology", (3, 3, Kno), [Science, Medical], (ANA, Some(MEM)), [(ANA, 11), (MEM, 11)], AllOf [("general_biology_natural_history", 2), ("general_chemistry", 2)], [Academic], Mandatory, false, AptBio),
+    sn!(T3, "ecology_forestry_soil_science", "Ecology, Forestry & Soil Science", (3, 3, Kno), [Science, Fieldcraft], (ANA, Some(INS)), [(ANA, 9), (INS, 9)], AllOf [("general_biology_natural_history", 2), ("agriculture_agronomy_pastoralism", 1)], [Academic, VocationalLicensed], Situational, true, AptBio),
     // === Tree4LanguageHumanitiesSocial ===
     sn!(T4, "native_language_speech", "Native Language Speech", (0, 1, Tal), [Social, Knowledge], (ELO, Some(MEM)), [], AllOf [], [Universal], None, true, AptLng),
     sn!(T4, "empathy_social_perception", "Empathy & Social Perception", (0, 1, Tal), [Social], (SAV, Some(ITU)), [], AllOf [], [Universal], None, true, AptSoc),
@@ -553,6 +561,9 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T4, "interrogation_counter_interrogation", "Interrogation & Counter-Interrogation", (3, 3, Kno), [Social, Fieldcraft], (SAV, Some(PRE)), [(SAV, 10), (DIS, 10)], AllOf [("intimidation_coercion", 2), ("deception_bluff", 2)], [Restricted, Illicit], None, true, AptSoc),
     sn!(T4, "streetwise_underworld_etiquette", "Streetwise & Underworld Etiquette", (2, 2, Kno), [Social, Fieldcraft], (SAV, Some(BEA)), [(SAV, 8)], AllOf [("empathy_social_perception", 2), ("deception_bluff", 1)], [Illicit, Universal], None, true, AptSoc),
     sn!(T4, "black_market_smuggling_fencing", "Black-Market Smuggling & Fencing", (2, 2, Kno), [Social, Fieldcraft], (SAV, Some(ELO)), [(SAV, 8), (ELO, 8)], AllOf [("streetwise_underworld_etiquette", 1), ("deception_bluff", 1)], [Illicit], None, true, AptSoc),
+    sn!(T4, "bureaucracy_administration_logistics", "Bureaucracy, Administration & Logistics", (2, 2, Kno), [Knowledge, Social], (MEM, Some(ANA)), [(MEM, 8), (ANA, 8)], AllOf [("reading_comprehension", 2), ("arithmetic", 1)], [Universal, Academic, VocationalLicensed, Restricted], None, true, AptLng),
+    sn!(T4, "sociology_anthropology_cultural_studies", "Sociology, Anthropology & Cultural Studies", (2, 2, Kno), [Knowledge, Social], (INS, Some(MEM)), [(INS, 9), (MEM, 9)], AllOf [("reading_comprehension", 2), ("empathy_social_perception", 1)], [Academic, Universal], None, true, AptSoc),
+    sn!(T4, "strategic_intelligence_analysis", "Strategic Intelligence & Threat Analysis", (3, 3, Kno), [Knowledge, Fieldcraft], (INS, Some(ANA)), [(INS, 11), (ANA, 10)], AllOf [("research_archival_science", 2), ("history_political_science", 2)], [Restricted, Academic], Mandatory, false, AptSoc),
     // === Tree5AthleticsAcrobaticsMelee ===
     sn!(T5, "running_sprinting", "Running & Sprinting", (0, 1, Tal), [Athletic], (SPD, Some(FIT)), [], AllOf [], [Universal], None, true, AptKin),
     sn!(T5, "jumping_leaping", "Jumping & Leaping", (0, 1, Tal), [Athletic], (FOR, Some(SPD)), [], AllOf [], [Universal], None, true, AptKin),
@@ -594,6 +605,7 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T5, "short_blades_knife_fighting", "Short Blades & Knife Fighting", (1, 2, Phy), [Combat], (SPD, Some(DEX)), [(SPD, 8), (DEX, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 1)], [Universal, Restricted, Illicit], Mandatory, true, AptKin),
     sn!(T5, "swords_fencing_long_blades", "Swords, Fencing & Long Blades", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("short_blades_knife_fighting", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted], Mandatory, true, AptKin),
     sn!(T5, "blunt_impact_weapons_polearms", "Blunt / Impact Weapons & Polearms", (2, 2, Phy), [Combat], (FOR, Some(SPD)), [(FOR, 9), (KIN, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 2)], [Universal, Restricted], Mandatory, true, AptKin),
+    sn!(T5, "scuba_combat_diving", "SCUBA, Saturation & Combat Diving", (2, 3, PhyKno), [Athletic, Fieldcraft, Combat], (FIT, Some(DIS)), [(FIT, 10), (DIS, 10), (KIN, 9)], AllOf [("swimming_diving", 2), ("general_physical_science", 1)], [VocationalLicensed, Restricted], Mandatory, false, AptKin),
     // === Tree6MarksmanshipGunneryTactical ===
     sn!(T6, "throwing_lobbing", "Throwing & Lobbing", (0, 1, Tal), [Athletic, Combat], (DEX, Some(KIN)), [], AllOf [], [Universal], None, true, AptFin),
     sn!(

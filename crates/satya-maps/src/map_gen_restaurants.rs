@@ -281,7 +281,7 @@ fn furnish_commercial_kitchen(
         edges,
         props,
         bay,
-        make_prop(PropKind::TrashCan, bay.x0, bay.y1 - 2, 0, None, seed + 61),
+        make_prop(PropKind::IndoorTrashCan, bay.x0, bay.y1 - 2, 0, None, seed + 61),
     );
     let _ = place_checked(
         edges,
@@ -522,7 +522,7 @@ fn generate_fast_food_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSector 
         &edges,
         &mut int_props,
         dining_bay,
-        make_prop(PropKind::TrashCan, front_door_x.saturating_sub(1).max(dining_bay.x0), by1 - 1, 0, None, s + 89),
+        make_prop(PropKind::IndoorTrashCan, front_door_x.saturating_sub(1).max(dining_bay.x0), by1 - 1, 0, None, s + 89),
     );
 
     for e in edges {

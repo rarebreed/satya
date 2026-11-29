@@ -123,7 +123,7 @@ define_wire_enum! {
 define_wire_enum! {
     /// Catalog of placeable continuous props & surface zones. Dimensions, heights, and materials are in
     /// `satya_maps::map_dressing::prop_spec`.
-    pub enum PropKind [count = 171] {
+    pub enum PropKind [count = 173] {
         Sofa => ("SOFA", "Sofa (3-seat)"),
         Loveseat => ("LOVESEAT", "Loveseat"),
         Armchair => ("ARMCHAIR", "Armchair"),
@@ -207,7 +207,7 @@ define_wire_enum! {
         Gazebo => ("GAZEBO", "Timber garden gazebo", aliases: ["PAVILION", "PERGOLA"]),
         BbqGrill => ("BBQ_GRILL", "Outdoor barbeque grill", aliases: ["GRILL", "BARBECUE"]),
         GardenShed => ("GARDEN_SHED", "Backyard utility shed", aliases: ["SHED", "TOOL_SHED"]),
-        TrashCan => ("TRASH_CAN", "Trash bin", aliases: ["GARBAGE_CAN", "WASTE_BIN"]),
+        TrashCan => ("TRASH_CAN", "Outdoor / commercial trash bin", aliases: ["GARBAGE_CAN", "WASTE_BIN"]),
         GarbagePile => ("GARBAGE_PILE", "Garbage & refuse pile", aliases: ["TRASH_BAGS", "REFUSE_PILE"]),
         AcUnit => ("AC_UNIT", "Exterior HVAC / AC condenser", aliases: ["AIR_CONDITIONER", "HVAC_CONDENSER"]),
         HotTub => ("HOT_TUB", "Outdoor spa & hot tub", aliases: ["SPA", "JACUZZI"]),
@@ -295,6 +295,8 @@ define_wire_enum! {
         Dog => ("DOG", "Farm / guard dog", aliases: ["HOUND", "SHEPHERD"]),
         Silo => ("SILO", "Agricultural grain silo", aliases: ["GRAIN_SILO", "FARM_SILO"]),
         Wheelbarrow => ("WHEELBARROW", "Farm & garden wheelbarrow", aliases: ["GARDEN_CART"]),
+        IndoorTrashCan => ("INDOOR_TRASH_CAN", "Kitchen & office trash can", aliases: ["KITCHEN_TRASH_CAN", "OFFICE_TRASH_CAN", "MEDIUM_TRASH_CAN"]),
+        BathroomTrashCan => ("BATHROOM_TRASH_CAN", "Bathroom wastebasket", aliases: ["SMALL_TRASH_CAN", "WASTEBASKET", "BATHROOM_BIN"]),
     }
 }
 
@@ -633,7 +635,15 @@ mod tests {
                 Some(k)
             );
         }
-        assert_eq!(PropKind::ALL.len(), 171);
+        assert_eq!(PropKind::ALL.len(), 173);
+        assert_eq!(
+            PropKind::from_code_str("kitchen_trash_can"),
+            Some(PropKind::IndoorTrashCan)
+        );
+        assert_eq!(
+            PropKind::from_code_str("bathroom_bin"),
+            Some(PropKind::BathroomTrashCan)
+        );
         assert_eq!(parse_hex_rgb("#38bdf8"), Some([0x38, 0xbd, 0xf8]));
         assert_eq!(format_rgb_hex([0x38, 0xbd, 0xf8]), "#38bdf8");
         assert!(PropKind::ElevatorCar.is_vertical_portal());

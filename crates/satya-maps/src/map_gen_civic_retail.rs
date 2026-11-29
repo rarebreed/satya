@@ -313,7 +313,7 @@ fn add_ensuite_bathroom(
         edges,
         props,
         bath,
-        make_prop(PropKind::TrashCan, bx1 - 1, bin_y, 0, None, s + 4),
+        make_prop(PropKind::BathroomTrashCan, bx1 - 1, bin_y, 0, None, s + 4),
     );
     Some(bath)
 }
@@ -523,7 +523,7 @@ fn furnish_patient_room(
         props,
         room,
         make_prop(
-            PropKind::TrashCan,
+            PropKind::IndoorTrashCan,
             (room.x0 + 1).min(room.x1 - 1),
             room.y0,
             0,

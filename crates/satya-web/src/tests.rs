@@ -747,6 +747,9 @@ fn test_character_wizard_and_sheet_roundtrip() {
     assert!(html.contains("Method 1: Roll 2d4 + 3d5 (Drop Lowest d5)"));
     assert!(html.contains("Method 2: Roll 2d4 + 2d5 Pool (Keep Highest)"));
     assert!(html.contains("Physical Dimensions: Height (HGT) &amp; Mass (MAS)"));
+    assert!(html.contains("wiz-roll-btn"));
+    assert!(html.contains("wiz-roll-icon"));
+    assert!(!html.contains(r#""Roll "#));
 
     let mut wiz = wasm_client::CharacterWizardState {
         active_step: 2,
@@ -755,18 +758,56 @@ fn test_character_wizard_and_sheet_roundtrip() {
     let step2_html = wasm_client::format_character_wizard_html(&wiz);
     assert!(step2_html.contains("Step 2: Psyche Characteristics"));
     assert!(step2_html.contains("wiz-psyche-range-ego"));
+    assert!(step2_html.contains("wiz-roll-btn"));
+    assert!(!step2_html.contains(r#""Roll "#));
 
     wiz.active_step = 3;
     let step3_html = wasm_client::format_character_wizard_html(&wiz);
     assert!(step3_html.contains("Step 3: Domain Aptitudes (11 × 3d6 Bell-Curve, Drop 2 Lowest"));
     assert!(step3_html.contains("APT-QNT"));
     assert!(step3_html.contains("APT-SOC"));
+    assert!(step3_html.contains("wiz-roll-btn"));
+    assert!(!step3_html.contains(r#""Roll "#));
 
     wiz.active_step = 4;
     let step4_html = wasm_client::format_character_wizard_html(&wiz);
     assert!(step4_html.contains("Step 4: Chronological 5-Stage Lifepath"));
     assert!(step4_html.contains("Stage 1 (Ages 0–5): Socioeconomic Origin"));
-    assert!(step4_html.contains("Stage 5 (Ages 18–34): Adult 4-Year Career Terms"));
+    assert!(step4_html.contains("Stage 5 (Ages 18–38): Adult Career &amp; Higher Ed Terms"));
+    assert!(step4_html.contains(r#"id="wiz-career-spec-0""#));
+    assert!(step4_html.contains(r#"id="wiz-career-dur-0""#));
+    assert!(step4_html.contains("wiz-roll-btn"));
+    assert!(!step4_html.contains(r#""Roll "#));
+    assert!(!step4_html.contains(r#""Re-Roll "#));
+    assert!(!step4_html.contains(r#""Auto-"#));
+
+    // Verify military grade selector, Marines hiding MilMedicalCorps, Officer & FBI 4-yr degree gates, and Nuclear fixed 4-yr lock
+    assert!(step4_html.contains(r#"id="wiz-career-grade-0""#));
+    let mut rng = |sides: i32| (sides / 2).max(1);
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "track", "MILITARY_MARINES", &mut rng);
+    let marines_html = wasm_client::format_character_wizard_html(&wiz);
+    assert!(!marines_html.contains(r#"value="MIL_MEDICAL""#));
+    assert!(marines_html.contains(r#"value="MIL_MECHANICS_ORDNANCE""#));
+
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "service_grade", "COMMISSIONED_OFFICER", &mut rng);
+    let officer_html = wasm_client::format_character_wizard_html(&wiz);
+    assert!(officer_html.contains("4-yr Degree"));
+
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "track", "MILITARY_NAVY", &mut rng);
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "service_grade", "ENLISTED_NCO", &mut rng);
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "specialty", "MIL_NAVY_NUCLEAR", &mut rng);
+    let navy_html = wasm_client::format_character_wizard_html(&wiz);
+    assert!(navy_html.contains("Fixed 4-Year Mandatory Pipeline"));
+    assert!(navy_html.contains("Naval Nuclear Power"));
+
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "specialty", "MIL_SPECIAL_OPERATIONS", &mut rng);
+    let sof_html = wasm_client::format_character_wizard_html(&wiz);
+    assert!(sof_html.contains("SOF Gate"));
+
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "track", "SECURITY_ENFORCEMENT_INTEL", &mut rng);
+    wasm_client::apply_career_term_in_config(&mut wiz.lifepath, 0, "specialty", "LE_SWAT_FEDERAL", &mut rng);
+    let fbi_html = wasm_client::format_character_wizard_html(&wiz);
+    assert!(fbi_html.contains("4-yr Bachelor&#39;s Degree Req (FBI / Federal / DAISE)"));
 
     wiz.active_step = 5;
     let step5_html = wasm_client::format_character_wizard_html(&wiz);

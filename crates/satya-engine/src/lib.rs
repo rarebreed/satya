@@ -83,6 +83,8 @@ pub mod health_survival;
 pub mod lifepath_catalog;
 pub mod lifepath_economy;
 pub mod lifepath_hobbies_events;
+pub mod lifepath_specialties;
+pub mod loadout_carry;
 pub mod primitives;
 pub mod psyche_social;
 pub mod ranged_combat;

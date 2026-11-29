@@ -964,12 +964,14 @@ mod tests {
 
         // 4. SP budget exhaustion rejects further advancement once remaining SP is insufficient
         let mut sp_exhausted_err = None;
-        for spec in CANONICAL_SKILL_TREES.iter().filter(|s| {
+        'exhaust: for spec in CANONICAL_SKILL_TREES.iter().filter(|s| {
             s.skill_type == SkillType::Tal && baseline.baseline_skills.get(s.id).copied() == Some(1)
         }) {
-            if let Err(err) = wiz.try_adjust_skill(spec.id, 1) {
-                sp_exhausted_err = Some(err);
-                break;
+            for _ in 0..max_gain {
+                if let Err(err) = wiz.try_adjust_skill(spec.id, 1) {
+                    sp_exhausted_err = Some(err);
+                    break 'exhaust;
+                }
             }
         }
         let err_msg = sp_exhausted_err.expect("Experience SP budget must exhaust across talents");

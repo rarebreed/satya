@@ -567,7 +567,7 @@ pub fn generate_store_unit(
             let _ = furn.against_any_wall(PropKind::CommercialGrillHood, sub_room, None);
             let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sub_room, None);
             let _ = furn.against_any_wall(PropKind::Fridge, sub_room, None);
-            let _ = furn.in_corner(PropKind::TrashCan, sub_room);
+            let _ = furn.in_corner(PropKind::IndoorTrashCan, sub_room);
             let _ = furn.in_corner(PropKind::FireExtinguisher, sub_room);
         } else {
             furn.furnish(role, sub_room);

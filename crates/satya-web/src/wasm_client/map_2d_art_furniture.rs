@@ -1449,7 +1449,9 @@ pub fn push_furniture_glyph_with_mode(
         | PropKind::Goat
         | PropKind::Dog
         | PropKind::Silo
-        | PropKind::Wheelbarrow => {
+        | PropKind::Wheelbarrow
+        | PropKind::IndoorTrashCan
+        | PropKind::BathroomTrashCan => {
             let _ = crate::wasm_client::map_2d_art_props_packs::push_pack_furniture_glyph(
                 out, p.kind, lw, lh, painted, v,
             );

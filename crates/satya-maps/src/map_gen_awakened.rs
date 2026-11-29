@@ -247,7 +247,7 @@ fn furnish_clinic_pharmacy_and_restroom(
         make_prop(PropKind::DeskClutter, pharm.x0 + 1, pharm.y0 + 3, 0, None, s + 104),
         make_prop(PropKind::FilingCabinet, pharm.x0, pharm.y1 - 1, 0, None, s + 105),
         make_prop(PropKind::BiohazardBin, pharm.x1 - 1, pharm.y1 - 1, 0, None, s + 106),
-        make_prop(PropKind::TrashCan, pharm.x0 + 1, pharm.y1 - 2, 0, None, s + 107),
+        make_prop(PropKind::IndoorTrashCan, pharm.x0 + 1, pharm.y1 - 2, 0, None, s + 107),
     ];
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, p_cands);
 
@@ -255,7 +255,7 @@ fn furnish_clinic_pharmacy_and_restroom(
         let b_cands = [
             make_prop(PropKind::Toilet, br.x0, br.y0, 0, None, s + 110),
             make_prop(PropKind::BathroomSink, br.x0, br.y1 - 1, 90, None, s + 111),
-            make_prop(PropKind::TrashCan, br.x1 - 1, br.y0, 0, None, s + 112),
+            make_prop(PropKind::BathroomTrashCan, br.x1 - 1, br.y0, 0, None, s + 112),
         ];
         push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, b_cands);
     }
@@ -301,7 +301,7 @@ fn furnish_clinic_intake_lobby(
             make_prop(PropKind::WaterCooler, split_x - 2, lot.y0 + 4, 0, None, s + 125),
             make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0 + 3, 0, None, s + 126),
             make_prop(PropKind::FilingCabinet, lot.x0, lot.y1 - 4, 270, None, s + 127),
-            make_prop(PropKind::TrashCan, lot.x0, lot.y1 - 1, 0, None, s + 128),
+            make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y1 - 1, 0, None, s + 128),
             make_prop(PropKind::Planter, front_door_x - 1, lot.y1 - 1, 0, None, s + 129),
             make_prop(PropKind::Planter, split_x - 1, lot.y1 - 2, 0, None, s + 130),
         ],
@@ -407,7 +407,7 @@ fn furnish_clinic_east_wards(
         make_prop(PropKind::MedicalCounter, split_x + 1, split_y - 1, 180, Some(2), s + 192),
         make_prop(PropKind::LinenCart, lot.x1 - 3, split_y - 1, 180, None, s + 193),
         make_prop(PropKind::BiohazardBin, split_x + 3, split_y - 1, 0, None, s + 194),
-        make_prop(PropKind::TrashCan, lot.x1 - 1, split_y - 1, 0, None, s + 195),
+        make_prop(PropKind::IndoorTrashCan, lot.x1 - 1, split_y - 1, 0, None, s + 195),
         make_prop(PropKind::FireExtinguisher, split_x, split_y - 1, 0, None, s + 196),
         make_prop(PropKind::SteelShelving, lot.x1 - 2, lot.y0, 0, None, s + 197),
     ]);
@@ -453,7 +453,7 @@ fn furnish_clinic_east_wards(
             make_prop(PropKind::SteelShelving, lot.x1 - 1, split_y + 4, 90, None, s + 235),
             make_prop(PropKind::MedicalCounter, lot.x1 - 3, lot.y1 - 1, 180, Some(2), s + 236),
             make_prop(PropKind::BiohazardBin, lot.x1 - 1, lot.y1 - 1, 0, None, s + 237),
-            make_prop(PropKind::TrashCan, dx, split_y, 0, None, s + 238),
+            make_prop(PropKind::IndoorTrashCan, dx, split_y, 0, None, s + 238),
         ]);
     } else {
         se_props.extend([
@@ -617,7 +617,7 @@ fn build_clinic_b1_vault_floor(
         make_prop(PropKind::DrumCluster, lot.x0 + 1, lot.y0 + 6, 0, None, s + 51),
         make_prop(PropKind::WoodCrate, lot.x0 + 5, lot.y1 - 1, 0, None, s + 52),
         make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0 + 4, 0, None, s + 53),
-        make_prop(PropKind::TrashCan, split_x - 1, lot.y1 - 1, 0, None, s + 54),
+        make_prop(PropKind::IndoorTrashCan, split_x - 1, lot.y1 - 1, 0, None, s + 54),
         // East Faraday cryo-vault compute clusters, bio-vats & air-gapped terminals
         make_prop(PropKind::CryoComputeCluster, lot.x1 - 2, lot.y0 + 1, 0, None, s + 60),
         make_prop(PropKind::BioServerVat, lot.x1 - 1, lot.y1 - 2, 0, None, s + 61),
@@ -961,7 +961,7 @@ fn furnish_bunker_west_secops(
         make_prop(PropKind::FilingCabinet, lot.x0, lot.y0, 0, None, s + 13),
         make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0, 0, None, s + 14),
         make_prop(PropKind::FilingCabinet, split_x - 2, lot.y0, 0, None, s + 15),
-        make_prop(PropKind::TrashCan, lot.x0, lot.y0 + 2, 0, None, s + 16),
+        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y0 + 2, 0, None, s + 16),
     ]);
     if w_inner >= 6 && north_end - lot.y0 >= 4 {
         cands.extend([
@@ -1068,7 +1068,7 @@ fn furnish_bunker_east_qpu_vault(
         make_prop(PropKind::ServerRack, lot.x1 - 1, lot.y1 - 1, 0, None, s + 82),
         make_prop(PropKind::TelemetryMonitor, (lot.x1 - 2).max(split_x + 2), breaker_y + 1, 0, None, s + 83),
         make_prop(PropKind::FilingCabinet, split_x + 1, breaker_y + 1, 0, None, s + 84),
-        make_prop(PropKind::TrashCan, split_x + 2, lot.y1 - 1, 0, None, s + 85),
+        make_prop(PropKind::IndoorTrashCan, split_x + 2, lot.y1 - 1, 0, None, s + 85),
     ]);
     if east_w >= 8 && lot.y1 - breaker_y >= 4 {
         cands.extend([
@@ -1354,7 +1354,7 @@ fn furnish_safehouse_1f_shop(b: &mut OutdoorBuilder, lot: LotBox, split_x: i32, 
         make_prop(PropKind::SteelShelving, split_x - 2, lot.y0, 0, None, s + 16),
         make_prop(PropKind::Planter, lot.x0 + 2, lot.y1 - 1, 0, None, s + 17),
         make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y1 - 1, 0, None, s + 18),
-        make_prop(PropKind::TrashCan, lot.x0, lot.y1 - 2, 0, None, s + 19),
+        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y1 - 2, 0, None, s + 19),
     ];
     if shop_w >= 6 && lot.h() >= 8 {
         cands.extend([
@@ -1408,7 +1408,7 @@ fn furnish_safehouse_1f_living(
         make_prop(PropKind::KitchenCounter, split_x + 2, lot.y0, 0, None, s + 42),
         make_prop(PropKind::DiningTable, split_x + 2, (mid_y - 2).max(lot.y0 + 2), 0, None, s + 43),
         make_prop(PropKind::WaterCooler, split_x + 3, lot.y0, 0, None, s + 44),
-        make_prop(PropKind::TrashCan, split_x + 1, (mid_y - 1).max(lot.y0 + 2), 0, None, s + 45),
+        make_prop(PropKind::IndoorTrashCan, split_x + 1, (mid_y - 1).max(lot.y0 + 2), 0, None, s + 45),
         make_prop(PropKind::Cot, split_x + 1, lot.y1 - 2, 0, None, s + 46),
     ];
 
@@ -1425,7 +1425,7 @@ fn furnish_safehouse_1f_living(
         cands.extend([
             make_prop(PropKind::Toilet, bl.x1 - 1, bl.y1 - 1, 0, None, s + 51),
             make_prop(PropKind::BathroomSink, bl.x1 - 1, bl.y0, 0, None, s + 52),
-            make_prop(PropKind::TrashCan, bl.x0, bl.y1 - 1, 0, None, s + 53),
+            make_prop(PropKind::BathroomTrashCan, bl.x0, bl.y1 - 1, 0, None, s + 53),
         ]);
     }
 
@@ -1517,7 +1517,7 @@ fn build_safehouse_b1_cellar(
         make_prop(PropKind::Printer3dStation, lot.x0 + 2, lot.y1 - 2, 0, None, s + 86),
         make_prop(PropKind::Cot, lot.x0 + 1, lot.y0 + 6, 0, None, s + 87),
         make_prop(PropKind::FilingCabinet, split_x - 2, lot.y0, 0, None, s + 88),
-        make_prop(PropKind::TrashCan, lot.x0, lot.y0 + 3, 0, None, s + 89),
+        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y0 + 3, 0, None, s + 89),
     ];
 
     if split_x - lot.x0 >= 10 && lot.h() >= 14 {

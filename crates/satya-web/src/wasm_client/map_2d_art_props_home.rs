@@ -449,18 +449,21 @@ pub(crate) fn push_home_furniture_glyph(
             );
         }
         PropKind::TrashCan => {
-            circle(out, 0.0, 0.0, 15.5, "#3f464c", "");
-            circle(out, 0.0, 0.0, 11.0, "#525a61", r#"stroke-width="1.2""#);
+            let r = lw.min(lh) * 0.44;
+            circle(out, 0.0, 0.0, r, "#3f464c", "");
+            circle(out, 0.0, 0.0, r * 0.72, "#525a61", r#"stroke-width="1.1""#);
             rect(
                 out,
-                [-4.0, -2.0, 8.0, 4.0],
-                1.5,
+                [-r * 0.28, -r * 0.14, r * 0.56, r * 0.28],
+                1.2,
                 "#1f2326",
-                r#"stroke-width="1""#,
+                r#"stroke-width="0.9""#,
             );
+            let h = r * 0.18;
+            let x_h = r * 1.08;
             let _ = write!(
                 out,
-                r#"<path d="M-18 -3V3M18 -3V3" stroke="{BATTLEMAP_INK}" stroke-width="3" stroke-linecap="round"/>"#
+                r#"<path d="M-{x_h:.1} -{h:.1}V{h:.1}M{x_h:.1} -{h:.1}V{h:.1}" stroke="{BATTLEMAP_INK}" stroke-width="2.4" stroke-linecap="round"/>"#
             );
         }
         PropKind::GarbagePile => {

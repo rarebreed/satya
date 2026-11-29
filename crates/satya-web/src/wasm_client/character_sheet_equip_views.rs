@@ -1,26 +1,276 @@
 //! Pure HTML formatters for Section 3 of the Character Sheet (`#notebook-pane-character`):
-//! Ranged Firearms (with live physics-derived Ballistics), Melee Weapons, Armor Profiles,
-//! and Field Gear / Ergonomic Encumbrance tables.
+//! Load-Bearing Rigs/Holsters/Backpacks, Ranged Firearms (with live Ballistics), Melee Weapons,
+//! Armor Profiles, and Field/Tech/Comms/Hacking/Drone/Mundane Gear with per-location carry tracking.
 //!
 //! Extracted from [`crate::wasm_client::character_sheet_views`] so core characteristic/skill
-//! tables and equipment loadout tables each fit comfortably under `25 KB`.
+//! tables and equipment loadout tables remain modular and host-testable.
 
 use crate::wasm_client::character_sheet::{
-    CANONICAL_FIELD_GEAR_PRESETS, CANONICAL_FIREARM_PRESETS, CharacterSheetState,
-    lookup_firearm_preset,
+    CANONICAL_FIREARM_PRESETS, CarryPlacementState, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
+    LOAD_BEARING_CATALOG, lookup_firearm_preset,
 };
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
-    ARMOR_CATALOG, MELEE_WEAPON_CATALOG, RANGED_FIRE_MODES, evaluate_granular_firearm_ballistics,
+    ARMOR_CATALOG, CarrySlotKind, CodedEnum, EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory,
+    LoadBearingCategory, LoadBearingRigId, MELEE_WEAPON_CATALOG, NON_FIREARM_WEAPON_CATALOG,
+    RANGED_FIRE_MODES, TACTICAL_OPTICS_GEAR_CATALOG, evaluate_granular_firearm_ballistics,
+    evaluate_item_carry_access, firearm_preset_is_2035, lookup_field_gear_carry_defaults,
 };
 
-/// Formats the Equipment Loadout section: Ranged Firearms, Melee Weapons, Armor Profiles, and Field Gear / Encumbrance.
+fn format_slot_options_html(selected: CarrySlotKind) -> String {
+    let groups = [
+        "Hands & Slings",
+        "Holsters",
+        "Clothing & Pockets",
+        "Tactical LBE & Plate Rigs",
+        "Pack / Bag Compartments",
+    ];
+    let mut out = String::new();
+    for grp in groups {
+        let mut opts = String::new();
+        for &slot in &CarrySlotKind::ALL {
+            if slot.group_label() != grp {
+                continue;
+            }
+            let sel = if slot == selected { " selected" } else { "" };
+            opts.push_str(&format!(
+                r#"<option value="{code}"{sel}>{lbl}</option>"#,
+                code = slot.code(),
+                lbl = escape_html(slot.label()),
+            ));
+        }
+        if !opts.is_empty() {
+            out.push_str(&format!(r#"<optgroup label="{grp}">{opts}</optgroup>"#));
+        }
+    }
+    out
+}
+
+fn format_container_options_html(
+    rigs: &[LoadBearingRigId],
+    selected: Option<LoadBearingRigId>,
+) -> String {
+    let none_sel = if selected.is_none() { " selected" } else { "" };
+    let mut out = format!(r#"<option value="NONE"{none_sel}>— Direct / Body —</option>"#);
+    for &rig in rigs {
+        let sel = if selected == Some(rig) {
+            " selected"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            r#"<option value="{code}"{sel}>{lbl}</option>"#,
+            code = rig.code(),
+            lbl = escape_html(rig.label()),
+        ));
+    }
+    out
+}
+
+fn format_carry_controls_cell(
+    item_key: &str,
+    slot: CarrySlotKind,
+    container: Option<LoadBearingRigId>,
+    rigs: &[LoadBearingRigId],
+) -> String {
+    let key_js = escape_js_single_quoted_attr(item_key);
+    let slot_opts = format_slot_options_html(slot);
+    let cont_opts = format_container_options_html(rigs, container);
+    let cont_select = if rigs.is_empty() && container.is_none() {
+        String::new()
+    } else {
+        format!(
+            r#"<select class="char-carry-select" aria-label="Container" onchange="window.satyaCharSheetUpdateCarry('{key_js}', 'container', this.value)">{cont_opts}</select>"#,
+        )
+    };
+    format!(
+        r#"<div class="char-carry-cell">
+            <select class="char-carry-select" aria-label="Carry Slot" onchange="window.satyaCharSheetUpdateCarry('{key_js}', 'slot', this.value)">{slot_opts}</select>
+            {cont_select}
+        </div>"#,
+    )
+}
+
+fn format_access_conceal_cell(
+    slot: CarrySlotKind,
+    container: Option<LoadBearingRigId>,
+    length_cm: f64,
+    mass_kg: f64,
+) -> String {
+    let assess = evaluate_item_carry_access(slot, container, length_cm, mass_kg);
+    let sig_badge = if assess.is_overt_impossible_to_conceal {
+        r#"<span class="pill pill-overt">Overt / Cannot Conceal</span>"#.to_string()
+    } else {
+        format!(
+            r#"<span class="pill pill-concealed">{} (Spot {:+})</span>"#,
+            escape_html(assess.concealment_label),
+            assess.spot_delta_ext
+        )
+    };
+    format!(
+        r#"<div class="mono"><strong>{}t</strong> <span class="stat-note">({:.2}s)</span></div><div>{sig_badge}</div>"#,
+        assess.access_ticks, assess.access_seconds
+    )
+}
+
+fn enc_tier_label(tier_num: u8) -> &'static str {
+    match tier_num {
+        0 => "Unencumbered",
+        1 => "Light / Patrol Load",
+        2 => "Tactical / Fighting Load",
+        3 => "Heavy / March Load",
+        _ => "Overloaded / Staggering",
+    }
+}
+
+/// Formats the Equipment Loadout section: Load-Bearing Rigs/Packs, Ranged Firearms (with live Ballistics),
+/// Melee Weapons, Armor Profiles, Field/Tech/Comms/Drone/Mundane Gear, and Custom Items.
 #[must_use]
 pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> String {
     let c = &sheet.characteristics;
     let derived = c.compute_derived(0);
-    let enc = sheet.compute_encumbrance();
+    let summary = sheet.compute_loadout_summary();
+    let enc = summary.encumbrance;
     let dist_m = sheet.ballistic_range_m;
+
+    let pack_drop_pill = if summary.has_pack_to_drop {
+        let drop = summary.post_pack_drop_encumbrance;
+        format!(
+            r#"<span class="pill pill-muted">Pack-Drop Quick Release &rarr; Tier {} ({}) · Raw {:.1} kg / Eff {:.1} kg</span>"#,
+            drop.tier.tier_number(),
+            enc_tier_label(drop.tier.tier_number()),
+            drop.raw_carried_mass_kg,
+            drop.effective_load_kg,
+        )
+    } else {
+        String::new()
+    };
+
+    let signature_pill = if summary.overt_item_count > 0 {
+        format!(
+            r#"<span class="pill pill-overt">Overt Tactical Signature ({} exposed)</span>"#,
+            summary.overt_item_count
+        )
+    } else {
+        r#"<span class="pill pill-concealed">Concealable / Low-Profile Loadout</span>"#.to_string()
+    };
+
+    let bulky_pill = if summary.has_unslung_bulky_load {
+        r#"<span class="pill pill-overt">Awkward Unslung &gt;80cm (+1 Agility Tier)</span>"#
+    } else {
+        ""
+    };
+
+    let zone_chips: String = summary
+        .zone_weights_kg
+        .iter()
+        .map(|(zone, kg)| {
+            format!(
+                r#"<span class="pill pill-muted"><strong>{}</strong>: {:.2} kg</span>"#,
+                escape_html(zone),
+                kg
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    let rig_rows: String = summary
+        .containers
+        .iter()
+        .map(|cs| {
+            let spec = cs.rig_id.spec();
+            let code_js = escape_js_single_quoted_attr(cs.rig_id.code());
+            let access_str = if spec.category == LoadBearingCategory::BackpackOrBag {
+                format!(
+                    "Ext {}t / Adm {}t / Main {}t / Deep {}t",
+                    spec.compartment_access_ticks[0],
+                    spec.compartment_access_ticks[1],
+                    spec.compartment_access_ticks[2],
+                    spec.compartment_access_ticks[3]
+                )
+            } else if spec.draw_ticks_delta != 0 {
+                format!("Draw {:+}t", spec.draw_ticks_delta)
+            } else {
+                "Standard".to_string()
+            };
+            let max_str = if cs.max_load_kg > 0.0 {
+                format!(" / {:.0} kg max", cs.max_load_kg)
+            } else {
+                String::new()
+            };
+            let overload_badge = if cs.overloaded {
+                r#" <span class="pill pill-overt">OVERLOADED</span>"#
+            } else {
+                ""
+            };
+            let conceal_badge = if spec.is_overt_impossible_to_conceal {
+                r#"<span class="pill pill-overt">Impossible to Conceal</span>"#.to_string()
+            } else {
+                format!(
+                    r#"<span class="pill pill-concealed">Concealed (Spot {:+})</span>"#,
+                    spec.concealment_spot_delta_ext
+                )
+            };
+            format!(
+                r#"<tr>
+                    <td>
+                        <strong>{name}</strong>
+                        <div class="stat-note">${cost} · {notes}</div>
+                    </td>
+                    <td><span class="wiz-char-code">{cat}</span></td>
+                    <td class="mono"><strong>{tot:.2} kg</strong> <span class="stat-note">({emp:.2} + {cnt:.2}{max_str})</span>{overload_badge}</td>
+                    <td class="mono">{access_str}</td>
+                    <td class="mono">QR {qr}t · {erg:.1}x</td>
+                    <td>{conceal_badge}</td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_rig', '{code_js}')">Remove</button>
+                    </td>
+                </tr>"#,
+                name = escape_html(cs.rig_id.label()),
+                cost = spec.cost_usd,
+                notes = escape_html(spec.notes),
+                cat = escape_html(spec.category.label()),
+                tot = cs.total_mass_kg,
+                emp = cs.empty_mass_kg,
+                cnt = cs.contents_mass_kg,
+                qr = cs.quick_release_ticks,
+                erg = spec.ergonomic_method.ergonomic_factor(),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("");
+
+    let mut rig_options = String::new();
+    for &cat in &LoadBearingCategory::ALL {
+        let mut opts = String::new();
+        for spec in LOAD_BEARING_CATALOG {
+            if spec.category != cat {
+                continue;
+            }
+            let cap_note = if spec.category == LoadBearingCategory::BackpackOrBag {
+                format!(
+                    ", Main {}t, Max {:.0}kg",
+                    spec.compartment_access_ticks[2], spec.max_load_kg
+                )
+            } else if spec.max_load_kg > 0.0 {
+                format!(", Max {:.0}kg", spec.max_load_kg)
+            } else {
+                String::new()
+            };
+            opts.push_str(&format!(
+                r#"<option value="{code}">{} ({:.2}kg{cap_note})</option>"#,
+                escape_html(spec.id.label()),
+                spec.empty_mass_kg,
+                code = spec.id.code(),
+            ));
+        }
+        if !opts.is_empty() {
+            rig_options.push_str(&format!(
+                r#"<optgroup label="{}">{opts}</optgroup>"#,
+                escape_html(cat.label())
+            ));
+        }
+    }
 
     let ranged_rows: String = sheet
         .equipped_ranged_ids
@@ -29,12 +279,42 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             let spec = lookup_firearm_preset(r_id)?;
             let bal = evaluate_granular_firearm_ballistics(spec, dist_m);
             let pid_js = escape_js_single_quoted_attr(r_id);
+            let key = format!("ranged:{r_id}");
+            let def_slot = if spec.overall_length_cm <= 28.0 {
+                CarrySlotKind::HolsterOwbHipBelt
+            } else {
+                CarrySlotKind::TwoPointTacticalSling
+            };
+            let placement = sheet
+                .carry_placements
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
+            let carry_cell = format_carry_controls_cell(
+                &key,
+                placement.slot,
+                placement.container,
+                &sheet.load_bearing_rigs,
+            );
+            let access_cell = format_access_conceal_cell(
+                placement.slot,
+                placement.container,
+                spec.overall_length_cm,
+                spec.loaded_weight_kg,
+            );
+            let year_tag = if firearm_preset_is_2035(r_id) {
+                r#" <span class="pill pill-active">2035</span>"#
+            } else {
+                ""
+            };
             Some(format!(
                 r#"<tr>
                     <td>
-                        <strong>{name}</strong>
+                        <strong>{name}</strong>{year_tag}
                         <div class="stat-note">{ammo} · {oal:.0}cm OAL ({bbl:.1}cm bbl) · ${cost}</div>
                     </td>
+                    <td>{carry_cell}</td>
+                    <td>{access_cell}</td>
                     <td class="mono">{cap} rds</td>
                     <td class="mono"><strong>{e_imp:.0} J</strong> <span class="stat-note">(Muz {e_muz:.0}J)</span></td>
                     <td class="mono"><strong>{acc:+}</strong> <span class="stat-note">(Yaw {yaw})</span></td>
@@ -68,17 +348,32 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .collect::<Vec<_>>()
         .join("");
 
-    let ranged_options: String = CANONICAL_FIREARM_PRESETS
-        .iter()
-        .map(|(pid, spec)| {
-            format!(
-                r#"<option value="{pid}">{} ({})</option>"#,
+    let mut ranged_options = String::new();
+    for &cat in &FirearmCategory::ALL {
+        let mut opts = String::new();
+        for &(pid, ref spec) in CANONICAL_FIREARM_PRESETS {
+            if spec.category() != cat {
+                continue;
+            }
+            let tag = if firearm_preset_is_2035(pid) {
+                "[2035] "
+            } else {
+                ""
+            };
+            opts.push_str(&format!(
+                r#"<option value="{pid}">{tag}{} ({}, {:.2}kg)</option>"#,
                 escape_html(spec.name),
-                escape_html(spec.ammo.name)
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("");
+                escape_html(spec.ammo.name),
+                spec.loaded_weight_kg,
+            ));
+        }
+        if !opts.is_empty() {
+            ranged_options.push_str(&format!(
+                r#"<optgroup label="{}">{opts}</optgroup>"#,
+                escape_html(cat.label())
+            ));
+        }
+    }
 
     let fire_modes_chips: String = RANGED_FIRE_MODES
         .iter()
@@ -103,7 +398,32 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .map(|&mw_id| {
             let spec = mw_id.spec();
             let idx = mw_id as usize;
-            let total_reach = derived.height_reach_edge + (c.kin - 10).div_euclid(4) + spec.max_reach;
+            let key = format!("melee:{idx}");
+            let mass_kg = mw_id.mass_kg();
+            let def_slot = if mass_kg <= 0.01 {
+                CarrySlotKind::WornOnBodyOrHead
+            } else {
+                CarrySlotKind::DutyBeltPouchOrClip
+            };
+            let placement = sheet
+                .carry_placements
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
+            let carry_cell = format_carry_controls_cell(
+                &key,
+                placement.slot,
+                placement.container,
+                &sheet.load_bearing_rigs,
+            );
+            let access_cell = format_access_conceal_cell(
+                placement.slot,
+                placement.container,
+                if mass_kg > 1.0 { 75.0 } else { 24.0 },
+                mass_kg,
+            );
+            let total_reach =
+                derived.height_reach_edge + (c.kin - 10).div_euclid(4) + spec.max_reach;
             let base_impact = derived.pow_striking_power * spec.pow_multiplier
                 + f64::from(spec.flat_trauma_or_bleed_bonus);
             let keep_out = if spec.has_keep_out_property {
@@ -113,12 +433,15 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             };
             format!(
                 r#"<tr>
-                    <td><strong>{name}</strong></td>
-                    <td class="mono">Reach {min_r}–{max_r} <span class="stat-note">(Total {total_reach:+})</span></td>
-                    <td class="mono">{tc} Ticks</td>
-                    <td class="mono">{guard:+} Guard</td>
-                    <td class="mono"><strong>{base_impact:.1}</strong> <span class="stat-note">({mult:.2}x POW + {flat})</span></td>
-                    <td><span class="stat-note">{keep_out} · +{blk} Sweep</span></td>
+                    <td>
+                        <strong>{name}</strong>
+                        <div class="stat-note">Reach {min_r}–{max_r} (Tot {total_reach:+}) · {keep_out} · +{blk} Sweep</div>
+                    </td>
+                    <td>{carry_cell}</td>
+                    <td>{access_cell}</td>
+                    <td class="mono">{tc}t / {guard:+}G</td>
+                    <td class="mono"><strong>{base_impact:.1}</strong></td>
+                    <td class="mono">{mass_kg:.2} kg</td>
                     <td>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_melee', '{idx}')">Remove</button>
                     </td>
@@ -128,8 +451,6 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 max_r = spec.max_reach,
                 tc = spec.base_tc,
                 guard = spec.guard_bonus,
-                mult = spec.pow_multiplier,
-                flat = spec.flat_trauma_or_bleed_bonus,
                 blk = spec.block_sweep_force_bonus,
             )
         })
@@ -141,11 +462,12 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .enumerate()
         .map(|(idx, spec)| {
             format!(
-                r#"<option value="{idx}">{} (Reach {}-{}, TC {})</option>"#,
+                r#"<option value="{idx}">{} (Reach {}-{}, TC {}, {:.2}kg)</option>"#,
                 escape_html(spec.name),
                 spec.min_reach,
                 spec.max_reach,
-                spec.base_tc
+                spec.base_tc,
+                spec.id.mass_kg()
             )
         })
         .collect::<Vec<_>>()
@@ -157,6 +479,18 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .map(|&ar_id| {
             let spec = ar_id.spec();
             let idx = ar_id as usize;
+            let key = format!("armor:{idx}");
+            let placement = sheet
+                .carry_placements
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| CarryPlacementState::new(CarrySlotKind::WornOnBodyOrHead, None));
+            let carry_cell = format_carry_controls_cell(
+                &key,
+                placement.slot,
+                placement.container,
+                &sheet.load_bearing_rigs,
+            );
             let exo_note = if spec.exo_load_offset_kg > 0.0 {
                 format!("Powered Exo (-{:.1} kg offset)", spec.exo_load_offset_kg)
             } else if spec.heat_retention_delta > 0 {
@@ -170,9 +504,9 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                         <strong>{name}</strong>
                         <div class="stat-note">${cost} · {exo_note}</div>
                     </td>
+                    <td>{carry_cell}</td>
                     <td>{zones}</td>
-                    <td class="mono"><strong>PR {bal}</strong></td>
-                    <td class="mono">Edged {edg} / Ice {ice} / Visor {vis}</td>
+                    <td class="mono"><strong>PR {bal}</strong> <span class="stat-note">(Edg {edg}/Ice {ice}/Vis {vis})</span></td>
                     <td class="mono"><strong>BTD {btd}</strong></td>
                     <td class="mono">{wt:.1} kg</td>
                     <td>
@@ -208,43 +542,208 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .collect::<Vec<_>>()
         .join("");
 
-    let gear_rows: String = sheet
+    let mut gear_rows: String = sheet
         .field_gear
         .iter()
         .map(|g| {
             let id_js = escape_js_single_quoted_attr(&g.id);
+            let key = format!("gear:{}", g.id);
+            let key_js = escape_js_single_quoted_attr(&key);
+            let (def_len, def_slot, link_mode) = lookup_field_gear_carry_defaults(&g.id);
+            let placement = sheet
+                .carry_placements
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
+            let qty = placement.quantity.max(1);
+            let total_mass = g.mass_kg * f64::from(qty);
+            let assess = evaluate_item_carry_access(
+                placement.slot,
+                placement.container,
+                def_len,
+                g.mass_kg,
+            );
+            let carry_cell = format_carry_controls_cell(
+                &key,
+                placement.slot,
+                placement.container,
+                &sheet.load_bearing_rigs,
+            );
+            let access_cell = format_access_conceal_cell(
+                placement.slot,
+                placement.container,
+                def_len,
+                g.mass_kg,
+            );
+            let link_badge = link_mode
+                .map(|m| format!(r#"<span class="pill pill-active">{}</span> "#, escape_html(m.label())))
+                .unwrap_or_default();
             format!(
                 r#"<tr>
-                    <td><strong>{name}</strong></td>
+                    <td>
+                        <strong>{name}</strong>
+                        <div class="stat-note">{link_badge}{notes}</div>
+                    </td>
                     <td><span class="wiz-char-code">{cat}</span></td>
+                    <td>
+                        <div class="char-qty-ctrl">
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '-1')">-</button>
+                            <span class="mono"><strong>{qty}</strong></span>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '1')">+</button>
+                        </div>
+                    </td>
+                    <td>{carry_cell}</td>
+                    <td>{access_cell}</td>
+                    <td class="mono"><strong>{total_mass:.2} kg</strong> <span class="stat-note">({erg:.1}x)</span></td>
                     <td class="mono">{mod_val:+} Δ_tool</td>
-                    <td class="mono">{wt:.1} kg <span class="stat-note">({erg:.1}x)</span></td>
-                    <td><span class="stat-note">{notes}</span></td>
                     <td>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_gear', '{id_js}')">Remove</button>
                     </td>
                 </tr>"#,
                 name = escape_html(&g.name),
                 cat = escape_html(&g.category),
+                erg = assess.ergonomic_method.ergonomic_factor(),
                 mod_val = g.tool_mod,
-                wt = g.mass_kg,
-                erg = g.carry_method.ergonomic_factor(),
                 notes = escape_html(&g.notes),
             )
         })
         .collect::<Vec<_>>()
         .join("");
 
-    let gear_options: String = CANONICAL_FIELD_GEAR_PRESETS
+    for c_item in &sheet.custom_items {
+        let id_js = escape_js_single_quoted_attr(&c_item.id);
+        let key = format!("custom:{}", c_item.id);
+        let key_js = escape_js_single_quoted_attr(&key);
+        let placement = sheet
+            .carry_placements
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| CarryPlacementState::new(CarrySlotKind::CargoPantPocket, None));
+        let qty = placement.quantity.max(1);
+        let total_mass = c_item.unit_mass_kg * f64::from(qty);
+        let assess = evaluate_item_carry_access(
+            placement.slot,
+            placement.container,
+            c_item.length_cm,
+            c_item.unit_mass_kg,
+        );
+        let carry_cell = format_carry_controls_cell(
+            &key,
+            placement.slot,
+            placement.container,
+            &sheet.load_bearing_rigs,
+        );
+        let access_cell = format_access_conceal_cell(
+            placement.slot,
+            placement.container,
+            c_item.length_cm,
+            c_item.unit_mass_kg,
+        );
+        gear_rows.push_str(&format!(
+            r#"<tr>
+                <td>
+                    <strong>{name}</strong>
+                    <div class="stat-note">{notes}</div>
+                </td>
+                <td><span class="wiz-char-code">Custom</span></td>
+                <td>
+                    <div class="char-qty-ctrl">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '-1')">-</button>
+                        <span class="mono"><strong>{qty}</strong></span>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '1')">+</button>
+                    </div>
+                </td>
+                <td>{carry_cell}</td>
+                <td>{access_cell}</td>
+                <td class="mono"><strong>{total_mass:.2} kg</strong> <span class="stat-note">({erg:.1}x)</span></td>
+                <td class="mono">0 Δ_tool</td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_custom', '{id_js}')">Remove</button>
+                </td>
+            </tr>"#,
+            name = escape_html(&c_item.name),
+            notes = escape_html(&c_item.notes),
+            erg = assess.ergonomic_method.ergonomic_factor(),
+        ));
+    }
+
+    let mut gear_options = String::new();
+    for cat in [
+        "Smart Tech",
+        "Comms/P2P",
+        "Hacking/EW",
+        "Drone Control",
+        "Medical",
+        "Optics/Survival",
+        "Technical",
+        "Ammunition",
+        "Mundane EDC",
+    ] {
+        let mut opts = String::new();
+        for meta in EXPANDED_FIELD_GEAR_CATALOG {
+            if meta.category != cat {
+                continue;
+            }
+            opts.push_str(&format!(
+                r#"<option value="{pid}">{} ({mass:.2}kg, Δ_tool {tmod:+})</option>"#,
+                escape_html(meta.name),
+                pid = meta.id,
+                mass = meta.mass_kg,
+                tmod = meta.tool_mod,
+            ));
+        }
+        if !opts.is_empty() {
+            gear_options.push_str(&format!(r#"<optgroup label="{cat}">{opts}</optgroup>"#));
+        }
+    }
+    let ord_opts: String = EXPLOSIVE_ORDNANCE_CATALOG
         .iter()
-        .map(|&(pid, name, cat, mass_kg, _, tool_mod, _)| {
+        .map(|o| {
             format!(
-                r#"<option value="{pid}">[{cat}] {} ({mass_kg:.1}kg, Δ_tool {tool_mod:+})</option>"#,
-                escape_html(name),
+                r#"<option value="ordnance:{code}">{} ({:.2}kg, Blast {})</option>"#,
+                escape_html(o.id.label()),
+                o.mass_kg,
+                o.peak_blast_trauma,
+                code = o.id.code(),
             )
         })
-        .collect::<Vec<_>>()
-        .join("");
+        .collect();
+    gear_options.push_str(&format!(
+        r#"<optgroup label="Explosives &amp; Ordnance">{ord_opts}</optgroup>"#
+    ));
+    let nf_opts: String = NON_FIREARM_WEAPON_CATALOG
+        .iter()
+        .map(|w| {
+            format!(
+                r#"<option value="nonfirearm:{code}">{} ({:.2}kg, {:.0}m)</option>"#,
+                escape_html(w.id.label()),
+                w.mass_kg,
+                w.effective_range_m,
+                code = w.id.code(),
+            )
+        })
+        .collect();
+    gear_options.push_str(&format!(
+        r#"<optgroup label="Non-Firearm &amp; Less-Lethal">{nf_opts}</optgroup>"#
+    ));
+    let optic_opts: String = TACTICAL_OPTICS_GEAR_CATALOG
+        .iter()
+        .map(|o| {
+            format!(
+                r#"<option value="optic:{code}">{} ({:.2}kg, Aim {:+})</option>"#,
+                escape_html(o.id.label()),
+                o.mass_kg,
+                o.aim_delta_tool_mod,
+                code = o.id.code(),
+            )
+        })
+        .collect();
+    gear_options.push_str(&format!(
+        r#"<optgroup label="Weapon Optics &amp; Breaching">{optic_opts}</optgroup>"#
+    ));
+
+    let custom_slot_opts = format_slot_options_html(CarrySlotKind::CargoPantPocket);
+    let custom_cont_opts = format_container_options_html(&sheet.load_bearing_rigs, None);
 
     let range_options: String = [
         (15.0, "15m (CQB / Indoor)"),
@@ -266,20 +765,56 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     .join("");
 
     format!(
-        r#"<section class="char-sheet-section" aria-label="Equipment, Ranged Weapons, Melee Weapons, Armor &amp; Encumbrance">
+        r#"<section class="char-sheet-section" aria-label="Equipment, Load-Bearing, Ranged Weapons, Melee Weapons, Armor &amp; Encumbrance">
             <div class="char-section-header">
                 <div>
-                    <h3>3. Operator Equipment Loadout: Weapons, Armor &amp; Field Gear</h3>
-                    <span class="subtitle">Physics-derived firearm ballistics (`E_k`, `Acc`, `Recoil R`, `Pen`, `Rel`), Melee Reach/POW scaling, Armor `PR`/`BABT`, and Ergonomic Encumbrance.</span>
+                    <h3>3. Operator Equipment Loadout: Carry Locations, Weapons, Armor &amp; 2035 Gear</h3>
+                    <span class="subtitle">Track item weight, holsters/slings/pockets/packs, access timings (Ticks &amp; seconds), concealment vs. overt signature, and pack-drop encumbrance relief.</span>
                 </div>
-                <span class="pill pill-active">
-                    Load Tier {tier_num} ({tier_lbl}) · Raw {raw_kg:.1} kg / Eff {eff_kg:.1} kg (Comfort {base_kg:.1} kg · Max Drag {drag_kg:.0} kg)
-                </span>
+                <div class="btn-row-compact">
+                    <span class="pill pill-active">
+                        Load Tier {tier_num} ({tier_lbl}) · Raw {raw_kg:.2} kg / Eff {eff_kg:.2} kg (Comfort {base_kg:.1} kg · Max Drag {drag_kg:.0} kg)
+                    </span>
+                    {pack_drop_pill}
+                    {signature_pill}
+                    {bulky_pill}
+                </div>
+            </div>
+
+            <div class="char-zone-strip">
+                <span class="roster-title">Weight by Carry Zone:</span>
+                {zone_chips}
             </div>
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>Ranged Weapons &amp; Granular Ballistics Table</span>
+                    <span>3A. Load-Bearing Equipment: Holsters, Ammo Carriers, Armor Plate Rigs &amp; Backpacks</span>
+                    <div class="btn-row-compact">
+                        <select id="char-add-rig-select" aria-label="Add Load-Bearing Rig or Pack">{rig_options}</select>
+                        <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_rig', '')">+ Equip Rig / Pack</button>
+                    </div>
+                </div>
+                <div class="char-table-scroll">
+                    <table id="char-sheet-rigs-table" class="char-data-table">
+                        <thead>
+                            <tr>
+                                <th>Rig / Holster / Pack</th>
+                                <th>Category</th>
+                                <th>Weight (Empty + Contents)</th>
+                                <th>Access Timings</th>
+                                <th>Quick-Release / Erg</th>
+                                <th>Concealment</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>{rig_rows}</tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="char-table-card">
+                <div class="char-table-title">
+                    <span>3B. Ranged Weapons &amp; Granular Ballistics (2035 &amp; Classic Arsenal)</span>
                     <div class="model-controls-row">
                         <label class="inline-label" for="char-ballistic-range-select">
                             <span>Target Range</span>
@@ -294,6 +829,8 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                         <thead>
                             <tr>
                                 <th>Firearm &amp; Cartridge</th>
+                                <th>Carried Where</th>
+                                <th>Access &amp; Concealment</th>
                                 <th>Mag</th>
                                 <th>Energy @ {dist_m:.0}m</th>
                                 <th>Acc / Yaw</th>
@@ -316,7 +853,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             <div class="char-tables-two-col">
                 <div class="char-table-card">
                     <div class="char-table-title">
-                        <span>Melee &amp; Unarmed Weapons</span>
+                        <span>3C. Melee &amp; Unarmed Weapons</span>
                         <div class="btn-row-compact">
                             <select id="char-add-melee-select" aria-label="Add Melee Weapon">{melee_options}</select>
                             <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_melee', '')">+ Add Melee</button>
@@ -327,11 +864,11 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                             <thead>
                                 <tr>
                                     <th>Melee Weapon</th>
-                                    <th>Reach</th>
-                                    <th>Base TC</th>
-                                    <th>Guard</th>
-                                    <th>Strike Impact</th>
-                                    <th>Properties</th>
+                                    <th>Carried Where</th>
+                                    <th>Access / Conceal</th>
+                                    <th>TC / Guard</th>
+                                    <th>Impact</th>
+                                    <th>Mass</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -342,7 +879,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
                 <div class="char-table-card">
                     <div class="char-table-title">
-                        <span>Equipped Armor &amp; Protection (PR vs. BABT)</span>
+                        <span>3D. Armor Profiles (PR vs. BABT)</span>
                         <div class="btn-row-compact">
                             <select id="char-add-armor-select" aria-label="Add Armor">{armor_options}</select>
                             <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_armor', '')">+ Equip Armor</button>
@@ -353,9 +890,9 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                             <thead>
                                 <tr>
                                     <th>Armor Profile</th>
+                                    <th>Carried Where</th>
                                     <th>Protected Zones</th>
                                     <th>Ballistic PR</th>
-                                    <th>Edged / Ice / Visor</th>
                                     <th>Blunt BTD</th>
                                     <th>Mass</th>
                                     <th>Action</th>
@@ -369,7 +906,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>Field Equipment, Medical/Technical Kits &amp; Load Distribution</span>
+                    <span>3E. Field Tech, Comms, Hacking, Drone Control, Ordnance &amp; Mundane EDC</span>
                     <div class="btn-row-compact">
                         <select id="char-add-gear-select" aria-label="Add Field Gear">{gear_options}</select>
                         <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_gear', '')">+ Add Gear</button>
@@ -381,25 +918,29 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                             <tr>
                                 <th>Equipment / Kit</th>
                                 <th>Category</th>
-                                <th>Tool Mod</th>
+                                <th>Qty</th>
+                                <th>Carried Where</th>
+                                <th>Access &amp; Concealment</th>
                                 <th>Mass (Ergonomic)</th>
-                                <th>Operational Notes</th>
+                                <th>Tool Mod</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>{gear_rows}</tbody>
                     </table>
                 </div>
+                <div class="char-custom-item-bar">
+                    <input id="char-custom-item-name" type="text" placeholder="Custom item (e.g., Zip Ties, Burner Key)" aria-label="Custom item name" />
+                    <input id="char-custom-item-kg" type="number" step="0.01" min="0" value="0.20" aria-label="Custom item mass kg" />
+                    <select id="char-custom-item-slot" aria-label="Custom item carry slot">{custom_slot_opts}</select>
+                    <select id="char-custom-item-container" aria-label="Custom item container">{custom_cont_opts}</select>
+                    <input id="char-custom-item-notes" type="text" placeholder="Notes (optional)" aria-label="Custom item notes" />
+                    <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetAddCustomItem()">+ Add Custom Item</button>
+                </div>
             </div>
         </section>"#,
         tier_num = enc.tier.tier_number(),
-        tier_lbl = match enc.tier.tier_number() {
-            0 => "Unencumbered",
-            1 => "Light / Patrol Load",
-            2 => "Tactical / Fighting Load",
-            3 => "Heavy / March Load",
-            _ => "Overloaded / Staggering",
-        },
+        tier_lbl = enc_tier_label(enc.tier.tier_number()),
         raw_kg = enc.raw_carried_mass_kg,
         eff_kg = enc.effective_load_kg,
         base_kg = enc.base_comfort_load_kg,

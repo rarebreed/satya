@@ -574,7 +574,7 @@ pub struct SkillStepCostBreakdown {
     pub skill_id: String,
     pub target_level: usize,
     pub training_mode: SkillTrainingMode,
-    /// Triangular step base cost: $\text{Base}(N) = 10 \times N$.
+    /// Convex step base cost: $\text{Base}(N) = N^2 + N + 4$ (`6 / 10 / 16 / 24 / 34` for $N=1\dots 5$).
     pub base_level_sp: usize,
     pub difficulty_rating: u8,
     /// Difficulty multiplier ($0.80\times$ for D1 Tal, $1.00\times$ for D1 Phy/Kno, $1.25\times$ D2, $1.60\times$ D3, $2.00\times$ D4, $2.50\times$ D5).
@@ -595,7 +595,7 @@ pub struct SkillStepCostBreakdown {
 ///
 /// $$\text{SP}(s, N) = \max\!\Big(3,\; \text{round}\big(\text{Base}(N) \times M_{\text{diff}}(s) \times M_{\text{ctrl}}(C_{\text{eff}}) \times M_{\text{apt}}(A) \times M_{\text{train}}(\text{mode}, \text{FOC}, \text{INS})\big)\Big)$$
 ///
-/// 1. **Target Level Scaling**: $\text{Base}(N) = 10 \times N$ (`10 SP` for $N=1$, `20 SP` for $N=2$, `30 SP` for $N=3$, `40 SP` for $N=4$, `50 SP` for $N=5$).
+/// 1. **Convex Target Level Scaling**: $\text{Base}(N) = N^2 + N + 4$ (`6 SP` for $N=1$, `10 SP` for $N=2$, `16 SP` for $N=3$, `24 SP` for $N=4$, `34 SP` for $N=5$; cumulative `6 / 16 / 32 / 56 / 90`).
 /// 2. **Inherent Skill Difficulty ($1\dots 5$)**:
 ///    - `Difficulty 1 (Basic)`: `0.80x` (`TAL`) / `1.00x` (`PHY`/`KNO`, e.g., *Swimming & Diving*)
 ///    - `Difficulty 2 (Standard)`: `1.25x` (e.g., *Pistols & Handguns*, *Ground Vehicle Operation*)
@@ -618,7 +618,7 @@ pub fn compute_skill_step_sp_cost(
     aptitudes: &CharacterAptitudes,
 ) -> SkillStepCostBreakdown {
     let n = target_level.max(1);
-    let base_level_sp = 10 * n;
+    let base_level_sp = n * n + n + 4;
 
     let Some(spec) = lookup_skill_node(skill_id) else {
         return SkillStepCostBreakdown {

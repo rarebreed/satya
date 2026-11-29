@@ -172,6 +172,11 @@ flowchart TD
         Gunsmith["<b>Gunsmithing & Armorer</b><br/>(PHY/KNO | DEX/ANA | Tier 3)<br/>[Access: Vocational/Restricted/Illicit]"]
         ImprovMun["<b>Improvised Munitions & Street Mods</b><br/>(PHY/KNO | DEX/CRE | Tier 3)<br/>[Access: Illicit]"]
         CNC["<b>CNC, 3D Additive & Robotics Repair</b><br/>(PHY/KNO | ANA/DEX | Tier 3)"]
+        ShipNav["<b>Shiphandling & Maritime Navigation</b><br/>(PHY/KNO | ANA/INS | Tier 2)"]
+        SubOps["<b>Submarine & Sonar Operations</b><br/>(PHY/KNO | HEA/ANA | Tier 3)<br/>[Access: Restricted]"]
+        NukePower["<b>Nuclear Reactor & Power Plant Ops</b><br/>(PHY/KNO | ANA/FOC | Tier 4)"]
+        TacUAS["<b>UAV, FPV & Tactical Swarm Ops</b><br/>(PHY/KNO | DEX/FOC | Tier 2)"]
+        OrbitalOps["<b>Orbital & Satellite Systems Ops</b><br/>(KNO | ANA/FOC | Tier 3)"]
     end
 
     subgraph SciEngTrack["Formal Physical Science & Engineering Track (Academic)"]
@@ -195,6 +200,12 @@ flowchart TD
     Gunsmith --> ImprovMun
     BasicElec --> CNC
     Metal --> CNC
+    Tinker --> TacUAS
+    BasicElec --> ShipNav
+    ShipNav --> SubOps
+    BasicElec --> NukePower
+    Trig2 --> NukePower
+    Trig2 --> OrbitalOps
 
     GenSci --> Phys
     GenSci --> Chem
@@ -223,6 +234,11 @@ flowchart TD
 | **Gunsmithing & Armorer** | `PHY/KNO` | `Technical`, `Combat` | `DEX/ANA` | `DEX 10, TAC 9` | *Metalworking* $\ge 2$ or *Basic Tool Use* $\ge 2$ | `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
 | **Improvised Munitions & Street Mods** | `PHY/KNO` | `Technical`, `Combat` | `DEX/CRE` | `DEX 10, CRE 10` | *Basic Electronics* $\ge 2$ or *Gunsmithing* $\ge 2$ | `Illicit` / `Restricted` | `Mandatory` |
 | **CNC, 3D Additive & Robotics Repair** | `PHY/KNO` | `Technical`, `Cyber` | `ANA/DEX` | `ANA 10` | *Basic Electronics* $\ge 2$, *Metalworking* $\ge 2$, *Algebra* $\ge 2$ | `Vocational` | `Mandatory` |
+| **Shiphandling, Maritime Navigation & Seamanship** | `PHY/KNO` | `Technical`, `Fieldcraft` | `ANA/INS` | `ANA 9, INS 9` | *Small Boat & Seamanship* $\ge 2$, *Algebra & Geometry* $\ge 1$ | `Vocational` / `Restricted` | `Mandatory` |
+| **Submarine Operations, Sonar & Subsurface Warfare** | `PHY/KNO` | `Technical`, `Combat`, `Fieldcraft` | `HEA/ANA` | `ANA 10, HEA 10, DIS 10` | *Shiphandling & Maritime Nav* $\ge 1$, *Electrical & Power Systems* $\ge 1$ | `Restricted` | `Mandatory` |
+| **Nuclear Reactor & Power Plant Operations** | `PHY/KNO` | `Technical`, `Science` | `ANA/FOC` | `ANA 11, FOC 10, DIS 10` | *Electrical & Power Systems* $\ge 2$, *Trigonometry* $\ge 2$ | `Restricted` / `Academic` / `Vocational` | `Mandatory` |
+| **UAV, FPV Drone & Tactical Swarm Operations** | `PHY/KNO` | `Technical`, `Combat`, `Cyber` | `DEX/FOC` | `DEX 10, FOC 10` | *Digital & AI Literacy* $\ge 2$, *Basic Tool Use* $\ge 2$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
+| **Orbital & Satellite Systems Operations** | `KNO` | `Technical`, `Science`, `Cyber` | `ANA/FOC` | `ANA 11, FOC 10` | *Trigonometry* $\ge 2$, *Digital & AI Literacy* $\ge 2$ | `Restricted` / `Academic` | `Mandatory` |
 | **General Physical Science** | `KNO` | `Science`, `Knowledge` | `ANA/MEM` | — | *Reading* $\ge 2$, *Arithmetic* $\ge 2$ | `Universal` | `Situational` |
 | **General Chemistry** | `KNO` | `Science` | `ANA/MEM` | `ANA 10` | *General Physical Science* $\ge 2$, *Algebra & Geometry* $\ge 2$ | `Academic` | `Mandatory` *(Lab)* |
 | **Classical & Applied Physics** | `KNO` | `Science` | `ANA/INS` | `ANA 11` | *General Physical Science* $\ge 2$, *Trigonometry* $\ge 2$ | `Academic` | `Situational` |
@@ -255,7 +271,7 @@ flowchart TD
     DigForensics["<b>Digital Forensics & Incident Response (DFIR)</b><br/>(KNO | ANA/INS, Min ANA ≥ 11 | Tier 4)"]
     MLArch["<b>Machine Learning & Neural Architecture</b><br/>(KNO | ANA/INS, Min ANA ≥ 13 | Tier 4)<br/>Req: SoftEng ≥ 3, Calculus ≥ 3, Stats ≥ 3"]
     ZeroDay["<b>Zero-Day Exploit Dev & Reverse Engineering</b><br/>(KNO | ANA/CRE, Min ANA ≥ 14 | Tier 5)<br/>[Access: Restricted/Illicit]"]
-    EW["<b>Electronic Warfare, SIGINT & C-UAS Jamming</b><br/>(KNO/PHY | ANA/FOC, Min ANA ≥ 11 | Tier 4)<br/>[Access: Restricted]"]
+    EW["<b>Electronic Warfare, SIGINT & Tactical Comms</b><br/>(PHY/KNO | ANA/FOC, Min ANA ≥ 11 | Tier 3)<br/>[Access: Restricted/Academic]"]
 
     DigLit --> SysAdmin
     DigLit --> Prog
@@ -284,7 +300,7 @@ flowchart TD
 | **Software Engineering & Systems Architecture** | `KNO` | `Cyber`, `Science` | `ANA/INS` | `ANA 11, FOC 10` | *Programming Fundamentals* $\ge 3$, *Discrete Math* $\ge 2$ | `Academic` / `Vocational` | `Mandatory` |
 | **Network Exploitation & Penetration Testing** | `KNO` | `Cyber`, `Fieldcraft` | `ANA/CRE` | `ANA 12, CRE 11` | *Network Eng.* $\ge 2$ & *Programming* $\ge 2$ *(or Street Intrusion $\ge 3$ + Programming $\ge 2$)* | `Licensed` / `Restricted` / `Illicit` | `Mandatory` |
 | **Digital Forensics & Incident Response** | `KNO` | `Cyber`, `Knowledge` | `ANA/INS` | `ANA 11, INS 11, FOC 10` | *Network Engineering* $\ge 2$, *Programming* $\ge 2$ | `Licensed` / `Restricted` | `Mandatory` |
-| **Electronic Warfare, SIGINT & C-UAS Jamming** | `KNO/PHY` | `Cyber`, `Combat`, `Technical` | `ANA/FOC` | `ANA 11, FOC 11` | *Network Engineering* $\ge 2$ or *Basic Electronics* $\ge 3$ | `Restricted` | `Mandatory` |
+| **Electronic Warfare, SIGINT & Tactical Comms** | `PHY/KNO` | `Cyber`, `Combat`, `Technical` | `ANA/FOC` | `ANA 11, FOC 10` | *Electrical & Power Systems* $\ge 2$ or *Programming* $\ge 2$ | `Restricted` / `Academic` | `Mandatory` |
 | **Machine Learning & Neural Architecture** | `KNO` | `Cyber`, `Science` | `ANA/INS` | `ANA 13, CRE 11` | *Software Eng.* $\ge 3$, *Calculus & Linear Algebra* $\ge 3$, *Statistics* $\ge 3$ | `Academic` | `Mandatory` |
 | **Zero-Day Exploit Dev & Reverse Engineering** | `KNO` | `Cyber`, `Science` | `ANA/CRE` | `ANA 14, CRE 12, FOC 12` | *Network Exploitation* $\ge 3$, *Software Eng.* $\ge 3$, *Discrete Math* $\ge 3$ | `Restricted` / `Illicit` | `Mandatory` |
 
@@ -300,7 +316,8 @@ flowchart TD
     GenBio["<b>General Biology</b><br/>(KNO | MEM/ANA | Tier 1)<br/>Req: Reading ≥ 2"]
     EMT["<b>Paramedicine & Tactical Combat Casualty Care (TCCC)</b><br/>(PHY/KNO | DEX/DIS ≥ 10 | Tier 2)<br/>[Access: Vocational/Restricted/Illicit]"]
     Anat["<b>Human Anatomy & Physiology</b><br/>(KNO | MEM/INS, Min MEM ≥ 10 | Tier 2)<br/>Req: General Biology ≥ 2"]
-    MicroBio["<b>Microbiology, Genetics & Immunology</b><br/>(KNO | ANA/MEM, Min ANA ≥ 11 | Tier 3)<br/>Req: General Biology ≥ 3, Gen Chemistry ≥ 2"]
+    MicroBio["<b>Microbiology, Genetics & Immunology</b><br/>(KNO | ANA/MEM, Min ANA ≥ 11 | Tier 3)<br/>Req: General Biology ≥ 2, Gen Chemistry ≥ 2"]
+    Ecology["<b>Ecology, Forestry & Soil Science</b><br/>(KNO | ANA/INS | Tier 3)<br/>Req: General Biology ≥ 2, Agriculture ≥ 1"]
     Pharm["<b>Pharmacology & Toxicology</b><br/>(KNO | MEM/ANA, Min MEM ≥ 12 | Tier 3)<br/>Req: Anat ≥ 2, Organic Chemistry ≥ 2"]
     Diag["<b>Clinical Diagnostics & Internal Medicine</b><br/>(KNO | INS/ANA, Min INS ≥ 12 | Tier 4)<br/>Req: Anatomy ≥ 3, Pharmacology ≥ 2"]
     Psych["<b>Clinical Psychology & Psychiatry</b><br/>(KNO | INS/ELO, Min INS ≥ 11 | Tier 3)<br/>Req: Anatomy ≥ 2 or Social Science ≥ 2"]
@@ -312,6 +329,7 @@ flowchart TD
     FirstAid --> EMT
     GenBio --> Anat
     GenBio --> MicroBio
+    GenBio --> Ecology
     Anat --> EMT
     Anat --> Pharm
     Anat --> Diag
@@ -329,11 +347,12 @@ flowchart TD
 | **First Aid & Basic Life Support** | `PHY/KNO` | `Medical` | `DEX/DIS` | — | None | `Universal` | `Situational` |
 | **General Biology & Natural History** | `KNO` | `Science` | `MEM/ANA` | `MEM 9` | *Reading* $\ge 2$ *(or rural field lore)* | `Universal` / `Academic` | `Situational` |
 | **Agriculture, Agronomy & Crop Husbandry** | `PHY/KNO` | `Science`, `Fieldcraft` | `INS/FOR` | `INS 8, FOR 8` | *Foraging & Campcraft* $\ge 1$ or *Hygiene* $\ge 1$ | `Universal` / `Vocational` / `Academic` | `Mandatory` |
+| **Ecology, Forestry & Soil Science** | `KNO` | `Science`, `Fieldcraft` | `ANA/INS` | `ANA 9, INS 9` | *General Biology* $\ge 2$, *Agriculture & Agronomy* $\ge 1$ | `Academic` / `Vocational` | `Situational` |
 | **Herbalism, Ethnobotany & Field Remedies** | `KNO` | `Medical`, `Fieldcraft` | `MEM/OLF` | `MEM 9, INS 9` | *Foraging & Campcraft* $\ge 2$, *First Aid* $\ge 1$ | `Universal` / `Vocational` | `Situational` |
 | **Veterinary Medicine & Livestock Care** | `PHY/KNO` | `Medical`, `Fieldcraft` | `INS/DEX` | `INS 9, DEX 9` | *Animal Handling* $\ge 1$, *First Aid* $\ge 1$ | `Universal` / `Vocational` / `Academic` | `Mandatory` |
 | **Paramedicine & TCCC (Combat Medic)** | `PHY/KNO` | `Medical`, `Combat` | `DEX/DIS` | `DEX 10, DIS 10, FOC 10` | *First Aid* $\ge 2$ | `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
 | **Human Anatomy & Physiology** | `KNO` | `Science`, `Medical` | `MEM/INS` | `MEM 10, ANA 10` | *General Biology* $\ge 2$ | `Academic` / `Vocational` | `Situational` |
-| **Microbiology, Genetics & Immunology** | `KNO` | `Science`, `Medical` | `ANA/MEM` | `ANA 11, MEM 11` | *General Biology* $\ge 3$, *General Chemistry* $\ge 2$ | `Academic` | `Mandatory` *(Lab)* |
+| **Microbiology, Genetics & Immunology** | `KNO` | `Science`, `Medical` | `ANA/MEM` | `ANA 11, MEM 11` | *General Biology* $\ge 2$, *General Chemistry* $\ge 2$ | `Academic` | `Mandatory` *(Lab)* |
 | **Pharmacology & Toxicology** | `KNO` | `Science`, `Medical` | `MEM/ANA` | `MEM 12, ANA 11` | *Human Anatomy* $\ge 2$, *Organic Chemistry* $\ge 2$ | `Academic` / `Licensed` | `Mandatory` |
 | **Clinical Psychology & Psychiatry** | `KNO` | `Medical`, `Social`, `Knowledge` | `INS/ELO` | `INS 11, ELO 10` | *Human Anatomy* $\ge 2$, *Applied Statistics* $\ge 1$ | `Academic` / `Licensed` | `None` / `Situational` |
 | **Clinical Diagnostics & Internal Medicine** | `KNO` | `Medical`, `Science` | `INS/ANA` | `INS 12, ANA 11, MEM 11` | *Human Anatomy* $\ge 3$, *Pharmacology* $\ge 2$ | `Licensed` *(Med School)* | `Situational` |

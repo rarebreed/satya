@@ -255,7 +255,7 @@ fn populate_single_restroom(
             if span >= 2 && depth >= 3 {
                 let (bx, by) = sub_cell(sub, entry_side, span - 1, back_d);
                 props.push(make_prop(
-                    PropKind::TrashCan,
+                    PropKind::BathroomTrashCan,
                     bx,
                     by,
                     back_rot,
@@ -305,7 +305,7 @@ fn populate_single_restroom(
                 if span > 1 + sink_len {
                     let (bx, by) = sub_cell(sub, entry_side, span - 1, 0);
                     props.push(make_prop(
-                        PropKind::TrashCan,
+                        PropKind::BathroomTrashCan,
                         bx,
                         by,
                         front_rot,
@@ -366,7 +366,7 @@ fn populate_single_restroom(
                 if span > 1 + sink_len {
                     let (bx, by) = sub_cell(sub, entry_side, span - 1, 0);
                     props.push(make_prop(
-                        PropKind::TrashCan,
+                        PropKind::BathroomTrashCan,
                         bx,
                         by,
                         front_rot,

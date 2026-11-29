@@ -327,12 +327,20 @@ impl RuralYouthArchetype {
     }
 }
 
-/// Configuration for a single 4-Year Adult Career Term in Stage 5 (`Ages 18+`)
+/// Configuration for a single 2-Year or 4-Year Adult Career Term in Stage 5 (`Ages 18+`)
 /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CareerTermConfig {
     pub track: CareerTermTrack,
+    /// Optional military service grade ([`MilitaryServiceGrade::EnlistedNco`], [`WarrantOfficer`], [`CommissionedOfficer`]).
+    #[serde(default)]
+    pub service_grade: Option<MilitaryServiceGrade>,
+    /// Optional specialty / major / MOS within [`CareerTermTrack`] (`None` uses track default).
+    #[serde(default)]
+    pub specialty: Option<CareerSpecialty>,
+    /// Optional requested term length (`2` or `4` years), resolved against [`TermDurationPolicy`].
+    #[serde(default)]
+    pub duration_years: Option<u8>,
     pub term_roll_pairs: [(i32, i32); 2],
     pub override_successes: Option<usize>,
     pub waiver_override: bool,
@@ -346,10 +354,135 @@ pub struct CareerTermConfig {
     pub echelon_override: Option<CareerEchelonTier>,
 }
 
+impl CareerTermConfig {
+    /// Resolved [`MilitaryServiceGrade`] (`None` for civilian/LE/intel/higher-ed tracks).
+    #[must_use]
+    pub fn resolved_service_grade(&self) -> Option<MilitaryServiceGrade> {
+        self.track.resolve_service_grade(self.service_grade)
+    }
+
+    /// Resolved [`CareerSpecialty`] for this term (`None` when the track has no specialties).
+    #[must_use]
+    pub fn resolved_specialty(&self) -> Option<CareerSpecialty> {
+        self.track
+            .resolve_specialty_for_grade(self.resolved_service_grade(), self.specialty)
+    }
+
+    /// Effective term duration in years (`2` or `4`) governed by this track, grade, and specialty's [`TermDurationPolicy`].
+    #[must_use]
+    pub fn effective_duration_years(&self) -> u8 {
+        self.track
+            .term_duration_policy_for_grade(self.resolved_service_grade(), self.resolved_specialty())
+            .clamp_years(self.duration_years)
+    }
+}
+
+impl<'de> Deserialize<'de> for CareerTermConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(default)]
+        struct RawCareerTermConfig {
+            track: String,
+            service_grade: Option<String>,
+            specialty: Option<String>,
+            duration_years: Option<u8>,
+            term_roll_pairs: [(i32, i32); 2],
+            override_successes: Option<usize>,
+            waiver_override: bool,
+            off_duty_hobby: Option<PersonalHobbyId>,
+            life_event_roll_2d20: Option<i32>,
+            life_event_choice: LifeEventChoiceBranch,
+            echelon_override: Option<CareerEchelonTier>,
+        }
+
+        impl Default for RawCareerTermConfig {
+            fn default() -> Self {
+                let d = CareerTermConfig::default();
+                Self {
+                    track: d.track.as_str().to_string(),
+                    service_grade: None,
+                    specialty: None,
+                    duration_years: None,
+                    term_roll_pairs: d.term_roll_pairs,
+                    override_successes: d.override_successes,
+                    waiver_override: d.waiver_override,
+                    off_duty_hobby: d.off_duty_hobby,
+                    life_event_roll_2d20: d.life_event_roll_2d20,
+                    life_event_choice: d.life_event_choice,
+                    echelon_override: d.echelon_override,
+                }
+            }
+        }
+
+        let raw = RawCareerTermConfig::deserialize(deserializer)?;
+        let (track, legacy_spec) = CareerTermTrack::from_legacy_code_with_specialty(&raw.track)
+            .or_else(|| {
+                serde_json::from_value::<CareerTermTrack>(serde_json::Value::String(
+                    raw.track.clone(),
+                ))
+                .ok()
+                .map(|t| (t, None))
+            })
+            .ok_or_else(|| {
+                serde::de::Error::custom(format!("unknown CareerTermTrack '{}'", raw.track))
+            })?;
+        let service_grade = match raw.service_grade {
+            Some(ref g) if !g.trim().is_empty() => Some(
+                MilitaryServiceGrade::from_code_str(g)
+                    .or_else(|| {
+                        serde_json::from_value::<MilitaryServiceGrade>(serde_json::Value::String(
+                            g.clone(),
+                        ))
+                        .ok()
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::custom(format!("unknown MilitaryServiceGrade '{g}'"))
+                    })?,
+            ),
+            _ => None,
+        };
+        let explicit_spec = match raw.specialty {
+            Some(ref s) if !s.trim().is_empty() => Some(
+                CareerSpecialty::from_code_str(s)
+                    .or_else(|| {
+                        serde_json::from_value::<CareerSpecialty>(serde_json::Value::String(
+                            s.clone(),
+                        ))
+                        .ok()
+                    })
+                    .ok_or_else(|| {
+                        serde::de::Error::custom(format!("unknown CareerSpecialty '{s}'"))
+                    })?,
+            ),
+            _ => None,
+        };
+        let specialty = explicit_spec.or(legacy_spec);
+        Ok(Self {
+            track,
+            service_grade,
+            specialty,
+            duration_years: raw.duration_years,
+            term_roll_pairs: raw.term_roll_pairs,
+            override_successes: raw.override_successes,
+            waiver_override: raw.waiver_override,
+            off_duty_hobby: raw.off_duty_hobby,
+            life_event_roll_2d20: raw.life_event_roll_2d20,
+            life_event_choice: raw.life_event_choice,
+            echelon_override: raw.echelon_override,
+        })
+    }
+}
+
 impl Default for CareerTermConfig {
     fn default() -> Self {
         Self {
-            track: CareerTermTrack::MilitaryCombatArmsSpecOps,
+            track: CareerTermTrack::MilitaryArmy,
+            service_grade: Some(MilitaryServiceGrade::EnlistedNco),
+            specialty: Some(CareerSpecialty::MilCombatArms),
+            duration_years: Some(4),
             term_roll_pairs: [(12, 11), (13, 10)],
             override_successes: None,
             waiver_override: true,
@@ -847,11 +980,17 @@ pub fn compute_lifepath_baseline_from_config(
     }
 
     let mut career_skill_budget = 0usize;
-    let mut elective_skill_budget = 40usize;
+    let mut elective_skill_budget = 50usize;
     let mut term_evals = Vec::with_capacity(cfg.career_terms.len());
     let mut term_entry_evals = Vec::with_capacity(cfg.career_terms.len());
-    let mut prior_tracks: Vec<CareerTermTrack> = Vec::with_capacity(4);
+    let mut prior_tracks: Vec<CareerTermTrack> = Vec::with_capacity(MAX_CAREER_TERMS);
     let mut prior_honors_count = 0usize;
+    let mut prior_military_terms = 0usize;
+    let mut prior_military_successes = 0usize;
+    let mut prior_total_successes = 0usize;
+    let mut current_age: u32 = 18;
+    let mut total_adult_years: u32 = 0;
+    let mut total_skill_cap = 0usize;
 
     if let Some(hobby) = cfg.youth_hobby {
         let hspec = hobby.spec();
@@ -886,8 +1025,15 @@ pub fn compute_lifepath_baseline_from_config(
         stage_history.push(format!("Stage 4 {}", outcome.summary_line));
     }
 
-    for (t_idx, term) in cfg.career_terms.iter().take(4).enumerate() {
-        for &tag in term.track.granted_access_tags() {
+    for (t_idx, term) in cfg.career_terms.iter().take(MAX_CAREER_TERMS).enumerate() {
+        let resolved_grade = term.resolved_service_grade();
+        let resolved_spec = term.resolved_specialty();
+        let dur_years = term.effective_duration_years();
+        if total_adult_years + u32::from(dur_years) > MAX_ADULT_CAREER_YEARS {
+            break;
+        }
+
+        for &tag in term.track.granted_access_tags_for(resolved_spec) {
             if tag == SkillAccessTier::Academic && academic_tree_frozen && !term.waiver_override {
                 continue;
             }
@@ -907,14 +1053,21 @@ pub fn compute_lifepath_baseline_from_config(
             academic_tree_frozen,
             prior_tracks: &prior_tracks,
             prior_honors_count,
+            service_grade: resolved_grade,
+            specialty: resolved_spec,
+            prior_military_terms,
+            prior_military_successes,
+            prior_total_successes,
+            duration_years: dur_years,
             chars,
             aptitudes,
             echelon_override: term.echelon_override,
         };
-        let entry = term.track.evaluate_socioeconomic_entry(&entry_ctx);
+        let mut entry = term.track.evaluate_socioeconomic_entry(&entry_ctx);
         debt = debt.add_steps(entry.debt_added as i8);
 
-        let (c_mental_or_career, apt_career) = term.track.eval_controllers(chars, aptitudes);
+        let (c_mental_or_career, apt_career) =
+            term.track.eval_controllers_for(resolved_spec, chars, aptitudes);
         let t_eval = evaluate_educational_advancement_with_override(
             chars.dis,
             c_mental_or_career,
@@ -923,12 +1076,29 @@ pub fn compute_lifepath_baseline_from_config(
             term.term_roll_pairs,
             term.override_successes,
         );
-        let term_formal_sp =
-            120 + 20 * t_eval.successes.min(2) + entry.resolved_echelon.formal_sp_bonus();
+        let succ = t_eval.successes.min(2);
+        let (term_formal_sp, term_exp_sp, skill_cap_add) = if dur_years <= 2 {
+            (
+                80 + 15 * succ + (entry.resolved_echelon.formal_sp_bonus() / 2),
+                30usize,
+                1usize,
+            )
+        } else {
+            (
+                160 + 25 * succ + entry.resolved_echelon.formal_sp_bonus(),
+                60usize,
+                2usize,
+            )
+        };
         career_skill_budget += term_formal_sp;
-        elective_skill_budget += 40;
+        elective_skill_budget += term_exp_sp;
+        total_skill_cap += skill_cap_add;
 
-        let ep = term.track.economic_profile();
+        let mut ep = term.track.economic_profile_for(resolved_spec);
+        if resolved_grade == Some(MilitaryServiceGrade::CommissionedOfficer) {
+            ep.target_wealth_tier = (ep.target_wealth_tier + 1).min(10);
+            ep.target_institutional_status = (ep.target_institutional_status + 1).min(10);
+        }
         let echelon_lift = match entry.resolved_echelon {
             CareerEchelonTier::EntryRank => 0,
             CareerEchelonTier::MidSpecialist => 1,
@@ -981,17 +1151,32 @@ pub fn compute_lifepath_baseline_from_config(
             trust_level: if t_eval.successes >= 2 { 4 } else { 3 },
         });
 
-        let age_start = 18 + (t_idx as u32) * 4;
-        let age_end = age_start + 4;
+        let age_start = current_age;
+        let age_end = age_start + u32::from(dur_years);
+        current_age = age_end;
+        total_adult_years += u32::from(dur_years);
+
+        entry.age_start = age_start;
+        entry.age_end = age_end;
+        entry.formal_sp_granted = term_formal_sp;
+        entry.experience_sp_granted = term_exp_sp;
+
+        let grade_prefix = resolved_grade
+            .map(|g| format!(" [{}]", g.label()))
+            .unwrap_or_default();
+        let spec_suffix = resolved_spec
+            .map(|s| format!(" — {}", s.label()))
+            .unwrap_or_default();
         stage_history.push(format!(
-            "Stage 5 Term {} (Ages {age_start}–{age_end}): {} [{}] — {} — Roll {} succ (TN {}) -> +{} Formal SP (+40 Exp SP) | Wealth {wealth}, Status {inst_status}, Cred {street_cred}, Debt {}",
+            "Stage 5 Term {} (Ages {age_start}–{age_end}, {dur_years} yr): {}{}{} [{}] — {} — Roll {} succ (TN {}) -> +{term_formal_sp} Formal SP (+{term_exp_sp} Exp SP) | Wealth {wealth}, Status {inst_status}, Cred {street_cred}, Debt {}",
             t_idx + 1,
             term.track.label(),
+            grade_prefix,
+            spec_suffix,
             entry.role_title,
             entry.entry_notes,
             t_eval.successes,
             t_eval.tn_edu,
-            term_formal_sp,
             debt.as_u8()
         ));
         if let Some(hobby) = term.off_duty_hobby {
@@ -1034,6 +1219,11 @@ pub fn compute_lifepath_baseline_from_config(
         }
 
         prior_tracks.push(term.track);
+        prior_total_successes += succ;
+        if term.track.is_military_service() {
+            prior_military_terms += 1;
+            prior_military_successes += succ;
+        }
         if t_eval.successes >= 2 {
             prior_honors_count += 1;
         }
@@ -1041,9 +1231,8 @@ pub fn compute_lifepath_baseline_from_config(
         term_entry_evals.push(entry);
     }
 
-    let num_terms = cfg.career_terms.len().min(4);
-    let age_years = 18 + (num_terms as u32) * 4;
-    let max_post_school_gain_per_skill = (2 * num_terms.max(1)).max(2);
+    let age_years = current_age;
+    let max_post_school_gain_per_skill = total_skill_cap.max(2);
 
     let final_wealth = cfg
         .campaign_sqm_override

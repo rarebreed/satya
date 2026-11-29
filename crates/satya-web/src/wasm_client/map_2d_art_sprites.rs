@@ -216,6 +216,9 @@ prop_sprite_specs! {
     Dog => "dog" (1 x 1);
     Silo => "silo" (3 x 3);
     Wheelbarrow => "wheelbarrow" (1 x 1);
+    // --- Batch 12: Indoor & Bathroom Trash Cans (2) ---
+    IndoorTrashCan => "indoor_trash_can" (1 x 1);
+    BathroomTrashCan => "bathroom_trash_can" (1 x 1);
 }
 
 #[must_use]
@@ -318,8 +321,8 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn all_157_prop_sprite_variants_exist_and_toggle_with_texture_mode() {
-        assert_eq!(BATTLEMAP_PROP_SPRITE_SPECS.len(), 157);
+    fn all_159_prop_sprite_variants_exist_and_toggle_with_texture_mode() {
+        assert_eq!(BATTLEMAP_PROP_SPRITE_SPECS.len(), 159);
         let kinds: BTreeSet<u16> = BATTLEMAP_PROP_SPRITE_SPECS
             .iter()
             .map(|s| s.kind as u16)
@@ -328,8 +331,8 @@ mod tests {
             .iter()
             .flat_map(|s| s.variant_files.iter().copied())
             .collect();
-        assert_eq!(kinds.len(), 157);
-        assert_eq!(files.len(), 471);
+        assert_eq!(kinds.len(), 159);
+        assert_eq!(files.len(), 477);
 
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/sprites/props");
         for spec in BATTLEMAP_PROP_SPRITE_SPECS {
@@ -384,11 +387,28 @@ mod tests {
             (PropKind::Horse, "/assets/sprites/props/horse"),
             (PropKind::FastFoodCounter, "/assets/sprites/props/fast_food_counter"),
             (PropKind::Silo, "/assets/sprites/props/silo"),
+            (PropKind::IndoorTrashCan, "/assets/sprites/props/indoor_trash_can"),
+            (PropKind::BathroomTrashCan, "/assets/sprites/props/bathroom_trash_can"),
         ] {
             let prop = make_prop(kind, 4, 4, 0, None, 3);
             let mut svg = String::new();
             push_furniture_glyph_with_mode(&mut svg, &prop, 64.0, BattlemapTextureMode::Painted);
             assert!(svg.contains(needle), "expected sprite for {kind:?}: {svg}");
+        }
+
+        // Verify TrashCan > IndoorTrashCan > BathroomTrashCan rendered widths at 64 px/m.
+        for (kind, expected_attr) in [
+            (PropKind::TrashCan, r#"width="35.8""#),
+            (PropKind::IndoorTrashCan, r#"width="25.6""#),
+            (PropKind::BathroomTrashCan, r#"width="17.9""#),
+        ] {
+            let prop = make_prop(kind, 4, 4, 0, None, 1);
+            let mut svg = String::new();
+            push_furniture_glyph_with_mode(&mut svg, &prop, 64.0, BattlemapTextureMode::Painted);
+            assert!(
+                svg.contains(expected_attr),
+                "expected {expected_attr} for {kind:?}: {svg}"
+            );
         }
 
         let mut vector = String::new();

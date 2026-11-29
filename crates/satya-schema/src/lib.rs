@@ -189,7 +189,7 @@ mod tests {
     fn test_all_builtin_schemas_register_and_fingerprint() {
         let registry = SchemaRegistry::new_with_builtin_schemas().unwrap();
         let all = registry.all_schemas();
-        assert_eq!(all.len(), 17);
+        assert_eq!(all.len(), 18);
         let saved_map_v1 = registry
             .get_by_subject_version(subjects::SAVED_MAP, 1)
             .unwrap();
@@ -226,9 +226,15 @@ mod tests {
         let char_v3 = registry
             .get_by_subject_version(subjects::CHARACTER_SHEET, 3)
             .unwrap();
+        let char_v4 = registry
+            .get_by_subject_version(subjects::CHARACTER_SHEET, 4)
+            .unwrap();
+        assert_eq!(char_v4.schema_id, 18);
         assert_ne!(char_v1.fingerprint_crc64, char_v2.fingerprint_crc64);
         assert_ne!(char_v2.fingerprint_crc64, char_v3.fingerprint_crc64);
         assert_ne!(char_v1.fingerprint_crc64, char_v3.fingerprint_crc64);
+        assert_ne!(char_v3.fingerprint_crc64, char_v4.fingerprint_crc64);
+        assert_ne!(char_v1.fingerprint_crc64, char_v4.fingerprint_crc64);
     }
 
     #[test]
@@ -276,6 +282,8 @@ mod tests {
                                 | "institutional_status"
                                 | "street_cred"
                                 | "debt_tier"
+                                | "load_bearing_ids"
+                                | "carried_equipment"
                         )
                     });
                     for (ck, cv) in char_fields.iter_mut() {
@@ -370,7 +378,11 @@ mod tests {
                     char_fields.retain(|(cf, _)| {
                         !matches!(
                             cf.as_str(),
-                            "institutional_status" | "street_cred" | "debt_tier"
+                            "institutional_status"
+                                | "street_cred"
+                                | "debt_tier"
+                                | "load_bearing_ids"
+                                | "carried_equipment"
                         )
                     });
                     for (ck, cv) in char_fields.iter_mut() {
@@ -415,8 +427,8 @@ mod tests {
         assert_eq!(evolved_v2_to_v3.character.characteristics.bea, 10);
         assert_eq!(evolved_v2_to_v3.character.debt_tier, 0);
 
-        // v3 encoding preserves SAV/BEA/WRM and Dual-Standing Socio-Economic values
-        let mut sheet_v3 = sheet;
+        // v3 historical encoding preserves SAV/BEA/WRM and Dual-Standing Socio-Economic values and evolves cleanly to v4
+        let mut sheet_v3 = sheet.clone();
         sheet_v3.characteristics.sav = 15;
         sheet_v3.characteristics.bea = 14;
         sheet_v3.characteristics.wrm = 13;
@@ -435,12 +447,36 @@ mod tests {
         let ev_v3 = CharacterSheetEvent {
             metadata: meta_v3,
             character_event_type: CharacterEventType::CharacterCreated,
-            actor: sara,
+            actor: sara.clone(),
             character: sheet_v3,
         };
-        let framed_v3 = registry
-            .encode_framed(subjects::CHARACTER_SHEET, 3, &ev_v3)
+        let char_v3_reg = registry
+            .get_by_subject_version(subjects::CHARACTER_SHEET, 3)
             .unwrap();
+        let mut raw_v3_val = apache_avro::to_value(&ev_v3).unwrap();
+        if let apache_avro::types::Value::Record(ref mut top_fields) = raw_v3_val {
+            for (k, v) in top_fields.iter_mut() {
+                if k == "character"
+                    && let apache_avro::types::Value::Record(char_fields) = v
+                {
+                    char_fields.retain(|(cf, _)| {
+                        !matches!(cf.as_str(), "load_bearing_ids" | "carried_equipment")
+                    });
+                }
+            }
+        }
+        let avro_v3_bytes =
+            apache_avro::to_avro_datum(&char_v3_reg.avro_schema, raw_v3_val).unwrap();
+        let hdr_v3_wire = WireFrameHeader {
+            magic_byte: WIRE_MAGIC_BYTE,
+            schema_id: char_v3_reg.schema_id,
+            schema_version: char_v3_reg.version,
+            fingerprint_crc64: char_v3_reg.fingerprint_crc64,
+        };
+        let mut framed_v3 = Vec::with_capacity(WIRE_HEADER_LEN + avro_v3_bytes.len());
+        framed_v3.extend_from_slice(&hdr_v3_wire.to_bytes());
+        framed_v3.extend_from_slice(&avro_v3_bytes);
+
         let (hdr_v3, decoded_v3): (_, CharacterSheetEvent) =
             registry.decode_framed(&framed_v3, None).unwrap();
         assert_eq!(hdr_v3.schema_id, 13);
@@ -451,6 +487,60 @@ mod tests {
         assert_eq!(decoded_v3.character.institutional_status, 7);
         assert_eq!(decoded_v3.character.street_cred, 3);
         assert_eq!(decoded_v3.character.debt_tier, 2);
+        assert!(decoded_v3.character.load_bearing_ids.is_empty());
+
+        let (_, evolved_v1_to_v4): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed, Some(4)).unwrap();
+        assert!(evolved_v1_to_v4.character.carried_equipment.is_empty());
+        let (_, evolved_v3_to_v4): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed_v3, Some(4)).unwrap();
+        assert_eq!(evolved_v3_to_v4.character.characteristics.sav, 15);
+        assert!(evolved_v3_to_v4.character.load_bearing_ids.is_empty());
+
+        // v4 encoding preserves load_bearing_ids and carried_equipment
+        let mut sheet_v4 = sheet;
+        sheet_v4.load_bearing_ids = vec![
+            "DROP_LEG_THIGH_HOLSTER".to_string(),
+            "CLAMSHELL_ASSAULT_PACK_28L".to_string(),
+        ];
+        sheet_v4.carried_equipment = vec![CarriedEquipmentRecord {
+            item_kind: "RANGED".to_string(),
+            item_id: "sig_p320_9mm".to_string(),
+            carry_slot: "HOLSTER_DROP_LEG_THIGH".to_string(),
+            container_id: Some("DROP_LEG_THIGH_HOLSTER".to_string()),
+            quantity: 1,
+            custom_name: None,
+            custom_mass_grams: None,
+            notes: Some("Fast thigh draw".to_string()),
+        }];
+        let meta_v4 = registry
+            .build_metadata(
+                53,
+                subjects::CHARACTER_SHEET,
+                4,
+                "sector-4",
+                SessionMode::Ttrpg,
+            )
+            .unwrap();
+        let ev_v4 = CharacterSheetEvent {
+            metadata: meta_v4,
+            character_event_type: CharacterEventType::CharacterCreated,
+            actor: sara,
+            character: sheet_v4,
+        };
+        let framed_v4 = registry
+            .encode_framed(subjects::CHARACTER_SHEET, 4, &ev_v4)
+            .unwrap();
+        let (hdr_v4, decoded_v4): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed_v4, None).unwrap();
+        assert_eq!(hdr_v4.schema_id, 18);
+        assert_eq!(hdr_v4.schema_version, 4);
+        assert_eq!(decoded_v4.character.load_bearing_ids.len(), 2);
+        assert_eq!(decoded_v4.character.carried_equipment.len(), 1);
+        assert_eq!(
+            decoded_v4.character.carried_equipment[0].carry_slot,
+            "HOLSTER_DROP_LEG_THIGH"
+        );
 
         assert_eq!(
             decoded.character_event_type,

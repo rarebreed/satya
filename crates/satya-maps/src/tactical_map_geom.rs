@@ -135,7 +135,23 @@ fn prop_collision_shapes(p: &MapPropPlacement) -> [Option<LocalShape>; 2] {
             Some(LocalShape::Circle {
                 cx: 0.0,
                 cy: 0.0,
-                r: 0.36,
+                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.18, 0.30),
+            }),
+            None,
+        ],
+        PropKind::IndoorTrashCan => [
+            Some(LocalShape::Circle {
+                cx: 0.0,
+                cy: 0.0,
+                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.14, 0.24),
+            }),
+            None,
+        ],
+        PropKind::BathroomTrashCan => [
+            Some(LocalShape::Circle {
+                cx: 0.0,
+                cy: 0.0,
+                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.10, 0.18),
             }),
             None,
         ],

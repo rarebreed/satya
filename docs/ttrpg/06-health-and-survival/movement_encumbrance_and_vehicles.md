@@ -1,6 +1,6 @@
 # Satya TTRPG Movement, Encumbrance & Vehicles
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/environment_vehicles.rs`](../../../crates/satya-engine/src/environment_vehicles.rs) (`SprintVelocityMetrics`, `CombatMovementGait`, `OverlandTravelPace`, `OverlandTerrainKind`, `CarryErgonomicMethod`, `LoadEncumbranceTier`, `BulkLoadAssessment`, `ChaseRangeBand`, `VehicleEnvelopeProfile`, `VehicleClass`, `VehicleId`, `VehicleCatalogSpec`, `VehicleFiringPlatformCondition`, `VehicleComponentZone`, `compute_stride_and_sprint_velocity`, `evaluate_combat_movement_gait`, `evaluate_overland_travel`, `compute_base_comfort_load_kg`, `evaluate_encumbrance_load`, `evaluate_encumbrance_with_bulk`, `canonical_vehicle_catalog`, `evaluate_vehicle_chase_exchange`, `evaluate_vehicle_firing_platform`, `evaluate_vehicle_component_damage`, `evaluate_collision_and_g_force`). Companion chapter to **[Environmental Hazards, Survival & Field Pharmacology](environmental_hazards_and_survival.md)**.  
+> **Rust Engine Implementation**: [`crates/satya-engine/src/environment_vehicles.rs`](../../../crates/satya-engine/src/environment_vehicles.rs) (`SprintVelocityMetrics`, `CombatMovementGait`, `OverlandTravelPace`, `OverlandTerrainKind`, `CarryErgonomicMethod`, `LoadEncumbranceTier`, `BulkLoadAssessment`, `ChaseRangeBand`, `VehicleEnvelopeProfile`, `VehicleClass`, `VehicleId`, `VehicleCatalogSpec`, `VehicleFiringPlatformCondition`, `VehicleComponentZone`, `compute_stride_and_sprint_velocity`, `evaluate_combat_movement_gait`, `evaluate_overland_travel`, `compute_base_comfort_load_kg`, `evaluate_encumbrance_load`, `evaluate_encumbrance_with_bulk`, `canonical_vehicle_catalog`, `evaluate_vehicle_chase_exchange`, `evaluate_vehicle_firing_platform`, `evaluate_vehicle_component_damage`, `evaluate_collision_and_g_force`) and [`crates/satya-engine/src/loadout_carry.rs`](../../../crates/satya-engine/src/loadout_carry.rs) (`CarrySlotKind`, `LoadBearingRigId`, `LOAD_BEARING_CATALOG`, `DroneControlLinkMode`, `evaluate_item_carry_access`, `evaluate_loadout_summary`, `EXPANDED_FIELD_GEAR_CATALOG`). Companion chapter to **[Environmental Hazards, Survival & Field Pharmacology](environmental_hazards_and_survival.md)**.  
 > **Guided Play Example**: See [Guide 06 §5 (`4-Tick` Pack Quick-Release & Vehicle Triad Escape)](../../ttrpg-examples/06-firefights-trauma-and-survival.md#5-quick-release-pack-6-second-tourniquet--vehicle-escape).
 
 This chapter defines the canonical **Movement, Load-Bearing Encumbrance, and Vehicular Pursuits, Firing Platforms & Component Physics** for **Satya** (for definitions of all mathematical variables and formulas such as $\text{SF}, V_{\text{sprint}}, L_{\text{base}}, L_{\text{eff}}, T_{\max}, C_{\max}, F_{\max}$, see the **[Mathematical Notation, Variables & Formula Glossary](../01-foundation/mathematical_notation_glossary.md)**). In keeping with Satya's simulation philosophy, movement speed is not an arbitrary fixed integer (`"30 feet per turn"`) shared by every human regardless of stature, conditioning, or backpack weight, nor is vehicular combat hand-waved when chases erupt across rain-slicked expressways or maritime channels.
@@ -117,14 +117,37 @@ Compare the character's **Effective Load ($L_{\text{eff}}$)** against multiples 
 | **Tier 3: Heavy / March Load** | $2.51\text{–}4.0 \times L_{\text{base}}$ | `30.1 – 48.0 kg` | **`-6` $T_{\max}$**, **`-4` `KIN`** | **`+0.25` (`+25%`)** | Heavy rucksack; **cannot Sprint** (capped at Bounding Run); dropping rucksack (`4 ticks` quick-release) immediately restores Tier 1/2! |
 | **Tier 4: Overloaded / Staggering** | $4.01\text{–}6.0 \times L_{\text{base}}$ | `48.1 – 72.0 kg` | **`-10` $T_{\max}$**, **`-8` `KIN`** | **`+0.50` (`+50%`)** | Walking/staggering only (`0.3 m/Tick`); `+2` Exertion Marks every `20 ticks`. Maximum deadlift/drag limit is $8 \times L_{\text{base}}$. |
 
-### 2.4 Bulk, Stowage Volume & Quick-Access Slots
+### 2.4 Bulk, Carry Locations, Holsters, Load-Bearing Rigs & Backpacks
 
-Mass alone does not capture the difference between dense lead magazines on a chest rig and an awkward 1.1-meter breaching ram or sealed server tower tucked under one arm:
+Mass alone does not capture the difference between dense lead magazines on a chest rig, a pistol locked in a thigh holster, and gear buried at the bottom of a 55-liter rucksack (`loadout_carry.rs`):
 
-1. **Quick-Access Webbing vs. Stowed Pack**:
-   - **Quick-Access Chest Rig / Duty Belt (`6 Ticks` `[1.5s]` Retrieve)**: Holds immediate-use magazines, `IFAK`, radio, sidearm, and `1–2` compact grenades/tools (`<= 6` ready pouches).
-   - **Stowed Rucksack / Courier Bag (`24–40 Ticks` `[6–10s]` Retrieve)**: Bulk spares, demo kits, spare batteries, and laptops live inside closed packs (`4 Ticks` `[1.0s]` quick-release jettison buckle).
-2. **Awkward / Bulky Load Penalty (`+1` Effective Agility Tier)**:
+1. **Holsters, Slings, Pockets & Tactical LBE (`CarrySlotKind`)**:
+   Every carry location trades **Draw / Access Time (Ticks)** against **Concealment vs. Overt Signature (`Spot` $\Delta_{\text{ext}}$)**:
+
+| Carry Location (`CarrySlotKind`) | Access Time | Ergonomic Factor | Concealment / Signature (`Spot` $\Delta_{\text{ext}}$) | Tactical Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **In Hands (Ready)** | **`0 Ticks`** (`0.00s`) | `×1.5` | **Impossible to Conceal (Overt)** | Instant engagement; occupies hands. |
+| **Single-Point / 2-Point Sling** | **`2–3 Ticks`** (`0.5–0.75s`) | `×1.0` | **Impossible to Conceal (Overt)** | Fast transitions and climbing retention for carbines. |
+| **Drop-Leg Thigh Holster** | **`3 Ticks`** (`0.75s`) | `×0.8` | **Impossible to Conceal (Overt)** | Fastest holster draw (`0.75s`); completely exposed on thigh. |
+| **OWB Hip / Chest Plate Holster** | **`4 Ticks`** (`1.00s`) | `×0.8` | **Overt** *(Chest `Impossible`)* | Standard duty belt or plate-carrier mounted sidearm. |
+| **IWB Appendix / Shoulder Rig** | **`5–6 Ticks`** (`1.25–1.5s`) | `×0.8` | **Concealed (`+4` $\Delta_{\text{ext}}$)** | Hidden under untucked shirt or jacket. |
+| **Jacket / Trouser / Cargo Pocket** | **`5–8 Ticks`** (`1.25–2.0s`) | `×0.8` | **Concealed (`+2` to `+4` $\Delta_{\text{ext}}$)** | Everyday EDC, burner phones, pocket tools, or micro-pistols. |
+| **Ankle Cuff / Boot Stash** | **`12–14 Ticks`** (`3.0–3.5s`) | `×0.8` | **Deep Concealment (`+6` $\Delta_{\text{ext}}$)** | Slow seated/kneeling draw; resists casual pat-downs. |
+| **Chest Rig / Plate Carrier MOLLE / Bandolier** | **`4–6 Ticks`** (`1.0–1.5s`) | `×0.8` | **Impossible to Conceal (Overt)** | Rapid ammo carrier, radio, and IFAK access (`<= 6` ready pouches). |
+
+2. **Backpacks, Transit Cases & Load-Bearing Rigs (`LOAD_BEARING_CATALOG`)**:
+   Different pack geometries dictate how quickly an operator can reach stowed gear (`Ext` / `Admin` / `Main` / `Deep` Ticks) and how fast the pack can be jettisoned via quick-release (`4 Ticks` `[1.0s]` standard):
+
+| Load-Bearing Pack / Rig (`LoadBearingRigId`) | Empty Mass / Max Load | Ergonomic | Compartment Access (`Ext / Admin / Main / Deep`) | Quick-Release & Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **`SlingCrossbodyPack12L`** *(12L Sling)* | `0.75 kg` / `8 kg` | **`×1.3`** | `6t / 10t / 14t / 20t` | `3 Ticks` · Rotates chest-forward for fast access; asymmetric drag. |
+| **`UrbanCommuterDaypack20L`** *(20L Daypack)* | `1.05 kg` / `14 kg` | `×1.0` | `8t / 14t / 20t / 28t` | `6 Ticks` · Gray-man civilian blend; padded Faraday laptop sleeve. |
+| **`ClamshellAssaultPack28L`** *(28L Assault)* | `1.55 kg` / `22 kg` | `×1.0` | `6t / 12t / 18t / 24t` | `4 Ticks` · `180°` clamshell zip opens flat (`18t` vs `30t` top-loader). |
+| **`TopLoadingRucksack55L`** *(55L Rucksack)* | `2.40 kg` / `38 kg` | `×1.0` | `10t / 16t / 30t / 44t` | `4 Ticks` · Heavy expedition frame; deep gear takes `44 Ticks` (`11s`). |
+| **`DuffleGrabBag45L`** *(45L Duffel)* | `1.25 kg` / `30 kg` | **`×1.3`** | `8t / 14t / 22t / 32t` | `2 Ticks` · Vehicle grab bag; drops instantly, unbalanced carry. |
+| **`HardShellPelicanCase35L`** *(35L Pelican)* | `4.20 kg` / `25 kg` | **`×1.5`** | `12t / 20t / 28t / 36t` | `2 Ticks` · IP67 crushproof + EMP-shielded transit case. |
+
+3. **Awkward / Bulky Load Penalty (`+1` Effective Agility Tier)**:
    - Carrying an unslung rigid object with **Overall Length $> 80\text{ cm}$** or awkward bulky geometry (e.g., an unbagged precision rifle, rigid server chassis, sealed cryocase, or fireman-carried casualty) shifts the character's **effective Encumbrance Tier by `+1` tier** (capped at Tier 4) specifically for **Stealth**, **Parkour / Squeezing**, and **Climbing** $\Delta_{\text{ext}}$ checks—even if total body mass remains within Tier 0 or Tier 1!
 
 ---

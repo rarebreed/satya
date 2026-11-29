@@ -391,6 +391,8 @@ macro_rules! for_all_window_callbacks {
             "satyaCharSheetUpdateZone" => satya_char_sheet_update_zone(usize, String, String),
             "satyaCharSheetUpdateStatus" => satya_char_sheet_update_status(String, String),
             "satyaCharSheetModifyEquipment" => satya_char_sheet_modify_equipment(String, String),
+            "satyaCharSheetUpdateCarry" => satya_char_sheet_update_carry(String, String, String),
+            "satyaCharSheetAddCustomItem" => satya_char_sheet_add_custom_item(),
             "satyaCharSheetSaveNotes" => satya_char_sheet_save_notes(String),
             "satyaCharSheetSaveToVault" => satya_char_sheet_save_to_vault(),
             "satyaCharSheetExportFile" => satya_char_sheet_export_file(),

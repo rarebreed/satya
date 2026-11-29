@@ -1,5 +1,5 @@
 //! Canonical Character Sheet, Multimodal Asset, Anti-Cheat Provenance, and Avro Event types
-//! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3, topic `character-sheets`).
+//! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3 / `schema_id = 18` v4, topic `character-sheets`).
 
 use crate::types::{EventMetadata, Participant};
 use serde::{Deserialize, Serialize};
@@ -221,6 +221,28 @@ pub struct AnatomicalZoneRecord {
     pub bleed_grade: i32,
 }
 
+fn default_one() -> i32 {
+    1
+}
+
+/// Persistent placement record for an item carried on the character sheet (weapon, armor, gear, or custom item).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CarriedEquipmentRecord {
+    pub item_kind: String,
+    pub item_id: String,
+    pub carry_slot: String,
+    #[serde(default)]
+    pub container_id: Option<String>,
+    #[serde(default = "default_one")]
+    pub quantity: i32,
+    #[serde(default)]
+    pub custom_name: Option<String>,
+    #[serde(default)]
+    pub custom_mass_grams: Option<i32>,
+    #[serde(default)]
+    pub notes: Option<String>,
+}
+
 /// Complete persistent Character Sheet record (`com.satya.types.CharacterSheetRecord`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CharacterSheetRecord {
@@ -287,6 +309,12 @@ pub struct CharacterSheetRecord {
     /// Debt Tier (`0..=3`, default `0`: 0=DebtFree, 1=Manageable, 2=Heavy, 3=Predatory).
     #[serde(default)]
     pub debt_tier: i32,
+    /// Load-bearing rigs, holsters, plate carriers, and backpacks carried by the operator.
+    #[serde(default)]
+    pub load_bearing_ids: Vec<String>,
+    /// Per-item carry slot, container, quantity, and custom item metadata.
+    #[serde(default)]
+    pub carried_equipment: Vec<CarriedEquipmentRecord>,
 }
 
 fn default_true() -> bool {
@@ -340,6 +368,8 @@ impl Default for CharacterSheetRecord {
             institutional_status: 5,
             street_cred: 0,
             debt_tier: 0,
+            load_bearing_ids: Vec::new(),
+            carried_equipment: Vec::new(),
         }
     }
 }

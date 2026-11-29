@@ -17,8 +17,8 @@ use crate::lifepath_hobbies_events::{
 };
 use crate::primitives::{ContestedCheck, TieredSaveEval};
 use crate::skills_trees::{
-    SkillStepCostBreakdown, SkillTrainingMode, compute_skill_step_sp_cost,
-    validate_skill_advancement,
+    SkillStepCostBreakdown, SkillTrainingMode, SkillType, compute_skill_step_sp_cost,
+    lookup_skill_node, validate_skill_advancement,
 };
 use crate::{define_coded_enum, impl_static_catalog};
 
@@ -669,8 +669,12 @@ pub const fn evaluate_operational_heat(heat_score: u8) -> OperationalHeatStatus 
 pub fn is_career_formal_skill(skill_id: &str, cfg: &LifepathBuildConfig) -> bool {
     cfg.career_terms
         .iter()
-        .take(4)
-        .any(|t| t.track.recommended_skills().contains(&skill_id))
+        .take(crate::lifepath_specialties::MAX_CAREER_TERMS)
+        .any(|t| {
+            t.track
+                .recommended_skills_for_grade(t.resolved_service_grade(), t.resolved_specialty())
+                .contains(&skill_id)
+        })
 }
 
 /// Ledger tracking Formal Training SP (`FOC + INS`) and Experience SP (`INS`) spent across post-school skill advancements
@@ -929,9 +933,9 @@ pub fn preview_next_skill_step_sp_with_hobbies(
 }
 
 /// Automatically allocates available `career_skill_budget` (`Formal SP`) and `elective_skill_budget` (`Experience SP`)
-/// across the character's Career Track `recommended_skills()`, hobby signature skills, and universal electives,
-/// strictly respecting all 4 canonical DAG gates (`validate_skill_advancement`), the 5-factor SP step cost,
-/// and `max_post_school_gain_per_skill` (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6–§1.7).
+/// across the character's Career Track `recommended_skills()`, hobby signature skills, and universal electives
+/// in priority phases so Stage 5 curricula unlock and deepen core skills before topping up K–12 school floors
+/// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6–§1.7).
 pub fn auto_allocate_career_and_elective_skills(
     baseline: &LifepathBaselineResult,
     cfg: &LifepathBuildConfig,
@@ -947,18 +951,26 @@ pub fn auto_allocate_career_and_elective_skills(
     }
 
     let hobbies = cfg.collected_hobbies();
-    let mut all_candidates: Vec<&'static str> = Vec::new();
-    for term in cfg.career_terms.iter().take(4) {
-        for &sk_id in term.track.recommended_skills() {
-            if !all_candidates.contains(&sk_id) {
-                all_candidates.push(sk_id);
+    let mut career_skills: Vec<&'static str> = Vec::new();
+    for term in cfg
+        .career_terms
+        .iter()
+        .take(crate::lifepath_specialties::MAX_CAREER_TERMS)
+    {
+        for &sk_id in &term
+            .track
+            .recommended_skills_for_grade(term.resolved_service_grade(), term.resolved_specialty())
+        {
+            if !career_skills.contains(&sk_id) {
+                career_skills.push(sk_id);
             }
         }
     }
+    let mut hobby_skills: Vec<&'static str> = Vec::new();
     for &hobby in &hobbies {
         for &sk_id in hobby.spec().signature_skill_ids {
-            if !all_candidates.contains(&sk_id) {
-                all_candidates.push(sk_id);
+            if !hobby_skills.contains(&sk_id) {
+                hobby_skills.push(sk_id);
             }
         }
     }
@@ -975,56 +987,112 @@ pub fn auto_allocate_career_and_elective_skills(
         "brawling_unarmed_striking",
         "manual_dexterity_tinkering",
     ];
-    for &sk_id in &FALLBACK_ELECTIVES {
-        if !all_candidates.contains(&sk_id) {
-            all_candidates.push(sk_id);
-        }
-    }
 
-    for _pass in 0..6 {
+    let try_buy_step = |sk_id: &str, max_target_n: usize, skills: &mut BTreeMap<String, usize>| -> bool {
+        let cur_n = skills.get(sk_id).copied().unwrap_or(0);
+        let floor_n = baseline.baseline_skills.get(sk_id).copied().unwrap_or(0);
+        if cur_n >= max_target_n
+            || cur_n >= 5
+            || cur_n.saturating_sub(floor_n) >= baseline.max_post_school_gain_per_skill
+        {
+            return false;
+        }
+        let target_n = cur_n + 1;
+        let validation = validate_skill_advancement(
+            sk_id,
+            target_n,
+            skills,
+            chars,
+            aptitudes,
+            &baseline.granted_access_tags,
+            baseline.academic_tree_frozen,
+        );
+        if !validation.is_valid {
+            return false;
+        }
+        let ledger = compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
+        let (_, affordable) =
+            preview_next_skill_step_sp(sk_id, target_n, cfg, &ledger, chars, aptitudes);
+        if !affordable {
+            return false;
+        }
+        skills.insert(sk_id.to_string(), target_n);
+        let post_ledger =
+            compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
+        if post_ledger.formal_sp_spent <= post_ledger.formal_sp_budget
+            && post_ledger.experience_sp_spent <= post_ledger.experience_sp_budget
+        {
+            true
+        } else {
+            if cur_n == 0 {
+                skills.remove(sk_id);
+            } else {
+                skills.insert(sk_id.to_string(), cur_n);
+            }
+            false
+        }
+    };
+
+    // Phase 1: Career breadth & prerequisite foundations (up to N=2)
+    for _ in 0..4 {
         let mut made_progress = false;
-        for &sk_id in &all_candidates {
-            let cur_n = skills.get(sk_id).copied().unwrap_or(0);
-            let floor_n = baseline.baseline_skills.get(sk_id).copied().unwrap_or(0);
-            if cur_n.saturating_sub(floor_n) >= baseline.max_post_school_gain_per_skill
-                || cur_n >= 5
-            {
-                continue;
-            }
-            let target_n = cur_n + 1;
-            let validation = validate_skill_advancement(
-                sk_id,
-                target_n,
-                skills,
-                chars,
-                aptitudes,
-                &baseline.granted_access_tags,
-                baseline.academic_tree_frozen,
-            );
-            if !validation.is_valid {
-                continue;
-            }
-            let ledger =
-                compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
-            let (_, affordable) =
-                preview_next_skill_step_sp(sk_id, target_n, cfg, &ledger, chars, aptitudes);
-            if affordable {
-                skills.insert(sk_id.to_string(), target_n);
-                let post_ledger =
-                    compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
-                if post_ledger.formal_sp_spent <= post_ledger.formal_sp_budget
-                    && post_ledger.experience_sp_spent <= post_ledger.experience_sp_budget
-                {
-                    made_progress = true;
-                } else if cur_n == 0 {
-                    skills.remove(sk_id);
-                } else {
-                    skills.insert(sk_id.to_string(), cur_n);
-                }
+        for &sk_id in &career_skills {
+            if try_buy_step(sk_id, 2, skills) {
+                made_progress = true;
             }
         }
         if !made_progress {
             break;
+        }
+    }
+
+    // Phase 2: Career core specialization (Tier >= 2 non-Talent skills up to N=3, then N=4)
+    for cap_n in [3usize, 4usize] {
+        for _ in 0..3 {
+            let mut made_progress = false;
+            for &sk_id in &career_skills {
+                let is_core_tier = lookup_skill_node(sk_id)
+                    .is_some_and(|spec| spec.tier >= 2 && spec.skill_type != SkillType::Tal);
+                if is_core_tier && try_buy_step(sk_id, cap_n, skills) {
+                    made_progress = true;
+                }
+            }
+            if !made_progress {
+                break;
+            }
+        }
+    }
+
+    // Phase 3: Remaining career curriculum depth (up to N=4)
+    for _ in 0..3 {
+        let mut made_progress = false;
+        for &sk_id in &career_skills {
+            if try_buy_step(sk_id, 4, skills) {
+                made_progress = true;
+            }
+        }
+        if !made_progress {
+            break;
+        }
+    }
+
+    // Phase 4: Hobby club signature skills (N<=3 for -15% discount, then N=4) & universal electives
+    for (list, caps) in [
+        (hobby_skills.as_slice(), &[3usize, 4usize][..]),
+        (&FALLBACK_ELECTIVES[..], &[3usize][..]),
+    ] {
+        for &cap_n in caps {
+            for _ in 0..3 {
+                let mut made_progress = false;
+                for &sk_id in list {
+                    if try_buy_step(sk_id, cap_n, skills) {
+                        made_progress = true;
+                    }
+                }
+                if !made_progress {
+                    break;
+                }
+            }
         }
     }
 }
@@ -1818,14 +1886,16 @@ mod tests {
             stage4a_hs_track: HighSchoolTrack::ApHonorsStemMagnet,
             career_terms: vec![
                 CareerTermConfig {
-                    track: CareerTermTrack::UniversityUndergraduateStem,
+                    track: CareerTermTrack::UniversityUndergraduate,
+                    specialty: Some(CareerSpecialty::StemEngineeringHardScience),
                     term_roll_pairs: [(14, 12), (13, 11)],
                     override_successes: Some(2),
                     waiver_override: false,
                     ..Default::default()
                 },
                 CareerTermConfig {
-                    track: CareerTermTrack::MilitaryCombatArmsSpecOps,
+                    track: CareerTermTrack::MilitaryArmy,
+                    specialty: Some(CareerSpecialty::MilCombatArms),
                     term_roll_pairs: [(13, 10), (12, 9)],
                     override_successes: Some(1),
                     waiver_override: false,
@@ -1848,12 +1918,12 @@ mod tests {
                 .granted_access_tags
                 .contains(&SkillAccessTier::Restricted)
         );
-        assert_eq!(baseline.career_skill_budget, 160 + 150);
+        assert_eq!(baseline.career_skill_budget, 210 + 195);
         assert_eq!(
             baseline.term_entry_evals[1].resolved_echelon,
             crate::lifepath_catalog::CareerEchelonTier::MidSpecialist
         );
-        assert_eq!(baseline.elective_skill_budget, 40 + 80);
+        assert_eq!(baseline.elective_skill_budget, 50 + 120);
 
         let mut skills = baseline.baseline_skills.clone();
         auto_allocate_career_and_elective_skills(&baseline, &cfg, &chars, &aptitudes, &mut skills);
@@ -1864,6 +1934,112 @@ mod tests {
         assert!(ledger.formal_sp_spent <= ledger.formal_sp_budget);
         assert!(ledger.experience_sp_spent <= ledger.experience_sp_budget);
         assert!(ledger.total_sp_spent >= 350);
+    }
+
+    #[test]
+    fn test_premed_and_marine_special_ops_auto_allocation() {
+        let chars = CharacterCharacteristics {
+            spd: 12,
+            for_stat: 15,
+            dex: 10,
+            kin: 15,
+            hlt: 11,
+            fit: 14,
+            mem: 12,
+            ana: 13,
+            ins: 14,
+            cre: 12,
+            dis: 12,
+            foc: 13,
+            com: 15,
+            pre: 10,
+            elo: 13,
+            sav: 12,
+            bea: 13,
+            wrm: 10,
+            sig: 11,
+            hea: 15,
+            tac: 11,
+            olf: 14,
+            tas: 11,
+            itu: 16,
+            ..Default::default()
+        };
+        let aptitudes = CharacterAptitudes {
+            apt_qnt: 1,
+            apt_kin: 2,
+            ..Default::default()
+        };
+        let cfg = LifepathBuildConfig {
+            origin_roll_2d20: 37,
+            stage1_early_talent: "foraging_campcraft".to_string(),
+            stage2_playground_talent: "counting_basic_numeracy".to_string(),
+            stage4_path_override: Some(Stage4Path::Path4AHighSchool),
+            stage4a_hs_track: HighSchoolTrack::ApHonorsStemMagnet,
+            youth_hobby: Some(PersonalHobbyId::CombatSportsMartialArtsGym),
+            career_terms: vec![
+                CareerTermConfig {
+                    track: CareerTermTrack::UniversityUndergraduate,
+                    specialty: Some(CareerSpecialty::PreMedLifeSciences),
+                    duration_years: Some(4),
+                    override_successes: Some(1),
+                    off_duty_hobby: Some(PersonalHobbyId::MutualAidFreeClinicRelief),
+                    ..Default::default()
+                },
+                CareerTermConfig {
+                    track: CareerTermTrack::MilitaryMarines,
+                    specialty: Some(CareerSpecialty::MilSpecialOperations),
+                    duration_years: Some(4),
+                    override_successes: Some(2),
+                    waiver_override: true,
+                    off_duty_hobby: Some(PersonalHobbyId::AmateurRadioFpvDronesMaker),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+
+        let baseline = compute_lifepath_baseline_from_config(&cfg, &chars, &aptitudes);
+        assert_eq!(baseline.career_skill_budget, 185 + 220);
+        assert_eq!(baseline.elective_skill_budget, 50 + 120);
+
+        let mut skills = baseline.baseline_skills.clone();
+        auto_allocate_career_and_elective_skills(&baseline, &cfg, &chars, &aptitudes, &mut skills);
+
+        let ledger =
+            compute_skill_allocation_sp_ledger(&baseline, &cfg, &chars, &aptitudes, &skills);
+        assert!(ledger.formal_sp_spent <= ledger.formal_sp_budget);
+        assert!(ledger.experience_sp_spent <= ledger.experience_sp_budget);
+        assert!(
+            skills.get("anatomy_physiology").copied().unwrap_or(0) >= 2,
+            "expected anatomy >= 2, got {:?}",
+            skills.get("anatomy_physiology")
+        );
+        assert!(
+            skills.get("paramedic_combat_trauma_care").copied().unwrap_or(0) >= 2,
+            "expected paramedic >= 2, got {:?}",
+            skills.get("paramedic_combat_trauma_care")
+        );
+        assert!(
+            skills.get("nursing_patient_care").copied().unwrap_or(0) >= 1,
+            "expected nursing >= 1, got {:?}",
+            skills.get("nursing_patient_care")
+        );
+        assert!(
+            skills.get("long_guns_rifles_carbines_shotguns").copied().unwrap_or(0) >= 2,
+            "expected long_guns >= 2, got {:?}",
+            skills.get("long_guns_rifles_carbines_shotguns")
+        );
+        assert!(
+            skills.get("tactical_carbine_cqb").copied().unwrap_or(0) >= 2,
+            "expected tactical_carbine >= 2, got {:?}",
+            skills.get("tactical_carbine_cqb")
+        );
+        assert!(
+            skills.get("small_unit_tactics_cqb_doctrine").copied().unwrap_or(0) >= 1,
+            "expected small_unit_tactics >= 1, got {:?}",
+            skills.get("small_unit_tactics_cqb_doctrine")
+        );
     }
 
     #[test]

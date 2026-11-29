@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use satya_schema::CharacterSheetRecord;
 
 use crate::character_audit::{
@@ -9,7 +11,10 @@ use crate::characteristics::{
 };
 use crate::combat::MoraleState;
 use crate::economy_gear::{DebtTier, preview_next_skill_step_sp_with_hobbies};
-use crate::lifepath_catalog::{CareerEchelonTier, CareerFundingMode, CareerTermTrack, HighSchoolTrack, Stage4Path};
+use crate::lifepath_catalog::{
+    CareerEchelonTier, CareerFundingMode, CareerSpecialty, CareerTermTrack, HighSchoolTrack,
+    MilitaryServiceGrade, Stage4Path, TermDurationPolicy,
+};
 use crate::lifepath_economy::{
     CareerTermConfig, LifepathBuildConfig, compute_lifepath_baseline_from_config,
     compute_skill_allocation_sp_ledger,
@@ -163,18 +168,60 @@ fn test_trust_and_compassion_morale_triggers_and_social_wedges() {
 }
 
 #[test]
-fn test_14_career_tracks_and_12_hobbies_club_discount() {
-    assert_eq!(CareerTermTrack::ALL.len(), 14);
+fn test_17_career_tracks_40_specialties_and_12_hobbies_club_discount() {
+    assert_eq!(CareerTermTrack::ALL.len(), 17);
+    assert_eq!(CareerSpecialty::ALL.len(), 40);
+    assert_eq!(MilitaryServiceGrade::ALL.len(), 3);
+    let mut covered_specialties = std::collections::BTreeSet::new();
     for track in CareerTermTrack::ALL {
-        assert!(!track.recommended_skills().is_empty());
-        for &sk in track.recommended_skills() {
-            assert!(
-                lookup_skill_node(sk).is_some(),
-                "Career track {:?} referenced unknown skill '{sk}'",
-                track
-            );
+        let grades = track.available_service_grades();
+        if grades.is_empty() {
+            let specs = track.available_specialties();
+            if specs.is_empty() {
+                let rec = track.recommended_skills();
+                assert!(!rec.is_empty());
+                for sk in rec {
+                    assert!(
+                        lookup_skill_node(sk).is_some(),
+                        "Career track {:?} referenced unknown skill '{sk}'",
+                        track
+                    );
+                }
+            } else {
+                for &spec in specs {
+                    covered_specialties.insert(spec);
+                    let rec = track.recommended_skills_for(Some(spec));
+                    assert!(!rec.is_empty());
+                    for sk in rec {
+                        assert!(
+                            lookup_skill_node(sk).is_some(),
+                            "Career track {:?} / {:?} referenced unknown skill '{sk}'",
+                            track,
+                            spec
+                        );
+                    }
+                }
+            }
+        } else {
+            for &grade in grades {
+                for &spec in track.available_specialties_for_grade(Some(grade)) {
+                    covered_specialties.insert(spec);
+                    let rec = track.recommended_skills_for_grade(Some(grade), Some(spec));
+                    assert!(!rec.is_empty());
+                    for sk in rec {
+                        assert!(
+                            lookup_skill_node(sk).is_some(),
+                            "Career track {:?} / {:?} / {:?} referenced unknown skill '{sk}'",
+                            track,
+                            grade,
+                            spec
+                        );
+                    }
+                }
+            }
         }
     }
+    assert_eq!(covered_specialties.len(), CareerSpecialty::ALL.len());
 
     assert_eq!(PersonalHobbyId::ALL.len(), 12);
     for hobby in PersonalHobbyId::ALL {
@@ -397,12 +444,14 @@ fn test_bidirectional_lifepath_mobility_debt_and_echelons() {
         stage4a_hs_override: Some(1),
         career_terms: vec![
             CareerTermConfig {
-                track: CareerTermTrack::MilitaryCombatArmsSpecOps,
+                track: CareerTermTrack::MilitaryArmy,
+                specialty: Some(CareerSpecialty::MilCombatArms),
                 override_successes: Some(1),
                 ..Default::default()
             },
             CareerTermConfig {
-                track: CareerTermTrack::UniversityUndergraduateStem,
+                track: CareerTermTrack::UniversityUndergraduate,
+                specialty: Some(CareerSpecialty::StemEngineeringHardScience),
                 override_successes: Some(2),
                 ..Default::default()
             },
@@ -463,7 +512,8 @@ fn test_bidirectional_lifepath_mobility_debt_and_echelons() {
         stage4_path_override: Some(Stage4Path::Path4AHighSchool),
         stage4a_hs_override: Some(0),
         career_terms: vec![CareerTermConfig {
-            track: CareerTermTrack::MedicalSchoolAndResidency,
+            track: CareerTermTrack::MedicalAndLawProfessional,
+            specialty: Some(CareerSpecialty::MedicalSchoolMd),
             override_successes: Some(1),
             ..Default::default()
         }],
@@ -523,4 +573,349 @@ fn test_bidirectional_lifepath_mobility_debt_and_echelons() {
         launderer.term_entry_evals[0].resolved_echelon,
         CareerEchelonTier::SeniorLeadership
     );
+}
+
+#[test]
+fn test_variable_term_durations_linear_sp_and_special_operations_gate() {
+    let chars = CharacterCharacteristics {
+        for_stat: 12,
+        fit: 13,
+        hlt: 12,
+        dis: 13,
+        foc: 12,
+        ana: 14,
+        mem: 13,
+        dex: 12,
+        sig: 11,
+        ..Default::default()
+    };
+    let apts = CharacterAptitudes {
+        apt_qnt: 2,
+        apt_kin: 1,
+        ..Default::default()
+    };
+
+    // 4-yr B.S. + 2-yr M.S. + 2-yr Ph.D. = 8 adult yrs -> Age 26, identical base SP/cap to two 4-yr terms
+    let grad_cfg = LifepathBuildConfig {
+        origin_roll_2d20: 28,
+        stage4_path_override: Some(Stage4Path::Path4AHighSchool),
+        stage4a_hs_track: HighSchoolTrack::ApHonorsStemMagnet,
+        career_terms: vec![
+            CareerTermConfig {
+                track: CareerTermTrack::UniversityUndergraduate,
+                specialty: Some(CareerSpecialty::StemEngineeringHardScience),
+                duration_years: Some(2), // Must clamp to Fixed(4)
+                override_successes: Some(1),
+                ..Default::default()
+            },
+            CareerTermConfig {
+                track: CareerTermTrack::GraduateSchool,
+                specialty: Some(CareerSpecialty::MastersStemApplied),
+                duration_years: Some(4), // Must clamp to Fixed(2)
+                override_successes: Some(1),
+                ..Default::default()
+            },
+            CareerTermConfig {
+                track: CareerTermTrack::GraduateSchool,
+                specialty: Some(CareerSpecialty::DoctoralPhdStem),
+                override_successes: Some(1),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let grad_res = compute_lifepath_baseline_from_config(&grad_cfg, &chars, &apts);
+    assert_eq!(grad_res.age_years, 26);
+    assert_eq!(grad_res.term_entry_evals[0].duration_years, 4);
+    assert_eq!(grad_res.term_entry_evals[1].duration_years, 2);
+    assert_eq!(grad_res.term_entry_evals[2].duration_years, 2);
+    assert_eq!(grad_res.max_post_school_gain_per_skill, 4);
+    assert_eq!(grad_res.elective_skill_budget, 50 + 60 + 30 + 30);
+
+    // Mandatory 4-yr locks on Navy Nuclear Power, Aviation, Law School, and SOF
+    assert_eq!(
+        CareerTermTrack::MilitaryNavy
+            .term_duration_policy_for(Some(CareerSpecialty::MilNavyNuclearPower)),
+        TermDurationPolicy::Fixed(4)
+    );
+    assert_eq!(
+        CareerTermTrack::MilitaryAirForce
+            .term_duration_policy_for(Some(CareerSpecialty::MilAviation)),
+        TermDurationPolicy::Fixed(4)
+    );
+    assert_eq!(
+        CareerTermTrack::MedicalAndLawProfessional
+            .term_duration_policy_for(Some(CareerSpecialty::LawSchoolJdClerkship)),
+        TermDurationPolicy::Fixed(4)
+    );
+    assert_eq!(
+        CareerTermTrack::MilitaryArmy
+            .term_duration_policy_for(Some(CareerSpecialty::MilCombatArms)),
+        TermDurationPolicy::Flexible2Or4 { default_years: 4 }
+    );
+
+    // Special Operations Gate: fails without prior military successes, succeeds after 2 successes
+    let (ok_no_prior, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
+        Some(CareerSpecialty::MilSpecialOperations),
+        &chars,
+        &grad_res.baseline_skills,
+        false,
+        0,
+        0,
+        false,
+    );
+    assert!(!ok_no_prior);
+
+    let (ok_low_succ, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
+        Some(CareerSpecialty::MilSpecialOperations),
+        &chars,
+        &grad_res.baseline_skills,
+        false,
+        1,
+        1,
+        false,
+    );
+    assert!(!ok_low_succ);
+
+    let (ok_qualified, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
+        Some(CareerSpecialty::MilSpecialOperations),
+        &chars,
+        &grad_res.baseline_skills,
+        false,
+        1,
+        2,
+        false,
+    );
+    assert!(ok_qualified);
+
+    let mut weak_chars = chars;
+    weak_chars.fit = 10;
+    let (ok_weak, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
+        Some(CareerSpecialty::MilSpecialOperations),
+        &weak_chars,
+        &grad_res.baseline_skills,
+        false,
+        1,
+        2,
+        false,
+    );
+    assert!(!ok_weak);
+
+    // Legacy serialized CareerTermConfig deserialization preserves track + implied specialty + default Enlisted grade
+    let legacy_term: CareerTermConfig =
+        serde_json::from_str(r#"{"track":"INTELLIGENCE_CLANDESTINE"}"#).unwrap();
+    assert_eq!(
+        legacy_term.track,
+        CareerTermTrack::SecurityEnforcementIntelligence
+    );
+    assert_eq!(
+        legacy_term.resolved_specialty(),
+        Some(CareerSpecialty::IntelClandestineOps)
+    );
+}
+
+#[test]
+fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
+    // 1. Marine Corps has NO organic medical MOS in Enlisted, Warrant, or Commissioned Officer
+    for grade in [
+        MilitaryServiceGrade::EnlistedNco,
+        MilitaryServiceGrade::WarrantOfficer,
+        MilitaryServiceGrade::CommissionedOfficer,
+    ] {
+        assert!(
+            !CareerTermTrack::MilitaryMarines
+                .available_specialties_for_grade(Some(grade))
+                .contains(&CareerSpecialty::MilMedicalCorps),
+            "Marines {:?} must not include MilMedicalCorps",
+            grade
+        );
+    }
+
+    // 2. Navy Enlisted HM Corpsman gets combat/tactical carbine + paramedic/nursing + swimming (not M.D. surgery)
+    let hm_skills = CareerTermTrack::MilitaryNavy.recommended_skills_for_grade(
+        Some(MilitaryServiceGrade::EnlistedNco),
+        Some(CareerSpecialty::MilMedicalCorps),
+    );
+    assert!(hm_skills.contains(&"paramedic_combat_trauma_care"));
+    assert!(hm_skills.contains(&"nursing_patient_care"));
+    assert!(hm_skills.contains(&"swimming_diving"));
+    assert!(hm_skills.contains(&"long_guns_rifles_carbines_shotguns"));
+    assert!(!hm_skills.contains(&"trauma_orthopedic_general_surgery"));
+
+    // Army Medical Officer requires 4-yr degree + M.D. and focuses on internal medicine & trauma surgery
+    let doc_officer_skills = CareerTermTrack::MilitaryArmy.recommended_skills_for_grade(
+        Some(MilitaryServiceGrade::CommissionedOfficer),
+        Some(CareerSpecialty::MilMedicalCorps),
+    );
+    assert!(doc_officer_skills.contains(&"clinical_diagnosis_internal_medicine"));
+    assert!(doc_officer_skills.contains(&"trauma_orthopedic_general_surgery"));
+
+    // 3. Aviation separation: Enlisted 15T maintainer gets mechanics/avionics (NO pilot), while Army 153A Warrant gets Helicopter Pilot
+    let enl_av_skills = CareerTermTrack::MilitaryArmy.recommended_skills_for_grade(
+        Some(MilitaryServiceGrade::EnlistedNco),
+        Some(CareerSpecialty::MilAviation),
+    );
+    assert!(enl_av_skills.contains(&"micro_electronics_avionics_cyberware_tech"));
+    assert!(enl_av_skills.contains(&"electrical_power_systems"));
+    assert!(!enl_av_skills.contains(&"piloting_fixed_wing_rotary"));
+    assert!(!enl_av_skills.contains(&"piloting_rotary_wing_helicopter"));
+
+    let wo_av_skills = CareerTermTrack::MilitaryArmy.recommended_skills_for_grade(
+        Some(MilitaryServiceGrade::WarrantOfficer),
+        Some(CareerSpecialty::MilAviation),
+    );
+    assert!(wo_av_skills.contains(&"piloting_rotary_wing_helicopter"));
+
+    // 4. Mechanics / Ordnance MOS includes automotive, metalworking, electrical, and armorer
+    let mech_skills = CareerTermTrack::MilitaryArmy.recommended_skills_for_grade(
+        Some(MilitaryServiceGrade::EnlistedNco),
+        Some(CareerSpecialty::MilMechanicsOrdnance),
+    );
+    assert!(mech_skills.contains(&"automotive_small_engine_mechanics"));
+    assert!(mech_skills.contains(&"armourer_gunsmithing"));
+    assert!(mech_skills.contains(&"electrical_power_systems"));
+
+    // 5. Qualification gates: Army 153A Street-to-Seat vs Commissioned Officer degree + M.D./J.D. + FBI/CIA 4-yr degree gates
+    let mut chars = CharacterCharacteristics {
+        for_stat: 11,
+        fit: 12,
+        hlt: 12,
+        dis: 12,
+        foc: 12,
+        dex: 12,
+        sig: 11,
+        ana: 12,
+        ins: 12,
+        elo: 11,
+        pre: 11,
+        ..Default::default()
+    };
+    chars.mem = 12;
+    let mut skills = BTreeMap::new();
+    skills.insert("trigonometry".to_string(), 1);
+
+    // 153A Warrant Pilot allowed without prior military terms
+    let (wo_ok, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
+        Some(MilitaryServiceGrade::WarrantOfficer),
+        Some(CareerSpecialty::MilAviation),
+        &chars,
+        &skills,
+        false,
+        0,
+        0,
+        false,
+        false,
+        false,
+    );
+    assert!(wo_ok);
+
+    // Infantry Warrant blocked without prior military service
+    let (inf_wo_ok, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
+        Some(MilitaryServiceGrade::WarrantOfficer),
+        Some(CareerSpecialty::MilCombatArms),
+        &chars,
+        &skills,
+        false,
+        0,
+        0,
+        false,
+        false,
+        false,
+    );
+    assert!(!inf_wo_ok);
+
+    // Commissioned Officer requires 4-yr Bachelor's degree; Officer JAG requires J.D.
+    let (off_no_deg, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
+        Some(MilitaryServiceGrade::CommissionedOfficer),
+        Some(CareerSpecialty::MilCombatArms),
+        &chars,
+        &skills,
+        false,
+        0,
+        0,
+        false,
+        false,
+        false,
+    );
+    assert!(!off_no_deg);
+
+    let (jag_no_jd, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for_grade(
+        Some(MilitaryServiceGrade::CommissionedOfficer),
+        Some(CareerSpecialty::MilJagLegal),
+        &chars,
+        &skills,
+        false,
+        0,
+        0,
+        true,
+        false,
+        false,
+    );
+    assert!(!jag_no_jd);
+
+    let (jag_with_jd, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for_grade(
+        Some(MilitaryServiceGrade::CommissionedOfficer),
+        Some(CareerSpecialty::MilJagLegal),
+        &chars,
+        &skills,
+        false,
+        0,
+        0,
+        true,
+        false,
+        true,
+    );
+    assert!(jag_with_jd);
+
+    // FBI (LeSwatFederalTactical), CIA Analyst, and CIA Case Officer require 4-yr degree; Patrol Detective does not
+    for fed_spec in [
+        CareerSpecialty::LeSwatFederalTactical,
+        CareerSpecialty::IntelAnalystSigint,
+        CareerSpecialty::IntelClandestineOps,
+    ] {
+        let (no_deg, _) = CareerTermTrack::SecurityEnforcementIntelligence
+            .check_entry_qualification_for_grade(
+                None,
+                Some(fed_spec),
+                &chars,
+                &skills,
+                false,
+                0,
+                0,
+                false,
+                false,
+                false,
+            );
+        assert!(!no_deg, "{:?} must require 4-yr degree", fed_spec);
+
+        let (with_deg, _) = CareerTermTrack::SecurityEnforcementIntelligence
+            .check_entry_qualification_for_grade(
+                None,
+                Some(fed_spec),
+                &chars,
+                &skills,
+                false,
+                0,
+                0,
+                true,
+                false,
+                false,
+            );
+        assert!(with_deg, "{:?} should pass with 4-yr degree", fed_spec);
+    }
+
+    let (patrol_no_deg, _) = CareerTermTrack::SecurityEnforcementIntelligence
+        .check_entry_qualification_for_grade(
+            None,
+            Some(CareerSpecialty::LePatrolDetective),
+            &chars,
+            &skills,
+            false,
+            0,
+            0,
+            false,
+            false,
+            false,
+        );
+    assert!(patrol_no_deg);
 }

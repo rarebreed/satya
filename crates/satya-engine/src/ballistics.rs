@@ -13,8 +13,28 @@
 //! - **§6.1–§6.2 Reliability, Tolerances, Jam Clearance & Strip Time**: Machining tolerance $\tau_{\text{tol}}$ vs.
 //!   accuracy/reliability tradeoff (§6.1, lines 358–375) and malfunction thresholds (§6.2, lines 377–400).
 
+use crate::define_coded_enum;
 use satya_schema::MaterialClass;
 use serde::{Deserialize, Serialize};
+
+define_coded_enum! {
+    /// Operational firearm category for UI grouping, holster/sling defaults, and tactical classification.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum FirearmCategory [count = 11] {
+        PocketBackupPistol => { code: "POCKET_PISTOL", label: "Pocket / Backup Pistols" },
+        ServiceTacticalPistol => { code: "SERVICE_PISTOL", label: "Service & Tactical Handguns" },
+        Revolver => { code: "REVOLVER", label: "Revolvers" },
+        PdwSmg => { code: "PDW_SMG", label: "PDWs & Submachine Guns" },
+        AssaultCarbineRifle => { code: "ASSAULT_CARBINE", label: "Assault Rifles & Carbines" },
+        BullpupCarbine => { code: "BULLPUP_CARBINE", label: "Bullpup Carbines" },
+        ShotgunBreacher => { code: "SHOTGUN", label: "Shotguns & Breachers" },
+        BattleRifleDmr => { code: "BATTLE_RIFLE_DMR", label: "Battle Rifles & DMRs" },
+        PrecisionSniper => { code: "PRECISION_SNIPER", label: "Precision & Long-Range Rifles" },
+        SquadAutomaticLmg => { code: "LMG_SAW", label: "Squad Automatic / LMGs" },
+        AntiMaterielHeavy => { code: "ANTI_MATERIEL", label: "Anti-Materiel Rifles" },
+    }
+}
 
 /// Canonical Ammunition Caliber identifiers (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.2 Table;
 /// `docs/ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md` §1).
@@ -55,6 +75,20 @@ pub enum AmmoCaliberId {
     Lapua338,
     /// `.50 BMG (12.7×99mm)` (`12.7 mm`, `660 gr` bullet, `235.0 gr` powder, $L_{\text{opt}} = 91\text{ cm}$, $E_{\text{chem}} = 18050\text{ J}$).
     Bmg50,
+    /// `6.5×22mm Caseless Micro-Impulse` (`2035`, `6.5 mm`, `78 gr` bullet, `6.2 gr` propellant, $L_{\text{opt}} = 14\text{ cm}$, $E_{\text{chem}} = 610\text{ J}$).
+    Caseless65x22Micro,
+    /// `6.8×43mm Polymer-Cased Telescoped (CT)` (`2035`, `6.8 mm`, `135 gr` bullet, `44.0 gr` powder, $L_{\text{opt}} = 46\text{ cm}$, $E_{\text{chem}} = 3450\text{ J}$).
+    PolymerTelescoped68x43,
+    /// `4.8×34mm Sabot Tungsten Flechette` (`2035`, `4.8 mm`, `28 gr` dart, `9.5 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 720\text{ J}$).
+    Flechette48x34Sabot,
+    /// `9×39mm AP Composite Subsonic` (`2035`, `9.0 mm`, `255 gr` bullet, `12.8 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 890\text{ J}$).
+    Subsonic9x39Whisper,
+    /// `18.5mm Caseless Programmable Breacher` (`2035`, `18.5 mm`, `380 gr` payload, `30.0 gr` propellant, $L_{\text{opt}} = 42\text{ cm}$, $E_{\text{chem}} = 2950\text{ J}$).
+    Shotgun185CaselessSmart,
+    /// `8.6×70mm ETC Plasma-Ignited Precision` (`2035`, `8.6 mm`, `285 gr` bullet, `105.0 gr` propellant, $L_{\text{opt}} = 66\text{ cm}$, $E_{\text{chem}} = 8200\text{ J}$).
+    Etc86x70HyperVel,
+    /// `.40 S&W (10×22mm)` (`10.2 mm`, `180 gr` bullet, `6.8 gr` propellant, $L_{\text{opt}} = 12.0\text{ cm}$, $E_{\text{chem}} = 620\text{ J}$).
+    Sw40,
 }
 
 /// Canonical Firearm Feed Mechanism (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.3 Table, lines 178–191).
@@ -111,18 +145,26 @@ pub enum FirearmActionType {
     OpenBoltOrAutoSwitch,
     /// Double/Single-Action Revolver with Cylinder Gap ($\eta_{\text{action}} = 0.92$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +2$, $\Delta R = 0$).
     RevolverCylinderGap,
+    /// `2035` Caseless Electric-Primed Rotary Breech ($\eta_{\text{action}} = 1.00$, $\Delta\text{Acc} = +1.0$, $\text{Rel} = 0$, $\Delta R = -1$).
+    CaselessElectricRotaryBreech,
+    /// `2035` Balanced Counter-Recoil Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +1$, $\Delta R = -2$).
+    BalancedCounterRecoilPiston,
+    /// `2035` Electrothermal-Chemical (`ETC`) Plasma Bolt ($\eta_{\text{action}} = 1.02$, $\Delta\text{Acc} = +1.5$, $\text{Rel} = 0$, $\Delta R = 0$).
+    ElectrothermalPlasmaBolt,
 }
 
 impl FirearmActionType {
-    /// Propellant gas retention factor $\eta_{\text{action}} \in [0.92, 1.00]$ (`ranged_combat_and_armor.md` §3.1.3 Table, lines 155–164).
+    /// Propellant gas retention factor $\eta_{\text{action}} \in [0.92, 1.02]$ (`ranged_combat_and_armor.md` §3.1.3 Table, lines 155–164).
     #[must_use]
     pub const fn gas_efficiency_factor(self) -> f64 {
         match self {
-            Self::BoltAction => 1.00,
+            Self::BoltAction | Self::CaselessElectricRotaryBreech => 1.00,
+            Self::ElectrothermalPlasmaBolt => 1.02,
             Self::SingleAction | Self::StrikerFired | Self::PumpAction => 0.99,
-            Self::DirectImpingement | Self::ShortStrokeGasPiston | Self::LongStrokeGasPiston => {
-                0.97
-            }
+            Self::DirectImpingement
+            | Self::ShortStrokeGasPiston
+            | Self::LongStrokeGasPiston
+            | Self::BalancedCounterRecoilPiston => 0.97,
             Self::DelayedBlowback | Self::OpenBoltOrAutoSwitch => 0.95,
             Self::RevolverCylinderGap => 0.92,
         }
@@ -132,9 +174,11 @@ impl FirearmActionType {
     #[must_use]
     pub const fn accuracy_mod(self) -> f64 {
         match self {
-            Self::BoltAction => 1.5,
-            Self::SingleAction => 1.0,
-            Self::DirectImpingement | Self::RevolverCylinderGap => 0.5,
+            Self::BoltAction | Self::ElectrothermalPlasmaBolt => 1.5,
+            Self::SingleAction | Self::CaselessElectricRotaryBreech => 1.0,
+            Self::DirectImpingement
+            | Self::RevolverCylinderGap
+            | Self::BalancedCounterRecoilPiston => 0.5,
             Self::StrikerFired
             | Self::ShortStrokeGasPiston
             | Self::PumpAction
@@ -152,8 +196,14 @@ impl FirearmActionType {
             | Self::LongStrokeGasPiston
             | Self::PumpAction
             | Self::RevolverCylinderGap => 2,
-            Self::SingleAction | Self::StrikerFired | Self::ShortStrokeGasPiston => 1,
-            Self::DirectImpingement | Self::DelayedBlowback => 0,
+            Self::SingleAction
+            | Self::StrikerFired
+            | Self::ShortStrokeGasPiston
+            | Self::BalancedCounterRecoilPiston => 1,
+            Self::DirectImpingement
+            | Self::DelayedBlowback
+            | Self::CaselessElectricRotaryBreech
+            | Self::ElectrothermalPlasmaBolt => 0,
             Self::OpenBoltOrAutoSwitch => -1,
         }
     }
@@ -162,7 +212,8 @@ impl FirearmActionType {
     #[must_use]
     pub const fn recoil_mod(self) -> i32 {
         match self {
-            Self::DirectImpingement => -1,
+            Self::BalancedCounterRecoilPiston => -2,
+            Self::DirectImpingement | Self::CaselessElectricRotaryBreech => -1,
             Self::LongStrokeGasPiston => 1,
             Self::BoltAction
             | Self::SingleAction
@@ -171,7 +222,8 @@ impl FirearmActionType {
             | Self::PumpAction
             | Self::DelayedBlowback
             | Self::OpenBoltOrAutoSwitch
-            | Self::RevolverCylinderGap => 0,
+            | Self::RevolverCylinderGap
+            | Self::ElectrothermalPlasmaBolt => 0,
         }
     }
 }
@@ -317,6 +369,67 @@ pub struct GranularFirearmSpec {
     pub clear_jam_major_ticks: i32,
     pub strip_time_ticks: i32,
     pub cost_usd: i32,
+}
+
+impl GranularFirearmSpec {
+    /// Classifies this firearm into its canonical [`FirearmCategory`] from physical geometry, action, feed, and caliber.
+    #[must_use]
+    pub const fn category(&self) -> FirearmCategory {
+        if matches!(self.ammo.caliber_id, AmmoCaliberId::Bmg50) {
+            return FirearmCategory::AntiMaterielHeavy;
+        }
+        if matches!(self.feed_type, WeaponFeedType::BeltFed) {
+            return FirearmCategory::SquadAutomaticLmg;
+        }
+        if matches!(
+            self.ammo.caliber_id,
+            AmmoCaliberId::Gauge12 | AmmoCaliberId::Shotgun185CaselessSmart
+        ) {
+            return FirearmCategory::ShotgunBreacher;
+        }
+        if matches!(self.feed_type, WeaponFeedType::RevolvingCylinder) {
+            return FirearmCategory::Revolver;
+        }
+        if self.overall_length_cm <= 18.0 {
+            return FirearmCategory::PocketBackupPistol;
+        }
+        if self.overall_length_cm < 35.0 {
+            return FirearmCategory::ServiceTacticalPistol;
+        }
+        if matches!(
+            self.ammo.caliber_id,
+            AmmoCaliberId::Lapua338 | AmmoCaliberId::Etc86x70HyperVel
+        ) || (matches!(self.action_type, FirearmActionType::BoltAction)
+            && self.overall_length_cm >= 100.0)
+        {
+            return FirearmCategory::PrecisionSniper;
+        }
+        if matches!(
+            self.ammo.caliber_id,
+            AmmoCaliberId::Hk46x30
+                | AmmoCaliberId::Fn57x28
+                | AmmoCaliberId::Parabellum9x19
+                | AmmoCaliberId::Caseless65x22Micro
+                | AmmoCaliberId::Flechette48x34Sabot
+        ) && self.overall_length_cm < 58.0
+        {
+            return FirearmCategory::PdwSmg;
+        }
+        if matches!(self.center_of_gravity, CenterOfGravityProfile::RearBullpup) {
+            return FirearmCategory::BullpupCarbine;
+        }
+        if matches!(
+            self.ammo.caliber_id,
+            AmmoCaliberId::Nato762x51 | AmmoCaliberId::Creedmoor65
+        ) || (matches!(
+            self.ammo.caliber_id,
+            AmmoCaliberId::PolymerTelescoped68x43
+        ) && self.overall_length_cm >= 90.0)
+        {
+            return FirearmCategory::BattleRifleDmr;
+        }
+        FirearmCategory::AssaultCarbineRifle
+    }
 }
 
 /// Complete physics-derived combat output for a [`GranularFirearmSpec`] at a target range $d$
@@ -1155,7 +1268,1523 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
             13500
         )
     ),
+    firearm_preset!(
+        "kestrel_c65_caseless_micro",
+        "Kestrel C65 Caseless Pocket Micro (6.5x22mm Caseless)",
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr Copper-Core",
+            6.5,
+            78.0,
+            6.2,
+            14.0,
+            610.0,
+            240.0,
+            1.2,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            14,
+            CaselessElectricRotaryBreech,
+            0.44,
+            0.52,
+            14.2,
+            7.8,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            2,
+            7,
+            18,
+            22,
+            1450
+        )
+    ),
+    firearm_preset!(
+        "sable_whisper_22_sleeve",
+        "Sable-22 Carbon Sleeve-Gun (.22 LR Subsonic)",
+        (
+            Rimfire22Lr,
+            ".22 LR 40gr Segmented Subsonic",
+            5.6,
+            40.0,
+            1.8,
+            40.0,
+            180.0,
+            130.0,
+            1.15,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            10,
+            SingleAction,
+            0.50,
+            0.58,
+            17.5,
+            9.2,
+            0.5,
+            StandardPistolMount,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            18,
+            1280
+        )
+    ),
+    firearm_preset!(
+        "hk_usp45_tactical",
+        "HK USP45 Tactical Suppressed Sidearm (.45 ACP)",
+        (
+            Acp45,
+            ".45 ACP +P 230gr Bonded JHP",
+            11.43,
+            230.0,
+            5.6,
+            12.7,
+            505.0,
+            165.0,
+            1.55,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            12,
+            SingleAction,
+            0.86,
+            1.12,
+            21.8,
+            12.9,
+            0.5,
+            StandardPistolMount,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.0,
+            2,
+            6,
+            16,
+            22,
+            1350
+        )
+    ),
+    firearm_preset!(
+        "chiappa_rhino_357",
+        "Chiappa Rhino 40DS Low-Bore Revolver (.357 Magnum)",
+        (
+            Magnum357,
+            ".357 Magnum 158gr Semi-Jacketed HP",
+            9.1,
+            158.0,
+            14.5,
+            15.0,
+            980.0,
+            215.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            RevolvingCylinder,
+            6,
+            RevolverCylinderGap,
+            0.85,
+            1.05,
+            21.6,
+            10.2,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            2,
+            4,
+            12,
+            30,
+            1180
+        )
+    ),
+    firearm_preset!(
+        "aegis_p9_smart_sidearm",
+        "Aegis P9 Counter-Mass Smart Sidearm (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm +P+ 115gr Copper Monolithic",
+            9.0,
+            115.0,
+            6.1,
+            12.0,
+            590.0,
+            195.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            19,
+            BalancedCounterRecoilPiston,
+            0.74,
+            0.94,
+            19.6,
+            11.4,
+            1.0,
+            StandardPistolMount,
+            FlashHider,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            20,
+            1650
+        )
+    ),
+    firearm_preset!(
+        "vanguard_x65_caseless_pistol",
+        "Vanguard X65 High-Cap Caseless Service Pistol (6.5x22mm)",
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr AP-Tip",
+            6.5,
+            78.0,
+            6.2,
+            14.0,
+            610.0,
+            240.0,
+            1.2,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            25,
+            CaselessElectricRotaryBreech,
+            0.70,
+            0.86,
+            19.8,
+            12.5,
+            1.0,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            2,
+            7,
+            18,
+            22,
+            2100
+        )
+    ),
+    firearm_preset!(
+        "kodiak_m35_10mm_comp",
+        "Kodiak M35 Integral-Comp Heavy Pistol (10mm Auto)",
+        (
+            Auto10mm,
+            "10mm Auto 180gr Hard-Cast Penetrator",
+            10.0,
+            180.0,
+            9.2,
+            12.7,
+            880.0,
+            210.0,
+            1.25,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            18,
+            BalancedCounterRecoilPiston,
+            1.02,
+            1.28,
+            22.5,
+            13.2,
+            1.0,
+            StandardPistolMount,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            2,
+            7,
+            18,
+            26,
+            1850
+        )
+    ),
+    firearm_preset!(
+        "spectre_f48_flechette_pdw",
+        "Spectre F48 Sabot Flechette PDW (4.8x34mm)",
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Flechette",
+            4.8,
+            28.0,
+            9.5,
+            24.0,
+            720.0,
+            380.0,
+            1.0,
+            4,
+            0.5,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            50,
+            BalancedCounterRecoilPiston,
+            1.52,
+            1.85,
+            39.0,
+            21.0,
+            1.0,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            18,
+            30,
+            3600
+        )
+    ),
+    firearm_preset!(
+        "hornet_c65_caseless_smg",
+        "Hornet C65 Folding Caseless Briefcase SMG (6.5x22mm)",
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr Duty",
+            6.5,
+            78.0,
+            6.2,
+            14.0,
+            610.0,
+            240.0,
+            1.2,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DrumOrHelical,
+            60,
+            CaselessElectricRotaryBreech,
+            1.65,
+            2.05,
+            36.5,
+            16.5,
+            0.5,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            8,
+            22,
+            32,
+            3100
+        )
+    ),
+    firearm_preset!(
+        "manta_9mm_counter_smg",
+        "Manta-9 Balanced Counter-Mass Suppressed SMG (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm Subsonic 147gr Match JHP",
+            9.0,
+            147.0,
+            4.5,
+            12.0,
+            445.0,
+            175.0,
+            1.45,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            35,
+            BalancedCounterRecoilPiston,
+            2.05,
+            2.45,
+            49.5,
+            19.0,
+            1.0,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            26,
+            2750
+        )
+    ),
+    firearm_preset!(
+        "voss_m32_ngsw_68ct",
+        "Voss M32 NGSW Polymer-CT Assault Carbine (6.8x43mm CT)",
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Tungsten-Core",
+            6.8,
+            135.0,
+            44.0,
+            46.0,
+            3450.0,
+            880.0,
+            1.15,
+            3,
+            0.5,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            25,
+            BalancedCounterRecoilPiston,
+            2.95,
+            3.45,
+            78.0,
+            38.0,
+            1.0,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            18,
+            34,
+            4800
+        )
+    ),
+    firearm_preset!(
+        "kestrel_b68_bullpup_ct",
+        "Kestrel B68 Forward-Eject Bullpup Carbine (6.8x43mm CT)",
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr EPR",
+            6.8,
+            135.0,
+            44.0,
+            46.0,
+            3450.0,
+            880.0,
+            1.15,
+            3,
+            0.5,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            25,
+            ShortStrokeGasPiston,
+            2.75,
+            3.25,
+            66.0,
+            44.0,
+            1.0,
+            FreeFloating,
+            FlashHider,
+            RearBullpup,
+            0.5,
+            2,
+            7,
+            20,
+            38,
+            4400
+        )
+    ),
+    firearm_preset!(
+        "as35_wraith_9x39_sub",
+        "AS-35 Wraith Integrally Suppressed Carbine (9x39mm Subsonic)",
+        (
+            Subsonic9x39Whisper,
+            "9x39mm AP-Composite 255gr Subsonic",
+            9.0,
+            255.0,
+            12.8,
+            24.0,
+            890.0,
+            340.0,
+            1.15,
+            3,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            30,
+            BalancedCounterRecoilPiston,
+            2.35,
+            2.85,
+            68.0,
+            24.0,
+            1.0,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            18,
+            32,
+            3900
+        )
+    ),
+    firearm_preset!(
+        "aegis_f48_hyper_carbine",
+        "Aegis F48 Hyper-Velocity Flechette Carbine (4.8x34mm)",
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Long-Dart",
+            4.8,
+            28.0,
+            9.5,
+            24.0,
+            720.0,
+            380.0,
+            1.0,
+            4,
+            0.5,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            45,
+            BalancedCounterRecoilPiston,
+            2.45,
+            2.95,
+            71.0,
+            34.0,
+            1.0,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            18,
+            32,
+            4100
+        )
+    ),
+    firearm_preset!(
+        "rem870_mcs_breacher_12ga",
+        "Remington 870 MCS Entry Breacher (12-Gauge Pump)",
+        (
+            Gauge12,
+            "12-Gauge 00 Buck / Breaching Slug",
+            18.5,
+            437.0,
+            32.0,
+            51.0,
+            3150.0,
+            140.0,
+            1.35,
+            1,
+            0.0,
+            false
+        ),
+        (
+            TubularMagazine,
+            4,
+            PumpAction,
+            2.55,
+            2.90,
+            62.0,
+            35.5,
+            0.0,
+            ClampedNonFreeFloated,
+            BareCrown,
+            ModerateForward,
+            -0.5,
+            1,
+            5,
+            16,
+            28,
+            880
+        )
+    ),
+    firearm_preset!(
+        "cerberus_s18_caseless_shotgun",
+        "Cerberus S18 Caseless Bullpup Combat Shotgun (18.5mm)",
+        (
+            Shotgun185CaselessSmart,
+            "18.5mm Caseless Programmable Tungsten/Slug",
+            18.5,
+            380.0,
+            30.0,
+            42.0,
+            2950.0,
+            160.0,
+            1.30,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            14,
+            CaselessElectricRotaryBreech,
+            3.05,
+            3.65,
+            69.0,
+            42.0,
+            0.5,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            RearBullpup,
+            0.5,
+            2,
+            7,
+            20,
+            36,
+            4600
+        )
+    ),
+    firearm_preset!(
+        "halberd_dmr_68ct",
+        "Halberd M33 Suppressed Squad DMR (6.8x43mm CT)",
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Match AP",
+            6.8,
+            135.0,
+            44.0,
+            46.0,
+            3450.0,
+            880.0,
+            1.15,
+            3,
+            1.0,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            20,
+            ShortStrokeGasPiston,
+            3.65,
+            4.25,
+            95.0,
+            50.8,
+            1.5,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            18,
+            34,
+            5900
+        )
+    ),
+    firearm_preset!(
+        "solaris_m34_65cm_dmr",
+        "Solaris M34 Carbon Semi-Auto Match DMR (6.5mm CM)",
+        (
+            Creedmoor65,
+            "6.5mm Creedmoor 140gr Match ELD-M",
+            6.72,
+            140.0,
+            42.5,
+            56.0,
+            3165.0,
+            950.0,
+            1.4,
+            3,
+            1.0,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            20,
+            BalancedCounterRecoilPiston,
+            3.95,
+            4.60,
+            101.0,
+            55.8,
+            1.5,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            1.0,
+            2,
+            6,
+            18,
+            36,
+            5400
+        )
+    ),
+    firearm_preset!(
+        "nemesis_etc_86_precision",
+        "Nemesis-86 ETC Plasma-Ignited Precision Rifle (8.6x70mm ETC)",
+        (
+            Etc86x70HyperVel,
+            "8.6x70mm ETC 285gr Depleted-Alloy AP",
+            8.6,
+            285.0,
+            105.0,
+            66.0,
+            8200.0,
+            1650.0,
+            1.15,
+            5,
+            1.0,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            8,
+            ElectrothermalPlasmaBolt,
+            5.40,
+            6.10,
+            118.0,
+            68.0,
+            1.5,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            1.0,
+            2,
+            8,
+            24,
+            72,
+            14800
+        )
+    ),
+    firearm_preset!(
+        "valkyrie_lmg_68ct",
+        "Valkyrie-L Polymer-Belt Assault LMG (6.8x43mm CT)",
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Linked Belt",
+            6.8,
+            135.0,
+            44.0,
+            46.0,
+            3450.0,
+            880.0,
+            1.15,
+            3,
+            0.5,
+            true
+        ),
+        (
+            BeltFed,
+            120,
+            BalancedCounterRecoilPiston,
+            5.20,
+            6.90,
+            92.0,
+            46.0,
+            1.0,
+            FreeFloating,
+            FlashHider,
+            ModerateForward,
+            0.0,
+            2,
+            10,
+            28,
+            68,
+            8900
+        )
+    ),
+    firearm_preset!(
+        "titan_etc_50_bullpup",
+        "Titan-50 ETC Carbon Bullpup Anti-Materiel Rifle (.50 BMG)",
+        (
+            Bmg50,
+            ".50 BMG 660gr Mk211 API / Sabot",
+            12.7,
+            660.0,
+            235.0,
+            91.0,
+            18050.0,
+            1700.0,
+            1.0,
+            5,
+            1.0,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            6,
+            ElectrothermalPlasmaBolt,
+            9.60,
+            10.80,
+            112.0,
+            74.0,
+            1.5,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            RearBullpup,
+            0.5,
+            2,
+            10,
+            28,
+            96,
+            19500
+        )
+    ),
+    // ── Expanded 9x19mm, .40 S&W, 10mm Auto, 5.7x28mm & 4.8x34mm Sidearms ────────
+    firearm_preset!(
+        "glock19_gen5_9mm",
+        "Glock 19 Gen5 Compact Carry (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm +P JHP (124 gr)",
+            9.0,
+            124.0,
+            5.2,
+            12.0,
+            515.0,
+            180.0,
+            1.5,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            15,
+            StrikerFired,
+            0.67,
+            0.86,
+            18.5,
+            10.2,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.0,
+            1,
+            5,
+            14,
+            18,
+            620
+        )
+    ),
+    firearm_preset!(
+        "sig_p365_macro_9mm",
+        "SIG P365 X-Macro Concealed Carry (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm +P JHP (124 gr)",
+            9.0,
+            124.0,
+            5.2,
+            12.0,
+            515.0,
+            180.0,
+            1.5,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            17,
+            StrikerFired,
+            0.61,
+            0.81,
+            16.8,
+            7.9,
+            0.5,
+            StandardPistolMount,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.0,
+            1,
+            5,
+            14,
+            20,
+            820
+        )
+    ),
+    firearm_preset!(
+        "cz_shadow2_9mm",
+        "CZ Shadow 2 Competition / Duty (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm 124gr NATO Match FMJ",
+            9.0,
+            124.0,
+            5.2,
+            12.0,
+            515.0,
+            180.0,
+            1.0,
+            1,
+            1.0,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            19,
+            SingleAction,
+            1.33,
+            1.56,
+            21.7,
+            12.0,
+            1.5,
+            FreeFloating,
+            BareCrown,
+            ChamberNeutral,
+            1.0,
+            2,
+            6,
+            16,
+            22,
+            1350
+        )
+    ),
+    firearm_preset!(
+        "beretta_92x_rdo_9mm",
+        "Beretta 92X RDO Tactical (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm +P JHP (124 gr)",
+            9.0,
+            124.0,
+            5.2,
+            12.0,
+            515.0,
+            180.0,
+            1.5,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            18,
+            SingleAction,
+            0.94,
+            1.17,
+            21.7,
+            11.9,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            1,
+            5,
+            15,
+            20,
+            890
+        )
+    ),
+    firearm_preset!(
+        "voss_s9_integral_whisper",
+        "Voss S9 Integral Whisper Pistol (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm 147gr Subsonic JHP",
+            9.0,
+            147.0,
+            4.2,
+            12.0,
+            410.0,
+            170.0,
+            1.45,
+            0,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            15,
+            BalancedCounterRecoilPiston,
+            0.98,
+            1.19,
+            24.8,
+            13.5,
+            1.0,
+            StandardPistolMount,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            26,
+            2350
+        )
+    ),
+    firearm_preset!(
+        "spectre_p9_micro_smart",
+        "Spectre P9 Caseless-Link Micro Carry (9x19mm)",
+        (
+            Parabellum9x19,
+            "9x19mm +P+ 115gr AP-Core",
+            9.0,
+            115.0,
+            5.8,
+            12.0,
+            560.0,
+            190.0,
+            1.15,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            14,
+            BalancedCounterRecoilPiston,
+            0.56,
+            0.74,
+            15.8,
+            8.6,
+            0.5,
+            StandardPistolMount,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            24,
+            1780
+        )
+    ),
+    firearm_preset!(
+        "glock22_gen5_40sw",
+        "Glock 22 Gen5 Law Enforcement (.40 S&W)",
+        (
+            Sw40,
+            ".40 S&W 180gr Bonded JHP",
+            10.2,
+            180.0,
+            6.8,
+            12.0,
+            620.0,
+            190.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            15,
+            StrikerFired,
+            0.81,
+            1.07,
+            20.4,
+            11.4,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.0,
+            1,
+            6,
+            15,
+            20,
+            660
+        )
+    ),
+    firearm_preset!(
+        "hk_p30l_40sw",
+        "HK P30L V3 Tactical (.40 S&W)",
+        (
+            Sw40,
+            ".40 S&W 180gr Bonded JHP",
+            10.2,
+            180.0,
+            6.8,
+            12.0,
+            620.0,
+            190.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            13,
+            SingleAction,
+            0.84,
+            1.07,
+            19.6,
+            11.3,
+            1.0,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            24,
+            980
+        )
+    ),
+    firearm_preset!(
+        "sentinel_m40_compensated",
+        "Sentinel M40 Dual-Stage Comp (.40 S&W)",
+        (
+            Sw40,
+            ".40 S&W 165gr High-Vel Penetrator",
+            10.2,
+            165.0,
+            7.4,
+            12.0,
+            690.0,
+            205.0,
+            1.25,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            16,
+            BalancedCounterRecoilPiston,
+            0.86,
+            1.12,
+            21.2,
+            12.2,
+            1.0,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            24,
+            1950
+        )
+    ),
+    firearm_preset!(
+        "talon_c40_compact_carry",
+        "Talon C40 Subcompact Carbon Backup (.40 S&W)",
+        (
+            Sw40,
+            ".40 S&W 180gr Bonded JHP",
+            10.2,
+            180.0,
+            6.8,
+            12.0,
+            620.0,
+            190.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            11,
+            BalancedCounterRecoilPiston,
+            0.58,
+            0.78,
+            16.4,
+            8.8,
+            0.5,
+            StandardPistolMount,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            1,
+            6,
+            16,
+            22,
+            1520
+        )
+    ),
+    firearm_preset!(
+        "fn510_tactical_10mm",
+        "FN 510 Tactical Suppressor-Ready (10mm Auto)",
+        (
+            Auto10mm,
+            "10mm Auto 180gr Full-Power JHP",
+            10.0,
+            180.0,
+            9.2,
+            12.7,
+            880.0,
+            210.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            22,
+            StrikerFired,
+            0.91,
+            1.24,
+            21.1,
+            12.0,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            1,
+            7,
+            18,
+            24,
+            1120
+        )
+    ),
+    firearm_preset!(
+        "sig_p220_legion_10mm",
+        "SIG P220 Legion SAO Heavy Steel (10mm Auto)",
+        (
+            Auto10mm,
+            "10mm Auto 200gr Hard-Cast Bear Load",
+            10.0,
+            200.0,
+            9.4,
+            12.7,
+            920.0,
+            220.0,
+            1.0,
+            2,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            8,
+            SingleAction,
+            1.25,
+            1.42,
+            22.4,
+            12.7,
+            1.0,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            1.0,
+            2,
+            6,
+            16,
+            24,
+            1650
+        )
+    ),
+    firearm_preset!(
+        "valkyrie_k10_rail_pistol",
+        "Valkyrie K10 Electrothermal Heavy Pistol (10mm Auto)",
+        (
+            Auto10mm,
+            "10mm Auto 180gr Plasma-Ignited AP",
+            10.0,
+            180.0,
+            9.6,
+            12.7,
+            1020.0,
+            235.0,
+            1.15,
+            2,
+            1.0,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            16,
+            ElectrothermalPlasmaBolt,
+            1.05,
+            1.32,
+            23.2,
+            13.4,
+            1.5,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            1.0,
+            2,
+            8,
+            20,
+            30,
+            3450
+        )
+    ),
+    firearm_preset!(
+        "lynx_10_compact_woods",
+        "Lynx-10 Titanium Compact Woodsman (10mm Auto)",
+        (
+            Auto10mm,
+            "10mm Auto 180gr Full-Power JHP",
+            10.0,
+            180.0,
+            9.2,
+            12.7,
+            880.0,
+            210.0,
+            1.45,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            12,
+            BalancedCounterRecoilPiston,
+            0.74,
+            0.98,
+            17.9,
+            9.8,
+            0.5,
+            StandardPistolMount,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            0.5,
+            2,
+            7,
+            18,
+            26,
+            2150
+        )
+    ),
+    firearm_preset!(
+        "fn_fiveseven_mk3_57",
+        "FN Five-seveN Mk3 MRD Sidearm (5.7x28mm)",
+        (
+            Fn57x28,
+            "5.7x28mm SS190 AP",
+            5.7,
+            40.0,
+            7.2,
+            26.0,
+            540.0,
+            260.0,
+            1.0,
+            3,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            20,
+            DelayedBlowback,
+            0.62,
+            0.76,
+            20.8,
+            12.2,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            1,
+            6,
+            15,
+            20,
+            1350
+        )
+    ),
+    firearm_preset!(
+        "ruger_57_tactical_57",
+        "Ruger-5.7 Pro Field Sidearm (5.7x28mm)",
+        (
+            Fn57x28,
+            "5.7x28mm SS197SR V-Max (40 gr)",
+            5.7,
+            40.0,
+            6.8,
+            26.0,
+            495.0,
+            240.0,
+            1.35,
+            1,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            20,
+            DelayedBlowback,
+            0.69,
+            0.84,
+            21.9,
+            12.5,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.0,
+            1,
+            6,
+            15,
+            20,
+            860
+        )
+    ),
+    firearm_preset!(
+        "needle_x57_stealth_pistol",
+        "Needle X57 Whisper AP Sidearm (5.7x28mm)",
+        (
+            Fn57x28,
+            "5.7x28mm SB193 Subsonic / SS190 Hybrid",
+            5.7,
+            48.0,
+            7.0,
+            26.0,
+            520.0,
+            250.0,
+            1.05,
+            3,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            22,
+            BalancedCounterRecoilPiston,
+            0.82,
+            0.98,
+            25.4,
+            13.2,
+            1.0,
+            FreeFloating,
+            SoundSuppressor,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            16,
+            26,
+            2650
+        )
+    ),
+    firearm_preset!(
+        "wasp_m57_micro_ap",
+        "Wasp M57 Subcompact Ceramic-Frame AP (5.7x28mm)",
+        (
+            Fn57x28,
+            "5.7x28mm SS190 AP",
+            5.7,
+            40.0,
+            7.2,
+            26.0,
+            540.0,
+            260.0,
+            1.0,
+            3,
+            0.5,
+            false
+        ),
+        (
+            DetachableBoxMagazine,
+            15,
+            BalancedCounterRecoilPiston,
+            0.51,
+            0.64,
+            17.4,
+            9.5,
+            0.5,
+            StandardPistolMount,
+            BareCrown,
+            ChamberNeutral,
+            0.5,
+            2,
+            6,
+            15,
+            22,
+            1890
+        )
+    ),
+    firearm_preset!(
+        "stiletto_f48_dart_pistol",
+        "Stiletto F48 Anti-Armor Flechette Pistol (4.8x34mm)",
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Flechette",
+            4.8,
+            28.0,
+            9.5,
+            24.0,
+            720.0,
+            380.0,
+            1.0,
+            4,
+            0.5,
+            true
+        ),
+        (
+            DetachableBoxMagazine,
+            16,
+            CaselessElectricRotaryBreech,
+            0.78,
+            0.95,
+            21.6,
+            13.0,
+            1.0,
+            FreeFloating,
+            MuzzleBrakeCompensator,
+            ChamberNeutral,
+            1.0,
+            2,
+            7,
+            18,
+            26,
+            3100
+        )
+    ),
 ];
+
+/// Returns `true` when `id` is one of the near-future 2035 firearm designs.
+#[must_use]
+pub fn firearm_preset_is_2035(id: &str) -> bool {
+    matches!(
+        id,
+        "kestrel_c65_caseless_micro"
+            | "sable_whisper_22_sleeve"
+            | "aegis_p9_smart_sidearm"
+            | "vanguard_x65_caseless_pistol"
+            | "kodiak_m35_10mm_comp"
+            | "voss_s9_integral_whisper"
+            | "spectre_p9_micro_smart"
+            | "sentinel_m40_compensated"
+            | "talon_c40_compact_carry"
+            | "valkyrie_k10_rail_pistol"
+            | "lynx_10_compact_woods"
+            | "needle_x57_stealth_pistol"
+            | "wasp_m57_micro_ap"
+            | "stiletto_f48_dart_pistol"
+            | "spectre_f48_flechette_pdw"
+            | "hornet_c65_caseless_smg"
+            | "manta_9mm_counter_smg"
+            | "voss_m32_ngsw_68ct"
+            | "kestrel_b68_bullpup_ct"
+            | "as35_wraith_9x39_sub"
+            | "aegis_f48_hyper_carbine"
+            | "cerberus_s18_caseless_shotgun"
+            | "halberd_dmr_68ct"
+            | "solaris_m34_65cm_dmr"
+            | "nemesis_etc_86_precision"
+            | "valkyrie_lmg_68ct"
+            | "titan_etc_50_bullpup"
+    )
+}
 
 /// Looks up a canonical firearm preset by its slug ID (`"hk416_carbine_556"`, `"sig_p320_9mm"`, etc.).
 #[must_use]

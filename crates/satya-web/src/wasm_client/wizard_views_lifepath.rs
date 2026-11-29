@@ -4,12 +4,13 @@
 use crate::wasm_client::dom::escape_html;
 use crate::wasm_client::wizard::CharacterWizardState;
 pub use crate::wasm_client::wizard_views_lifepath_extras::*;
+use crate::wasm_client::wizard_views_stats::WIZ_DICE_ICON_SVG;
 use satya_engine::{
-    CANONICAL_SKILL_TREES, CareerEchelonTier, CareerTermConfig, CareerTermTrack,
+    CANONICAL_SKILL_TREES, CareerEchelonTier, CareerSpecialty, CareerTermConfig, CareerTermTrack,
     EducationalAdvancementResult, HighSchoolTrack, LifepathBaselineResult, LifepathBuildConfig,
-    RuralYouthArchetype, SkillType, SocioeconomicClass, Stage4Path, StreetGangArchetype,
-    lookup_institutional_status, lookup_skill_node, lookup_street_cred,
-    resolve_socioeconomic_origin,
+    MAX_CAREER_TERMS, MilitaryServiceGrade, RuralYouthArchetype, SkillType, SocioeconomicClass,
+    Stage4Path, StreetGangArchetype, TermDurationPolicy, lookup_institutional_status,
+    lookup_skill_node, lookup_street_cred, resolve_socioeconomic_origin,
 };
 
 fn roll_2d20_pairs_with<F: FnMut(i32) -> i32>(rng: &mut F) -> [(i32, i32); 2] {
@@ -123,10 +124,9 @@ pub(crate) fn apply_lifepath_field_in_config<F: FnMut(i32) -> i32>(
             }
         }
         "num_career_terms" => {
-            let target_len = val.parse::<usize>().unwrap_or(1).min(4);
+            let target_len = val.parse::<usize>().unwrap_or(1).min(MAX_CAREER_TERMS);
             while lp.career_terms.len() < target_len {
                 lp.career_terms.push(CareerTermConfig {
-                    track: CareerTermTrack::MilitaryCombatArmsSpecOps,
                     term_roll_pairs: roll_2d20_pairs_with(rng),
                     override_successes: None,
                     waiver_override: true,
@@ -142,7 +142,7 @@ pub(crate) fn apply_lifepath_field_in_config<F: FnMut(i32) -> i32>(
     }
 }
 
-/// Applies a Stage 5 Career Term (`0..4`) track, hobby, life event, override, or re-roll mutation onto `lp`.
+/// Applies a Stage 5 Career Term (`0..6`) track, specialty, duration, hobby, life event, override, or re-roll mutation onto `lp`.
 pub(crate) fn apply_career_term_in_config<F: FnMut(i32) -> i32>(
     lp: &mut LifepathBuildConfig,
     term_idx: usize,
@@ -156,9 +156,57 @@ pub(crate) fn apply_career_term_in_config<F: FnMut(i32) -> i32>(
         }
         match field {
             "track" => {
-                if let Some(trk) = CareerTermTrack::from_code_str(val) {
+                if let Some((trk, legacy_spec)) =
+                    CareerTermTrack::from_legacy_code_with_specialty(val)
+                {
                     term.track = trk;
+                    let resolved_grade = trk.resolve_service_grade(None);
+                    term.service_grade = resolved_grade;
+                    let resolved_spec = trk.resolve_specialty_for_grade(resolved_grade, legacy_spec);
+                    term.specialty = resolved_spec;
+                    term.duration_years = Some(
+                        trk.term_duration_policy_for_grade(resolved_grade, resolved_spec)
+                            .default_years(),
+                    );
                 }
+            }
+            "service_grade" => {
+                let parsed = MilitaryServiceGrade::from_code_str(val);
+                let resolved_grade = term.track.resolve_service_grade(parsed);
+                term.service_grade = resolved_grade;
+                let resolved_spec = term
+                    .track
+                    .resolve_specialty_for_grade(resolved_grade, term.specialty);
+                term.specialty = resolved_spec;
+                let clamped_dur = term
+                    .track
+                    .term_duration_policy_for_grade(resolved_grade, resolved_spec)
+                    .clamp_years(term.duration_years);
+                term.duration_years = Some(clamped_dur);
+            }
+            "specialty" => {
+                let parsed = CareerSpecialty::from_code_str(val);
+                let resolved_grade = term.resolved_service_grade();
+                let resolved_spec = term
+                    .track
+                    .resolve_specialty_for_grade(resolved_grade, parsed);
+                term.specialty = resolved_spec;
+                let clamped_dur = term
+                    .track
+                    .term_duration_policy_for_grade(resolved_grade, resolved_spec)
+                    .clamp_years(term.duration_years);
+                term.duration_years = Some(clamped_dur);
+            }
+            "duration_years" => {
+                let req = val.parse::<u8>().ok();
+                let clamped = term
+                    .track
+                    .term_duration_policy_for_grade(
+                        term.resolved_service_grade(),
+                        term.resolved_specialty(),
+                    )
+                    .clamp_years(req);
+                term.duration_years = Some(clamped);
             }
             "echelon_override" => {
                 term.echelon_override = if val.trim().is_empty() || val.eq_ignore_ascii_case("AUTO")
@@ -538,10 +586,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                         <span class="subtitle">Select High School curriculum track and roll 2d20 for High School honors advancement:</span>
                         <button
                             type="button"
-                            class="btn btn-sm btn-secondary"
+                            class="btn wiz-roll-btn"
                             onclick="window.satyaWizardRollLifepathStage(4)"
                         >
-                            "Roll Stage 4A High School (2d20)"
+                            {WIZ_DICE_ICON_SVG}<span>Roll Stage 4A High School (2d20)</span>
                         </button>
                     </div>
                     <div class="wiz-method-radios">
@@ -569,35 +617,50 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
         }
     };
 
-    let num_terms = cfg.career_terms.len().min(4);
-    let num_terms_opts: String = (0..=4)
+    let num_terms = cfg.career_terms.len().min(MAX_CAREER_TERMS);
+    let num_terms_opts: String = (0..=MAX_CAREER_TERMS)
         .map(|n| {
-            let age = 18 + n * 4;
             let sel = if n == num_terms { " selected" } else { "" };
-            format!(
-                r#"<option value="{n}"{sel}>{n} Term(s) — Starting Age {age} ({min_sp}–{max_sp} Formal SP + {exp_sp} Experience SP)</option>"#,
-                min_sp = n * 120,
-                max_sp = n * 160,
-                exp_sp = 40 + n * 40
-            )
+            let detail = if n == num_terms {
+                format!(
+                    " — Starting Age {} ({} Formal + {} Experience SP)",
+                    baseline.age_years, baseline.career_skill_budget, baseline.elective_skill_budget
+                )
+            } else {
+                String::new()
+            };
+            format!(r#"<option value="{n}"{sel}>{n} Term(s){detail}</option>"#)
         })
         .collect::<Vec<_>>()
         .join("");
 
     let ged_checked = if cfg.adult_ged_waiver { " checked" } else { "" };
 
+    let mut prior_military_terms = 0usize;
+    let mut prior_military_successes = 0usize;
+    let mut has_undergrad_degree = false;
+    let mut has_md_degree = false;
+    let mut has_jd_degree = false;
     let career_term_cards: String = cfg
         .career_terms
         .iter()
-        .take(4)
+        .take(MAX_CAREER_TERMS)
         .enumerate()
         .map(|(t_idx, term)| {
-            let age_start = 18 + t_idx * 4;
-            let age_end = age_start + 4;
-            let (native_ok, qual_detail) = term.track.check_entry_qualification(
+            let resolved_grade = term.resolved_service_grade();
+            let resolved_spec = term.resolved_specialty();
+            let dur_years = term.effective_duration_years();
+            let (native_ok, qual_detail) = term.track.check_entry_qualification_for_grade(
+                resolved_grade,
+                resolved_spec,
                 &st.characteristics,
                 &baseline.baseline_skills,
                 baseline.academic_tree_frozen && !cfg.adult_ged_waiver,
+                prior_military_terms,
+                prior_military_successes,
+                has_undergrad_degree,
+                has_md_degree,
+                has_jd_degree,
             );
             let qual_pill = if native_ok {
                 r#"<span class="pill pill-active">Meets Prerequisites</span>"#
@@ -607,31 +670,145 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 r#"<span class="pill pill-danger">Prerequisites Shortfall</span>"#
             };
 
-            let track_opts: String = CareerTermTrack::ALL
+            let clusters = [
+                "Higher Education & Professional Schools",
+                "Military Services (6 Branches)",
+                "Security, Law Enforcement, Intelligence & PMC",
+                "Corporate, Civic, Cyber, Trades, Rural & Underworld",
+            ];
+            let track_opts: String = clusters
                 .iter()
-                .map(|&trk| {
-                    let sel = if trk == term.track { " selected" } else { "" };
+                .map(|&cluster| {
+                    let inner: String = CareerTermTrack::ALL
+                        .iter()
+                        .filter(|trk| trk.cluster_label() == cluster)
+                        .map(|&trk| {
+                            let sel = if trk == term.track { " selected" } else { "" };
+                            format!(
+                                r#"<option value="{code}"{sel}>{label}</option>"#,
+                                code = trk.as_str(),
+                                label = escape_html(trk.label())
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("");
                     format!(
-                        r#"<option value="{code}"{sel}>{label}</option>"#,
-                        code = trk.as_str(),
-                        label = escape_html(trk.label())
+                        r#"<optgroup label="{cluster}">{inner}</optgroup>"#,
+                        cluster = escape_html(cluster)
                     )
                 })
                 .collect::<Vec<_>>()
                 .join("");
 
+            let avail_grades = term.track.available_service_grades();
+            let grade_html = if avail_grades.is_empty() {
+                String::new()
+            } else {
+                let grade_opts: String = avail_grades
+                    .iter()
+                    .map(|&gr| {
+                        let sel = if resolved_grade == Some(gr) {
+                            " selected"
+                        } else {
+                            ""
+                        };
+                        format!(
+                            r#"<option value="{code}"{sel}>{label}</option>"#,
+                            code = gr.as_str(),
+                            label = escape_html(gr.label())
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("");
+                format!(
+                    r#"<label for="wiz-career-grade-{t_idx}">
+                        <span>Service Grade Track (Enlisted / Warrant / Officer)</span>
+                        <select
+                            id="wiz-career-grade-{t_idx}"
+                            onchange="window.satyaWizardUpdateCareerTerm({t_idx}, 'service_grade', this.value)"
+                        >
+                            {grade_opts}
+                        </select>
+                    </label>"#
+                )
+            };
+
+            let avail_specs = term.track.available_specialties_for_grade(resolved_grade);
+            let spec_html = if avail_specs.is_empty() {
+                String::new()
+            } else {
+                let spec_opts: String = avail_specs
+                    .iter()
+                    .map(|&sp| {
+                        let sel = if resolved_spec == Some(sp) {
+                            " selected"
+                        } else {
+                            ""
+                        };
+                        format!(
+                            r#"<option value="{code}"{sel}>{label}</option>"#,
+                            code = sp.as_str(),
+                            label = escape_html(sp.label())
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("");
+                format!(
+                    r#"<label for="wiz-career-spec-{t_idx}">
+                        <span>Select Branch / Major / MOS Specialty</span>
+                        <select
+                            id="wiz-career-spec-{t_idx}"
+                            onchange="window.satyaWizardUpdateCareerTerm({t_idx}, 'specialty', this.value)"
+                        >
+                            {spec_opts}
+                        </select>
+                    </label>"#
+                )
+            };
+
+            let dur_policy = term
+                .track
+                .term_duration_policy_for_grade(resolved_grade, resolved_spec);
+            let dur_html = match dur_policy {
+                TermDurationPolicy::Flexible2Or4 { .. } => {
+                    let sel2 = if dur_years == 2 { " selected" } else { "" };
+                    let sel4 = if dur_years == 4 { " selected" } else { "" };
+                    format!(
+                        r#"<label for="wiz-career-dur-{t_idx}">
+                            <span>Term Duration (2 or 4 Years)</span>
+                            <select
+                                id="wiz-career-dur-{t_idx}"
+                                onchange="window.satyaWizardUpdateCareerTerm({t_idx}, 'duration_years', this.value)"
+                            >
+                                <option value="2"{sel2}>2 Years (80/95/110 Formal SP + 30 Exp SP, +1 Cap)</option>
+                                <option value="4"{sel4}>4 Years (160/185/210 Formal SP + 60 Exp SP, +2 Cap)</option>
+                            </select>
+                        </label>"#
+                    )
+                }
+                TermDurationPolicy::Fixed(y) => {
+                    format!(
+                        r#"<div class="stat-note"><strong>Term Length:</strong> Fixed {y}-Year Mandatory Pipeline</div>"#
+                    )
+                }
+            };
+
             let t_eval = baseline.term_evals.get(t_idx);
             let entry_eval = baseline.term_entry_evals.get(t_idx);
+            let age_start = entry_eval.map_or(18 + (t_idx as u32) * 4, |ev| ev.age_start);
+            let age_end = entry_eval.map_or(age_start + u32::from(dur_years), |ev| ev.age_end);
+            let granted_formal = entry_eval.map_or(if dur_years <= 2 { 80 } else { 160 }, |ev| {
+                ev.formal_sp_granted
+            });
+            let granted_exp = entry_eval.map_or(if dur_years <= 2 { 30 } else { 60 }, |ev| {
+                ev.experience_sp_granted
+            });
             let t_roll_str = t_eval.map_or_else(
                 || "N/A".to_string(),
                 |e| {
                     format!(
-                        "Pairs [{}, {}] vs TN {} → {} Succ (+{} Formal SP + 40 Exp SP)",
-                        e.pair_sums[0],
-                        e.pair_sums[1],
-                        e.tn_edu,
-                        e.successes,
-                        120 + 20 * e.successes.min(2)
+                        "Pairs [{}, {}] vs TN {} → {} Succ (+{granted_formal} Formal SP + {granted_exp} Exp SP)",
+                        e.pair_sums[0], e.pair_sums[1], e.tn_edu, e.successes
                     )
                 },
             );
@@ -676,24 +853,52 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
             });
             let access_str: String = term
                 .track
-                .granted_access_tags()
+                .granted_access_tags_for(resolved_spec)
                 .iter()
                 .map(|t| format!("[Access: {}]", t.label()))
                 .collect::<Vec<_>>()
                 .join(" · ");
             let term_extras_html = format_term_hobby_and_event_controls_html(t_idx, term);
 
+            if term.track.is_military_service() {
+                prior_military_terms += 1;
+                if let Some(ev) = t_eval {
+                    prior_military_successes += ev.successes.min(2);
+                }
+            }
+            if term.track.is_higher_education() {
+                has_undergrad_degree = true;
+            }
+            if term.track == CareerTermTrack::MedicalAndLawProfessional {
+                match resolved_spec {
+                    Some(CareerSpecialty::MedicalSchoolMd | CareerSpecialty::MedicalInternshipResidency) => {
+                        has_md_degree = true;
+                    }
+                    Some(CareerSpecialty::LawSchoolJdClerkship) => {
+                        has_jd_degree = true;
+                    }
+                    _ => {}
+                }
+            }
+
+            let grade_badge = resolved_grade
+                .map(|g| format!(" [{}]", escape_html(g.label())))
+                .unwrap_or_default();
+            let spec_badge = resolved_spec
+                .map(|s| format!(" — {}", escape_html(s.label())))
+                .unwrap_or_default();
+
             format!(
                 r#"<div class="wiz-char-assign-card">
                     <div class="wiz-char-header">
                         <div>
-                            <span class="wiz-char-code">TERM #{} (AGES {age_start}–{age_end})</span>
-                            <strong class="wiz-char-name">{track_label}</strong>
+                            <span class="wiz-char-code">TERM #{} (AGES {age_start}–{age_end} · {dur_years} YR)</span>
+                            <strong class="wiz-char-name">{track_label}{grade_badge}{spec_badge}</strong>
                         </div>
                         <div class="btn-row-compact">{echelon_pill} {qual_pill}</div>
                     </div>
                     <label for="wiz-career-track-{t_idx}">
-                        <span>Select 4-Year Career / Institution Track</span>
+                        <span>Select Career / Service / Institution Track</span>
                         <select
                             id="wiz-career-track-{t_idx}"
                             onchange="window.satyaWizardUpdateCareerTerm({t_idx}, 'track', this.value)"
@@ -701,6 +906,9 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                             {track_opts}
                         </select>
                     </label>
+                    {grade_html}
+                    {spec_html}
+                    {dur_html}
                     <label for="wiz-career-echelon-{t_idx}">
                         <span>Role Echelon Tier (Auto or Player/GM Override)</span>
                         <select
@@ -722,10 +930,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                     <div class="btn-row-compact">
                         <button
                             type="button"
-                            class="btn btn-sm btn-secondary"
+                            class="btn wiz-roll-btn"
                             onclick="window.satyaWizardUpdateCareerTerm({t_idx}, 'roll', '1')"
                         >
-                            "Re-Roll Term #{term_num} (2d20)"
+                            {WIZ_DICE_ICON_SVG}<span>Re-Roll Term #{term_num} (2d20)</span>
                         </button>
                     </div>
                     <div class="stat-note"><strong>Unlocks:</strong> {access_str} · <strong>Prereqs:</strong> {qual_detail}{entry_note}</div>
@@ -770,14 +978,14 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <span class="pill pill-active">Age {age} · Formal SP: {c_bud} (FOC+INS) · Experience SP: {e_bud} (INS)</span>
             </legend>
             <div class="pane-toolbar">
-                <span class="subtitle">Roll or choose Socioeconomic Origin, Elementary &amp; Junior High schooling, Age-15 Dropout vs. High School, and 1–4 Adult Career Terms:</span>
+                <span class="subtitle">Roll or choose Socioeconomic Origin, Elementary &amp; Junior High schooling, Age-15 Dropout vs. High School, and 1–6 Adult Career Terms (2 or 4 Yr):</span>
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollCompleteLifepath()"
                     >
-                        "Roll Complete Lifepath (Stages 1–5) &amp; Auto-Allocate Skills"
+                        {WIZ_DICE_ICON_SVG}<span>Roll Complete Lifepath (Stages 1–5) &amp; Auto-Allocate Skills</span>
                     </button>
                 </div>
             </div>
@@ -808,10 +1016,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <span class="subtitle">Grants all 20 Universal Childhood Talents (`Native Language Speech` N=2, others N=1) plus +1 in an Early Environment Talent:</span>
                 <button
                     type="button"
-                    class="btn btn-sm btn-secondary"
+                    class="btn wiz-roll-btn"
                     onclick="window.satyaWizardRollLifepathStage(1)"
                 >
-                    "Roll 2d20 Origin"
+                    {WIZ_DICE_ICON_SVG}<span>Roll 2d20 Origin</span>
                 </button>
             </div>
             <div class="wiz-char-grid">
@@ -851,10 +1059,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <span class="subtitle">Roll 2 pairs of 2d20 against `TN_edu = 31 - C_study + SQM` (or override successes) plus choose a Recess Talent:</span>
                 <button
                     type="button"
-                    class="btn btn-sm btn-secondary"
+                    class="btn wiz-roll-btn"
                     onclick="window.satyaWizardRollLifepathStage(2)"
                 >
-                    "Roll Stage 2 Elementary (2d20)"
+                    {WIZ_DICE_ICON_SVG}<span>Roll Stage 2 Elementary (2d20)</span>
                 </button>
             </div>
             <div class="wiz-char-grid">
@@ -883,10 +1091,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <span class="subtitle">Advances Algebra/Trigonometry, General Science &amp; Humanities, then checks for Adolescent Dropout Crisis at Age 15:</span>
                 <button
                     type="button"
-                    class="btn btn-sm btn-secondary"
+                    class="btn wiz-roll-btn"
                     onclick="window.satyaWizardRollLifepathStage(3)"
                 >
-                    "Roll Stage 3 Junior High &amp; Crisis Check"
+                    {WIZ_DICE_ICON_SVG}<span>Roll Stage 3 Junior High &amp; Crisis Check</span>
                 </button>
             </div>
             <div class="wiz-char-grid">
@@ -919,7 +1127,7 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
 
         <fieldset class="wiz-fieldset">
             <legend class="wiz-legend">
-                <span>Stage 5 (Ages 18–34): Adult 4-Year Career Terms (1 to 4 Terms)</span>
+                <span>Stage 5 (Ages 18–38): Adult Career &amp; Higher Ed Terms (1 to 6 Terms, 2 or 4 Yr)</span>
                 <span class="pill pill-active">{num_terms} Term(s) · +{c_bud} Formal SP (FOC+INS) · +{e_bud} Experience SP (INS)</span>
             </legend>
             <div class="pane-toolbar">
@@ -946,17 +1154,17 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-secondary"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollLifepathStage(5)"
                     >
-                        "Roll All Career Term Checks (2d20)"
+                        {WIZ_DICE_ICON_SVG}<span>Roll All Career Term Checks (2d20)</span>
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-accent"
                         onclick="window.satyaWizardAutoAllocateSkills()"
                     >
-                        "Auto-Fill Career &amp; Elective Skills"
+                        Auto-Fill Career &amp; Elective Skills
                     </button>
                 </div>
             </div>

@@ -20,6 +20,7 @@ use crate::primitives::{ConditionImpact, ConditionSource, StaticCatalog, Triad};
 use crate::{define_coded_enum, impl_static_catalog};
 
 pub use crate::environmental_hazards::*;
+pub use crate::loadout_carry::*;
 // ============================================================================
 // 1. Movement Architecture, Combat Gaits, Special Modes & Overland (`docs/ttrpg/06-health-and-survival/movement_encumbrance_and_vehicles.md` §1.1–§1.4)
 // ============================================================================
@@ -493,22 +494,11 @@ pub const CANONICAL_FIELD_GEAR_PRESETS: &[(
     ),
 ];
 
-/// Instantiates a [`FieldGearItem`] from [`CANONICAL_FIELD_GEAR_PRESETS`] by slug ID.
+/// Instantiates a [`FieldGearItem`] from [`EXPANDED_FIELD_GEAR_CATALOG`] (or `ordnance:*`, `optic:*`,
+/// `nonfirearm:*` bridged catalog prefixes) by slug ID.
 #[must_use]
 pub fn lookup_field_gear_preset(id: &str) -> Option<FieldGearItem> {
-    CANONICAL_FIELD_GEAR_PRESETS.iter().find_map(
-        |(pid, name, cat, mass_kg, carry_method, tool_mod, notes)| {
-            (*pid == id).then(|| FieldGearItem {
-                id: (*pid).to_string(),
-                name: (*name).to_string(),
-                category: (*cat).to_string(),
-                mass_kg: *mass_kg,
-                carry_method: *carry_method,
-                tool_mod: *tool_mod,
-                notes: (*notes).to_string(),
-            })
-        },
-    )
+    crate::loadout_carry::resolve_field_gear_item(id)
 }
 
 /// The 5 Canonical Encumbrance Tiers (`Tiers 0–4`) from `docs/ttrpg/06-health-and-survival/movement_encumbrance_and_vehicles.md` §2.3 Table,

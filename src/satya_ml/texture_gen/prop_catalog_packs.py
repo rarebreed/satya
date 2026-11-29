@@ -59,6 +59,11 @@ BATCH_11_RESTROOM_DINER_FARM_IDS: tuple[str, ...] = (
     "wheelbarrow",
 )
 
+BATCH_12_INDOOR_TRASH_IDS: tuple[str, ...] = (
+    "indoor_trash_can",
+    "bathroom_trash_can",
+)
+
 PACK_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
     # --- Batch 8: Cafe, Restaurant & Retail (10) ---
     PropSpriteSpec(
@@ -968,6 +973,49 @@ PACK_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
             "Forest-green steel farm wheelbarrow with oak handles and straw wisp.",
             "Weathered royal-blue contractor wheelbarrow with galvanized rim and dark mulch.",
             "Rusty crimson barn wheelbarrow with timber handles pointing right.",
+        ),
+    ),
+    # --- Batch 12: Indoor & Bathroom Trash Cans (2) ---
+    PropSpriteSpec(
+        id="indoor_trash_can",
+        prop_kind_code="INDOOR_TRASH_CAN",
+        filename="indoor_trash_can.webp",
+        label="Kitchen & Office Trash Can",
+        base_w_cells=1,
+        base_h_cells=1,
+        target_w_px=256,
+        target_h_px=256,
+        aspect_ratio="1:1",
+        prompt=prop_prompt(
+            "Medium-sized indoor kitchen or office rectangular step-on trash can seen strictly 90-degree straight down overhead (1:1); "
+            "sleek rounded-rectangle brushed stainless steel body with hinged lid top, subtle dark rear hinge bar, and small protruding foot pedal tab at bottom edge "
+            "(NO ground shadow)."
+        ),
+        variant_directives=(
+            "Brushed stainless steel rectangular kitchen step-on trash can with closed domed lid and silver foot pedal at bottom.",
+            "Matte charcoal-grey dual-compartment kitchen trash and recycling bin with split black/blue swing-top lid flaps.",
+            "Dark gunmetal steel-mesh office deskside wastebasket lined with neatly folded black bag and a few crumpled white paper sheets inside.",
+        ),
+    ),
+    PropSpriteSpec(
+        id="bathroom_trash_can",
+        prop_kind_code="BATHROOM_TRASH_CAN",
+        filename="bathroom_trash_can.webp",
+        label="Bathroom Wastebasket",
+        base_w_cells=1,
+        base_h_cells=1,
+        target_w_px=256,
+        target_h_px=256,
+        aspect_ratio="1:1",
+        prompt=prop_prompt(
+            "Small compact round indoor bathroom wastebasket seen strictly 90-degree straight down overhead (1:1); "
+            "petite cylindrical white enameled pedal bin with polished chrome hinged lid and tiny silver foot pedal tab at bottom edge "
+            "(NO ground shadow)."
+        ),
+        variant_directives=(
+            "Compact glossy white round bathroom pedal bin with polished chrome lid and small pedal tab.",
+            "Petite matte-ivory ceramic open-top bathroom vanity wastebasket with thin translucent white liner rim and folded tissues inside.",
+            "Small brushed-nickel cylindrical bathroom trash bin with flat recessed circular lid and slim chrome pedal.",
         ),
     ),
 )

@@ -256,6 +256,8 @@ flowchart TD
         Write["<b>Writing & Composition</b> (KNO | ELO/CRE | Tier 1)"]
         ForeignLang["<b>Foreign Language (Specific)</b> (KNO | MEM/ELO)"]
         Civics["<b>History, Civics & Geopolitics</b> (KNO | MEM/INS | Tier 2)"]
+        Bureau["<b>Bureaucracy, Administration & Logistics</b> (KNO | MEM/ANA | Tier 2)"]
+        Socio["<b>Sociology, Anthropology & Cultural Studies</b> (KNO | INS/MEM | Tier 2)"]
         Research["<b>Research, OSINT & Archival Analysis</b> (KNO | INS/FOC | Tier 2)"]
         LawCiv["<b>Civil, Corporate & Constitutional Law</b> (KNO | MEM/ANA ≥ 11 | Tier 3)"]
         LawCrim["<b>Criminal Law & Procedure</b> (KNO | MEM/ANA ≥ 10 | Tier 3)"]
@@ -285,6 +287,8 @@ flowchart TD
     Speech --> Read
     Read --> Write
     Read --> Civics
+    Read --> Bureau
+    Read --> Socio
     Write --> Civics
     Read --> Research
     Civics --> LawCiv
@@ -308,6 +312,8 @@ flowchart TD
 | **Writing & Composition** | `KNO` | `Knowledge`, `Artistic` | `ELO/CRE` | — | *Reading* $\ge 1$ | `Universal` | `Mandatory` |
 | **Foreign Language (Specific)** | `KNO` | `Knowledge`, `Social` | `MEM/ELO` | — | None *(Oral)*; *Reading* $\ge 1$ *(Literate)* | `Universal` | `None` |
 | **History, Civics & Geopolitics** | `KNO` | `Knowledge` | `MEM/INS` | `MEM 9` | *Reading* $\ge 2$, *Writing* $\ge 2$ | `Universal` / `Academic` | `Situational` |
+| **Bureaucracy, Administration & Logistics** | `KNO` | `Knowledge`, `Social` | `MEM/ANA` | `MEM 8, ANA 8` | *Reading* $\ge 2$, *Arithmetic* $\ge 1$ | `Universal` / `Academic` / `Licensed` / `Restricted` | `None` |
+| **Sociology, Anthropology & Cultural Studies** | `KNO` | `Knowledge`, `Social` | `INS/MEM` | `INS 9, MEM 9` | *Reading* $\ge 2$, *Empathy* $\ge 1$ | `Academic` / `Universal` | `None` |
 | **Research, OSINT & Archival Analysis** | `KNO` | `Knowledge`, `Cyber`, `Fieldcraft` | `INS/FOC` | `ANA 10, FOC 10` | *Reading* $\ge 2$, *Digital Literacy* $\ge 2$ | `Universal` / `Academic` | `Mandatory` |
 | **Criminal Law & Procedure** | `KNO` | `Knowledge` | `MEM/ANA` | `MEM 10, ANA 10` | *History & Civics* $\ge 2$ *(or Streetwise $\ge 3$ for `N=1`)* | `Academic` / `Restricted` / `Illicit` | `Situational` |
 | **Civil, Corporate & Constitutional Law** | `KNO` | `Knowledge` | `MEM/ANA` | `MEM 11, ANA 11, ELO 10` | *History & Civics* $\ge 3$, *Writing* $\ge 3$ | `Academic` / `Licensed` *(Law School)* | `Situational` |

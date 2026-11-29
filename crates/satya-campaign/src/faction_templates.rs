@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use satya_engine::define_coded_enum;
-use satya_engine::lifepath_catalog::{CareerTermTrack, HighSchoolTrack, Stage4Path};
+use satya_engine::lifepath_catalog::{CareerSpecialty, CareerTermTrack, HighSchoolTrack, Stage4Path};
 use satya_engine::lifepath_hobbies_events::PersonalHobbyId;
 use satya_engine::psyche_social::PsycheProfile;
 
@@ -174,7 +174,7 @@ pub struct FactionArchetypeSpec {
     pub origin_roll_2d20: i32,
     pub stage4_path: Stage4Path,
     pub stage4a_hs_track: Option<HighSchoolTrack>,
-    pub career_tracks: &'static [CareerTermTrack],
+    pub career_tracks: &'static [(CareerTermTrack, Option<CareerSpecialty>)],
     pub preferred_hobbies: &'static [PersonalHobbyId],
     pub recommended_life_event_roll_2d20: i32,
     pub social_combat_wedge_hint: &'static str,
@@ -266,8 +266,11 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
                 career_tracks: &[
-                    CareerTermTrack::UniversityHumanitiesLawEthics,
-                    CareerTermTrack::GrassrootsActivismHumanitarianNgo,
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::HumanitiesPhilosophyArts),
+                    ),
+                    (CareerTermTrack::GrassrootsActivismHumanitarianNgo, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::ContemplativeSanghaPhilosophyCircle,
@@ -295,8 +298,8 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
                 career_tracks: &[
-                    CareerTermTrack::GrassrootsActivismHumanitarianNgo,
-                    CareerTermTrack::JournalismMediaPerformingArts,
+                    (CareerTermTrack::GrassrootsActivismHumanitarianNgo, None),
+                    (CareerTermTrack::JournalismMediaPerformingArts, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::MutualAidFreeClinicRelief,
@@ -323,7 +326,7 @@ impl FactionArchetypeId {
                 origin_roll_2d20: 22,
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
-                career_tracks: &[CareerTermTrack::CybersecurityAiRedTeaming],
+                career_tracks: &[(CareerTermTrack::CybersecurityAiRedTeaming, None)],
                 preferred_hobbies: &[
                     PersonalHobbyId::IndieCodingCtfRetroHardware,
                     PersonalHobbyId::AmateurRadioFpvDronesMaker,
@@ -350,8 +353,14 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::VocationalTechnical),
                 career_tracks: &[
-                    CareerTermTrack::CorporateSecOpsExecutiveProtection,
-                    CareerTermTrack::MilitaryCombatArmsSpecOps,
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::CorporateSecOpsExecProtection),
+                    ),
+                    (
+                        CareerTermTrack::MilitaryMarines,
+                        Some(CareerSpecialty::MilCombatArms),
+                    ),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::CombatSportsMartialArtsGym,
@@ -379,8 +388,11 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
                 career_tracks: &[
-                    CareerTermTrack::UniversityUndergraduateStem,
-                    CareerTermTrack::CybersecurityAiRedTeaming,
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::StemEngineeringHardScience),
+                    ),
+                    (CareerTermTrack::CybersecurityAiRedTeaming, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::ContemplativeSanghaPhilosophyCircle,
@@ -407,7 +419,7 @@ impl FactionArchetypeId {
                 origin_roll_2d20: 40,
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
-                career_tracks: &[CareerTermTrack::CorporateManagementFinancePolicy],
+                career_tracks: &[(CareerTermTrack::CorporateManagementFinancePolicy, None)],
                 preferred_hobbies: &[
                     PersonalHobbyId::DebateTheaterImprov,
                     PersonalHobbyId::TabletopRpgWargamingClub,
@@ -433,7 +445,16 @@ impl FactionArchetypeId {
                 origin_roll_2d20: 36,
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
-                career_tracks: &[CareerTermTrack::UniversityUndergraduateStem],
+                career_tracks: &[
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::StemEngineeringHardScience),
+                    ),
+                    (
+                        CareerTermTrack::GraduateSchool,
+                        Some(CareerSpecialty::DoctoralPhdStem),
+                    ),
+                ],
                 preferred_hobbies: &[
                     PersonalHobbyId::TabletopRpgWargamingClub,
                     PersonalHobbyId::ContemplativeSanghaPhilosophyCircle,
@@ -460,8 +481,14 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::VocationalTechnical),
                 career_tracks: &[
-                    CareerTermTrack::CorporateSecOpsExecutiveProtection,
-                    CareerTermTrack::MilitaryCombatArmsSpecOps,
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::CorporateSecOpsExecProtection),
+                    ),
+                    (
+                        CareerTermTrack::MilitaryArmy,
+                        Some(CareerSpecialty::MilCombatArms),
+                    ),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::CivilianMarksmanshipHuntingClub,
@@ -490,7 +517,7 @@ impl FactionArchetypeId {
                 origin_roll_2d20: 12,
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::VocationalTechnical),
-                career_tracks: &[CareerTermTrack::BlueCollarTradesMerchantMarine],
+                career_tracks: &[(CareerTermTrack::BlueCollarTradesMerchantMarine, None)],
                 preferred_hobbies: &[
                     PersonalHobbyId::TeamSportsAthletics,
                     PersonalHobbyId::AmateurRadioFpvDronesMaker,
@@ -517,8 +544,11 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::VocationalTechnical),
                 career_tracks: &[
-                    CareerTermTrack::MilitaryCombatArmsSpecOps,
-                    CareerTermTrack::CybersecurityAiRedTeaming,
+                    (
+                        CareerTermTrack::MilitaryArmy,
+                        Some(CareerSpecialty::MilCombatArms),
+                    ),
+                    (CareerTermTrack::CybersecurityAiRedTeaming, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::CivilianMarksmanshipHuntingClub,
@@ -546,8 +576,14 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
                 career_tracks: &[
-                    CareerTermTrack::LawEnforcementSwatDetective,
-                    CareerTermTrack::UniversityHumanitiesLawEthics,
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::LeSwatFederalTactical),
+                    ),
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::PreLawPoliticalScience),
+                    ),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::CitizenOsintDeepfakeVerification,
@@ -575,8 +611,11 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
                 career_tracks: &[
-                    CareerTermTrack::IntelligenceServiceClandestine,
-                    CareerTermTrack::CorporateManagementFinancePolicy,
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::IntelClandestineOps),
+                    ),
+                    (CareerTermTrack::CorporateManagementFinancePolicy, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::CivilianMarksmanshipHuntingClub,
@@ -604,8 +643,8 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
                 career_tracks: &[
-                    CareerTermTrack::CybersecurityAiRedTeaming,
-                    CareerTermTrack::CorporateManagementFinancePolicy,
+                    (CareerTermTrack::CybersecurityAiRedTeaming, None),
+                    (CareerTermTrack::CorporateManagementFinancePolicy, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::IndieCodingCtfRetroHardware,
@@ -633,8 +672,11 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
                 career_tracks: &[
-                    CareerTermTrack::UniversityUndergraduateStem,
-                    CareerTermTrack::CybersecurityAiRedTeaming,
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::StemEngineeringHardScience),
+                    ),
+                    (CareerTermTrack::CybersecurityAiRedTeaming, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::IndieCodingCtfRetroHardware,
@@ -661,7 +703,7 @@ impl FactionArchetypeId {
                 origin_roll_2d20: 40,
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
-                career_tracks: &[CareerTermTrack::CorporateManagementFinancePolicy],
+                career_tracks: &[(CareerTermTrack::CorporateManagementFinancePolicy, None)],
                 preferred_hobbies: &[
                     PersonalHobbyId::DebateTheaterImprov,
                     PersonalHobbyId::CivilianMarksmanshipHuntingClub,
@@ -688,8 +730,8 @@ impl FactionArchetypeId {
                 stage4_path: Stage4Path::Path4AHighSchool,
                 stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
                 career_tracks: &[
-                    CareerTermTrack::CorporateManagementFinancePolicy,
-                    CareerTermTrack::GrassrootsActivismHumanitarianNgo,
+                    (CareerTermTrack::CorporateManagementFinancePolicy, None),
+                    (CareerTermTrack::GrassrootsActivismHumanitarianNgo, None),
                 ],
                 preferred_hobbies: &[
                     PersonalHobbyId::ContemplativeSanghaPhilosophyCircle,

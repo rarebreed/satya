@@ -6,17 +6,19 @@
 //! are host-testable without browser `web-sys` APIs.
 
 use crate::wasm_client::character_sheet::{
-    AnatomicalZoneState, BoneFractureStatus, CharacterSheetState,
+    AnatomicalZoneState, BoneFractureStatus, CarryPlacementState, CharacterSheetState,
+    CustomCarriedItem,
 };
 use satya_engine::{
-    AcuteMentalTraumaTier, ArmorProfileId, HemorrhageGrade, HitLocationId, MeleeWeaponId,
-    MoraleState, PhysiologicalStatusCondition, SkillAccessTier, SocialWoundKind,
-    aptitudes_from_record, aptitudes_to_record, characteristics_from_record,
-    characteristics_to_record, verify_character_sheet_legality,
+    AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, CodedEnum, HemorrhageGrade,
+    HitLocationId, LoadBearingRigId, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition,
+    SkillAccessTier, SocialWoundKind, aptitudes_from_record, aptitudes_to_record,
+    characteristics_from_record, characteristics_to_record, verify_character_sheet_legality,
 };
 use satya_schema::{
-    AnatomicalZoneRecord, CharacterEventType, CharacterSheetEvent, CharacterSheetRecord,
-    CharacterVerificationStatus, Participant, SchemaRegistry, SessionMode, SessionRole, subjects,
+    AnatomicalZoneRecord, CarriedEquipmentRecord, CharacterEventType, CharacterSheetEvent,
+    CharacterSheetRecord, CharacterVerificationStatus, Participant, SchemaRegistry, SessionMode,
+    SessionRole, subjects,
 };
 
 impl CharacterSheetState {
@@ -34,6 +36,74 @@ impl CharacterSheetState {
                 bleed_grade: z.bleed_grade.grade_number(),
             })
             .collect();
+
+        let mut carried_equipment = Vec::new();
+        let push_placement = |out: &mut Vec<CarriedEquipmentRecord>,
+                              item_kind: &str,
+                              item_id: &str,
+                              key: &str| {
+            let p = self.carry_placements.get(key);
+            out.push(CarriedEquipmentRecord {
+                item_kind: item_kind.to_string(),
+                item_id: item_id.to_string(),
+                carry_slot: p
+                    .map(|x| x.slot.code().to_string())
+                    .unwrap_or_else(|| CarrySlotKind::CargoPantPocket.code().to_string()),
+                container_id: p.and_then(|x| x.container.map(|c| c.code().to_string())),
+                quantity: p.map_or(1, |x| x.quantity.max(1) as i32),
+                custom_name: None,
+                custom_mass_grams: None,
+                notes: p
+                    .map(|x| x.notes.trim())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string),
+            });
+        };
+        for r_id in &self.equipped_ranged_ids {
+            push_placement(&mut carried_equipment, "RANGED", r_id, &format!("ranged:{r_id}"));
+        }
+        for &m_id in &self.equipped_melee {
+            let idx_str = format!("{}", m_id as usize);
+            push_placement(
+                &mut carried_equipment,
+                "MELEE",
+                &idx_str,
+                &format!("melee:{idx_str}"),
+            );
+        }
+        for &a_id in &self.equipped_armor {
+            let idx_str = format!("{}", a_id as usize);
+            push_placement(
+                &mut carried_equipment,
+                "ARMOR",
+                &idx_str,
+                &format!("armor:{idx_str}"),
+            );
+        }
+        for g in &self.field_gear {
+            push_placement(
+                &mut carried_equipment,
+                "GEAR",
+                &g.id,
+                &format!("gear:{}", g.id),
+            );
+        }
+        for c_item in &self.custom_items {
+            let key = format!("custom:{}", c_item.id);
+            let p = self.carry_placements.get(&key);
+            carried_equipment.push(CarriedEquipmentRecord {
+                item_kind: "CUSTOM".to_string(),
+                item_id: c_item.id.clone(),
+                carry_slot: p
+                    .map(|x| x.slot.code().to_string())
+                    .unwrap_or_else(|| CarrySlotKind::CargoPantPocket.code().to_string()),
+                container_id: p.and_then(|x| x.container.map(|c| c.code().to_string())),
+                quantity: p.map_or(1, |x| x.quantity.max(1) as i32),
+                custom_name: Some(c_item.name.clone()),
+                custom_mass_grams: Some((c_item.unit_mass_kg * 1000.0).round() as i32),
+                notes: (!c_item.notes.trim().is_empty()).then(|| c_item.notes.clone()),
+            });
+        }
 
         let mut rec = CharacterSheetRecord {
             character_id: if self.character_id.trim().is_empty() {
@@ -79,6 +149,12 @@ impl CharacterSheetState {
                 .map(|&a| format!("{}", a as usize))
                 .collect(),
             field_gear_ids: self.field_gear.iter().map(|g| g.id.clone()).collect(),
+            load_bearing_ids: self
+                .load_bearing_rigs
+                .iter()
+                .map(|r| r.code().to_string())
+                .collect(),
+            carried_equipment,
             hit_zones,
             fatigue_level: self.fatigue_level,
             exertion_marks: self.exertion_marks,
@@ -174,6 +250,48 @@ impl CharacterSheetState {
             .collect();
         let gear_refs: Vec<&str> = rec.field_gear_ids.iter().map(String::as_str).collect();
         self.field_gear = Self::gear_from_ids(&gear_refs);
+        self.load_bearing_rigs = rec
+            .load_bearing_ids
+            .iter()
+            .filter_map(|c| LoadBearingRigId::from_code_str(c))
+            .collect();
+        self.carry_placements.clear();
+        self.custom_items.clear();
+        for ce in &rec.carried_equipment {
+            let slot = CarrySlotKind::from_code_str(&ce.carry_slot)
+                .unwrap_or(CarrySlotKind::CargoPantPocket);
+            let container = ce
+                .container_id
+                .as_deref()
+                .and_then(LoadBearingRigId::from_code_str);
+            let mut placement = CarryPlacementState::new(slot, container);
+            placement.quantity = ce.quantity.clamp(1, 99) as u32;
+            placement.notes = ce.notes.clone().unwrap_or_default();
+            let key = match ce.item_kind.trim().to_ascii_uppercase().as_str() {
+                "RANGED" => format!("ranged:{}", ce.item_id),
+                "MELEE" => format!("melee:{}", ce.item_id),
+                "ARMOR" => format!("armor:{}", ce.item_id),
+                "GEAR" => format!("gear:{}", ce.item_id),
+                "CUSTOM" => {
+                    self.custom_items.push(CustomCarriedItem {
+                        id: ce.item_id.clone(),
+                        name: ce
+                            .custom_name
+                            .clone()
+                            .unwrap_or_else(|| ce.item_id.clone()),
+                        category: "Custom".to_string(),
+                        unit_mass_kg: f64::from(ce.custom_mass_grams.unwrap_or(100).max(0))
+                            / 1000.0,
+                        length_cm: 16.0,
+                        notes: ce.notes.clone().unwrap_or_default(),
+                    });
+                    format!("custom:{}", ce.item_id)
+                }
+                _ => continue,
+            };
+            self.carry_placements.insert(key, placement);
+        }
+        self.ensure_default_carry_placements();
         self.notes = rec.notes.clone().unwrap_or_default();
         self.lifepath_config_json = rec.lifepath_config_json.clone();
         self.verification_status = rec.verification_status;
@@ -230,7 +348,7 @@ pub fn encode_offline_satyachar_bytes(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("local-export");
     let metadata = registry
-        .build_metadata(1, subjects::CHARACTER_SHEET, 3, sid, SessionMode::Ttrpg)
+        .build_metadata(1, subjects::CHARACTER_SHEET, 4, sid, SessionMode::Ttrpg)
         .map_err(|e| e.to_string())?;
     let mut actor = Participant::human(
         &record.owner_user_id,
@@ -246,7 +364,7 @@ pub fn encode_offline_satyachar_bytes(
         character: record.clone(),
     };
     registry
-        .encode_framed(subjects::CHARACTER_SHEET, 3, &event)
+        .encode_framed(subjects::CHARACTER_SHEET, 4, &event)
         .map_err(|e| e.to_string())
 }
 
@@ -411,6 +529,66 @@ mod tests {
         assert_eq!(
             restored.mental_trauma,
             Some(AcuteMentalTraumaTier::Tier2PanicFightOrFlight)
+        );
+    }
+
+    #[test]
+    fn test_v4_equipment_carry_holsters_packs_and_custom_items_roundtrip() {
+        let mut sheet = CharacterSheetState::from_preset("mateo_vance");
+        sheet.apply_equipment_mutation("add_rig", "TOP_LOAD_RUCKSACK_55L");
+        sheet.apply_carry_mutation(
+            "ranged:sig_p320_9mm",
+            "slot",
+            "HOLSTER_DROP_LEG_THIGH",
+        );
+        sheet.apply_carry_mutation(
+            "gear:ammo_rifle_3mags_intermediate",
+            "qty_delta",
+            "1",
+        );
+        sheet.add_custom_item(
+            "Encrypted Dead-Drop Drive",
+            0.35,
+            "PACK_DEEP_BURIED",
+            "TOP_LOAD_RUCKSACK_55L",
+            "Air-gapped NVMe vault",
+        );
+        let summary = sheet.compute_loadout_summary();
+        assert!(summary.has_pack_to_drop);
+        assert!(
+            summary.post_pack_drop_encumbrance.raw_carried_mass_kg
+                < summary.encumbrance.raw_carried_mass_kg
+        );
+
+        let rec = sheet.to_character_sheet_record("usr-mateo");
+        assert!(rec.load_bearing_ids.contains(&"TOP_LOAD_RUCKSACK_55L".to_string()));
+        assert!(rec.carried_equipment.iter().any(|c| {
+            c.item_kind == "CUSTOM"
+                && c.custom_name.as_deref() == Some("Encrypted Dead-Drop Drive")
+                && c.carry_slot == "PACK_DEEP_BURIED"
+        }));
+
+        let bytes = encode_offline_satyachar_bytes(&rec, Some("sess-v4"))
+            .expect("v4 .satyachar encode must succeed");
+        let decoded = decode_offline_satyachar_bytes(&bytes)
+            .expect("v4 .satyachar decode must succeed");
+        let mut restored = CharacterSheetState::default();
+        restored.apply_character_sheet_record(&decoded);
+        assert_eq!(restored.custom_items.len(), 1);
+        assert_eq!(restored.custom_items[0].name, "Encrypted Dead-Drop Drive");
+        assert_eq!(
+            restored
+                .carry_placements
+                .get("ranged:sig_p320_9mm")
+                .map(|p| p.slot),
+            Some(CarrySlotKind::HolsterDropLegThigh)
+        );
+        assert_eq!(
+            restored
+                .carry_placements
+                .get("gear:ammo_rifle_3mags_intermediate")
+                .map(|p| p.quantity),
+            Some(2)
         );
     }
 }

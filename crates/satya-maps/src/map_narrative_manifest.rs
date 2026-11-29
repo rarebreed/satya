@@ -342,6 +342,9 @@ fn prop_semantic_zone(kind: PropKind) -> Option<(&'static str, &'static str)> {
             Some(("road_walkway", "Roadway / Pedestrian Path"))
         }
         PropKind::FireExtinguisher => Some(("office_ops", "Safety & Utility Fixture")),
+        PropKind::IndoorTrashCan | PropKind::BathroomTrashCan => {
+            Some(("utility_service", "Indoor Waste Receptacle"))
+        }
         PropKind::TrashCan | PropKind::GarbagePile | PropKind::Dumpster | PropKind::AcUnit => {
             Some(("utility_service", "Service / Utility Yard"))
         }

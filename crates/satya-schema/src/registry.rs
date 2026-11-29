@@ -52,6 +52,10 @@ pub const CHARACTER_SHEET_V2_AVSC: &str =
 /// `institutional_status`/`street_cred`/`debt_tier`) for [`crate::character::CharacterSheetEvent`].
 pub const CHARACTER_SHEET_V3_AVSC: &str =
     include_str!("../../../schemas/v3/character_sheet_event.avsc");
+/// Evolved raw JSON schema definition (`v4`, adding load-bearing rigs/packs and granular
+/// `carried_equipment` placements) for [`crate::character::CharacterSheetEvent`].
+pub const CHARACTER_SHEET_V4_AVSC: &str =
+    include_str!("../../../schemas/v4/character_sheet_event.avsc");
 /// Raw JSON schema definition (`v1`) for [`crate::events::SavedMapEvent`].
 pub const SAVED_MAP_V1_AVSC: &str = include_str!("../../../schemas/v1/saved_map_event.avsc");
 /// Raw JSON schema definition (`v1`) for [`crate::events::CampaignDirectoryEvent`].
@@ -302,6 +306,13 @@ pub const BUILTIN_SCHEMAS: &[(u32, &str, &str, u16, &str)] = &[
         topics::CHARACTER_SHEETS,
         3,
         CHARACTER_SHEET_V3_AVSC,
+    ),
+    (
+        18,
+        subjects::CHARACTER_SHEET,
+        topics::CHARACTER_SHEETS,
+        4,
+        CHARACTER_SHEET_V4_AVSC,
     ),
     (
         14,

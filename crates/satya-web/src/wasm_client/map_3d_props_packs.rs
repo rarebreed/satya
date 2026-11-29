@@ -227,6 +227,49 @@ pub(crate) fn push_pack_prop_3d(
             b.obb([0.0, -hz * 0.10], [0.22, top], [hx * 0.74, hz * 0.62], rgb);
             b.obb([0.0, hz * 0.66], [0.0, 0.32], [0.14, 0.22], [0.20, 0.22, 0.25]);
         }
+        PropKind::IndoorTrashCan => {
+            b.obb([0.0, 0.0], [0.0, top * 0.92], [hx * 0.88, hz * 0.78], rgb);
+            b.obb(
+                [0.0, 0.0],
+                [top * 0.92, top],
+                [hx * 0.90, hz * 0.80],
+                lighten(rgb, 1.16),
+            );
+            b.obb(
+                [0.0, hz * 0.82],
+                [0.0, 0.05],
+                [hx * 0.28, 0.03],
+                [0.72, 0.76, 0.80],
+            );
+        }
+        PropKind::BathroomTrashCan => {
+            let r = hx.min(hz) * 0.88;
+            push_obb(verts, cx, cz, 0.0, top * 0.90, r, r, fp.rot_deg, rgb, 0.0);
+            push_obb(
+                verts,
+                cx,
+                cz,
+                0.0,
+                top * 0.90,
+                r,
+                r,
+                fp.rot_deg + 45,
+                rgb,
+                0.0,
+            );
+            push_obb(
+                verts,
+                cx,
+                cz,
+                top * 0.90,
+                top,
+                r * 0.92,
+                r * 0.92,
+                fp.rot_deg,
+                [0.82, 0.85, 0.88],
+                0.0,
+            );
+        }
         _ => return false,
     }
     true

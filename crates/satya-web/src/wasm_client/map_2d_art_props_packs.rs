@@ -282,6 +282,44 @@ pub(crate) fn push_pack_furniture_glyph(
             rect(out, [-l + 5.0, -t + 6.0, lw - 10.0, lh - 12.0], 4.0, "#15803d", dark);
             circle(out, l - 6.0, 0.0, 3.5, "#1e293b", "");
         }
+        PropKind::IndoorTrashCan => {
+            let bw = (lw * 0.86).max(6.0);
+            let bh = (lh * 0.86).max(6.0);
+            rect(out, [-bw * 0.5, -bh * 0.5, bw, bh], 3.0, "#8c96a0", dark);
+            rect(
+                out,
+                [-bw * 0.38, -bh * 0.36, bw * 0.76, bh * 0.72],
+                2.0,
+                "#6b7580",
+                r#"stroke-width="0.9""#,
+            );
+            rect(
+                out,
+                [-bw * 0.28, -bh * 0.44, bw * 0.56, (bh * 0.10).max(1.5)],
+                1.0,
+                "#1e293b",
+                "",
+            );
+            rect(
+                out,
+                [-bw * 0.16, bh * 0.40, bw * 0.32, (bh * 0.12).max(1.5)],
+                1.0,
+                "#cbd5e1",
+                r#"stroke-width="0.8""#,
+            );
+        }
+        PropKind::BathroomTrashCan => {
+            let r = (lw.min(lh) * 0.44).max(3.5);
+            circle(out, 0.0, 0.0, r, "#e5e9ee", dark);
+            circle(out, 0.0, 0.0, r * 0.74, "#cbd5e1", r#"stroke-width="0.9""#);
+            rect(
+                out,
+                [-r * 0.28, r * 0.72, r * 0.56, (r * 0.24).max(1.2)],
+                0.8,
+                "#94a3b8",
+                r#"stroke-width="0.7""#,
+            );
+        }
         _ => return false,
     }
     true

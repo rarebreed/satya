@@ -4,13 +4,13 @@
 use pyo3::prelude::*;
 use satya_campaign::{apply_world_ledger_update, seed_default_world_ledger};
 use satya_engine::{
-    BattlefieldMoraleSituation, CareerEchelonTier, CareerTermConfig, CareerTermTrack,
-    CharacterAptitudes, CharacterCharacteristics, CombatMotivationKind,
+    BattlefieldMoraleSituation, CareerEchelonTier, CareerSpecialty, CareerTermConfig,
+    CareerTermTrack, CharacterAptitudes, CharacterCharacteristics, CombatMotivationKind,
     ConvictionPrincipleArchetype, DissonanceResolutionPath, EmotionalTriggerKind,
-    LifepathBuildConfig, MoraleState, PsycheProfile, PsycheTraitId, SocialArenaKind,
-    SocialArgumentVector, SocialComposureState, compute_battlefield_morale_delta,
-    compute_lifepath_baseline_from_config, evaluate_combat_motivation_modifier, evaluate_social_exchange_wounds,
-    evaluate_social_standing_modifier,
+    LifepathBuildConfig, MilitaryServiceGrade, MoraleState, PsycheProfile, PsycheTraitId,
+    SocialArenaKind, SocialArgumentVector, SocialComposureState, compute_battlefield_morale_delta,
+    compute_lifepath_baseline_from_config, evaluate_combat_motivation_modifier,
+    evaluate_social_exchange_wounds, evaluate_social_standing_modifier,
 };
 use satya_schema::{
     EconomicTier, SessionWorldLedger, UpdateWorldLedgerRequest, WorldLedgerUpdateResponse,
@@ -595,9 +595,17 @@ fn normalize_lifepath_config_for_py(mut lp_val: Value) -> PyResult<LifepathBuild
         for entry in raw_terms.iter() {
             match entry {
                 Value::String(code) => {
-                    let track: CareerTermTrack = parse_coded_enum(code, "CareerTermTrack")?;
+                    let (track, legacy_spec) =
+                        CareerTermTrack::from_legacy_code_with_specialty(code).ok_or_else(|| {
+                            to_py_err(format!("Unknown CareerTermTrack '{code}'"))
+                        })?;
+                    let resolved_spec = legacy_spec.or_else(|| track.default_specialty());
                     let term = CareerTermConfig {
                         track,
+                        specialty: resolved_spec,
+                        duration_years: Some(
+                            track.term_duration_policy_for(resolved_spec).default_years(),
+                        ),
                         ..CareerTermConfig::default()
                     };
                     normalized_terms.push(serde_json::to_value(term).map_err(|e| {
@@ -606,12 +614,46 @@ fn normalize_lifepath_config_for_py(mut lp_val: Value) -> PyResult<LifepathBuild
                 }
                 Value::Object(map) => {
                     let mut term_obj = map.clone();
-                    if let Some(Value::String(trk_str)) = term_obj.get("track") {
-                        let trk: CareerTermTrack = parse_coded_enum(trk_str, "CareerTermTrack")?;
+                    if let Some(Value::String(trk_str)) = term_obj.get("track").cloned() {
+                        let (trk, legacy_spec) =
+                            CareerTermTrack::from_legacy_code_with_specialty(&trk_str)
+                                .ok_or_else(|| {
+                                    to_py_err(format!("Unknown CareerTermTrack '{trk_str}'"))
+                                })?;
                         term_obj.insert(
                             "track".to_string(),
                             serde_json::to_value(trk).map_err(|e| {
                                 to_py_err(format!("CareerTermTrack serialize failed: {e}"))
+                            })?,
+                        );
+                        if !term_obj.contains_key("specialty")
+                            && let Some(spec) = legacy_spec
+                        {
+                            term_obj.insert(
+                                "specialty".to_string(),
+                                serde_json::to_value(spec).map_err(|e| {
+                                    to_py_err(format!("CareerSpecialty serialize failed: {e}"))
+                                })?,
+                            );
+                        }
+                    }
+                    if let Some(Value::String(grade_str)) = term_obj.get("service_grade").cloned() {
+                        let grade: MilitaryServiceGrade =
+                            parse_coded_enum(&grade_str, "MilitaryServiceGrade")?;
+                        term_obj.insert(
+                            "service_grade".to_string(),
+                            serde_json::to_value(grade).map_err(|e| {
+                                to_py_err(format!("MilitaryServiceGrade serialize failed: {e}"))
+                            })?,
+                        );
+                    }
+                    if let Some(Value::String(spec_str)) = term_obj.get("specialty").cloned() {
+                        let spec: CareerSpecialty =
+                            parse_coded_enum(&spec_str, "CareerSpecialty")?;
+                        term_obj.insert(
+                            "specialty".to_string(),
+                            serde_json::to_value(spec).map_err(|e| {
+                                to_py_err(format!("CareerSpecialty serialize failed: {e}"))
                             })?,
                         );
                     }
@@ -943,6 +985,20 @@ mod tests {
             let lp_v = py_to_value(lp_res.bind(py)).unwrap();
             assert!(lp_v["socioeconomic"]["street_cred"].as_u64().unwrap() >= 2);
             assert_eq!(lp_v["term_entry_evals"].as_array().unwrap().len(), 1);
+
+            let lp_legacy_and_grad = compute_lifepath_socioeconomic_profile(
+                py,
+                py_s(r#"{"origin_roll_2d20": 28, "career_terms": ["INTELLIGENCE_CLANDESTINE", {"track": "GRADUATE_SCHOOL", "specialty": "MASTERS_STEM", "duration_years": 2}]}"#),
+                Some(py_s(r#"{"ana": 13, "dis": 12, "ins": 12, "elo": 11}"#)),
+                None,
+            )
+            .unwrap();
+            let lp_lg_v = py_to_value(lp_legacy_and_grad.bind(py)).unwrap();
+            let evals = lp_lg_v["term_entry_evals"].as_array().unwrap();
+            assert_eq!(evals.len(), 2);
+            assert_eq!(evals[0]["duration_years"], 4);
+            assert_eq!(evals[1]["duration_years"], 2);
+            assert_eq!(lp_lg_v["age_years"], 24);
         });
     }
 }

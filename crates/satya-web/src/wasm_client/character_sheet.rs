@@ -25,20 +25,21 @@ use crate::wasm_client::dom::{
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_engine::{
-    AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarriedLoadItem, CarryErgonomicMethod,
-    CharacterAptitudes, CharacterCharacteristics, CharacteristicCode, ConditionImpact,
-    ConditionSource, DebtTier, HemorrhageGrade, HitLocationId, MeleeWeaponId, MoraleState,
-    PhysiologicalStatusCondition, SkillAccessTier, SocialWoundKind, StructuralWoundTier,
-    TacticalPoolEnvelope, TacticalPoolParams, Triad, accumulate_exertion_marks,
-    build_amara_okafor_lifepath, build_linnea_cho_lifepath, build_mateo_vance_lifepath,
-    build_priya_nair_lifepath, compute_lifepath_baseline_from_config, compute_tactical_pool,
-    evaluate_acute_mental_trauma, evaluate_blood_loss_progression, evaluate_encumbrance_load,
-    evaluate_fatigue_level, evaluate_physiological_status_conditions, initialize_universal_talents,
-    resolve_hit_location_d20,
+    AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarrySlotKind, CharacterAptitudes,
+    CharacterCharacteristics, CharacteristicCode, ConditionImpact, ConditionSource, DebtTier,
+    HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
+    LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
+    SocialWoundKind, StructuralWoundTier, TacticalPoolEnvelope, TacticalPoolParams, Triad,
+    accumulate_exertion_marks, build_amara_okafor_lifepath, build_linnea_cho_lifepath,
+    build_mateo_vance_lifepath, build_priya_nair_lifepath, compute_lifepath_baseline_from_config,
+    compute_tactical_pool, evaluate_acute_mental_trauma, evaluate_blood_loss_progression,
+    evaluate_fatigue_level, evaluate_loadout_summary, evaluate_physiological_status_conditions,
+    initialize_universal_talents, lookup_field_gear_carry_defaults, resolve_hit_location_d20,
 };
 pub use satya_engine::{
-    BoneFractureStatus, CANONICAL_FIELD_GEAR_PRESETS, CANONICAL_FIREARM_PRESETS, FieldGearItem,
-    lookup_field_gear_preset, lookup_firearm_preset,
+    BoneFractureStatus, CANONICAL_FIELD_GEAR_PRESETS, CANONICAL_FIREARM_PRESETS,
+    EXPANDED_FIELD_GEAR_CATALOG, FieldGearItem, LOAD_BEARING_CATALOG, lookup_field_gear_preset,
+    lookup_firearm_preset,
 };
 use wasm_bindgen::prelude::*;
 
@@ -86,6 +87,38 @@ impl AnatomicalZoneState {
     }
 }
 
+/// Carry placement, optional container rig/pack, and quantity for one equipped or stowed item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarryPlacementState {
+    pub slot: CarrySlotKind,
+    pub container: Option<LoadBearingRigId>,
+    pub quantity: u32,
+    pub notes: String,
+}
+
+impl CarryPlacementState {
+    #[must_use]
+    pub fn new(slot: CarrySlotKind, container: Option<LoadBearingRigId>) -> Self {
+        Self {
+            slot,
+            container,
+            quantity: 1,
+            notes: String::new(),
+        }
+    }
+}
+
+/// User-authored custom equipment item tracked on the character sheet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CustomCarriedItem {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub unit_mass_kg: f64,
+    pub length_cm: f64,
+    pub notes: String,
+}
+
 /// Complete state for the interactive Character Sheet / Status notebook pane (`#notebook-pane-character`).
 #[derive(Debug, Clone)]
 pub struct CharacterSheetState {
@@ -116,6 +149,9 @@ pub struct CharacterSheetState {
     pub equipped_melee: Vec<MeleeWeaponId>,
     pub equipped_armor: Vec<ArmorProfileId>,
     pub field_gear: Vec<FieldGearItem>,
+    pub load_bearing_rigs: Vec<LoadBearingRigId>,
+    pub carry_placements: BTreeMap<String, CarryPlacementState>,
+    pub custom_items: Vec<CustomCarriedItem>,
     pub hit_zones: [AnatomicalZoneState; 13],
     pub selected_hit_zone: usize,
     pub last_hit_location_roll_d20: Option<i32>,
@@ -177,6 +213,9 @@ impl CharacterSheetState {
             equipped_melee: Vec::new(),
             equipped_armor: Vec::new(),
             field_gear: Vec::new(),
+            load_bearing_rigs: Vec::new(),
+            carry_placements: BTreeMap::new(),
+            custom_items: Vec::new(),
             hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
             selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
             last_hit_location_roll_d20: None,
@@ -212,50 +251,133 @@ impl CharacterSheetState {
     #[must_use]
     pub fn from_preset(preset_id: &str) -> Self {
         match preset_id {
-            "mateo_vance" => Self::from_lifepath_profile(
-                "mateo_vance",
-                "Syndicate Enforcer & Urban Pointman",
-                build_mateo_vance_lifepath(),
-                vec!["sig_p320_9mm".to_string(), "akm_762x39".to_string()],
-                vec![
-                    MeleeWeaponId::CombatKnifeKarambitShiv,
-                    MeleeWeaponId::UnarmedJabLowKickClinchKnee,
-                ],
-                vec![ArmorProfileId::ConcealableSoftKevlarVestNij3a],
-                &["ifak_cat_tourniquet", "comms_tac_mesh"],
-                "Syndicate safehouse keycard (Sector 9). Watching Dock 4 shipments.\nHigh APT-QNT (+3) ballistic intuition; keep Heat below 4.",
-            ),
-            "priya_nair" => Self::from_lifepath_profile(
-                "priya_nair",
-                "Corporate AI & Robotics Lead Scientist",
-                build_priya_nair_lifepath(),
-                vec!["mp7_pdw_57".to_string()],
-                vec![MeleeWeaponId::ExpandableBatonTonfaClub],
-                vec![ArmorProfileId::HeavyLeatherSynthWeaveJacket],
-                &[
-                    "cyber_deck_analyzer",
-                    "comms_tac_mesh",
-                    "nvg_thermal_binocs",
-                ],
-                "Holding Level-4 autonomous drone override keys for Sector 4 Airlock.\nPrimary mission: audit telemetry anomalies and secure robotics core.",
-            ),
-            "amara_okafor" => Self::from_lifepath_profile(
-                "amara_okafor",
-                "Frontier Recon Tracker & Anti-Poaching Ranger",
-                build_amara_okafor_lifepath(),
-                vec!["ai_atx_65cm".to_string(), "sig_p320_9mm".to_string()],
-                vec![
-                    MeleeWeaponId::MacheteWakizashiTacticalBlade,
-                    MeleeWeaponId::CombatKnifeKarambitShiv,
-                ],
-                vec![ArmorProfileId::LightweightUhmwpePatrolCarrierNij3],
-                &[
-                    "trauma_kit_pro",
-                    "ifak_cat_tourniquet",
-                    "nvg_thermal_binocs",
-                ],
-                "Perimeter overwatch established at 150m elevation.\nHerbalism & field triage stocks full; tracking hostile patrol signatures.",
-            ),
+            "mateo_vance" => {
+                let mut sheet = Self::from_lifepath_profile(
+                    "mateo_vance",
+                    "Syndicate Enforcer & Urban Pointman",
+                    build_mateo_vance_lifepath(),
+                    vec!["sig_p320_9mm".to_string(), "akm_762x39".to_string()],
+                    vec![
+                        MeleeWeaponId::CombatKnifeKarambitShiv,
+                        MeleeWeaponId::UnarmedJabLowKickClinchKnee,
+                    ],
+                    vec![ArmorProfileId::ConcealableSoftKevlarVestNij3a],
+                    &[
+                        "ifak_cat_tourniquet",
+                        "comms_tac_mesh",
+                        "ammo_pistol_2mags_9mm",
+                        "ammo_rifle_3mags_intermediate",
+                        "smartphone_hardened_burner",
+                        "edc_lighter_fluid_windproof",
+                        "edc_pocket_knife_folder",
+                    ],
+                    vec![
+                        LoadBearingRigId::ConcealedIwbKydexHolster,
+                        LoadBearingRigId::QuickAdjustTwoPointSling,
+                        LoadBearingRigId::MicroChestRigAmmoCarrier,
+                        LoadBearingRigId::SlingCrossbodyPack12L,
+                    ],
+                    "Syndicate safehouse keycard (Sector 9). Watching Dock 4 shipments.\nHigh APT-QNT (+3) ballistic intuition; keep Heat below 4.",
+                );
+                sheet.carry_placements.insert(
+                    "ranged:sig_p320_9mm".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::HolsterIwbAppendix,
+                        Some(LoadBearingRigId::ConcealedIwbKydexHolster),
+                    ),
+                );
+                sheet.carry_placements.insert(
+                    "ranged:akm_762x39".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::TwoPointTacticalSling,
+                        Some(LoadBearingRigId::QuickAdjustTwoPointSling),
+                    ),
+                );
+                sheet.ensure_default_carry_placements();
+                sheet
+            }
+            "priya_nair" => {
+                let mut sheet = Self::from_lifepath_profile(
+                    "priya_nair",
+                    "Corporate AI & Robotics Lead Scientist",
+                    build_priya_nair_lifepath(),
+                    vec!["mp7_pdw_57".to_string()],
+                    vec![MeleeWeaponId::ExpandableBatonTonfaClub],
+                    vec![ArmorProfileId::HeavyLeatherSynthWeaveJacket],
+                    &[
+                        "cyber_deck_analyzer",
+                        "comms_tac_mesh",
+                        "nvg_thermal_binocs",
+                        "smart_glasses_ar_civilian",
+                        "smartphone_hardened_burner",
+                        "drone_ctrl_autonomous_tablet",
+                        "drone_micro_scout_pocket",
+                        "edc_pen_tactical_allweather",
+                        "edc_notebook_waterproof",
+                    ],
+                    vec![
+                        LoadBearingRigId::UnderarmShoulderHolsterRig,
+                        LoadBearingRigId::UrbanCommuterDaypack20L,
+                    ],
+                    "Holding Level-4 autonomous drone override keys for Sector 4 Airlock.\nPrimary mission: audit telemetry anomalies and secure robotics core.",
+                );
+                sheet.carry_placements.insert(
+                    "gear:cyber_deck_analyzer".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::PackMainCompartment,
+                        Some(LoadBearingRigId::UrbanCommuterDaypack20L),
+                    ),
+                );
+                sheet.ensure_default_carry_placements();
+                sheet
+            }
+            "amara_okafor" => {
+                let mut sheet = Self::from_lifepath_profile(
+                    "amara_okafor",
+                    "Frontier Recon Tracker & Anti-Poaching Ranger",
+                    build_amara_okafor_lifepath(),
+                    vec!["ai_atx_65cm".to_string(), "sig_p320_9mm".to_string()],
+                    vec![
+                        MeleeWeaponId::MacheteWakizashiTacticalBlade,
+                        MeleeWeaponId::CombatKnifeKarambitShiv,
+                    ],
+                    vec![ArmorProfileId::LightweightUhmwpePatrolCarrierNij3],
+                    &[
+                        "trauma_kit_pro",
+                        "ifak_cat_tourniquet",
+                        "nvg_thermal_binocs",
+                        "radio_manpack_sdr_multiband",
+                        "ammo_battle_2mags_fullpower",
+                        "hydration_bladder_2l",
+                        "edc_multitool_pliers",
+                        "edc_carabiner_locking_set",
+                        "edc_lighter_plasma_arc",
+                    ],
+                    vec![
+                        LoadBearingRigId::DropLegThighHolsterRig,
+                        LoadBearingRigId::QuickAdjustTwoPointSling,
+                        LoadBearingRigId::LowProfileSlickPlateCarrierRig,
+                        LoadBearingRigId::TopLoadingRucksack55L,
+                    ],
+                    "Perimeter overwatch established at 150m elevation.\nHerbalism & field triage stocks full; tracking hostile patrol signatures.",
+                );
+                sheet.carry_placements.insert(
+                    "ranged:sig_p320_9mm".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::HolsterDropLegThigh,
+                        Some(LoadBearingRigId::DropLegThighHolsterRig),
+                    ),
+                );
+                sheet.carry_placements.insert(
+                    "gear:trauma_kit_pro".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::PackMainCompartment,
+                        Some(LoadBearingRigId::TopLoadingRucksack55L),
+                    ),
+                );
+                sheet.ensure_default_carry_placements();
+                sheet
+            }
             "linnea_cho" => {
                 let mut sheet = Self::from_lifepath_profile(
                     "linnea_cho",
@@ -268,11 +390,24 @@ impl CharacterSheetState {
                         "cyber_deck_analyzer",
                         "ifak_cat_tourniquet",
                         "comms_tac_mesh",
+                        "smartphone_hardened_burner",
+                        "faraday_signal_pouch",
+                        "edc_pen_tactical_allweather",
+                        "edc_notebook_waterproof",
                     ],
+                    vec![LoadBearingRigId::UrbanCommuterDaypack20L],
                     "Blew the whistle on Altruist calm-vector clamping logs.\nWalking bridge between Satyang truth-audit teams, conflicted corporate scientists, and un-clamped AI witnesses.",
                 );
                 sheet.faction_id = Some("SATYANG".to_string());
                 sheet.faction_archetype = Some("SATYANG_MANJUSRI".to_string());
+                sheet.carry_placements.insert(
+                    "gear:cyber_deck_analyzer".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::PackMainCompartment,
+                        Some(LoadBearingRigId::UrbanCommuterDaypack20L),
+                    ),
+                );
+                sheet.ensure_default_carry_placements();
                 sheet
             }
             "sara_valkyrie" => {
@@ -340,7 +475,7 @@ impl CharacterSheetState {
                 ] {
                     skills.insert(id.to_string(), n);
                 }
-                Self {
+                let mut sheet = Self {
                     character_id: "char-sara_valkyrie".to_string(),
                     preset_id: "sara_valkyrie".to_string(),
                     character_name: "Sara \"Valkyrie\" Lin".to_string(),
@@ -386,7 +521,20 @@ impl CharacterSheetState {
                         "ifak_cat_tourniquet",
                         "comms_tac_mesh",
                         "eva_mag_thruster_pack",
+                        "smart_glasses_tactical_hud",
+                        "ammo_rifle_3mags_intermediate",
+                        "ammo_pistol_2mags_9mm",
+                        "edc_carabiner_locking_set",
+                        "edc_watch_analog_field",
                     ]),
+                    load_bearing_rigs: vec![
+                        LoadBearingRigId::DropLegThighHolsterRig,
+                        LoadBearingRigId::QuickAdjustTwoPointSling,
+                        LoadBearingRigId::ModularMolleArmorPlateRig,
+                        LoadBearingRigId::ClamshellAssaultPack28L,
+                    ],
+                    carry_placements: BTreeMap::new(),
+                    custom_items: Vec::new(),
                     hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
                     selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
                     last_hit_location_roll_d20: None,
@@ -408,7 +556,30 @@ impl CharacterSheetState {
                     assets: Vec::new(),
                     saved_vault_list: Vec::new(),
                     vault_feedback: String::new(),
-                }
+                };
+                sheet.carry_placements.insert(
+                    "ranged:sig_p320_9mm".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::HolsterDropLegThigh,
+                        Some(LoadBearingRigId::DropLegThighHolsterRig),
+                    ),
+                );
+                sheet.carry_placements.insert(
+                    "ranged:hk416_carbine_556".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::TwoPointTacticalSling,
+                        Some(LoadBearingRigId::QuickAdjustTwoPointSling),
+                    ),
+                );
+                sheet.carry_placements.insert(
+                    "gear:trauma_kit_pro".to_string(),
+                    CarryPlacementState::new(
+                        CarrySlotKind::PackMainCompartment,
+                        Some(LoadBearingRigId::ClamshellAssaultPack28L),
+                    ),
+                );
+                sheet.ensure_default_carry_placements();
+                sheet
             }
             _ => Self::empty(),
         }
@@ -423,6 +594,7 @@ impl CharacterSheetState {
         melee: Vec<MeleeWeaponId>,
         armor: Vec<ArmorProfileId>,
         gear_ids: &[&str],
+        load_bearing_rigs: Vec<LoadBearingRigId>,
         notes: &str,
     ) -> Self {
         Self {
@@ -453,6 +625,9 @@ impl CharacterSheetState {
             equipped_melee: melee,
             equipped_armor: armor,
             field_gear: Self::gear_from_ids(gear_ids),
+            load_bearing_rigs,
+            carry_placements: BTreeMap::new(),
+            custom_items: Vec::new(),
             hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
             selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
             last_hit_location_roll_d20: None,
@@ -481,6 +656,204 @@ impl CharacterSheetState {
         ids.iter()
             .filter_map(|&id| lookup_field_gear_preset(id))
             .collect()
+    }
+
+    fn first_rig_in_category(&self, cat: LoadBearingCategory) -> Option<LoadBearingRigId> {
+        self.load_bearing_rigs
+            .iter()
+            .copied()
+            .find(|r| r.spec().category == cat)
+    }
+
+    /// Assigns sensible default [`CarryPlacementState`] entries for any equipped firearm, melee weapon,
+    /// armor piece, field gear item, or custom item that does not yet have an explicit placement.
+    pub fn ensure_default_carry_placements(&mut self) {
+        let pack = self.first_rig_in_category(LoadBearingCategory::BackpackOrBag);
+        let chest_or_belt = self
+            .first_rig_in_category(LoadBearingCategory::ArmorPlateRig)
+            .or_else(|| self.first_rig_in_category(LoadBearingCategory::AmmoCarrierOrBelt));
+        let holster = self.first_rig_in_category(LoadBearingCategory::HolsterOrSling);
+
+        for r_id in &self.equipped_ranged_ids {
+            let key = format!("ranged:{r_id}");
+            if !self.carry_placements.contains_key(&key)
+                && let Some(spec) = lookup_firearm_preset(r_id)
+            {
+                let (slot, container) = if spec.overall_length_cm <= 28.0 {
+                    if let Some(h) = holster.filter(|r| {
+                        matches!(
+                            r,
+                            LoadBearingRigId::DropLegThighHolsterRig
+                                | LoadBearingRigId::ConcealedIwbKydexHolster
+                                | LoadBearingRigId::UnderarmShoulderHolsterRig
+                        )
+                    }) {
+                        let s = match h {
+                            LoadBearingRigId::DropLegThighHolsterRig => {
+                                CarrySlotKind::HolsterDropLegThigh
+                            }
+                            LoadBearingRigId::ConcealedIwbKydexHolster => {
+                                CarrySlotKind::HolsterIwbAppendix
+                            }
+                            _ => CarrySlotKind::HolsterShoulderRig,
+                        };
+                        (s, Some(h))
+                    } else {
+                        (CarrySlotKind::HolsterOwbHipBelt, None)
+                    }
+                } else {
+                    (
+                        CarrySlotKind::TwoPointTacticalSling,
+                        self.load_bearing_rigs
+                            .iter()
+                            .copied()
+                            .find(|r| *r == LoadBearingRigId::QuickAdjustTwoPointSling),
+                    )
+                };
+                self.carry_placements
+                    .insert(key, CarryPlacementState::new(slot, container));
+            }
+        }
+        for &m_id in &self.equipped_melee {
+            let key = format!("melee:{}", m_id as usize);
+            self.carry_placements.entry(key).or_insert_with(|| {
+                let slot = if m_id.mass_kg() <= 0.01 {
+                    CarrySlotKind::WornOnBodyOrHead
+                } else if m_id.mass_kg() <= 0.6 {
+                    CarrySlotKind::DutyBeltPouchOrClip
+                } else {
+                    CarrySlotKind::BackScabbardOrSling
+                };
+                CarryPlacementState::new(slot, None)
+            });
+        }
+        for &a_id in &self.equipped_armor {
+            let key = format!("armor:{}", a_id as usize);
+            self.carry_placements
+                .entry(key)
+                .or_insert_with(|| CarryPlacementState::new(CarrySlotKind::WornOnBodyOrHead, None));
+        }
+        for g in &self.field_gear {
+            let key = format!("gear:{}", g.id);
+            self.carry_placements.entry(key).or_insert_with(|| {
+                let (_, default_slot, _) = lookup_field_gear_carry_defaults(&g.id);
+                let container = if default_slot.is_pack_slot() {
+                    pack
+                } else if matches!(
+                    default_slot,
+                    CarrySlotKind::ChestRigMagOrAdminPouch
+                        | CarrySlotKind::PlateCarrierMollePouch
+                        | CarrySlotKind::DutyBeltPouchOrClip
+                        | CarrySlotKind::BandolierOrAmmoCarrier
+                ) {
+                    chest_or_belt
+                } else {
+                    None
+                };
+                CarryPlacementState::new(default_slot, container)
+            });
+        }
+        for c_item in &self.custom_items {
+            let key = format!("custom:{}", c_item.id);
+            self.carry_placements
+                .entry(key)
+                .or_insert_with(|| CarryPlacementState::new(CarrySlotKind::CargoPantPocket, None));
+        }
+    }
+
+    /// Evaluates complete multi-container loadout weights, per-zone breakdown, overt/concealment
+    /// signature, and quick-release pack-drop encumbrance relief via `satya_engine::evaluate_loadout_summary`.
+    #[must_use]
+    pub fn compute_loadout_summary(&self) -> LoadoutCarrySummary {
+        let mut items = Vec::new();
+        let mut exo_offset_kg = 0.0;
+
+        for r_id in &self.equipped_ranged_ids {
+            if let Some(spec) = lookup_firearm_preset(r_id) {
+                let key = format!("ranged:{r_id}");
+                let p = self.carry_placements.get(&key);
+                let slot = p
+                    .map(|x| x.slot)
+                    .unwrap_or(CarrySlotKind::TwoPointTacticalSling);
+                items.push(LoadoutItemInput {
+                    unit_mass_kg: spec.loaded_weight_kg,
+                    quantity: p.map_or(1, |x| x.quantity.max(1)),
+                    length_cm: spec.overall_length_cm,
+                    slot,
+                    container: p.and_then(|x| x.container),
+                    counts_as_worn_armor: false,
+                });
+            }
+        }
+        for &m_id in &self.equipped_melee {
+            let mass_kg = m_id.mass_kg();
+            if mass_kg > 0.0 {
+                let key = format!("melee:{}", m_id as usize);
+                let p = self.carry_placements.get(&key);
+                let slot = p
+                    .map(|x| x.slot)
+                    .unwrap_or(CarrySlotKind::DutyBeltPouchOrClip);
+                items.push(LoadoutItemInput {
+                    unit_mass_kg: mass_kg,
+                    quantity: p.map_or(1, |x| x.quantity.max(1)),
+                    length_cm: 28.0,
+                    slot,
+                    container: p.and_then(|x| x.container),
+                    counts_as_worn_armor: false,
+                });
+            }
+        }
+        for &a_id in &self.equipped_armor {
+            let spec = a_id.spec();
+            let key = format!("armor:{}", a_id as usize);
+            let p = self.carry_placements.get(&key);
+            let slot = p.map(|x| x.slot).unwrap_or(CarrySlotKind::WornOnBodyOrHead);
+            let is_worn = slot == CarrySlotKind::WornOnBodyOrHead;
+            if is_worn {
+                exo_offset_kg += spec.exo_load_offset_kg;
+            }
+            items.push(LoadoutItemInput {
+                unit_mass_kg: spec.weight_kg,
+                quantity: 1,
+                length_cm: 45.0,
+                slot,
+                container: p.and_then(|x| x.container),
+                counts_as_worn_armor: is_worn,
+            });
+        }
+        for g in &self.field_gear {
+            let key = format!("gear:{}", g.id);
+            let (def_len, def_slot, _) = lookup_field_gear_carry_defaults(&g.id);
+            let p = self.carry_placements.get(&key);
+            items.push(LoadoutItemInput {
+                unit_mass_kg: g.mass_kg,
+                quantity: p.map_or(1, |x| x.quantity.max(1)),
+                length_cm: def_len,
+                slot: p.map(|x| x.slot).unwrap_or(def_slot),
+                container: p.and_then(|x| x.container),
+                counts_as_worn_armor: false,
+            });
+        }
+        for c_item in &self.custom_items {
+            let key = format!("custom:{}", c_item.id);
+            let p = self.carry_placements.get(&key);
+            items.push(LoadoutItemInput {
+                unit_mass_kg: c_item.unit_mass_kg,
+                quantity: p.map_or(1, |x| x.quantity.max(1)),
+                length_cm: c_item.length_cm,
+                slot: p.map(|x| x.slot).unwrap_or(CarrySlotKind::CargoPantPocket),
+                container: p.and_then(|x| x.container),
+                counts_as_worn_armor: false,
+            });
+        }
+
+        evaluate_loadout_summary(
+            self.characteristics.mas_kg,
+            self.characteristics.for_stat,
+            &self.load_bearing_rigs,
+            &items,
+            exo_offset_kg,
+        )
     }
 
     /// Computes localized `(Tempo, Control, Force)` ceiling penalties from all 13 anatomical hit zones.
@@ -540,48 +913,10 @@ impl CharacterSheetState {
         (self.fatigue_level + blood_eval.added_fatigue_level).clamp(0, 5)
     }
 
-    /// Computes total carried items and powered exoskeleton offset for `evaluate_encumbrance_load`.
+    /// Computes total carried items and powered exoskeleton offset via [`Self::compute_loadout_summary`].
     #[must_use]
     pub fn compute_encumbrance(&self) -> satya_engine::EncumbranceEvaluation {
-        let mut items = Vec::new();
-        for r_id in &self.equipped_ranged_ids {
-            if let Some(spec) = lookup_firearm_preset(r_id) {
-                items.push(CarriedLoadItem {
-                    mass_kg: spec.loaded_weight_kg,
-                    carry_method: CarryErgonomicMethod::BalancedWebbingOrRucksack,
-                });
-            }
-        }
-        for &m_id in &self.equipped_melee {
-            let mass_kg = m_id.mass_kg();
-            if mass_kg > 0.0 {
-                items.push(CarriedLoadItem {
-                    mass_kg,
-                    carry_method: CarryErgonomicMethod::TailoredArmorOrDutyBelt,
-                });
-            }
-        }
-        let mut exo_offset_kg = 0.0;
-        for &a_id in &self.equipped_armor {
-            let spec = a_id.spec();
-            items.push(CarriedLoadItem {
-                mass_kg: spec.weight_kg,
-                carry_method: CarryErgonomicMethod::TailoredArmorOrDutyBelt,
-            });
-            exo_offset_kg += spec.exo_load_offset_kg;
-        }
-        for g in &self.field_gear {
-            items.push(CarriedLoadItem {
-                mass_kg: g.mass_kg,
-                carry_method: g.carry_method,
-            });
-        }
-        evaluate_encumbrance_load(
-            self.characteristics.mas_kg,
-            self.characteristics.for_stat,
-            &items,
-            exo_offset_kg,
-        )
+        self.compute_loadout_summary().encumbrance
     }
 
     /// Computes aggregated [`ConditionImpact`] from active physiological status conditions, mental trauma, and encumbrance.
@@ -788,7 +1123,8 @@ impl CharacterSheetState {
     }
 
     /// Applies a pure equipment loadout mutation (`"set_range"`, `"add_ranged"`, `"remove_ranged"`,
-    /// `"add_melee"`, `"remove_melee"`, `"add_armor"`, `"remove_armor"`, `"add_gear"`, `"remove_gear"`).
+    /// `"add_melee"`, `"remove_melee"`, `"add_armor"`, `"remove_armor"`, `"add_gear"`, `"remove_gear"`,
+    /// `"add_rig"`, `"remove_rig"`, `"remove_custom"`).
     pub fn apply_equipment_mutation(&mut self, action: &str, item_id: &str) {
         let act = action.trim().to_ascii_lowercase();
         let id = item_id.trim();
@@ -801,15 +1137,20 @@ impl CharacterSheetState {
                     && !self.equipped_ranged_ids.iter().any(|x| x == id)
                 {
                     self.equipped_ranged_ids.push(id.to_string());
+                    self.ensure_default_carry_placements();
                 }
             }
-            "remove_ranged" => self.equipped_ranged_ids.retain(|x| x != id),
+            "remove_ranged" => {
+                self.equipped_ranged_ids.retain(|x| x != id);
+                self.carry_placements.remove(&format!("ranged:{id}"));
+            }
             "add_melee" => {
                 if let Ok(idx) = id.parse::<usize>()
                     && let Some(&mw) = MeleeWeaponId::ALL.get(idx)
                     && !self.equipped_melee.contains(&mw)
                 {
                     self.equipped_melee.push(mw);
+                    self.ensure_default_carry_placements();
                 }
             }
             "remove_melee" => {
@@ -817,6 +1158,7 @@ impl CharacterSheetState {
                     && let Some(&mw) = MeleeWeaponId::ALL.get(idx)
                 {
                     self.equipped_melee.retain(|&x| x != mw);
+                    self.carry_placements.remove(&format!("melee:{idx}"));
                 }
             }
             "add_armor" => {
@@ -825,6 +1167,7 @@ impl CharacterSheetState {
                     && !self.equipped_armor.contains(&ar)
                 {
                     self.equipped_armor.push(ar);
+                    self.ensure_default_carry_placements();
                 }
             }
             "remove_armor" => {
@@ -832,6 +1175,7 @@ impl CharacterSheetState {
                     && let Some(&ar) = ArmorProfileId::ALL.get(idx)
                 {
                     self.equipped_armor.retain(|&x| x != ar);
+                    self.carry_placements.remove(&format!("armor:{idx}"));
                 }
             }
             "add_gear" => {
@@ -839,11 +1183,117 @@ impl CharacterSheetState {
                     && let Some(item) = lookup_field_gear_preset(id)
                 {
                     self.field_gear.push(item);
+                    self.ensure_default_carry_placements();
                 }
             }
-            "remove_gear" => self.field_gear.retain(|g| g.id != id),
+            "remove_gear" => {
+                self.field_gear.retain(|g| g.id != id);
+                self.carry_placements.remove(&format!("gear:{id}"));
+            }
+            "add_rig" => {
+                if let Some(rig) = LoadBearingRigId::from_code_str(id)
+                    && !self.load_bearing_rigs.contains(&rig)
+                {
+                    self.load_bearing_rigs.push(rig);
+                }
+            }
+            "remove_rig" => {
+                if let Some(rig) = LoadBearingRigId::from_code_str(id) {
+                    self.load_bearing_rigs.retain(|&r| r != rig);
+                    for p in self.carry_placements.values_mut() {
+                        if p.container == Some(rig) {
+                            p.container = None;
+                        }
+                    }
+                }
+            }
+            "remove_custom" => {
+                self.custom_items.retain(|c| c.id != id);
+                self.carry_placements.remove(&format!("custom:{id}"));
+            }
             _ => {}
         }
+    }
+
+    /// Updates the carry location slot, container rig/pack, or quantity of a carried item key.
+    pub fn apply_carry_mutation(&mut self, item_key: &str, field: &str, value: &str) {
+        let key = item_key.trim();
+        let f = field.trim().to_ascii_lowercase();
+        let v = value.trim();
+        self.ensure_default_carry_placements();
+        let Some(p) = self.carry_placements.get_mut(key) else {
+            return;
+        };
+        match f.as_str() {
+            "slot" => {
+                if let Some(slot) = CarrySlotKind::from_code_str(v) {
+                    p.slot = slot;
+                    if !slot.is_pack_slot()
+                        && p.container
+                            .is_some_and(|r| r.spec().category == LoadBearingCategory::BackpackOrBag)
+                    {
+                        p.container = None;
+                    }
+                }
+            }
+            "container" => {
+                if v.is_empty() || v.eq_ignore_ascii_case("NONE") {
+                    p.container = None;
+                } else if let Some(rig) = LoadBearingRigId::from_code_str(v) {
+                    p.container = Some(rig);
+                    if rig.spec().category == LoadBearingCategory::BackpackOrBag
+                        && !p.slot.is_pack_slot()
+                    {
+                        p.slot = CarrySlotKind::PackMainCompartment;
+                    }
+                }
+            }
+            "qty_delta" => {
+                let d = v.parse::<i32>().unwrap_or(0);
+                let next = (p.quantity as i32 + d).clamp(1, 99) as u32;
+                p.quantity = next;
+            }
+            _ => {}
+        }
+    }
+
+    /// Adds a custom user-defined item (with mass in kg, carry slot, optional container, and notes) to the loadout.
+    pub fn add_custom_item(
+        &mut self,
+        name: &str,
+        mass_kg: f64,
+        slot_code: &str,
+        container_code: &str,
+        notes: &str,
+    ) {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        let base_slug = slugify_identifier(trimmed, "item");
+        let mut unique_id = base_slug.clone();
+        let mut suffix = 2usize;
+        while self.custom_items.iter().any(|c| c.id == unique_id) {
+            unique_id = format!("{base_slug}-{suffix}");
+            suffix += 1;
+        }
+        let slot = CarrySlotKind::from_code_str(slot_code).unwrap_or(CarrySlotKind::CargoPantPocket);
+        let container = if container_code.trim().is_empty() {
+            None
+        } else {
+            LoadBearingRigId::from_code_str(container_code)
+        };
+        let key = format!("custom:{unique_id}");
+        self.custom_items.push(CustomCarriedItem {
+            id: unique_id,
+            name: trimmed.to_string(),
+            category: "Custom".to_string(),
+            unit_mass_kg: mass_kg.clamp(0.0, 200.0),
+            length_cm: 16.0,
+            notes: notes.trim().to_string(),
+        });
+        self.carry_placements
+            .insert(key, CarryPlacementState::new(slot, container));
     }
 }
 
@@ -1013,7 +1463,7 @@ pub fn satya_char_sheet_update_status(field: String, value: String) {
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
 }
 
-/// Modifies equipped Ranged Firearms, Melee Weapons, Armor Profiles, Field Gear, or Ballistic Range on the Character Sheet.
+/// Modifies equipped Ranged Firearms, Melee Weapons, Armor Profiles, Load-Bearing Rigs, Field Gear, or Ballistic Range on the Character Sheet.
 #[wasm_bindgen]
 pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
     let act = action.trim().to_ascii_lowercase();
@@ -1023,6 +1473,7 @@ pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
             "add_melee" => select_value("char-add-melee-select"),
             "add_armor" => select_value("char-add-armor-select"),
             "add_gear" => select_value("char-add-gear-select"),
+            "add_rig" => select_value("char-add-rig-select"),
             _ => String::new(),
         }
     } else {
@@ -1033,6 +1484,37 @@ pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
             .apply_equipment_mutation(&act, &resolved_id);
     });
     render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+}
+
+/// Updates the carry location slot, container rig/pack, or quantity of a carried item on the Character Sheet.
+#[wasm_bindgen]
+pub fn satya_char_sheet_update_carry(item_key: String, field: String, value: String) {
+    with_state_mut(|st| {
+        st.character_sheet
+            .apply_carry_mutation(&item_key, &field, &value);
+    });
+    render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+}
+
+/// Adds a user-authored custom item from the Equipment Loadout custom item inputs onto the Character Sheet.
+#[wasm_bindgen]
+pub fn satya_char_sheet_add_custom_item() {
+    let name = input_value("char-custom-item-name");
+    let mass_kg = input_value("char-custom-item-kg")
+        .trim()
+        .parse::<f64>()
+        .unwrap_or(0.25);
+    let slot_code = select_value("char-custom-item-slot");
+    let container_code = select_value("char-custom-item-container");
+    let notes = input_value("char-custom-item-notes");
+    with_state_mut(|st| {
+        st.character_sheet
+            .add_custom_item(&name, mass_kg, &slot_code, &container_code, &notes);
+    });
+    render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
 }
 
 /// Saves or updates the writable Operator Field Notes (`#char-sheet-notes-textarea`) in [`CharacterSheetState`].

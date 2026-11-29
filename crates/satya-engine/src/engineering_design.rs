@@ -579,6 +579,104 @@ pub const fn base_caliber_profile(caliber: AmmoCaliberId) -> AmmunitionProfile {
             ammo_quality_q: 0.0,
             is_spitzer_early_yaw: false,
         },
+        AmmoCaliberId::Caseless65x22Micro => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "6.5x22mm Caseless Micro-Impulse",
+            caliber_mm: 6.5,
+            bullet_mass_grains: 78.0,
+            powder_charge_grains: 6.2,
+            optimal_barrel_cm: 14.0,
+            reference_muzzle_energy_j: 610.0,
+            energy_decay_scale_m: 240.0,
+            expansion_factor: 1.2,
+            sectional_density_pen_bonus: 2,
+            ammo_quality_q: 0.5,
+            is_spitzer_early_yaw: false,
+        },
+        AmmoCaliberId::PolymerTelescoped68x43 => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "6.8x43mm Polymer-Cased Telescoped (CT)",
+            caliber_mm: 6.8,
+            bullet_mass_grains: 135.0,
+            powder_charge_grains: 44.0,
+            optimal_barrel_cm: 46.0,
+            reference_muzzle_energy_j: 3450.0,
+            energy_decay_scale_m: 880.0,
+            expansion_factor: 1.15,
+            sectional_density_pen_bonus: 3,
+            ammo_quality_q: 0.5,
+            is_spitzer_early_yaw: true,
+        },
+        AmmoCaliberId::Flechette48x34Sabot => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "4.8x34mm Sabot Tungsten Flechette",
+            caliber_mm: 4.8,
+            bullet_mass_grains: 28.0,
+            powder_charge_grains: 9.5,
+            optimal_barrel_cm: 24.0,
+            reference_muzzle_energy_j: 720.0,
+            energy_decay_scale_m: 380.0,
+            expansion_factor: 1.0,
+            sectional_density_pen_bonus: 4,
+            ammo_quality_q: 0.5,
+            is_spitzer_early_yaw: true,
+        },
+        AmmoCaliberId::Subsonic9x39Whisper => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "9x39mm AP Composite Subsonic",
+            caliber_mm: 9.0,
+            bullet_mass_grains: 255.0,
+            powder_charge_grains: 12.8,
+            optimal_barrel_cm: 24.0,
+            reference_muzzle_energy_j: 890.0,
+            energy_decay_scale_m: 340.0,
+            expansion_factor: 1.15,
+            sectional_density_pen_bonus: 3,
+            ammo_quality_q: 0.5,
+            is_spitzer_early_yaw: false,
+        },
+        AmmoCaliberId::Shotgun185CaselessSmart => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "18.5mm Caseless Programmable Breacher",
+            caliber_mm: 18.5,
+            bullet_mass_grains: 380.0,
+            powder_charge_grains: 30.0,
+            optimal_barrel_cm: 42.0,
+            reference_muzzle_energy_j: 2950.0,
+            energy_decay_scale_m: 160.0,
+            expansion_factor: 1.30,
+            sectional_density_pen_bonus: 2,
+            ammo_quality_q: 0.5,
+            is_spitzer_early_yaw: false,
+        },
+        AmmoCaliberId::Etc86x70HyperVel => AmmunitionProfile {
+            caliber_id: caliber,
+            name: "8.6x70mm ETC Plasma-Ignited Precision",
+            caliber_mm: 8.6,
+            bullet_mass_grains: 285.0,
+            powder_charge_grains: 105.0,
+            optimal_barrel_cm: 66.0,
+            reference_muzzle_energy_j: 8200.0,
+            energy_decay_scale_m: 1650.0,
+            expansion_factor: 1.15,
+            sectional_density_pen_bonus: 5,
+            ammo_quality_q: 1.0,
+            is_spitzer_early_yaw: false,
+        },
+        AmmoCaliberId::Sw40 => AmmunitionProfile {
+            caliber_id: caliber,
+            name: ".40 S&W (10x22mm)",
+            caliber_mm: 10.2,
+            bullet_mass_grains: 180.0,
+            powder_charge_grains: 6.8,
+            optimal_barrel_cm: 12.0,
+            reference_muzzle_energy_j: 620.0,
+            energy_decay_scale_m: 190.0,
+            expansion_factor: 1.45,
+            sectional_density_pen_bonus: 1,
+            ammo_quality_q: 0.0,
+            is_spitzer_early_yaw: false,
+        },
     }
 }
 
@@ -593,7 +691,10 @@ pub fn build_custom_ammunition_profile(
     let mut profile = base_caliber_profile(caliber);
     let already_subsonic = matches!(
         caliber,
-        AmmoCaliberId::Blackout300Subsonic | AmmoCaliberId::Rimfire22Lr | AmmoCaliberId::Acp45
+        AmmoCaliberId::Blackout300Subsonic
+            | AmmoCaliberId::Subsonic9x39Whisper
+            | AmmoCaliberId::Rimfire22Lr
+            | AmmoCaliberId::Acp45
     );
     let (exp_mult, pen_delta, e_mult, powder_mult, q_shift, disable_spitzer) = match bullet {
         BulletConstructionKind::FmjBall => (1.0, 0, 1.0, 1.0, 0.0, false),
@@ -724,12 +825,15 @@ pub fn build_custom_firearm_design(
         FirearmActionType::BoltAction | FirearmActionType::RevolverCylinderGap => (6, 18, 48),
         FirearmActionType::PumpAction | FirearmActionType::SingleAction => (5, 16, 28),
         FirearmActionType::OpenBoltOrAutoSwitch => (8, 28, 52),
+        FirearmActionType::ElectrothermalPlasmaBolt => (8, 24, 72),
+        FirearmActionType::CaselessElectricRotaryBreech => (7, 18, 24),
         _ => (6, 20, 36),
     };
 
     let base_platform_cost = match bp.caliber {
         AmmoCaliberId::Rimfire22Lr | AmmoCaliberId::Acp380 => 420.0,
         AmmoCaliberId::Parabellum9x19
+        | AmmoCaliberId::Sw40
         | AmmoCaliberId::Acp45
         | AmmoCaliberId::Auto10mm
         | AmmoCaliberId::Magnum357 => 680.0,
@@ -739,8 +843,15 @@ pub fn build_custom_firearm_design(
         | AmmoCaliberId::Nato556x45
         | AmmoCaliberId::Blackout300Subsonic
         | AmmoCaliberId::Blackout300Supersonic => 1450.0,
-        AmmoCaliberId::Nato762x51 | AmmoCaliberId::Creedmoor65 => 2400.0,
+        AmmoCaliberId::Caseless65x22Micro
+        | AmmoCaliberId::Flechette48x34Sabot
+        | AmmoCaliberId::Subsonic9x39Whisper => 2100.0,
+        AmmoCaliberId::Nato762x51
+        | AmmoCaliberId::Creedmoor65
+        | AmmoCaliberId::Shotgun185CaselessSmart => 2400.0,
+        AmmoCaliberId::PolymerTelescoped68x43 => 3200.0,
         AmmoCaliberId::Lapua338 => 4800.0,
+        AmmoCaliberId::Etc86x70HyperVel => 7500.0,
         AmmoCaliberId::Bmg50 => 9200.0,
     };
     let muzzle_cost = match bp.muzzle_device {
@@ -754,12 +865,16 @@ pub fn build_custom_firearm_design(
         + muzzle_cost)
         .round() as i32;
 
-    let access_class = if matches!(bp.action_type, FirearmActionType::OpenBoltOrAutoSwitch)
-        || bp.feed_type == WeaponFeedType::BeltFed
+    let access_class = if matches!(
+        bp.action_type,
+        FirearmActionType::OpenBoltOrAutoSwitch | FirearmActionType::ElectrothermalPlasmaBolt
+    ) || bp.feed_type == WeaponFeedType::BeltFed
         || bp.muzzle_device == MuzzleDeviceType::SoundSuppressor
         || bp.bullet == BulletConstructionKind::ArmorPiercingAp
-        || matches!(bp.caliber, AmmoCaliberId::Lapua338 | AmmoCaliberId::Bmg50)
-    {
+        || matches!(
+            bp.caliber,
+            AmmoCaliberId::Lapua338 | AmmoCaliberId::Bmg50 | AmmoCaliberId::Etc86x70HyperVel
+        ) {
         BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto
     } else if matches!(
         bp.caliber,
@@ -771,6 +886,11 @@ pub fn build_custom_firearm_design(
             | AmmoCaliberId::Soviet762x39
             | AmmoCaliberId::Creedmoor65
             | AmmoCaliberId::Nato762x51
+            | AmmoCaliberId::Caseless65x22Micro
+            | AmmoCaliberId::PolymerTelescoped68x43
+            | AmmoCaliberId::Flechette48x34Sabot
+            | AmmoCaliberId::Subsonic9x39Whisper
+            | AmmoCaliberId::Shotgun185CaselessSmart
     ) || cap > 15
     {
         BlackMarketRestrictionClass::Class2LawEnforcementParamilitary

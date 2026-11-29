@@ -212,7 +212,7 @@ fn test_universal_childhood_talents_and_8_trees() {
     assert_eq!(talents.get("brawling_unarmed_striking"), Some(&1));
     assert_eq!(talents.get("alertness_situational_awareness"), Some(&1));
     assert_eq!(talents.len(), 21);
-    assert_eq!(CANONICAL_SKILL_TREES.len(), 129);
+    assert_eq!(CANONICAL_SKILL_TREES.len(), 141);
 }
 
 #[test]
@@ -296,7 +296,7 @@ fn test_skill_point_cost_formula_swimming_vs_helicopter() {
         &avg_apts,
     );
     assert_eq!(swim_n1_exp.difficulty_rating, 1);
-    assert_eq!(swim_n1_exp.final_sp_cost, 10);
+    assert_eq!(swim_n1_exp.final_sp_cost, 6);
 
     let swim_n1_formal = compute_skill_step_sp_cost(
         "swimming_diving",
@@ -305,7 +305,7 @@ fn test_skill_point_cost_formula_swimming_vs_helicopter() {
         &avg_chars,
         &avg_apts,
     );
-    assert_eq!(swim_n1_formal.final_sp_cost, 9);
+    assert_eq!(swim_n1_formal.final_sp_cost, 5);
 
     // 2. Piloting (Rotary-Wing / Helicopter & VTOL) (Difficulty 5, PHY/KNO) at human average
     let heli_n1_formal = compute_skill_step_sp_cost(
@@ -330,11 +330,11 @@ fn test_skill_point_cost_formula_swimming_vs_helicopter() {
         &avg_apts,
     );
     assert_eq!(heli_n1_formal.difficulty_rating, 5);
-    assert_eq!(heli_n1_formal.final_sp_cost, 21);
-    assert_eq!(heli_n2_formal.final_sp_cost, 43);
-    assert_eq!(heli_n3_formal.final_sp_cost, 64);
+    assert_eq!(heli_n1_formal.final_sp_cost, 13);
+    assert_eq!(heli_n2_formal.final_sp_cost, 21);
+    assert_eq!(heli_n3_formal.final_sp_cost, 34);
 
-    // Unassisted experience for Helicopter Piloting is markedly more expensive (31 / 63 / 94 SP)
+    // Unassisted experience for Helicopter Piloting is markedly more expensive (19 / 31 / 50 SP)
     let heli_n1_exp = compute_skill_step_sp_cost(
         "piloting_rotary_wing_helicopter",
         1,
@@ -342,7 +342,7 @@ fn test_skill_point_cost_formula_swimming_vs_helicopter() {
         &avg_chars,
         &avg_apts,
     );
-    assert_eq!(heli_n1_exp.final_sp_cost, 31);
+    assert_eq!(heli_n1_exp.final_sp_cost, 19);
 
     // 3. Gifted aviation student (KIN=15, DEX=14, FOC=14, INS=13, APT_KIN=+2)
     let gifted_chars = CharacterCharacteristics {
@@ -365,7 +365,7 @@ fn test_skill_point_cost_formula_swimming_vs_helicopter() {
         &gifted_apts,
     );
     assert!(heli_gifted_n1.final_sp_cost < heli_n1_formal.final_sp_cost);
-    assert_eq!(heli_gifted_n1.final_sp_cost, 10);
+    assert_eq!(heli_gifted_n1.final_sp_cost, 6);
 }
 
 #[test]
@@ -1900,7 +1900,7 @@ fn test_multi_opponent_pool_split_flanking_elevation_objects_and_22_melee_catalo
 fn test_expanded_firearms_bows_less_lethal_explosives_breaching_and_optics() {
     use satya_schema::MaterialClass;
 
-    assert_eq!(CANONICAL_FIREARM_PRESETS.len(), 17);
+    assert_eq!(CANONICAL_FIREARM_PRESETS.len(), 57);
     let m107 = lookup_firearm_preset("barrett_m107_50bmg").expect(".50 BMG preset exists");
     let m107_200 = evaluate_granular_firearm_ballistics(m107, 200.0);
     assert!(m107_200.base_armor_pen >= 10);
@@ -2449,4 +2449,177 @@ fn test_electronic_warfare_surveillance_ecm_eccm_triangulation_and_ew_designer()
             .quirks
             .contains(&PrototypeQuirkId::ProprietaryPartsOnly)
     );
+}
+
+#[test]
+fn test_loadout_carry_holsters_packs_2035_firearms_and_expanded_gear() {
+    // 1. 2035 Firearms & Categories across all 57 presets (including 30 sidearms)
+    assert_eq!(CANONICAL_FIREARM_PRESETS.len(), 57);
+    let sidearm_count = CANONICAL_FIREARM_PRESETS
+        .iter()
+        .filter(|(_, spec)| {
+            matches!(
+                spec.category(),
+                FirearmCategory::PocketBackupPistol
+                    | FirearmCategory::ServiceTacticalPistol
+                    | FirearmCategory::Revolver
+            )
+        })
+        .count();
+    assert_eq!(sidearm_count, 30);
+
+    let g19 = lookup_firearm_preset("glock19_gen5_9mm").expect("Glock 19 exists");
+    assert_eq!(g19.category(), FirearmCategory::ServiceTacticalPistol);
+    assert!(!firearm_preset_is_2035("glock19_gen5_9mm"));
+
+    let g22 = lookup_firearm_preset("glock22_gen5_40sw").expect("Glock 22 .40 S&W exists");
+    assert_eq!(g22.ammo.caliber_id, AmmoCaliberId::Sw40);
+    assert_eq!(g22.category(), FirearmCategory::ServiceTacticalPistol);
+
+    let talon_40 =
+        lookup_firearm_preset("talon_c40_compact_carry").expect("Talon C40 backup exists");
+    assert_eq!(talon_40.category(), FirearmCategory::PocketBackupPistol);
+    assert!(firearm_preset_is_2035("talon_c40_compact_carry"));
+
+    let valkyrie_10 =
+        lookup_firearm_preset("valkyrie_k10_rail_pistol").expect("Valkyrie K10 exists");
+    assert_eq!(valkyrie_10.ammo.caliber_id, AmmoCaliberId::Auto10mm);
+    assert!(firearm_preset_is_2035("valkyrie_k10_rail_pistol"));
+
+    let fiveseven = lookup_firearm_preset("fn_fiveseven_mk3_57").expect("Five-seveN Mk3 exists");
+    assert_eq!(fiveseven.ammo.caliber_id, AmmoCaliberId::Fn57x28);
+
+    let stiletto =
+        lookup_firearm_preset("stiletto_f48_dart_pistol").expect("Stiletto F48 exists");
+    assert_eq!(stiletto.category(), FirearmCategory::ServiceTacticalPistol);
+    assert!(firearm_preset_is_2035("stiletto_f48_dart_pistol"));
+    let ngsw = lookup_firearm_preset("voss_m32_ngsw_68ct").expect("6.8mm CT carbine exists");
+    assert_eq!(ngsw.category(), FirearmCategory::AssaultCarbineRifle);
+    assert!(firearm_preset_is_2035("voss_m32_ngsw_68ct"));
+    let ngsw_eval = evaluate_granular_firearm_ballistics(ngsw, 150.0);
+    assert!(ngsw_eval.base_armor_pen >= 6);
+    assert!(ngsw_eval.base_recoil_r <= 5);
+
+    let nemesis =
+        lookup_firearm_preset("nemesis_etc_86_precision").expect("8.6mm ETC precision exists");
+    assert_eq!(nemesis.category(), FirearmCategory::PrecisionSniper);
+    let nemesis_eval = evaluate_granular_firearm_ballistics(nemesis, 400.0);
+    assert!(nemesis_eval.base_armor_pen >= 10);
+
+    let kestrel_pocket =
+        lookup_firearm_preset("kestrel_c65_caseless_micro").expect("6.5mm caseless micro exists");
+    assert_eq!(kestrel_pocket.category(), FirearmCategory::PocketBackupPistol);
+    let spectre_pdw =
+        lookup_firearm_preset("spectre_f48_flechette_pdw").expect("4.8mm flechette pdw exists");
+    assert_eq!(spectre_pdw.category(), FirearmCategory::PdwSmg);
+
+    // 2. Holster speed vs concealment tradeoffs
+    let thigh = evaluate_item_carry_access(
+        CarrySlotKind::HolsterDropLegThigh,
+        Some(LoadBearingRigId::DropLegThighHolsterRig),
+        19.0,
+        0.98,
+    );
+    assert_eq!(thigh.access_ticks, 3);
+    assert!(thigh.is_overt_impossible_to_conceal);
+
+    let iwb = evaluate_item_carry_access(
+        CarrySlotKind::HolsterIwbAppendix,
+        Some(LoadBearingRigId::ConcealedIwbKydexHolster),
+        19.0,
+        0.98,
+    );
+    assert_eq!(iwb.access_ticks, 5);
+    assert!(!iwb.is_overt_impossible_to_conceal);
+    assert!(iwb.spot_delta_ext >= 4);
+
+    let ankle = evaluate_item_carry_access(CarrySlotKind::HolsterAnkleCuff, None, 15.5, 0.68);
+    assert_eq!(ankle.access_ticks, 12);
+    assert!(!ankle.is_overt_impossible_to_conceal);
+    assert!(ankle.spot_delta_ext >= 6);
+
+    // 3. Backpack compartment timing differences across pack types
+    let sling_main = evaluate_item_carry_access(
+        CarrySlotKind::PackMainCompartment,
+        Some(LoadBearingRigId::SlingCrossbodyPack12L),
+        20.0,
+        1.0,
+    );
+    let clamshell_main = evaluate_item_carry_access(
+        CarrySlotKind::PackMainCompartment,
+        Some(LoadBearingRigId::ClamshellAssaultPack28L),
+        20.0,
+        1.0,
+    );
+    let ruck_main = evaluate_item_carry_access(
+        CarrySlotKind::PackMainCompartment,
+        Some(LoadBearingRigId::TopLoadingRucksack55L),
+        20.0,
+        1.0,
+    );
+    let ruck_deep = evaluate_item_carry_access(
+        CarrySlotKind::PackDeepBuried,
+        Some(LoadBearingRigId::TopLoadingRucksack55L),
+        20.0,
+        1.0,
+    );
+    assert!(sling_main.access_ticks < clamshell_main.access_ticks);
+    assert!(clamshell_main.access_ticks < ruck_main.access_ticks);
+    assert!(ruck_main.access_ticks < ruck_deep.access_ticks);
+    assert_eq!(ruck_deep.access_ticks, 44);
+
+    // 4. Multi-container summary, overload check, and quick-release pack-drop relief
+    let rigs = [
+        LoadBearingRigId::DropLegThighHolsterRig,
+        LoadBearingRigId::TopLoadingRucksack55L,
+    ];
+    let items = [
+        LoadoutItemInput {
+            unit_mass_kg: 0.98,
+            quantity: 1,
+            length_cm: 18.8,
+            slot: CarrySlotKind::HolsterDropLegThigh,
+            container: Some(LoadBearingRigId::DropLegThighHolsterRig),
+            counts_as_worn_armor: false,
+        },
+        LoadoutItemInput {
+            unit_mass_kg: 18.0,
+            quantity: 1,
+            length_cm: 40.0,
+            slot: CarrySlotKind::PackMainCompartment,
+            container: Some(LoadBearingRigId::TopLoadingRucksack55L),
+            counts_as_worn_armor: false,
+        },
+    ];
+    let summary = evaluate_loadout_summary(70.0, 10, &rigs, &items, 0.0);
+    assert!(summary.has_pack_to_drop);
+    assert!(summary.encumbrance.tier.tier_number() >= 2);
+    assert_eq!(summary.post_pack_drop_encumbrance.tier.tier_number(), 0);
+    assert_eq!(summary.containers.len(), 2);
+    assert!((summary.containers[1].contents_mass_kg - 18.0).abs() < 1e-6);
+
+    // 5. All 4 drone control link modes, smart tech, mundane EDC & bridged catalogs
+    assert_eq!(
+        lookup_field_gear_carry_defaults("drone_ctrl_fbw_fiber_spool").2,
+        Some(DroneControlLinkMode::FlyByWireFiberTether)
+    );
+    assert_eq!(
+        lookup_field_gear_carry_defaults("drone_ctrl_rf_fpv_console").2,
+        Some(DroneControlLinkMode::RfEncryptedFhss)
+    );
+    assert_eq!(
+        lookup_field_gear_carry_defaults("drone_ctrl_p2p_optical_tracker").2,
+        Some(DroneControlLinkMode::PointToPointLaserOrDirectional)
+    );
+    assert_eq!(
+        lookup_field_gear_carry_defaults("drone_ctrl_autonomous_tablet").2,
+        Some(DroneControlLinkMode::AutonomousOnboardAi)
+    );
+    assert!(lookup_field_gear_preset("edc_pen_tactical_allweather").is_some());
+    assert!(lookup_field_gear_preset("edc_notebook_waterproof").is_some());
+    assert!(lookup_field_gear_preset("edc_lighter_plasma_arc").is_some());
+    assert!(lookup_field_gear_preset("edc_carabiner_locking_set").is_some());
+    assert!(lookup_field_gear_preset("ordnance:M84_FLASHBANG").is_some());
+    assert!(lookup_field_gear_preset("optic:OPTIC_MICRO_RDS").is_some());
+    assert!(lookup_field_gear_preset("nonfirearm:TASER_CEW").is_some());
 }

@@ -362,7 +362,29 @@ impl Furnisher {
         let start = self.rng.range(0, 4) as usize;
         (0..4).find_map(|i| {
             let (cx, cy, rot) = corners[(start + i) % 4];
-            self.try_place(kind, cx, cy, rot, None, r)
+            let placed = self.try_place(kind, cx, cy, rot, None, r)?;
+            let spec = prop_spec(kind);
+            if spec.base_w_cm < 80 || spec.base_h_cm < 80 {
+                let (eff_w_cm, eff_h_cm) = if rot % 180 == 90 {
+                    (spec.base_h_cm, spec.base_w_cm)
+                } else {
+                    (spec.base_w_cm, spec.base_h_cm)
+                };
+                let inset_x = (50 - (eff_w_cm / 2 + 14)).max(0);
+                let inset_y = (50 - (eff_h_cm / 2 + 14)).max(0);
+                let (dx, dy) = match rot {
+                    0 => (-inset_x, -inset_y),
+                    90 => (inset_x, -inset_y),
+                    180 => (inset_x, inset_y),
+                    _ => (-inset_x, inset_y),
+                };
+                if let Some(last) = self.props.last_mut() {
+                    last.center_x_cm = Some(cx * 100 + 50 + dx);
+                    last.center_y_cm = Some(cy * 100 + 50 + dy);
+                    return Some(*last);
+                }
+            }
+            Some(placed)
         })
     }
 
@@ -602,7 +624,7 @@ impl Furnisher {
                     if !placed_island && r.area() >= 20 {
                         self.scatter(P::RoundTable, r, 1, 0);
                     }
-                    let _ = self.in_corner(P::TrashCan, r);
+                    let _ = self.in_corner(P::IndoorTrashCan, r);
                     let _ = self.in_corner(P::FireExtinguisher, r);
                 } else {
                     self.scatter(P::WoodCrate, r, (area_scale * 2).min(6), 0);
@@ -671,7 +693,7 @@ impl Furnisher {
                     .against_any_wall(P::Armchair, r, None)
                     .or_else(|| self.against_any_wall(P::Loveseat, r, None));
                 let _ = self.in_corner(P::StandingLamp, r);
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::IndoorTrashCan, r);
                 let _ = self.in_corner(P::Planter, r);
             }
             Role::Library => {
@@ -750,7 +772,7 @@ impl Furnisher {
                 if r.w() >= 3 && r.h() >= 3 {
                     self.center_rug(P::RunnerRug, r);
                 }
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::BathroomTrashCan, r);
                 let _ = self.in_corner(P::Planter, r);
             }
             Role::Bathroom
@@ -816,7 +838,7 @@ impl Furnisher {
                     let _ = self.against_any_wall(P::LinenCloset, r, None);
                 }
                 self.center_rug(P::RunnerRug, r);
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::BathroomTrashCan, r);
                 if role == Role::MasterBath {
                     let _ = self.in_corner(P::Planter, r);
                 }
@@ -872,7 +894,7 @@ impl Furnisher {
                     let _ = self.against_any_wall(P::SnackVendingMachine, r, None);
                 }
                 let _ = self.in_corner(P::WaterCooler, r);
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::IndoorTrashCan, r);
                 let _ = self.in_corner(P::FireExtinguisher, r);
                 self.scatter(P::Planter, r, (r.area() / 60).clamp(1, 4) as usize, 0);
             }
@@ -889,7 +911,7 @@ impl Furnisher {
                 }
                 let _ = self.against_any_wall(P::Bookshelf, r, None);
                 let _ = self.in_corner(P::WaterCooler, r);
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::IndoorTrashCan, r);
                 let _ = self.against_any_wall(P::Planter, r, None);
             }
             Role::Breakroom => {
@@ -910,7 +932,7 @@ impl Furnisher {
                 let _ = self.against_any_wall(P::SnackVendingMachine, r, None);
                 let _ = self.in_corner(P::CopyMachine, r);
                 let _ = self.in_corner(P::WaterCooler, r);
-                let _ = self.in_corner(P::TrashCan, r);
+                let _ = self.in_corner(P::IndoorTrashCan, r);
                 let _ = self.in_corner(P::FireExtinguisher, r);
                 let prev = self.props.len();
                 self.scatter(P::RoundTable, r, (r.area() / 24).clamp(2, 6) as usize, 0);

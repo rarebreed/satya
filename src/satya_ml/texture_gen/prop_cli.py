@@ -240,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
             "batch9",
             "batch10",
             "batch11",
+            "batch12",
             "packs",
             "remaining",
             "all",

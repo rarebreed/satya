@@ -5,10 +5,11 @@
 use crate::wasm_client::dom::{escape_html, set_feedback};
 use crate::wasm_client::state::with_state_mut;
 use crate::wasm_client::wizard::{CharacterWizardState, render_character_wizard};
+use crate::wasm_client::wizard_views_stats::WIZ_DICE_ICON_SVG;
 use satya_campaign::{FactionArchetypeId, FactionArchetypeSpec};
 use satya_engine::{
     CareerTermConfig, FormativeLifeEventId, LifeEventChoiceBranch, LifepathBuildConfig,
-    PersonalHobbyId, resolve_formative_life_event,
+    MAX_CAREER_TERMS, PersonalHobbyId, resolve_formative_life_event,
 };
 use wasm_bindgen::prelude::*;
 
@@ -73,18 +74,28 @@ pub fn apply_faction_template_to_wizard(
     let terms: Vec<CareerTermConfig> = spec
         .career_tracks
         .iter()
-        .take(4)
+        .take(MAX_CAREER_TERMS)
         .enumerate()
-        .map(|(idx, &trk)| CareerTermConfig {
-            track: trk,
-            waiver_override: true,
-            off_duty_hobby: if idx == 0 { off_duty_hobby } else { None },
-            life_event_roll_2d20: if idx == 0 {
-                Some(spec.recommended_life_event_roll_2d20)
-            } else {
-                None
-            },
-            ..CareerTermConfig::default()
+        .map(|(idx, &(trk, specialty))| {
+            let service_grade = trk.resolve_service_grade(None);
+            let resolved_spec = trk.resolve_specialty_for_grade(service_grade, specialty);
+            CareerTermConfig {
+                track: trk,
+                service_grade,
+                specialty: resolved_spec,
+                duration_years: Some(
+                    trk.term_duration_policy_for_grade(service_grade, resolved_spec)
+                        .default_years(),
+                ),
+                waiver_override: true,
+                off_duty_hobby: if idx == 0 { off_duty_hobby } else { None },
+                life_event_roll_2d20: if idx == 0 {
+                    Some(spec.recommended_life_event_roll_2d20)
+                } else {
+                    None
+                },
+                ..CareerTermConfig::default()
+            }
         })
         .collect();
     if !terms.is_empty() {
@@ -272,8 +283,8 @@ fn format_life_event_select_and_branch_html(
                 </select>
             </label>
             <div class="btn-row-compact">
-                <button type="button" class="btn btn-sm btn-secondary" onclick="{roll_btn_onclick}">
-                    "Roll 2d20 Life Event"
+                <button type="button" class="btn wiz-roll-btn" onclick="{roll_btn_onclick}">
+                    {WIZ_DICE_ICON_SVG}<span>Roll 2d20 Life Event</span>
                 </button>
             </div>
             {detail_html}

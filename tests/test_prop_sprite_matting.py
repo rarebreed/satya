@@ -17,6 +17,7 @@ from satya_ml.texture_gen import (
     BATCH_9_INDUSTRIAL_FARM_IDS,
     BATCH_10_SCIFI_OFFICE_STREET_IDS,
     BATCH_11_RESTROOM_DINER_FARM_IDS,
+    BATCH_12_INDOOR_TRASH_IDS,
     PILOT_CLINIC_PROP_IDS,
     PROP_SPRITE_CATALOG,
     crop_and_fit_rgba,
@@ -55,15 +56,16 @@ def test_prop_catalog_integrity_and_variant_selection() -> None:
     assert len(BATCH_9_INDUSTRIAL_FARM_IDS) == 8
     assert len(BATCH_10_SCIFI_OFFICE_STREET_IDS) == 8
     assert len(BATCH_11_RESTROOM_DINER_FARM_IDS) == 17
-    assert len(PROP_SPRITE_CATALOG) == 157
+    assert len(BATCH_12_INDOOR_TRASH_IDS) == 2
+    assert len(PROP_SPRITE_CATALOG) == 159
 
     ids = [s.id for s in PROP_SPRITE_CATALOG]
     codes = [s.prop_kind_code for s in PROP_SPRITE_CATALOG]
     all_variant_files = [s.variant_filename(v) for s in PROP_SPRITE_CATALOG for v in range(3)]
-    assert len(set(ids)) == 157
-    assert len(set(codes)) == 157
-    assert len(all_variant_files) == 471
-    assert len(set(all_variant_files)) == 471
+    assert len(set(ids)) == 159
+    assert len(set(codes)) == 159
+    assert len(all_variant_files) == 477
+    assert len(set(all_variant_files)) == 477
 
     for spec in PROP_SPRITE_CATALOG:
         assert spec.filename.endswith(".webp")
@@ -89,9 +91,10 @@ def test_prop_catalog_integrity_and_variant_selection() -> None:
     assert len(select_prop_sprite_specs(batch="batch9")) == 8
     assert len(select_prop_sprite_specs(batch="batch10")) == 8
     assert len(select_prop_sprite_specs(batch="batch11")) == 17
-    assert len(select_prop_sprite_specs(batch="packs")) == 43
+    assert len(select_prop_sprite_specs(batch="batch12")) == 2
+    assert len(select_prop_sprite_specs(batch="packs")) == 45
     assert len(select_prop_sprite_specs(batch="remaining")) == 90
-    assert len(select_prop_sprite_specs(batch="all")) == 157
+    assert len(select_prop_sprite_specs(batch="all")) == 159
     assert [s.id for s in select_prop_sprite_specs(only="utility_van,cot,car")] == [
         "utility_van",
         "cot",

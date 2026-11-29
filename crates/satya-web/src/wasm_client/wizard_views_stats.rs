@@ -10,6 +10,9 @@ use satya_engine::{
     psyche_pole_descriptor,
 };
 
+/// Compact inline d20 SVG icon used on tactile Wizard dice-roll action buttons.
+pub(crate) const WIZ_DICE_ICON_SVG: &str = r#"<svg class="wiz-roll-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><polyline points="3 7 12 13 21 7"/><line x1="12" y1="22" x2="12" y2="13"/></svg>"#;
+
 /// Formats a single `2d4 + 3d5 (drop lowest d5)` or `2d4 + 2d5` roll into compact HTML showing individual dice.
 pub fn format_single_char_roll_badge_html(idx: usize, roll: &SingleCharacteristicRoll) -> String {
     let d4_str = format!("{}d4:[{},{}]", 2, roll.d4_rolls[0], roll.d4_rolls[1]);
@@ -233,17 +236,17 @@ pub(crate) fn format_group_pool_section_html(
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollGroup('{group_slug}')"
                     >
-                        "Roll {title} Pool"
+                        {WIZ_DICE_ICON_SVG}<span>Roll {title} Pool</span>
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardAutoAssignGroup('{group_slug}')"
                     >
-                        "Assign In Order"
+                        Assign In Order
                     </button>
                 </div>
             </div>
@@ -301,10 +304,10 @@ pub(crate) fn format_height_mass_section_html(st: &CharacterWizardState) -> Stri
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollHeightMass()"
                     >
-                        "Roll Correlated Height &amp; Mass"
+                        {WIZ_DICE_ICON_SVG}<span>Roll Correlated Height &amp; Mass</span>
                     </button>
                 </div>
             </div>
@@ -482,17 +485,17 @@ pub(crate) fn format_psyche_step_html(st: &CharacterWizardState) -> String {
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollPsychePool()"
                     >
-                        "Roll 9 × (2d4 + 2d5) Pool"
+                        {WIZ_DICE_ICON_SVG}<span>Roll 9 × (2d4 + 2d5) Pool</span>
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardResetPsycheBalanced()"
                     >
-                        "Set All Balanced (10)"
+                        Set All Balanced (10)
                     </button>
                 </div>
             </div>
@@ -650,17 +653,17 @@ pub(crate) fn format_aptitudes_step_html(st: &CharacterWizardState) -> String {
                 <div class="btn-row-compact">
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn wiz-roll-btn"
                         onclick="window.satyaWizardRollAptitudes()"
                     >
-                        "Roll 11 Aptitudes (Drop 2 Lowest)"
+                        {WIZ_DICE_ICON_SVG}<span>Roll 11 Aptitudes (Drop 2 Lowest)</span>
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardAutoAssignGroup('aptitude')"
                     >
-                        "Assign In Order"
+                        Assign In Order
                     </button>
                 </div>
             </div>

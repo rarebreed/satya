@@ -32,7 +32,8 @@ use satya_engine::economy_gear::{
     preview_next_skill_step_sp,
 };
 use satya_engine::lifepath_catalog::{
-    CareerTermTrack, HighSchoolTrack, RuralYouthArchetype, Stage4Path, StreetGangArchetype,
+    CareerSpecialty, CareerTermTrack, HighSchoolTrack, RuralYouthArchetype, Stage4Path,
+    StreetGangArchetype,
 };
 use satya_engine::lifepath_economy::{
     CareerTermConfig, LifepathBuildConfig, compute_lifepath_baseline_from_config,
@@ -103,21 +104,42 @@ define_coded_enum! {
 }
 
 impl NpcTemplateKind {
+    /// Canonical `(CareerTermTrack, Option<CareerSpecialty>)` preset corresponding to this template.
+    #[must_use]
+    pub const fn primary_career_preset(self) -> (CareerTermTrack, Option<CareerSpecialty>) {
+        match self {
+            Self::Auto | Self::DetectiveInvestigator => (
+                CareerTermTrack::SecurityEnforcementIntelligence,
+                Some(CareerSpecialty::LePatrolDetective),
+            ),
+            Self::MedicalDoctor => (
+                CareerTermTrack::MedicalAndLawProfessional,
+                Some(CareerSpecialty::MedicalSchoolMd),
+            ),
+            Self::CombatSoldier => (
+                CareerTermTrack::MilitaryArmy,
+                Some(CareerSpecialty::MilCombatArms),
+            ),
+            Self::SyndicateEnforcer => {
+                (CareerTermTrack::OrganizedCrimeCartelSyndicate, None)
+            }
+            Self::StemEngineer => (
+                CareerTermTrack::UniversityUndergraduate,
+                Some(CareerSpecialty::StemEngineeringHardScience),
+            ),
+            Self::IntelligenceOperative => (
+                CareerTermTrack::SecurityEnforcementIntelligence,
+                Some(CareerSpecialty::IntelClandestineOps),
+            ),
+            Self::BlueCollarTech => (CareerTermTrack::BlueCollarTradesMerchantMarine, None),
+            Self::FrontierRanger => (CareerTermTrack::RuralAgrarianFrontierRanger, None),
+        }
+    }
+
     /// Canonical [`CareerTermTrack`] corresponding to this resolved template.
     #[must_use]
     pub const fn primary_career_track(self) -> CareerTermTrack {
-        match self {
-            Self::Auto | Self::DetectiveInvestigator => {
-                CareerTermTrack::LawEnforcementSwatDetective
-            }
-            Self::MedicalDoctor => CareerTermTrack::MedicalSchoolAndResidency,
-            Self::CombatSoldier => CareerTermTrack::MilitaryCombatArmsSpecOps,
-            Self::SyndicateEnforcer => CareerTermTrack::OrganizedCrimeCartelSyndicate,
-            Self::StemEngineer => CareerTermTrack::UniversityUndergraduateStem,
-            Self::IntelligenceOperative => CareerTermTrack::IntelligenceServiceClandestine,
-            Self::BlueCollarTech => CareerTermTrack::BlueCollarTradesMerchantMarine,
-            Self::FrontierRanger => CareerTermTrack::RuralAgrarianFrontierRanger,
-        }
+        self.primary_career_preset().0
     }
 
     /// Default public role/callsign title for this template.
@@ -806,8 +828,120 @@ pub fn generate_npc_from_prompt_with_pack(
     let priority_skills =
         apply_prompt_psyche_and_skill_cues(&params.prompt, inferred_template, &mut chars);
 
-    let num_terms = params.career_terms.clamp(1, 4);
-    let track = inferred_template.primary_career_track();
+    let num_terms = params.career_terms.clamp(1, satya_engine::MAX_CAREER_TERMS);
+    let lower_prompt = params.prompt.to_ascii_lowercase();
+    let (default_track, default_spec) = if lower_prompt.contains("space force") || lower_prompt.contains("orbital") {
+        (
+            CareerTermTrack::MilitarySpaceForce,
+            Some(if lower_prompt.contains("special") || lower_prompt.contains("sof") {
+                CareerSpecialty::MilSpecialOperations
+            } else {
+                CareerSpecialty::MilOrbitalOperations
+            }),
+        )
+    } else if lower_prompt.contains("corpsman") || lower_prompt.contains("8404") || lower_prompt.contains("sarc") {
+        (
+            CareerTermTrack::MilitaryNavy,
+            Some(CareerSpecialty::MilMedicalCorps),
+        )
+    } else if lower_prompt.contains("navy") || lower_prompt.contains("submarine") || lower_prompt.contains("nuclear") {
+        (
+            CareerTermTrack::MilitaryNavy,
+            Some(if lower_prompt.contains("nuclear") || lower_prompt.contains("reactor") {
+                CareerSpecialty::MilNavyNuclearPower
+            } else if lower_prompt.contains("submarine") || lower_prompt.contains("sonar") {
+                CareerSpecialty::MilNavySubmarine
+            } else if lower_prompt.contains("diver") || lower_prompt.contains("eod") {
+                CareerSpecialty::MilEodDivingCbrn
+            } else if lower_prompt.contains("seal") || lower_prompt.contains("special") {
+                CareerSpecialty::MilSpecialOperations
+            } else {
+                CareerSpecialty::MilNavySurfaceLine
+            }),
+        )
+    } else if lower_prompt.contains("air force") || lower_prompt.contains("fighter pilot") {
+        (
+            CareerTermTrack::MilitaryAirForce,
+            Some(if lower_prompt.contains("para") || lower_prompt.contains("special") {
+                CareerSpecialty::MilSpecialOperations
+            } else {
+                CareerSpecialty::MilAviation
+            }),
+        )
+    } else if lower_prompt.contains("coast guard") {
+        (
+            CareerTermTrack::MilitaryCoastGuard,
+            Some(CareerSpecialty::MilMaritimeEnforcementSar),
+        )
+    } else if lower_prompt.contains("marine") {
+        (
+            CareerTermTrack::MilitaryMarines,
+            Some(if lower_prompt.contains("raider") || lower_prompt.contains("special") {
+                CareerSpecialty::MilSpecialOperations
+            } else if lower_prompt.contains("mechanic") || lower_prompt.contains("armorer") {
+                CareerSpecialty::MilMechanicsOrdnance
+            } else {
+                CareerSpecialty::MilCombatArms
+            }),
+        )
+    } else if lower_prompt.contains("motor pool")
+        || lower_prompt.contains("91b")
+        || lower_prompt.contains("armorer")
+        || lower_prompt.contains("ordnance")
+    {
+        (
+            CareerTermTrack::MilitaryArmy,
+            Some(CareerSpecialty::MilMechanicsOrdnance),
+        )
+    } else if lower_prompt.contains("humint") || lower_prompt.contains("psyops") || lower_prompt.contains("35m") {
+        (
+            CareerTermTrack::MilitaryArmy,
+            Some(CareerSpecialty::MilHumintCiPsyops),
+        )
+    } else if lower_prompt.contains("quartermaster") || lower_prompt.contains("supply corps") {
+        (
+            CareerTermTrack::MilitaryArmy,
+            Some(CareerSpecialty::MilLogisticsSupply),
+        )
+    } else if lower_prompt.contains("jag") || lower_prompt.contains("military lawyer") {
+        (
+            CareerTermTrack::MilitaryArmy,
+            Some(CareerSpecialty::MilJagLegal),
+        )
+    } else if lower_prompt.contains("lawyer") || lower_prompt.contains("attorney") || lower_prompt.contains("judge") {
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(CareerSpecialty::LawSchoolJdClerkship),
+        )
+    } else if lower_prompt.contains("agronom") || lower_prompt.contains("agricult") || lower_prompt.contains("forestry") {
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(CareerSpecialty::AgricultureForestryVetSci),
+        )
+    } else if lower_prompt.contains("pmc") || lower_prompt.contains("mercenary") {
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(CareerSpecialty::PrivateMilitaryContractor),
+        )
+    } else {
+        inferred_template.primary_career_preset()
+    };
+    let inferred_mil_grade = if lower_prompt.contains("warrant")
+        || lower_prompt.contains("153a")
+        || lower_prompt.contains("cwo")
+    {
+        Some(satya_engine::MilitaryServiceGrade::WarrantOfficer)
+    } else if lower_prompt.contains("officer")
+        || lower_prompt.contains("captain")
+        || lower_prompt.contains("major")
+        || lower_prompt.contains("colonel")
+        || lower_prompt.contains("lieutenant")
+        || lower_prompt.contains("commander")
+    {
+        Some(satya_engine::MilitaryServiceGrade::CommissionedOfficer)
+    } else {
+        None
+    };
     let (origin_roll, stage4_path, hs_track, stage1_talent) = if let Some(spec) = &spec_opt {
         (
             spec.origin_roll_2d20,
@@ -858,25 +992,36 @@ pub fn generate_npc_from_prompt_with_pack(
     };
 
     let career_terms = (0..num_terms)
-        .map(|term_idx| CareerTermConfig {
-            track: spec_opt
+        .map(|term_idx| {
+            let (trk, spec) = spec_opt
                 .as_ref()
                 .map(|s| s.career_tracks[term_idx % s.career_tracks.len()])
-                .unwrap_or(track),
-            term_roll_pairs: [(13, 11), (12, 10)],
-            override_successes: Some(2),
-            waiver_override: true,
-            off_duty_hobby: spec_opt
-                .as_ref()
-                .and_then(|s| s.preferred_hobbies.get(term_idx + 1).copied()),
-            life_event_roll_2d20: if term_idx == 0 {
-                spec_opt
+                .unwrap_or((default_track, default_spec));
+            let service_grade = trk.resolve_service_grade(inferred_mil_grade);
+            let resolved_spec = trk.resolve_specialty_for_grade(service_grade, spec);
+            CareerTermConfig {
+                track: trk,
+                service_grade,
+                specialty: resolved_spec,
+                duration_years: Some(
+                    trk.term_duration_policy_for_grade(service_grade, resolved_spec)
+                        .default_years(),
+                ),
+                term_roll_pairs: [(13, 11), (12, 10)],
+                override_successes: Some(2),
+                waiver_override: true,
+                off_duty_hobby: spec_opt
                     .as_ref()
-                    .map(|s| s.recommended_life_event_roll_2d20)
-            } else {
-                None
-            },
-            ..CareerTermConfig::default()
+                    .and_then(|s| s.preferred_hobbies.get(term_idx + 1).copied()),
+                life_event_roll_2d20: if term_idx == 0 {
+                    spec_opt
+                        .as_ref()
+                        .map(|s| s.recommended_life_event_roll_2d20)
+                } else {
+                    None
+                },
+                ..CareerTermConfig::default()
+            }
         })
         .collect();
 

@@ -437,15 +437,16 @@ pub(crate) fn push_extra_prop_3d(
             }
         }
         PropKind::TrashCan => {
-            push_obb(verts, cx, cz, 0.0, top, 0.28, 0.28, rot, rgb, 0.0);
+            let r = hx.min(hz) * 0.92;
+            push_obb(verts, cx, cz, 0.0, top, r, r, rot, rgb, 0.0);
             push_obb(
                 verts,
                 cx,
                 cz,
                 0.0,
                 top,
-                0.28,
-                0.28,
+                r,
+                r,
                 rot + 45,
                 lighten(rgb, 1.08),
                 0.0,

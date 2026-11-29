@@ -1355,7 +1355,9 @@ pub fn push_dressing_geometry(
             | PropKind::ConferenceTable
             | PropKind::CopyMachine
             | PropKind::StreetLamp
-            | PropKind::BusShelter => {
+            | PropKind::BusShelter
+            | PropKind::IndoorTrashCan
+            | PropKind::BathroomTrashCan => {
                 let _ = crate::wasm_client::map_3d_props_packs::push_pack_prop_3d(
                     verts,
                     p,

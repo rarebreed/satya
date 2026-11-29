@@ -347,7 +347,7 @@ async fn emit_character_sheet_event(
     let meta = state.storage.registry().build_metadata(
         state.next_seq(),
         subjects::CHARACTER_SHEET,
-        3,
+        4,
         sid,
         SessionMode::Ttrpg,
     )?;
@@ -368,7 +368,7 @@ async fn emit_character_sheet_event(
     let framed = state
         .storage
         .registry()
-        .encode_framed(subjects::CHARACTER_SHEET, 3, &ev)?;
+        .encode_framed(subjects::CHARACTER_SHEET, 4, &ev)?;
     state.storage.log_character_sheet(&ev).await?;
     Ok(framed)
 }

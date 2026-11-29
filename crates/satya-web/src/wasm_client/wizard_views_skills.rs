@@ -7,8 +7,8 @@ use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use crate::wasm_client::wizard::CharacterWizardState;
 use crate::wasm_client::wizard_views_lifepath::format_lifepath_step_html;
 use crate::wasm_client::wizard_views_stats::{
-    format_aptitudes_step_html, format_group_pool_section_html, format_height_mass_section_html,
-    format_psyche_step_html,
+    WIZ_DICE_ICON_SVG, format_aptitudes_step_html, format_group_pool_section_html,
+    format_height_mass_section_html, format_psyche_step_html,
 };
 use satya_engine::{
     CANONICAL_SKILL_TREES, CharacterCharacteristics, CharacteristicCode, CharacteristicRollMethod,
@@ -54,11 +54,12 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
         &st.skills,
     );
 
-    let tree_opts: String = std::iter::once((
-        "ALL",
-        "All 8 Hierarchical Skill Trees (89 Canonical Skills)",
-    ))
-    .chain(SkillTreeId::ALL.iter().map(|t| (t.short_code(), t.title())))
+    let all_trees_label = format!(
+        "All 8 Hierarchical Skill Trees ({} Canonical Skills)",
+        CANONICAL_SKILL_TREES.len()
+    );
+    let tree_opts: String = std::iter::once(("ALL", all_trees_label.as_str()))
+        .chain(SkillTreeId::ALL.iter().map(|t| (t.short_code(), t.title())))
     .map(|(code, title)| {
         let sel = if st.skill_tree_filter.eq_ignore_ascii_case(code) {
             " selected"
@@ -281,7 +282,7 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
                                         onclick="window.satyaWizardAdjustSkill('{sk_id}', -1)"
                                         {minus_disabled}
                                     >
-                                        "−1"
+                                        −1
                                     </button>
                                     <button
                                         type="button"
@@ -289,14 +290,14 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
                                         onclick="window.satyaWizardAdjustSkill('{sk_id}', 1)"
                                         {plus_disabled}
                                     >
-                                        "+1 ({next_sp} SP)"
+                                        +1 ({next_sp} SP)
                                     </button>
                                     <button
                                         type="button"
                                         class="btn btn-sm btn-secondary"
                                         onclick="window.satyaLoadSkillPreset('{escaped_name_js}', {roll_n}, {c_val})"
                                     >
-                                        "Load 2d20"
+                                        Load 2d20
                                     </button>
                                 </div>
                             </div>
@@ -370,19 +371,19 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
                         class="btn btn-sm btn-accent"
                         onclick="window.satyaWizardAutoAllocateSkills()"
                     >
-                        "Auto-Allocate Remaining ({rem_sp} SP)"
+                        Auto-Allocate Remaining ({rem_sp} SP)
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardResetPostSchoolSkills()"
                     >
-                        "Reset to Stage 1–4 School Baseline"
+                        Reset to Stage 1–4 School Baseline
                     </button>
                 </div>
             </div>
             <div class="subtitle">
-                <strong>5-Factor SP Step Cost:</strong> <code>Base(N) = 10 × N</code> × <code>Difficulty (1–5: 0.80x–2.50x)</code> × <code>Controller C (±4%/pt)</code> × <code>Aptitude (-15%/+20%)</code> × <code>Training Mode (Formal [FOC+INS] 0.85x vs Experience [INS] 1.00x/1.25x)</code>. Compare <em>Swimming &amp; Diving</em> (Diff 1) vs <em>Piloting (Rotary-Wing / Helicopter &amp; VTOL)</em> (Diff 5). Max post-school gain per skill: <strong>+{max_gain}</strong>.
+                <strong>5-Factor SP Step Cost:</strong> <code>Base(N) = N² + N + 4 (6 / 10 / 16 / 24 / 34 SP)</code> × <code>Difficulty (1–5: 0.80x–2.50x)</code> × <code>Controller C (±4%/pt)</code> × <code>Aptitude (-15%/+20%)</code> × <code>Training Mode (Formal [FOC+INS] 0.85x vs Experience [INS] 1.00x/1.25x)</code>. Compare <em>Swimming &amp; Diving</em> (Diff 1) vs <em>Piloting (Rotary-Wing / Helicopter &amp; VTOL)</em> (Diff 5). Max post-school gain per skill: <strong>+{max_gain}</strong>.
             </div>
         </fieldset>
         {trees_html}"#,
@@ -544,21 +545,21 @@ pub(crate) fn format_summary_step_html(st: &CharacterWizardState) -> String {
                         class="btn btn-sm btn-accent"
                         onclick="window.satyaWizardApplyToSheet()"
                     >
-                        "Apply Character to Active Sheet &amp; Task Roller"
+                        Apply Character to Active Sheet &amp; Task Roller
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardApplyToSheet(); window.satyaCharSheetSaveToVault();"
                     >
-                        "Save to Vault &amp; ~/Satya"
+                        Save to Vault &amp; ~/Satya
                     </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardApplyToSheet(); window.satyaCharSheetExportFile();"
                     >
-                        "Export .satyachar File…"
+                        Export .satyachar File…
                     </button>
                 </div>
             </div>
@@ -706,10 +707,10 @@ pub fn format_character_wizard_html(st: &CharacterWizardState) -> String {
                     <div class="btn-row">
                         <button
                             type="button"
-                            class="btn btn-sm btn-accent"
+                            class="btn wiz-roll-btn"
                             onclick="window.satyaWizardRollAllGroups()"
                         >
-                            "Roll All Characteristic Groups (Physical, Height/Mass, Mental, Sensory &amp; Social)"
+                            {WIZ_DICE_ICON_SVG}<span>Roll All Characteristic Groups (Physical, Height/Mass, Mental, Sensory &amp; Social)</span>
                         </button>
                     </div>
                 </fieldset>
