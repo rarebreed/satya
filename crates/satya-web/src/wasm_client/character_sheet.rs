@@ -23,10 +23,11 @@ use crate::wasm_client::dom::{
     get_element, input_value, roll_browser_die_i32, select_value, set_class, set_text,
     slugify_identifier,
 };
+use crate::wasm_client::dom_tooltip::{TooltipClampSpec, sync_floating_tooltip_dom};
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_engine::{
     AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarrySlotKind, CharacterAptitudes,
-    CharacterCharacteristics, CharacteristicCode, ConditionImpact, ConditionSource, DebtTier,
+    CharacterCharacteristics, CharacteristicCode, CodedEnum, ConditionImpact, ConditionSource, DebtTier,
     HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
     LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
     SocialWoundKind, StructuralWoundTier, TacticalPoolEnvelope, TacticalPoolParams, Triad,
@@ -152,6 +153,8 @@ pub struct CharacterSheetState {
     pub load_bearing_rigs: Vec<LoadBearingRigId>,
     pub carry_placements: BTreeMap<String, CarryPlacementState>,
     pub custom_items: Vec<CustomCarriedItem>,
+    pub selected_equip_zone: Option<String>,
+    pub equip_zone_filter_tables: bool,
     pub hit_zones: [AnatomicalZoneState; 13],
     pub selected_hit_zone: usize,
     pub last_hit_location_roll_d20: Option<i32>,
@@ -216,6 +219,8 @@ impl CharacterSheetState {
             load_bearing_rigs: Vec::new(),
             carry_placements: BTreeMap::new(),
             custom_items: Vec::new(),
+            selected_equip_zone: None,
+            equip_zone_filter_tables: false,
             hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
             selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
             last_hit_location_roll_d20: None,
@@ -535,6 +540,8 @@ impl CharacterSheetState {
                     ],
                     carry_placements: BTreeMap::new(),
                     custom_items: Vec::new(),
+                    selected_equip_zone: None,
+                    equip_zone_filter_tables: false,
                     hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
                     selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
                     last_hit_location_roll_d20: None,
@@ -628,6 +635,8 @@ impl CharacterSheetState {
             load_bearing_rigs,
             carry_placements: BTreeMap::new(),
             custom_items: Vec::new(),
+            selected_equip_zone: None,
+            equip_zone_filter_tables: false,
             hit_zones: HitLocationId::ALL.map(AnatomicalZoneState::new_healthy),
             selected_hit_zone: HitLocationId::ChestRibcageLungs as usize,
             last_hit_location_roll_d20: None,
@@ -1205,6 +1214,11 @@ impl CharacterSheetState {
                             p.container = None;
                         }
                     }
+                    let removed_key = format!("pack:{}", rig.code());
+                    if self.selected_equip_zone.as_deref() == Some(removed_key.as_str()) {
+                        self.selected_equip_zone = None;
+                        self.equip_zone_filter_tables = false;
+                    }
                 }
             }
             "remove_custom" => {
@@ -1488,6 +1502,84 @@ pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
     crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
+}
+
+/// Shows or updates the floating equipment pop-up hover card (`#char-equip-hover-card`) for a body zone or container.
+#[wasm_bindgen]
+pub fn satya_char_sheet_hover_equip_zone(zone_key: String, client_x: f64, client_y: f64) {
+    let tip = with_state(|st| format_equipment_zone_hover_card_html(&st.character_sheet, &zone_key));
+    if let Some((html, est_h)) = tip {
+        sync_floating_tooltip_dom(
+            "char-equip-hover-card",
+            "char-equip-diagram-wrap",
+            true,
+            client_x,
+            client_y,
+            &html,
+            TooltipClampSpec {
+                offset_x_px: 14.0,
+                offset_y_px: 14.0,
+                est_width_px: 316.0,
+                est_height_px: est_h,
+                margin_px: 8.0,
+            },
+        );
+    } else {
+        sync_floating_tooltip_dom(
+            "char-equip-hover-card",
+            "char-equip-diagram-wrap",
+            false,
+            0.0,
+            0.0,
+            "",
+            TooltipClampSpec::default(),
+        );
+    }
+}
+
+/// Hides the floating equipment pop-up hover card (`#char-equip-hover-card`).
+#[wasm_bindgen]
+pub fn satya_char_sheet_clear_equip_hover() {
+    sync_floating_tooltip_dom(
+        "char-equip-hover-card",
+        "char-equip-diagram-wrap",
+        false,
+        0.0,
+        0.0,
+        "",
+        TooltipClampSpec::default(),
+    );
+}
+
+/// Pins or clears a carry location / container on the Equipment Carry Figure and highlights matching rows.
+#[wasm_bindgen]
+pub fn satya_char_sheet_select_equip_zone(zone_key: String) {
+    let trimmed = zone_key.trim();
+    with_state_mut(|st| {
+        if trimmed.is_empty()
+            || st.character_sheet.selected_equip_zone.as_deref() == Some(trimmed)
+        {
+            st.character_sheet.selected_equip_zone = None;
+            st.character_sheet.equip_zone_filter_tables = false;
+        } else {
+            st.character_sheet.selected_equip_zone = Some(trimmed.to_string());
+        }
+    });
+    render_character_sheet();
+}
+
+/// Toggles table filtering to only rows stored at the currently pinned equipment carry location.
+#[wasm_bindgen]
+pub fn satya_char_sheet_toggle_equip_zone_filter() {
+    with_state_mut(|st| {
+        if st.character_sheet.selected_equip_zone.is_some() {
+            st.character_sheet.equip_zone_filter_tables =
+                !st.character_sheet.equip_zone_filter_tables;
+        } else {
+            st.character_sheet.equip_zone_filter_tables = false;
+        }
+    });
+    render_character_sheet();
 }
 
 /// Updates the carry location slot, container rig/pack, or quantity of a carried item on the Character Sheet.

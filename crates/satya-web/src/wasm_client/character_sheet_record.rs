@@ -257,6 +257,8 @@ impl CharacterSheetState {
             .collect();
         self.carry_placements.clear();
         self.custom_items.clear();
+        self.selected_equip_zone = None;
+        self.equip_zone_filter_tables = false;
         for ce in &rec.carried_equipment {
             let slot = CarrySlotKind::from_code_str(&ce.carry_slot)
                 .unwrap_or(CarrySlotKind::CargoPantPocket);

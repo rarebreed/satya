@@ -772,6 +772,9 @@ fn test_character_wizard_and_sheet_roundtrip() {
     );
     for id in [
         "char-human-hit-svg",
+        "char-equip-carry-svg",
+        "char-equip-diagram-wrap",
+        "char-equip-hover-card",
         "char-sheet-skills-table",
         "char-sheet-talents-table",
         "char-sheet-ranged-table",

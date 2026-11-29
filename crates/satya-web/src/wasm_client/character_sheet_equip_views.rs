@@ -6,15 +6,16 @@
 //! tables and equipment loadout tables remain modular and host-testable.
 
 use crate::wasm_client::character_sheet::{
-    CANONICAL_FIREARM_PRESETS, CarryPlacementState, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
+    CANONICAL_FIREARM_PRESETS, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
     LOAD_BEARING_CATALOG, lookup_firearm_preset,
 };
+pub use crate::wasm_client::character_sheet_equip_diagram::*;
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
     ARMOR_CATALOG, CarrySlotKind, CodedEnum, EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory,
     LoadBearingCategory, LoadBearingRigId, MELEE_WEAPON_CATALOG, NON_FIREARM_WEAPON_CATALOG,
     RANGED_FIRE_MODES, TACTICAL_OPTICS_GEAR_CATALOG, evaluate_granular_firearm_ballistics,
-    evaluate_item_carry_access, firearm_preset_is_2035, lookup_field_gear_carry_defaults,
+    evaluate_item_carry_access, firearm_preset_is_2035,
 };
 
 fn format_slot_options_html(selected: CarrySlotKind) -> String {
@@ -132,6 +133,27 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     let summary = sheet.compute_loadout_summary();
     let enc = summary.encumbrance;
     let dist_m = sheet.ballistic_range_m;
+    let diagram_model = build_equip_diagram_model(sheet);
+    let active_zone = sheet
+        .selected_equip_zone
+        .as_deref()
+        .filter(|k| diagram_model.hotspot(k).is_some());
+    let filter_active = active_zone.is_some() && sheet.equip_zone_filter_tables;
+    let first_pack = first_equipped_pack_rig(sheet);
+    let equip_svg = format_equipment_carry_figure_svg(&diagram_model, active_zone);
+    let equip_inspector_html = format_equipment_zone_inspector_html(sheet, &diagram_model);
+    let empty_filter_row = |colspan: usize| {
+        format!(
+            r#"<tr><td colspan="{colspan}" class="stat-note">No items in this category stored at the selected location.</td></tr>"#
+        )
+    };
+    let row_class_attr = |row_zone: &str| -> &'static str {
+        if active_zone == Some(row_zone) {
+            r#" class="char-row-selected""#
+        } else {
+            ""
+        }
+    };
 
     let pack_drop_pill = if summary.has_pack_to_drop {
         let drop = summary.post_pack_drop_encumbrance;
@@ -177,7 +199,12 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     let rig_rows: String = summary
         .containers
         .iter()
-        .map(|cs| {
+        .filter_map(|cs| {
+            let row_zone = rig_hotspot_key(cs.rig_id);
+            if filter_active && active_zone != Some(row_zone.as_str()) {
+                return None;
+            }
+            let row_cls = row_class_attr(&row_zone);
             let spec = cs.rig_id.spec();
             let code_js = escape_js_single_quoted_attr(cs.rig_id.code());
             let access_str = if spec.category == LoadBearingCategory::BackpackOrBag {
@@ -211,8 +238,8 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                     spec.concealment_spot_delta_ext
                 )
             };
-            format!(
-                r#"<tr>
+            Some(format!(
+                r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>
                         <div class="stat-note">${cost} · {notes}</div>
@@ -235,10 +262,15 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 cnt = cs.contents_mass_kg,
                 qr = cs.quick_release_ticks,
                 erg = spec.ergonomic_method.ergonomic_factor(),
-            )
+            ))
         })
         .collect::<Vec<_>>()
         .join("");
+    let rig_rows = if rig_rows.is_empty() && filter_active && !summary.containers.is_empty() {
+        empty_filter_row(7)
+    } else {
+        rig_rows
+    };
 
     let mut rig_options = String::new();
     for &cat in &LoadBearingCategory::ALL {
@@ -277,19 +309,16 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .iter()
         .filter_map(|r_id| {
             let spec = lookup_firearm_preset(r_id)?;
+            let placement = resolve_ranged_placement(sheet, r_id, spec.overall_length_cm);
+            let row_zone =
+                resolve_item_hotspot_key(placement.slot, placement.container, "chest", first_pack);
+            if filter_active && active_zone != Some(row_zone.as_str()) {
+                return None;
+            }
+            let row_cls = row_class_attr(&row_zone);
             let bal = evaluate_granular_firearm_ballistics(spec, dist_m);
             let pid_js = escape_js_single_quoted_attr(r_id);
             let key = format!("ranged:{r_id}");
-            let def_slot = if spec.overall_length_cm <= 28.0 {
-                CarrySlotKind::HolsterOwbHipBelt
-            } else {
-                CarrySlotKind::TwoPointTacticalSling
-            };
-            let placement = sheet
-                .carry_placements
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
             let carry_cell = format_carry_controls_cell(
                 &key,
                 placement.slot,
@@ -308,7 +337,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 ""
             };
             Some(format!(
-                r#"<tr>
+                r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>{year_tag}
                         <div class="stat-note">{ammo} · {oal:.0}cm OAL ({bbl:.1}cm bbl) · ${cost}</div>
@@ -347,6 +376,12 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         })
         .collect::<Vec<_>>()
         .join("");
+    let ranged_rows =
+        if ranged_rows.is_empty() && filter_active && !sheet.equipped_ranged_ids.is_empty() {
+            empty_filter_row(11)
+        } else {
+            ranged_rows
+        };
 
     let mut ranged_options = String::new();
     for &cat in &FirearmCategory::ALL {
@@ -395,21 +430,22 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     let melee_rows: String = sheet
         .equipped_melee
         .iter()
-        .map(|&mw_id| {
+        .filter_map(|&mw_id| {
             let spec = mw_id.spec();
             let idx = mw_id as usize;
             let key = format!("melee:{idx}");
             let mass_kg = mw_id.mass_kg();
-            let def_slot = if mass_kg <= 0.01 {
-                CarrySlotKind::WornOnBodyOrHead
+            let placement = resolve_melee_placement(sheet, mw_id);
+            let row_zone =
+                resolve_item_hotspot_key(placement.slot, placement.container, "waist", first_pack);
+            if filter_active && (mass_kg <= 0.01 || active_zone != Some(row_zone.as_str())) {
+                return None;
+            }
+            let row_cls = if mass_kg > 0.01 {
+                row_class_attr(&row_zone)
             } else {
-                CarrySlotKind::DutyBeltPouchOrClip
+                ""
             };
-            let placement = sheet
-                .carry_placements
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
             let carry_cell = format_carry_controls_cell(
                 &key,
                 placement.slot,
@@ -431,8 +467,8 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             } else {
                 "Standard"
             };
-            format!(
-                r#"<tr>
+            Some(format!(
+                r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>
                         <div class="stat-note">Reach {min_r}–{max_r} (Tot {total_reach:+}) · {keep_out} · +{blk} Sweep</div>
@@ -452,10 +488,16 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 tc = spec.base_tc,
                 guard = spec.guard_bonus,
                 blk = spec.block_sweep_force_bonus,
-            )
+            ))
         })
         .collect::<Vec<_>>()
         .join("");
+    let melee_rows =
+        if melee_rows.is_empty() && filter_active && !sheet.equipped_melee.is_empty() {
+            empty_filter_row(7)
+        } else {
+            melee_rows
+        };
 
     let melee_options: String = MELEE_WEAPON_CATALOG
         .iter()
@@ -476,15 +518,21 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     let armor_rows: String = sheet
         .equipped_armor
         .iter()
-        .map(|&ar_id| {
+        .filter_map(|&ar_id| {
             let spec = ar_id.spec();
             let idx = ar_id as usize;
             let key = format!("armor:{idx}");
-            let placement = sheet
-                .carry_placements
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| CarryPlacementState::new(CarrySlotKind::WornOnBodyOrHead, None));
+            let placement = resolve_armor_placement(sheet, ar_id);
+            let row_zone = resolve_item_hotspot_key(
+                placement.slot,
+                placement.container,
+                worn_armor_body_zone_key(ar_id),
+                first_pack,
+            );
+            if filter_active && active_zone != Some(row_zone.as_str()) {
+                return None;
+            }
+            let row_cls = row_class_attr(&row_zone);
             let carry_cell = format_carry_controls_cell(
                 &key,
                 placement.slot,
@@ -498,8 +546,8 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             } else {
                 "Passive Armor".to_string()
             };
-            format!(
-                r#"<tr>
+            Some(format!(
+                r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>
                         <div class="stat-note">${cost} · {exo_note}</div>
@@ -522,10 +570,16 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 vis = spec.pr_visor_weak_spot,
                 btd = spec.blunt_trauma_dampening_btd,
                 wt = spec.weight_kg,
-            )
+            ))
         })
         .collect::<Vec<_>>()
         .join("");
+    let armor_rows =
+        if armor_rows.is_empty() && filter_active && !sheet.equipped_armor.is_empty() {
+            empty_filter_row(7)
+        } else {
+            armor_rows
+        };
 
     let armor_options: String = ARMOR_CATALOG
         .iter()
@@ -545,16 +599,22 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
     let mut gear_rows: String = sheet
         .field_gear
         .iter()
-        .map(|g| {
+        .filter_map(|g| {
+            let (def_len, link_mode, placement) = resolve_gear_placement(sheet, &g.id);
+            let worn_hint = worn_gear_body_zone_key(&g.id, &g.name);
+            let row_zone = resolve_item_hotspot_key(
+                placement.slot,
+                placement.container,
+                worn_hint,
+                first_pack,
+            );
+            if filter_active && active_zone != Some(row_zone.as_str()) {
+                return None;
+            }
+            let row_cls = row_class_attr(&row_zone);
             let id_js = escape_js_single_quoted_attr(&g.id);
             let key = format!("gear:{}", g.id);
             let key_js = escape_js_single_quoted_attr(&key);
-            let (def_len, def_slot, link_mode) = lookup_field_gear_carry_defaults(&g.id);
-            let placement = sheet
-                .carry_placements
-                .get(&key)
-                .cloned()
-                .unwrap_or_else(|| CarryPlacementState::new(def_slot, None));
             let qty = placement.quantity.max(1);
             let total_mass = g.mass_kg * f64::from(qty);
             let assess = evaluate_item_carry_access(
@@ -578,8 +638,8 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             let link_badge = link_mode
                 .map(|m| format!(r#"<span class="pill pill-active">{}</span> "#, escape_html(m.label())))
                 .unwrap_or_default();
-            format!(
-                r#"<tr>
+            Some(format!(
+                r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>
                         <div class="stat-note">{link_badge}{notes}</div>
@@ -605,20 +665,22 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                 erg = assess.ergonomic_method.ergonomic_factor(),
                 mod_val = g.tool_mod,
                 notes = escape_html(&g.notes),
-            )
+            ))
         })
         .collect::<Vec<_>>()
         .join("");
 
     for c_item in &sheet.custom_items {
+        let placement = resolve_custom_placement(sheet, &c_item.id);
+        let row_zone =
+            resolve_item_hotspot_key(placement.slot, placement.container, "waist", first_pack);
+        if filter_active && active_zone != Some(row_zone.as_str()) {
+            continue;
+        }
+        let row_cls = row_class_attr(&row_zone);
         let id_js = escape_js_single_quoted_attr(&c_item.id);
         let key = format!("custom:{}", c_item.id);
         let key_js = escape_js_single_quoted_attr(&key);
-        let placement = sheet
-            .carry_placements
-            .get(&key)
-            .cloned()
-            .unwrap_or_else(|| CarryPlacementState::new(CarrySlotKind::CargoPantPocket, None));
         let qty = placement.quantity.max(1);
         let total_mass = c_item.unit_mass_kg * f64::from(qty);
         let assess = evaluate_item_carry_access(
@@ -640,7 +702,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             c_item.unit_mass_kg,
         );
         gear_rows.push_str(&format!(
-            r#"<tr>
+            r#"<tr{row_cls}>
                 <td>
                     <strong>{name}</strong>
                     <div class="stat-note">{notes}</div>
@@ -665,6 +727,12 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             notes = escape_html(&c_item.notes),
             erg = assess.ergonomic_method.ergonomic_factor(),
         ));
+    }
+    if gear_rows.is_empty()
+        && filter_active
+        && (!sheet.field_gear.is_empty() || !sheet.custom_items.is_empty())
+    {
+        gear_rows = empty_filter_row(8);
     }
 
     let mut gear_options = String::new();
@@ -779,6 +847,16 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                     {signature_pill}
                     {bulky_pill}
                 </div>
+            </div>
+
+            <div class="char-equip-overview-layout">
+                <div class="char-equip-diagram-card">
+                    <div id="char-equip-diagram-wrap" class="char-equip-diagram-wrap">
+                        {equip_svg}
+                        <div id="char-equip-hover-card" class="char-equip-hover-card" style="display:none;" role="tooltip"></div>
+                    </div>
+                </div>
+                {equip_inspector_html}
             </div>
 
             <div class="char-zone-strip">

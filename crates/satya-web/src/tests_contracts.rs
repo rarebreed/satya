@@ -126,9 +126,20 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
     combined_html.push('\n');
     combined_html.push_str(&empty_sheet_html);
     let sheet = wasm_client::CharacterSheetState::from_preset("sara_valkyrie");
-    for section in ["all", "overview", "skills", "equipment", "anatomy", "notes"] {
+    for section in [
+        "ALL",
+        "VAULT",
+        "STATUS",
+        "STATS",
+        "SKILLS",
+        "EQUIPMENT",
+        "NOTES",
+    ] {
         let mut s = sheet.clone();
         s.section_filter = section.to_string();
+        if section == "EQUIPMENT" {
+            s.selected_equip_zone = Some("chest".to_string());
+        }
         combined_html.push('\n');
         combined_html.push_str(&wasm_client::format_character_sheet_html(&s));
     }

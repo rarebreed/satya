@@ -23,6 +23,7 @@
 pub mod auth_session;
 pub mod campaigns_directory;
 pub mod character_sheet;
+pub mod character_sheet_equip_diagram;
 pub mod character_sheet_equip_views;
 pub mod character_sheet_record;
 pub mod character_sheet_status_views;
@@ -402,6 +403,10 @@ macro_rules! for_all_window_callbacks {
             "satyaCharSheetUpdateZone" => satya_char_sheet_update_zone(usize, String, String),
             "satyaCharSheetUpdateStatus" => satya_char_sheet_update_status(String, String),
             "satyaCharSheetModifyEquipment" => satya_char_sheet_modify_equipment(String, String),
+            "satyaCharSheetHoverEquipZone" => satya_char_sheet_hover_equip_zone(String, f64, f64),
+            "satyaCharSheetClearEquipHover" => satya_char_sheet_clear_equip_hover(),
+            "satyaCharSheetSelectEquipZone" => satya_char_sheet_select_equip_zone(String),
+            "satyaCharSheetToggleEquipZoneFilter" => satya_char_sheet_toggle_equip_zone_filter(),
             "satyaCharSheetUpdateCarry" => satya_char_sheet_update_carry(String, String, String),
             "satyaCharSheetAddCustomItem" => satya_char_sheet_add_custom_item(),
             "satyaCharSheetSaveNotes" => satya_char_sheet_save_notes(String),
