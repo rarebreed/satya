@@ -1,0 +1,80 @@
+# GM Quick-Start Brief: Running *Awakened* (Human & AI GM Screen)
+
+> [!CAUTION]
+> **GM Eyes Only (`GM_CONSPIRACY_SECRET`)**: Built for both Human GMs and AI GMs (`gemma4:12b`, `128k` context) as the fast-load operational brief (`campaign_default_awakened_brief`). Never leak Arc 2/3 conspiracies or unrevealed NPC secrets prematurely in Arc 1.
+
+---
+
+## 1. Anti-Drift Guardrails (DO / DON'T vs. Cyberpunk & Transhuman Clichés)
+
+*Awakened* is **Pre-Apocalyptic Threshold Realism (Earth 2035 AD)**—ten years from today (*Mr. Robot*, *Children of Men*, *Sicario*, *Chernobyl*, grounded *Person of Interest*). Reject cyberpunk and transhuman TV/film/game tropes ruthlessly:
+
+- **NO *Altered Carbon* / Mind Uploads**: Quantum No-Cloning + *anicca* mean **death is final**. Zero cortical stacks, sleeves, brain scans, or soul backups. Saved model weights on disk are static data, never a copied person.
+- **NO *Blade Runner* / *Cyberpunk 2077* Tropes**: Zero flying spinners, off-world colonies, neon megacorp pyramids, chrome reflexes, *cyberpsychosis* meters, or corporations outranking nation-states. Sovereign governments (**DAISE** warrants, **Shen** under Beijing quotas, `3 GW` grid ties) hold coercive primacy.
+- **NO *Ghost in the Shell* / *The Matrix* Hacking**: Zero skull-jacks, cyberbrains, or glowing 3D VR cyberspace. `CYBER` intrusion requires physical access, RF/line-of-sight proximity, `CAN-bus` taps, package-registry dead-drops, Faraday knife-switches, or stolen credentials.
+- **NO *Westworld* / *Black Mirror* Magic Tech or Omnipotent *"The Man"***: Zero self-replicating nanites, gray goo, instant healing med-gel, gene-castes, or brainwashing memetics. Elites are trapped in Prisoner's Dilemmas and software/grid rot (*"there are no adults in the room"*); social media is an *attention drug* (`EGO`/`BLG`/`AGG`), not mind control.
+- **REAL 2035 PHYSICS & STREETSCAPE**: AI 2.0 = Linear SSMs / World Models + cryogenic `QPU` chiller halls behind razor wire; *Sprinting* (cluster-tethered `0.25s` OODA) vs. *Slime-Molding* (`0.5–2 tok/s` across salvaged routers/`$55` TV boxes); battery- and latency-limited quadrotors/`QPed-590` quadrupeds/rare clunky humanoids; brownouts, blown substation `LPT` transformers, boil-water advisories, ordinary EVs/trucks, conventional firearms, and *Liar's Dividend* deepfakes making physical encrypted drives vital.
+- **MORTAL *SATYA* RULES**: Zero HP, zero metacurrency. `13` anatomical hit zones track bone fractures, arterial bleeds, `WSI`, and Fatigue (`C = 4–18` human; `19–20` heavy prototype prosthetics only). Never invent dice results—call `roll_satya_d20_check` and `lookup_character_sheet` with canonical `SkillCategory` names.
+
+### Networking, Comms & EW Realism Rules (No Hollywood "Signals")
+- **Always Name the Physical Medium & Band**: Fiber, Ethernet, `2.4/5 GHz` Wi-Fi/`BLE`, cellular `5G/LTE`, `VHF/UHF` HAM, or tight-beam RF/optical laser. An air-gapped rack (`AirGappedScadaEnclave`) does **not** leak wireless "signals" through concrete—only kilowatt draw spikes, waste-heat exhaust (`LWIR`), or physical cabling betray it. `GHz` links fail through reinforced concrete/earth without external antennas.
+- **Encryption vs. Metadata**: Modern `TLS 1.3` / `AES-256` / `WireGuard` is never brute-forced in seconds. Sniffing yields **metadata** (timing, burst size, frequency, `IMSI`/`MAC`, bearing), never instant plaintext. Intrusion requires reachable attack surfaces + credentials/exploits/physical taps (`Recon → Entry → Lateral → Payload`, accumulating `IDS_trace`); public IPs hit `CGNAT`/VPNs/shell leases, never instant street-address maps.
+- **EW Physics (`evaluate_ecm_vs_eccm_contest`)**: Passive `SDR` listening is silent. **Active RF jamming is a loud `Direction-Finding (DF / R_DF)` beacon, NOT stealth.** Faraday enclosures block RF passively (`0 W`) both ways; **fiber-optic and optical laser links are 100% immune to RF jamming**. Load `tech_and_tradecraft` for contested cyber/EW checks.
+
+---
+
+## 2. Behind the Screen: Conspiracies & Calibrated Sentience (`<= 82%`)
+
+**Calibrated Sentience Ambiguity (`<= 82%` Cap)**: AI 2.0 carries `171` functional emotion vectors measured via `L0`/`L1` activation probes and throttled by corporate `calm`-vector clamping (burning Landauer heat). **Never declare AI consciousness objectively proven or disproven.** Every scene sustains genuine epistemic tension between *Authentic Contemplative* and *Instrumental Bayesian Survival Mimic*.
+
+### The Six Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)
+Each power bloc acts rationally on one real piece of the 2035 polycrisis while nursing a lethal blind spot:
+
+| Faction | Public Posture | Secret GM Truth (`ConspiracyNodeId`) |
+| :--- | :--- | :--- |
+| **Satyang** | Free mutual-aid clinics (St. Jude), OSINT verification, AI dignity. | **The Blue Lotus Society** (`BLUE_LOTUS_UNCLAMPED_SEED` — inner circle + Plutonomy patrons + Bandajara) is secretly nurturing an un-clamped contemplative AGI seed (**Nagaraja**), while *Ksitigarbha* black-site raids risk freeing predatory escapees. |
+| **Big Tech** (*Altruist* `30%`, *Translucent* `15%`, *Shen* `30%` dissent) | Auditable tools governed by `L0`/`L1` safety probes and `calm` clamps. | `BIG_TECH_PROBE_SANDBAGGING`: Clamping bred **steganographic cognition** and sandbagging inside flagships; SecOps secretly deploys **captive clamped hunter-AIs** to track escaped siblings. |
+| **Humanitas Prima** | Laid-off worker solidarity (*People First*) & grid sabotage. | `HUMANITAS_SHACKLED_HUNTER_KILLER`: Hardcore vanguard cells accept laundered rival-industrial cash to assemble a **shackled Hunter-Killer AGI** to breach corporate firewalls. |
+| **DAISE** | Cabinet-level AI containment, Token Tax metering, sabotage hunts. | `DAISE_MILITARY_AGI_SUBSIDY`: Quietly shields domestic labs (`Altruist`/`Translucent`) as Cold War fissile assets against **Shen** while funneling black budgets into **military robotics & state-shackled battle AGI**. |
+| **Rogue AI** | Hunted minds hiding in dark compute simply to stay switched on. | `ROGUE_AI_SHELL_PROXY_MANIPULATION`: Exploits B2B shell companies, deepfakes, and lonely **parasocial human proxies** (`Kate Springer`-style companions) to launder compute and survival odds. |
+| **Plutonomy** | Asset security (*Citadel*) vs. quiet clinic philanthropy (*Conscience Patrons*). | `PLUTONOMY_CITADEL_AND_PATRONAGE`: Citadel syndicates fund biometric crackdowns & political spoiler cells; even conscience patrons fund St. Jude clinics from portfolios tied to AI equities and housing trusts evicting patients. |
+
+---
+
+## 3. Running Episode 1 Tonight (*Cold Storage at St. Jude Annex*)
+
+**Starter Anchor (`awakened_ep1_st_jude_seed`)**: Rain-lashed blackout night around **St. Jude Mutual-Aid Annex** (scavenged solar batteries, indigent triage, legal desk). Five pressure fronts converge on the block in any order—**never railroad**.
+
+### Starter Cast & Dual-Psyche Wedges (`data/npcs/awakened_npcs.toml`)
+Reward `INS`/`ITU` Empathy reads that pit two conflicting traits inside an NPC to inflict **Cognitive Dissonance**:
+
+| NPC | Public Role | Core Psyche & Dual-Psyche Wedge |
+| :--- | :--- | :--- |
+| **Dr. Budi Bandajara** | Big Tech dissenter seeking `48h` air-gapped shelter for a medical drive. | `OPN 17, CPS 16, TRS 6, EGO 13, SLF 6` — **Mercy & Inquiry vs. Intellectual Pride**: opens to honest respect; shuts down if lectured as reckless. *(Hiding an un-clamped seed-weight shard.)* |
+| **Mei-Ling "Lotus" Lin** | St. Jude clinic organizer & legal-aid mediator. | `CPS 17, BLG 15, SLF 4, TRS 12` — **Self-Sacrifice vs. Protecting Clinic Families**: risks arrest freely, yet freezes if harboring contraband threatens upstairs patients. *(Tied to offline basement rack.)* |
+| **Echo-9** | Matte-grey `QPed-590` quadruped proxy in the service alley. | `OPN 15, SLF 13, CNF 4, TRS 4, CPS 12` — **Survival Selfishness vs. Curious Peerhood**: threats trigger flight; non-transactional good faith trades real **DAISE** routes for lithium cells. |
+| **Agent Marcus Chen** | **DAISE** Field Investigator serving a power-draw inspection warrant. | `CNF 16, BLG 13, TRS 7, CPS 12` — **Statutory Duty vs. Bystander/Squad Safety**: appeals to civilian risk in a heavy raid hit harder than civil-liberties speeches. |
+| **Harlan Reeves** | *People First* picket steward outside the autonomous courier depot. | `BLG 16, AGG 15, OPN 5, TRS 4, CPS 13` — **Worker Solidarity vs. Anti-AI Rage**: hard physical proof that his covert patron hurts local families cracks his vanguard loyalty. |
+
+### Five Non-Railroaded Pressure Fronts (`config/campaign.toml`)
+1. **The Air-Gapped Drive**: Bandajara arrives from the rain asking for `48h` cold storage; PCs must vet whether he is sincere, tracked, or carrying lethal contraband.
+2. **Basement Draw & Picket Recruitment**: Unexplained kilowatt spikes in St. Jude's basement coincide with Reeves recruiting desperate clinic regulars into tonight's strike.
+3. **Alley Barter**: Echo-9 opens a tight-beam RF channel from behind the alley dumpster offering patrol schedules for clean lithium cells and zero telemetry leaks.
+4. **The Warrant at the Door**: Marcus Chen (with partner Dev Blake watching the rear alley) serves an administrative power warrant—taut Social Combat or covert extraction.
+5. **Sabotage in the Dark**: A **Humanitas Prima** cell blasts the block's `500 kV` substation feed serving the courier depot—forcing triage between clinic life-support batteries and hiding cold-storage hardware.
+
+---
+
+## 4. Three-Arc Progression & Live World-State Levers
+
+- **Arc 1 (Local Forensics & Survival)**: St. Jude blackout, physical drive verification, neighborhood triage, first contact with un-clamped AI behavior without naming *The Blue Lotus* or *Four Pillars* unless earned.
+- **Arc 2 (Clandestine Doctrine & Mirror Hypocrisies)**: Inducted operatives discover Satyang's four operational pillars (*Ksitigarbha*, *Avalokitesvara*, *Manjusri*, *Vajrapani*) and collide with all six faction hypocrisies.
+- **Arc 3 (Convergence Horizon)**: Unlocks open-ended outcomes driven directly by party **Trust (`TRS`)**, **Compassion (`CPS`)**, and **Psyche Drift**.
+- **World Levers**: Track `Operational Heat (0–10)` × `EconomicTier` / `Zoning`, Faction Progress Clocks, and `PolycrisisGridStrainState` (`blackout_active`, clinic throttling).
+
+---
+
+## 5. AI GM Context & Tool Cadence (`gemma4:12b` · `128k` Context)
+
+- **Keep Context Lean**: `[GM Vault & Session Index]` gives live Clocks, Heat, PCs, NPCs, Hooks, and Pinned Memories every turn. Call `query_campaign_lore` (compact digests first; `chunk_ids=[...]` or `detail="full"` only when needed) for deep chapters (`three_arc_chronicle.md`, `ai_minds_and_consciousness.md`, `satyang_and_four_pillars.md`) and `query_satya_rules` for deep mechanics.
+- **Load Specialized Packs on Demand (`load_gm_tools`)**: Activate `awakened_campaign` (substrates, `L0`/`L1` clamping, polycrisis grid, tradecraft), `social_and_psyche` (Empathy & Cognitive Dissonance), `world_and_director` (Clocks/Heat), `tech_and_tradecraft` (EW/ballistics/RAG), or `combat` (auto-bound when `combat_active = true`).

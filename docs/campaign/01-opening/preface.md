@@ -1,6 +1,6 @@
 # Preface: On Truth, Mathematics & Compassion
 
-> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · **Part I:** *Preface* · [Prologue (GM / Spoiler Alert)](prologue.md) · **Next:** [History & The AI Revolution (2025–2035)](../02-world-of-2035/history_and_ai_revolution.md)
+> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Quick-Start Intro](quick_start_introduction.md) · **Part I:** *Preface* · [Prologue (GM / Spoiler Alert)](prologue.md) · **Next:** [History & The AI Revolution (2025–2035)](../02-world-of-2035/history_and_ai_revolution.md)
 
 Every generation tells a story about its machines that is secretly a confession about itself.
 

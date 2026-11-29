@@ -5,6 +5,11 @@
 
 In **Satya**, fighting 2035 surveillance and autonomous hunter-killer networks is governed by the physics of the electromagnetic spectrum: **active RF jamming is never invisible concealment**. Flooding a city block with broadband noise jams unshielded drones, yet turns the jammer itself into a blinding beacon for passive **Direction-Finding (`DF`)** receivers (`+R_DF`). Operatives must weigh passive optical/adversarial spoofing and physical Faraday air-gapping against the risk of tripling `Heat` and summoning a kinetic response.
 
+> [!NOTE] Physical-Layer Networking, Cryptography & RF Baseline
+> - **Medium & Propagation**: Always name the actual physical medium (fiber, copper Ethernet, `2.4/5 GHz` Wi-Fi/`BLE`, cellular `5G/LTE`, `VHF/UHF` HAM, or tight-beam RF/optical laser). Lower `VHF/UHF` bands penetrate structures at modest bandwidth; `GHz`/millimeter-wave and optical links require clear line-of-sight or external cabled antennas and attenuate sharply through reinforced concrete and earth.
+> - **Encryption vs. Metadata (No Instant Decryption)**: Sniffing RF or network packets reveals **metadata** (timing, burst volume, frequency, bearing, `IMSI`/`MAC`), never instant plaintext decryption of `TLS 1.3`, `AES-256`, or `WireGuard`. Public IP addresses resolve to carrier `CGNAT`, VPN exits, or shell cloud leases rather than street addresses.
+> - **Hard Air-Gaps & Optical Immunity**: Air-gapped enclaves (`AirGappedScadaEnclave`) block remote wireless/network exploits completely until physically tapped (betrayed in practice by utility kW draw spikes, thermal exhaust, or physical cable runs). Faraday shielding blocks RF passively (`0 W`, `0 R_DF`) in both directions, and **fiber-optic / optical laser links are 100% immune to RF jamming**.
+
 ---
 
 ## 1. The 2035 Surveillance Stack & Network Intrusion

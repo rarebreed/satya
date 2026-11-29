@@ -336,6 +336,15 @@ def test_part2_hybrid_rag_synonyms_tables_rust_symbols_and_visibility_wall() -> 
         for h in player_hits
     )
 
+    from pathlib import Path
+    from satya_ml.rag.corpus_builder import build_campaign_lore_chunks
+
+    lore_chunks = build_campaign_lore_chunks(Path(__file__).resolve().parent.parent)
+    qs_chunks = [c for c in lore_chunks if c["source_path"].endswith("01-opening/quick_start_introduction.md")]
+    gm_brief_chunks = [c for c in lore_chunks if c["source_path"].endswith("04-chronicle-and-gm/gm_quick_start_brief.md")]
+    assert qs_chunks and all(c["visibility"] == "PUBLIC" for c in qs_chunks)
+    assert gm_brief_chunks and all(c["visibility"] == "GM_CONSPIRACY_SECRET" for c in gm_brief_chunks)
+
     player_tool_out = lookup_public_lore_and_npcs.invoke(
         {"query": "Nagarjuna consciousness Bandajara", "scope": "LORE", "session_id": "test-vis-wall"}
     )
@@ -616,7 +625,12 @@ def test_compact_messages_prevents_orphaned_tool_messages_and_adjacent_humans() 
         AIMessage(content="Reply 6"),
         HumanMessage(content="Current turn"),
     ]
-    compacted = compact_messages_for_supervisor(history)
+    # Default 32/24 window preserves 20 messages uncompacted (minus 1 empty AIMessage and 1 coalesced HumanMessage = 18)
+    default_compacted = compact_messages_for_supervisor(history)
+    assert len(default_compacted) == 18
+    assert not any("Rolling Session Summary" in str(m.content) for m in default_compacted if isinstance(m, SystemMessage))
+
+    compacted = compact_messages_for_supervisor(history, max_messages=16, keep_recent=12)
 
     # First non-System message must not be an orphaned ToolMessage or AIMessage
     non_sys = [m for m in compacted if not isinstance(m, SystemMessage)]
@@ -627,6 +641,15 @@ def test_compact_messages_prevents_orphaned_tool_messages_and_adjacent_humans() 
     for prev, cur in zip(compacted, compacted[1:]):
         assert not (isinstance(prev, HumanMessage) and isinstance(cur, HumanMessage))
     assert any("Turn 3a" in str(m.content) and "Turn 3b" in str(m.content) for m in compacted if isinstance(m, HumanMessage))
+
+    # Over-threshold (>32 msgs) compacts cleanly into Rolling Session Summary + recent window
+    long_history: list[Any] = [SystemMessage(content="System rules")]
+    for idx in range(20):
+        long_history.append(HumanMessage(content=f"Turn {idx}"))
+        long_history.append(AIMessage(content=f"Reply {idx}"))
+    long_compacted = compact_messages_for_supervisor(long_history)
+    assert any("Rolling Session Summary" in str(m.content) for m in long_compacted if isinstance(m, SystemMessage))
+    assert len(long_compacted) <= 26
 
 
 def test_compact_tool_result_for_llm_strips_map_geometry() -> None:

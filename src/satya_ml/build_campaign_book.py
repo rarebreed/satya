@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 22-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 24-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -22,6 +22,14 @@ from satya_ml.build_rules_book import (
 )
 
 CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
+    {
+        "chapter_id": "quick_start_introduction",
+        "part": "Part I: Opening & Prequel Flashpoint",
+        "title": "Quick-Start Introduction to Awakened (Earth 2035 AD)",
+        "relative_path": "01-opening/quick_start_introduction.md",
+        "visibility": "PUBLIC",
+        "description": "Ten-minute spoiler-free onboarding: 2035 reality, why Awakened rejects Altered Carbon / Blade Runner / Cyberpunk tropes, real-2035-tech checklist, six power blocs, and 2-minute Satya rules.",
+    },
     {
         "chapter_id": "preface",
         "part": "Part I: Opening & Prequel Flashpoint",
@@ -93,6 +101,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "relative_path": "03-minds-and-factions/major_and_minor_characters.md",
         "visibility": "PUBLIC",
         "description": "Session-zero profiles for recurring major characters (Dr. Budi Bandajara, Alex Wen, Mei-Ling 'Lotus' Lin, Agent Marcus Chen, Echo-9, Harlan Reeves) and rank-and-file minor encounter NPCs across all six power blocs.",
+    },
+    {
+        "chapter_id": "gm_quick_start_brief",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "GM Quick-Start Brief: Running Awakened (Human & AI GM Screen)",
+        "relative_path": "04-chronicle-and-gm/gm_quick_start_brief.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Terse Human & AI GM screen (campaign_default_awakened_brief): anti-cyberpunk guardrails, <= 82% sentience rule, all 6 Mirror-Hypocrisy conspiracies, Episode 1 NPC wedges, and gemma4:12b tool cadence.",
     },
     {
         "chapter_id": "episode_01_st_jude_annex",
@@ -494,7 +510,7 @@ def build_static_campaign_book(
     <h1>Satya: Awakened (2035 AD) — Campaign Compendium</h1>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 22-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 24-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>

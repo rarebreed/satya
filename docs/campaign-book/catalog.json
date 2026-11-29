@@ -1,8 +1,28 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 22,
+  "chapter_count": 24,
   "chapters": [
+    {
+      "chapter_id": "quick_start_introduction",
+      "part": "Part I: Opening & Prequel Flashpoint",
+      "title": "Quick-Start Introduction to Awakened (Earth 2035 AD)",
+      "relative_path": "01-opening/quick_start_introduction.md",
+      "visibility": "PUBLIC",
+      "description": "Ten-minute spoiler-free onboarding: 2035 reality, why Awakened rejects Altered Carbon / Blade Runner / Cyberpunk tropes, real-2035-tech checklist, six power blocs, and 2-minute Satya rules.",
+      "headings": [
+        "1. Welcome to Earth, 2035 AD (The Vibe in 60 Seconds)",
+        "2. Why *Awakened* Is NOT Cyberpunk or Transhumanism (TV, Movies & Games)",
+        "Five Rules That Keep *Awakened* Grounded (Not Cyberpunk)",
+        "3. The Technology Must Be Real (2035 Reality Checklist)",
+        "3.1 How Networking, Comms & Electronic Warfare Actually Work",
+        "4. How We Got Here (2025\u20132035 in Five Milestones)",
+        "5. The Six Power Blocs at a Glance (Zero Cartoon Villains)",
+        "6. Core *Satya* Rules in 2 Minutes",
+        "7. Where to Read Next"
+      ],
+      "html_file": "quick_start_introduction.html"
+    },
     {
       "chapter_id": "preface",
       "part": "Part I: Opening & Prequel Flashpoint",
@@ -161,6 +181,26 @@
         "Quick-Reference Encounter & \"Cannon Fodder\" Matrix"
       ],
       "html_file": "major_and_minor_characters.html"
+    },
+    {
+      "chapter_id": "gm_quick_start_brief",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "GM Quick-Start Brief: Running Awakened (Human & AI GM Screen)",
+      "relative_path": "04-chronicle-and-gm/gm_quick_start_brief.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Terse Human & AI GM screen (campaign_default_awakened_brief): anti-cyberpunk guardrails, <= 82% sentience rule, all 6 Mirror-Hypocrisy conspiracies, Episode 1 NPC wedges, and gemma4:12b tool cadence.",
+      "headings": [
+        "1. Anti-Drift Guardrails (DO / DON'T vs. Cyberpunk & Transhuman Clich\u00e9s)",
+        "Networking, Comms & EW Realism Rules (No Hollywood \"Signals\")",
+        "2. Behind the Screen: Conspiracies & Calibrated Sentience (`<= 82%`)",
+        "The Six Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
+        "3. Running Episode 1 Tonight (*Cold Storage at St. Jude Annex*)",
+        "Starter Cast & Dual-Psyche Wedges (`data/npcs/awakened_npcs.toml`)",
+        "Five Non-Railroaded Pressure Fronts (`config/campaign.toml`)",
+        "4. Three-Arc Progression & Live World-State Levers",
+        "5. AI GM Context & Tool Cadence (`gemma4:12b` \u00b7 `128k` Context)"
+      ],
+      "html_file": "gm_quick_start_brief.html"
     },
     {
       "chapter_id": "episode_01_st_jude_annex",
@@ -358,6 +398,7 @@
       "description": "Rejecting megacorp sovereignty, omnipotent 'The Man' myths, memetic brainwashing, mind downloading, and magic nanotech in favor of Pre-Apocalyptic Threshold Realism.",
       "headings": [
         "1. Genre Architecture Overview: Cyberpunk vs. Transhumanism vs. *Awakened*",
+        "1.1 Screen & Media Touchstones: Why *Awakened* Isn't *Altered Carbon*, *Blade Runner*, *Ghost in the Shell*, or *Westworld*",
         "2. Sovereign States Over Megacorporations: Rejecting Corporate Extraterritoriality",
         "2.1 Why Big Tech Cannot Conquer Washington or Beijing",
         "2.2 Immovable Physical Assets & Westphalian Resource Realpolitik",

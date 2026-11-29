@@ -5,7 +5,8 @@
 
 use pyo3::prelude::*;
 use satya_campaign::{
-    build_campaign_default_gm_docs, build_campaign_setting_hint, default_active_pack_name,
+    build_campaign_default_gm_docs, build_campaign_player_setting_guardrails,
+    build_campaign_setting_hint, default_active_pack_name,
 };
 use satya_engine::{
     DEFAULT_COMPACT_INDEX_MAX_CHARS, SATYA_ACTION_MODE_COMBAT_PRIMER,
@@ -123,6 +124,13 @@ pub fn get_campaign_default_gm_docs(
     to_py_object(py, &docs)
 }
 
+/// Returns the `PUBLIC` (spoiler-free) setting & realism guardrails for AI Player agents.
+#[pyfunction]
+#[pyo3(signature = (pack_name=None))]
+pub fn get_campaign_player_setting_guardrails(pack_name: Option<&str>) -> String {
+    build_campaign_player_setting_guardrails(resolve_pack_name(pack_name))
+}
+
 /// Registers character digest, rules cheatsheet, and campaign brief helpers on the `satya_py` module.
 pub fn register_character_digest_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(format_character_compact_index_line, m)?)?;
@@ -133,6 +141,7 @@ pub fn register_character_digest_functions(m: &Bound<'_, PyModule>) -> PyResult<
     m.add_function(wrap_pyfunction!(get_core_rules_cheatsheet, m)?)?;
     m.add_function(wrap_pyfunction!(get_action_mode_combat_primer, m)?)?;
     m.add_function(wrap_pyfunction!(get_campaign_default_gm_docs, m)?)?;
+    m.add_function(wrap_pyfunction!(get_campaign_player_setting_guardrails, m)?)?;
     Ok(())
 }
 
@@ -198,6 +207,10 @@ mod tests {
             let docs = get_campaign_default_gm_docs(py, Some("awakened")).unwrap();
             let docs_val = py_to_value(docs.bind(py)).unwrap();
             assert_eq!(docs_val[0]["doc_id"], "campaign_default_awakened_brief");
+
+            let player_guard = get_campaign_player_setting_guardrails(Some("awakened"));
+            assert!(player_guard.contains("Altered Carbon"));
+            assert!(!player_guard.contains("Blue Lotus"));
         });
     }
 }

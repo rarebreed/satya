@@ -44,9 +44,11 @@ pub fn satya_core_rules_cheatsheet() -> String {
         .join(", ");
     format!(
         "[SATYA CORE RULES & SKILL DISCIPLINE]\n\
-- Resolution: `2d20xN` cascade roll-over (`N` pairs for Skill Rank `N`) vs `TN_eff = 31 - C + Delta_ext + Delta_tool` (`+6` momentum carry on success; `-delta_under` carry on failure).\n\
+- Resolution: `2d20xN` cascade roll-over (`N` pairs for Skill Rank `N`) vs `TN_eff = 31 - C + Delta_ext + Delta_tool` (`+6` momentum carry on success; `-delta_under` carry on failure). Zero metacurrency.\n\
 - Canonical Skills Only (NEVER invent generic skill names like 'Technology', 'Hacking', or 'Perception'): Valid `SkillCategory` values are [{cats}]. Before calling for or rolling a check, call `lookup_character_sheet(character, section=\"skills\", category=...)` to get the exact Satya skill name, rank or tree-default penalty (`+4` parent/sibling, `+8` grandparent, or `NO_DEFAULT`), base `TN`, and `tool` dependency.\n\
-- Equipment & Tool Discipline: Check each PC's `[GM Vault & Session Index]` line (`WPN:`, `ARM:`, `TOOLS:`, `PACK:`). Items under `PACK:` (`~`) are stowed and cost ticks to retrieve; missing a `MANDATORY` tool blocks the check; missing a `SITUATIONAL` tool adds `+8/+12 Delta_ext`; kit `tool_mod` (e.g. `-1`, `-2`) applies `Delta_tool`."
+- Equipment & Tool Discipline: Check each PC's `[GM Vault & Session Index]` line (`WPN:`, `ARM:`, `TOOLS:`, `PACK:`). Items under `PACK:` (`~`) are stowed and cost ticks to retrieve; missing a `MANDATORY` tool blocks the check; missing a `SITUATIONAL` tool adds `+8/+12 Delta_ext`; kit `tool_mod` (e.g. `-1`, `-2`) applies `Delta_tool`.\n\
+- Mortal Trauma (Zero HP): No hit points or magic healing; `13` anatomical hit zones track bone fractures, arterial bleeding, Wound Shock (`WSI`), and Fatigue (`C = 4–18` human baseline; `C = 19–20` only via heavy battery/heat-limited 2031–2035 prototype prosthetics).\n\
+- 9-Axis Psyche & Social Combat: Characters carry `9` bipolar traits (`EGO, SLF, OPN, BLG, EXT, CNF, AGG, TRS, CPS`; `1–20`). Persuasion uses `INS`/`ITU` Empathy reads and **Dual-Psyche Wedges** inflicting Cognitive Dissonance—never flat mind-control rolls."
     )
 }
 
@@ -996,6 +998,8 @@ mod tests {
             assert!(core.contains(cat.code()));
         }
         assert!(core.contains("lookup_character_sheet"));
+        assert!(core.contains("Zero HP"));
+        assert!(core.contains("9-Axis Psyche"));
         assert!(SATYA_ACTION_MODE_COMBAT_PRIMER.contains("Tick_start"));
         assert!(SATYA_ACTION_MODE_COMBAT_PRIMER.contains("Effective TC"));
         assert!(SATYA_ACTION_MODE_COMBAT_PRIMER.contains("query_satya_rules"));

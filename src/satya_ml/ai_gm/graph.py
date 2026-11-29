@@ -403,6 +403,10 @@ def _extract_ai_message_text(msg: BaseMessage) -> str:
 
 PRIOR_TURN_TOOL_COMPACT_THRESHOLD_CHARS = 280
 MAX_LLM_TOOL_RESULT_CHARS: Final[int] = 16_000
+MAX_SUPERVISOR_MESSAGES_BEFORE_COMPACT: Final[int] = 32
+KEEP_RECENT_SUPERVISOR_MESSAGES: Final[int] = 24
+ROLLING_SUMMARY_SNIPPET_COUNT: Final[int] = 12
+ROLLING_SUMMARY_SNIPPET_CHARS: Final[int] = 240
 _BULKY_MAP_GEOMETRY_KEYS: Final[frozenset[str]] = frozenset(
     {
         "wall_edges",
@@ -498,7 +502,12 @@ def _merge_human_messages(first: HumanMessage, second: HumanMessage) -> HumanMes
     )
 
 
-def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list[BaseMessage]:
+def compact_messages_for_supervisor(
+    raw_messages: Sequence[BaseMessage],
+    *,
+    max_messages: int = MAX_SUPERVISOR_MESSAGES_BEFORE_COMPACT,
+    keep_recent: int = KEEP_RECENT_SUPERVISOR_MESSAGES,
+) -> list[BaseMessage]:
     """Filter empty AI messages, coalesce adjacent HumanMessages, decay prior-turn payloads, and compact old history."""
     messages = [
         m
@@ -555,9 +564,11 @@ def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list
                     continue
         cleaned.append(m)
 
-    if len(cleaned) > 16:
+    clamped_max = max(2, int(max_messages))
+    clamped_keep = max(1, min(int(keep_recent), clamped_max))
+    if len(cleaned) > clamped_max:
         sys_msgs = [m for m in cleaned[:2] if isinstance(m, SystemMessage)]
-        split_idx = len(cleaned) - 12
+        split_idx = len(cleaned) - clamped_keep
         while split_idx < current_turn_start_idx and isinstance(
             cleaned[split_idx], (ToolMessage, AIMessage)
         ):
@@ -565,8 +576,8 @@ def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list
         older_msgs = [m for m in cleaned[:split_idx] if not isinstance(m, SystemMessage)]
         recent_msgs = cleaned[split_idx:]
         summary_lines = [
-            str(getattr(m, "content", ""))[:180].replace("\n", " ")
-            for m in older_msgs[-8:]
+            str(getattr(m, "content", ""))[:ROLLING_SUMMARY_SNIPPET_CHARS].replace("\n", " ")
+            for m in older_msgs[-ROLLING_SUMMARY_SNIPPET_COUNT:]
             if getattr(m, "content", "")
         ]
         rolling_summary = SystemMessage(

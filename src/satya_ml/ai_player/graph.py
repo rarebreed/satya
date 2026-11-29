@@ -48,7 +48,8 @@ from satya_ml.ai_player.tools import (
     get_player_session_context,
     set_player_session_context,
 )
-from satya_ml.campaign_config import get_pack_default_ai_player
+from satya_ml.campaign_config import get_active_campaign_pack_name, get_pack_default_ai_player
+from satya_py import get_campaign_player_setting_guardrails
 
 logger = logging.getLogger("satya_ml.ai_player.graph")
 
@@ -259,8 +260,14 @@ def build_ai_player_graph(
 
             existing_msgs = list(state.get("messages") or [])
             new_messages: list[BaseMessage] = []
-            if not existing_msgs:
-                new_messages.append(SystemMessage(content=AI_PLAYER_SYSTEM_PROMPT))
+            player_guardrails = get_campaign_player_setting_guardrails(
+                get_active_campaign_pack_name()
+            )
+            player_sys_prompt = f"{AI_PLAYER_SYSTEM_PROMPT}\n\n{player_guardrails}".strip()
+            existing_sys = next((m for m in existing_msgs if isinstance(m, SystemMessage)), None)
+            if existing_sys is None or str(getattr(existing_sys, "content", "")) != player_sys_prompt:
+                sys_id = getattr(existing_sys, "id", None) or f"player-sys-{session_id}-{player_user_id}"
+                new_messages.append(SystemMessage(content=player_sys_prompt, id=sys_id))
 
             scene_prompt = str(
                 trigger.get("content")

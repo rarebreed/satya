@@ -14,10 +14,12 @@ from satya_py import (
     format_character_compact_index_line,
     get_action_mode_combat_primer,
     get_campaign_default_gm_docs,
+    get_campaign_player_setting_guardrails,
     get_core_rules_cheatsheet,
     query_character_skills_digest,
 )
 from satya_ml.ai_gm.graph import build_ai_gm_graph
+from satya_ml.ai_player.graph import build_ai_player_graph
 from satya_ml.ai_gm.tools import (
     get_session_gm_docs,
     lookup_character_sheet,
@@ -119,10 +121,28 @@ def test_satya_py_digests_and_categorized_skills_roundtrip() -> None:
 
     cheatsheet = get_core_rules_cheatsheet("awakened")
     assert "ATHLETIC" in cheatsheet and "CYBER" in cheatsheet
+    assert "Zero HP" in cheatsheet and "9-Axis Psyche" in cheatsheet
+    assert "Altered Carbon" in cheatsheet
+    assert "Blade Runner" in cheatsheet
+    assert "Ghost in the Shell" in cheatsheet
+    assert "Direction-Finding" in cheatsheet
+    assert "metadata" in cheatsheet
+    assert "fiber" in cheatsheet
     assert "Awakened (2035) Setting & Faction Primer" in cheatsheet
+    assert len(cheatsheet) < 6200
     combat_primer = get_action_mode_combat_primer()
     assert "Effective TC" in combat_primer
     assert "query_satya_rules" in combat_primer
+
+    player_guard = get_campaign_player_setting_guardrails("awakened")
+    assert "Altered Carbon" in player_guard and "2035" in player_guard
+    assert "Direction-Finding" in player_guard
+    assert "metadata" in player_guard
+    assert "fiber" in player_guard
+    assert len(player_guard) < 2000
+    assert "Blue Lotus" not in player_guard
+    assert "Four Pillars" not in player_guard
+    assert "Mirror-Hypocris" not in player_guard
 
 
 def test_lookup_character_sheet_sections_and_category_filter() -> None:
@@ -284,5 +304,52 @@ def test_graph_frontloads_cheatsheet_equipment_index_and_conditional_combat_prim
         assert "[SATYA ACTION MODE COMBAT PRIMER" in sys_cb
         assert "Effective TC" in sys_cb
         assert "Tick_start" in sys_cb
+
+        gm_docs = get_campaign_default_gm_docs("awakened")
+        assert len(gm_docs) == 1
+        assert 4000 < gm_docs[0]["char_count"] < 14_000
+        assert "Dual-Psyche" in gm_docs[0]["sanitized_content"]
+        assert "Altered Carbon" in gm_docs[0]["sanitized_content"]
+    finally:
+        set_campaign_pack_override(None)
+
+
+def test_ai_player_graph_includes_spoiler_free_awakened_guardrails() -> None:
+    captured_sys: list[str] = []
+
+    class RecordingPlayerModel:
+        def bind_tools(self, _tools: list[Any]) -> RecordingPlayerModel:
+            return self
+
+        def invoke(self, messages: list[Any]) -> AIMessage:
+            sys_msg = next((m for m in messages if isinstance(m, SystemMessage)), None)
+            captured_sys.append(str(getattr(sys_msg, "content", "")))
+            return AIMessage(content="I inspect the alley from cover.")
+
+    sid = "player-guardrail-test"
+    try:
+        set_campaign_pack_override("awakened")
+        player_graph = build_ai_player_graph(chat_model=RecordingPlayerModel())
+        player_graph.invoke(
+            {
+                "session_id": sid,
+                "player_user_id": "u-mateo",
+                "player_display_name": "Mateo Vance",
+                "character_sheet": _sample_pc(),
+                "trigger_event": {
+                    "event_id": "ev-player-1",
+                    "player_user_id": "u-mateo",
+                    "content": "You step into the alley behind St. Jude Annex.",
+                },
+            },
+            config={"configurable": {"thread_id": f"{sid}:u-mateo"}},
+        )
+        assert captured_sys
+        sys_txt = captured_sys[-1]
+        assert "[AWAKENED (EARTH 2035 AD) — PLAYER REALISM GUARDRAILS]" in sys_txt
+        assert "Altered Carbon" in sys_txt
+        assert "Blue Lotus" not in sys_txt
+        assert "Four Pillars" not in sys_txt
+        assert "Mirror-Hypocris" not in sys_txt
     finally:
         set_campaign_pack_override(None)
