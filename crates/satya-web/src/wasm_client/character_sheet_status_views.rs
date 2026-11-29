@@ -653,6 +653,7 @@ pub fn format_character_notes_and_lifepath_html(sheet: &CharacterSheetState) -> 
                     rows="5"
                     placeholder="Write character notes, mission objectives, ammo/consumable tracking, contacts, or injury log..."
                     oninput="window.satyaCharSheetSaveNotes('input')"
+                    onchange="window.satyaCharSheetSaveNotes('change')"
                 >{notes}</textarea>
             </div>
 

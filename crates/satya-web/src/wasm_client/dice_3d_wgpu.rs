@@ -7,7 +7,10 @@ use crate::wasm_client::dice_3d::{
     build_polyhedral_mesh, compute_view_proj_matrix_with_camera, generate_dice_numeral_atlas_rgba8,
     pack_model_matrix, vec3_dot, vec3_sub,
 };
-use crate::wasm_client::dice_3d::{DiceCameraConfig, DiceMaterialConfig, DicePhysicsScene};
+use crate::wasm_client::dice_3d::{
+    DICE_PAIR_PALETTE_STORAGE_KEY, DiceCameraConfig, DiceMaterialConfig, DicePairColor,
+    DicePairPaletteConfig, DicePhysicsScene,
+};
 use satya_schema::WgpuDiceSpec;
 use wasm_bindgen::JsCast;
 
@@ -42,6 +45,8 @@ struct VertexInput {
     @location(5) model_1: vec4<f32>,
     @location(6) model_2: vec4<f32>,
     @location(7) model_3: vec4<f32>,
+    @location(8) base_color: vec4<f32>,
+    @location(9) ink_color: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -50,6 +55,8 @@ struct VertexOutput {
     @location(1) world_normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) edge_dist: f32,
+    @location(4) base_color: vec4<f32>,
+    @location(5) ink_color: vec4<f32>,
 };
 
 @vertex
@@ -63,6 +70,8 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     out.world_normal = normalize(rot_m * in.normal);
     out.uv = in.uv;
     out.edge_dist = in.edge_factors.x;
+    out.base_color = in.base_color;
+    out.ink_color = in.ink_color;
     return out;
 }
 
@@ -80,14 +89,14 @@ fn fs_back(in: VertexOutput) -> @location(0) vec4<f32> {
     let grid_uv = fract(in.world_pos.xz * 0.85);
     let grid_line = (1.0 - smoothstep(0.0, 0.06, min(grid_uv.x, 1.0 - grid_uv.x)))
         + (1.0 - smoothstep(0.0, 0.06, min(grid_uv.y, 1.0 - grid_uv.y)));
-    let tray_refract = vec3<f32>(0.08, 0.18, 0.30) * clamp(grid_line, 0.0, 1.0) * (1.0 - scene.base_color.a);
+    let tray_refract = vec3<f32>(0.08, 0.18, 0.30) * clamp(grid_line, 0.0, 1.0) * (1.0 - in.base_color.a);
     let view_tint = max(dot(-n, v), 0.0) * 0.04;
 
-    let body_rgb = scene.base_color.rgb * (0.30 + 0.38 * ndl + view_tint)
-        + mix(scene.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.38) * edge_highlight * 0.44
+    let body_rgb = in.base_color.rgb * (0.30 + 0.38 * ndl + view_tint)
+        + mix(in.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.38) * edge_highlight * 0.44
         + tray_refract;
-    let mixed_rgb = mix(body_rgb, scene.ink_color.rgb * 0.72, ink_mask * 0.52);
-    let back_alpha = clamp(scene.base_color.a * 0.40 + edge_highlight * 0.24 + ink_mask * 0.20, 0.05, 0.80);
+    let mixed_rgb = mix(body_rgb, in.ink_color.rgb * 0.72, ink_mask * 0.52);
+    let back_alpha = clamp(in.base_color.a * 0.40 + edge_highlight * 0.24 + ink_mask * 0.20, 0.05, 0.80);
     return vec4<f32>(mixed_rgb, back_alpha);
 }
 
@@ -108,12 +117,12 @@ fn fs_front(in: VertexOutput) -> @location(0) vec4<f32> {
     let edge_bevel = 1.0 - smoothstep(0.0, 0.07, in.edge_dist);
     let ink_mask = textureSample(numeral_tex, numeral_sampler, in.uv).a;
 
-    let lit_body = scene.base_color.rgb * (0.24 + 0.64 * diff1 + diff2)
+    let lit_body = in.base_color.rgb * (0.24 + 0.64 * diff1 + diff2)
         + vec3<f32>(1.0, 1.0, 1.0) * spec
-        + mix(scene.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.55) * (fresnel * 0.40 + edge_bevel * 0.28);
+        + mix(in.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.55) * (fresnel * 0.40 + edge_bevel * 0.28);
 
-    let final_rgb = mix(lit_body, scene.ink_color.rgb, ink_mask);
-    let glass_base = mix(scene.base_color.a * 0.50, 1.0, pow(scene.base_color.a, 3.2));
+    let final_rgb = mix(lit_body, in.ink_color.rgb, ink_mask);
+    let glass_base = mix(in.base_color.a * 0.50, 1.0, pow(in.base_color.a, 3.2));
     let body_alpha = clamp(glass_base + fresnel * 0.16 + spec * 0.35 + edge_bevel * 0.14, 0.06, 1.0);
     let final_alpha = max(body_alpha, ink_mask * 0.96);
     return vec4<f32>(final_rgb, final_alpha);
@@ -169,6 +178,8 @@ mod webgpu_runtime {
         pub initializing: bool,
         pub canvas_listeners_attached: bool,
         pub material: DiceMaterialConfig,
+        pub pair_palette: DicePairPaletteConfig,
+        pub pair_palette_loaded: bool,
         pub camera: DiceCameraConfig,
         pub active_drag: Option<(CanvasDragMode, i32, i32)>,
         pub scene: Option<DicePhysicsScene>,
@@ -583,6 +594,16 @@ mod webgpu_runtime {
                         offset: 48,
                         shader_location: 7,
                     },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Float32x4,
+                        offset: 64,
+                        shader_location: 8,
+                    },
+                    wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Float32x4,
+                        offset: 80,
+                        shader_location: 9,
+                    },
                 ],
             },
         ];
@@ -695,16 +716,23 @@ mod webgpu_runtime {
         };
 
         // Sort dice back-to-front relative to camera eye for accurate translucent compositing
+        let total_dice = scene.dice.len();
         let mut instances_with_dist: Vec<(f32, DieInstanceData)> =
-            Vec::with_capacity(scene.dice.len());
-        for i in 0..scene.dice.len() {
+            Vec::with_capacity(total_dice);
+        for i in 0..total_dice {
             let (pos, rot) = scene.sample_die_transform(i, scene.progress);
             let diff = vec3_sub(pos, eye);
             let dist_sq = vec3_dot(diff, diff);
+            let die_kind = scene.dice[i].kind;
+            let (base_color, ink_color) =
+                ctrl.pair_palette
+                    .resolve_die_colors(i, die_kind, total_dice, &ctrl.material);
             instances_with_dist.push((
                 dist_sq,
                 DieInstanceData {
                     model: pack_model_matrix(pos, rot),
+                    base_color,
+                    ink_color,
                 },
             ));
         }
@@ -822,6 +850,8 @@ mod webgpu_runtime {
     pub struct DiceRendererController {
         pub pipeline: Option<()>,
         pub material: DiceMaterialConfig,
+        pub pair_palette: DicePairPaletteConfig,
+        pub pair_palette_loaded: bool,
         pub camera: DiceCameraConfig,
         pub scene: Option<DicePhysicsScene>,
         pub anim_start_ms: f64,
@@ -903,19 +933,178 @@ pub fn sync_camera_dom_from_config(cam: &DiceCameraConfig) {
     );
 }
 
+fn ensure_pair_palette_loaded(ctrl: &mut webgpu_runtime::DiceRendererController) {
+    if !ctrl.pair_palette_loaded {
+        ctrl.pair_palette_loaded = true;
+        if let Some(raw) = crate::wasm_client::dom::local_storage_get(DICE_PAIR_PALETTE_STORAGE_KEY)
+            && let Some(parsed) = DicePairPaletteConfig::from_storage_json(&raw)
+        {
+            ctrl.pair_palette = parsed;
+        }
+    }
+}
+
+/// Synchronizes the DOM 2d20 pair color controls (`#dice-pair-colors-enabled`,
+/// `#dice-pair-randomize-roll`, and `#dice-pair-base-{1..=8}` / `#dice-pair-ink-{1..=8}`) from `cfg`.
+pub fn sync_pair_palette_dom_from_config(cfg: &DicePairPaletteConfig) {
+    crate::wasm_client::dom::set_input_checked("dice-pair-colors-enabled", cfg.pair_colors_enabled);
+    crate::wasm_client::dom::set_input_checked("dice-pair-randomize-roll", cfg.randomize_per_roll);
+    for (idx, pair) in cfg.pairs.iter().enumerate() {
+        let slot = idx + 1;
+        crate::wasm_client::dom::set_input_value(
+            &format!("dice-pair-base-{slot}"),
+            &pair.base_color_hex,
+        );
+        crate::wasm_client::dom::set_input_value(
+            &format!("dice-pair-ink-{slot}"),
+            &pair.ink_color_hex,
+        );
+    }
+}
+
+/// Loads the persisted 2d20 pair palette from `localStorage` (if present) and syncs the DOM controls.
+pub fn ensure_pair_palette_loaded_and_synced_dom() {
+    if crate::wasm_client::dom::window().is_none() {
+        return;
+    }
+    let cfg = webgpu_runtime::with_dice_controller(|ctrl| {
+        ensure_pair_palette_loaded(ctrl);
+        ctrl.pair_palette.clone()
+    });
+    sync_pair_palette_dom_from_config(&cfg);
+}
+
+/// Returns the active [`DicePairPaletteConfig`] (loading from `localStorage` if not yet initialized).
+pub fn current_dice_pair_palette() -> DicePairPaletteConfig {
+    webgpu_runtime::with_dice_controller(|ctrl| {
+        ensure_pair_palette_loaded(ctrl);
+        ctrl.pair_palette.clone()
+    })
+}
+
 /// Spawns a new 3D physics roll in the WebGPU dice canvas and starts the throw animation.
 pub fn spawn_wgpu_dice_scene(spec: &WgpuDiceSpec) {
     if crate::wasm_client::dom::window().is_none() {
         return;
     }
-    webgpu_runtime::with_dice_controller(|ctrl| {
-        ctrl.scene = Some(DicePhysicsScene::from_spec(spec));
+    let randomized_cfg = webgpu_runtime::with_dice_controller(|ctrl| {
+        ensure_pair_palette_loaded(ctrl);
+        let scene = DicePhysicsScene::from_spec(spec);
+        let first_kind = scene
+            .dice
+            .first()
+            .map(|d| d.kind)
+            .unwrap_or(crate::wasm_client::dice_3d::DieKind::D20);
+        let die_count = scene.dice.len();
+        let mut updated_palette = None;
+        if ctrl.pair_palette.pair_colors_enabled
+            && ctrl.pair_palette.randomize_per_roll
+            && DicePairPaletteConfig::is_multi_2d20_roll(first_kind, die_count)
+        {
+            ctrl.pair_palette.randomize_from_seed(spec.physics_seed as u64);
+            crate::wasm_client::dom::local_storage_set(
+                DICE_PAIR_PALETTE_STORAGE_KEY,
+                &ctrl.pair_palette.to_storage_json(),
+            );
+            updated_palette = Some(ctrl.pair_palette.clone());
+        }
+        ctrl.scene = Some(scene);
         ctrl.anim_start_ms = js_sys::Date::now();
         if ctrl.pipeline.is_some() {
             webgpu_runtime::render_current_frame(ctrl);
             webgpu_runtime::start_animation_loop_if_needed(ctrl);
         }
+        updated_palette
     });
+    if let Some(cfg) = randomized_cfg {
+        sync_pair_palette_dom_from_config(&cfg);
+    }
+    webgpu_runtime::ensure_webgpu_initialized_and_render();
+}
+
+/// Reads the 2d20 pair color controls and up to 8 `(body, ink)` color pickers from the DOM,
+/// persists them to `localStorage`, and re-renders the 3D WebGPU dice canvas.
+pub fn sync_dice_pair_palette_from_dom_and_render() {
+    if crate::wasm_client::dom::window().is_none() {
+        return;
+    }
+    let pair_colors_enabled = crate::wasm_client::dom::input_checked("dice-pair-colors-enabled");
+    let randomize_per_roll = crate::wasm_client::dom::input_checked("dice-pair-randomize-roll");
+    let current = current_dice_pair_palette();
+    let pairs = std::array::from_fn(|idx| {
+        let slot = idx + 1;
+        let base_raw = crate::wasm_client::dom::input_value(&format!("dice-pair-base-{slot}"));
+        let ink_raw = crate::wasm_client::dom::input_value(&format!("dice-pair-ink-{slot}"));
+        DicePairColor::from_hex(
+            if base_raw.is_empty() {
+                &current.pairs[idx].base_color_hex
+            } else {
+                &base_raw
+            },
+            if ink_raw.is_empty() {
+                &current.pairs[idx].ink_color_hex
+            } else {
+                &ink_raw
+            },
+        )
+    });
+    let next_cfg = DicePairPaletteConfig {
+        pair_colors_enabled,
+        randomize_per_roll,
+        pairs,
+    };
+    crate::wasm_client::dom::local_storage_set(
+        DICE_PAIR_PALETTE_STORAGE_KEY,
+        &next_cfg.to_storage_json(),
+    );
+    webgpu_runtime::with_dice_controller(|ctrl| {
+        ctrl.pair_palette_loaded = true;
+        ctrl.pair_palette = next_cfg;
+        webgpu_runtime::render_current_frame(ctrl);
+    });
+    webgpu_runtime::ensure_webgpu_initialized_and_render();
+}
+
+/// Randomizes all 8 `2d20` color pairs, persists to `localStorage`, updates the DOM pickers, and re-renders.
+pub fn randomize_dice_pair_palette_and_render() {
+    if crate::wasm_client::dom::window().is_none() {
+        return;
+    }
+    #[cfg(target_arch = "wasm32")]
+    let seed = ((js_sys::Math::random() * 9_000_000_000_000.0) as u64) ^ (js_sys::Date::now() as u64);
+    #[cfg(not(target_arch = "wasm32"))]
+    let seed = 0x5a7a_d1ce_u64;
+
+    let updated = webgpu_runtime::with_dice_controller(|ctrl| {
+        ensure_pair_palette_loaded(ctrl);
+        ctrl.pair_palette.randomize_from_seed(seed);
+        crate::wasm_client::dom::local_storage_set(
+            DICE_PAIR_PALETTE_STORAGE_KEY,
+            &ctrl.pair_palette.to_storage_json(),
+        );
+        webgpu_runtime::render_current_frame(ctrl);
+        ctrl.pair_palette.clone()
+    });
+    sync_pair_palette_dom_from_config(&updated);
+    webgpu_runtime::ensure_webgpu_initialized_and_render();
+}
+
+/// Resets all 8 `2d20` color pairs to their default high-contrast palette, persists, and re-renders.
+pub fn reset_dice_pair_palette_and_render() {
+    if crate::wasm_client::dom::window().is_none() {
+        return;
+    }
+    let updated = webgpu_runtime::with_dice_controller(|ctrl| {
+        ctrl.pair_palette_loaded = true;
+        ctrl.pair_palette = DicePairPaletteConfig::default();
+        crate::wasm_client::dom::local_storage_set(
+            DICE_PAIR_PALETTE_STORAGE_KEY,
+            &ctrl.pair_palette.to_storage_json(),
+        );
+        webgpu_runtime::render_current_frame(ctrl);
+        ctrl.pair_palette.clone()
+    });
+    sync_pair_palette_dom_from_config(&updated);
     webgpu_runtime::ensure_webgpu_initialized_and_render();
 }
 

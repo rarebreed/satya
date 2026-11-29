@@ -511,6 +511,9 @@ fn post_prop_edit_if_in_session(
     edit_prop: Option<MapPropPlacement>,
     clear_prop_at_cm: Option<(i32, i32)>,
 ) {
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        return;
+    }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
     let (Some(token), Some(sid)) = (auth_token, session_id) else {
         return;
@@ -541,6 +544,9 @@ pub(crate) fn post_edge_edit_if_in_session(
     r: MapEdgeRef,
     next: Option<WallEdgeKind>,
 ) {
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        return;
+    }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
     let (Some(token), Some(sid)) = (auth_token, session_id) else {
         return;

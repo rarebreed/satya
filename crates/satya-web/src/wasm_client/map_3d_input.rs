@@ -37,7 +37,9 @@ fn local_user_is_observer_in_session() -> bool {
 }
 
 fn post_set_active_floor_if_in_session(floor_idx: i32) {
-    if !crate::wasm_client::map_2d_camera::local_user_can_author_map() {
+    if !crate::wasm_client::map_2d_camera::local_user_can_author_map()
+        || crate::wasm_client::map_3d::is_map_draft_mode()
+    {
         return;
     }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
@@ -323,7 +325,9 @@ pub fn continue_session_map_in_direction(dir: satya_schema::MapContinuationDir) 
         return;
     }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let has_session = auth_token.is_some() && session_id.is_some();
+    let has_session = auth_token.is_some()
+        && session_id.is_some()
+        && !crate::wasm_client::map_3d::is_map_draft_mode();
 
     let next_action = with_map_ui_mut(|ui| {
         if ui.continuation_in_flight || !satya_maps::tactical_map::can_continue_map(&ui.map, dir) {
@@ -394,6 +398,9 @@ pub(crate) fn post_generate_map_if_in_session(
     grid_height: i32,
     scale: MapScalePreset,
 ) {
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        return;
+    }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
     let (Some(token), Some(sid)) = (auth_token, session_id) else {
         return;
@@ -424,6 +431,9 @@ pub(crate) fn post_generate_map_if_in_session(
 }
 
 fn post_move_token_if_in_session(req: MoveMapTokenRequest) {
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        return;
+    }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
     let (Some(token), Some(sid)) = (auth_token, session_id) else {
         return;

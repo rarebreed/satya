@@ -216,6 +216,26 @@ html[data-tab-icons="false"] .notebook-tab-icon {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     backdrop-filter: blur(6px);
 }
+.map-draft-banner {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 22;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 20px);
+    padding: 6px 10px;
+    background: rgba(51, 35, 12, 0.92);
+    border: 1px solid rgba(245, 158, 11, 0.7);
+    border-radius: 7px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+    backdrop-filter: blur(6px);
+    color: #fde68a;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
 .map-floor-pill,
 .map-floor-move-btn {
     border: 1px solid rgba(148, 163, 184, 0.35);
@@ -301,6 +321,57 @@ html[data-tab-icons="false"] .notebook-tab-icon {
     padding: 2px;
     border: 1px solid var(--border);
     border-radius: 5px;
+    background: var(--bg-2);
+    cursor: pointer;
+}
+.dice-pair-palette-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+.dice-pair-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.dice-pair-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.dice-pair-swatches {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.dice-pair-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-1);
+}
+.dice-pair-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 700;
+}
+.dice-pair-color-input {
+    inline-size: 24px;
+    block-size: 20px;
+    padding: 1px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
     background: var(--bg-2);
     cursor: pointer;
 }
@@ -580,6 +651,23 @@ input[type="range"].dice-opacity-slider:focus-visible {
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+}
+.dice-pair-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid var(--border);
+    margin-inline-end: 4px;
+}
+.dice-pair-tag {
+    font-family: monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-inline-end: 2px;
 }
 .dice-cube {
     display: inline-flex;

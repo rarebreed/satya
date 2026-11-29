@@ -1143,6 +1143,9 @@ fn sync_active_floor_to_server() {
     if !local_user_can_author_map() {
         return;
     }
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        return;
+    }
     let (preset, floor_snap) = with_map_ui(|ui| {
         (
             ui.map

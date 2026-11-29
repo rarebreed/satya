@@ -178,6 +178,11 @@ pub fn satya_select_notebook_tab(tab_id: String) {
 
     if target == "maps" {
         crate::wasm_client::map_3d::refresh_map_dom_and_wgpu();
+        let should_sync_session_map = with_state(|st| st.session_id.is_some() && st.auth_token.is_some())
+            && crate::wasm_client::map_3d::with_map_ui(|ui| ui.map.map_id == "map-starter");
+        if should_sync_session_map {
+            crate::wasm_client::map_3d::sync_session_map_from_server(false);
+        }
     } else if target == "model" {
         crate::wasm_client::model_3d_wgpu::sync_3d_model_viewer_from_dom();
     } else if target == "iggy" {
@@ -194,6 +199,7 @@ pub fn satya_select_notebook_tab(tab_id: String) {
     } else if target == "wizard" {
         crate::wasm_client::wizard::render_character_wizard();
     } else if target == "dice" {
+        crate::wasm_client::dice_3d::ensure_pair_palette_loaded_and_synced_dom();
         crate::wasm_client::dice_3d::sync_dice_material_from_dom_and_render();
         crate::wasm_client::dice_3d::sync_dice_camera_from_dom_and_render();
     }
@@ -211,6 +217,24 @@ pub fn satya_update_dice_material() {
 #[wasm_bindgen]
 pub fn satya_select_dice_material_preset() {
     crate::wasm_client::dice_3d::apply_dice_material_preset_from_dom();
+}
+
+/// Updates the 8-pair `2d20` color palette and toggle flags from DOM inputs and re-renders.
+#[wasm_bindgen]
+pub fn satya_update_dice_pair_palette() {
+    crate::wasm_client::dice_3d::sync_dice_pair_palette_from_dom_and_render();
+}
+
+/// Randomizes the 8 `2d20` color pairs and re-renders the 3D WebGPU dice canvas.
+#[wasm_bindgen]
+pub fn satya_randomize_dice_pair_colors() {
+    crate::wasm_client::dice_3d::randomize_dice_pair_palette_and_render();
+}
+
+/// Resets the 8 `2d20` color pairs to the default high-contrast palette and re-renders.
+#[wasm_bindgen]
+pub fn satya_reset_dice_pair_colors() {
+    crate::wasm_client::dice_3d::reset_dice_pair_palette_and_render();
 }
 
 /// Updates the 3D WebGPU dice camera viewing angle (`#dice-camera-yaw`, `#dice-camera-pitch`) and
@@ -427,17 +451,52 @@ pub fn format_tactical_tokens_html(map: &GmMapUpdateRequest) -> String {
 
 /// Renders an incoming [`GmMapUpdateRequest`] into the `#tabletop-canvas-card` 3D/2D WebGPU diorama, SVG fallback, and token bar.
 pub fn render_map_updated(map: &GmMapUpdateRequest) {
-    crate::wasm_client::map_3d::apply_incoming_map_update(map);
+    crate::wasm_client::map_3d::handle_server_session_map_broadcast(map);
 }
 
-/// Formats an HTML snippet of 3D physics dice cubes and roll notation for `#wgpu-dice-readout`.
-pub fn format_wgpu_dice_roll_html(actor: &Participant, spec: &WgpuDiceSpec) -> String {
-    let cubes: String = spec
-        .outcomes
-        .iter()
-        .map(|val| format!(r#"<span class="dice-cube">{val}</span>"#))
-        .collect::<Vec<_>>()
-        .join("");
+/// Formats an HTML snippet of 3D physics dice cubes and roll notation for `#wgpu-dice-readout`,
+/// using `palette` to group and color-code multi-`2d20` pairs (`4d20`..`16d20`) when enabled.
+pub fn format_wgpu_dice_roll_html_with_palette(
+    actor: &Participant,
+    spec: &WgpuDiceSpec,
+    palette: &crate::wasm_client::dice_3d::DicePairPaletteConfig,
+) -> String {
+    let (kind, _) =
+        crate::wasm_client::dice_3d::parse_dice_notation_kind(&spec.dice_notation, spec.outcomes.len());
+    let total = spec.outcomes.len();
+    let cubes: String = if palette.pair_colors_enabled
+        && crate::wasm_client::dice_3d::DicePairPaletteConfig::is_multi_2d20_roll(kind, total)
+    {
+        spec.outcomes
+            .chunks(2)
+            .enumerate()
+            .map(|(pair_idx, chunk)| {
+                let pair_num = pair_idx + 1;
+                let (base_hex, ink_hex) = palette
+                    .resolve_pair_hex_for_die(pair_idx * 2, kind, total)
+                    .unwrap_or(("#0ea5e9", "#f8fafc"));
+                let pair_cubes: String = chunk
+                    .iter()
+                    .map(|val| {
+                        format!(
+                            r#"<span class="dice-cube" style="background:{base_hex};color:{ink_hex};border-color:{base_hex}">{val}</span>"#
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("");
+                format!(
+                    r#"<span class="dice-pair-group"><span class="dice-pair-tag">P{pair_num}</span>{pair_cubes}</span>"#
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("")
+    } else {
+        spec.outcomes
+            .iter()
+            .map(|val| format!(r#"<span class="dice-cube">{val}</span>"#))
+            .collect::<Vec<_>>()
+            .join("")
+    };
     format!(
         r#"<span><strong>{}</strong> rolled <span class="mono">{}</span>:</span> {cubes}"#,
         escape_html(&actor.display_name),
@@ -445,10 +504,20 @@ pub fn format_wgpu_dice_roll_html(actor: &Participant, spec: &WgpuDiceSpec) -> S
     )
 }
 
+/// Formats an HTML snippet of 3D physics dice cubes and roll notation for `#wgpu-dice-readout`.
+pub fn format_wgpu_dice_roll_html(actor: &Participant, spec: &WgpuDiceSpec) -> String {
+    format_wgpu_dice_roll_html_with_palette(
+        actor,
+        spec,
+        &crate::wasm_client::dice_3d::DicePairPaletteConfig::default(),
+    )
+}
+
 /// Renders an incoming [`WgpuDiceSpec`] into `#wgpu-dice-readout` and spawns the 3D WebGPU trajectory on `#wgpu-dice-canvas`.
 pub fn render_wgpu_dice_roll(actor: &Participant, spec: &WgpuDiceSpec) {
     crate::wasm_client::dice_3d::spawn_wgpu_dice_scene(spec);
-    let html = format_wgpu_dice_roll_html(actor, spec);
+    let palette = crate::wasm_client::dice_3d::current_dice_pair_palette();
+    let html = format_wgpu_dice_roll_html_with_palette(actor, spec, &palette);
     if let Some(readout) = get_element("wgpu-dice-readout") {
         readout.set_inner_html(&html);
     }

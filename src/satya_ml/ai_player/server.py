@@ -15,7 +15,6 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Header
-from langgraph.checkpoint.memory import MemorySaver
 from pydantic import Field
 
 from satya_ml.agent_server import (
@@ -29,6 +28,7 @@ from satya_ml.ai_gm.models import redact_api_key
 from satya_ml.ai_gm.telemetry import turn_telemetry_scope
 from satya_ml.ai_player.graph import build_ai_player_graph
 from satya_ml.campaign_config import get_pack_default_ai_player
+from satya_ml.checkpoint_store import build_default_checkpointer
 from satya_ml.debug_dashboard import debug_router, is_debug_ui_enabled, run_observed_graph
 from satya_ml.signaling_client import load_ai_gm_toml_config
 
@@ -36,7 +36,10 @@ logger = logging.getLogger("satya_ml.ai_player.server")
 
 router = APIRouter()
 
-_PLAYER_CHECKPOINTER = MemorySaver()
+_PLAYER_CHECKPOINTER = build_default_checkpointer(
+    "ai_player_checkpoints.sqlite",
+    env_var="SATYA_AI_PLAYER_CHECKPOINT_DB",
+)
 _PLAYER_CHAT_MODEL_OVERRIDE: Any | None = None
 _PLAYER_LOCK_POOL = SessionLockPool()
 
@@ -48,6 +51,9 @@ def _get_player_lock(session_id: str, player_user_id: str) -> threading.Lock:
 def clear_player_checkpointer_session(session_id: str) -> None:
     """Delete persisted LangGraph checkpoints for all player threads belonging to `session_id`."""
     prefix = f"{session_id}:player:"
+    if hasattr(_PLAYER_CHECKPOINTER, "delete_threads_with_prefix"):
+        _PLAYER_CHECKPOINTER.delete_threads_with_prefix(prefix)
+        return
     storage = getattr(_PLAYER_CHECKPOINTER, "storage", None)
     matching_threads = (
         [tid for tid in list(storage.keys()) if str(tid).startswith(prefix)]

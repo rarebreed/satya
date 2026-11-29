@@ -37,12 +37,15 @@
     const debugToken = window.sessionStorage ? window.sessionStorage.getItem("satya_debug_token") : "";
     const extraHeaders = debugToken ? { "X-Satya-Debug-Token": debugToken } : {};
     const resp = await fetch(url, {
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...extraHeaders, ...(opts.headers || {}) },
       ...opts,
     });
     const body = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(body.detail || `HTTP ${resp.status}`);
+      const err = new Error(body.detail || `HTTP ${resp.status}`);
+      err.status = resp.status;
+      throw err;
     }
     return body;
   }
@@ -466,30 +469,106 @@
     };
   }
 
-  async function init() {
-    try {
-      const [topoData, scData] = await Promise.all([
-        apiJson("/debug/api/topology"),
-        apiJson("/debug/api/scenarios"),
-      ]);
-      state.topology = topoData.graphs || state.topology;
-      state.defaults = topoData.defaults || {};
-      const sigUrl = topoData.signaling_url || "";
-      $("signaling-pill").textContent = sigUrl ? `Signaling: ${sigUrl}` : "Signaling: OFFLINE";
-      $("signaling-pill").className = sigUrl ? "pill pill-ok" : "pill pill-muted";
+  function showAuthBanner(message) {
+    if (state.sse) {
+      state.sse.close();
+      state.sse = null;
+    }
+    $("auth-banner").classList.remove("hidden");
+    $("auth-error").textContent = message || "";
+    $("btn-lock-debug").classList.add("hidden");
+    $("sse-pill").className = "pill pill-warn";
+    $("sse-pill").textContent = "Auth Required";
+  }
 
-      state.scenarios = scData.scenarios || [];
-      $("scenario-select").innerHTML = state.scenarios
-        .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
-        .join("");
-      syncScenarioEditor();
-    } catch (err) {
-      $("sse-pill").className = "pill pill-err";
-      $("sse-pill").textContent = `Init Error: ${err.message}`;
+  function hideAuthBanner() {
+    $("auth-banner").classList.add("hidden");
+    $("auth-error").textContent = "";
+    $("btn-lock-debug").classList.remove("hidden");
+  }
+
+  async function exchangeTokenForCookie(token) {
+    await apiJson("/debug/auth", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    if (window.sessionStorage) {
+      window.sessionStorage.removeItem("satya_debug_token");
+    }
+  }
+
+  async function loadDashboardData() {
+    const [topoData, scData, runsData] = await Promise.all([
+      apiJson("/debug/api/topology"),
+      apiJson("/debug/api/scenarios"),
+      apiJson("/debug/api/runs?limit=30"),
+    ]);
+    state.topology = topoData.graphs || state.topology;
+    state.defaults = topoData.defaults || {};
+    const sigUrl = topoData.signaling_url || "";
+    $("signaling-pill").textContent = sigUrl ? `Signaling: ${sigUrl}` : "Signaling: OFFLINE";
+    $("signaling-pill").className = sigUrl ? "pill pill-ok" : "pill pill-muted";
+
+    state.scenarios = scData.scenarios || [];
+    $("scenario-select").innerHTML = state.scenarios
+      .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
+      .join("");
+    syncScenarioEditor();
+
+    for (const r of [...(runsData.runs || [])].reverse()) {
+      upsertRunSummary(r);
+    }
+    if (!state.selectedRunId && state.runOrder.length) {
+      await loadRunDetail(state.runOrder[0]);
+      state.selectedRunId = state.runOrder[0];
     }
 
+    hideAuthBanner();
     renderAll();
     connectSse();
+  }
+
+  async function init() {
+    let authErr = null;
+    const rawHash = window.location.hash || "";
+    if (rawHash.startsWith("#")) {
+      const hashParams = new URLSearchParams(rawHash.slice(1));
+      const hashToken = (hashParams.get("token") || "").trim();
+      if (hashToken) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        try {
+          await exchangeTokenForCookie(hashToken);
+        } catch (err) {
+          authErr = err;
+        }
+      }
+    }
+
+    if (!authErr && window.sessionStorage) {
+      const legacyToken = (window.sessionStorage.getItem("satya_debug_token") || "").trim();
+      if (legacyToken) {
+        try {
+          await exchangeTokenForCookie(legacyToken);
+        } catch (_err) {
+          // Ignore invalid legacy sessionStorage token and fall through to cookie/prompt check
+        }
+      }
+    }
+
+    try {
+      await loadDashboardData();
+      if (authErr) {
+        $("auth-error").textContent = authErr.message;
+      }
+    } catch (err) {
+      renderAll();
+      if (err && (err.status === 401 || err.status === 503)) {
+        showAuthBanner(authErr ? authErr.message : err.message);
+      } else {
+        $("sse-pill").className = "pill pill-err";
+        $("sse-pill").textContent = `Init Error: ${err.message}`;
+      }
+    }
   }
 
   function syncScenarioEditor() {
@@ -502,6 +581,42 @@
   }
 
   // Event Listeners
+  $("auth-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const token = ($("debug-token-input").value || "").trim();
+    if (!token) {
+      $("auth-error").textContent = "Enter SATYA_AI_GM_SERVICE_TOKEN.";
+      return;
+    }
+    const btn = $("btn-unlock-debug");
+    btn.disabled = true;
+    $("auth-error").textContent = "Unlocking...";
+    try {
+      await exchangeTokenForCookie(token);
+      $("debug-token-input").value = "";
+      await loadDashboardData();
+    } catch (err) {
+      $("auth-error").textContent = err.message || "Authentication failed";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("btn-lock-debug").addEventListener("click", async () => {
+    try {
+      await apiJson("/debug/auth/logout", { method: "POST" });
+    } catch (_err) {
+      // Clear local state even if the cookie was already expired
+    }
+    state.topology = { ai_gm: { nodes: [], edges: [] }, ai_player: { nodes: [], edges: [] } };
+    state.runsById.clear();
+    state.runOrder = [];
+    state.selectedRunId = null;
+    state.selectedStepIndex = null;
+    renderAll();
+    showAuthBanner("Session locked. Enter token to unlock.");
+  });
+
   $("btn-agent-gm").addEventListener("click", () => setActiveAgent("ai_gm"));
   $("btn-agent-player").addEventListener("click", () => setActiveAgent("ai_player"));
   $("run-filter-agent").addEventListener("change", renderRunList);

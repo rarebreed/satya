@@ -9,7 +9,9 @@ use crate::wasm_client::character_sheet::{CharacterSheetState, render_character_
 pub use crate::wasm_client::character_sheet_record::*;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 pub use crate::wasm_client::dom::encode_base64_bytes;
-use crate::wasm_client::dom::{escape_html, fetch_json, select_value, slugify_identifier, window};
+use crate::wasm_client::dom::{
+    escape_html, fetch_json, select_value, slugify_identifier, window,
+};
 pub(crate) use crate::wasm_client::dom::{
     prompt_save_bytes as prompt_save_satyachar_bytes, read_first_file_bytes,
 };
@@ -20,9 +22,169 @@ use satya_schema::{
     CharacterVerificationStatus, ImportCharacterRequest, SaveCharacterRequest,
     SaveCharacterResponse, UploadCharacterAssetRequest,
 };
+use std::cell::RefCell;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
+
+#[derive(Debug, Default)]
+struct CharacterAutosaveState {
+    in_flight: bool,
+    dirty: bool,
+}
+
+thread_local! {
+    static CHAR_AUTOSAVE_STATE: RefCell<CharacterAutosaveState> =
+        RefCell::new(CharacterAutosaveState::default());
+}
+
+/// Returns `true` when the active Character Sheet should automatically sync status/equipment changes to the session.
+#[must_use]
+pub fn should_autosave_character_to_session(
+    auth_token: Option<&str>,
+    session_id: Option<&str>,
+    sheet: &CharacterSheetState,
+) -> bool {
+    auth_token.is_some_and(|t| !t.trim().is_empty())
+        && session_id.is_some_and(|s| !s.trim().is_empty())
+        && !sheet.is_unselected()
+}
+
+/// Resets the coalesced character sheet auto-save state (used on logout or tests).
+pub fn reset_character_autosave_state() {
+    CHAR_AUTOSAVE_STATE.with(|c| {
+        let mut st = c.borrow_mut();
+        st.in_flight = false;
+        st.dirty = false;
+    });
+}
+
+/// Coalesces and persists Character Sheet status, equipment, and notes to `POST /api/characters`
+/// bound to the active session when signed in and connected to a session.
+pub fn schedule_session_character_autosave() {
+    let eligible = with_state(|st| {
+        should_autosave_character_to_session(
+            st.auth_token.as_deref(),
+            st.session_id.as_deref(),
+            &st.character_sheet,
+        )
+    });
+    if !eligible {
+        return;
+    }
+    let should_spawn = CHAR_AUTOSAVE_STATE.with(|c| {
+        let mut st = c.borrow_mut();
+        st.dirty = true;
+        if st.in_flight {
+            false
+        } else {
+            st.in_flight = true;
+            true
+        }
+    });
+    if !should_spawn {
+        return;
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    spawn_local(async move {
+        loop {
+            let has_more = CHAR_AUTOSAVE_STATE.with(|c| {
+                let mut st = c.borrow_mut();
+                if st.dirty {
+                    st.dirty = false;
+                    true
+                } else {
+                    st.in_flight = false;
+                    false
+                }
+            });
+            if !has_more {
+                break;
+            }
+            let snapshot = with_state(|st| {
+                if !should_autosave_character_to_session(
+                    st.auth_token.as_deref(),
+                    st.session_id.as_deref(),
+                    &st.character_sheet,
+                ) {
+                    return None;
+                }
+                let uid = st
+                    .user
+                    .as_ref()
+                    .map(|u| u.user_id.clone())
+                    .unwrap_or_else(|| "local-operator".to_string());
+                Some((
+                    st.auth_token.clone()?,
+                    st.session_id.clone()?,
+                    st.character_sheet.to_character_sheet_record(&uid),
+                ))
+            });
+            let Some((tok, sid, record)) = snapshot else {
+                CHAR_AUTOSAVE_STATE.with(|c| {
+                    let mut st = c.borrow_mut();
+                    st.in_flight = false;
+                    st.dirty = false;
+                });
+                break;
+            };
+            let req = SaveCharacterRequest {
+                character: record,
+                session_id: Some(sid),
+                bind_to_session: true,
+            };
+            match fetch_json::<_, SaveCharacterResponse>(
+                "POST",
+                "/api/characters",
+                Some(&tok),
+                Some(&req),
+            )
+            .await
+            {
+                Ok(resp) => {
+                    let feedback = format!(
+                        "Auto-saved '{}' status to session",
+                        resp.character.character_name
+                    );
+                    with_state_mut(|st| {
+                        st.character_sheet.local_satya_file_path = Some(resp.local_file_path);
+                        st.character_sheet.vault_feedback = feedback.clone();
+                        if let Some(existing) = st
+                            .character_sheet
+                            .saved_vault_list
+                            .iter_mut()
+                            .find(|c| c.character_id == resp.character.character_id)
+                        {
+                            *existing = resp.character;
+                        } else {
+                            st.character_sheet
+                                .saved_vault_list
+                                .insert(0, resp.character);
+                        }
+                    });
+                    crate::wasm_client::dom::set_text("char-sheet-vault-feedback", &feedback);
+                }
+                Err(err) => {
+                    let feedback = format!("Session auto-save failed: {err}");
+                    with_state_mut(|st| {
+                        st.character_sheet.vault_feedback = feedback.clone();
+                    });
+                    crate::wasm_client::dom::set_text("char-sheet-vault-feedback", &feedback);
+                    CHAR_AUTOSAVE_STATE.with(|c| {
+                        let mut st = c.borrow_mut();
+                        st.in_flight = false;
+                        st.dirty = false;
+                    });
+                    break;
+                }
+            }
+        }
+    });
+
+    #[cfg(not(target_arch = "wasm32"))]
+    reset_character_autosave_state();
+}
 
 /// Formats the Anti-Cheat Verification Badge HTML (`VERIFIED_OFFICIAL`, `LEGAL_CUSTOM`, `TAMPERED_OR_OVER_BUDGET`).
 #[must_use]
@@ -759,4 +921,41 @@ pub fn satya_open_character_asset(character_id: String, asset_id: String, filena
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_should_autosave_character_to_session_guards() {
+        let empty = CharacterSheetState::empty();
+        let selected = CharacterSheetState::from_preset("sara_valkyrie");
+
+        assert!(!should_autosave_character_to_session(
+            None,
+            Some("sess-1"),
+            &selected
+        ));
+        assert!(!should_autosave_character_to_session(
+            Some("tok-1"),
+            None,
+            &selected
+        ));
+        assert!(!should_autosave_character_to_session(
+            Some("   "),
+            Some("sess-1"),
+            &selected
+        ));
+        assert!(!should_autosave_character_to_session(
+            Some("tok-1"),
+            Some("sess-1"),
+            &empty
+        ));
+        assert!(should_autosave_character_to_session(
+            Some("tok-1"),
+            Some("sess-1"),
+            &selected
+        ));
+    }
 }

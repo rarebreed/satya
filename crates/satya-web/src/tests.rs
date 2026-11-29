@@ -202,6 +202,20 @@ fn test_chat_events_and_cascade_task_formatters() {
     assert!(dice_html.contains(r#"<span class="dice-cube">3</span>"#));
     assert!(dice_html.contains(r#"<span class="dice-cube">19</span>"#));
 
+    let multi_pair_html = wasm_client::format_wgpu_dice_roll_html(
+        &dice_actor,
+        &satya_schema::WgpuDiceSpec {
+            dice_notation: "4d20".to_string(),
+            physics_seed: 77,
+            outcomes: vec![4, 18, 9, 15],
+            visibility: satya_schema::MessageVisibility::Public,
+        },
+    );
+    assert!(multi_pair_html.contains("P1"));
+    assert!(multi_pair_html.contains("P2"));
+    assert!(multi_pair_html.contains(wasm_client::DEFAULT_DICE_PAIR_PALETTE[0].0));
+    assert!(multi_pair_html.contains(wasm_client::DEFAULT_DICE_PAIR_PALETTE[1].0));
+
     let (ts_short, ts_iso) = wasm_client::format_timestamp_us_utc(1_793_644_935_123_000);
     assert_eq!(ts_short, "18:42:15");
     assert_eq!(ts_iso, "2026-11-02T18:42:15.123Z");

@@ -65,6 +65,48 @@ pub fn NotebookMapPane() -> impl IntoView {
                     </button>
                     <button
                         type="button"
+                        id="btn-map-sync-session"
+                        class="btn btn-sm btn-secondary"
+                        title="Fetch and display the active tactical map from the current session (e.g. AI GM generated scene)"
+                        onclick="window.satyaSyncSessionMap()"
+                        on:click=move |_| wasm_client::satya_sync_session_map()
+                    >
+                        "Sync Scene Map"
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-map-draft-mode"
+                        class="btn btn-sm btn-secondary"
+                        title="Toggle Local Draft Preview mode so generating, loading, or editing maps does not overwrite the active session scene"
+                        onclick="window.satyaToggleMapDraftMode()"
+                        on:click=move |_| wasm_client::satya_toggle_map_draft_mode()
+                    >
+                        "Draft Mode: Off"
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-map-push-draft"
+                        class="btn btn-sm btn-accent"
+                        title="Publish the local draft map as the active session scene"
+                        style="display: none;"
+                        onclick="window.satyaPushDraftMapToSession()"
+                        on:click=move |_| wasm_client::satya_push_draft_map_to_session()
+                    >
+                        "Push Draft to Session"
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-map-return-scene"
+                        class="btn btn-sm btn-secondary"
+                        title="Discard draft preview and return to the active session tactical map"
+                        style="display: none;"
+                        onclick="window.satyaReturnToActiveSceneMap()"
+                        on:click=move |_| wasm_client::satya_return_to_active_scene_map()
+                    >
+                        "Return to Active Scene"
+                    </button>
+                    <button
+                        type="button"
                         id="btn-map-view-mode"
                         class="btn btn-sm btn-accent"
                         title="Switch between the WebGPU 3D diorama and the illustrated 2D battlemap"
@@ -1041,6 +1083,32 @@ pub fn NotebookMapPane() -> impl IntoView {
             </aside>
 
             <div id="tabletop-map-viewport" class="tabletop-map-viewport">
+                <div
+                    id="map-draft-banner"
+                    class="map-draft-banner"
+                    role="status"
+                    style="display: none;"
+                >
+                    <span id="map-draft-banner-text">
+                        "LOCAL DRAFT PREVIEW — Edits, Generate Sector, and Load stay local until pushed"
+                    </span>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-accent"
+                        onclick="window.satyaPushDraftMapToSession()"
+                        on:click=move |_| wasm_client::satya_push_draft_map_to_session()
+                    >
+                        "Push to Session"
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
+                        onclick="window.satyaReturnToActiveSceneMap()"
+                        on:click=move |_| wasm_client::satya_return_to_active_scene_map()
+                    >
+                        "Return to Active Scene"
+                    </button>
+                </div>
                 <div id="wgpu-map-canvas-wrap" class="wgpu-map-canvas-wrap">
                     <canvas
                         id="wgpu-map-canvas"

@@ -156,6 +156,224 @@ pub fn parse_hex_color(raw: &str, fallback: [f32; 3]) -> (String, [f32; 3]) {
     (format!("#{fr:02x}{fg:02x}{fb:02x}"), fallback)
 }
 
+/// Maximum number of configurable 2d20 dice color pairs (matching max skill rank `N = 8`, up to `16d20`).
+pub const MAX_DICE_COLOR_PAIRS: usize = 8;
+
+/// `localStorage` key persisting the user's 3D 2d20 pair color palette settings.
+pub const DICE_PAIR_PALETTE_STORAGE_KEY: &str = "satya.dice_pair_palette.v1";
+
+/// Default 8 high-contrast `(body_hex, ink_hex)` color pairs for multi-`2d20` dice rolls.
+pub const DEFAULT_DICE_PAIR_PALETTE: [(&str, &str); MAX_DICE_COLOR_PAIRS] = [
+    ("#0ea5e9", "#f8fafc"), // Pair 1: Sapphire / Snow
+    ("#f59e0b", "#fef3c7"), // Pair 2: Amber / Cream
+    ("#10b981", "#ecfdf5"), // Pair 3: Emerald / Mint
+    ("#e11d48", "#ffe4e6"), // Pair 4: Crimson / Rose
+    ("#9333ea", "#f3e8ff"), // Pair 5: Amethyst / Lilac
+    ("#14b8a6", "#f0fdfa"), // Pair 6: Teal / Ice
+    ("#f97316", "#fff7ed"), // Pair 7: Tangerine / Ivory
+    ("#ec4899", "#fdf2f8"), // Pair 8: Magenta / Pearl
+];
+
+/// Converts `(hue_deg, saturation, lightness)` to normalized `[r, g, b]` and `"#rrggbb"` hex.
+fn hsl_to_rgb_and_hex(hue_deg: f32, sat: f32, light: f32) -> (String, [f32; 3]) {
+    let h = hue_deg.rem_euclid(360.0) / 60.0;
+    let s = sat.clamp(0.0, 1.0);
+    let l = light.clamp(0.0, 1.0);
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h % 2.0) - 1.0).abs());
+    let m = l - 0.5 * c;
+    let (r1, g1, b1) = match h as i32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let rgb = [
+        (r1 + m).clamp(0.0, 1.0),
+        (g1 + m).clamp(0.0, 1.0),
+        (b1 + m).clamp(0.0, 1.0),
+    ];
+    let r8 = (rgb[0] * 255.0).round() as u8;
+    let g8 = (rgb[1] * 255.0).round() as u8;
+    let b8 = (rgb[2] * 255.0).round() as u8;
+    (format!("#{r8:02x}{g8:02x}{b8:02x}"), rgb)
+}
+
+/// Body and numeral ink color pair for one `2d20` pair in a multi-pair roll.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DicePairColor {
+    pub base_color_hex: String,
+    pub base_rgb: [f32; 3],
+    pub ink_color_hex: String,
+    pub ink_rgb: [f32; 3],
+}
+
+impl DicePairColor {
+    /// Constructs a [`DicePairColor`] from `#RRGGBB` body and numeral ink hex strings.
+    pub fn from_hex(base_hex: &str, ink_hex: &str) -> Self {
+        let (norm_base, base_rgb) = parse_hex_color(base_hex, [0.055, 0.647, 0.914]);
+        let (norm_ink, ink_rgb) = parse_hex_color(ink_hex, [0.973, 0.980, 0.988]);
+        Self {
+            base_color_hex: norm_base,
+            base_rgb,
+            ink_color_hex: norm_ink,
+            ink_rgb,
+        }
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct DicePairPaletteStorageDto {
+    #[serde(default = "default_true")]
+    pair_colors_enabled: bool,
+    #[serde(default)]
+    randomize_per_roll: bool,
+    #[serde(default)]
+    pairs: Vec<(String, String)>,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// User configuration for up to 8 distinct `2d20` color pairs when rolling multiple pairs (`4d20`..`16d20`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DicePairPaletteConfig {
+    pub pair_colors_enabled: bool,
+    pub randomize_per_roll: bool,
+    pub pairs: [DicePairColor; MAX_DICE_COLOR_PAIRS],
+}
+
+impl Default for DicePairPaletteConfig {
+    fn default() -> Self {
+        Self {
+            pair_colors_enabled: true,
+            randomize_per_roll: false,
+            pairs: std::array::from_fn(|i| {
+                let (b, ink) = DEFAULT_DICE_PAIR_PALETTE[i];
+                DicePairColor::from_hex(b, ink)
+            }),
+        }
+    }
+}
+
+impl DicePairPaletteConfig {
+    /// Returns `true` when the roll consists of multiple `2d20` pairs (`4d20`, `6d20`, ..., `16d20`).
+    #[inline]
+    pub fn is_multi_2d20_roll(kind: DieKind, die_count: usize) -> bool {
+        kind == DieKind::D20 && die_count >= 4 && die_count.is_multiple_of(2)
+    }
+
+    /// Resolves `(base_rgba, ink_rgba)` for die `die_index` in a roll of `die_count` dice of `kind`.
+    pub fn resolve_die_colors(
+        &self,
+        die_index: usize,
+        kind: DieKind,
+        die_count: usize,
+        fallback: &DiceMaterialConfig,
+    ) -> ([f32; 4], [f32; 4]) {
+        if self.pair_colors_enabled && Self::is_multi_2d20_roll(kind, die_count) {
+            let pair = &self.pairs[(die_index / 2) % MAX_DICE_COLOR_PAIRS];
+            return (
+                [
+                    pair.base_rgb[0],
+                    pair.base_rgb[1],
+                    pair.base_rgb[2],
+                    fallback.opacity,
+                ],
+                [pair.ink_rgb[0], pair.ink_rgb[1], pair.ink_rgb[2], 1.0],
+            );
+        }
+        (
+            [
+                fallback.base_rgb[0],
+                fallback.base_rgb[1],
+                fallback.base_rgb[2],
+                fallback.opacity,
+            ],
+            [
+                fallback.ink_rgb[0],
+                fallback.ink_rgb[1],
+                fallback.ink_rgb[2],
+                1.0,
+            ],
+        )
+    }
+
+    /// Returns `Some((base_hex, ink_hex))` when pair coloring applies to `die_index`.
+    pub fn resolve_pair_hex_for_die(
+        &self,
+        die_index: usize,
+        kind: DieKind,
+        die_count: usize,
+    ) -> Option<(&str, &str)> {
+        if self.pair_colors_enabled && Self::is_multi_2d20_roll(kind, die_count) {
+            let pair = &self.pairs[(die_index / 2) % MAX_DICE_COLOR_PAIRS];
+            Some((&pair.base_color_hex, &pair.ink_color_hex))
+        } else {
+            None
+        }
+    }
+
+    /// Generates 8 distinct vivid color pairs deterministically from `seed`.
+    pub fn randomize_from_seed(&mut self, seed: u64) {
+        let mut rng = DeterministicPrng::new(seed as i64);
+        let base_hue = rng.range_f32(0.0, 360.0);
+        let mut generated: Vec<DicePairColor> = (0..MAX_DICE_COLOR_PAIRS)
+            .map(|k| {
+                let hue = base_hue + (k as f32) * (360.0 / MAX_DICE_COLOR_PAIRS as f32);
+                let sat = rng.range_f32(0.72, 0.92);
+                let light = rng.range_f32(0.42, 0.58);
+                let (base_hex, rgb) = hsl_to_rgb_and_hex(hue, sat, light);
+                let luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+                let ink_hex = if luminance > 0.52 {
+                    "#0f172a"
+                } else {
+                    "#f8fafc"
+                };
+                DicePairColor::from_hex(&base_hex, ink_hex)
+            })
+            .collect();
+        for i in (1..generated.len()).rev() {
+            let j = (rng.next_u64() as usize) % (i + 1);
+            generated.swap(i, j);
+        }
+        for (slot, item) in self.pairs.iter_mut().zip(generated) {
+            *slot = item;
+        }
+    }
+
+    /// Serializes this palette configuration to JSON for `localStorage`.
+    pub fn to_storage_json(&self) -> String {
+        let dto = DicePairPaletteStorageDto {
+            pair_colors_enabled: self.pair_colors_enabled,
+            randomize_per_roll: self.randomize_per_roll,
+            pairs: self
+                .pairs
+                .iter()
+                .map(|p| (p.base_color_hex.clone(), p.ink_color_hex.clone()))
+                .collect(),
+        };
+        serde_json::to_string(&dto).unwrap_or_default()
+    }
+
+    /// Deserializes a palette configuration from `localStorage` JSON.
+    pub fn from_storage_json(raw: &str) -> Option<Self> {
+        let dto: DicePairPaletteStorageDto = serde_json::from_str(raw).ok()?;
+        let mut out = Self {
+            pair_colors_enabled: dto.pair_colors_enabled,
+            randomize_per_roll: dto.randomize_per_roll,
+            ..Self::default()
+        };
+        for (idx, (b, ink)) in dto.pairs.into_iter().take(MAX_DICE_COLOR_PAIRS).enumerate() {
+            out.pairs[idx] = DicePairColor::from_hex(&b, &ink);
+        }
+        Some(out)
+    }
+}
+
 /// Parses a dice notation string (e.g. `"2d20"`, `"4d20"`, `"3d6+2"`, `"1d8"`) into `(DieKind, count)`.
 pub fn parse_dice_notation_kind(notation: &str, outcome_count: usize) -> (DieKind, usize) {
     let lower = notation.trim().to_ascii_lowercase();
@@ -837,11 +1055,13 @@ pub struct SceneUniforms {
     pub ink_color: [f32; 4],
 }
 
-/// Per-die instance model matrix uniform (`64` bytes, 16-byte aligned).
+/// Per-die instance model matrix and color pair uniform (`96` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct DieInstanceData {
     pub model: [[f32; 4]; 4],
+    pub base_color: [f32; 4],
+    pub ink_color: [f32; 4],
 }
 
 /// Interactive orbit (`yaw_deg`, `pitch_deg`), `pan`, and `zoom` camera configuration for the 3D WebGPU dice tray.
@@ -1085,5 +1305,59 @@ mod tests {
 
         cam.reset();
         assert_eq!(cam, DiceCameraConfig::default());
+    }
+
+    #[test]
+    fn test_pair_palette_supports_eight_pairs_randomizes_and_roundtrips_json() {
+        let mut palette = DicePairPaletteConfig::default();
+        assert!(palette.pair_colors_enabled);
+        assert!(!palette.randomize_per_roll);
+        assert_eq!(palette.pairs.len(), MAX_DICE_COLOR_PAIRS);
+
+        let fallback = DiceMaterialConfig::from_hex_and_opacity("#111827", "#e5e7eb", 0.55);
+
+        // Multi-2d20 rolls (4d20..16d20) resolve per-pair colors for dice (0,1)->P1 .. (14,15)->P8
+        let mut seen_pair_rgbs = std::collections::HashSet::new();
+        for pair_idx in 0..MAX_DICE_COLOR_PAIRS {
+            let (b0, i0) = palette.resolve_die_colors(pair_idx * 2, DieKind::D20, 16, &fallback);
+            let (b1, i1) =
+                palette.resolve_die_colors(pair_idx * 2 + 1, DieKind::D20, 16, &fallback);
+            assert_eq!(b0, b1);
+            assert_eq!(i0, i1);
+            assert!((b0[3] - 0.55).abs() < 1e-5);
+            seen_pair_rgbs.insert(palette.pairs[pair_idx].base_color_hex.clone());
+        }
+        assert_eq!(seen_pair_rgbs.len(), MAX_DICE_COLOR_PAIRS);
+
+        // Single 2d20, odd 3d20, and non-d20 rolls fall back to global material color
+        let (b_2d20, _) = palette.resolve_die_colors(0, DieKind::D20, 2, &fallback);
+        assert_eq!([b_2d20[0], b_2d20[1], b_2d20[2]], fallback.base_rgb);
+        let (b_3d20, _) = palette.resolve_die_colors(0, DieKind::D20, 3, &fallback);
+        assert_eq!([b_3d20[0], b_3d20[1], b_3d20[2]], fallback.base_rgb);
+        let (b_4d6, _) = palette.resolve_die_colors(0, DieKind::D6, 4, &fallback);
+        assert_eq!([b_4d6[0], b_4d6[1], b_4d6[2]], fallback.base_rgb);
+
+        // Disabled toggle falls back to global material color even for 8d20
+        palette.pair_colors_enabled = false;
+        let (b_off, _) = palette.resolve_die_colors(2, DieKind::D20, 8, &fallback);
+        assert_eq!([b_off[0], b_off[1], b_off[2]], fallback.base_rgb);
+        palette.pair_colors_enabled = true;
+
+        // Deterministic randomization produces 8 distinct #rrggbb pairs
+        palette.randomize_from_seed(9991);
+        let mut copy = DicePairPaletteConfig::default();
+        copy.randomize_from_seed(9991);
+        assert_eq!(palette, copy);
+        let uniq: std::collections::HashSet<&str> = palette
+            .pairs
+            .iter()
+            .map(|p| p.base_color_hex.as_str())
+            .collect();
+        assert_eq!(uniq.len(), MAX_DICE_COLOR_PAIRS);
+
+        palette.randomize_per_roll = true;
+        let json = palette.to_storage_json();
+        let restored = DicePairPaletteConfig::from_storage_json(&json).expect("valid palette JSON");
+        assert_eq!(restored, palette);
     }
 }

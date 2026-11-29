@@ -19,6 +19,7 @@ const QUICK_3D_DICE_SPECS: &[(&str, &str)] = &[
     ("2d20", "Roll 2d20"),
     ("4d20", "Roll 4d20"),
     ("6d20", "Roll 6d20"),
+    ("8d20", "Roll 8d20"),
 ];
 
 /// Shared 3D character miniature rig presets (`(preset_id, short_token_label, full_stage_label)`).
@@ -297,6 +298,89 @@ fn NotebookDicePane() -> impl IntoView {
                     <span id="dice-opacity-readout" class="mono">"38%"</span>
                 </label>
                 <span id="wgpu-status-pill" class="pill pill-iggy">"WebGPU Ready · 2-Pass Translucent"</span>
+            </div>
+            <div class="dice-pair-palette-toolbar" role="group" aria-label="Multi-2d20 Pair Color Palette">
+                <div class="dice-pair-controls-row">
+                    <div class="dice-pair-actions">
+                        <label class="inline-label" for="dice-pair-colors-enabled">
+                            <input
+                                type="checkbox"
+                                id="dice-pair-colors-enabled"
+                                checked
+                                onchange="window.satyaUpdateDicePairPalette()"
+                                on:change=move |_| wasm_client::satya_update_dice_pair_palette()
+                            />
+                            <span>"2d20 Pair Colors"</span>
+                        </label>
+                        <label class="inline-label" for="dice-pair-randomize-roll">
+                            <input
+                                type="checkbox"
+                                id="dice-pair-randomize-roll"
+                                onchange="window.satyaUpdateDicePairPalette()"
+                                on:change=move |_| wasm_client::satya_update_dice_pair_palette()
+                            />
+                            <span>"Randomize Each Roll"</span>
+                        </label>
+                    </div>
+                    <div class="dice-pair-actions">
+                        <button
+                            type="button"
+                            id="btn-dice-randomize-pairs"
+                            class="btn btn-sm btn-secondary"
+                            onclick="window.satyaRandomizeDicePairColors()"
+                            on:click=move |_| wasm_client::satya_randomize_dice_pair_colors()
+                        >
+                            "Randomize Pairs"
+                        </button>
+                        <button
+                            type="button"
+                            id="btn-dice-reset-pairs"
+                            class="btn btn-sm btn-secondary"
+                            onclick="window.satyaResetDicePairColors()"
+                            on:click=move |_| wasm_client::satya_reset_dice_pair_colors()
+                        >
+                            "Reset Pairs"
+                        </button>
+                    </div>
+                </div>
+                <div class="dice-pair-swatches">
+                    {wasm_client::DEFAULT_DICE_PAIR_PALETTE
+                        .iter()
+                        .copied()
+                        .enumerate()
+                        .map(|(idx, (base_hex, ink_hex))| {
+                            let slot = idx + 1;
+                            let base_id = format!("dice-pair-base-{slot}");
+                            let ink_id = format!("dice-pair-ink-{slot}");
+                            let label = format!("P{slot}");
+                            let base_title = format!("Pair {slot} die color");
+                            let ink_title = format!("Pair {slot} numeral ink color");
+                            view! {
+                                <div class="dice-pair-chip">
+                                    <span class="dice-pair-label mono">{label}</span>
+                                    <input
+                                        type="color"
+                                        id=base_id
+                                        class="dice-pair-color-input"
+                                        title=base_title
+                                        value=base_hex
+                                        oninput="window.satyaUpdateDicePairPalette()"
+                                        on:input=move |_| wasm_client::satya_update_dice_pair_palette()
+                                    />
+                                    <input
+                                        type="color"
+                                        id=ink_id
+                                        class="dice-pair-color-input dice-pair-ink-input"
+                                        title=ink_title
+                                        value=ink_hex
+                                        oninput="window.satyaUpdateDicePairPalette()"
+                                        on:input=move |_| wasm_client::satya_update_dice_pair_palette()
+                                    />
+                                </div>
+                            }
+                        })
+                        .collect_view()}
+                </div>
             </div>
             <div class="dice-camera-toolbar" role="group" aria-label="3D Dice Camera Angle, Pan & Zoom Controls">
                 {DICE_CAMERA_SLIDERS

@@ -29,9 +29,20 @@
     </div>
     <div class="topbar-right">
       <span id="active-run-badge" class="pill pill-muted">Idle</span>
+      <button id="btn-lock-debug" class="btn btn-sm hidden" title="Lock debug session and clear cookie">Lock</button>
       <button id="btn-clear-runs" class="btn btn-sm" title="Clear run history">Clear Runs</button>
     </div>
   </header>
+
+  <div id="auth-banner" class="auth-banner hidden">
+    <form id="auth-form" class="auth-form">
+      <span class="pill pill-warn">LOCKED</span>
+      <label for="debug-token-input">Debug API locked — enter <code>SATYA_AI_GM_SERVICE_TOKEN</code> to view live graph &amp; traces:</label>
+      <input id="debug-token-input" type="password" autocomplete="off" placeholder="SATYA_AI_GM_SERVICE_TOKEN" />
+      <button id="btn-unlock-debug" type="submit" class="btn btn-sm btn-accent">Unlock</button>
+      <span id="auth-error" class="hint"></span>
+    </form>
+  </div>
 
   <main class="workspace">
     <!-- Left Sidebar: Run History -->

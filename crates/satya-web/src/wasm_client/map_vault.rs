@@ -324,6 +324,15 @@ pub fn reset_map_vault_client_cache() {
 }
 
 fn push_loaded_map_to_active_session_if_connected(map: GmMapUpdateRequest) {
+    if crate::wasm_client::map_3d::is_map_draft_mode() {
+        with_vault_mut(|v| {
+            v.feedback = "Loaded into Local Draft — click 'Push Draft to Session' when ready"
+                .to_string();
+            v.feedback_is_error = false;
+        });
+        sync_map_vault_dom();
+        return;
+    }
     let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
     let (Some(token), Some(sid)) = (auth_token, session_id) else {
         return;

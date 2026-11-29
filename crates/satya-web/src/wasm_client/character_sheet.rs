@@ -1451,6 +1451,7 @@ pub fn satya_char_sheet_update_zone(zone_idx: usize, field: String, value: Strin
     });
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }
 
 /// Adjusts or sets Damage, Fatigue, Exertion, Blood Loss, Morale, or Psyche status fields on the Character Sheet.
@@ -1461,6 +1462,7 @@ pub fn satya_char_sheet_update_status(field: String, value: String) {
     });
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }
 
 /// Modifies equipped Ranged Firearms, Melee Weapons, Armor Profiles, Load-Bearing Rigs, Field Gear, or Ballistic Range on the Character Sheet.
@@ -1485,6 +1487,7 @@ pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
     });
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }
 
 /// Updates the carry location slot, container rig/pack, or quantity of a carried item on the Character Sheet.
@@ -1496,6 +1499,7 @@ pub fn satya_char_sheet_update_carry(item_key: String, field: String, value: Str
     });
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }
 
 /// Adds a user-authored custom item from the Equipment Loadout custom item inputs onto the Character Sheet.
@@ -1515,6 +1519,7 @@ pub fn satya_char_sheet_add_custom_item() {
     });
     render_character_sheet();
     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }
 
 /// Saves or updates the writable Operator Field Notes (`#char-sheet-notes-textarea`) in [`CharacterSheetState`].
@@ -1537,5 +1542,8 @@ pub fn satya_char_sheet_save_notes(mode: String) {
     });
     if mode == "clear" || mode == "stamp_status" {
         render_character_sheet();
+    }
+    if mode != "input" {
+        crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
     }
 }

@@ -81,6 +81,12 @@ pub struct TacticalMapUiState {
     pub pending_stitch_nudge: Option<satya_schema::MapContinuationDir>,
     /// True while a `/map` procedural continuation POST request is in flight.
     pub continuation_in_flight: bool,
+    /// When `true`, map edits, generation, and vault loads stay local instead of overwriting the session map.
+    pub draft_mode: bool,
+    /// Snapshot of the last authoritative session map before entering `draft_mode` (updated if WS pushes while drafting).
+    pub active_session_map_backup: Option<GmMapUpdateRequest>,
+    /// `true` when the server broadcast a newer session map while `draft_mode` was active.
+    pub session_map_updated_while_drafting: bool,
 }
 
 impl Default for TacticalMapUiState {
@@ -117,6 +123,9 @@ impl Default for TacticalMapUiState {
             camera_2d,
             pending_stitch_nudge: None,
             continuation_in_flight: false,
+            draft_mode: false,
+            active_session_map_backup: None,
+            session_map_updated_while_drafting: false,
         };
         st.recompute_overlays();
         st
@@ -124,6 +133,41 @@ impl Default for TacticalMapUiState {
 }
 
 impl TacticalMapUiState {
+    /// Enters local draft preview mode, backing up the current active scene map.
+    pub fn enter_draft_mode(&mut self) {
+        if !self.draft_mode {
+            self.draft_mode = true;
+            self.active_session_map_backup = Some(self.map.clone());
+            self.session_map_updated_while_drafting = false;
+        }
+    }
+
+    /// Exits local draft preview mode and restores the backed-up active scene map if present.
+    pub fn exit_draft_mode_restore_backup(&mut self) -> bool {
+        self.draft_mode = false;
+        self.session_map_updated_while_drafting = false;
+        if let Some(saved) = self.active_session_map_backup.take() {
+            self.map = saved;
+            self.recompute_overlays();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Buffers an incoming server session map broadcast while drafting so the local preview isn't clobbered.
+    pub fn buffer_incoming_session_map_if_drafting(
+        &mut self,
+        incoming: &GmMapUpdateRequest,
+    ) -> bool {
+        if self.draft_mode {
+            self.active_session_map_backup = Some(incoming.clone());
+            self.session_map_updated_while_drafting = true;
+            true
+        } else {
+            false
+        }
+    }
     pub fn ensure_vector_scene_populated(&mut self) {
         if !self.map.tiles.is_empty() {
             migrate_legacy_tiles_to_vector(
@@ -558,6 +602,7 @@ pub fn refresh_map_dom_and_wgpu() {
     crate::wasm_client::map_2d_camera::sync_map_camera_and_edge_controls_dom();
     crate::wasm_client::map_editor::sync_map_editor_dom();
     crate::wasm_client::map_vault::sync_map_vault_dom();
+    sync_map_draft_dom();
 }
 
 /// Formats the floating floor switcher pill bar + cross-floor move buttons for multi-floor maps.
@@ -716,6 +761,219 @@ pub fn apply_incoming_map_update(incoming: &GmMapUpdateRequest) {
     refresh_map_dom_and_wgpu();
 }
 
+/// Returns `true` when the Maps tab is in Local Draft / Preview mode.
+#[must_use]
+pub fn is_map_draft_mode() -> bool {
+    with_map_ui(|ui| ui.draft_mode)
+}
+
+/// Synchronizes the Draft Mode toolbar buttons and `#map-draft-banner` visibility/text.
+pub fn sync_map_draft_dom() {
+    let (draft_on, bg_updated) = with_map_ui(|ui| {
+        (ui.draft_mode, ui.session_map_updated_while_drafting)
+    });
+    set_text(
+        "btn-map-draft-mode",
+        if draft_on {
+            "Draft Mode: ON"
+        } else {
+            "Draft Mode: Off"
+        },
+    );
+    set_class(
+        "btn-map-draft-mode",
+        if draft_on {
+            "btn btn-sm btn-accent"
+        } else {
+            "btn btn-sm btn-secondary"
+        },
+    );
+    set_display(
+        "btn-map-push-draft",
+        if draft_on { "inline-flex" } else { "none" },
+    );
+    set_display(
+        "btn-map-return-scene",
+        if draft_on { "inline-flex" } else { "none" },
+    );
+    set_display("map-draft-banner", if draft_on { "flex" } else { "none" });
+    set_text(
+        "map-draft-banner-text",
+        if bg_updated {
+            "LOCAL DRAFT PREVIEW — Active session map updated in background (click Return to Active Scene to view)"
+        } else {
+            "LOCAL DRAFT PREVIEW — Edits, Generate Sector, and Load stay local until pushed"
+        },
+    );
+}
+
+/// Handles an incoming `ServerWsPacket::MapUpdated` frame, buffering it if Draft Mode is active.
+pub fn handle_server_session_map_broadcast(incoming: &GmMapUpdateRequest) {
+    let buffered = with_map_ui_mut(|ui| ui.buffer_incoming_session_map_if_drafting(incoming));
+    if buffered {
+        sync_map_draft_dom();
+    } else {
+        apply_incoming_map_update(incoming);
+    }
+}
+
+/// Fetches the authoritative active tactical map from `GET /api/sessions/:session_id/map` and renders it.
+pub fn sync_session_map_from_server(announce: bool) {
+    let (auth_token, session_id, shielded) = crate::wasm_client::state::with_state(|st| {
+        (
+            st.auth_token.clone(),
+            st.session_id.clone(),
+            st.solo_spoiler_shield,
+        )
+    });
+    let (Some(token), Some(sid)) = (auth_token, session_id) else {
+        if announce {
+            crate::wasm_client::chat_and_ttrpg::append_system_notice(
+                "Join or resume a session to sync its active tactical map.",
+            );
+        }
+        return;
+    };
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        use crate::wasm_client::dom::fetch_json;
+        use wasm_bindgen_futures::spawn_local;
+
+        let url = if shielded {
+            format!("/api/sessions/{sid}/map?spoiler_shield=true")
+        } else {
+            format!("/api/sessions/{sid}/map")
+        };
+        spawn_local(async move {
+            match fetch_json::<(), GmMapUpdateRequest>("GET", &url, Some(&token), None).await {
+                Ok(map) => {
+                    let title = map.title.clone();
+                    let map_id = map.map_id.clone();
+                    apply_incoming_map_update(&map);
+                    if announce {
+                        crate::wasm_client::chat_and_ttrpg::append_system_notice(&format!(
+                            "Synced active scene map: {title} ({map_id})"
+                        ));
+                    }
+                }
+                Err(err) => {
+                    if announce {
+                        crate::wasm_client::chat_and_ttrpg::append_system_notice(&format!(
+                            "Could not sync session map: {err}"
+                        ));
+                    }
+                }
+            }
+        });
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (token, sid, shielded, announce);
+}
+
+/// Manual button handler for `#btn-map-sync-session` (`Sync Scene Map`).
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn satya_sync_session_map() {
+    with_map_ui_mut(|ui| {
+        ui.draft_mode = false;
+        ui.active_session_map_backup = None;
+        ui.session_map_updated_while_drafting = false;
+    });
+    sync_map_draft_dom();
+    sync_session_map_from_server(true);
+}
+
+/// Toggles Local Draft / Preview mode so generating, loading, or editing maps does not overwrite the session map.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn satya_toggle_map_draft_mode() {
+    if is_map_draft_mode() {
+        satya_return_to_active_scene_map();
+        return;
+    }
+    with_map_ui_mut(|ui| ui.enter_draft_mode());
+    sync_map_draft_dom();
+    crate::wasm_client::chat_and_ttrpg::append_system_notice(
+        "Map Draft Mode enabled — local changes will not overwrite the active session scene.",
+    );
+}
+
+/// Exits Draft Mode, restores the backed-up scene map, and refreshes from the active session if connected.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn satya_return_to_active_scene_map() {
+    let restored = with_map_ui_mut(|ui| ui.exit_draft_mode_restore_backup());
+    if restored {
+        crate::wasm_client::map_editor::reset_editor_selection_and_drafts(true);
+    }
+    mark_map_wgpu_dirty();
+    refresh_map_dom_and_wgpu();
+    let connected =
+        crate::wasm_client::state::with_state(|st| st.auth_token.is_some() && st.session_id.is_some());
+    if connected {
+        sync_session_map_from_server(true);
+    }
+}
+
+/// Publishes the current local draft map to the active session (`POST /api/sessions/:id/map`) and exits Draft Mode.
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn satya_push_draft_map_to_session() {
+    if !crate::wasm_client::map_2d_camera::local_user_can_author_map() {
+        return;
+    }
+    let (auth_token, session_id) = crate::wasm_client::state::with_state(|st| {
+        (st.auth_token.clone(), st.session_id.clone())
+    });
+    let (Some(token), Some(sid)) = (auth_token, session_id) else {
+        crate::wasm_client::chat_and_ttrpg::append_system_notice(
+            "Join a session as GM / Solo GM to push a draft map.",
+        );
+        return;
+    };
+    let mut draft = with_map_ui(|ui| ui.map.clone());
+    draft.sync_active_floor_snapshot();
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        use crate::wasm_client::dom::fetch_json;
+        use satya_schema::GenerateSessionMapRequest;
+        use wasm_bindgen_futures::spawn_local;
+
+        let req = GenerateSessionMapRequest {
+            load_map: Some(Box::new(draft)),
+            populate_roster_tokens: false,
+            ..Default::default()
+        };
+        spawn_local(async move {
+            match fetch_json::<_, GmMapUpdateRequest>(
+                "POST",
+                &format!("/api/sessions/{sid}/map"),
+                Some(&token),
+                Some(&req),
+            )
+            .await
+            {
+                Ok(updated) => {
+                    with_map_ui_mut(|ui| {
+                        ui.draft_mode = false;
+                        ui.active_session_map_backup = None;
+                        ui.session_map_updated_while_drafting = false;
+                    });
+                    apply_incoming_map_update(&updated);
+                    crate::wasm_client::chat_and_ttrpg::append_system_notice(
+                        "Pushed draft map to active session.",
+                    );
+                }
+                Err(err) => {
+                    crate::wasm_client::chat_and_ttrpg::append_system_notice(&format!(
+                        "Failed to push draft map to session: {err}"
+                    ));
+                }
+            }
+        });
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (token, sid, draft);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -779,5 +1037,62 @@ mod tests {
         );
         let chips_html = format_selectable_token_chips_html(&mansion, sel_id);
         assert!(chips_html.contains("[1F]"), "{chips_html}");
+    }
+
+    #[test]
+    fn test_map_draft_mode_backups_buffers_broadcasts_and_restores() {
+        let mut ui = TacticalMapUiState {
+            map: build_procedural_map_request(
+                "map-fight-1",
+                SectorPreset::CommunityClinicAnnex,
+                None,
+                20,
+                14,
+                7,
+            ),
+            ..Default::default()
+        };
+        assert!(!ui.draft_mode);
+
+        // Entering draft mode snapshots the active scene
+        ui.enter_draft_mode();
+        assert!(ui.draft_mode);
+        assert_eq!(
+            ui.active_session_map_backup
+                .as_ref()
+                .map(|m| m.map_id.as_str()),
+            Some("map-fight-1")
+        );
+
+        // Local draft replacement does not touch the backup
+        ui.map = build_procedural_map_request(
+            "map-local-draft",
+            SectorPreset::WoodlandCreek,
+            None,
+            24,
+            18,
+            99,
+        );
+        assert_eq!(ui.map.map_id, "map-local-draft");
+
+        // Incoming WS map broadcast updates the backup without overwriting the local draft
+        let newer_session_map = build_procedural_map_request(
+            "map-fight-2",
+            SectorPreset::CorporateServerBunker,
+            None,
+            20,
+            14,
+            11,
+        );
+        assert!(ui.buffer_incoming_session_map_if_drafting(&newer_session_map));
+        assert!(ui.session_map_updated_while_drafting);
+        assert_eq!(ui.map.map_id, "map-local-draft");
+
+        // Exiting draft mode restores the latest buffered active session map
+        assert!(ui.exit_draft_mode_restore_backup());
+        assert!(!ui.draft_mode);
+        assert!(!ui.session_map_updated_while_drafting);
+        assert!(ui.active_session_map_backup.is_none());
+        assert_eq!(ui.map.map_id, "map-fight-2");
     }
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -585,3 +586,193 @@ def test_compact_world_ledger_and_supervisor_message_decay() -> None:
     # Current-turn HumanMessage keeps fresh index header and current-turn ToolMessage stays verbatim
     assert str(compacted[5].content).startswith("[GM Vault & Session Index]:")
     assert compacted[7].content == "Y" * 700
+
+
+def test_compact_messages_prevents_orphaned_tool_messages_and_adjacent_humans() -> None:
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+    from satya_ml.ai_gm.graph import compact_messages_for_supervisor
+
+    # Build >16 messages where index -12 lands on a ToolMessage, plus two HumanMessages
+    # separated by a 0-char AIMessage that gets filtered out.
+    history: list[Any] = [
+        SystemMessage(content="System rules"),
+        HumanMessage(content="Turn 1"),
+        AIMessage(content="", tool_calls=[{"name": "t1", "args": {}, "id": "c1"}]),
+        ToolMessage(content="R1", tool_call_id="c1", name="t1"),
+        AIMessage(content="Reply 1"),
+        HumanMessage(content="Turn 2"),
+        AIMessage(content="", tool_calls=[{"name": "t2", "args": {}, "id": "c2"}]),
+        ToolMessage(content="R2", tool_call_id="c2", name="t2"),  # lands near -12
+        AIMessage(content="Reply 2"),
+        HumanMessage(content="Turn 3a"),
+        AIMessage(content=""),  # empty -> filtered, leaving Turn 3a & Turn 3b adjacent
+        HumanMessage(content="Turn 3b"),
+        AIMessage(content="Reply 3"),
+        HumanMessage(content="Turn 4"),
+        AIMessage(content="Reply 4"),
+        HumanMessage(content="Turn 5"),
+        AIMessage(content="Reply 5"),
+        HumanMessage(content="Turn 6"),
+        AIMessage(content="Reply 6"),
+        HumanMessage(content="Current turn"),
+    ]
+    compacted = compact_messages_for_supervisor(history)
+
+    # First non-System message must not be an orphaned ToolMessage or AIMessage
+    non_sys = [m for m in compacted if not isinstance(m, SystemMessage)]
+    assert isinstance(non_sys[0], HumanMessage)
+    assert not any(isinstance(m, ToolMessage) and isinstance(compacted[i - 1], SystemMessage) for i, m in enumerate(compacted) if i > 0)
+
+    # Adjacent HumanMessages (Turn 3a + Turn 3b) must be coalesced
+    for prev, cur in zip(compacted, compacted[1:]):
+        assert not (isinstance(prev, HumanMessage) and isinstance(cur, HumanMessage))
+    assert any("Turn 3a" in str(m.content) and "Turn 3b" in str(m.content) for m in compacted if isinstance(m, HumanMessage))
+
+
+def test_compact_tool_result_for_llm_strips_map_geometry() -> None:
+    import json
+    from satya_ml.ai_gm.graph import _compact_tool_result_for_llm
+
+    raw_map = {
+        "event_type": "MAP_GENERATED",
+        "map_id": "map_abc",
+        "title": "Lab",
+        "theme": "Lab",
+        "theme_preset": "INDUSTRIAL_LAB",
+        "grid_width": 24,
+        "grid_height": 18,
+        "active_floor": 0,
+        "image_url": "/maps/x.svg",
+        "tokens": [{"name": "Sean"}],
+        "narrative_manifest": {"sectors": ["Core"]},
+        "wall_edges": [{"x1": 0}] * 500,
+        "props": [{"id": "p"}] * 300,
+        "surfaces": [{"id": "s"}] * 200,
+        "tiles": [{"x": 0}] * 400,
+        "floors": [{"level": 0}],
+        "world_sectors": [{"id": "sec1"}],
+        "token_visuals": [{"id": "tv1"}],
+        "faraday_zones": [{"id": "fz1"}],
+        "surveillance_nodes": [{"id": "sn1"}],
+    }
+    compacted = json.loads(_compact_tool_result_for_llm("generate_tactical_map", raw_map))
+    assert compacted["map_id"] == "map_abc"
+    assert compacted["narrative_manifest"] == {"sectors": ["Core"]}
+    assert compacted["tokens"] == [{"name": "Sean"}]
+    assert compacted["geometry_compacted"] is True
+    assert compacted["wall_edge_count"] == 500
+    assert compacted["prop_count"] == 300
+    assert compacted["surface_count"] == 200
+    assert compacted["floor_count"] == 1
+    assert compacted["faraday_zone_count"] == 1
+    assert compacted["surveillance_node_count"] == 1
+    for omitted in ("wall_edges", "props", "surfaces", "tiles", "floors", "world_sectors", "token_visuals"):
+        assert omitted not in compacted
+
+
+def test_gm_supervisor_retry_avoids_consecutive_humans_and_normalizes_dict_stance() -> None:
+    from langchain_core.messages import AIMessage, HumanMessage
+    from satya_ml.ai_gm.graph import build_ai_gm_graph
+    from satya_ml.ai_gm.models import SessionLlmConfig
+    from satya_ml.ai_gm.tools import reset_session_npcs
+    from satya_ml.signaling_client import offline_signaling_scope
+
+    seen_calls: list[list[Any]] = []
+
+    class _EmptyThenReplyModel:
+        def bind_tools(self, _tools: Any) -> _EmptyThenReplyModel:
+            return self
+
+        def invoke(self, messages: list[Any]) -> AIMessage:
+            seen_calls.append(list(messages))
+            if len(seen_calls) == 1:
+                # Simulate model hitting length on thinking with 0 visible chars
+                return AIMessage(content="", invalid_tool_calls=[{"name": "bad", "args": "{}", "id": "i1", "error": "bad"}])
+            # Second call is direct synthesis retry; verify no consecutive HumanMessages
+            for prev, cur in zip(messages, messages[1:]):
+                assert not (isinstance(prev, HumanMessage) and isinstance(cur, HumanMessage))
+            return AIMessage(content="Direct synthesis reply succeeded.")
+
+    class _DictStanceToolModel:
+        def __init__(self, bound: bool = False) -> None:
+            self._bound = bound
+
+        def bind_tools(self, _tools: Any) -> _DictStanceToolModel:
+            return _DictStanceToolModel(bound=True)
+
+        def invoke(self, messages: list[Any]) -> AIMessage:
+            from langchain_core.messages import ToolMessage
+
+            if any(isinstance(m, ToolMessage) for m in messages):
+                return AIMessage(content="Combat tracker updated.")
+            return AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "advance_combat_tracker",
+                        "args": {
+                            "actor_name": "Sean",
+                            "active_stance": {"combat_stance": "POWER"},
+                            "tick_delta": 2,
+                        },
+                        "id": "tc-stance-1",
+                    }
+                ],
+            )
+
+    sid_retry = "dbg-retry-no-consec-human"
+    reset_session_npcs(sid_retry)
+    with offline_signaling_scope(True):
+        graph1 = build_ai_gm_graph(
+            SessionLlmConfig(provider="ollama", model_id="test-retry"),
+            chat_model=_EmptyThenReplyModel(),
+            lazy_tool_loading=True,
+        )
+        res1 = graph1.invoke(
+            {
+                "session_id": sid_retry,
+                "session_mode": "TTRPG",
+                "operating_mode": "autonomous",
+                "roster": [],
+                "trigger_event": {
+                    "event_id": "ev-retry-1",
+                    "trigger_kind": "CHAT",
+                    "actor": {"user_id": "u1", "display_name": "Sean"},
+                    "channel": "PUBLIC",
+                    "content": "I check the corridor.",
+                },
+                "tool_invocations": [],
+            },
+            config={"configurable": {"thread_id": sid_retry}},
+        )
+        assert res1["final_reply"] == "Direct synthesis reply succeeded."
+        assert len(seen_calls) == 2
+
+        sid_stance = "dbg-dict-stance-norm"
+        reset_session_npcs(sid_stance)
+        graph2 = build_ai_gm_graph(
+            SessionLlmConfig(provider="ollama", model_id="test-stance"),
+            chat_model=_DictStanceToolModel(),
+            lazy_tool_loading=True,
+        )
+        res2 = graph2.invoke(
+            {
+                "session_id": sid_stance,
+                "session_mode": "TTRPG",
+                "operating_mode": "autonomous",
+                "roster": [],
+                "trigger_event": {
+                    "event_id": "ev-stance-1",
+                    "trigger_kind": "CHAT",
+                    "actor": {"user_id": "u1", "display_name": "Sean"},
+                    "channel": "PUBLIC",
+                    "content": "I shift stance.",
+                },
+                "tool_invocations": [],
+            },
+            config={"configurable": {"thread_id": sid_stance}},
+        )
+        assert res2["final_reply"] == "Combat tracker updated."
+        assert len(res2["tool_invocations"]) == 1
+        assert res2["tool_invocations"][0]["is_error"] is False
+        assert '"active_stance": "POWER"' in res2["tool_invocations"][0]["arguments_json"]

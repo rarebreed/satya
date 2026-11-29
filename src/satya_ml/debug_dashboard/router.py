@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+import hashlib
 import hmac
 import json
 import os
@@ -77,29 +78,20 @@ def _require_debug_enabled() -> None:
         )
 
 
-def _require_debug_api_auth(request: Request) -> None:
-    """Enforce bridge token auth and same-origin CSRF checks on `/debug/api/*`."""
-    _require_debug_enabled()
-    expected = gm_service_token().strip()
-    if not expected:
-        raise HTTPException(
-            status_code=503,
-            detail="Internal debug token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
-        )
+_DEBUG_SESSION_COOKIE: Final[str] = "satya_debug_session"
 
-    auth_hdr = (request.headers.get("authorization") or "").strip()
-    debug_hdr = (request.headers.get("x-satya-debug-token") or "").strip()
-    valid_bearer = auth_hdr.startswith("Bearer ") and hmac.compare_digest(
-        auth_hdr[7:].strip().encode("utf-8"),
-        expected.encode("utf-8"),
-    )
-    valid_debug_hdr = bool(debug_hdr) and hmac.compare_digest(
-        debug_hdr.encode("utf-8"),
-        expected.encode("utf-8"),
-    )
-    if not (valid_bearer or valid_debug_hdr):
-        raise HTTPException(status_code=401, detail="Unauthorized debug API access")
 
+def _derive_debug_session_cookie(service_token: str) -> str:
+    """Derive an HMAC session cookie value from the configured service token."""
+    return hmac.new(
+        service_token.encode("utf-8"),
+        b"satya-debug-session-v1",
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _enforce_same_origin_csrf(request: Request) -> None:
+    """Reject cross-origin/cross-site mutating requests via Fetch Metadata & Origin checks."""
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         sec_fetch = (request.headers.get("sec-fetch-site") or "").strip().lower()
         if sec_fetch and sec_fetch not in {"same-origin", "same-site", "none"}:
@@ -112,6 +104,38 @@ def _require_debug_api_auth(request: Request) -> None:
             req_host = (request.headers.get("host") or request.url.netloc or "").strip().lower()
             if not origin_netloc or (req_host and origin_netloc != req_host):
                 raise HTTPException(status_code=403, detail="Cross-origin debug API mutation rejected")
+
+
+def _require_debug_api_auth(request: Request) -> None:
+    """Enforce bridge token auth (header or HttpOnly session cookie) and same-origin CSRF checks on `/debug/api/*`."""
+    _require_debug_enabled()
+    expected = gm_service_token().strip()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Internal debug token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
+        )
+
+    auth_hdr = (request.headers.get("authorization") or "").strip()
+    debug_hdr = (request.headers.get("x-satya-debug-token") or "").strip()
+    cookie_val = (request.cookies.get(_DEBUG_SESSION_COOKIE) or "").strip()
+    expected_cookie = _derive_debug_session_cookie(expected)
+    valid_bearer = auth_hdr.startswith("Bearer ") and hmac.compare_digest(
+        auth_hdr[7:].strip().encode("utf-8"),
+        expected.encode("utf-8"),
+    )
+    valid_debug_hdr = bool(debug_hdr) and hmac.compare_digest(
+        debug_hdr.encode("utf-8"),
+        expected.encode("utf-8"),
+    )
+    valid_cookie = bool(cookie_val) and hmac.compare_digest(
+        cookie_val.encode("utf-8"),
+        expected_cookie.encode("utf-8"),
+    )
+    if not (valid_bearer or valid_debug_hdr or valid_cookie):
+        raise HTTPException(status_code=401, detail="Unauthorized debug API access")
+
+    _enforce_same_origin_csrf(request)
 
 
 class DebugGmInvokePayload(BaseModel):
@@ -310,6 +334,45 @@ def debug_static_asset(asset_name: str) -> Response:
         media_type=media_type,
         headers=dict(_DEBUG_SECURITY_HEADERS),
     )
+
+
+class DebugAuthPayload(BaseModel):
+    token: str
+
+
+@router.post("/auth", dependencies=[Depends(_require_debug_enabled)])
+def debug_auth_login(payload: DebugAuthPayload, request: Request) -> JSONResponse:
+    """Verify the service token and issue an HttpOnly SameSite=Strict debug session cookie."""
+    _enforce_same_origin_csrf(request)
+    expected = gm_service_token().strip()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="Internal debug token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
+        )
+    provided = payload.token.strip()
+    if not provided or not hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid debug service token")
+
+    resp = JSONResponse({"status": "ok"}, headers=dict(_DEBUG_SECURITY_HEADERS))
+    resp.set_cookie(
+        key=_DEBUG_SESSION_COOKIE,
+        value=_derive_debug_session_cookie(expected),
+        httponly=True,
+        samesite="strict",
+        path="/debug",
+        secure=(request.url.scheme == "https"),
+    )
+    return resp
+
+
+@router.post("/auth/logout", dependencies=[Depends(_require_debug_enabled)])
+def debug_auth_logout(request: Request) -> JSONResponse:
+    """Clear the HttpOnly debug session cookie."""
+    _enforce_same_origin_csrf(request)
+    resp = JSONResponse({"status": "ok"}, headers=dict(_DEBUG_SECURITY_HEADERS))
+    resp.delete_cookie(key=_DEBUG_SESSION_COOKIE, path="/debug")
+    return resp
 
 
 @_api_router.get("/topology", dependencies=[Depends(_require_debug_api_auth)])

@@ -97,6 +97,47 @@ def test_debug_dashboard_auth_csrf_headers_and_sse_cap(monkeypatch: pytest.Monke
             GRAPH_HUB._subscribers = original_subs
 
 
+def test_debug_dashboard_cookie_auth_and_logout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SATYA_AI_GM_SERVICE_TOKEN", "dbg-cookie-secret-456")
+    client = TestClient(gm_app)
+
+    # Unauthenticated API access remains rejected
+    assert client.get("/debug/api/topology").status_code == 401
+
+    # Wrong token or cross-origin /auth request is rejected
+    bad_login = client.post("/debug/auth", json={"token": "wrong-token"})
+    assert bad_login.status_code == 401
+    csrf_origin = client.post(
+        "/debug/auth",
+        json={"token": "dbg-cookie-secret-456"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert csrf_origin.status_code == 403
+    csrf_fetch = client.post(
+        "/debug/auth",
+        json={"token": "dbg-cookie-secret-456"},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert csrf_fetch.status_code == 403
+
+    # Valid token sets HttpOnly SameSite=strict satya_debug_session cookie
+    login = client.post("/debug/auth", json={"token": "dbg-cookie-secret-456"})
+    assert login.status_code == 200
+    set_cookie = login.headers.get("set-cookie") or ""
+    assert "satya_debug_session=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert "samesite=strict" in set_cookie.lower()
+
+    # Cookie authorizes subsequent /debug/api/* requests
+    assert client.get("/debug/api/topology").status_code == 200
+    assert client.get("/debug/api/runs").status_code == 200
+
+    # Logout clears the session cookie so /debug/api/* returns 401 again
+    logout = client.post("/debug/auth/logout")
+    assert logout.status_code == 200
+    assert client.get("/debug/api/topology").status_code == 401
+
+
 def test_is_loopback_url_and_ssrf_model_guards(monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_loopback_url("http://127.0.0.1:3000") is True
     assert is_loopback_url("http://localhost:3000/api") is True

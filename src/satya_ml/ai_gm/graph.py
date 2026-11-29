@@ -17,7 +17,8 @@ import re
 import time
 import uuid
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, TypedDict
+from dataclasses import replace
+from typing import Annotated, Any, Final, Literal, TypedDict
 
 from satya_ml.ai_gm.maps import (
     ensure_or_sync_procedural_tactical_map_stub,
@@ -396,11 +397,104 @@ def _extract_ai_message_text(msg: BaseMessage) -> str:
 
 
 PRIOR_TURN_TOOL_COMPACT_THRESHOLD_CHARS = 280
+MAX_LLM_TOOL_RESULT_CHARS: Final[int] = 16_000
+_BULKY_MAP_GEOMETRY_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "wall_edges",
+        "props",
+        "surfaces",
+        "tiles",
+        "floors",
+        "world_sectors",
+        "token_visuals",
+    }
+)
 GM_VAULT_INDEX_PREFIX = "[GM Vault & Session Index]: "
 
 
+def _compact_tool_result_for_llm(tool_name: str, raw_res: Any) -> str:
+    """Compact bulky map geometry and cap oversized tool payloads before appending to LLM history."""
+    payload: Any = raw_res
+    if (
+        isinstance(raw_res, dict)
+        and raw_res.get("map_id")
+        and any(k in raw_res for k in _BULKY_MAP_GEOMETRY_KEYS)
+    ):
+        keep_keys = (
+            "event_type",
+            "map_id",
+            "title",
+            "theme",
+            "theme_preset",
+            "grid_width",
+            "grid_height",
+            "active_floor",
+            "image_url",
+            "ambient_light_delta_ext",
+            "tokens",
+            "notes",
+            "narrative_manifest",
+            "error",
+            "status",
+        )
+        compacted: dict[str, Any] = {
+            k: raw_res[k] for k in keep_keys if k in raw_res
+        }
+        for src_key, dst_key in (
+            ("wall_edges", "wall_edge_count"),
+            ("props", "prop_count"),
+            ("surfaces", "surface_count"),
+            ("floors", "floor_count"),
+            ("faraday_zones", "faraday_zone_count"),
+            ("surveillance_nodes", "surveillance_node_count"),
+        ):
+            val = raw_res.get(src_key)
+            if isinstance(val, list):
+                compacted[dst_key] = len(val)
+        compacted["geometry_compacted"] = True
+        payload = compacted
+
+    res_str = (
+        json.dumps(payload)
+        if isinstance(payload, (dict, list))
+        else str(payload)
+    )
+    if len(res_str) > MAX_LLM_TOOL_RESULT_CHARS:
+        omitted = len(res_str) - MAX_LLM_TOOL_RESULT_CHARS
+        res_str = (
+            res_str[:MAX_LLM_TOOL_RESULT_CHARS]
+            + f"... [truncated {omitted} chars for LLM context; full state persisted in session store]"
+        )
+    return res_str
+
+
+def _merge_human_messages(first: HumanMessage, second: HumanMessage) -> HumanMessage:
+    """Coalesce two consecutive `HumanMessage`s into one turn to preserve strict role alternation."""
+    c1 = first.content
+    c2 = second.content
+    if isinstance(c1, str) and isinstance(c2, str):
+        parts = [p for p in (c1.strip(), c2.strip()) if p]
+        merged: str | list[str | dict[Any, Any]] = "\n\n".join(parts)
+    else:
+        list1 = (
+            c1
+            if isinstance(c1, list)
+            else ([{"type": "text", "text": str(c1)}] if str(c1).strip() else [])
+        )
+        list2 = (
+            c2
+            if isinstance(c2, list)
+            else ([{"type": "text", "text": str(c2)}] if str(c2).strip() else [])
+        )
+        merged = [*list1, *list2]
+    return HumanMessage(
+        content=merged,
+        id=getattr(second, "id", None) or getattr(first, "id", None),
+    )
+
+
 def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list[BaseMessage]:
-    """Filter empty AI messages, decay prior-turn bulky tool/index payloads, and compact old history."""
+    """Filter empty AI messages, coalesce adjacent HumanMessages, decay prior-turn payloads, and compact old history."""
     messages = [
         m
         for m in raw_messages
@@ -410,6 +504,14 @@ def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list
             and not _extract_ai_message_text(m)
         )
     ]
+
+    coalesced: list[BaseMessage] = []
+    for m in messages:
+        if coalesced and isinstance(coalesced[-1], HumanMessage) and isinstance(m, HumanMessage):
+            coalesced[-1] = _merge_human_messages(coalesced[-1], m)
+        else:
+            coalesced.append(m)
+    messages = coalesced
 
     # Identify where the current turn begins so its fresh vault index & tool outputs remain verbatim.
     idx = len(messages) - 1
@@ -450,8 +552,13 @@ def compact_messages_for_supervisor(raw_messages: Sequence[BaseMessage]) -> list
 
     if len(cleaned) > 16:
         sys_msgs = [m for m in cleaned[:2] if isinstance(m, SystemMessage)]
-        older_msgs = [m for m in cleaned[:-12] if not isinstance(m, SystemMessage)]
-        recent_msgs = cleaned[-12:]
+        split_idx = len(cleaned) - 12
+        while split_idx < current_turn_start_idx and isinstance(
+            cleaned[split_idx], (ToolMessage, AIMessage)
+        ):
+            split_idx += 1
+        older_msgs = [m for m in cleaned[:split_idx] if not isinstance(m, SystemMessage)]
+        recent_msgs = cleaned[split_idx:]
         summary_lines = [
             str(getattr(m, "content", ""))[:180].replace("\n", " ")
             for m in older_msgs[-8:]
@@ -1196,21 +1303,58 @@ def build_ai_gm_graph(
                 logger.debug("[gm_supervisor_node] Raw tool_calls=%r", tool_calls)
             else:
                 extracted_text = _extract_ai_message_text(response)
+                invalid_tcs = getattr(response, "invalid_tool_calls", None) or []
                 if not extracted_text and model is not None:
-                    logger.warning(
-                        "[gm_supervisor_node] LLM returned 0 chars of visible content after %d ms; retrying direct synthesis without tools...",
-                        llm_ms,
-                    )
-                    try:
-                        synthesis_prompt = HumanMessage(
-                            content=(
-                                "[System Synthesis Directive]: Using the session context and any tool results "
-                                "gathered above, write your direct, complete Markdown response to the user now."
-                            )
+                    if invalid_tcs:
+                        logger.warning(
+                            "[gm_supervisor_node] LLM returned 0 chars of visible content (%d invalid tool call(s)) after %d ms; retrying direct synthesis without tools...",
+                            len(invalid_tcs),
+                            llm_ms,
                         )
-                        retry_resp = model.invoke(messages + [synthesis_prompt])
+                    else:
+                        logger.warning(
+                            "[gm_supervisor_node] LLM returned 0 chars of visible content after %d ms; retrying direct synthesis without tools...",
+                            llm_ms,
+                        )
+                    try:
+                        directive = (
+                            "[System Synthesis Directive]: Using the session context and any tool results "
+                            "gathered above, write your direct, complete Markdown response to the user now."
+                        )
+                        if messages and isinstance(messages[-1], HumanMessage):
+                            last_hm = messages[-1]
+                            if isinstance(last_hm.content, str):
+                                merged_retry: str | list[str | dict[Any, Any]] = f"{last_hm.content}\n\n{directive}"
+                            elif isinstance(last_hm.content, list):
+                                merged_retry = [*last_hm.content, {"type": "text", "text": directive}]
+                            else:
+                                merged_retry = f"{last_hm.content}\n\n{directive}"
+                            retry_messages = list(messages[:-1]) + [
+                                HumanMessage(
+                                    content=merged_retry,
+                                    id=getattr(last_hm, "id", None),
+                                )
+                            ]
+                        else:
+                            retry_messages = list(messages) + [HumanMessage(content=directive)]
+                        if chat_model is None and cfg.provider == "ollama":
+                            retry_cfg = replace(
+                                cfg,
+                                num_predict=min(cfg.num_predict, 1024),
+                                reasoning=False,
+                            )
+                            retry_model = build_gm_chat_model(retry_cfg)
+                        else:
+                            retry_model = model
+                        retry_resp = retry_model.invoke(retry_messages)
                         if not isinstance(retry_resp, BaseMessage):
                             retry_resp = AIMessage(content=str(retry_resp))
+                        retry_perf = format_ollama_response_telemetry(retry_resp)
+                        if retry_perf:
+                            logger.info(
+                                "[gm_supervisor_node] Retry Ollama telemetry: %s",
+                                retry_perf,
+                            )
                         extracted_text = _extract_ai_message_text(retry_resp)
                         if extracted_text:
                             response = AIMessage(content=extracted_text)
@@ -1299,6 +1443,14 @@ def build_ai_gm_graph(
                     t_args[str_key] = " ".join(
                         str(item) for item in t_args[str_key] if item is not None
                     )
+            if "active_stance" in t_args and isinstance(t_args["active_stance"], dict):
+                stance_dict = t_args["active_stance"]
+                t_args["active_stance"] = str(
+                    stance_dict.get("combat_stance")
+                    or stance_dict.get("stance")
+                    or stance_dict.get("value")
+                    or ""
+                )
 
             redacted_args_json = redact_sensitive_text(json.dumps(t_args))
             with span_scope(f"mcp.tool.{t_name}", new_lineage_id=f"tool-{t_id}") as tool_span_id:
@@ -1341,11 +1493,7 @@ def build_ai_gm_graph(
                             and t_name not in turn_loaded_names
                         ):
                             turn_loaded_names.append(t_name)
-                        res_str = (
-                            json.dumps(raw_res)
-                            if isinstance(raw_res, (dict, list))
-                            else str(raw_res)
-                        )
+                        res_str = _compact_tool_result_for_llm(t_name, raw_res)
                     except Exception as exc:
                         is_err = True
                         res_str = json.dumps({"error": str(exc)})

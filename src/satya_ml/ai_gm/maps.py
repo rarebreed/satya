@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import math
 import uuid
 from collections.abc import Mapping, Sequence
@@ -39,10 +40,13 @@ from satya_ml.ai_gm.tool_spec import SessionStore, satya_gm_tool
 from satya_ml.signaling_client import (
     OFFLINE_SIGNALING_VALUES as _OFFLINE_SIGNALING_VALUES,
     http_post_json,
+    http_post_json_detailed,
     repo_root as _repo_root,
     service_auth_headers,
     signaling_base_url,
 )
+
+logger = logging.getLogger(__name__)
 
 try:
     from langchain_core.messages import HumanMessage
@@ -579,14 +583,22 @@ def _sync_map_with_signaling(session_id: str, map_state: dict[str, Any]) -> None
     base = _signaling_base_url()
     if not base:
         return
-    http_post_json(
+    _, status_code, err_body = http_post_json_detailed(
         f"{base}/api/gm/sessions/{session_id}/map",
         wire_payload,
-        timeout=2.0,
+        timeout=5.0,
         include_trace=False,
         record_event_id=False,
         client_cls=httpx.Client,
     )
+    if status_code is not None and status_code != 200:
+        logger.warning(
+            "[_sync_map_with_signaling] Failed to sync map '%s' for session '%s' (status=%s): %s",
+            map_state.get("map_id"),
+            session_id,
+            status_code,
+            err_body,
+        )
 
 
 _SESSION_SPATIAL_PINS: Final[SessionStore[list[dict[str, Any]]]] = SessionStore()

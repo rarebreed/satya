@@ -10,7 +10,6 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, Header
-from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel, Field
 
 from satya_ml.agent_server import (
@@ -20,6 +19,7 @@ from satya_ml.agent_server import (
     resolve_turn_llm_config,
     verify_service_auth,
 )
+from satya_ml.checkpoint_store import build_default_checkpointer
 from satya_ml.ai_gm.graph import build_ai_gm_graph
 from satya_ml.ai_gm.models import redact_api_key
 from satya_ml.ai_gm.ollama_runner import (
@@ -124,7 +124,10 @@ app.add_middleware(BodySizeLimitMiddleware, max_body_bytes=4 * 1024 * 1024)
 app.include_router(ai_player_router)
 app.include_router(debug_router)
 
-_SHARED_CHECKPOINTER = MemorySaver()
+_SHARED_CHECKPOINTER = build_default_checkpointer(
+    "ai_gm_checkpoints.sqlite",
+    env_var="SATYA_AI_GM_CHECKPOINT_DB",
+)
 _CHAT_MODEL_OVERRIDE: Any | None = None
 _SESSION_LOCK_POOL = SessionLockPool()
 
@@ -499,12 +502,13 @@ def main(argv: list[str] | None = None) -> None:
             restart_if_running=bool(args.restart_ollama),
         )
     logger.info(
-        "Starting Satya AI GM server on http://%s:%d (log_level=%s, default_model=%s/%s)",
+        "Starting Satya AI GM server on http://%s:%d (log_level=%s, default_model=%s/%s, checkpointer=%s)",
         host,
         port,
         uvicorn_log_level.upper(),
         default_provider,
         file_cfg.get("reasoning_model", "gemma4:12b"),
+        getattr(_SHARED_CHECKPOINTER, "db_path", type(_SHARED_CHECKPOINTER).__name__),
     )
     if is_debug_ui_enabled():
         logger.info("Debug Graph Dashboard available at http://%s:%d/debug", host, port)
