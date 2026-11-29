@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 import os
 import ssl
-from dataclasses import dataclass, field
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import Any, Final, Literal
+
+import httpx
+
+from satya_ml.session_store import GM_SESSION_REGISTRY, SessionStore
 
 ProviderName = Literal["ollama", "google_genai", "openai", "anthropic"]
 
@@ -61,6 +67,7 @@ class SessionLlmConfig:
     num_ctx: int = 16384
     num_predict: int = 2048
     reasoning: bool | None = False
+    thinking_level: str | None = None
     # Ephemeral BYOK key injected per-turn from satya-signaling memory; excluded from repr().
     api_key: str | None = field(default=None, repr=False)
 
@@ -214,11 +221,16 @@ def build_gm_chat_model(cfg: SessionLlmConfig, *, for_vision: bool = False) -> A
             raise ValueError(
                 "Missing API key for provider 'google_genai' (set GOOGLE_API_KEY or GEMINI_API_KEY, or pass a session BYOK key)"
             )
-        return ChatGoogleGenerativeAI(
-            model=target_model,
-            google_api_key=api_key,
-            temperature=cfg.temperature,
-        )
+        kwargs: dict[str, Any] = {
+            "model": target_model,
+            "google_api_key": api_key,
+            "temperature": cfg.temperature,
+        }
+        if validated_base_url:
+            kwargs["base_url"] = validated_base_url
+        if cfg.thinking_level and cfg.thinking_level.strip():
+            kwargs["thinking_level"] = cfg.thinking_level.strip().lower()
+        return ChatGoogleGenerativeAI(**kwargs)
 
     if cfg.provider == "openai":
         from langchain_openai import ChatOpenAI
@@ -228,14 +240,14 @@ def build_gm_chat_model(cfg: SessionLlmConfig, *, for_vision: bool = False) -> A
         )
         if not api_key:
             raise ValueError("Missing API key for provider 'openai'")
-        kwargs: dict[str, Any] = {
+        openai_kwargs: dict[str, Any] = {
             "model": target_model,
             "api_key": api_key,
             "temperature": cfg.temperature,
         }
         if validated_base_url:
-            kwargs["base_url"] = validated_base_url
-        return ChatOpenAI(**kwargs)
+            openai_kwargs["base_url"] = validated_base_url
+        return ChatOpenAI(**openai_kwargs)
 
     if cfg.provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
@@ -252,3 +264,400 @@ def build_gm_chat_model(cfg: SessionLlmConfig, *, for_vision: bool = False) -> A
         )
 
     raise ValueError(f"Unsupported LLM provider: {cfg.provider}")
+
+
+# Standard Paid Tier rates in USD per 1M tokens: (input, cached_input, output_incl_thinking).
+_MODEL_PRICING_PER_1M_USD: Final[Mapping[str, tuple[float, float, float]]] = MappingProxyType(
+    {
+        "gemini-4-hydrogen": (1.50, 0.075, 7.50),
+        "gemini-4-neon": (3.00, 0.15, 15.00),
+        "gemini-4-argon": (4.00, 0.20, 20.00),
+        "gemini-4-carbon": (4.00, 0.20, 20.00),
+        "gemini-3.8-flash": (0.75, 0.075, 3.75),
+        "gemini-3.6-flash": (0.75, 0.075, 3.75),
+        "gemini-3.5-flash-lite": (0.10, 0.01, 0.40),
+        "gemini-2.5-flash": (0.30, 0.03, 2.50),
+        "gemini-2.5-pro": (1.25, 0.125, 10.00),
+    }
+)
+
+_GOOGLE_AI_STUDIO_USAGE_URL: Final[str] = "https://aistudio.google.com/usage"
+_CREDITS_API_NOTE: Final[str] = (
+    "Google does not provide a Gemini API endpoint to query remaining Google AI Ultra or Prepay credit balances. "
+    "Use the AI Studio Billing dashboard for your authoritative credit balance; figures above are estimated from provider usage_metadata."
+)
+
+_SESSION_USAGE_STORE: SessionStore[dict[str, Any]] = SessionStore(registry=GM_SESSION_REGISTRY)
+
+
+def extract_usage_from_message(msg: Any) -> dict[str, int]:
+    """Extract normalized token counts from a LangChain `AIMessage.usage_metadata` payload."""
+    raw = getattr(msg, "usage_metadata", None)
+    if not isinstance(raw, dict):
+        return {
+            "input_tokens": 0,
+            "cached_tokens": 0,
+            "output_tokens": 0,
+            "thinking_tokens": 0,
+        }
+    input_tokens = int(raw.get("input_tokens") or 0)
+    output_tokens = int(raw.get("output_tokens") or 0)
+    in_details = raw.get("input_token_details")
+    out_details = raw.get("output_token_details")
+    cached_tokens = int(
+        (in_details.get("cache_read") if isinstance(in_details, dict) else None)
+        or raw.get("cached_tokens")
+        or 0
+    )
+    thinking_tokens = int(
+        (
+            (out_details.get("reasoning") or out_details.get("thinking"))
+            if isinstance(out_details, dict)
+            else None
+        )
+        or 0
+    )
+    return {
+        "input_tokens": max(0, input_tokens),
+        "cached_tokens": max(0, cached_tokens),
+        "output_tokens": max(0, output_tokens),
+        "thinking_tokens": max(0, thinking_tokens),
+    }
+
+
+def estimate_usage_cost_usd(
+    provider: str,
+    model_id: str,
+    *,
+    input_tokens: int,
+    cached_tokens: int = 0,
+    output_tokens: int = 0,
+) -> float | None:
+    """Estimate turn cost in USD from token counts using published standard paid-tier rates."""
+    norm_provider = (provider or "").strip().lower()
+    if norm_provider == "ollama":
+        return 0.0
+    clean_model = (model_id or "").strip().lower()
+    if clean_model.startswith("models/"):
+        clean_model = clean_model[len("models/") :]
+    matched_prefix = max(
+        (prefix for prefix in _MODEL_PRICING_PER_1M_USD if clean_model.startswith(prefix)),
+        key=len,
+        default=None,
+    )
+    if matched_prefix is None:
+        return None
+    in_rate, cache_rate, out_rate = _MODEL_PRICING_PER_1M_USD[matched_prefix]
+    clamped_cached = max(0, min(int(cached_tokens), int(input_tokens)))
+    uncached_in = max(0, int(input_tokens) - clamped_cached)
+    total_usd = (
+        uncached_in * in_rate + clamped_cached * cache_rate + max(0, int(output_tokens)) * out_rate
+    ) / 1_000_000.0
+    return round(total_usd, 6)
+
+
+def record_session_turn_usage(
+    session_id: str,
+    *,
+    provider: str,
+    model_id: str,
+    input_tokens: int,
+    cached_tokens: int,
+    output_tokens: int,
+    thinking_tokens: int,
+    llm_calls: int,
+    usage_estimated: bool,
+) -> dict[str, Any]:
+    """Record one completed AI GM turn's token usage and estimated USD spend for `session_id`."""
+    turn_cost = estimate_usage_cost_usd(
+        provider,
+        model_id,
+        input_tokens=input_tokens,
+        cached_tokens=cached_tokens,
+        output_tokens=output_tokens,
+    )
+    last_turn: dict[str, Any] = {
+        "provider": provider,
+        "model_id": model_id,
+        "input_tokens": int(input_tokens),
+        "cached_tokens": int(cached_tokens),
+        "output_tokens": int(output_tokens),
+        "thinking_tokens": int(thinking_tokens),
+        "llm_calls": int(llm_calls),
+        "estimated_cost_usd": turn_cost,
+        "usage_estimated": bool(usage_estimated),
+    }
+    existing = _SESSION_USAGE_STORE.get(session_id)
+    prev_totals = (existing or {}).get("session_totals") or {}
+    prev_cost = prev_totals.get("estimated_cost_usd")
+    if turn_cost is None and prev_cost is None:
+        new_total_cost: float | None = None
+    else:
+        new_total_cost = round(float(prev_cost or 0.0) + float(turn_cost or 0.0), 6)
+    session_totals: dict[str, Any] = {
+        "turns": int(prev_totals.get("turns") or 0) + 1,
+        "llm_calls": int(prev_totals.get("llm_calls") or 0) + int(llm_calls),
+        "input_tokens": int(prev_totals.get("input_tokens") or 0) + int(input_tokens),
+        "cached_tokens": int(prev_totals.get("cached_tokens") or 0) + int(cached_tokens),
+        "output_tokens": int(prev_totals.get("output_tokens") or 0) + int(output_tokens),
+        "thinking_tokens": int(prev_totals.get("thinking_tokens") or 0) + int(thinking_tokens),
+        "estimated_cost_usd": new_total_cost,
+    }
+    _SESSION_USAGE_STORE[session_id] = {
+        "last_turn": last_turn,
+        "session_totals": session_totals,
+    }
+    return last_turn
+
+
+def get_session_usage_summary(session_id: str) -> dict[str, Any]:
+    """Return the last-turn and cumulative session token/spend ledger for `session_id`."""
+    entry = _SESSION_USAGE_STORE.get(session_id) or {}
+    return {
+        "session_id": session_id,
+        "last_turn": entry.get("last_turn"),
+        "session_totals": entry.get("session_totals")
+        or {
+            "turns": 0,
+            "llm_calls": 0,
+            "input_tokens": 0,
+            "cached_tokens": 0,
+            "output_tokens": 0,
+            "thinking_tokens": 0,
+            "estimated_cost_usd": 0.0,
+        },
+        "billing_dashboard_url": _GOOGLE_AI_STUDIO_USAGE_URL,
+        "credits_api_supported": False,
+        "credits_api_note": _CREDITS_API_NOTE,
+    }
+
+
+def reset_session_usage(session_id: str | None = None) -> None:
+    """Clear recorded token/spend ledgers for one session or all sessions."""
+    _SESSION_USAGE_STORE.reset(session_id)
+
+
+def _resolve_cloud_key(
+    cfg: SessionLlmConfig,
+    *,
+    custom_base: bool,
+    env_vars: tuple[str, ...],
+) -> tuple[str | None, Literal["session_byok", "env", "none"]]:
+    if cfg.api_key and cfg.api_key.strip():
+        return cfg.api_key.strip(), "session_byok"
+    if not custom_base:
+        for var in env_vars:
+            val = os.environ.get(var, "").strip()
+            if val:
+                return val, "env"
+    return None, "none"
+
+
+def verify_provider_credentials(
+    cfg: SessionLlmConfig,
+    *,
+    client_cls: Any = None,
+) -> dict[str, Any]:
+    """Perform a zero-token-cost readiness check for `cfg` without logging or echoing raw API keys."""
+    http_client_cls = client_cls or httpx.Client
+    try:
+        custom_base, validated_base_url = _validate_base_url_safety(
+            cfg.provider,
+            cfg.base_url,
+            api_key=cfg.api_key,
+        )
+    except ValueError as exc:
+        return {
+            "ok": False,
+            "provider": cfg.provider,
+            "model_id": cfg.model_id,
+            "key_source": "none",
+            "detail": str(exc),
+        }
+
+    if cfg.provider == "ollama":
+        base = (
+            validated_base_url
+            or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
+        ).rstrip("/")
+        try:
+            with http_client_cls(timeout=5.0) as client:
+                resp = client.get(f"{base}/api/tags")
+        except Exception as exc:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": "local",
+                "detail": f"Ollama endpoint unreachable at {base}: {exc}",
+            }
+        if resp.status_code != 200:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": "local",
+                "detail": f"Ollama returned HTTP {resp.status_code} from {base}/api/tags",
+            }
+        models = resp.json().get("models") or []
+        names = {str(m.get("name") or "") for m in models if isinstance(m, dict)}
+        has_model = cfg.model_id in names or any(n.split(":")[0] == cfg.model_id for n in names)
+        detail = (
+            f"Ollama ready at {base}; model '{cfg.model_id}' is installed."
+            if has_model
+            else f"Ollama reachable at {base}, but model '{cfg.model_id}' was not listed in /api/tags."
+        )
+        return {
+            "ok": has_model,
+            "provider": cfg.provider,
+            "model_id": cfg.model_id,
+            "key_source": "local",
+            "detail": detail,
+        }
+
+    if cfg.provider == "google_genai":
+        api_key, key_source = _resolve_cloud_key(
+            cfg,
+            custom_base=custom_base,
+            env_vars=("GOOGLE_API_KEY", "GEMINI_API_KEY"),
+        )
+        if not api_key:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": "none",
+                "detail": (
+                    "Missing Gemini API key. Paste a Google AI Studio Authorization Key in BYOK settings "
+                    "or set GEMINI_API_KEY on the AI GM server."
+                ),
+            }
+        base = (validated_base_url or "https://generativelanguage.googleapis.com").rstrip("/")
+        clean_model = cfg.model_id.strip()
+        if clean_model.startswith("models/"):
+            clean_model = clean_model[len("models/") :]
+        try:
+            with http_client_cls(timeout=10.0) as client:
+                resp = client.get(
+                    f"{base}/v1beta/models/{clean_model}",
+                    headers={"x-goog-api-key": api_key},
+                )
+        except Exception as exc:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": key_source,
+                "detail": f"Failed to reach Gemini API at {base}: {exc}",
+            }
+        if resp.status_code == 200:
+            meta = resp.json() if hasattr(resp, "json") else {}
+            disp = meta.get("displayName") or clean_model
+            in_lim = meta.get("inputTokenLimit")
+            ctx_note = f" ({int(in_lim):,} ctx)" if isinstance(in_lim, int) else ""
+            return {
+                "ok": True,
+                "provider": cfg.provider,
+                "model_id": clean_model,
+                "key_source": key_source,
+                "detail": f"Gemini API verified ({key_source}): {disp}{ctx_note}.",
+            }
+        if resp.status_code in {400, 401, 403}:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": clean_model,
+                "key_source": key_source,
+                "detail": (
+                    f"Gemini API rejected key/request (HTTP {resp.status_code}). "
+                    "Ensure you are using a Google AI Studio Authorization Key (unrestricted standard keys are rejected) "
+                    "and that your Ultra credits / Cloud Billing project is linked."
+                ),
+            }
+        if resp.status_code == 404:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": clean_model,
+                "key_source": key_source,
+                "detail": f"Gemini model '{clean_model}' was not found (HTTP 404). Try 'gemini-4-hydrogen' or 'gemini-4-argon'.",
+            }
+        return {
+            "ok": False,
+            "provider": cfg.provider,
+            "model_id": clean_model,
+            "key_source": key_source,
+            "detail": f"Gemini API returned HTTP {resp.status_code} during verification.",
+        }
+
+    if cfg.provider == "openai":
+        api_key, key_source = _resolve_cloud_key(
+            cfg,
+            custom_base=custom_base,
+            env_vars=("OPENAI_API_KEY",),
+        )
+        if not api_key:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": "none",
+                "detail": "Missing OpenAI API key (pass session BYOK key or set OPENAI_API_KEY).",
+            }
+        base = (validated_base_url or "https://api.openai.com").rstrip("/")
+        try:
+            with http_client_cls(timeout=10.0) as client:
+                resp = client.get(
+                    f"{base}/v1/models/{cfg.model_id.strip()}",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                )
+        except Exception as exc:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": key_source,
+                "detail": f"Failed to reach OpenAI endpoint {base}: {exc}",
+            }
+        ok = resp.status_code == 200
+        return {
+            "ok": ok,
+            "provider": cfg.provider,
+            "model_id": cfg.model_id,
+            "key_source": key_source,
+            "detail": (
+                f"OpenAI API verified ({key_source}): {cfg.model_id}."
+                if ok
+                else f"OpenAI verification returned HTTP {resp.status_code}."
+            ),
+        }
+
+    if cfg.provider == "anthropic":
+        api_key, key_source = _resolve_cloud_key(
+            cfg,
+            custom_base=custom_base,
+            env_vars=("ANTHROPIC_API_KEY",),
+        )
+        if not api_key:
+            return {
+                "ok": False,
+                "provider": cfg.provider,
+                "model_id": cfg.model_id,
+                "key_source": "none",
+                "detail": "Missing Anthropic API key (pass session BYOK key or set ANTHROPIC_API_KEY).",
+            }
+        return {
+            "ok": True,
+            "provider": cfg.provider,
+            "model_id": cfg.model_id,
+            "key_source": key_source,
+            "detail": f"Anthropic key loaded ({key_source}); ready for {cfg.model_id}.",
+        }
+
+    return {
+        "ok": False,
+        "provider": cfg.provider,
+        "model_id": cfg.model_id,
+        "key_source": "none",
+        "detail": f"Unsupported LLM provider: {cfg.provider}",
+    }

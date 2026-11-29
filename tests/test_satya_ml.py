@@ -1239,3 +1239,159 @@ def test_lance_multi_batch_fragment_compaction_and_version_cleanup() -> None:
                 assert len(ds_assets_after.versions()) == 1
     finally:
         shutil.rmtree(tmp_path, ignore_errors=True)
+
+
+def test_google_ai_ultra_byok_vision_thinking_verification_and_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify cross-provider vision fallback, Gemini 4 thinking hygiene, credential check, and usage ledger."""
+    from fastapi.testclient import TestClient
+    from langchain_core.messages import AIMessage
+
+    from satya_ml.agent_server import BaseTurnEventPayload, resolve_turn_llm_config
+    from satya_ml.ai_gm.graph import _extract_ai_message_text
+    from satya_ml.ai_gm.models import (
+        estimate_usage_cost_usd,
+        extract_usage_from_message,
+        get_session_usage_summary,
+        record_session_turn_usage,
+        reset_session_usage,
+        verify_provider_credentials,
+    )
+    from satya_ml.ai_gm.server import app as gm_app
+
+    # 1. Cross-provider vision fallback: switching from ollama default to google_genai
+    # must inherit gemini-4-hydrogen for vision_model_id instead of gemma4:12b.
+    payload = BaseTurnEventPayload(
+        session_id="byok-vision-test",
+        provider="google_genai",
+        model_id="gemini-4-hydrogen",
+        thinking_level="medium",
+    )
+    cfg, _ = resolve_turn_llm_config(
+        payload,
+        default_temperature=0.35,
+        x_satya_provider_key="AIzaSyFakeUltraKey",
+    )
+    assert cfg.provider == "google_genai"
+    assert cfg.model_id == "gemini-4-hydrogen"
+    assert cfg.vision_model_id == "gemini-4-hydrogen"
+    assert cfg.thinking_level == "medium"
+
+    # 2. Gemini 4 build_gm_chat_model forwards thinking_level & base_url cleanly.
+    captured: dict[str, Any] = {}
+
+    class _DummyGoogleChat:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+
+    import langchain_google_genai
+
+    monkeypatch.setattr(langchain_google_genai, "ChatGoogleGenerativeAI", _DummyGoogleChat)
+    build_gm_chat_model(cfg)
+    assert captured["model"] == "gemini-4-hydrogen"
+    assert captured["thinking_level"] == "medium"
+    assert captured["google_api_key"] == "AIzaSyFakeUltraKey"
+
+    # 3. _extract_ai_message_text hides thinking blocks when visible text exists.
+    mixed_msg = AIMessage(
+        content=[
+            {"type": "thinking", "thinking": "Internal GM scratchpad"},
+            {"type": "text", "text": "**Arbiter:** The airlock seals behind you."},
+        ]
+    )
+    assert _extract_ai_message_text(mixed_msg) == "**Arbiter:** The airlock seals behind you."
+    only_think_msg = AIMessage(content=[{"type": "thinking", "thinking": "Only reasoning"}])
+    assert _extract_ai_message_text(only_think_msg) == "Only reasoning"
+
+    # 4. Usage extraction, Gemini 4 Hydrogen cost estimation, and session ledger.
+    usage_msg = AIMessage(
+        content="Ready.",
+        usage_metadata={
+            "input_tokens": 1000,
+            "output_tokens": 200,
+            "total_tokens": 1200,
+            "input_token_details": {"cache_read": 400},
+            "output_token_details": {"reasoning": 50},
+        },
+    )
+    parsed = extract_usage_from_message(usage_msg)
+    assert parsed == {
+        "input_tokens": 1000,
+        "cached_tokens": 400,
+        "output_tokens": 200,
+        "thinking_tokens": 50,
+    }
+    cost = estimate_usage_cost_usd(
+        "google_genai",
+        "gemini-4-hydrogen",
+        input_tokens=1000,
+        cached_tokens=400,
+        output_tokens=200,
+    )
+    # 600 * 1.50/1M + 400 * 0.075/1M + 200 * 7.50/1M = 0.0009 + 0.00003 + 0.0015 = 0.00243
+    assert cost == pytest.approx(0.00243, rel=1e-6)
+
+    sid_usage = f"usage-sess-{uuid.uuid4().hex[:6]}"
+    reset_session_usage(sid_usage)
+    record_session_turn_usage(
+        sid_usage,
+        provider="google_genai",
+        model_id="gemini-4-hydrogen",
+        input_tokens=1000,
+        cached_tokens=400,
+        output_tokens=200,
+        thinking_tokens=50,
+        llm_calls=2,
+        usage_estimated=False,
+    )
+    summary = get_session_usage_summary(sid_usage)
+    assert summary["session_totals"]["turns"] == 1
+    assert summary["session_totals"]["estimated_cost_usd"] == pytest.approx(0.00243, rel=1e-6)
+    assert summary["credits_api_supported"] is False
+
+    # 5. verify_provider_credentials (200 OK & 403 rejected, never leaks key)
+    class _FakeResp:
+        def __init__(self, status_code: int, body: dict[str, Any]) -> None:
+            self.status_code = status_code
+            self._body = body
+
+        def json(self) -> dict[str, Any]:
+            return self._body
+
+    class _FakeClient:
+        def __init__(self, status_code: int) -> None:
+            self._status = status_code
+
+        def __enter__(self) -> _FakeClient:
+            return self
+
+        def __exit__(self, *_args: Any) -> None:
+            return None
+
+        def get(self, url: str, headers: dict[str, str] | None = None) -> _FakeResp:
+            assert "gemini-4-hydrogen" in url
+            assert (headers or {}).get("x-goog-api-key") == "AIzaSyFakeUltraKey"
+            return _FakeResp(
+                self._status,
+                {"displayName": "Gemini 4 Hydrogen", "inputTokenLimit": 1048576},
+            )
+
+    ok_res = verify_provider_credentials(cfg, client_cls=lambda **_kw: _FakeClient(200))
+    assert ok_res["ok"] is True
+    assert ok_res["key_source"] == "session_byok"
+    assert "AIzaSyFakeUltraKey" not in json.dumps(ok_res)
+
+    bad_res = verify_provider_credentials(cfg, client_cls=lambda **_kw: _FakeClient(403))
+    assert bad_res["ok"] is False
+    assert "Authorization Key" in bad_res["detail"]
+    assert "AIzaSyFakeUltraKey" not in json.dumps(bad_res)
+
+    # 6. FastAPI usage endpoint returns recorded totals
+    client = TestClient(gm_app)
+    resp = client.get(
+        f"/internal/ai-gm/usage/{sid_usage}",
+        headers={"Authorization": "Bearer satya_gm_secret_dev_token"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["session_totals"]["turns"] == 1

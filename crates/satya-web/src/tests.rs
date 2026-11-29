@@ -148,7 +148,7 @@ fn test_wasm_client_enum_parsers_and_metrics_table_render() {
 
     assert_eq!(
         wasm_client::default_model_for_provider("google_genai"),
-        "gemini-2.5-flash"
+        "gemini-4-hydrogen"
     );
     assert_eq!(wasm_client::default_model_for_provider("openai"), "gpt-4o");
     assert_eq!(
@@ -379,6 +379,11 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
         "ai-gm-api-key-input",
         "btn-menu-toggle-ai-gm-settings",
         "menu-ai-gm-settings-panel",
+        "btn-verify-ai-gm-config",
+        "btn-check-ai-gm-usage",
+        "link-ai-studio-billing",
+        "satya-ai-gm-model-suggestions",
+        "menu-ai-gm-usage-box",
         "tabletop-canvas-card",
         "tabletop-map-viewport",
         "wgpu-map-canvas",
@@ -1107,4 +1112,41 @@ fn test_equipment_builder_tab_gm_docs_rename_and_character_sheet_sync() {
             .keys()
             .any(|k| k.starts_with("custom:"))
     );
+}
+
+#[test]
+fn test_format_ai_gm_usage_summary_formats_spend_and_error_cases() {
+    let ok_val = serde_json::json!({
+        "ok": true,
+        "last_turn": {
+            "model_id": "gemini-4-hydrogen",
+            "input_tokens": 1000,
+            "cached_tokens": 400,
+            "output_tokens": 200,
+            "thinking_tokens": 50,
+            "estimated_cost_usd": 0.00243,
+            "usage_estimated": false
+        },
+        "session_totals": {
+            "turns": 3,
+            "input_tokens": 3000,
+            "output_tokens": 600,
+            "estimated_cost_usd": 0.00729
+        }
+    });
+    let (msg, is_err) = wasm_client::format_ai_gm_usage_summary(&ok_val);
+    assert!(!is_err);
+    assert!(msg.contains("gemini-4-hydrogen"));
+    assert!(msg.contains("$0.00243"));
+    assert!(msg.contains("$0.00729"));
+    assert!(msg.contains("AI Studio Billing"));
+
+    let err_val = serde_json::json!({
+        "ok": false,
+        "error": "AI GM service offline."
+    });
+    let (err_msg, err_flag) = wasm_client::format_ai_gm_usage_summary(&err_val);
+    assert!(err_flag);
+    assert!(err_msg.contains("AI GM service offline."));
+    assert!(err_msg.contains("AI Studio Billing"));
 }

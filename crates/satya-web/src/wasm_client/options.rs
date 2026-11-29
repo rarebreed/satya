@@ -92,7 +92,7 @@ pub fn parse_combat_stance(raw: &str) -> Option<CombatStance> {
 /// Returns the default recommended model identifier for the given AI GM provider (`ollama`, `google_genai`, `openai`, `anthropic`).
 pub fn default_model_for_provider(provider: &str) -> &'static str {
     match provider {
-        "google_genai" => "gemini-2.5-flash",
+        "google_genai" => "gemini-4-hydrogen",
         "openai" => "gpt-4o",
         "anthropic" => "claude-3-7-sonnet-latest",
         _ => "gemma4:12b",

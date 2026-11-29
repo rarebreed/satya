@@ -193,3 +193,45 @@ def test_body_size_limit_middleware_rejects_oversized_requests(monkeypatch: pyte
         "/internal/ai-player/events", content=oversized, headers=headers
     )
     assert player_resp.status_code == 413
+
+
+def test_verify_provider_and_usage_endpoints_require_auth_and_redact_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SATYA_AI_GM_SERVICE_TOKEN", "verify-secret")
+    client = TestClient(gm_app)
+
+    unauth_verify = client.post(
+        "/internal/ai-gm/verify-provider",
+        json={"provider": "google_genai", "model_id": "gemini-4-hydrogen"},
+    )
+    assert unauth_verify.status_code == 401
+
+    unauth_usage = client.get("/internal/ai-gm/usage/sec-sess-1")
+    assert unauth_usage.status_code == 401
+
+    secret_key = "AIzaSyVerifySecretKeyShouldNeverLeak"
+    res_missing_or_mock = client.post(
+        "/internal/ai-gm/verify-provider",
+        json={
+            "provider": "google_genai",
+            "model_id": "gemini-4-hydrogen",
+            "base_url": "http://127.0.0.1:9/v1",
+        },
+        headers={
+            "Authorization": "Bearer verify-secret",
+            "X-Satya-Provider-Key": secret_key,
+        },
+    )
+    assert res_missing_or_mock.status_code == 200
+    assert secret_key not in res_missing_or_mock.text
+    assert res_missing_or_mock.json()["ok"] is False
+
+    usage_res = client.get(
+        "/internal/ai-gm/usage/sec-sess-1",
+        headers={"Authorization": "Bearer verify-secret"},
+    )
+    assert usage_res.status_code == 200
+    body = usage_res.json()
+    assert body["credits_api_supported"] is False
+    assert "aistudio.google.com/usage" in body["billing_dashboard_url"]

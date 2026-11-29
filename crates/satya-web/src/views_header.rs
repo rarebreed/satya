@@ -461,11 +461,23 @@ pub fn HeaderBar() -> impl IntoView {
                                             id="menu-ai-gm-model"
                                             name="menu_ai_gm_model"
                                             type="text"
+                                            list="satya-ai-gm-model-suggestions"
                                             autocorrect="off"
                                             autocapitalize="off"
                                             spellcheck="false"
                                             value="gemma4:12b"
                                         />
+                                        <datalist id="satya-ai-gm-model-suggestions">
+                                            <option value="gemini-4-hydrogen"></option>
+                                            <option value="gemini-4-argon"></option>
+                                            <option value="gemini-4-neon"></option>
+                                            <option value="gemini-4-carbon"></option>
+                                            <option value="gemini-3.8-flash"></option>
+                                            <option value="gemini-3.5-flash-lite"></option>
+                                            <option value="gemma4:12b"></option>
+                                            <option value="gpt-4o"></option>
+                                            <option value="claude-3-7-sonnet-latest"></option>
+                                        </datalist>
                                     </label>
                                     <label for="menu-ai-gm-key">
                                         <span>"Ephemeral BYOK API Key (leave blank to keep)"</span>
@@ -496,6 +508,35 @@ pub fn HeaderBar() -> impl IntoView {
                                     >
                                         "Apply Session AI GM Config"
                                     </button>
+                                    <div class="btn-row-compact">
+                                        <button
+                                            type="button"
+                                            id="btn-verify-ai-gm-config"
+                                            class="btn btn-sm btn-secondary"
+                                            onclick="window.satyaVerifySessionGmConfig()"
+                                            on:click=move |_| wasm_client::satya_verify_session_gm_config()
+                                        >
+                                            "Test AI GM Connection"
+                                        </button>
+                                        <button
+                                            type="button"
+                                            id="btn-check-ai-gm-usage"
+                                            class="btn btn-sm btn-secondary"
+                                            onclick="window.satyaFetchSessionGmUsage()"
+                                            on:click=move |_| wasm_client::satya_fetch_session_gm_usage()
+                                        >
+                                            "Check Turn & Session Spend"
+                                        </button>
+                                    </div>
+                                    <a
+                                        id="link-ai-studio-billing"
+                                        class="btn btn-sm btn-secondary"
+                                        href="https://aistudio.google.com/usage"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        "Open AI Studio Billing / Credits ↗"
+                                    </a>
                                     <button
                                         type="button"
                                         id="btn-start-ai-opening-scene"
@@ -506,6 +547,7 @@ pub fn HeaderBar() -> impl IntoView {
                                         "Start AI GM Opening Scene"
                                     </button>
                                     <div id="menu-ai-gm-feedback" class="feedback-box" aria-live="polite"></div>
+                                    <div id="menu-ai-gm-usage-box" class="feedback-box" aria-live="polite"></div>
                                 </div>
                                 <button
                                     type="button"

@@ -25,7 +25,12 @@ from satya_ml.ai_gm.maps import (
     get_session_map,
     set_session_llm_config,
 )
-from satya_ml.ai_gm.models import SessionLlmConfig, build_gm_chat_model
+from satya_ml.ai_gm.models import (
+    SessionLlmConfig,
+    build_gm_chat_model,
+    extract_usage_from_message,
+    record_session_turn_usage,
+)
 from satya_ml.ai_gm.hooks import (
     compile_player_motivational_hooks,
     format_party_hooks_for_prompt,
@@ -159,6 +164,7 @@ class AiGmSessionState(TypedDict, total=False):
     final_channel: str
     trace_id: str
     turn_logs: list[dict[str, Any]]
+    turn_usage: dict[str, Any] | None
 
 
 AUTONOMOUS_SYSTEM_PROMPT = """You are the Satya AI Game Master (Autonomous GM Mode).
@@ -562,16 +568,27 @@ def _extract_ai_message_text(msg: BaseMessage) -> str:
         if text:
             return text
     elif isinstance(raw, list):
-        parts: list[str] = []
+        visible_parts: list[str] = []
+        thinking_parts: list[str] = []
         for item in raw:
             if isinstance(item, str) and item.strip():
-                parts.append(item.strip())
+                visible_parts.append(item.strip())
             elif isinstance(item, dict):
-                txt = str(item.get("text") or item.get("content") or "").strip()
-                if txt:
-                    parts.append(txt)
-        if parts:
-            return "\n".join(parts)
+                block_type = str(item.get("type") or "").strip().lower()
+                if block_type in {"thinking", "reasoning", "thought"}:
+                    txt = str(
+                        item.get("thinking") or item.get("text") or item.get("content") or ""
+                    ).strip()
+                    if txt:
+                        thinking_parts.append(txt)
+                else:
+                    txt = str(item.get("text") or item.get("content") or "").strip()
+                    if txt:
+                        visible_parts.append(txt)
+        if visible_parts:
+            return "\n".join(visible_parts)
+        if thinking_parts:
+            return "\n".join(thinking_parts)
     elif raw is not None:
         text = str(raw).strip()
         if text:
@@ -1917,6 +1934,37 @@ def build_ai_gm_graph(
             raw_actor = trigger.get("actor") or default_actor
             trigger_actor = {**default_actor, **raw_actor}
 
+            total_in = 0
+            total_cached = 0
+            total_out = 0
+            total_thinking = 0
+            llm_calls = 0
+            for msg in reversed(list(state.get("messages") or [])):
+                if isinstance(msg, HumanMessage):
+                    break
+                if isinstance(msg, AIMessage):
+                    llm_calls += 1
+                    msg_usage = extract_usage_from_message(msg)
+                    total_in += msg_usage["input_tokens"]
+                    total_cached += msg_usage["cached_tokens"]
+                    total_out += msg_usage["output_tokens"]
+                    total_thinking += msg_usage["thinking_tokens"]
+
+            usage_estimated = total_in == 0 and total_out == 0
+            eff_prompt_tokens = total_in if total_in > 0 else max(32, len(str(trigger)) // 4)
+            eff_completion_tokens = total_out if total_out > 0 else max(16, len(reply_text) // 4)
+            turn_usage = record_session_turn_usage(
+                session_id,
+                provider=cfg.provider,
+                model_id=cfg.model_id,
+                input_tokens=eff_prompt_tokens,
+                cached_tokens=total_cached,
+                output_tokens=eff_completion_tokens,
+                thinking_tokens=total_thinking,
+                llm_calls=max(1, llm_calls),
+                usage_estimated=usage_estimated,
+            )
+
             trajectory_payload = build_trajectory_report_payload(
                 turn_id_prefix="turn",
                 operating_mode=operating_mode,
@@ -1939,8 +1987,9 @@ def build_ai_gm_graph(
                         "read_gm_documents",
                     }
                 ),
-                prompt_tokens=max(32, len(str(trigger)) // 4),
-                completion_tokens=max(16, len(reply_text) // 4),
+                prompt_tokens=eff_prompt_tokens,
+                completion_tokens=eff_completion_tokens,
+                cached_tokens=total_cached,
                 total_turn_latency_ms=latency_ms,
             )
             report_trajectory_to_rust(session_id, trajectory_payload)
@@ -1950,6 +1999,7 @@ def build_ai_gm_graph(
                 "final_channel": channel,
                 "trace_id": trajectory_payload["trace_id"],
                 "turn_logs": trajectory_payload["turn_logs"],
+                "turn_usage": turn_usage,
             }
 
     workflow = StateGraph(AiGmSessionState)

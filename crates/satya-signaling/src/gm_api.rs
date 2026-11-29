@@ -80,6 +80,40 @@ pub(crate) fn verify_gm_service_header(
     Ok(())
 }
 
+async fn authorize_gm_session_caller(
+    state: &Arc<SignalingAppState>,
+    session_id: &str,
+    headers: &HeaderMap,
+) -> Result<crate::auth::UserAccount, (StatusCode, &'static str)> {
+    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
+        return Err((StatusCode::UNAUTHORIZED, "Missing Authorization header"));
+    };
+    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
+        return Err((StatusCode::UNAUTHORIZED, "Invalid or expired auth token"));
+    };
+    if !crate::npcs::can_caller_orchestrate_ai_session(state, session_id, &user).await {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Only the session GM or host can configure the AI GM",
+        ));
+    }
+    Ok(user)
+}
+
+fn gm_auth_error_response(code: StatusCode, msg: &str) -> axum::response::Response {
+    (code, Json(json!({ "error": msg }))).into_response()
+}
+
+fn build_ai_gm_internal_url(service_url: &str, path: &str) -> String {
+    let base = service_url.trim().trim_end_matches('/');
+    let rel = path.trim_start_matches('/');
+    if base.starts_with("http://") || base.starts_with("https://") {
+        format!("{base}/{rel}")
+    } else {
+        format!("http://{base}/{rel}")
+    }
+}
+
 /// Configures or updates ephemeral BYOK AI GM provider credentials at `POST /api/sessions/:session_id/gm-config`.
 pub async fn update_session_gm_config_handler(
     State(state): State<Arc<SignalingAppState>>,
@@ -87,27 +121,10 @@ pub async fn update_session_gm_config_handler(
     headers: HeaderMap,
     Json(mut req): Json<AiGmProviderConfig>,
 ) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
+    let user = match authorize_gm_session_caller(&state, &session_id, &headers).await {
+        Ok(u) => u,
+        Err((code, msg)) => return gm_auth_error_response(code, msg),
     };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, &session_id, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can configure the AI GM" })),
-        )
-            .into_response();
-    }
 
     if let Some(ref key) = req.api_key
         && !key.trim().is_empty()
@@ -147,11 +164,19 @@ pub async fn update_session_gm_config_handler(
             }) {
                 state.broadcast_to_session(&session_id, &sync_msg).await;
             }
+            let has_api_key = state
+                .auth
+                .get_session_gm_context(&session_id)
+                .await
+                .and_then(|(_, v)| v)
+                .and_then(|v| v.api_key)
+                .is_some_and(|k| !k.trim().is_empty());
             (
                 StatusCode::OK,
                 Json(json!({
                     "status": "configured",
                     "session_id": session_id,
+                    "has_api_key": has_api_key,
                     "ai_gm_participant": ai_participant,
                 })),
             )
@@ -160,6 +185,203 @@ pub async fn update_session_gm_config_handler(
         Err(e) => (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": e.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+/// Verifies the active session's AI GM provider, model, and BYOK/env credentials at zero token cost
+/// via `POST /api/sessions/:session_id/gm-config/verify`.
+pub async fn verify_session_gm_config_handler(
+    State(state): State<Arc<SignalingAppState>>,
+    Path(session_id): Path<String>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err((code, msg)) = authorize_gm_session_caller(&state, &session_id, &headers).await {
+        return gm_auth_error_response(code, msg);
+    }
+
+    let ai_cfg = state.storage.config().ai_gm.clone();
+    let vault_opt = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .and_then(|(_, v)| v);
+    let provider = vault_opt
+        .as_ref()
+        .map(|v| v.provider.clone())
+        .unwrap_or_else(|| ai_cfg.default_provider.clone());
+    let model_id = vault_opt
+        .as_ref()
+        .map(|v| v.model_id.clone())
+        .unwrap_or_else(|| ai_cfg.reasoning_model.clone());
+    let base_url = vault_opt.as_ref().and_then(|v| v.base_url.clone()).or_else(|| {
+        if provider == "ollama" {
+            Some(ai_cfg.ollama_base_url.clone())
+        } else {
+            None
+        }
+    });
+    let ephemeral_key = vault_opt.as_ref().and_then(|v| v.api_key.clone());
+    let has_api_key = ephemeral_key.as_deref().is_some_and(|k| !k.trim().is_empty());
+
+    let Some(service_token) = resolve_effective_gm_service_token(&state) else {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "provider": provider,
+                "model_id": model_id,
+                "has_api_key": has_api_key,
+                "key_source": if has_api_key { "session_byok" } else { "none" },
+                "detail": "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN for both satya-server and satya_ml.ai_gm.server).",
+            })),
+        )
+            .into_response();
+    };
+
+    let endpoint = build_ai_gm_internal_url(&ai_cfg.service_url, "/internal/ai-gm/verify-provider");
+    let Ok(client) = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_millis(ai_cfg.connect_timeout_ms.max(100)))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+    else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "detail": "Failed to build HTTP client" })),
+        )
+            .into_response();
+    };
+
+    let mut req_builder = client
+        .post(&endpoint)
+        .bearer_auth(service_token.trim())
+        .json(&json!({
+            "provider": provider,
+            "model_id": model_id,
+            "base_url": base_url,
+        }));
+    if let Some(k) = ephemeral_key.as_deref().filter(|s| !s.trim().is_empty()) {
+        req_builder = req_builder.header("X-Satya-Provider-Key", k.trim());
+    }
+
+    match req_builder.send().await {
+        Ok(resp) => match resp.json::<serde_json::Value>().await {
+            Ok(mut body) => {
+                if let Some(obj) = body.as_object_mut() {
+                    obj.insert("has_api_key".to_string(), json!(has_api_key));
+                }
+                (StatusCode::OK, Json(body)).into_response()
+            }
+            Err(err) => (
+                StatusCode::OK,
+                Json(json!({
+                    "ok": false,
+                    "provider": provider,
+                    "model_id": model_id,
+                    "has_api_key": has_api_key,
+                    "detail": format!("Invalid verification response from AI GM service: {err}"),
+                })),
+            )
+                .into_response(),
+        },
+        Err(err) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "provider": provider,
+                "model_id": model_id,
+                "has_api_key": has_api_key,
+                "detail": format!("AI GM service at {} is unreachable ({err}). Start `pixi run python -m satya_ml.ai_gm.server --no-manage-ollama`.", ai_cfg.service_url),
+            })),
+        )
+            .into_response(),
+    }
+}
+
+/// Returns last-turn and cumulative session token/spend metrics at `GET /api/sessions/:session_id/gm-config/usage`.
+pub async fn get_session_gm_usage_handler(
+    State(state): State<Arc<SignalingAppState>>,
+    Path(session_id): Path<String>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err((code, msg)) = authorize_gm_session_caller(&state, &session_id, &headers).await {
+        return gm_auth_error_response(code, msg);
+    }
+
+    let ai_cfg = &state.storage.config().ai_gm;
+    let billing_url = "https://aistudio.google.com/usage";
+    let Some(service_token) = resolve_effective_gm_service_token(&state) else {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "error": "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
+                "billing_dashboard_url": billing_url,
+            })),
+        )
+            .into_response();
+    };
+
+    let endpoint = build_ai_gm_internal_url(
+        &ai_cfg.service_url,
+        &format!("/internal/ai-gm/usage/{session_id}"),
+    );
+    let Ok(client) = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_millis(ai_cfg.connect_timeout_ms.max(100)))
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    else {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "error": "Failed to build HTTP client",
+                "billing_dashboard_url": billing_url,
+            })),
+        )
+            .into_response();
+    };
+
+    match client
+        .get(&endpoint)
+        .bearer_auth(service_token.trim())
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => match resp.json::<serde_json::Value>().await {
+            Ok(mut body) => {
+                if let Some(obj) = body.as_object_mut() {
+                    obj.insert("ok".to_string(), json!(true));
+                }
+                (StatusCode::OK, Json(body)).into_response()
+            }
+            Err(err) => (
+                StatusCode::OK,
+                Json(json!({
+                    "ok": false,
+                    "error": format!("Invalid usage response from AI GM service: {err}"),
+                    "billing_dashboard_url": billing_url,
+                })),
+            )
+                .into_response(),
+        },
+        Ok(resp) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "error": format!("AI GM usage endpoint returned HTTP {}", resp.status()),
+                "billing_dashboard_url": billing_url,
+            })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::OK,
+            Json(json!({
+                "ok": false,
+                "error": format!("AI GM service at {} is unreachable ({err}).", ai_cfg.service_url),
+                "billing_dashboard_url": billing_url,
+            })),
         )
             .into_response(),
     }
@@ -1189,12 +1411,7 @@ pub async fn post_ai_gm_event_to_fastapi_with_timeouts(
         .unwrap_or(request_timeout_secs)
         .max(1);
 
-    let base = service_url.trim().trim_end_matches('/');
-    let endpoint = if base.starts_with("http://") || base.starts_with("https://") {
-        format!("{base}/internal/ai-gm/events")
-    } else {
-        format!("http://{base}/internal/ai-gm/events")
-    };
+    let endpoint = build_ai_gm_internal_url(service_url, "/internal/ai-gm/events");
 
     let client = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_millis(effective_connect_ms))
@@ -1313,7 +1530,13 @@ pub async fn trigger_ai_gm_chat_reply(
     let vision_model_id = vault_opt
         .as_ref()
         .and_then(|v| v.vision_model_id.clone())
-        .or_else(|| Some(ai_cfg.vision_model.clone()));
+        .or_else(|| {
+            if provider == ai_cfg.default_provider {
+                Some(ai_cfg.vision_model.clone())
+            } else {
+                Some(model_id.clone())
+            }
+        });
     let temperature = vault_opt
         .as_ref()
         .map(|v| v.temperature)

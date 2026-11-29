@@ -779,7 +779,11 @@ pub async fn create_session_handler(
                         temperature: defaults.temperature,
                         persona_id: defaults.persona_id.clone(),
                         api_key: None,
-                        base_url: Some(defaults.ollama_base_url.clone()),
+                        base_url: if defaults.default_provider == "ollama" {
+                            Some(defaults.ollama_base_url.clone())
+                        } else {
+                            None
+                        },
                         clear_api_key: false,
                     }
                 });

@@ -105,6 +105,7 @@ class BaseTurnEventPayload(BaseModel):
     vision_model_id: str | None = None
     temperature: float | None = None
     base_url: str | None = None
+    thinking_level: str | None = None
     trace_id: str | None = None
     parent_span_id: str | None = None
     lineage_id: str | None = None
@@ -144,13 +145,41 @@ def resolve_turn_llm_config(
     p_cfg = provider_config or {}
     file_cfg = load_ai_gm_toml_config()
     raw_reasoning = p_cfg["reasoning"] if "reasoning" in p_cfg else file_cfg.get("reasoning", False)
+    default_provider = str(file_cfg.get("default_provider") or "ollama")
     resolved_provider = str(
         _pick(
             getattr(payload, "provider", None),
             p_cfg.get("provider"),
-            file_cfg.get("default_provider"),
+            default_provider,
             default="ollama",
         )
+    )
+    resolved_model_id = str(
+        _pick(
+            getattr(payload, "model_id", None),
+            p_cfg.get("model_id"),
+            file_cfg.get("reasoning_model"),
+            default="gemma4:12b",
+        )
+    )
+    fallback_vision = (
+        file_cfg.get("vision_model")
+        if resolved_provider == default_provider
+        else resolved_model_id
+    )
+    resolved_vision_model_id = str(
+        _pick(
+            getattr(payload, "vision_model_id", None),
+            p_cfg.get("vision_model_id"),
+            fallback_vision,
+            default=resolved_model_id,
+        )
+    )
+    raw_thinking = _pick(
+        getattr(payload, "thinking_level", None),
+        p_cfg.get("thinking_level"),
+        file_cfg.get("thinking_level"),
+        default=None,
     )
     default_base_url = (
         file_cfg.get("ollama_base_url") or "http://127.0.0.1:11434"
@@ -164,22 +193,8 @@ def resolve_turn_llm_config(
     )
     llm_cfg = SessionLlmConfig(
         provider=cast(Any, resolved_provider),
-        model_id=str(
-            _pick(
-                getattr(payload, "model_id", None),
-                p_cfg.get("model_id"),
-                file_cfg.get("reasoning_model"),
-                default="gemma4:12b",
-            )
-        ),
-        vision_model_id=str(
-            _pick(
-                getattr(payload, "vision_model_id", None),
-                p_cfg.get("vision_model_id"),
-                file_cfg.get("vision_model"),
-                default="gemma4:12b",
-            )
-        ),
+        model_id=resolved_model_id,
+        vision_model_id=resolved_vision_model_id,
         temperature=float(
             _pick(
                 getattr(payload, "temperature", None),
@@ -194,6 +209,7 @@ def resolve_turn_llm_config(
             _pick(p_cfg.get("num_predict"), file_cfg.get("num_predict"), default=2048)
         ),
         reasoning=bool(raw_reasoning) if raw_reasoning is not None else False,
+        thinking_level=str(raw_thinking).strip().lower() if raw_thinking else None,
         api_key=x_satya_provider_key if isinstance(x_satya_provider_key, str) else None,
     )
     return llm_cfg, file_cfg

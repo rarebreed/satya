@@ -192,6 +192,8 @@ macro_rules! for_all_window_callbacks {
             "satyaAiGmProviderChanged" => satya_ai_gm_provider_changed(),
             "satyaMenuAiGmProviderChanged" => satya_menu_ai_gm_provider_changed(),
             "satyaUpdateSessionGmConfig" => satya_update_session_gm_config(),
+            "satyaVerifySessionGmConfig" => satya_verify_session_gm_config(),
+            "satyaFetchSessionGmUsage" => satya_fetch_session_gm_usage(),
             "satyaTriggerAiGmOpeningScene" => satya_trigger_ai_gm_opening_scene(),
             "satyaToggleAiPlayerSettings" => satya_toggle_ai_player_settings(),
             "satyaMenuAiPlayerProviderChanged" => satya_menu_ai_player_provider_changed(),

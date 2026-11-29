@@ -1320,7 +1320,9 @@ def inspect_tactical_map(session_id: str, question: str) -> str:
                         )
                     ]
                 )
-                vlm_text = getattr(vlm_resp, "content", "")
+                from satya_ml.ai_gm.graph import _extract_ai_message_text
+
+                vlm_text = _extract_ai_message_text(vlm_resp)
                 if vlm_text:
                     return f"{geometric_summary}\nVLM Spatial Observation: {vlm_text}"
             except Exception:

@@ -33,7 +33,15 @@ from satya_ml.ai_gm.maps_tactical import (
     inspect_tactical_map_point,
     sync_map_blackout_from_polycrisis,
 )
-from satya_ml.ai_gm.models import SessionLlmConfig, build_gm_chat_model, redact_api_key
+from satya_ml.ai_gm.models import (
+    SessionLlmConfig,
+    build_gm_chat_model,
+    estimate_usage_cost_usd,
+    get_session_usage_summary,
+    redact_api_key,
+    reset_session_usage,
+    verify_provider_credentials,
+)
 from satya_ml.ai_gm.npc_psyche_combat import evaluate_npc_morale_or_trigger
 from satya_ml.ai_gm.tech_and_tradecraft import (
     evaluate_part5_clamping_or_political_economy,
@@ -72,6 +80,7 @@ __all__ = [
     "continue_tactical_map",
     "delete_gm_memory",
     "edit_tactical_map_feature",
+    "estimate_usage_cost_usd",
     "evaluate_ballistic_shot_on_map",
     "evaluate_npc_morale_or_trigger",
     "evaluate_part5_clamping_or_political_economy",
@@ -81,6 +90,7 @@ __all__ = [
     "generate_tactical_map",
     "get_persisted_session_npcs",
     "get_session_map",
+    "get_session_usage_summary",
     "inspect_synthetic_or_proxy_telemetry",
     "inspect_tactical_map",
     "inspect_tactical_map_point",
@@ -95,6 +105,7 @@ __all__ = [
     "register_spatial_clue_pin",
     "render_tactical_svg",
     "reset_awakened_systems_state",
+    "reset_session_usage",
     "reset_tech_and_tradecraft_state",
     "resolve_contact_cover_or_safehouse",
     "resolve_ew_drone_or_engineering",
@@ -106,4 +117,5 @@ __all__ = [
     "transmit_via_tradecraft_channel",
     "update_campaign_arc_and_conspiracies",
     "verify_forensic_audit_proof",
+    "verify_provider_credentials",
 ]

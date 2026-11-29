@@ -371,15 +371,140 @@ pub fn satya_update_session_gm_config() {
         };
         let path = format!("/api/sessions/{sid}/gm-config");
         match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&cfg)).await {
-            Ok(_) => {
+            Ok(resp) => {
+                let key_badge = if resp
+                    .get("has_api_key")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false)
+                {
+                    "RAM BYOK key active"
+                } else {
+                    "No RAM key (uses server env/local)"
+                };
                 set_feedback(
                     "menu-ai-gm-feedback",
-                    &format!("Updated AI GM: {provider} / {model_id}"),
+                    &format!("Updated AI GM: {provider} / {model_id} · {key_badge}"),
                     false,
                 );
             }
             Err(err) => {
                 set_feedback("menu-ai-gm-feedback", &err, true);
+            }
+        }
+    });
+}
+
+/// Formats the JSON payload from `GET /api/sessions/:id/gm-config/usage` into `(display_text, is_error)`.
+pub fn format_ai_gm_usage_summary(val: &serde_json::Value) -> (String, bool) {
+    if !val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+        let msg = val
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Unable to retrieve AI GM token usage.");
+        return (
+            format!("{msg} Remaining Google AI Ultra credits are checked in AI Studio Billing."),
+            true,
+        );
+    }
+    let fmt_cost = |raw: Option<&serde_json::Value>| -> String {
+        match raw.and_then(|v| v.as_f64()) {
+            Some(c) => format!("${c:.5}"),
+            None => "n/a".to_string(),
+        }
+    };
+    let totals = val.get("session_totals");
+    let turns = totals
+        .and_then(|t| t.get("turns"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let tot_in = totals
+        .and_then(|t| t.get("input_tokens"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let tot_out = totals
+        .and_then(|t| t.get("output_tokens"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let tot_cost = fmt_cost(totals.and_then(|t| t.get("estimated_cost_usd")));
+
+    let last_line = if let Some(lt) = val.get("last_turn").filter(|v| v.is_object()) {
+        let model = lt.get("model_id").and_then(|v| v.as_str()).unwrap_or("?");
+        let in_tok = lt.get("input_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
+        let cached = lt.get("cached_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
+        let out_tok = lt.get("output_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
+        let think_tok = lt.get("thinking_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
+        let turn_cost = fmt_cost(lt.get("estimated_cost_usd"));
+        let est_tag = if lt
+            .get("usage_estimated")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            " (char-approx)"
+        } else {
+            ""
+        };
+        format!(
+            "Last turn ({model}): {in_tok} in ({cached} cached) / {out_tok} out ({think_tok} think) · est. {turn_cost}{est_tag}."
+        )
+    } else {
+        "No completed AI GM turns recorded in this session yet.".to_string()
+    };
+
+    (
+        format!(
+            "{last_line} Session total ({turns} turns, {tot_in} in / {tot_out} out): est. {tot_cost}. Remaining Google AI Ultra credits are viewed in AI Studio Billing."
+        ),
+        false,
+    )
+}
+
+/// Verifies the active session's AI GM provider, model, and BYOK/env key at zero token cost
+/// via `POST /api/sessions/:id/gm-config/verify`.
+#[wasm_bindgen]
+pub fn satya_verify_session_gm_config() {
+    spawn_local(async move {
+        let Some((sid, tok)) = active_session_and_token_or_feedback(
+            "menu-ai-gm-feedback",
+            "Join or create an active session as GM first.",
+        ) else {
+            return;
+        };
+        set_feedback("menu-ai-gm-feedback", "Testing AI GM connection...", false);
+        let path = format!("/api/sessions/{sid}/gm-config/verify");
+        match fetch_json::<(), serde_json::Value>("POST", &path, Some(&tok), None).await {
+            Ok(resp) => {
+                let ok = resp.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                let detail = resp
+                    .get("detail")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Verification completed.");
+                set_feedback("menu-ai-gm-feedback", detail, !ok);
+            }
+            Err(err) => {
+                set_feedback("menu-ai-gm-feedback", &err, true);
+            }
+        }
+    });
+}
+
+/// Fetches last-turn and cumulative session token/spend metrics from `GET /api/sessions/:id/gm-config/usage`.
+#[wasm_bindgen]
+pub fn satya_fetch_session_gm_usage() {
+    spawn_local(async move {
+        let Some((sid, tok)) = active_session_and_token_or_feedback(
+            "menu-ai-gm-usage-box",
+            "Join or create an active session as GM first.",
+        ) else {
+            return;
+        };
+        let path = format!("/api/sessions/{sid}/gm-config/usage");
+        match fetch_json::<(), serde_json::Value>("GET", &path, Some(&tok), None).await {
+            Ok(resp) => {
+                let (msg, is_err) = format_ai_gm_usage_summary(&resp);
+                set_feedback("menu-ai-gm-usage-box", &msg, is_err);
+            }
+            Err(err) => {
+                set_feedback("menu-ai-gm-usage-box", &err, true);
             }
         }
     });

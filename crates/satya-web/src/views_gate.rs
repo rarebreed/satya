@@ -494,10 +494,11 @@ pub fn AuthAndSessionGate() -> impl IntoView {
                                         id="ai-gm-model-input"
                                         name="ai_gm_model"
                                         type="text"
+                                        list="satya-ai-gm-model-suggestions"
                                         autocorrect="off"
                                         autocapitalize="off"
                                         spellcheck="false"
-                                        placeholder="e.g. gemma4:12b or gemini-2.5-flash"
+                                        placeholder="e.g. gemma4:12b or gemini-4-hydrogen"
                                         value="gemma4:12b"
                                     />
                                 </label>

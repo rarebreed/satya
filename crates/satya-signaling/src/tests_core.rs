@@ -388,6 +388,58 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         .unwrap();
     let cfg_res = app.clone().oneshot(cfg_req).await.unwrap();
     assert_eq!(cfg_res.status(), StatusCode::OK);
+    let cfg_bytes = to_bytes(cfg_res.into_body(), usize::MAX).await.unwrap();
+    let cfg_json: serde_json::Value = serde_json::from_slice(&cfg_bytes).unwrap();
+    assert_eq!(cfg_json["has_api_key"], serde_json::json!(true));
+
+    // Non-GM player cannot call /gm-config/verify or /gm-config/usage (403 Forbidden)
+    let player_verify_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/ep1-copilot/gm-config/verify")
+                .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(player_verify_res.status(), StatusCode::FORBIDDEN);
+
+    let player_usage_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/sessions/ep1-copilot/gm-config/usage")
+                .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(player_usage_res.status(), StatusCode::FORBIDDEN);
+
+    // GM can call /gm-config/verify and /gm-config/usage without leaking key
+    let gm_verify_res = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/ep1-copilot/gm-config/verify")
+                .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(gm_verify_res.status(), StatusCode::OK);
+    let gm_verify_bytes = to_bytes(gm_verify_res.into_body(), usize::MAX).await.unwrap();
+    let gm_verify_str = String::from_utf8(gm_verify_bytes.to_vec()).unwrap();
+    assert!(!gm_verify_str.contains("ephemeral-secret-key-xyz999"));
+    let gm_verify_json: serde_json::Value = serde_json::from_str(&gm_verify_str).unwrap();
+    assert_eq!(gm_verify_json["has_api_key"], serde_json::json!(true));
 
     // Verify GET /api/gm/sessions/:id/context requires service_token (401 without token)
     let unauth_ctx = app

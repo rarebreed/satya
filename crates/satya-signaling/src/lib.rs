@@ -188,6 +188,14 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             post(update_session_gm_config_handler),
         )
         .route(
+            "/api/sessions/:session_id/gm-config/verify",
+            post(verify_session_gm_config_handler),
+        )
+        .route(
+            "/api/sessions/:session_id/gm-config/usage",
+            get(get_session_gm_usage_handler),
+        )
+        .route(
             "/api/sessions/:session_id/docs",
             get(list_session_gm_docs_handler).post(submit_session_gm_doc_handler),
         )

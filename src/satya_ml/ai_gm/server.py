@@ -21,7 +21,11 @@ from satya_ml.agent_server import (
 )
 from satya_ml.checkpoint_store import build_default_checkpointer
 from satya_ml.ai_gm.graph import build_ai_gm_graph
-from satya_ml.ai_gm.models import redact_api_key
+from satya_ml.ai_gm.models import (
+    get_session_usage_summary,
+    redact_api_key,
+    verify_provider_credentials,
+)
 from satya_ml.ai_gm.ollama_runner import (
     ensure_ollama_running_and_logged,
     get_logs_dir,
@@ -197,6 +201,15 @@ class ScenarioBeatRequestPayload(BaseModel):
     model_id: str | None = None
 
 
+class VerifyProviderRequestPayload(BaseModel):
+    """Payload for `POST /internal/ai-gm/verify-provider`."""
+
+    provider: str | None = None
+    model_id: str | None = None
+    base_url: str | None = None
+    thinking_level: str | None = None
+
+
 def _verify_service_auth(authorization: str | None) -> None:
     verify_service_auth(authorization, detail="Unauthorized AI GM service token")
 
@@ -216,6 +229,32 @@ def get_ollama_logs_endpoint(
     """Return recent `ollama serve` logs collected into `data/logs/ollama.log` and the in-memory ring buffer."""
     _verify_service_auth(authorization)
     return get_recent_ollama_logs(limit=lines, high_signal_only=high_signal_only)
+
+
+@app.post("/internal/ai-gm/verify-provider")
+def verify_provider_endpoint(
+    payload: VerifyProviderRequestPayload,
+    authorization: str | None = Header(default=None),
+    x_satya_provider_key: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Verify configured provider credentials/model reachability at zero token cost."""
+    _verify_service_auth(authorization)
+    llm_cfg, _ = resolve_turn_llm_config(
+        payload,
+        default_temperature=0.35,
+        x_satya_provider_key=x_satya_provider_key,
+    )
+    return verify_provider_credentials(llm_cfg)
+
+
+@app.get("/internal/ai-gm/usage/{session_id}")
+def get_session_usage_endpoint(
+    session_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Return last-turn and cumulative session token/spend metrics for `session_id`."""
+    _verify_service_auth(authorization)
+    return get_session_usage_summary(session_id)
 
 
 @app.post("/internal/ai-gm/events")
@@ -359,6 +398,8 @@ def handle_ai_gm_event(
             "scenario_director": result.get("scenario_director"),
             "tool_invocations_count": tool_count,
             "turn_logs_count": len(telemetry.log_buffer),
+            "usage": result.get("turn_usage")
+            or get_session_usage_summary(payload.session_id).get("last_turn"),
         }
 
 
