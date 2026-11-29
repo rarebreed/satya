@@ -440,7 +440,9 @@ pub(crate) fn apply_auth_success(data: AuthSuccessResponse) {
     if is_admin {
         set_display("iggy-non-admin-notice", "none");
         set_display("admin-inspector-card", "flex");
-        satya_refresh_metrics();
+        if with_state(|st| st.show_iggy_tab) {
+            satya_refresh_metrics();
+        }
     } else {
         set_display("iggy-non-admin-notice", "block");
         set_display("admin-inspector-card", "none");
@@ -650,7 +652,6 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
     set_text("btn-solo-spoiler-shield", "Spoiler Shield: OFF");
     set_class("btn-solo-spoiler-shield", "btn btn-sm btn-secondary");
     sync_gm_context_button_visibility(is_gm);
-    crate::wasm_client::notebook::sync_iggy_tab_visibility(is_gm);
     sync_chat_options_for_mode(session_mode);
     crate::wasm_client::menu::satya_close_session_pane();
     set_display("hamburger-menu-dropdown", "none");
@@ -671,7 +672,9 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
     satya_refresh_saved_sessions();
     crate::wasm_client::campaigns_directory::satya_refresh_my_campaigns();
     crate::wasm_client::campaigns_directory::refresh_account_quotas();
-    satya_refresh_metrics();
+    if with_state(|st| st.show_iggy_tab) {
+        satya_refresh_metrics();
+    }
 }
 
 /// Toggles the optional Solo Co-GM Spoiler Shield (`SOLO_GM`) between full Co-GM visibility
@@ -827,7 +830,6 @@ pub fn cleanup_client_session_state() {
     set_display("btn-solo-spoiler-shield", "none");
     set_display("gm-archivist-modal", "none");
     sync_gm_context_button_visibility(false);
-    crate::wasm_client::notebook::sync_iggy_tab_visibility(false);
     render_roster();
     set_session_buttons_enabled(false);
     set_text("session-status-pill", "No Active Session");
@@ -1017,6 +1019,9 @@ pub fn satya_logout() {
         set_display("admin-inspector-card", "none");
         if let Some(wrap) = get_element("topic-metrics-table") {
             wrap.set_inner_html("");
+        }
+        if with_state(|st| st.active_notebook_tab == "iggy") {
+            crate::wasm_client::notebook::satya_select_notebook_tab("maps".to_string());
         }
 
         set_feedback(

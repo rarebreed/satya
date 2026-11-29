@@ -758,8 +758,15 @@ fn test_workspace_float_controls_and_collapsed_grid_contracts() {
     assert!(html.contains(r#"id="btn-menu-toggle-advanced-settings""#));
     assert!(html.contains(r#"id="menu-advanced-settings-panel""#));
     assert!(html.contains(r#"id="menu-advanced-roller-controls""#));
+    assert!(html.contains(r#"id="menu-show-iggy-tab""#));
+    assert!(html.contains(r#"window.satyaToggleIggyTab()"#));
     assert!(html.contains(".ttrpg-advanced-control { display: none; }"));
     assert!(html.contains(r#"html[data-advanced-roller="true"] .ttrpg-advanced-control { display: flex; }"#));
+
+    assert_eq!(wasm_client::resolve_notebook_tab_target("iggy", false), "maps");
+    assert_eq!(wasm_client::resolve_notebook_tab_target("iggy", true), "iggy");
+    assert_eq!(wasm_client::resolve_notebook_tab_target("rules", false), "rules");
+    assert_eq!(wasm_client::resolve_notebook_tab_target("unknown", true), "maps");
 }
 
 #[test]

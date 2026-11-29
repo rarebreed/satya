@@ -671,6 +671,16 @@ pub fn HeaderBar() -> impl IntoView {
                                         <span>"Show Advanced Task Roller Controls (Carry Mode, Botch Rule, Triad Preset)"</span>
                                     </label>
                                     <span class="stat-note">"Off by default. Uses Markov Step, Closest Miss, and Balanced Triad."</span>
+                                    <label class="recip-option" for="menu-show-iggy-tab">
+                                        <input
+                                            id="menu-show-iggy-tab"
+                                            type="checkbox"
+                                            onchange="window.satyaToggleIggyTab()"
+                                            on:change=move |_| wasm_client::satya_toggle_iggy_tab()
+                                        />
+                                        <span>"Show Apache Iggy, Topics & PyLance Tab"</span>
+                                    </label>
+                                    <span class="stat-note">"Off by default. Deployment Admin telemetry interface only (not needed for players or GMs)."</span>
                                 </div>
                             </div>
                             <button

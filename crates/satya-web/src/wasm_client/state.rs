@@ -305,6 +305,8 @@ pub struct SatyaWasmState {
     pub notifications_ws: Option<WebSocket>,
     /// Whether the header notifications popover is currently expanded.
     pub notifications_popover_open: bool,
+    /// Opt-in `Settings -> Advanced` toggle controlling visibility of the deployment-admin Apache Iggy notebook tab.
+    pub show_iggy_tab: bool,
 }
 
 impl Default for SatyaWasmState {
@@ -396,6 +398,7 @@ impl Default for SatyaWasmState {
             quota_usage: None,
             notifications_ws: None,
             notifications_popover_open: false,
+            show_iggy_tab: false,
         }
     }
 }

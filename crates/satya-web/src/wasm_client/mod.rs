@@ -184,6 +184,7 @@ macro_rules! for_all_window_callbacks {
             "satyaToggleTabIcons" => satya_toggle_tab_icons(),
             "satyaToggleAdvancedSettings" => satya_toggle_advanced_settings(),
             "satyaToggleAdvancedRollerControls" => satya_toggle_advanced_roller_controls(),
+            "satyaToggleIggyTab" => satya_toggle_iggy_tab(),
             "satyaApplyAppearanceSettings" => satya_apply_appearance_settings(),
             "satyaSelectThemePreset" => satya_select_theme_preset(String),
             "satyaResetAppearanceSettings" => satya_reset_appearance_settings(),
@@ -462,7 +463,6 @@ pub fn start_satya_wasm_client() {
     sync_chat_options_for_mode(mode);
     satya_visibility_changed();
     set_display("admin-inspector-card", "none");
-    crate::wasm_client::notebook::sync_iggy_tab_visibility(false);
     refresh_map_dom_and_wgpu();
     if !apply_reset_token_from_url_if_present() {
         restore_saved_auth_and_session();

@@ -132,10 +132,28 @@ pub const fn is_session_gm_role(role: Option<SessionRole>) -> bool {
     matches!(role, Some(r) if r.is_human_gm_or_co_gm())
 }
 
-/// Shows or hides the `Apache Iggy, Topics & PyLance` tab (`#tab-btn-iggy`) based on session GM authority.
-pub(crate) fn sync_iggy_tab_visibility(is_gm: bool) {
-    set_display("tab-btn-iggy", if is_gm { "inline-flex" } else { "none" });
-    if !is_gm && with_state(|st| st.active_notebook_tab == "iggy") {
+/// Resolves a requested Notebook tab slug, falling back to `"maps"` for unknown slugs
+/// or when `"iggy"` is disabled via `Settings -> Advanced`.
+#[must_use]
+pub fn resolve_notebook_tab_target(tab_id: &str, show_iggy_tab: bool) -> &'static str {
+    let matched = NOTEBOOK_TABS
+        .iter()
+        .find(|(slug, _, _)| *slug == tab_id)
+        .map(|(slug, _, _)| *slug)
+        .unwrap_or("maps");
+    if matched == "iggy" && !show_iggy_tab {
+        "maps"
+    } else {
+        matched
+    }
+}
+
+/// Shows or hides the `Apache Iggy, Topics & PyLance` tab (`#tab-btn-iggy`) based on the
+/// `Settings -> Advanced` opt-in toggle (`SatyaWasmState::show_iggy_tab`).
+pub(crate) fn sync_iggy_tab_visibility() {
+    let enabled = with_state(|st| st.show_iggy_tab);
+    set_display("tab-btn-iggy", if enabled { "inline-flex" } else { "none" });
+    if !enabled && with_state(|st| st.active_notebook_tab == "iggy") {
         satya_select_notebook_tab("maps".to_string());
     }
 }
@@ -144,19 +162,8 @@ pub(crate) fn sync_iggy_tab_visibility(is_gm: bool) {
 /// `"maps"`, `"dice"`, `"model"`, `"character"`, `"wizard"`, `"npcs"`, `"combat"`, `"rules"`, `"docs"`, and `"iggy"`.
 #[wasm_bindgen]
 pub fn satya_select_notebook_tab(tab_id: String) {
-    let mut target = if NOTEBOOK_TABS.iter().any(|(slug, _, _)| *slug == tab_id) {
-        tab_id
-    } else {
-        "maps".to_string()
-    };
-    if target == "iggy"
-        && !with_state(|st| {
-            st.session_id.is_some()
-                && is_session_gm_role(st.self_participant.as_ref().map(|p| p.role))
-        })
-    {
-        target = "maps".to_string();
-    }
+    let target =
+        resolve_notebook_tab_target(&tab_id, with_state(|st| st.show_iggy_tab)).to_string();
 
     with_state_mut(|st| {
         st.active_notebook_tab = target.clone();

@@ -79,7 +79,7 @@ Both SSR tab rendering (`views_notebook.rs`) and Wasm tab switching (`notebook::
 | 8 | `"combat"` | `tab-btn-combat` | `notebook-pane-combat` | **Combat Tracker** | `views_notebook_docs.rs` | `notebook::render_combat_tracker()` (`#combat-tracker-list`, `1 Tick = 0.25s`) |
 | 9 | `"rules"` | `tab-btn-rules` | `notebook-pane-rules` | **Rules & Lore** | `views_notebook_docs.rs` | Pre-rendered `#rules-book-viewport`; `satya_select_rules_chapter` / `satya_search_rules_book` |
 | 10 | `"docs"` | `tab-btn-docs` | `notebook-pane-docs` | **GM Docs** | `views_notebook_gm.rs` | `gm_docs::satya_refresh_gm_documents()` + Scenario Director + Omnisearch |
-| 11 | `"iggy"` | `tab-btn-iggy` | `notebook-pane-iggy` | **Apache Iggy, Topics & PyLance** | `views_notebook_docs.rs` | `telemetry::satya_refresh_metrics()` (`#admin-inspector-card` when `AccountRole::Admin`) |
+| 11 | `"iggy"` | `tab-btn-iggy` | `notebook-pane-iggy` | **Apache Iggy, Topics & PyLance** | `views_notebook_docs.rs` | `telemetry::satya_refresh_metrics()` (`#admin-inspector-card` when `AccountRole::Admin`; hidden by default, opt-in via `Settings -> Advanced` `#menu-show-iggy-tab`) |
 
 ### 1.4 Center & Right Workspace Columns (`views_workspace.rs`)
 

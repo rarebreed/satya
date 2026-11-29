@@ -12,6 +12,7 @@ use crate::wasm_client::options::{
     normalize_density_id, normalize_font_id, normalize_font_size_id, normalize_style_id,
     normalize_theme_id,
 };
+use crate::wasm_client::state::with_state_mut;
 use satya_schema::{
     AiGmProviderConfig, AiPlayerConfig, StepAiPlayerRequest, UpdateAiRallyRequest,
 };
@@ -160,6 +161,7 @@ const STORAGE_KEY_FONT: &str = "satya.appearance.font";
 const STORAGE_KEY_FONT_SIZE: &str = "satya.appearance.font_size";
 const STORAGE_KEY_TAB_ICONS: &str = "satya.appearance.tab_icons";
 const STORAGE_KEY_ADVANCED_ROLLER: &str = "satya.settings.advanced_roller";
+const STORAGE_KEY_SHOW_IGGY_TAB: &str = "satya.settings.show_iggy_tab";
 
 /// Toggles visibility of inline Notebook tab icons via `data-tab-icons` on `<html>` and persists to `localStorage`.
 #[wasm_bindgen]
@@ -178,6 +180,21 @@ pub fn satya_toggle_advanced_roller_controls() {
     let flag = if enabled { "true" } else { "false" };
     local_storage_set(STORAGE_KEY_ADVANCED_ROLLER, flag);
     set_root_data_attribute("data-advanced-roller", flag);
+}
+
+/// Toggles visibility of the deployment-admin `Apache Iggy, Topics & PyLance` notebook tab
+/// (`#tab-btn-iggy`) and persists the opt-in preference to `localStorage`.
+#[wasm_bindgen]
+pub fn satya_toggle_iggy_tab() {
+    let enabled = input_checked("menu-show-iggy-tab");
+    local_storage_set(
+        STORAGE_KEY_SHOW_IGGY_TAB,
+        if enabled { "true" } else { "false" },
+    );
+    with_state_mut(|st| {
+        st.show_iggy_tab = enabled;
+    });
+    crate::wasm_client::notebook::sync_iggy_tab_visibility();
 }
 
 fn sync_theme_swatch_buttons(active_theme: &str) {
@@ -241,6 +258,13 @@ pub fn restore_saved_appearance_settings() {
         "data-advanced-roller",
         if adv_roller { "true" } else { "false" },
     );
+
+    let show_iggy_tab = local_storage_get(STORAGE_KEY_SHOW_IGGY_TAB).as_deref() == Some("true");
+    set_input_checked("menu-show-iggy-tab", show_iggy_tab);
+    with_state_mut(|st| {
+        st.show_iggy_tab = show_iggy_tab;
+    });
+    crate::wasm_client::notebook::sync_iggy_tab_visibility();
 }
 
 /// Reads `#menu-theme-select`, `#menu-style-select`, `#menu-density-select`, `#menu-corners-select`, `#menu-font-select`,
