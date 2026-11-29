@@ -1,6 +1,6 @@
 # Engineering, Workshops & Custom Weapon/Armor Design
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/engineering_design.rs`](../../../crates/satya-engine/src/engineering_design.rs) (`WorkshopFacilityTier`, `ProjectClockComplexity`, `PrototypeQuirkId`, `BulletConstructionKind`, `build_custom_ammunition_profile`, `build_custom_firearm_design`, `evaluate_custom_melee_design`, `evaluate_custom_armor_design`), wrapping [`crates/satya-engine/src/ballistics.rs`](../../../crates/satya-engine/src/ballistics.rs) (`evaluate_granular_firearm_ballistics`).  
+> **Rust Engine Implementation**: [`crates/satya-engine/src/engineering_design.rs`](../../../crates/satya-engine/src/engineering_design.rs) (`WorkshopFacilityTier`, `ProjectClockComplexity`, `PrototypeQuirkId`, `BulletConstructionKind`, `WeaponPlatformSize`, `WeaponAccessoryId`, `evaluate_weapon_with_accessories`, `AntiTankLauncherClass`, `evaluate_anti_tank_weapon_design`, `build_custom_ammunition_profile`, `build_custom_firearm_design`, `evaluate_custom_melee_design`, `evaluate_custom_armor_design`), wrapping [`crates/satya-engine/src/ballistics.rs`](../../../crates/satya-engine/src/ballistics.rs) (`evaluate_granular_firearm_ballistics`).  
 > **Companion Chapters**: [Extended Project Clocks (`cascading_d20_and_tasks.md`)](../02-core-mechanics/cascading_d20_and_tasks.md#63-extended-project-clocks-research-crafting-intrusion--surgery) · [Firearm Engineering & Ballistics (`firearms_and_ballistics.md`)](../05-combat/firearms_and_ballistics.md) · [Ranged Combat & Armor (`ranged_combat_and_armor.md`)](../05-combat/ranged_combat_and_armor.md) · [Lifepaths, Black Market & Heat (`lifepaths_and_economy.md`)](../03-character/lifepaths_and_economy.md#32-black-market-logistics-access-gates--heat).
 
 In **Satya**, characters do not fabricate aerospace-grade firearm barrels or NIJ IV ceramic strike plates with a cordless Dremel in a motel room. Custom engineering extends the core **Extended Project Clock** (`cascading_d20_and_tasks.md` §6.3) and couples directly into the existing **Granular Ballistics** engine (`ballistics.rs`) and **Body Armor `PR` / `BABT`** architecture (`ranged_combat_and_armor.md`). No separate arbitrary damage system exists—your workshop tier caps your achievable machining tolerance $\tau_{\text{tol}}$ and manufacturing quality $Q_{\text{mfg}}$, and every physical dimension you select flows straight through the equations in Chapter 16.
@@ -79,6 +79,29 @@ Handloaders select any of the **17 canonical calibers** (`AmmoCaliberId`: `.22 L
 | **`OverpressurePlusP`** | `1.15×` | `+1` | `1.15×` | `0.00` | Hotter chamber pressure increases $E_k$ & recoil; reduces `Q_mfg` / chamber life by `-1`. |
 
 - **`[Access]` Classification**: Selecting `OpenBoltOrAutoSwitch` (full-auto conversion), `BeltFed`, `SoundSuppressor`, `ArmorPiercingAp`, `.338 Lapua`, or `.50 BMG` elevates the completed firearm to **Class III (`Military Ordnance`)** during `Black-Market` valuation or checkpoint inspection.
+
+### 2.2 Platform Size Classes (`WeaponPlatformSize`) & Accessory Mount Rails (`WeaponAccessoryId`)
+
+The Equipment Builder groups man-portable firearms into 10 size classes (`PocketSidearm` through `AntiMaterielRifle`, plus `AntiTankLauncher`), each enforcing physical rail constraints:
+
+| Mount Slot (`WeaponMountSlot`) | Representative Attachments (`WeaponAccessoryId`) | Mechanical Effect | Chassis Constraints |
+| :--- | :--- | :--- | :--- |
+| **`TopOptic`** | `IronSights`, `MicroRedDotReflex`, `HoloMagnifier3x`, `Lpvo1To8VariableOptic`, `PrecisionLongRangeScope5To25`, `SmartBallisticComputerScope2035` | `-1` to `-4` Aim $\Delta_{\text{tool}}$; eyebox CQB penalty on magnified scopes | Magnified/smart scopes require long receiver rail (`PDW`/`Carbine`+). |
+| **`InlineThermal`** | `ClipOnThermalFlirWeaponSight` | Cooled FLIR overlay defeating darkness/smoke (`-2` Aim, `EMP`-vulnerable) | Requires forward long rail (`Carbine`, `Bullpup`, `BattleRifle`+). |
+| **`SideRail`** | `WeaponLightWhiteIr`, `IrLaserDesignatorPeq`, `OffsetBackupSights` | White/IR flood (`-1` CQB), IR laser (`-2` CQB under NVGs), `45°` irons | Offset irons require magnified-optic long rail. |
+| **`Underbarrel`** | `VerticalOrAngledForegrip`, `BipodOrShootingTripod`, `Underbarrel40mmLauncher` | `-1` to `-3` Recoil; `40mm` HEDP/Smoke/Sponge module (`+2` Snap crowding) | `40mm` UBGL allowed only on full-length `Carbine` / `BattleRifleDmr`. |
+| **`Stock`** | `FoldingCollapsibleStock` | `-21 cm` folded OAL for pack/vehicle concealment; `-1` Recoil | Unavailable on fixed-frame sidearms, bullpups, or AT tubes. |
+
+Mounting **`> 1.2 kg`** forward of the receiver (`InlineThermal` + `SideRail` + `Underbarrel`) shifts Center of Gravity forward (`+1` Snap `TC`).
+
+### 2.3 Man-Portable Anti-Tank & Recoilless Launchers (`evaluate_anti_tank_weapon_design`)
+
+| Launcher Class (`AntiTankLauncherClass`) | Warhead / Guidance Highlights | Pen (`PR` / RHA) | Range | Backblast / Confined Space |
+| :--- | :--- | :---: | :---: | :--- |
+| **`DisposableRecoilless66To84mm`** | Single-use `HEAT` / `HEDP` / `Thermobaric` (`6.7 kg` base) | `PR 18` (`420 mm`) | `300 m` | `20 m` danger cone (**Unsafe** indoors) |
+| **`ReloadableRecoilless84mm`** | Crew/solo `84 mm` rifle (`HEAT` / `Tandem` / `Smoke`) | `PR 18–24` | `500 m` | `30 m` danger cone (`24t` reload) |
+| **`ShoulderFiredRocketRpg`** | Reloadable fin-stabilized `Tandem HEAT` / `Thermobaric` | `PR 24` (`780 mm`) | `350 m` | `20 m` danger cone (`20t` reload) |
+| **`SoftLaunchTopAttackAtgm`** | `Imaging-IR` Fire-and-Forget top-attack (`Tandem` `+4 PR` roof strike) | **`PR 28`** (`900 mm`) | `2,500 m` | **`4 m` Soft-Launch OK** (Confined-space safe) |
 
 ---
 

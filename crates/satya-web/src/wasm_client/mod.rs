@@ -36,6 +36,8 @@ pub mod dom;
 pub mod dom_tooltip;
 #[cfg(feature = "e2e-hooks")]
 pub mod e2e_hooks;
+pub mod equipment_builder;
+pub mod equipment_builder_views;
 pub mod glb_model;
 pub mod glb_png;
 pub mod gm_docs;
@@ -98,6 +100,7 @@ pub use chat_and_ttrpg::*;
 pub use dice_3d::*;
 pub use dom::*;
 pub use dom_tooltip::*;
+pub use equipment_builder::*;
 pub use glb_model::*;
 pub use map_3d::*;
 pub use map_hover_inspect::*;
@@ -409,6 +412,14 @@ macro_rules! for_all_window_callbacks {
             "satyaCharSheetBindSession" => satya_char_sheet_bind_session(),
             "satyaCharSheetUploadAsset" => satya_char_sheet_upload_asset(),
             "satyaOpenCharacterAsset" => satya_open_character_asset(String, String, String),
+
+            // 4-Category Equipment Builder
+            "satyaEquipSelectCategory" => satya_equip_select_category(String),
+            "satyaEquipLoadPreset" => satya_equip_load_preset(String),
+            "satyaEquipUpdateField" => satya_equip_update_field(String, String),
+            "satyaEquipToggleOption" => satya_equip_toggle_option(String, String),
+            "satyaEquipAddToCharacterSheet" => satya_equip_add_to_character_sheet(),
+            "satyaEquipExportJson" => satya_equip_export_json(),
         )
     };
 }

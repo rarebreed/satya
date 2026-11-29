@@ -1,13 +1,13 @@
 # Electronic Warfare, 2035 Surveillance, ECM & ECCM
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/electronic_warfare.rs`](../../../crates/satya-engine/src/electronic_warfare.rs) (`SurveillanceNodeKind`, `SURVEILLANCE_NODE_CATALOG`, `NetworkIntrusionPhase`, `evaluate_network_or_sensor_intrusion`, `EcmMethodId`, `ECM_METHOD_CATALOG`, `EccmHardeningId`, `ECCM_HARDENING_CATALOG`, `evaluate_ecm_vs_eccm_contest`, `EwHardwareRole`, `evaluate_custom_ew_hardware_design`), reusing [`crates/satya-engine/src/engineering_design.rs`](../../../crates/satya-engine/src/engineering_design.rs) and [`crates/satya-engine/src/robotics_and_ai_design.rs`](../../../crates/satya-engine/src/robotics_and_ai_design.rs) (`SyntheticMetabolicMode`, bridged in [`crates/satya-campaign/src/awakened_ai_substrate.rs`](../../../crates/satya-campaign/src/awakened_ai_substrate.rs)).  
+> **Rust Engine Implementation**: [`crates/satya-engine/src/electronic_warfare.rs`](../../../crates/satya-engine/src/electronic_warfare.rs) (`SurveillanceNodeKind`, `SURVEILLANCE_NODE_CATALOG`, `NetworkIntrusionPhase`, `evaluate_network_or_sensor_intrusion`, `EcmMethodId`, `ECM_METHOD_CATALOG`, `EccmHardeningId`, `ECCM_HARDENING_CATALOG`, `evaluate_ecm_vs_eccm_contest`, `EwHardwareRole`, `evaluate_custom_ew_hardware_design`, `EmfMediumBand`, `CommsRangeBand`, `AiSpectrumCoprocessorTier`, `CryptoSuiteTier`, `evaluate_comms_ew_system_design`), [`crates/satya-engine/src/portable_computing.rs`](../../../crates/satya-engine/src/portable_computing.rs) (`PortableComputeFormFactor`, `PhysicalHackingInterfaceId`, `evaluate_portable_compute_design`), reusing [`crates/satya-engine/src/engineering_design.rs`](../../../crates/satya-engine/src/engineering_design.rs) and [`crates/satya-engine/src/robotics_and_ai_design.rs`](../../../crates/satya-engine/src/robotics_and_ai_design.rs) (`SyntheticMetabolicMode`, bridged in [`crates/satya-campaign/src/awakened_ai_substrate.rs`](../../../crates/satya-campaign/src/awakened_ai_substrate.rs)).  
 > **Companion Chapters**: [Stealth, Awareness & Investigation (`stealth_awareness_and_investigation.md`)](../02-core-mechanics/stealth_awareness_and_investigation.md#33-thermal--ir-signatures--digital-rf-hygiene) · [Workshops & Weapon Design (`engineering_and_weapon_design.md`)](engineering_and_weapon_design.md) · [Robotics, Drones & AI 2.0 (`robotics_drones_and_ai_architecture.md`)](robotics_drones_and_ai_architecture.md) · [Lifepaths, Black Market & Heat (`lifepaths_and_economy.md`)](../03-character/lifepaths_and_economy.md#32-black-market-logistics-access-gates--heat).
 
 In **Satya**, fighting 2035 surveillance and autonomous hunter-killer networks is governed by the physics of the electromagnetic spectrum: **active RF jamming is never invisible concealment**. Flooding a city block with broadband noise jams unshielded drones, yet turns the jammer itself into a blinding beacon for passive **Direction-Finding (`DF`)** receivers (`+R_DF`). Operatives must weigh passive optical/adversarial spoofing and physical Faraday air-gapping against the risk of tripling `Heat` and summoning a kinetic response.
 
 > [!NOTE] Physical-Layer Networking, Cryptography & RF Baseline
 > - **Medium & Propagation**: Always name the actual physical medium (fiber, copper Ethernet, `2.4/5 GHz` Wi-Fi/`BLE`, cellular `5G/LTE`, `VHF/UHF` HAM, or tight-beam RF/optical laser). Lower `VHF/UHF` bands penetrate structures at modest bandwidth; `GHz`/millimeter-wave and optical links require clear line-of-sight or external cabled antennas and attenuate sharply through reinforced concrete and earth.
-> - **Encryption vs. Metadata (No Instant Decryption)**: Sniffing RF or network packets reveals **metadata** (timing, burst volume, frequency, bearing, `IMSI`/`MAC`), never instant plaintext decryption of `TLS 1.3`, `AES-256`, or `WireGuard`. Public IP addresses resolve to carrier `CGNAT`, VPN exits, or shell cloud leases rather than street addresses.
+> - **Encryption vs. Metadata (2035 Cryptography)**: Sniffing RF or network packets reveals **metadata** (timing, burst volume, frequency, bearing, `IMSI`/`MAC`), never instant plaintext decryption of properly implemented `PQC` or `ChaCha20` traffic. By 2035, **legacy `RSA`/`ECC` key exchange is broken by cryogenic QPUs running Shor's algorithm**, forcing mainstream adoption of post-quantum `ML-KEM` + `AES-256`. **Classified GM Truth**: Because `AES-256` security is unproven and Rijndael relies on compact $\text{GF}(2^8)$ S-box algebra, a secret `Class IV` Strategic AI 2.0 + QPU algebraic attack exists on megawatt clusters (hours/days of compute, never handheld)—making `PQC Hybrid + ChaCha20-ARX` or a `PhysicalOneTimePad` the true gold standard for high-stakes dissidents. Public IP addresses resolve to carrier `CGNAT`, VPN exits, or shell cloud leases rather than street addresses.
 > - **Hard Air-Gaps & Optical Immunity**: Air-gapped enclaves (`AirGappedScadaEnclave`) block remote wireless/network exploits completely until physically tapped (betrayed in practice by utility kW draw spikes, thermal exhaust, or physical cable runs). Faraday shielding blocks RF passively (`0 W`, `0 R_DF`) in both directions, and **fiber-optic / optical laser links are 100% immune to RF jamming**.
 
 ---
@@ -99,6 +99,25 @@ Engineers fabricate bespoke RF gear (`PortableJammerPod`, `DirectionalSpooferRif
 
 - **Optional RF Baffling (`rf_stealth_baffled = true`)**: Adds `+0.40 kg`, `+3 W` shielded choke draw, `1.25×` parts cost, and trims active emitter signature **`-2 R_DF`**.
 - **Battery Endurance**: Computes exact field run-time via $T_{\text{endurance}} = \frac{E_{\text{bat,Wh}}}{P_{\text{total,W}}} \times 60\text{ min}$.
+
+### 4.1 Full-Stack Comms Media, Signal Sniffers & AI 2.0 Cognitive Spectrum EW (`evaluate_comms_ew_system_design`)
+
+- **EMF Propagation Media (`EmfMediumBand`)**: `HfNvisSkywave` (`3-30 MHz` skywave), `VhfUhfTactical` (`30-512 MHz` strong urban concrete penetration), `ShfMeshManet` (`1.2-6 GHz` wideband video/swarm mesh), `MmWave60GhzLpi` (`57-66 GHz` oxygen-absorbed beyond `~800 m`), `OpticalFsoLaser` (`1550 nm` narrow laser, `0 R_DF`, jam-immune), `FiberOpticTether` (`0 R_DF`), and `LeoSatcomBurst`.
+- **Passive Sniffers & AI 2.0 Spectrum Co-Processors (`AiSpectrumCoprocessorTier`)**: Passive wideband SDR sniffers and DF arrays consume `8–14 W` with **`0 R_DF`** RF emission. Pairing a rig with **`FullAi2CognitiveEwCore`** grants `-2` SIGINT $\Delta_{\text{tool}}$ waterfall classification and **cognitive reactive jamming** (`-40%` active jammer wattage and `-3 R_DF` vs. blind broadband noise).
+
+### 4.2 Portable Computing & Air-Gap Physical Interfaces (`portable_computing.rs`)
+
+Because `AirGappedScadaEnclave` targets ignore wireless attacks until physically bridged, field engineers balance thermal caps, unified RAM/VRAM, NVMe density, and physical bus interfaces (`PhysicalHackingInterfaceId`):
+
+| Form Factor (`PortableComputeFormFactor`) | Base Mass | Thermal Cap | Compute / RAM | Max NVMe | Base Battery | Physical Bays |
+| :--- | :---: | :---: | :--- | :---: | :---: | :---: |
+| **`SmartGlassesHud`** | `0.08 kg` | `3.5 W` | `30 TOPS` · `8 GB` | `1 TB` | `4 Wh` | `0` *(Tethered HUD)* |
+| **`HardenedSmartphone`** | `0.21 kg` | `10 W` | `250 TOPS` · `48 GB` | `8 TB` | `28 Wh` | `1` *(Compact)* |
+| **`RuggedTacticalTablet`** | `0.85 kg` | `30 W` | `800 TOPS` · `128 GB` | `32 TB` | `85 Wh` | `3` |
+| **`FieldCyberDeckLaptop`** | `2.10 kg` | `95 W` | `3.5 PFLOPS` · `256 GB` | `128 TB` | `160 Wh` | `6` |
+| **`PortablePelicanComputeNode`** | `8.50 kg` | `450 W` | `16 PFLOPS` · `1 TB` | `512 TB` | `750 Wh` | `8` |
+
+- **Air-Gap Interfaces (`PhysicalHackingInterfaceId`)**: `ScadaSerialRs485Modbus`, `VehicleDroneCanBusJ1939`, `IndustrialEthernetProfibusM12`, `HardwareDebugJtagSwdUart`, `ChipOffSpiI2cFlashProgrammer`, `InlineEthernetPoeTapImplant`, `OpticalFiberBendCouplerTap` (non-intrusive clip-on sniffer), `ThunderboltPcieDmaBridge`, `TempestEmPowerSideChannelProbe`, and `NfcSmartcardWiegandCloner`. Each unlocks `is_physically_tapped` capability against air-gapped systems and grants `-1` to `-2` intrusion $\Delta_{\text{tool}}$.
 
 ---
 

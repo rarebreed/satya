@@ -63,7 +63,7 @@ flowchart TD
    - **Room Configuration**: `#session-id-input`, `#session-password-input`, `#session-mode-select` (`TTRPG`, `TTRPG_GM_AI`, `TTRPG_AI_GM`, `MEETING` $\rightarrow$ `satya_mode_changed` dynamically rewrites `#session-role-select` via `sync_role_options_for_mode` and reveals `#ai-gm-config-fields` when an AI mode is chosen), and `#session-feedback`.
    - **Zero-Height Auto-Collapse**: When both `#auth-card` and `#session-card` are hidden after entering a room, CSS `.gate-container:not(:has(> :not([style*="display: none"])...))` collapses `#gate-panel` completely (`display: none; margin-bottom: 0;`), giving `#workspace-panel` the full viewport height (`calc(100dvh - 76px)`).
 
-### 1.3 Left-Column 10-Tab Tabletop Notebook (`NOTEBOOK_TAB_SPECS`)
+### 1.3 Left-Column 11-Tab Tabletop Notebook (`NOTEBOOK_TAB_SPECS`)
 
 Both SSR tab rendering (`views_notebook.rs`) and Wasm tab switching (`notebook::satya_select_notebook_tab`) iterate the canonical `NOTEBOOK_TAB_SPECS` slice so tab slugs, ARIA attributes (`role="tab"`, `aria-selected`, `aria-controls`), and `tabpanel` containers cannot drift:
 
@@ -74,11 +74,12 @@ Both SSR tab rendering (`views_notebook.rs`) and Wasm tab switching (`notebook::
 | 3 | `"model"` | `tab-btn-model` | `notebook-pane-model` | **3D Model** | `views_notebook.rs` | `model_3d_wgpu::sync_3d_model_viewer_from_dom()` (`#wgpu-model-canvas`) |
 | 4 | `"character"` | `tab-btn-character` | `notebook-pane-character` | **Character Sheet/Status** | `views_notebook.rs` | `character_sheet::render_character_sheet()` (`#char-sheet-stage-container`) |
 | 5 | `"wizard"` | `tab-btn-wizard` | `notebook-pane-wizard` | **Character Wizard** | `views_notebook.rs` | `wizard::render_character_wizard()` (`#wizard-stage-container`) |
-| 6 | `"npcs"` | `tab-btn-npcs` | `notebook-pane-npcs` | **NPC List** | `views_notebook_gm.rs` | `npcs::satya_refresh_npcs_tab()` (`#npc-selected-card-container`) |
-| 7 | `"combat"` | `tab-btn-combat` | `notebook-pane-combat` | **Combat Tracker** | `views_notebook_docs.rs` | `notebook::render_combat_tracker()` (`#combat-tracker-list`, `1 Tick = 0.25s`) |
-| 8 | `"rules"` | `tab-btn-rules` | `notebook-pane-rules` | **Rules Book** | `views_notebook_docs.rs` | Pre-rendered `#rules-book-viewport`; `satya_select_rules_chapter` / `satya_search_rules_book` |
-| 9 | `"docs"` | `tab-btn-docs` | `notebook-pane-docs` | **GM Docs (GM_ONLY)** | `views_notebook_gm.rs` | `gm_docs::satya_refresh_gm_documents()` + Scenario Director + Omnisearch |
-| 10 | `"iggy"` | `tab-btn-iggy` | `notebook-pane-iggy` | **Apache Iggy, Topics & PyLance** | `views_notebook_docs.rs` | `telemetry::satya_refresh_metrics()` (`#admin-inspector-card` when `AccountRole::Admin`) |
+| 6 | `"equipment"` | `tab-btn-equipment` | `notebook-pane-equipment` | **Equipment Builder** | `views_notebook.rs` | `equipment_builder::render_equipment_builder()` (`#equip-builder-stage-container`) |
+| 7 | `"npcs"` | `tab-btn-npcs` | `notebook-pane-npcs` | **NPC List** | `views_notebook_gm.rs` | `npcs::satya_refresh_npcs_tab()` (`#npc-selected-card-container`) |
+| 8 | `"combat"` | `tab-btn-combat` | `notebook-pane-combat` | **Combat Tracker** | `views_notebook_docs.rs` | `notebook::render_combat_tracker()` (`#combat-tracker-list`, `1 Tick = 0.25s`) |
+| 9 | `"rules"` | `tab-btn-rules` | `notebook-pane-rules` | **Rules & Lore** | `views_notebook_docs.rs` | Pre-rendered `#rules-book-viewport`; `satya_select_rules_chapter` / `satya_search_rules_book` |
+| 10 | `"docs"` | `tab-btn-docs` | `notebook-pane-docs` | **GM Docs** | `views_notebook_gm.rs` | `gm_docs::satya_refresh_gm_documents()` + Scenario Director + Omnisearch |
+| 11 | `"iggy"` | `tab-btn-iggy` | `notebook-pane-iggy` | **Apache Iggy, Topics & PyLance** | `views_notebook_docs.rs` | `telemetry::satya_refresh_metrics()` (`#admin-inspector-card` when `AccountRole::Admin`) |
 
 ### 1.4 Center & Right Workspace Columns (`views_workspace.rs`)
 

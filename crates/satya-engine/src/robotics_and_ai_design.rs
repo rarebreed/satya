@@ -18,6 +18,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::dice_probabilities::ContestedTieRule;
 use crate::economy_gear::BlackMarketRestrictionClass;
+use crate::electronic_warfare::EccmHardeningId;
+use crate::engineering_design::{
+    BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
+};
+use crate::loadout_carry::DroneControlLinkMode;
 use crate::primitives::{ConditionImpact, ConditionSource, ContestedCheck, TieredSaveEval, Triad};
 use crate::{define_coded_enum, impl_static_catalog};
 
@@ -75,12 +80,24 @@ const fn max_access_class(
 // ============================================================================
 
 define_coded_enum! {
-    /// Canonical 6-entry Aerial Drone & Autonomous Ground Vehicle (UGV) Chassis Catalog
+    /// Locomotion and aerodynamic configuration of a drone or UGV platform.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DroneLocomotionKind [count = 4] {
+        QuadrupedGround => { code: "QUADRUPED_GROUND", label: "Quadrupedal Legged Ground Robot" },
+        TrackedGround => { code: "TRACKED_GROUND", label: "Tracked Armored UGV" },
+        AerialQuadOrMultirotorVtol => { code: "AERIAL_MULTIROTOR_VTOL", label: "Aerial Quad / Multirotor VTOL" },
+        AerialFixedWingNonVtol => { code: "AERIAL_FIXED_WING_NON_VTOL", label: "Aerial Fixed-Wing / Delta (Non-VTOL)" },
+    }
+}
+
+define_coded_enum! {
+    /// Canonical 11-entry Aerial Drone (VTOL & Non-VTOL) & Quadruped / Ground UGV Chassis Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §1.1).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum DroneChassisClass [count = 6] {
+    pub enum DroneChassisClass [count = 11] {
         /// Pocket optical micro-quadrotor (`0.25 kg`, `0.15 kg` payload, `18 Wh`, `22 W`, `PR 0`, `SI 1`).
         MicroScoutQuadrotor => {
             code: "MICRO_SCOUT_QUAD",
@@ -117,15 +134,46 @@ define_coded_enum! {
             label: "Heavy Cargo / Armed Multirotor VTOL",
             aliases: ["HEAVY_CARGO_VTOL"],
         },
+        /// Lightweight indoor/stairwell scout quadruped (`11.0 kg`, `4.0 kg` payload, `320 Wh`, `110 W`, `PR 2`, `SI 4`).
+        LightScoutQuadruped => {
+            code: "LIGHT_SCOUT_QUADRUPED",
+            label: "Light Recon Quadruped (Stairwell / Urban)",
+            aliases: ["LIGHT_QUADRUPED"],
+        },
+        /// Heavy armored squad-support & weaponized quadruped (`54.0 kg`, `26.0 kg` payload, `1250 Wh`, `360 W`, `PR 5`, `SI 9`).
+        HeavyArmedQuadruped => {
+            code: "HEAVY_ARMED_QUADRUPED",
+            label: "Heavy Mule / Armed Support Quadruped",
+            aliases: ["HEAVY_QUADRUPED"],
+        },
+        /// Versatile 6-rotor tactical VTOL (`6.5 kg`, `4.5 kg` payload, `380 Wh`, `390 W`, `PR 1`, `SI 3`).
+        MediumTacticalHexacopter => {
+            code: "MEDIUM_HEXACOPTER",
+            label: "Medium Tactical Hexacopter VTOL",
+            aliases: ["HEXACOPTER"],
+        },
+        /// Hand-launched ultra-quiet micro fixed-wing glider (`1.4 kg`, `0.6 kg` payload, `110 Wh`, `28 W`, `PR 0`, `SI 2`).
+        MicroFixedWingGlider => {
+            code: "MICRO_FIXED_WING",
+            label: "Hand-Launched Micro Fixed-Wing Glider",
+            aliases: ["MICRO_GLIDER"],
+        },
+        /// High-speed non-VTOL delta / catapult loitering carrier (`11.0 kg`, `5.5 kg` payload, `520 Wh`, `195 W`, `PR 2`, `SI 4`).
+        TacticalLoiteringDelta => {
+            code: "TACTICAL_DELTA_UAV",
+            label: "High-Speed Non-VTOL Delta Wing UAV",
+            aliases: ["DELTA_UAV", "LOITER_DELTA"],
+        },
     }
 }
 
-/// Physical & performance baseline for a [`DroneChassisClass`]
+/// Physical, mount-point, thermal & performance baseline for a [`DroneChassisClass`]
 /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §1.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DroneChassisSpec {
     pub id: DroneChassisClass,
     pub name: &'static str,
+    pub locomotion: DroneLocomotionKind,
     pub base_mass_kg: f64,
     pub max_payload_kg: f64,
     pub base_battery_wh: f64,
@@ -137,13 +185,25 @@ pub struct DroneChassisSpec {
     pub base_acoustic_hea_mod: i32,
     pub base_cost_usd: i32,
     pub access_class: BlackMarketRestrictionClass,
+    pub comms_ew_slots: u8,
+    pub utility_slots: u8,
+    pub weapon_slots: u8,
+    pub supports_recoil_weapon: bool,
+    pub supports_ice_powerplant: bool,
+    pub base_thermal_dissipation_w: f64,
+    pub length_cm: f64,
 }
 
 macro_rules! dc {
-    ($id:ident, $name:literal, $mass:expr, $pay:expr, $wh:expr, $w:expr, $spd:expr, $pr:expr, $si:expr, $hea:expr, $cost:expr, $acc:ident) => {
+    (
+        $id:ident, $name:literal, $loco:ident, $mass:expr, $pay:expr, $wh:expr, $w:expr, $spd:expr,
+        $pr:expr, $si:expr, $hea:expr, $cost:expr, $acc:ident,
+        ($cew:expr, $util:expr, $wpn:expr, $recoil:expr, $ice:expr, $therm:expr, $len:expr)
+    ) => {
         DroneChassisSpec {
             id: DroneChassisClass::$id,
             name: $name,
+            locomotion: DroneLocomotionKind::$loco,
             base_mass_kg: $mass,
             max_payload_kg: $pay,
             base_battery_wh: $wh,
@@ -154,15 +214,23 @@ macro_rules! dc {
             base_acoustic_hea_mod: $hea,
             base_cost_usd: $cost,
             access_class: BlackMarketRestrictionClass::$acc,
+            comms_ew_slots: $cew,
+            utility_slots: $util,
+            weapon_slots: $wpn,
+            supports_recoil_weapon: $recoil,
+            supports_ice_powerplant: $ice,
+            base_thermal_dissipation_w: $therm,
+            length_cm: $len,
         }
     };
 }
 
-/// Canonical 6-entry Drone & UGV Chassis Catalog.
-pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
+/// Canonical 11-entry Drone & UGV Chassis Catalog.
+pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 11] = [
     dc!(
         MicroScoutQuadrotor,
         "Micro-Scout Pocket Quadrotor",
+        AerialQuadOrMultirotorVtol,
         0.25,
         0.15,
         18.0,
@@ -172,11 +240,13 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         1,
         2,
         650,
-        Class1LicensedCivilian
+        Class1LicensedCivilian,
+        (0, 0, 0, false, false, 18.0, 14.0)
     ),
     dc!(
         TacticalQuadrotorFpv,
         "Tactical FPV Recon / Loitering Quadrotor",
+        AerialQuadOrMultirotorVtol,
         1.8,
         1.5,
         95.0,
@@ -186,11 +256,13 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         2,
         -2,
         3200,
-        Class1LicensedCivilian
+        Class1LicensedCivilian,
+        (1, 1, 1, false, false, 95.0, 32.0)
     ),
     dc!(
         FixedWingReconUav,
         "Fixed-Wing Endurance Recon UAV",
+        AerialFixedWingNonVtol,
         4.5,
         2.5,
         240.0,
@@ -200,11 +272,13 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         3,
         0,
         12000,
-        Class2LawEnforcementParamilitary
+        Class2LawEnforcementParamilitary,
+        (2, 1, 0, false, true, 180.0, 145.0)
     ),
     dc!(
         QuadrupedGroundUgw,
         "Quadruped Articulated Ground UGV",
+        QuadrupedGround,
         28.0,
         14.0,
         680.0,
@@ -214,11 +288,13 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         6,
         -1,
         42000,
-        Class2LawEnforcementParamilitary
+        Class2LawEnforcementParamilitary,
+        (2, 2, 1, true, true, 240.0, 88.0)
     ),
     dc!(
         TrackedBreacherUgw,
         "Tracked Armored Breacher / EOD UGV",
+        TrackedGround,
         65.0,
         35.0,
         1400.0,
@@ -228,11 +304,13 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         10,
         -4,
         78000,
-        Class3MilitaryOrdnanceFullAuto
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 3, 2, true, true, 360.0, 115.0)
     ),
     dc!(
         HeavyCargoOrWeaponVtol,
         "Heavy Cargo / Armed Multirotor VTOL",
+        AerialQuadOrMultirotorVtol,
         18.0,
         12.0,
         850.0,
@@ -242,25 +320,118 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 6] = [
         5,
         -6,
         55000,
-        Class3MilitaryOrdnanceFullAuto
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 2, 2, true, true, 520.0, 110.0)
+    ),
+    dc!(
+        LightScoutQuadruped,
+        "Light Recon Quadruped (Stairwell / Urban)",
+        QuadrupedGround,
+        11.0,
+        4.0,
+        320.0,
+        110.0,
+        4.8,
+        2,
+        4,
+        0,
+        26000,
+        Class2LawEnforcementParamilitary,
+        (2, 1, 0, false, false, 130.0, 62.0)
+    ),
+    dc!(
+        HeavyArmedQuadruped,
+        "Heavy Mule / Armed Support Quadruped",
+        QuadrupedGround,
+        54.0,
+        26.0,
+        1250.0,
+        360.0,
+        4.5,
+        5,
+        9,
+        -2,
+        88000,
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 3, 2, true, true, 380.0, 112.0)
+    ),
+    dc!(
+        MediumTacticalHexacopter,
+        "Medium Tactical Hexacopter VTOL",
+        AerialQuadOrMultirotorVtol,
+        6.5,
+        4.5,
+        380.0,
+        390.0,
+        24.0,
+        1,
+        3,
+        -3,
+        14500,
+        Class2LawEnforcementParamilitary,
+        (2, 2, 1, false, false, 240.0, 68.0)
+    ),
+    dc!(
+        MicroFixedWingGlider,
+        "Hand-Launched Micro Fixed-Wing Glider",
+        AerialFixedWingNonVtol,
+        1.4,
+        0.6,
+        110.0,
+        28.0,
+        22.0,
+        0,
+        2,
+        2,
+        4200,
+        Class1LicensedCivilian,
+        (1, 1, 0, false, false, 65.0, 95.0)
+    ),
+    dc!(
+        TacticalLoiteringDelta,
+        "High-Speed Non-VTOL Delta Wing UAV",
+        AerialFixedWingNonVtol,
+        11.0,
+        5.5,
+        520.0,
+        195.0,
+        42.0,
+        2,
+        4,
+        -2,
+        29000,
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 1, 1, false, true, 340.0, 155.0)
     ),
 ];
 
 impl_static_catalog!(DroneChassisClass => DroneChassisSpec : DRONE_CHASSIS_CATALOG);
 
-/// Returns all 6 canonical Drone & UGV Chassis Specifications.
+/// Returns all 11 canonical Drone & UGV Chassis Specifications.
 #[must_use]
 pub const fn canonical_drone_chassis_catalog() -> &'static [DroneChassisSpec] {
     &DRONE_CHASSIS_CATALOG
 }
 
 define_coded_enum! {
-    /// Canonical 8-entry Modular Drone & UGV Payload Catalog
+    /// Hardpoint mount category on a drone or UGV airframe/chassis.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DroneMountCategory [count = 4] {
+        OpticsOrSensor => { code: "OPTICS_SENSOR", label: "Optics & Sensor Gimbal Bay" },
+        CommsOrEw => { code: "COMMS_EW", label: "Comms Relay / EW / Sniffer Mount" },
+        UtilityOrPayload => { code: "UTILITY_PAYLOAD", label: "Utility / Manipulator / Aux Battery Bay" },
+        WeaponHardpoint => { code: "WEAPON_HARDPOINT", label: "Weapon / Warhead Hardpoint" },
+    }
+}
+
+define_coded_enum! {
+    /// Canonical 13-entry Modular Drone & UGV Payload Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §1.2).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum DroneModuleId [count = 8] {
+    pub enum DroneModuleId [count = 13] {
         ElectroOpticalFlirGimbal => { code: "EO_FLIR_GIMBAL", label: "EO/LWIR Stabilized Thermal Gimbal", aliases: ["FLIR_GIMBAL"] },
         LidarSlamMapper => { code: "LIDAR_SLAM", label: "3D LiDAR SLAM Indoor Mapper", aliases: ["LIDAR"] },
         MeshRelayTransceiver => { code: "MESH_RELAY", label: "Encrypted Directional Mesh Comms Relay", aliases: [] },
@@ -269,14 +440,20 @@ define_coded_enum! {
         LightweightWeaponMount => { code: "WEAPON_MOUNT", label: "Gyro-Stabilized Weapon / Breacher Mount", aliases: [] },
         PayloadDropperBay => { code: "DROPPER_BAY", label: "Servo Release Dropper Bay", aliases: [] },
         SolidStateBatteryPack => { code: "SOLID_STATE_BATTERY", label: "High-Density Solid-State Auxiliary Battery (+220 Wh)", aliases: ["AUX_BATTERY"] },
+        PassiveRfSnifferPod => { code: "RF_SNIFFER_POD", label: "Wideband Passive RF Sniffer & DF Pod", aliases: ["SNIFFER_POD"] },
+        MiniEcmJammerPod => { code: "MINI_ECM_JAMMER", label: "Aerial / UGV Cognitive Mini-ECM Jammer Pod", aliases: ["DRONE_JAMMER"] },
+        SatcomBurstRelay => { code: "SATCOM_RELAY", label: "LEO SATCOM Beyond-Line-of-Sight Relay", aliases: ["SATCOM_POD"] },
+        AirGapPhysicalTapProbe => { code: "AIR_GAP_TAP_PROBE", label: "Extendable Ethernet / Optical Air-Gap Tap Probe", aliases: ["TAP_PROBE"] },
+        DisposableAtOrLoiterWarhead => { code: "AT_LOITER_WARHEAD", label: "Shaped-Charge / Frag Loitering Warhead", aliases: ["LOITER_WARHEAD"] },
     }
 }
 
-/// Weight, power, acoustic, and cost specification for a [`DroneModuleId`].
+/// Weight, power, acoustic, hardpoint category, and cost specification for a [`DroneModuleId`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DroneModuleSpec {
     pub id: DroneModuleId,
     pub name: &'static str,
+    pub mount_category: DroneMountCategory,
     pub mass_kg: f64,
     pub power_draw_w: f64,
     pub added_battery_wh: f64,
@@ -286,10 +463,11 @@ pub struct DroneModuleSpec {
 }
 
 macro_rules! dm {
-    ($id:ident, $name:literal, $mass:expr, $w:expr, $wh:expr, $hea:expr, $cost:expr, $acc:ident) => {
+    ($id:ident, $name:literal, $cat:ident, $mass:expr, $w:expr, $wh:expr, $hea:expr, $cost:expr, $acc:ident) => {
         DroneModuleSpec {
             id: DroneModuleId::$id,
             name: $name,
+            mount_category: DroneMountCategory::$cat,
             mass_kg: $mass,
             power_draw_w: $w,
             added_battery_wh: $wh,
@@ -300,11 +478,12 @@ macro_rules! dm {
     };
 }
 
-/// Canonical 8-entry Modular Drone & UGV Payload Catalog.
-pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
+/// Canonical 13-entry Modular Drone & UGV Payload Catalog.
+pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 13] = [
     dm!(
         ElectroOpticalFlirGimbal,
         "EO/LWIR Stabilized Thermal Gimbal",
+        OpticsOrSensor,
         0.45,
         18.0,
         0.0,
@@ -315,6 +494,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         LidarSlamMapper,
         "3D LiDAR SLAM Indoor Mapper",
+        OpticsOrSensor,
         0.35,
         14.0,
         0.0,
@@ -325,6 +505,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         MeshRelayTransceiver,
         "Encrypted Directional Mesh Comms Relay",
+        CommsOrEw,
         0.20,
         10.0,
         0.0,
@@ -335,6 +516,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         AcousticNoiseShroud,
         "Toroidal Low-Noise Prop Shroud",
+        CommsOrEw,
         0.30,
         12.0,
         0.0,
@@ -345,6 +527,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         ArticulatedManipulatorArm,
         "6-DoF Precision EOD Manipulator Arm",
+        UtilityOrPayload,
         3.20,
         45.0,
         0.0,
@@ -355,6 +538,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         LightweightWeaponMount,
         "Gyro-Stabilized Weapon / Breacher Mount",
+        WeaponHardpoint,
         4.50,
         25.0,
         0.0,
@@ -365,6 +549,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         PayloadDropperBay,
         "Servo Release Dropper Bay",
+        UtilityOrPayload,
         0.40,
         4.0,
         0.0,
@@ -375,6 +560,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
     dm!(
         SolidStateBatteryPack,
         "High-Density Solid-State Auxiliary Battery",
+        UtilityOrPayload,
         0.90,
         0.0,
         220.0,
@@ -382,11 +568,66 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 8] = [
         1400,
         Class1LicensedCivilian
     ),
+    dm!(
+        PassiveRfSnifferPod,
+        "Wideband Passive RF Sniffer & DF Pod",
+        CommsOrEw,
+        0.35,
+        10.0,
+        0.0,
+        0,
+        2600,
+        Class2LawEnforcementParamilitary
+    ),
+    dm!(
+        MiniEcmJammerPod,
+        "Aerial / UGV Cognitive Mini-ECM Jammer Pod",
+        CommsOrEw,
+        1.10,
+        32.0,
+        0.0,
+        0,
+        5800,
+        Class3MilitaryOrdnanceFullAuto
+    ),
+    dm!(
+        SatcomBurstRelay,
+        "LEO SATCOM Beyond-Line-of-Sight Relay",
+        CommsOrEw,
+        0.65,
+        18.0,
+        0.0,
+        0,
+        4800,
+        Class2LawEnforcementParamilitary
+    ),
+    dm!(
+        AirGapPhysicalTapProbe,
+        "Extendable Ethernet / Optical Air-Gap Tap Probe",
+        UtilityOrPayload,
+        0.45,
+        6.0,
+        0.0,
+        0,
+        3100,
+        Class2LawEnforcementParamilitary
+    ),
+    dm!(
+        DisposableAtOrLoiterWarhead,
+        "Shaped-Charge / Frag Loitering Warhead",
+        WeaponHardpoint,
+        2.80,
+        4.0,
+        0.0,
+        0,
+        6500,
+        Class3MilitaryOrdnanceFullAuto
+    ),
 ];
 
 impl_static_catalog!(DroneModuleId => DroneModuleSpec : DRONE_MODULE_CATALOG);
 
-/// Returns all 8 canonical Drone Payload Modules.
+/// Returns all 13 canonical Drone Payload Modules.
 #[must_use]
 pub const fn canonical_drone_module_catalog() -> &'static [DroneModuleSpec] {
     &DRONE_MODULE_CATALOG
@@ -1186,5 +1427,675 @@ pub fn evaluate_cyber_augmentation_loadout(
         psyche_proprioceptive_friction_delta_ext,
         emp_vulnerable_count,
         emp_reboot_ticks,
+    }
+}
+
+// ============================================================================
+// §5 Full Custom Drone Builder: Optics, Powerplants/ICE, Thermal & Artificial Muscles
+// ============================================================================
+
+define_coded_enum! {
+    /// Dedicated onboard optical & sensor suite for a drone or UGV.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DroneOpticsKind [count = 5] {
+        #[default]
+        DaylightEoCmos => { code: "DAYLIGHT_EO_CMOS", label: "Daylight EO 4K CMOS Gimbal (+0)" },
+        StarlightLowLightNir => { code: "STARLIGHT_NIR", label: "Starlight Low-Light NIR Sensor (-1 Observe)" },
+        UncooledLwirThermal => { code: "UNCOOLED_LWIR", label: "Uncooled LWIR Thermal Microbolometer (-2 Observe)" },
+        DualEoCooledThermalLrf => { code: "DUAL_EO_COOLED_FLIR", label: "Dual EO / Cooled FLIR + LRF Designator (-3 Observe)" },
+        MultiSpectralLidarSlam => { code: "MULTISPECTRAL_LIDAR", label: "Multi-Spectral FLIR + 3D LiDAR SLAM (-4 Observe)" },
+    }
+}
+
+/// Mass, wattage, observe modifier, and cost for a [`DroneOpticsKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct DroneOpticsSpec {
+    pub id: DroneOpticsKind,
+    pub mass_kg: f64,
+    pub power_draw_w: f64,
+    pub observe_delta_tool: i32,
+    pub grants_thermal_flir: bool,
+    pub cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+}
+
+/// Canonical 5-entry Drone Optics Catalog.
+pub const DRONE_OPTICS_CATALOG: [DroneOpticsSpec; 5] = [
+    DroneOpticsSpec {
+        id: DroneOpticsKind::DaylightEoCmos,
+        mass_kg: 0.08,
+        power_draw_w: 4.0,
+        observe_delta_tool: 0,
+        grants_thermal_flir: false,
+        cost_usd: 250,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DroneOpticsSpec {
+        id: DroneOpticsKind::StarlightLowLightNir,
+        mass_kg: 0.14,
+        power_draw_w: 7.0,
+        observe_delta_tool: -1,
+        grants_thermal_flir: false,
+        cost_usd: 950,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DroneOpticsSpec {
+        id: DroneOpticsKind::UncooledLwirThermal,
+        mass_kg: 0.24,
+        power_draw_w: 11.0,
+        observe_delta_tool: -2,
+        grants_thermal_flir: true,
+        cost_usd: 2_600,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DroneOpticsSpec {
+        id: DroneOpticsKind::DualEoCooledThermalLrf,
+        mass_kg: 0.55,
+        power_draw_w: 22.0,
+        observe_delta_tool: -3,
+        grants_thermal_flir: true,
+        cost_usd: 6_800,
+        access_class: BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+    },
+    DroneOpticsSpec {
+        id: DroneOpticsKind::MultiSpectralLidarSlam,
+        mass_kg: 0.78,
+        power_draw_w: 28.0,
+        observe_delta_tool: -4,
+        grants_thermal_flir: true,
+        cost_usd: 9_400,
+        access_class: BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+    },
+];
+
+impl_static_catalog!(DroneOpticsKind => DroneOpticsSpec : DRONE_OPTICS_CATALOG);
+
+define_coded_enum! {
+    /// Energy storage or internal-combustion powerplant for a drone or UGV.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DronePowerplantKind [count = 6] {
+        #[default]
+        LiPoStandard => { code: "LIPO_STANDARD", label: "Standard High-Discharge LiPo Pack (1.0x Wh)" },
+        SiliconAnodeLiIon => { code: "SILICON_ANODE_LIION", label: "Silicon-Anode Li-Ion Endurance Pack (1.45x Wh)" },
+        SolidStateLiMetal2035 => { code: "SOLID_STATE_2035", label: "2035 Solid-State Li-Metal Pack (1.9x Wh, Fire-Safe)" },
+        HydrogenPemFuelCell => { code: "HYDROGEN_PEM_CELL", label: "Compressed Hydrogen PEM Fuel Cell (3.4x Wh)" },
+        MicroIceTwoStrokeGas => { code: "MICRO_ICE_GAS", label: "Micro 2-Stroke ICE + Fuel Tank (5.5x Wh, Loud/Hot)" },
+        HybridIceGeneratorElectric => { code: "HYBRID_ICE_ELECTRIC", label: "Hybrid ICE Generator + Buffer Pack (3.8x Wh, Silent Sprint)" },
+    }
+}
+
+/// Energy density, mass, acoustic/LWIR signature, waste heat, and cost spec for [`DronePowerplantKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct DronePowerplantSpec {
+    pub id: DronePowerplantKind,
+    pub energy_wh_multiplier: f64,
+    pub payload_mass_fraction_added: f64,
+    pub acoustic_hea_mod: i32,
+    pub lwir_signature_delta: i32,
+    pub waste_heat_ratio: f64,
+    pub thermal_runaway_resistant: bool,
+    pub requires_ice_capable_chassis: bool,
+    pub cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+}
+
+/// Canonical 6-entry Drone Powerplant & Battery Chemistry Catalog.
+pub const DRONE_POWERPLANT_CATALOG: [DronePowerplantSpec; 6] = [
+    DronePowerplantSpec {
+        id: DronePowerplantKind::LiPoStandard,
+        energy_wh_multiplier: 1.0,
+        payload_mass_fraction_added: 0.0,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: 0,
+        waste_heat_ratio: 0.20,
+        thermal_runaway_resistant: false,
+        requires_ice_capable_chassis: false,
+        cost_usd: 0,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DronePowerplantSpec {
+        id: DronePowerplantKind::SiliconAnodeLiIon,
+        energy_wh_multiplier: 1.45,
+        payload_mass_fraction_added: -0.02,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: 0,
+        waste_heat_ratio: 0.18,
+        thermal_runaway_resistant: false,
+        requires_ice_capable_chassis: false,
+        cost_usd: 900,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DronePowerplantSpec {
+        id: DronePowerplantKind::SolidStateLiMetal2035,
+        energy_wh_multiplier: 1.90,
+        payload_mass_fraction_added: -0.03,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: -1,
+        waste_heat_ratio: 0.14,
+        thermal_runaway_resistant: true,
+        requires_ice_capable_chassis: false,
+        cost_usd: 2_600,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DronePowerplantSpec {
+        id: DronePowerplantKind::HydrogenPemFuelCell,
+        energy_wh_multiplier: 3.40,
+        payload_mass_fraction_added: 0.08,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: 1,
+        waste_heat_ratio: 0.85,
+        thermal_runaway_resistant: true,
+        requires_ice_capable_chassis: false,
+        cost_usd: 7_500,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DronePowerplantSpec {
+        id: DronePowerplantKind::MicroIceTwoStrokeGas,
+        energy_wh_multiplier: 5.50,
+        payload_mass_fraction_added: 0.14,
+        acoustic_hea_mod: -6,
+        lwir_signature_delta: 5,
+        waste_heat_ratio: 2.40,
+        thermal_runaway_resistant: false,
+        requires_ice_capable_chassis: true,
+        cost_usd: 3_200,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DronePowerplantSpec {
+        id: DronePowerplantKind::HybridIceGeneratorElectric,
+        energy_wh_multiplier: 3.80,
+        payload_mass_fraction_added: 0.18,
+        acoustic_hea_mod: -3,
+        lwir_signature_delta: 3,
+        waste_heat_ratio: 1.60,
+        thermal_runaway_resistant: true,
+        requires_ice_capable_chassis: true,
+        cost_usd: 6_400,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+];
+
+impl_static_catalog!(DronePowerplantKind => DronePowerplantSpec : DRONE_POWERPLANT_CATALOG);
+
+define_coded_enum! {
+    /// Active or passive thermal dissipation & IR baffling package for a drone or UGV.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DroneCoolingSystemKind [count = 4] {
+        #[default]
+        PassiveHeatsinkAirflow => { code: "PASSIVE_HEATSINK", label: "Passive Finned Heatsink & Frame Airflow (1.0x)" },
+        ForcedAirDuctedBlower => { code: "FORCED_AIR_BLOWER", label: "Forced-Air Ducted Blower Cooling (1.65x)" },
+        LiquidMicroChannelLoop => { code: "LIQUID_MICRO_LOOP", label: "Closed-Loop Liquid Micro-Channel Radiator (2.75x)" },
+        PhaseChangeThermalSinkBaffled => { code: "PCM_BAFFLED_SINK", label: "Baffled Phase-Change Thermal Sink (2.2x, -3 LWIR)" },
+    }
+}
+
+/// Mass, fan draw, cooling multiplier, acoustic/LWIR signature shifts, and cost for [`DroneCoolingSystemKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct DroneCoolingSpec {
+    pub id: DroneCoolingSystemKind,
+    pub mass_kg: f64,
+    pub power_draw_w: f64,
+    pub dissipation_multiplier: f64,
+    pub acoustic_hea_mod: i32,
+    pub lwir_signature_delta: i32,
+    pub cost_usd: i32,
+}
+
+/// Canonical 4-entry Drone Cooling Catalog.
+pub const DRONE_COOLING_CATALOG: [DroneCoolingSpec; 4] = [
+    DroneCoolingSpec {
+        id: DroneCoolingSystemKind::PassiveHeatsinkAirflow,
+        mass_kg: 0.0,
+        power_draw_w: 0.0,
+        dissipation_multiplier: 1.0,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: 0,
+        cost_usd: 0,
+    },
+    DroneCoolingSpec {
+        id: DroneCoolingSystemKind::ForcedAirDuctedBlower,
+        mass_kg: 0.25,
+        power_draw_w: 8.0,
+        dissipation_multiplier: 1.65,
+        acoustic_hea_mod: -1,
+        lwir_signature_delta: 0,
+        cost_usd: 450,
+    },
+    DroneCoolingSpec {
+        id: DroneCoolingSystemKind::LiquidMicroChannelLoop,
+        mass_kg: 0.85,
+        power_draw_w: 18.0,
+        dissipation_multiplier: 2.75,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: -1,
+        cost_usd: 2_200,
+    },
+    DroneCoolingSpec {
+        id: DroneCoolingSystemKind::PhaseChangeThermalSinkBaffled,
+        mass_kg: 1.20,
+        power_draw_w: 5.0,
+        dissipation_multiplier: 2.20,
+        acoustic_hea_mod: 0,
+        lwir_signature_delta: -3,
+        cost_usd: 3_800,
+    },
+];
+
+impl_static_catalog!(DroneCoolingSystemKind => DroneCoolingSpec : DRONE_COOLING_CATALOG);
+
+define_coded_enum! {
+    /// Drivetrain & artificial-muscle actuation suite, including MIT Media Lab EHD electrofluidic
+    /// fiber muscles (Apr 2026) and Penn Engineering self-sensing CoilLCE muscles (2026).
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum DroneActuatorKind [count = 6] {
+        #[default]
+        StandardAerialPropulsion => { code: "AERIAL_BLDC", label: "Standard Brushless Aerial Motors / Servos" },
+        BrushlessElectricGearbox => { code: "BRUSHLESS_GEARBOX", label: "Quasi-Direct-Drive Brushless Leg Gearboxes" },
+        ElectroHydraulicActuators => { code: "ELECTRO_HYDRAULIC", label: "High-Pressure Electro-Hydraulic Actuators (+25% Payload)" },
+        MitEhdElectrofluidicMuscles => { code: "MIT_EHD_MUSCLE", label: "MIT EHD Electrofluidic Fiber Muscles (+4 Acoustic, -10% Mass)" },
+        PennCoilLcePrecisionMuscles => { code: "PENN_COIL_LCE", label: "Penn CoilLCE Self-Sensing Muscles (-2 Manip, +3 Acoustic, Hot)" },
+        HybridEhdCoilLceMyomer2035 => { code: "HYBRID_EHD_COIL_2035", label: "2035 Hybrid EHD + CoilLCE Myomer Bundle (+4 Acoustic, -2 Manip)" },
+    }
+}
+
+/// Mechanical, acoustic, thermal, manipulation, and cost spec for [`DroneActuatorKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct DroneActuatorSpec {
+    pub id: DroneActuatorKind,
+    pub quadruped_or_ground_only: bool,
+    pub payload_capacity_mult: f64,
+    pub mass_delta_kg: f64,
+    pub frame_mass_mult: f64,
+    pub acoustic_hea_mod: i32,
+    pub manipulation_delta_tool: i32,
+    pub waste_heat_mult: f64,
+    pub lwir_signature_delta: i32,
+    pub cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+}
+
+/// Canonical 6-entry Drone Drivetrain & Artificial-Muscle Catalog.
+pub const DRONE_ACTUATOR_CATALOG: [DroneActuatorSpec; 6] = [
+    DroneActuatorSpec {
+        id: DroneActuatorKind::StandardAerialPropulsion,
+        quadruped_or_ground_only: false,
+        payload_capacity_mult: 1.0,
+        mass_delta_kg: 0.0,
+        frame_mass_mult: 1.0,
+        acoustic_hea_mod: 0,
+        manipulation_delta_tool: 0,
+        waste_heat_mult: 1.0,
+        lwir_signature_delta: 0,
+        cost_usd: 0,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DroneActuatorSpec {
+        id: DroneActuatorKind::BrushlessElectricGearbox,
+        quadruped_or_ground_only: true,
+        payload_capacity_mult: 1.0,
+        mass_delta_kg: 0.0,
+        frame_mass_mult: 1.0,
+        acoustic_hea_mod: 0,
+        manipulation_delta_tool: 0,
+        waste_heat_mult: 1.0,
+        lwir_signature_delta: 0,
+        cost_usd: 0,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    DroneActuatorSpec {
+        id: DroneActuatorKind::ElectroHydraulicActuators,
+        quadruped_or_ground_only: true,
+        payload_capacity_mult: 1.25,
+        mass_delta_kg: 2.2,
+        frame_mass_mult: 1.0,
+        acoustic_hea_mod: -3,
+        manipulation_delta_tool: 0,
+        waste_heat_mult: 1.30,
+        lwir_signature_delta: 2,
+        cost_usd: 4_800,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DroneActuatorSpec {
+        id: DroneActuatorKind::MitEhdElectrofluidicMuscles,
+        quadruped_or_ground_only: true,
+        payload_capacity_mult: 0.90,
+        mass_delta_kg: 0.0,
+        frame_mass_mult: 0.90,
+        acoustic_hea_mod: 4,
+        manipulation_delta_tool: -1,
+        waste_heat_mult: 0.90,
+        lwir_signature_delta: -1,
+        cost_usd: 8_500,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DroneActuatorSpec {
+        id: DroneActuatorKind::PennCoilLcePrecisionMuscles,
+        quadruped_or_ground_only: true,
+        payload_capacity_mult: 0.95,
+        mass_delta_kg: 0.0,
+        frame_mass_mult: 0.94,
+        acoustic_hea_mod: 3,
+        manipulation_delta_tool: -2,
+        waste_heat_mult: 1.25,
+        lwir_signature_delta: 2,
+        cost_usd: 9_200,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    DroneActuatorSpec {
+        id: DroneActuatorKind::HybridEhdCoilLceMyomer2035,
+        quadruped_or_ground_only: true,
+        payload_capacity_mult: 1.10,
+        mass_delta_kg: 0.4,
+        frame_mass_mult: 0.92,
+        acoustic_hea_mod: 4,
+        manipulation_delta_tool: -2,
+        waste_heat_mult: 1.12,
+        lwir_signature_delta: 1,
+        cost_usd: 16_500,
+        access_class: BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+    },
+];
+
+impl_static_catalog!(DroneActuatorKind => DroneActuatorSpec : DRONE_ACTUATOR_CATALOG);
+
+/// Full engineering blueprint for a custom drone or UGV in the Equipment Builder.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomDroneBlueprint {
+    pub name: String,
+    pub chassis: DroneChassisClass,
+    pub optics: DroneOpticsKind,
+    pub control_link: DroneControlLinkMode,
+    pub rf_eccm_tier: EccmHardeningId,
+    pub fiber_spool_km: f64,
+    pub onboard_ai: Option<AiArchitectureParadigm>,
+    pub powerplant: DronePowerplantKind,
+    pub cooling: DroneCoolingSystemKind,
+    pub actuator: DroneActuatorKind,
+    pub modules: Vec<DroneModuleId>,
+    pub extra_armor_pr: i32,
+    pub emp_hardened: bool,
+    pub workshop: WorkshopFacilityTier,
+    pub complexity: ProjectClockComplexity,
+    pub build_outcome: BuildOutcomeQuality,
+}
+
+/// Complete physical, endurance, thermal, RF, hardpoint, and cost evaluation for [`CustomDroneBlueprint`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomDroneDesignEval {
+    pub chassis: DroneChassisClass,
+    pub locomotion: DroneLocomotionKind,
+    pub payload_mass_kg: f64,
+    pub max_payload_kg: f64,
+    pub total_mass_kg: f64,
+    pub payload_utilization_ratio: f64,
+    pub airworthy_or_mobile: bool,
+    pub total_energy_wh: f64,
+    pub total_power_draw_w: f64,
+    pub waste_heat_w: f64,
+    pub cooling_capacity_w: f64,
+    pub thermal_margin_pct: f64,
+    pub thermal_throttling: bool,
+    pub endurance_min: f64,
+    pub effective_top_speed_mps: f64,
+    pub chassis_pr: i32,
+    pub structural_integrity_si: i32,
+    pub acoustic_hea_mod: i32,
+    pub lwir_thermal_signature_mod: i32,
+    pub rf_beacon_r_df: i32,
+    pub immune_to_rf_jamming: bool,
+    pub observe_delta_tool: i32,
+    pub manipulation_delta_tool: i32,
+    pub comms_slots_used: u8,
+    pub comms_slots_max: u8,
+    pub utility_slots_used: u8,
+    pub utility_slots_max: u8,
+    pub weapon_slots_used: u8,
+    pub weapon_slots_max: u8,
+    pub total_cost_usd: i32,
+    pub clock_target_successes: i32,
+    pub access_class: BlackMarketRestrictionClass,
+    pub quirks: Vec<PrototypeQuirkId>,
+    pub warnings: Vec<String>,
+}
+
+/// Evaluates a [`CustomDroneBlueprint`] across locomotion, optics, control link, battery/ICE,
+/// thermal dissipation, MIT/Penn artificial muscles, hardpoint limits, and workshop tolerances.
+#[must_use]
+pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDesignEval {
+    let ch = bp.chassis.spec();
+    let opt = bp.optics.spec();
+    let pwr = bp.powerplant.spec();
+    let cool = bp.cooling.spec();
+    let act = bp.actuator.spec();
+    let comp = bp.complexity.spec();
+
+    let mut warnings = Vec::new();
+    let mut quirks = Vec::new();
+
+    if pwr.requires_ice_capable_chassis && !ch.supports_ice_powerplant {
+        warnings.push(format!(
+            "{} requires a larger fixed-wing, heavy VTOL, or ground chassis.",
+            bp.powerplant.label()
+        ));
+    }
+    if act.quadruped_or_ground_only
+        && !matches!(
+            ch.locomotion,
+            DroneLocomotionKind::QuadrupedGround | DroneLocomotionKind::TrackedGround
+        )
+    {
+        warnings.push(format!(
+            "{} is designed for legged/ground platforms, not aerial airframes.",
+            bp.actuator.label()
+        ));
+    }
+
+    let extra_pr = bp.extra_armor_pr.clamp(0, 4);
+    let armor_mass_kg = f64::from(extra_pr) * (ch.base_mass_kg * 0.12).max(0.15);
+    let fiber_mass_kg = if bp.control_link == DroneControlLinkMode::FlyByWireFiberTether {
+        bp.fiber_spool_km.clamp(0.5, 20.0) * 0.14
+    } else {
+        0.0
+    };
+    let ai_spec = bp.onboard_ai.map(|a| a.spec());
+    let ai_draw_w = match bp.control_link {
+        DroneControlLinkMode::AutonomousOnboardAi => {
+            f64::from(ai_spec.map_or(20, |s| s.power_draw_w))
+        }
+        _ => f64::from(ai_spec.map_or(0, |s| s.power_draw_w / 2)),
+    };
+    let ai_mass_kg = if bp.onboard_ai.is_some() { 0.35 } else { 0.0 };
+    let ai_cost_usd = ai_spec.map_or(0, |s| s.hardware_cost_usd / 4);
+
+    let max_payload_kg =
+        ((ch.max_payload_kg * act.payload_capacity_mult) * 100.0).round() / 100.0;
+    let powerplant_mass_delta = (ch.base_mass_kg * pwr.payload_mass_fraction_added).max(-0.2);
+
+    let mut payload_mass_kg = armor_mass_kg
+        + opt.mass_kg
+        + cool.mass_kg
+        + fiber_mass_kg
+        + ai_mass_kg
+        + powerplant_mass_delta.max(0.0);
+    let mut total_energy_wh = ch.base_battery_wh * pwr.energy_wh_multiplier;
+    let mut total_power_draw_w =
+        ch.base_power_draw_w + opt.power_draw_w + cool.power_draw_w + ai_draw_w;
+    let mut acoustic_hea_mod =
+        ch.base_acoustic_hea_mod + pwr.acoustic_hea_mod + cool.acoustic_hea_mod + act.acoustic_hea_mod;
+    let mut total_cost_usd = ch.base_cost_usd
+        + extra_pr * 1200
+        + opt.cost_usd
+        + pwr.cost_usd
+        + cool.cost_usd
+        + act.cost_usd
+        + ai_cost_usd
+        + if bp.emp_hardened { 1400 } else { 0 };
+    let mut access_class = max_access_class(
+        ch.access_class,
+        max_access_class(opt.access_class, max_access_class(pwr.access_class, act.access_class)),
+    );
+
+    let (mut comms_used, mut util_used, mut wpn_used) = (0u8, 0u8, 0u8);
+    for m_id in &bp.modules {
+        let m = m_id.spec();
+        match m.mount_category {
+            DroneMountCategory::OpticsOrSensor => util_used = util_used.saturating_add(1),
+            DroneMountCategory::CommsOrEw => comms_used = comms_used.saturating_add(1),
+            DroneMountCategory::UtilityOrPayload => util_used = util_used.saturating_add(1),
+            DroneMountCategory::WeaponHardpoint => {
+                wpn_used = wpn_used.saturating_add(1);
+                if *m_id == DroneModuleId::LightweightWeaponMount && !ch.supports_recoil_weapon {
+                    warnings.push(format!(
+                        "{} cannot stabilize recoil from {}; use a disposable warhead or heavier chassis.",
+                        ch.name, m.name
+                    ));
+                }
+            }
+        }
+        payload_mass_kg += m.mass_kg;
+        total_energy_wh += m.added_battery_wh;
+        total_power_draw_w += m.power_draw_w;
+        acoustic_hea_mod += m.acoustic_hea_mod;
+        total_cost_usd += m.cost_usd;
+        access_class = max_access_class(access_class, m.access_class);
+    }
+
+    if comms_used > ch.comms_ew_slots {
+        warnings.push(format!(
+            "Comms/EW mounts ({comms_used}/{}) exceed chassis hardpoints.",
+            ch.comms_ew_slots
+        ));
+    }
+    if util_used > ch.utility_slots {
+        warnings.push(format!(
+            "Utility/Payload mounts ({util_used}/{}) exceed chassis hardpoints.",
+            ch.utility_slots
+        ));
+    }
+    if wpn_used > ch.weapon_slots {
+        warnings.push(format!(
+            "Weapon hardpoints ({wpn_used}/{}) exceed chassis limits.",
+            ch.weapon_slots
+        ));
+    }
+
+    let base_frame_kg = (ch.base_mass_kg * act.frame_mass_mult) + act.mass_delta_kg;
+    let total_mass_kg = ((base_frame_kg + payload_mass_kg) * 100.0).round() / 100.0;
+    let payload_utilization_ratio = payload_mass_kg / max_payload_kg.max(0.05);
+    let airworthy_or_mobile = payload_mass_kg <= max_payload_kg + 1e-6;
+
+    // Thermal dissipation budget: waste heat from drive/ICE/AI/CoilLCE vs cooling capacity
+    let waste_heat_w =
+        ((total_power_draw_w * (0.28 + pwr.waste_heat_ratio * 0.55) * act.waste_heat_mult) * 10.0)
+            .round()
+            / 10.0;
+    let cooling_capacity_w =
+        ((ch.base_thermal_dissipation_w * cool.dissipation_multiplier) * 10.0).round() / 10.0;
+    let thermal_margin_pct = (((cooling_capacity_w - waste_heat_w) / cooling_capacity_w.max(1.0))
+        * 100.0)
+        .round();
+    let thermal_throttling = waste_heat_w > cooling_capacity_w + 1e-6;
+    if thermal_throttling {
+        warnings.push(format!(
+            "Thermal dissipation deficit ({waste_heat_w:.0} W heat > {cooling_capacity_w:.0} W cooling): upgrade cooling or reduce draw."
+        ));
+    }
+
+    let lwir_thermal_signature_mod = pwr.lwir_signature_delta
+        + cool.lwir_signature_delta
+        + act.lwir_signature_delta
+        + if thermal_throttling { 2 } else { 0 };
+
+    let endurance_min = ((total_energy_wh / total_power_draw_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+    let thermal_speed_mult = if thermal_throttling { 0.80 } else { 1.0 };
+    let speed_factor = if !airworthy_or_mobile {
+        0.0
+    } else if payload_utilization_ratio > 0.6 {
+        (1.0 - 0.35 * (payload_utilization_ratio - 0.6)).max(0.35)
+    } else {
+        1.0
+    };
+
+    let (rf_beacon_r_df, immune_to_rf_jamming, link_cost) = match bp.control_link {
+        DroneControlLinkMode::FlyByWireFiberTether => (0, true, 1_400),
+        DroneControlLinkMode::PointToPointLaserOrDirectional => (0, true, 3_600),
+        DroneControlLinkMode::AutonomousOnboardAi => (0, true, 1_800),
+        DroneControlLinkMode::RfEncryptedFhss => {
+            let eccm = bp.rf_eccm_tier.spec();
+            access_class = max_access_class(access_class, eccm.access_class);
+            (2 + eccm.auto_triangulation_bonus, eccm.immune_to_rf_jamming, eccm.cost_usd)
+        }
+    };
+    total_cost_usd += link_cost;
+
+    if bp.build_outcome == BuildOutcomeQuality::RushedOrBreached {
+        quirks.push(PrototypeQuirkId::ThermalDriftBarrel);
+        if bp.workshop == WorkshopFacilityTier::FieldBenchImprovised {
+            quirks.push(PrototypeQuirkId::ProprietaryPartsOnly);
+        }
+    }
+    if bp.workshop < WorkshopFacilityTier::CommercialCncMachineShop
+        && matches!(
+            bp.actuator,
+            DroneActuatorKind::MitEhdElectrofluidicMuscles
+                | DroneActuatorKind::PennCoilLcePrecisionMuscles
+                | DroneActuatorKind::HybridEhdCoilLceMyomer2035
+        )
+    {
+        warnings.push(
+            "Artificial muscle fiber lamination needs a Commercial CNC+ clean bench for full reliability."
+                .to_string(),
+        );
+    }
+
+    let scaled_cost =
+        ((f64::from(total_cost_usd)) * (1.0 + 0.15 * (comp.parts_cost_multiplier - 1.0))).round()
+            as i32;
+
+    CustomDroneDesignEval {
+        chassis: bp.chassis,
+        locomotion: ch.locomotion,
+        payload_mass_kg: (payload_mass_kg * 100.0).round() / 100.0,
+        max_payload_kg,
+        total_mass_kg,
+        payload_utilization_ratio,
+        airworthy_or_mobile,
+        total_energy_wh: (total_energy_wh * 10.0).round() / 10.0,
+        total_power_draw_w: (total_power_draw_w * 10.0).round() / 10.0,
+        waste_heat_w,
+        cooling_capacity_w,
+        thermal_margin_pct,
+        thermal_throttling,
+        endurance_min,
+        effective_top_speed_mps: (ch.top_speed_mps * speed_factor * thermal_speed_mult * 10.0)
+            .round()
+            / 10.0,
+        chassis_pr: ch.base_pr + extra_pr,
+        structural_integrity_si: ch.base_si + extra_pr.div_euclid(2),
+        acoustic_hea_mod,
+        lwir_thermal_signature_mod,
+        rf_beacon_r_df,
+        immune_to_rf_jamming,
+        observe_delta_tool: opt.observe_delta_tool,
+        manipulation_delta_tool: act.manipulation_delta_tool,
+        comms_slots_used: comms_used,
+        comms_slots_max: ch.comms_ew_slots,
+        utility_slots_used: util_used,
+        utility_slots_max: ch.utility_slots,
+        weapon_slots_used: wpn_used,
+        weapon_slots_max: ch.weapon_slots,
+        total_cost_usd: scaled_cost,
+        clock_target_successes: comp.target_successes,
+        access_class,
+        quirks,
+        warnings,
     }
 }

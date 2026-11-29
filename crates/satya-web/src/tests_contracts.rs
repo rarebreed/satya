@@ -626,6 +626,18 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
     combined_html.push_str(&combat_tracker_html);
     combined_html.push('\n');
     combined_html.push_str(&triad_warn_html);
+    for preset_id in [
+        "wpn_suppressed_300blk",
+        "wpn_atgm_top_attack",
+        "drn_mit_ehd_scout",
+        "ew_cognitive_manpack",
+        "cmp_airgap_deck",
+    ] {
+        let mut eq = crate::wasm_client::EquipmentBuilderState::default();
+        eq.apply_preset(preset_id);
+        combined_html.push('\n');
+        combined_html.push_str(&crate::wasm_client::format_equipment_builder_html(&eq));
+    }
 
     let referenced = extract_window_satya_calls(&combined_html);
     assert!(

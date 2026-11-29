@@ -36,77 +36,81 @@ define_coded_enum! {
     }
 }
 
-/// Canonical Ammunition Caliber identifiers (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.2 Table;
-/// `docs/ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md` §1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AmmoCaliberId {
-    /// `.22 LR` Subsonic/High-Velocity Rimfire (`5.6 mm`, `40 gr` bullet, `1.8 gr` powder, $L_{\text{opt}} = 40\text{ cm}$, $E_{\text{chem}} = 180\text{ J}$).
-    Rimfire22Lr,
-    /// `.380 ACP (9×17mm Short)` (`9.0 mm`, `95 gr` bullet, `3.2 gr` powder, $L_{\text{opt}} = 9.5\text{ cm}$, $E_{\text{chem}} = 275\text{ J}$).
-    Acp380,
-    /// `9×19mm Parabellum` (`9.0 mm`, `124 gr` bullet, `5.2 gr` powder, $L_{\text{opt}} = 12\text{ cm}$, $E_{\text{chem}} = 515\text{ J}$).
-    Parabellum9x19,
-    /// `.45 ACP` (`11.43 mm`, `230 gr` bullet, `5.6 gr` powder, $L_{\text{opt}} = 12.7\text{ cm}$, $E_{\text{chem}} = 505\text{ J}$).
-    Acp45,
-    /// `10mm Auto` (`10.0 mm`, `180 gr` bullet, `9.2 gr` powder, $L_{\text{opt}} = 12.7\text{ cm}$, $E_{\text{chem}} = 880\text{ J}$).
-    Auto10mm,
-    /// `4.6×30mm HK AP` (`4.6 mm`, `31 gr` bullet, `6.8 gr` powder, $L_{\text{opt}} = 18\text{ cm}$, $E_{\text{chem}} = 520\text{ J}$).
-    Hk46x30,
-    /// `5.7×28mm` (`5.7 mm`, `40 gr` bullet, `7.2 gr` powder, $L_{\text{opt}} = 26\text{ cm}$, $E_{\text{chem}} = 540\text{ J}$).
-    Fn57x28,
-    /// `.357 Magnum` (`9.1 mm`, `158 gr` bullet, `14.5 gr` powder, $L_{\text{opt}} = 15\text{ cm}$, $E_{\text{chem}} = 980\text{ J}$).
-    Magnum357,
-    /// `.300 AAC Blackout Subsonic` (`7.62 mm`, `220 gr` bullet, `10.5 gr` powder, $L_{\text{opt}} = 22.9\text{ cm}$, $E_{\text{chem}} = 680\text{ J}$).
-    Blackout300Subsonic,
-    /// `.300 AAC Blackout Supersonic` (`7.62 mm`, `110 gr` bullet, `19.5 gr` powder, $L_{\text{opt}} = 22.9\text{ cm}$, $E_{\text{chem}} = 1840\text{ J}$).
-    Blackout300Supersonic,
-    /// `5.56×45mm NATO` (`5.56 mm`, `62 gr` bullet, `27.0 gr` powder, $L_{\text{opt}} = 50.8\text{ cm}$, $E_{\text{chem}} = 1795\text{ J}$).
-    Nato556x45,
-    /// `7.62×39mm` (`7.62 mm`, `123 gr` bullet, `25.5 gr` powder, $L_{\text{opt}} = 41.5\text{ cm}$, $E_{\text{chem}} = 2100\text{ J}$).
-    Soviet762x39,
-    /// `6.5mm Creedmoor` (`6.72 mm`, `140 gr` bullet, `42.5 gr` powder, $L_{\text{opt}} = 61\text{ cm}$, $E_{\text{chem}} = 3165\text{ J}$).
-    Creedmoor65,
-    /// `7.62×51mm NATO (.308)` (`7.62 mm`, `147 gr` bullet, `45.0 gr` powder, $L_{\text{opt}} = 56\text{ cm}$, $E_{\text{chem}} = 3350\text{ J}$).
-    Nato762x51,
-    /// `12-Gauge (2¾" 00 Buck / Slug)` (`18.5 mm`, `437 gr` payload, `32.0 gr` powder, $L_{\text{opt}} = 51\text{ cm}$, $E_{\text{chem}} = 3150\text{ J}$).
-    Gauge12,
-    /// `.338 Lapua Magnum` (`8.6 mm`, `250 gr` bullet, `90.0 gr` powder, $L_{\text{opt}} = 69\text{ cm}$, $E_{\text{chem}} = 6600\text{ J}$).
-    Lapua338,
-    /// `.50 BMG (12.7×99mm)` (`12.7 mm`, `660 gr` bullet, `235.0 gr` powder, $L_{\text{opt}} = 91\text{ cm}$, $E_{\text{chem}} = 18050\text{ J}$).
-    Bmg50,
-    /// `6.5×22mm Caseless Micro-Impulse` (`2035`, `6.5 mm`, `78 gr` bullet, `6.2 gr` propellant, $L_{\text{opt}} = 14\text{ cm}$, $E_{\text{chem}} = 610\text{ J}$).
-    Caseless65x22Micro,
-    /// `6.8×43mm Polymer-Cased Telescoped (CT)` (`2035`, `6.8 mm`, `135 gr` bullet, `44.0 gr` powder, $L_{\text{opt}} = 46\text{ cm}$, $E_{\text{chem}} = 3450\text{ J}$).
-    PolymerTelescoped68x43,
-    /// `4.8×34mm Sabot Tungsten Flechette` (`2035`, `4.8 mm`, `28 gr` dart, `9.5 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 720\text{ J}$).
-    Flechette48x34Sabot,
-    /// `9×39mm AP Composite Subsonic` (`2035`, `9.0 mm`, `255 gr` bullet, `12.8 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 890\text{ J}$).
-    Subsonic9x39Whisper,
-    /// `18.5mm Caseless Programmable Breacher` (`2035`, `18.5 mm`, `380 gr` payload, `30.0 gr` propellant, $L_{\text{opt}} = 42\text{ cm}$, $E_{\text{chem}} = 2950\text{ J}$).
-    Shotgun185CaselessSmart,
-    /// `8.6×70mm ETC Plasma-Ignited Precision` (`2035`, `8.6 mm`, `285 gr` bullet, `105.0 gr` propellant, $L_{\text{opt}} = 66\text{ cm}$, $E_{\text{chem}} = 8200\text{ J}$).
-    Etc86x70HyperVel,
-    /// `.40 S&W (10×22mm)` (`10.2 mm`, `180 gr` bullet, `6.8 gr` propellant, $L_{\text{opt}} = 12.0\text{ cm}$, $E_{\text{chem}} = 620\text{ J}$).
-    Sw40,
+define_coded_enum! {
+    /// Canonical Ammunition Caliber identifiers (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.2 Table;
+    /// `docs/ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md` §1).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum AmmoCaliberId [count = 24] {
+        /// `.22 LR` Subsonic/High-Velocity Rimfire (`5.6 mm`, `40 gr` bullet, `1.8 gr` powder, $L_{\text{opt}} = 40\text{ cm}$, $E_{\text{chem}} = 180\text{ J}$).
+        Rimfire22Lr => { code: "rimfire22_lr", label: ".22 LR Rimfire (5.6mm)" },
+        /// `.380 ACP (9×17mm Short)` (`9.0 mm`, `95 gr` bullet, `3.2 gr` powder, $L_{\text{opt}} = 9.5\text{ cm}$, $E_{\text{chem}} = 275\text{ J}$).
+        Acp380 => { code: "acp380", label: ".380 ACP (9x17mm Short)" },
+        /// `9×19mm Parabellum` (`9.0 mm`, `124 gr` bullet, `5.2 gr` powder, $L_{\text{opt}} = 12\text{ cm}$, $E_{\text{chem}} = 515\text{ J}$).
+        Parabellum9x19 => { code: "parabellum9x19", label: "9x19mm Parabellum" },
+        /// `.45 ACP` (`11.43 mm`, `230 gr` bullet, `5.6 gr` powder, $L_{\text{opt}} = 12.7\text{ cm}$, $E_{\text{chem}} = 505\text{ J}$).
+        Acp45 => { code: "acp45", label: ".45 ACP (11.43x23mm)" },
+        /// `10mm Auto` (`10.0 mm`, `180 gr` bullet, `9.2 gr` powder, $L_{\text{opt}} = 12.7\text{ cm}$, $E_{\text{chem}} = 880\text{ J}$).
+        Auto10mm => { code: "auto10mm", label: "10mm Auto (10x25mm)" },
+        /// `4.6×30mm HK AP` (`4.6 mm`, `31 gr` bullet, `6.8 gr` powder, $L_{\text{opt}} = 18\text{ cm}$, $E_{\text{chem}} = 520\text{ J}$).
+        Hk46x30 => { code: "hk46x30", label: "4.6x30mm HK AP" },
+        /// `5.7×28mm` (`5.7 mm`, `40 gr` bullet, `7.2 gr` powder, $L_{\text{opt}} = 26\text{ cm}$, $E_{\text{chem}} = 540\text{ J}$).
+        Fn57x28 => { code: "fn57x28", label: "5.7x28mm FN" },
+        /// `.357 Magnum` (`9.1 mm`, `158 gr` bullet, `14.5 gr` powder, $L_{\text{opt}} = 15\text{ cm}$, $E_{\text{chem}} = 980\text{ J}$).
+        Magnum357 => { code: "magnum357", label: ".357 Magnum" },
+        /// `.300 AAC Blackout Subsonic` (`7.62 mm`, `220 gr` bullet, `10.5 gr` powder, $L_{\text{opt}} = 22.9\text{ cm}$, $E_{\text{chem}} = 680\text{ J}$).
+        Blackout300Subsonic => { code: "blackout300_subsonic", label: ".300 BLK Subsonic (220gr)" },
+        /// `.300 AAC Blackout Supersonic` (`7.62 mm`, `110 gr` bullet, `19.5 gr` powder, $L_{\text{opt}} = 22.9\text{ cm}$, $E_{\text{chem}} = 1840\text{ J}$).
+        Blackout300Supersonic => { code: "blackout300_supersonic", label: ".300 BLK Supersonic (110gr)" },
+        /// `5.56×45mm NATO` (`5.56 mm`, `62 gr` bullet, `27.0 gr` powder, $L_{\text{opt}} = 50.8\text{ cm}$, $E_{\text{chem}} = 1795\text{ J}$).
+        Nato556x45 => { code: "nato556x45", label: "5.56x45mm NATO" },
+        /// `7.62×39mm` (`7.62 mm`, `123 gr` bullet, `25.5 gr` powder, $L_{\text{opt}} = 41.5\text{ cm}$, $E_{\text{chem}} = 2100\text{ J}$).
+        Soviet762x39 => { code: "soviet762x39", label: "7.62x39mm M43" },
+        /// `6.5mm Creedmoor` (`6.72 mm`, `140 gr` bullet, `42.5 gr` powder, $L_{\text{opt}} = 61\text{ cm}$, $E_{\text{chem}} = 3165\text{ J}$).
+        Creedmoor65 => { code: "creedmoor65", label: "6.5mm Creedmoor" },
+        /// `7.62×51mm NATO (.308)` (`7.62 mm`, `147 gr` bullet, `45.0 gr` powder, $L_{\text{opt}} = 56\text{ cm}$, $E_{\text{chem}} = 3350\text{ J}$).
+        Nato762x51 => { code: "nato762x51", label: "7.62x51mm NATO (.308)" },
+        /// `12-Gauge (2¾" 00 Buck / Slug)` (`18.5 mm`, `437 gr` payload, `32.0 gr` powder, $L_{\text{opt}} = 51\text{ cm}$, $E_{\text{chem}} = 3150\text{ J}$).
+        Gauge12 => { code: "gauge12", label: "12-Gauge (18.5mm)" },
+        /// `.338 Lapua Magnum` (`8.6 mm`, `250 gr` bullet, `90.0 gr` powder, $L_{\text{opt}} = 69\text{ cm}$, $E_{\text{chem}} = 6600\text{ J}$).
+        Lapua338 => { code: "lapua338", label: ".338 Lapua Magnum" },
+        /// `.50 BMG (12.7×99mm)` (`12.7 mm`, `660 gr` bullet, `235.0 gr` powder, $L_{\text{opt}} = 91\text{ cm}$, $E_{\text{chem}} = 18050\text{ J}$).
+        Bmg50 => { code: "bmg50", label: ".50 BMG (12.7x99mm)" },
+        /// `6.5×22mm Caseless Micro-Impulse` (`2035`, `6.5 mm`, `78 gr` bullet, `6.2 gr` propellant, $L_{\text{opt}} = 14\text{ cm}$, $E_{\text{chem}} = 610\text{ J}$).
+        Caseless65x22Micro => { code: "caseless65x22_micro", label: "6.5x22mm Caseless Micro (2035)" },
+        /// `6.8×43mm Polymer-Cased Telescoped (CT)` (`2035`, `6.8 mm`, `135 gr` bullet, `44.0 gr` powder, $L_{\text{opt}} = 46\text{ cm}$, $E_{\text{chem}} = 3450\text{ J}$).
+        PolymerTelescoped68x43 => { code: "polymer_telescoped68x43", label: "6.8x43mm Polymer CT (2035)" },
+        /// `4.8×34mm Sabot Tungsten Flechette` (`2035`, `4.8 mm`, `28 gr` dart, `9.5 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 720\text{ J}$).
+        Flechette48x34Sabot => { code: "flechette48x34_sabot", label: "4.8x34mm Sabot Flechette (2035)" },
+        /// `9×39mm AP Composite Subsonic` (`2035`, `9.0 mm`, `255 gr` bullet, `12.8 gr` powder, $L_{\text{opt}} = 24\text{ cm}$, $E_{\text{chem}} = 890\text{ J}$).
+        Subsonic9x39Whisper => { code: "subsonic9x39_whisper", label: "9x39mm AP Subsonic (2035)" },
+        /// `18.5mm Caseless Programmable Breacher` (`2035`, `18.5 mm`, `380 gr` payload, `30.0 gr` propellant, $L_{\text{opt}} = 42\text{ cm}$, $E_{\text{chem}} = 2950\text{ J}$).
+        Shotgun185CaselessSmart => { code: "shotgun185_caseless_smart", label: "18.5mm Caseless Breacher (2035)" },
+        /// `8.6×70mm ETC Plasma-Ignited Precision` (`2035`, `8.6 mm`, `285 gr` bullet, `105.0 gr` propellant, $L_{\text{opt}} = 66\text{ cm}$, $E_{\text{chem}} = 8200\text{ J}$).
+        Etc86x70HyperVel => { code: "etc86x70_hyper_vel", label: "8.6x70mm ETC Hyper-Vel (2035)" },
+        /// `.40 S&W (10×22mm)` (`10.2 mm`, `180 gr` bullet, `6.8 gr` propellant, $L_{\text{opt}} = 12.0\text{ cm}$, $E_{\text{chem}} = 620\text{ J}$).
+        Sw40 => { code: "sw40", label: ".40 S&W (10x22mm)" },
+    }
 }
 
-/// Canonical Firearm Feed Mechanism (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.3 Table, lines 178–191).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WeaponFeedType {
-    /// Detachable Box Magazine (`Rel +0`, Reload `12–16 Ticks`).
-    DetachableBoxMagazine,
-    /// High-Capacity Drum or Helical Magazine (`Rel -2`, Reload `20 Ticks`).
-    DrumOrHelical,
-    /// Disintegrating-Link Belt-Fed (`Rel +0` braced, Reload `32 Ticks` solo / `14 Ticks` crew).
-    BeltFed,
-    /// Under-Barrel or Stock Tubular Magazine (`Rel +0`, Reload `6 Ticks` per shell, dynamic CoG).
-    TubularMagazine,
-    /// Revolving Cylinder (`Rel +1`, Reload `8 Ticks`/rd or `14 Ticks` speedloader).
-    RevolvingCylinder,
-    /// Single-Shot Breech or Fixed Internal Magazine (`Rel +1..+2`).
-    SingleOrInternalFixed,
+define_coded_enum! {
+    /// Canonical Firearm Feed Mechanism (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.3 Table, lines 178–191).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WeaponFeedType [count = 6] {
+        /// Detachable Box Magazine (`Rel +0`, Reload `12–16 Ticks`).
+        DetachableBoxMagazine => { code: "detachable_box_magazine", label: "Detachable Box Magazine (Rel +0)" },
+        /// High-Capacity Drum or Helical Magazine (`Rel -2`, Reload `20 Ticks`).
+        DrumOrHelical => { code: "drum_or_helical", label: "Drum / Helical High-Cap Mag (Rel -2)" },
+        /// Disintegrating-Link Belt-Fed (`Rel +0` braced, Reload `32 Ticks` solo / `14 Ticks` crew).
+        BeltFed => { code: "belt_fed", label: "Belt-Fed Disintegrating Link" },
+        /// Under-Barrel or Stock Tubular Magazine (`Rel +0`, Reload `6 Ticks` per shell, dynamic CoG).
+        TubularMagazine => { code: "tubular_magazine", label: "Tubular Magazine (Shell-by-Shell)" },
+        /// Revolving Cylinder (`Rel +1`, Reload `8 Ticks`/rd or `14 Ticks` speedloader).
+        RevolvingCylinder => { code: "revolving_cylinder", label: "Revolving Cylinder (Rel +1)" },
+        /// Single-Shot Breech or Fixed Internal Magazine (`Rel +1..+2`).
+        SingleOrInternalFixed => { code: "single_or_internal_fixed", label: "Single-Shot / Internal Fixed (Rel +1)" },
+    }
 }
 
 impl WeaponFeedType {
@@ -121,36 +125,38 @@ impl WeaponFeedType {
     }
 }
 
-/// Canonical Firearm Action Mechanism (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.1.3 lines 153–164 & §5.1 Table lines 287–298).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum FirearmActionType {
-    /// Rotating-lug manual Bolt-Action ($\eta_{\text{action}} = 1.00$, $\Delta\text{Acc} = +1.5$, $\text{Rel} = +2$, $\Delta R = 0$).
-    BoltAction,
-    /// Single-Action (`SA`) hammer-fired locked breech ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = +1.0$, $\text{Rel} = +1$, $\Delta R = 0$).
-    SingleAction,
-    /// Striker-fired tilting-barrel locked breech ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +1$, $\Delta R = 0$).
-    StrikerFired,
-    /// Direct Impingement (`DI`) internal gas piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = 0$, $\Delta R = -1$).
-    DirectImpingement,
-    /// Short-Stroke Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +1$, $\Delta R = 0$).
-    ShortStrokeGasPiston,
-    /// Long-Stroke Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = -0.5$, $\text{Rel} = +2$, $\Delta R = +1$).
-    LongStrokeGasPiston,
-    /// Manual Pump-Action ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +2$, $\Delta R = 0$).
-    PumpAction,
-    /// Delayed Blowback ($\eta_{\text{action}} = 0.95$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = 0$, $\Delta R = 0$).
-    DelayedBlowback,
-    /// Open-Bolt or Sear-Conversion Auto-Switch ($\eta_{\text{action}} = 0.95$, $\Delta\text{Acc} = -1.5$, $\text{Rel} = -1$, $\Delta R = 0$).
-    OpenBoltOrAutoSwitch,
-    /// Double/Single-Action Revolver with Cylinder Gap ($\eta_{\text{action}} = 0.92$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +2$, $\Delta R = 0$).
-    RevolverCylinderGap,
-    /// `2035` Caseless Electric-Primed Rotary Breech ($\eta_{\text{action}} = 1.00$, $\Delta\text{Acc} = +1.0$, $\text{Rel} = 0$, $\Delta R = -1$).
-    CaselessElectricRotaryBreech,
-    /// `2035` Balanced Counter-Recoil Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +1$, $\Delta R = -2$).
-    BalancedCounterRecoilPiston,
-    /// `2035` Electrothermal-Chemical (`ETC`) Plasma Bolt ($\eta_{\text{action}} = 1.02$, $\Delta\text{Acc} = +1.5$, $\text{Rel} = 0$, $\Delta R = 0$).
-    ElectrothermalPlasmaBolt,
+define_coded_enum! {
+    /// Canonical Firearm Action Mechanism (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.1.3 lines 153–164 & §5.1 Table lines 287–298).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum FirearmActionType [count = 13] {
+        /// Rotating-lug manual Bolt-Action ($\eta_{\text{action}} = 1.00$, $\Delta\text{Acc} = +1.5$, $\text{Rel} = +2$, $\Delta R = 0$).
+        BoltAction => { code: "bolt_action", label: "Manual Bolt-Action (Acc +1.5, Rel +2)" },
+        /// Single-Action (`SA`) hammer-fired locked breech ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = +1.0$, $\text{Rel} = +1$, $\Delta R = 0$).
+        SingleAction => { code: "single_action", label: "Single-Action (SA) Locked Breech (Acc +1.0)" },
+        /// Striker-fired tilting-barrel locked breech ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +1$, $\Delta R = 0$).
+        StrikerFired => { code: "striker_fired", label: "Striker-Fired Tilting Barrel (Rel +1)" },
+        /// Direct Impingement (`DI`) internal gas piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = 0$, $\Delta R = -1$).
+        DirectImpingement => { code: "direct_impingement", label: "Direct Impingement (DI) Gas (Acc +0.5, R -1)" },
+        /// Short-Stroke Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +1$, $\Delta R = 0$).
+        ShortStrokeGasPiston => { code: "short_stroke_gas_piston", label: "Short-Stroke Gas Piston (Rel +1)" },
+        /// Long-Stroke Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = -0.5$, $\text{Rel} = +2$, $\Delta R = +1$).
+        LongStrokeGasPiston => { code: "long_stroke_gas_piston", label: "Long-Stroke Gas Piston (Rel +2)" },
+        /// Manual Pump-Action ($\eta_{\text{action}} = 0.99$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = +2$, $\Delta R = 0$).
+        PumpAction => { code: "pump_action", label: "Manual Pump-Action (Rel +2)" },
+        /// Delayed Blowback ($\eta_{\text{action}} = 0.95$, $\Delta\text{Acc} = 0.0$, $\text{Rel} = 0$, $\Delta R = 0$).
+        DelayedBlowback => { code: "delayed_blowback", label: "Delayed Blowback (Roller / Radial)" },
+        /// Open-Bolt or Sear-Conversion Auto-Switch ($\eta_{\text{action}} = 0.95$, $\Delta\text{Acc} = -1.5$, $\text{Rel} = -1$, $\Delta R = 0$).
+        OpenBoltOrAutoSwitch => { code: "open_bolt_or_auto_switch", label: "Open-Bolt / Auto-Switch (Acc -1.5, Rel -1)" },
+        /// Double/Single-Action Revolver with Cylinder Gap ($\eta_{\text{action}} = 0.92$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +2$, $\Delta R = 0$).
+        RevolverCylinderGap => { code: "revolver_cylinder_gap", label: "Revolver Cylinder Gap (Rel +2)" },
+        /// `2035` Caseless Electric-Primed Rotary Breech ($\eta_{\text{action}} = 1.00$, $\Delta\text{Acc} = +1.0$, $\text{Rel} = 0$, $\Delta R = -1$).
+        CaselessElectricRotaryBreech => { code: "caseless_electric_rotary_breech", label: "2035 Caseless Electric Rotary Breech" },
+        /// `2035` Balanced Counter-Recoil Gas Piston ($\eta_{\text{action}} = 0.97$, $\Delta\text{Acc} = +0.5$, $\text{Rel} = +1$, $\Delta R = -2$).
+        BalancedCounterRecoilPiston => { code: "balanced_counter_recoil_piston", label: "2035 Balanced Counter-Recoil Piston (R -2)" },
+        /// `2035` Electrothermal-Chemical (`ETC`) Plasma Bolt ($\eta_{\text{action}} = 1.02$, $\Delta\text{Acc} = +1.5$, $\text{Rel} = 0$, $\Delta R = 0$).
+        ElectrothermalPlasmaBolt => { code: "electrothermal_plasma_bolt", label: "2035 ETC Plasma Bolt (Acc +1.5, +2% E)" },
+    }
 }
 
 impl FirearmActionType {
@@ -228,16 +234,18 @@ impl FirearmActionType {
     }
 }
 
-/// Barrel mounting method (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §5.2.4, lines 346–354).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BarrelMountingType {
-    /// Non-free-floated barrel (handguard, sling swivel, or gas/mag tube touches barrel: `-0.5` Acc).
-    ClampedNonFreeFloated,
-    /// Standard pistol tilting/fixed barrel (`0.0` Acc).
-    StandardPistolMount,
-    /// Free-floating barrel cantilevered only from the receiver barrel nut (`+1.0` Acc).
-    FreeFloating,
+define_coded_enum! {
+    /// Barrel mounting method (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §5.2.4, lines 346–354).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum BarrelMountingType [count = 3] {
+        /// Non-free-floated barrel (handguard, sling swivel, or gas/mag tube touches barrel: `-0.5` Acc).
+        ClampedNonFreeFloated => { code: "clamped_non_free_floated", label: "Clamped / Non-Free-Floated (-0.5 Acc)" },
+        /// Standard pistol tilting/fixed barrel (`0.0` Acc).
+        StandardPistolMount => { code: "standard_pistol_mount", label: "Standard Pistol Tilting/Fixed Mount (0.0 Acc)" },
+        /// Free-floating barrel cantilevered only from the receiver barrel nut (`+1.0` Acc).
+        FreeFloating => { code: "free_floating", label: "Free-Floating Cantilevered Barrel (+1.0 Acc)" },
+    }
 }
 
 impl BarrelMountingType {
@@ -252,18 +260,20 @@ impl BarrelMountingType {
     }
 }
 
-/// Muzzle attachment (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.1.2 Table, lines 142–149).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MuzzleDeviceType {
-    /// Unthreaded crown or simple thread protector (`0%` energy shift, `0` Recoil).
-    BareCrown,
-    /// Standard birdcage or prong flash hider (`0%` energy shift, `-1` Recoil).
-    FlashHider,
-    /// Baffled muzzle brake or compensator (`-1%` velocity/energy, `-2` Recoil, `+2` side concussion).
-    MuzzleBrakeCompensator,
-    /// Sound suppressor / silencer (`+2%` freebore velocity boost, `-1` Recoil, `-8` to `-12` acoustic signature).
-    SoundSuppressor,
+define_coded_enum! {
+    /// Muzzle attachment (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §3.1.2 Table, lines 142–149).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum MuzzleDeviceType [count = 4] {
+        /// Unthreaded crown or simple thread protector (`0%` energy shift, `0` Recoil).
+        BareCrown => { code: "bare_crown", label: "Bare Crown / Thread Protector" },
+        /// Standard birdcage or prong flash hider (`0%` energy shift, `-1` Recoil).
+        FlashHider => { code: "flash_hider", label: "Flash Hider (-1 Recoil)" },
+        /// Baffled muzzle brake or compensator (`-1%` velocity/energy, `-2` Recoil, `+2` side concussion).
+        MuzzleBrakeCompensator => { code: "muzzle_brake_compensator", label: "Muzzle Brake / Compensator (-2 Recoil)" },
+        /// Sound suppressor / silencer (`+2%` freebore velocity boost, `-1` Recoil, `-8` to `-12` acoustic signature).
+        SoundSuppressor => { code: "sound_suppressor", label: "Sound Suppressor (-1 Recoil, -8..-12 HEA)" },
+    }
 }
 
 impl MuzzleDeviceType {
@@ -288,18 +298,20 @@ impl MuzzleDeviceType {
     }
 }
 
-/// Center of Gravity relative to the chamber and firing-hand fulcrum (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §5.2.2 Table, lines 315–329).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CenterOfGravityProfile {
-    /// Rear-biased Bullpup (`8–15 cm` behind chamber: `-0.5` Acc, `-1` Snap `TC`, `0` Recoil).
-    RearBullpup,
-    /// Chamber-centered / in-line neutral (`+0.5` Acc, `-1` Recoil).
-    ChamberNeutral,
-    /// Moderate forward bias (`5–14 cm` ahead of chamber: `+0.0` off-hand Acc, `-1` Recoil, `+1` Snap `TC`).
-    ModerateForward,
-    /// Extreme front-heavy / overhung (`15+ cm` ahead or heavy drum: `-1.0` off-hand Acc, `-1` Recoil, `+2` Snap `TC`).
-    ExtremeFrontHeavyOverhung,
+define_coded_enum! {
+    /// Center of Gravity relative to the chamber and firing-hand fulcrum (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §5.2.2 Table, lines 315–329).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum CenterOfGravityProfile [count = 4] {
+        /// Rear-biased Bullpup (`8–15 cm` behind chamber: `-0.5` Acc, `-1` Snap `TC`, `0` Recoil).
+        RearBullpup => { code: "rear_bullpup", label: "Rear Bullpup (-0.5 Acc, -1 Snap TC)" },
+        /// Chamber-centered / in-line neutral (`+0.5` Acc, `-1` Recoil).
+        ChamberNeutral => { code: "chamber_neutral", label: "Chamber-Neutral (+0.5 Acc, -1 Recoil)" },
+        /// Moderate forward bias (`5–14 cm` ahead of chamber: `+0.0` off-hand Acc, `-1` Recoil, `+1` Snap `TC`).
+        ModerateForward => { code: "moderate_forward", label: "Moderate Forward (-1 Recoil, +1 Snap TC)" },
+        /// Extreme front-heavy / overhung (`15+ cm` ahead or heavy drum: `-1.0` off-hand Acc, `-1` Recoil, `+2` Snap `TC`).
+        ExtremeFrontHeavyOverhung => { code: "extreme_front_heavy_overhung", label: "Extreme Front-Heavy (-1.0 Acc, +2 Snap TC)" },
+    }
 }
 
 impl CenterOfGravityProfile {

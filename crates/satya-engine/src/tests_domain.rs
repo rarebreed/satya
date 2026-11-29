@@ -2173,8 +2173,8 @@ fn test_engineering_workshop_custom_firearm_melee_armor_and_quirks() {
 
 #[test]
 fn test_modular_drones_chassis_trauma_ai_codesign_debt_and_cyber_prosthetics() {
-    assert_eq!(canonical_drone_chassis_catalog().len(), 6);
-    assert_eq!(canonical_drone_module_catalog().len(), 8);
+    assert_eq!(canonical_drone_chassis_catalog().len(), 11);
+    assert_eq!(canonical_drone_module_catalog().len(), 13);
     assert_eq!(canonical_ai_architecture_catalog().len(), 5);
     assert_eq!(canonical_cyber_augment_catalog().len(), 8);
 
@@ -2622,4 +2622,234 @@ fn test_loadout_carry_holsters_packs_2035_firearms_and_expanded_gear() {
     assert!(lookup_field_gear_preset("ordnance:M84_FLASHBANG").is_some());
     assert!(lookup_field_gear_preset("optic:OPTIC_MICRO_RDS").is_some());
     assert!(lookup_field_gear_preset("nonfirearm:TASER_CEW").is_some());
+}
+
+#[test]
+fn test_equipment_builder_weapons_drones_ew_and_portable_computing() {
+    // 1. Weapons: platform size defaults, accessory mounts & warnings, and anti-tank launchers
+    let sidearm_defaults = WeaponPlatformSize::ServiceSidearm.defaults();
+    assert!(!sidearm_defaults.allows_underbarrel_ordnance);
+    let sidearm_invalid = evaluate_weapon_with_accessories(
+        &CustomFirearmBlueprint {
+            name: "Sidearm Test",
+            caliber: sidearm_defaults.default_caliber,
+            bullet: BulletConstructionKind::HollowPointJhp,
+            handload_quality_q: 0.0,
+            action_type: sidearm_defaults.default_action,
+            feed_type: sidearm_defaults.default_feed,
+            capacity_rounds: sidearm_defaults.default_capacity,
+            barrel_length_cm: sidearm_defaults.barrel_length_cm,
+            overall_length_cm: sidearm_defaults.overall_length_cm,
+            unloaded_weight_kg: sidearm_defaults.unloaded_weight_kg,
+            barrel_mounting: sidearm_defaults.barrel_mounting,
+            muzzle_device: MuzzleDeviceType::BareCrown,
+            center_of_gravity: sidearm_defaults.center_of_gravity,
+            requested_tolerance_tau: 0.0,
+            requested_barrel_quality_q: 0.5,
+            requested_mfg_quality_q: 0,
+            workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+            complexity: ProjectClockComplexity::CustomSubassembly,
+            build_outcome: BuildOutcomeQuality::CleanStandard,
+        },
+        WeaponPlatformSize::ServiceSidearm,
+        &[
+            WeaponAccessoryId::MicroRedDotReflex,
+            WeaponAccessoryId::Underbarrel40mmLauncher,
+        ],
+        25.0,
+    );
+    assert!(!sidearm_invalid.mount_warnings.is_empty());
+    assert_eq!(sidearm_invalid.combined_aim_delta_tool, -2);
+
+    let carbine_defaults = WeaponPlatformSize::Carbine.defaults();
+    let carbine_kitted = evaluate_weapon_with_accessories(
+        &CustomFirearmBlueprint {
+            name: "Carbine Kitted",
+            caliber: carbine_defaults.default_caliber,
+            bullet: BulletConstructionKind::ArmorPiercingAp,
+            handload_quality_q: 0.5,
+            action_type: carbine_defaults.default_action,
+            feed_type: carbine_defaults.default_feed,
+            capacity_rounds: carbine_defaults.default_capacity,
+            barrel_length_cm: carbine_defaults.barrel_length_cm,
+            overall_length_cm: carbine_defaults.overall_length_cm,
+            unloaded_weight_kg: carbine_defaults.unloaded_weight_kg,
+            barrel_mounting: carbine_defaults.barrel_mounting,
+            muzzle_device: MuzzleDeviceType::SoundSuppressor,
+            center_of_gravity: carbine_defaults.center_of_gravity,
+            requested_tolerance_tau: 0.5,
+            requested_barrel_quality_q: 1.0,
+            requested_mfg_quality_q: 1,
+            workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+            complexity: ProjectClockComplexity::CustomSubassembly,
+            build_outcome: BuildOutcomeQuality::CleanStandard,
+        },
+        WeaponPlatformSize::Carbine,
+        &[
+            WeaponAccessoryId::Lpvo1To8VariableOptic,
+            WeaponAccessoryId::ClipOnThermalFlirWeaponSight,
+            WeaponAccessoryId::FoldingCollapsibleStock,
+        ],
+        150.0,
+    );
+    assert!(carbine_kitted.mount_warnings.is_empty());
+    assert!(carbine_kitted.grants_thermal_flir);
+    assert!(carbine_kitted.folded_oal_cm < carbine_kitted.extended_oal_cm);
+
+    let atgm = evaluate_anti_tank_weapon_design(&AntiTankWeaponBlueprint {
+        name: "Top-Attack Guided ATGM".to_string(),
+        launcher: AntiTankLauncherClass::SoftLaunchTopAttackAtgm,
+        warhead: AntiTankWarheadKind::TandemHeatEraDefeat,
+        guidance: AntiTankGuidanceKind::ImagingIrFireAndForget,
+        workshop: WorkshopFacilityTier::AerospaceCleanroomLab,
+        complexity: ProjectClockComplexity::FullCustomPrototype,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert!(atgm.confined_space_safe);
+    assert_eq!(atgm.armor_pen_pr, 28);
+    assert_eq!(
+        atgm.access_class,
+        BlackMarketRestrictionClass::Class4StrategicStateSecret
+    );
+
+    // 2. Drones: MIT EHD acoustic stealth vs Penn CoilLCE precision & thermal load, plus ICE fixed-wing
+    let mit_scout_dog = evaluate_custom_drone_design(&CustomDroneBlueprint {
+        name: "MIT EHD Quiet Scout Dog".to_string(),
+        chassis: DroneChassisClass::LightScoutQuadruped,
+        optics: DroneOpticsKind::UncooledLwirThermal,
+        control_link: DroneControlLinkMode::AutonomousOnboardAi,
+        rf_eccm_tier: EccmHardeningId::UnshieldedCommercialLink,
+        fiber_spool_km: 0.0,
+        onboard_ai: Some(AiArchitectureParadigm::EdgeDistilledSlm),
+        powerplant: DronePowerplantKind::SolidStateLiMetal2035,
+        cooling: DroneCoolingSystemKind::PassiveHeatsinkAirflow,
+        actuator: DroneActuatorKind::MitEhdElectrofluidicMuscles,
+        modules: vec![
+            DroneModuleId::PassiveRfSnifferPod,
+            DroneModuleId::AirGapPhysicalTapProbe,
+        ],
+        extra_armor_pr: 0,
+        emp_hardened: true,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert!(mit_scout_dog.airworthy_or_mobile);
+    assert_eq!(mit_scout_dog.acoustic_hea_mod, 4);
+    assert_eq!(mit_scout_dog.rf_beacon_r_df, 0);
+    assert!(mit_scout_dog.immune_to_rf_jamming);
+    assert!(!mit_scout_dog.thermal_throttling);
+
+    let penn_eod_hot = evaluate_custom_drone_design(&CustomDroneBlueprint {
+        name: "Penn CoilLCE EOD Dog".to_string(),
+        chassis: DroneChassisClass::LightScoutQuadruped,
+        optics: DroneOpticsKind::DualEoCooledThermalLrf,
+        control_link: DroneControlLinkMode::FlyByWireFiberTether,
+        rf_eccm_tier: EccmHardeningId::OpticalLaserOrFiberTether,
+        fiber_spool_km: 2.0,
+        onboard_ai: None,
+        powerplant: DronePowerplantKind::LiPoStandard,
+        cooling: DroneCoolingSystemKind::LiquidMicroChannelLoop,
+        actuator: DroneActuatorKind::PennCoilLcePrecisionMuscles,
+        modules: vec![],
+        extra_armor_pr: 0,
+        emp_hardened: true,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert_eq!(penn_eod_hot.manipulation_delta_tool, -2);
+    assert!(!penn_eod_hot.thermal_throttling);
+
+    let ice_fixed = evaluate_custom_drone_design(&CustomDroneBlueprint {
+        name: "Long-Endurance ICE Fixed-Wing".to_string(),
+        chassis: DroneChassisClass::FixedWingReconUav,
+        optics: DroneOpticsKind::DualEoCooledThermalLrf,
+        control_link: DroneControlLinkMode::RfEncryptedFhss,
+        rf_eccm_tier: EccmHardeningId::AiAdaptiveCognitiveRadio2035,
+        fiber_spool_km: 0.0,
+        onboard_ai: None,
+        powerplant: DronePowerplantKind::MicroIceTwoStrokeGas,
+        cooling: DroneCoolingSystemKind::ForcedAirDuctedBlower,
+        actuator: DroneActuatorKind::StandardAerialPropulsion,
+        modules: vec![DroneModuleId::SatcomBurstRelay],
+        extra_armor_pr: 0,
+        emp_hardened: false,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert!(ice_fixed.endurance_min > 400.0);
+    assert!(ice_fixed.lwir_thermal_signature_mod >= 5);
+    assert!(ice_fixed.rf_beacon_r_df >= 5);
+
+    // 3. Comms & EW: AI Cognitive Spectrum EW + Option B AES-256 secret note
+    let ai_ew_rig = evaluate_comms_ew_system_design(&CommsEwSystemBlueprint {
+        name: "AI Cognitive Manpack EW".to_string(),
+        primary_role: EwHardwareRole::PortableJammerPod,
+        emf_medium: EmfMediumBand::ShfMeshManet,
+        range_band: CommsRangeBand::UrbanSector10km,
+        antenna: AntennaFormFactor::DirectionalYagi,
+        requested_ew_power: 5,
+        include_passive_sniffer: true,
+        include_df_array: true,
+        include_active_jammer: true,
+        eccm_hardening: EccmHardeningId::AiAdaptiveCognitiveRadio2035,
+        ai_coprocessor: AiSpectrumCoprocessorTier::FullAi2CognitiveEwCore,
+        crypto_suite: CryptoSuiteTier::PqcMlKemAes256,
+        tempest_shielded: true,
+        rf_stealth_baffled: true,
+        battery_wh: 220.0,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::FullCustomPrototype,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert_eq!(ai_ew_rig.sigint_delta_tool, -4);
+    assert!(ai_ew_rig.crypto_posture_note.contains("secret Class IV"));
+    assert!(ai_ew_rig.battery_endurance_rx_min > ai_ew_rig.battery_endurance_tx_min);
+
+    // 4. Portable Computing & Air-Gap Hacking
+    let deck = evaluate_portable_compute_design(&PortableComputeBlueprint {
+        name: "Air-Gap Cyber-Deck".to_string(),
+        form_factor: PortableComputeFormFactor::FieldCyberDeckLaptop,
+        accelerator: ComputeAcceleratorTier::DualNpuFpgaSuite,
+        storage: StorageCapacityTier::Storage64Tb,
+        aux_battery_wh: 120.0,
+        interfaces: vec![
+            PhysicalHackingInterfaceId::ScadaSerialRs485Modbus,
+            PhysicalHackingInterfaceId::InlineEthernetPoeTapImplant,
+            PhysicalHackingInterfaceId::TempestEmPowerSideChannelProbe,
+        ],
+        hardware_killswitches: true,
+        crypto_zeroize_deadman: true,
+        emp_faraday_chassis: true,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert!(deck.air_gap_scada_ready);
+    assert_eq!(deck.effective_storage_tb, 64);
+    assert_eq!(deck.intrusion_delta_tool, -4);
+    assert_eq!(deck.opsec_delta_tool, -2);
+    assert!(!deck.compatible_local_ai_models.is_empty());
+
+    let phone_over_ports = evaluate_portable_compute_design(&PortableComputeBlueprint {
+        name: "Overloaded Phone".to_string(),
+        form_factor: PortableComputeFormFactor::HardenedSmartphone,
+        accelerator: ComputeAcceleratorTier::StandardSoc,
+        storage: StorageCapacityTier::Storage64Tb,
+        aux_battery_wh: 0.0,
+        interfaces: vec![
+            PhysicalHackingInterfaceId::ScadaSerialRs485Modbus,
+            PhysicalHackingInterfaceId::VehicleDroneCanBusJ1939,
+        ],
+        hardware_killswitches: true,
+        crypto_zeroize_deadman: false,
+        emp_faraday_chassis: false,
+        workshop: WorkshopFacilityTier::HomeGarageShop,
+        complexity: ProjectClockComplexity::FieldModification,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    });
+    assert_eq!(phone_over_ports.effective_storage_tb, 8);
+    assert_eq!(phone_over_ports.warnings.len(), 2);
 }

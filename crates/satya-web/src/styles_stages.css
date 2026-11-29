@@ -91,7 +91,7 @@ html[data-tab-icons="false"] .notebook-tab-icon {
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
 }
-#notebook-pane-rules, #notebook-pane-wizard, #notebook-pane-character, #notebook-pane-dice, #notebook-pane-maps {
+#notebook-pane-rules, #notebook-pane-wizard, #notebook-pane-character, #notebook-pane-equipment, #notebook-pane-dice, #notebook-pane-maps {
     overflow: hidden;
 }
 #notebook-pane-maps {
@@ -1049,7 +1049,7 @@ input[type="range"].dice-opacity-slider:focus-visible {
         min-height: auto;
         overflow: visible;
     }
-    .workspace-columns:not(.webcam-collapsed):not(.webcam-undocked):not(.center-collapsed) :is(#notebook-pane-rules, #notebook-pane-wizard, #notebook-pane-character, #notebook-pane-dice, #notebook-pane-maps) {
+    .workspace-columns:not(.webcam-collapsed):not(.webcam-undocked):not(.center-collapsed) :is(#notebook-pane-rules, #notebook-pane-wizard, #notebook-pane-character, #notebook-pane-equipment, #notebook-pane-dice, #notebook-pane-maps) {
         overflow: visible;
     }
     :where(.workspace-columns:not(.webcam-collapsed):not(.webcam-undocked):not(.center-collapsed)) .map-workspace-layout {
@@ -1079,6 +1079,7 @@ input[type="range"].dice-opacity-slider:focus-visible {
     #notebook-pane-rules,
     #notebook-pane-wizard,
     #notebook-pane-character,
+    #notebook-pane-equipment,
     #notebook-pane-dice,
     #notebook-pane-maps {
         overflow: visible;

@@ -1,6 +1,6 @@
-//! Left 10-Pane Tabbed Notebook UI (`Maps`, `3D Dice`, `3D Model`, `Character Sheet/Status`,
-//! `Character Wizard`, `NPC List`, `Combat Tracker`, `Rules Book`, `GM Docs`, and `Apache Iggy`)
-//! handlers and HTML formatters.
+//! Left 11-Pane Tabbed Notebook UI (`Maps`, `3D Dice`, `3D Model`, `Character Sheet/Status`,
+//! `Character Wizard`, `Equipment Builder`, `NPC List`, `Combat Tracker`, `Rules Book`,
+//! `GM Docs`, and `Apache Iggy`) handlers and HTML formatters.
 
 use crate::wasm_client::chat_and_ttrpg::{append_system_notice, satya_update_cascade_preview};
 pub use crate::wasm_client::combat_tracker::*;
@@ -20,13 +20,14 @@ use satya_schema::{
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-/// Canonical list of the 10 Tabbed Notebook tab slugs and their `(button_id, pane_id)` pairs.
+/// Canonical list of the 11 Tabbed Notebook tab slugs and their `(button_id, pane_id)` pairs.
 pub const NOTEBOOK_TABS: &[(&str, &str, &str)] = &[
     ("maps", "tab-btn-maps", "notebook-pane-maps"),
     ("dice", "tab-btn-dice", "notebook-pane-dice"),
     ("model", "tab-btn-model", "notebook-pane-model"),
     ("character", "tab-btn-character", "notebook-pane-character"),
     ("wizard", "tab-btn-wizard", "notebook-pane-wizard"),
+    ("equipment", "tab-btn-equipment", "notebook-pane-equipment"),
     ("npcs", "tab-btn-npcs", "notebook-pane-npcs"),
     ("combat", "tab-btn-combat", "notebook-pane-combat"),
     ("rules", "tab-btn-rules", "notebook-pane-rules"),
@@ -34,7 +35,7 @@ pub const NOTEBOOK_TABS: &[(&str, &str, &str)] = &[
     ("iggy", "tab-btn-iggy", "notebook-pane-iggy"),
 ];
 
-/// Canonical list of the 10 Tabbed Notebook tabs with `(slug, button_id, pane_id, label)` for SSR and Wasm.
+/// Canonical list of the 11 Tabbed Notebook tabs with `(slug, button_id, pane_id, label)` for SSR and Wasm.
 pub const NOTEBOOK_TAB_SPECS: &[(&str, &str, &str, &str)] = &[
     ("maps", "tab-btn-maps", "notebook-pane-maps", "Maps"),
     ("dice", "tab-btn-dice", "notebook-pane-dice", "3D Dice"),
@@ -50,6 +51,12 @@ pub const NOTEBOOK_TAB_SPECS: &[(&str, &str, &str, &str)] = &[
         "tab-btn-wizard",
         "notebook-pane-wizard",
         "Character Wizard",
+    ),
+    (
+        "equipment",
+        "tab-btn-equipment",
+        "notebook-pane-equipment",
+        "Equipment Builder",
     ),
     ("npcs", "tab-btn-npcs", "notebook-pane-npcs", "NPC List"),
     (
@@ -68,7 +75,7 @@ pub const NOTEBOOK_TAB_SPECS: &[(&str, &str, &str, &str)] = &[
         "docs",
         "tab-btn-docs",
         "notebook-pane-docs",
-        "GM Docs (GM_ONLY)",
+        "GM Docs",
     ),
     (
         "iggy",
@@ -96,6 +103,9 @@ pub fn notebook_tab_icon_svg(slug: &str) -> &'static str {
         }
         "wizard" => {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1 1-2 1 2z"/><path d="m3 21 9-9"/></svg>"#
+        }
+        "equipment" => {
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>"#
         }
         "npcs" => {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/></svg>"#
@@ -198,6 +208,8 @@ pub fn satya_select_notebook_tab(tab_id: String) {
         crate::wasm_client::character_sheet::render_character_sheet();
     } else if target == "wizard" {
         crate::wasm_client::wizard::render_character_wizard();
+    } else if target == "equipment" {
+        crate::wasm_client::equipment_builder::render_equipment_builder();
     } else if target == "dice" {
         crate::wasm_client::dice_3d::ensure_pair_palette_loaded_and_synced_dom();
         crate::wasm_client::dice_3d::sync_dice_material_from_dom_and_render();

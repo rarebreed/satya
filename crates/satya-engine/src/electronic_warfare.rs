@@ -906,3 +906,416 @@ pub fn evaluate_custom_ew_hardware_design(
         quirks,
     }
 }
+
+// ============================================================================
+// §5 Full-Stack Comms, Range Bands, Sniffers, AI Cognitive EW & Crypto (2035)
+// ============================================================================
+
+define_coded_enum! {
+    /// Physical electromagnetic or optical transmission medium for communications & EW rigs.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum EmfMediumBand [count = 7] {
+        HfNvisSkywave => { code: "HF_NVIS", label: "HF / NVIS Skywave (3-30 MHz Regional)" },
+        #[default]
+        VhfUhfTactical => { code: "VHF_UHF", label: "VHF/UHF Tactical (30-512 MHz Wall-Penetrating)" },
+        ShfMeshManet => { code: "SHF_MANET", label: "SHF Wideband MANET Mesh (1.2-6 GHz)" },
+        MmWave60GhzLpi => { code: "MMWAVE_60GHZ", label: "60 GHz Directional mmWave (O2-Absorbed LPI)" },
+        OpticalFsoLaser => { code: "OPTICAL_FSO", label: "Free-Space Optical (FSO) IR Laser (0 RF)" },
+        FiberOpticTether => { code: "FIBER_TETHER", label: "Armored Optical Fiber Tether (0 RF)" },
+        LeoSatcomBurst => { code: "LEO_SATCOM", label: "LEO SATCOM L/Ka-Band Burst Uplink" },
+    }
+}
+
+/// Physical propagation, jam immunity, DF exposure, bandwidth, and cost metadata for [`EmfMediumBand`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct EmfMediumSpec {
+    pub id: EmfMediumBand,
+    pub band_label: &'static str,
+    pub wall_penetration: &'static str,
+    pub requires_los: bool,
+    pub rf_jam_immune: bool,
+    pub base_bandwidth_label: &'static str,
+    pub base_df_delta: i32,
+    pub base_cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+}
+
+/// Canonical 7-entry EMF Propagation Medium Catalog.
+pub const EMF_MEDIUM_CATALOG: [EmfMediumSpec; 7] = [
+    EmfMediumSpec {
+        id: EmfMediumBand::HfNvisSkywave,
+        band_label: "3-30 MHz",
+        wall_penetration: "High (Ionospheric Skywave / Foliage)",
+        requires_los: false,
+        rf_jam_immune: false,
+        base_bandwidth_label: "2.4-19.2 kbps Voice/Text",
+        base_df_delta: 4,
+        base_cost_usd: 1_900,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::VhfUhfTactical,
+        band_label: "30-512 MHz",
+        wall_penetration: "Strong (Concrete / Urban Interiors)",
+        requires_los: false,
+        rf_jam_immune: false,
+        base_bandwidth_label: "64-512 kbps Voice/Telemetry",
+        base_df_delta: 3,
+        base_cost_usd: 650,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::ShfMeshManet,
+        band_label: "1.2-6 GHz",
+        wall_penetration: "Moderate (Attenuates in Reinforced Concrete)",
+        requires_los: false,
+        rf_jam_immune: false,
+        base_bandwidth_label: "20-120 Mbps HD Video/Swarm",
+        base_df_delta: 2,
+        base_cost_usd: 1_400,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::MmWave60GhzLpi,
+        band_label: "57-66 GHz",
+        wall_penetration: "None (Blocked by Walls, O2-Absorbed >800m)",
+        requires_los: true,
+        rf_jam_immune: false,
+        base_bandwidth_label: "2-10 Gbps Directional Burst",
+        base_df_delta: 1,
+        base_cost_usd: 2_600,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::OpticalFsoLaser,
+        band_label: "1550 nm IR",
+        wall_penetration: "None (Requires Clear LoS; Fog Attenuates)",
+        requires_los: true,
+        rf_jam_immune: true,
+        base_bandwidth_label: "10-40 Gbps Narrow Laser",
+        base_df_delta: 0,
+        base_cost_usd: 3_400,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::FiberOpticTether,
+        band_label: "SMF-28 Fiber",
+        wall_penetration: "Physical Cable (Immune to Walls & RF)",
+        requires_los: false,
+        rf_jam_immune: true,
+        base_bandwidth_label: "100+ Gbps Zero-Leakage",
+        base_df_delta: 0,
+        base_cost_usd: 1_100,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+    },
+    EmfMediumSpec {
+        id: EmfMediumBand::LeoSatcomBurst,
+        band_label: "1.6/28 GHz",
+        wall_penetration: "Low (Requires Sky View)",
+        requires_los: true,
+        rf_jam_immune: false,
+        base_bandwidth_label: "5-50 Mbps Global Burst",
+        base_df_delta: 3,
+        base_cost_usd: 4_200,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+    },
+];
+
+impl_static_catalog!(EmfMediumBand => EmfMediumSpec : EMF_MEDIUM_CATALOG);
+
+define_coded_enum! {
+    /// Operational communications or EW engagement range band driving TX wattage and mass.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum CommsRangeBand [count = 5] {
+        Personal100m => { code: "PERSONAL_100M", label: "Personal / CQB (<100 m, Low TX)" },
+        #[default]
+        SquadTactical2km => { code: "SQUAD_2KM", label: "Squad Tactical (2 km Urban / 5 W)" },
+        UrbanSector10km => { code: "URBAN_10KM", label: "Urban Sector Manpack (10 km / 20 W)" },
+        Regional50km => { code: "REGIONAL_50KM", label: "Regional Relay / Base (50 km / 50 W)" },
+        GlobalSatcom => { code: "GLOBAL_SATCOM", label: "Global / Over-the-Horizon Burst" },
+    }
+}
+
+impl CommsRangeBand {
+    #[must_use]
+    pub const fn specs(self) -> (f64, f64, f64, i32) {
+        // (nominal_range_m, tx_power_w, extra_mass_kg, df_delta)
+        match self {
+            Self::Personal100m => (100.0, 0.5, 0.0, 0),
+            Self::SquadTactical2km => (2_000.0, 5.0, 0.25, 1),
+            Self::UrbanSector10km => (10_000.0, 20.0, 1.10, 2),
+            Self::Regional50km => (50_000.0, 50.0, 2.80, 4),
+            Self::GlobalSatcom => (2_000_000.0, 18.0, 1.40, 2),
+        }
+    }
+}
+
+define_coded_enum! {
+    /// Physical antenna / aperture form factor shaping gain, directionality, and DF bleed.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AntennaFormFactor [count = 5] {
+        InternalChip => { code: "INTERNAL_CHIP", label: "Internal Concealed Chip / Patch (-2 Gain)" },
+        #[default]
+        TacticalWhip => { code: "TACTICAL_WHIP", label: "Foldable Blade / Omni Tactical Whip" },
+        DirectionalYagi => { code: "DIRECTIONAL_YAGI", label: "Handheld Directional Yagi / Cantenna (+2 Gain, -2 DF)" },
+        PhasedArrayPanel => { code: "PHASED_ARRAY", label: "AESA Phased-Array Sidelobe-Nulling Panel (+3 Gain, -3 DF)" },
+        OpticalTrackingGimbal => { code: "OPTICAL_GIMBAL", label: "Auto-Tracking FSO Laser / Fiber Coupling Head (0 DF)" },
+    }
+}
+
+define_coded_enum! {
+    /// Onboard AI 2.0 cognitive spectrum & adaptive EW co-processor tier.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AiSpectrumCoprocessorTier [count = 3] {
+        #[default]
+        None => { code: "NONE", label: "Conventional DSP Firmware (No AI 2.0)" },
+        EdgeSpectrumClassifier => { code: "EDGE_CLASSIFIER", label: "Edge AI Spectrum Classifier (-1 SIGINT, -25% Jammer W)" },
+        FullAi2CognitiveEwCore => { code: "AI2_COGNITIVE_EW", label: "AI 2.0 Cognitive Waterfall & Reactive Jam Core (-2 SIGINT, -40% W, -3 DF)" },
+    }
+}
+
+define_coded_enum! {
+    /// 2035 Cryptographic Layer (Option B: RSA/ECC broken by QPU Shor's; secret Class IV AI 2.0+QPU algebraic risk on AES-256).
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum CryptoSuiteTier [count = 5] {
+        Cleartext => { code: "CLEARTEXT", label: "Unencrypted Cleartext (Immediate Sniff)" },
+        LegacyRsaEccBrokenByQpu => { code: "LEGACY_RSA_ECC", label: "Legacy RSA / ECC (Broken by 2030s QPU Shor)" },
+        #[default]
+        PqcMlKemAes256 => { code: "PQC_MLKEM_AES256", label: "PQC ML-KEM + AES-256 (Public Standard; Secret Class IV Vulnerability)" },
+        PqcHybridChaCha20Arx => { code: "PQC_CHACHA20_ARX", label: "PQC Hybrid + ChaCha20-ARX (Hardened Against S-Box Shortcut)" },
+        PhysicalOneTimePad => { code: "ONE_TIME_PAD", label: "Physical Pre-Shared One-Time Pad (Unbreakable)" },
+    }
+}
+
+/// Complete Comms, Sniffer, ECW/ECCM, AI Spectrum & Crypto builder blueprint.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommsEwSystemBlueprint {
+    pub name: String,
+    pub primary_role: EwHardwareRole,
+    pub emf_medium: EmfMediumBand,
+    pub range_band: CommsRangeBand,
+    pub antenna: AntennaFormFactor,
+    pub requested_ew_power: i32,
+    pub include_passive_sniffer: bool,
+    pub include_df_array: bool,
+    pub include_active_jammer: bool,
+    pub eccm_hardening: EccmHardeningId,
+    pub ai_coprocessor: AiSpectrumCoprocessorTier,
+    pub crypto_suite: CryptoSuiteTier,
+    pub tempest_shielded: bool,
+    pub rf_stealth_baffled: bool,
+    pub battery_wh: f64,
+    pub workshop: WorkshopFacilityTier,
+    pub complexity: ProjectClockComplexity,
+    pub build_outcome: BuildOutcomeQuality,
+}
+
+/// Complete engineering evaluation for a [`CommsEwSystemBlueprint`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommsEwSystemEval {
+    pub base_ew: CustomEwHardwareDesignResult,
+    pub effective_range_m: f64,
+    pub bandwidth_summary: &'static str,
+    pub idle_rx_power_w: f64,
+    pub active_tx_power_w: f64,
+    pub battery_endurance_rx_min: f64,
+    pub battery_endurance_tx_min: f64,
+    pub sigint_delta_tool: i32,
+    pub eccm_rating: i32,
+    pub ecm_power: i32,
+    pub rf_df_exposure: i32,
+    pub rf_jam_immune: bool,
+    pub total_mass_kg: f64,
+    pub estimated_cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+    pub crypto_posture_note: &'static str,
+    pub warnings: Vec<String>,
+}
+
+/// Evaluates a full-stack Comms / ECW / ECCW / SIGINT / Crypto system blueprint.
+#[must_use]
+pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSystemEval {
+    let base_ew = evaluate_custom_ew_hardware_design(&CustomEwHardwareBlueprint {
+        role: bp.primary_role,
+        requested_ew_power: bp.requested_ew_power,
+        rf_stealth_baffled: bp.rf_stealth_baffled,
+        battery_wh: bp.battery_wh,
+        workshop: bp.workshop,
+        complexity: bp.complexity,
+        build_outcome: bp.build_outcome,
+    });
+    let emf = bp.emf_medium.spec();
+    let eccm = bp.eccm_hardening.spec();
+    let (range_m, band_tx_w, band_kg, band_df) = bp.range_band.specs();
+
+    let (ant_kg, ant_df, ant_gain_range_mult, ant_cost) = match bp.antenna {
+        AntennaFormFactor::InternalChip => (0.04, 1, 0.55, 120),
+        AntennaFormFactor::TacticalWhip => (0.18, 0, 1.0, 240),
+        AntennaFormFactor::DirectionalYagi => (0.65, -2, 1.6, 850),
+        AntennaFormFactor::PhasedArrayPanel => (1.45, -3, 2.0, 4_800),
+        AntennaFormFactor::OpticalTrackingGimbal => (1.10, 0, 1.2, 3_200),
+    };
+
+    let (ai_w, ai_kg, ai_sigint_bonus, ai_jam_w_mult, ai_df_shift, ai_cost, ai_access) =
+        match bp.ai_coprocessor {
+            AiSpectrumCoprocessorTier::None => {
+                (0.0, 0.0, 0, 1.0, 0, 0, BlackMarketRestrictionClass::Class1LicensedCivilian)
+            }
+            AiSpectrumCoprocessorTier::EdgeSpectrumClassifier => (
+                12.0,
+                0.25,
+                -1,
+                0.75,
+                -1,
+                3_600,
+                BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+            ),
+            AiSpectrumCoprocessorTier::FullAi2CognitiveEwCore => (
+                32.0,
+                0.55,
+                -2,
+                0.60,
+                -3,
+                14_500,
+                BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+            ),
+        };
+
+    let sniffer_w = if bp.include_passive_sniffer { 8.0 } else { 0.0 };
+    let sniffer_kg = if bp.include_passive_sniffer { 0.30 } else { 0.0 };
+    let sniffer_cost = if bp.include_passive_sniffer { 1_600 } else { 0 };
+    let df_w = if bp.include_df_array { 6.0 } else { 0.0 };
+    let df_kg = if bp.include_df_array { 0.45 } else { 0.0 };
+    let df_cost = if bp.include_df_array { 2_200 } else { 0 };
+
+    let jam_active = bp.include_active_jammer
+        || matches!(
+            bp.primary_role,
+            EwHardwareRole::PortableJammerPod | EwHardwareRole::DirectionalSpooferRifle
+        );
+    let jam_tx_w = if jam_active {
+        base_ew.power_draw_w * ai_jam_w_mult
+    } else {
+        0.0
+    };
+
+    let idle_rx_power_w = ((8.0_f64 + sniffer_w + df_w + ai_w) * 10.0).round() / 10.0;
+    let active_tx_power_w =
+        ((idle_rx_power_w + band_tx_w + jam_tx_w) * 10.0).round() / 10.0;
+    let bat_wh = bp.battery_wh.max(10.0);
+    let battery_endurance_rx_min = ((bat_wh / idle_rx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+    let battery_endurance_tx_min = ((bat_wh / active_tx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+
+    let mut warnings = Vec::new();
+    if emf.rf_jam_immune && jam_active {
+        warnings.push(
+            "Optical / Fiber medium does not radiate omnidirectional RF; Active RF Jammer adds dead weight unless paired with an RF antenna."
+                .to_string(),
+        );
+    }
+    if bp.emf_medium == EmfMediumBand::MmWave60GhzLpi && range_m > 1_500.0 {
+        warnings.push(
+            "60 GHz mmWave suffers oxygen absorption beyond ~800-1200 m regardless of TX power."
+                .to_string(),
+        );
+    }
+    if bp.crypto_suite == CryptoSuiteTier::LegacyRsaEccBrokenByQpu {
+        warnings.push(
+            "Legacy RSA/ECC key exchange is instantaneously broken by 2030s cryogenic QPU Shor's algorithm."
+                .to_string(),
+        );
+    }
+
+    let rf_df_exposure = if emf.rf_jam_immune && !jam_active {
+        0
+    } else {
+        (base_ew.rf_beacon_signature_delta + emf.base_df_delta + band_df + ant_df + ai_df_shift)
+            .max(0)
+    };
+    let sigint_delta_tool = (if bp.include_passive_sniffer { -1 } else { 0 }
+        + if bp.include_df_array { -1 } else { 0 }
+        + ai_sigint_bonus)
+        .clamp(-4, 0);
+
+    let effective_range_m = if bp.emf_medium == EmfMediumBand::MmWave60GhzLpi {
+        (range_m * ant_gain_range_mult).min(1_200.0)
+    } else if bp.emf_medium == EmfMediumBand::OpticalFsoLaser {
+        (range_m * ant_gain_range_mult).min(8_000.0)
+    } else {
+        (range_m * ant_gain_range_mult).round()
+    };
+
+    let (crypto_cost, crypto_posture_note) = match bp.crypto_suite {
+        CryptoSuiteTier::Cleartext => (0, "PLAINTEXT: Any passive sniffer captures full payload."),
+        CryptoSuiteTier::LegacyRsaEccBrokenByQpu => {
+            (150, "COMPROMISED: Shor's algorithm on QPU breaks handshake in seconds.")
+        }
+        CryptoSuiteTier::PqcMlKemAes256 => (
+            450,
+            "PUBLIC STANDARD: Safe vs. street/QPU Grover, BUT secret Class IV AI 2.0+QPU GF(2^8) shortcut threatens AES-256 on MW clusters.",
+        ),
+        CryptoSuiteTier::PqcHybridChaCha20Arx => (
+            900,
+            "HARDENED 2035 GOLD: Lattice KEM + ChaCha20 ARX blocks both Shor's and known algebraic S-box attacks.",
+        ),
+        CryptoSuiteTier::PhysicalOneTimePad => (
+            600,
+            "MATHEMATICALLY UNBREAKABLE: Requires pre-shared physical key tape; zero algebraic surface.",
+        ),
+    };
+
+    let tempest_kg = if bp.tempest_shielded { 0.45 } else { 0.0 };
+    let tempest_cost = if bp.tempest_shielded { 1_400 } else { 0 };
+    let bat_kg = (bat_wh / 420.0 * 100.0).round() / 100.0;
+    let total_mass_kg = ((base_ew.mass_kg + band_kg + ant_kg + ai_kg + sniffer_kg + df_kg + tempest_kg + bat_kg)
+        * 100.0)
+        .round()
+        / 100.0;
+    let estimated_cost_usd = base_ew.estimated_cost_usd
+        + emf.base_cost_usd
+        + ant_cost
+        + ai_cost
+        + sniffer_cost
+        + df_cost
+        + eccm.cost_usd
+        + crypto_cost
+        + tempest_cost;
+
+    let access_class = max_access_class(
+        base_ew.access_class,
+        max_access_class(
+            emf.access_class,
+            max_access_class(eccm.access_class, ai_access),
+        ),
+    );
+
+    CommsEwSystemEval {
+        ecm_power: if jam_active { base_ew.effective_ew_power } else { 0 },
+        eccm_rating: eccm.eccm_rating,
+        rf_jam_immune: emf.rf_jam_immune || eccm.immune_to_rf_jamming,
+        base_ew,
+        effective_range_m,
+        bandwidth_summary: emf.base_bandwidth_label,
+        idle_rx_power_w,
+        active_tx_power_w,
+        battery_endurance_rx_min,
+        battery_endurance_tx_min,
+        sigint_delta_tool,
+        rf_df_exposure,
+        total_mass_kg,
+        estimated_cost_usd,
+        access_class,
+        crypto_posture_note,
+        warnings,
+    }
+}

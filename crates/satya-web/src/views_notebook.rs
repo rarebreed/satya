@@ -684,5 +684,30 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
                 inner_html=wasm_client::default_character_wizard_html()
             ></div>
         </div>
+
+        // --- TAB 4C: 4-CATEGORY EQUIPMENT BUILDER ---
+        <div
+            id="notebook-pane-equipment"
+            role="tabpanel"
+            aria-labelledby="tab-btn-equipment"
+            data-notebook-pane="equipment"
+            class="notebook-pane"
+            style="display: none;"
+        >
+            <div class="pane-toolbar">
+                <div>
+                    <span class="subtitle">"2035 Modular Engineering Workbench · Weapons · Drones · Comms/EW · Portable Compute"</span>
+                </div>
+                <span id="equip-builder-status-pill" class="pill pill-active">
+                    "Custom Weapon · 3.92 kg · $4800 · CLASS_3"
+                </span>
+            </div>
+            <div id="equip-builder-feedback" class="feedback-box" aria-live="polite"></div>
+            <div
+                id="equip-builder-stage-container"
+                class="equip-builder-stage-container"
+                inner_html=wasm_client::default_equipment_builder_html()
+            ></div>
+        </div>
     }
 }

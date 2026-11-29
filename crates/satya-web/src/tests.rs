@@ -1021,3 +1021,63 @@ fn test_security_xss_escaping_in_token_chips_and_combat_tracker() {
     assert!(!tracker_html.contains("<img "));
     assert!(tracker_html.contains("&lt;img src=x onerror=alert(1)&gt;"));
 }
+
+#[test]
+fn test_equipment_builder_tab_gm_docs_rename_and_character_sheet_sync() {
+    let html = render_satya_app_html();
+    assert!(html.contains(r#"<span class="notebook-tab-label">GM Docs</span>"#));
+    assert!(!html.contains("GM Docs (GM_ONLY)"));
+    assert!(html.contains(r#"id="tab-btn-equipment""#));
+    assert!(html.contains(r#"id="notebook-pane-equipment""#));
+    assert!(html.contains(r#"<span class="notebook-tab-label">Equipment Builder</span>"#));
+
+    let mut eq = wasm_client::EquipmentBuilderState::default();
+    let mut sheet = wasm_client::CharacterSheetState::default();
+    let start_custom = sheet.custom_items.len();
+
+    // 1. Weapons (Firearm + Anti-Tank)
+    eq.apply_preset("wpn_amr_50bmg");
+    eq.toggle_option("weapon_accessory", "BIPOD_TRIPOD"); // toggle off
+    eq.toggle_option("weapon_accessory", "BIPOD_TRIPOD"); // toggle back on
+    let wpn_html = wasm_client::format_equipment_builder_html(&eq);
+    assert!(wpn_html.contains("Engineering Spec &amp; Ballistics"));
+    let added_wpn = eq.add_current_to_character_sheet(&mut sheet);
+    assert_eq!(added_wpn, ".50 BMG Long-Range Anti-Materiel Rifle");
+
+    eq.apply_preset("wpn_atgm_top_attack");
+    assert_eq!(eq.weapon_mode, wasm_client::EquipmentWeaponMode::AntiTank);
+    let at_html = wasm_client::format_equipment_builder_html(&eq);
+    assert!(at_html.contains("Backblast Hazard"));
+
+    // 2. Drones (MIT EHD + Penn CoilLCE + ICE)
+    eq.apply_preset("drn_penn_coillce_eod");
+    let drn_html = wasm_client::format_equipment_builder_html(&eq);
+    assert!(drn_html.contains("Drone Telemetry &amp; Thermal Budget"));
+    let (fname, json) = eq.export_active_json();
+    assert!(fname.ends_with(".json"));
+    assert!(json.contains("\"category\": \"drone\""));
+    let _ = eq.add_current_to_character_sheet(&mut sheet);
+
+    // 3. Comms / ECW / ECCW (incl. Option B AES-256 note)
+    eq.apply_preset("ew_cognitive_manpack");
+    eq.update_field("ew_crypto", "PQC_MLKEM_AES256");
+    let ew_html = wasm_client::format_equipment_builder_html(&eq);
+    assert!(ew_html.contains("secret Class IV"));
+    let _ = eq.add_current_to_character_sheet(&mut sheet);
+
+    // 4. Portable Computing & Air-Gap Hacking
+    eq.apply_preset("cmp_airgap_deck");
+    eq.toggle_option("cmp_flag", "emp");
+    eq.toggle_option("cmp_flag", "emp");
+    let cmp_html = wasm_client::format_equipment_builder_html(&eq);
+    assert!(cmp_html.contains("PHYSICAL TAP READY"));
+    let _ = eq.add_current_to_character_sheet(&mut sheet);
+
+    assert_eq!(sheet.custom_items.len(), start_custom + 4);
+    assert!(
+        sheet
+            .carry_placements
+            .keys()
+            .any(|k| k.starts_with("custom:"))
+    );
+}

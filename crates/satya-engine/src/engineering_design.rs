@@ -18,6 +18,8 @@ use crate::ballistics::{
     WeaponFeedType, evaluate_granular_firearm_ballistics,
 };
 use crate::economy_gear::BlackMarketRestrictionClass;
+use crate::explosives_and_arsenal::TacticalOpticOrGearId;
+use crate::loadout_carry::CarrySlotKind;
 use crate::{define_coded_enum, impl_static_catalog};
 
 #[must_use]
@@ -1225,6 +1227,841 @@ pub fn evaluate_custom_armor_design(
                 BlackMarketRestrictionClass::Class1LicensedCivilian
             },
         ),
+        quirks,
+    }
+}
+
+// ============================================================================
+// §4 Weapon Platform Sizes, Accessory Mount Rails & Man-Portable Anti-Tank
+// ============================================================================
+
+define_coded_enum! {
+    /// Man-portable weapon chassis size class from pocket sidearms through anti-materiel
+    /// rifles and shoulder-fired anti-tank launchers.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum WeaponPlatformSize [count = 11] {
+        PocketSidearm => { code: "POCKET_SIDEARM", label: "Pocket / Backup Sidearm", aliases: ["POCKET_PISTOL"] },
+        #[default]
+        ServiceSidearm => { code: "SERVICE_SIDEARM", label: "Service / Tactical Sidearm", aliases: ["SIDEARM", "PISTOL"] },
+        PdwSmg => { code: "PDW_SMG", label: "PDW / Submachine Gun", aliases: ["PDW", "SMG"] },
+        Carbine => { code: "CARBINE", label: "Tactical Carbine", aliases: ["ASSAULT_CARBINE"] },
+        BullpupCarbine => { code: "BULLPUP_CARBINE", label: "Bullpup Carbine / Rifle", aliases: ["BULLPUP"] },
+        ShotgunBreacher => { code: "SHOTGUN_BREACHER", label: "Combat / Breacher Shotgun", aliases: ["SHOTGUN"] },
+        BattleRifleDmr => { code: "BATTLE_RIFLE_DMR", label: "Battle Rifle / DMR", aliases: ["DMR", "BATTLE_RIFLE"] },
+        PrecisionSniper => { code: "PRECISION_SNIPER", label: "Precision Long-Range Sniper", aliases: ["SNIPER"] },
+        SquadAutomaticLmg => { code: "SQUAD_AUTOMATIC_LMG", label: "Squad Automatic / LMG", aliases: ["LMG", "SAW"] },
+        AntiMaterielRifle => { code: "ANTI_MATERIEL_RIFLE", label: "Anti-Materiel Rifle (.338 / .50 BMG)", aliases: ["AMR", "ANTI_MATERIEL"] },
+        AntiTankLauncher => { code: "ANTI_TANK_LAUNCHER", label: "Man-Portable Anti-Tank / Recoilless", aliases: ["AT_LAUNCHER", "ANTI_TANK"] },
+    }
+}
+
+/// Default physical geometry, baseline mechanics, and accessory rail allowances for a [`WeaponPlatformSize`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct WeaponPlatformDefaults {
+    pub size: WeaponPlatformSize,
+    pub default_caliber: AmmoCaliberId,
+    pub default_action: FirearmActionType,
+    pub default_feed: WeaponFeedType,
+    pub default_capacity: i32,
+    pub barrel_length_cm: f64,
+    pub overall_length_cm: f64,
+    pub unloaded_weight_kg: f64,
+    pub barrel_mounting: BarrelMountingType,
+    pub center_of_gravity: CenterOfGravityProfile,
+    pub default_carry_slot: CarrySlotKind,
+    pub allows_optic: bool,
+    pub allows_long_rail_thermal: bool,
+    pub allows_side_rail: bool,
+    pub allows_underbarrel: bool,
+    pub allows_underbarrel_ordnance: bool,
+    pub allows_stock: bool,
+}
+
+impl WeaponPlatformSize {
+    /// Returns canonical baseline parameters and rail mount constraints for this platform size.
+    #[must_use]
+    pub const fn defaults(self) -> WeaponPlatformDefaults {
+        match self {
+            Self::PocketSidearm => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Acp380,
+                default_action: FirearmActionType::DelayedBlowback,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 7,
+                barrel_length_cm: 8.5,
+                overall_length_cm: 15.8,
+                unloaded_weight_kg: 0.56,
+                barrel_mounting: BarrelMountingType::StandardPistolMount,
+                center_of_gravity: CenterOfGravityProfile::ChamberNeutral,
+                default_carry_slot: CarrySlotKind::HolsterIwbAppendix,
+                allows_optic: true,
+                allows_long_rail_thermal: false,
+                allows_side_rail: true,
+                allows_underbarrel: false,
+                allows_underbarrel_ordnance: false,
+                allows_stock: false,
+            },
+            Self::ServiceSidearm => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Parabellum9x19,
+                default_action: FirearmActionType::StrikerFired,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 17,
+                barrel_length_cm: 11.5,
+                overall_length_cm: 19.5,
+                unloaded_weight_kg: 0.78,
+                barrel_mounting: BarrelMountingType::StandardPistolMount,
+                center_of_gravity: CenterOfGravityProfile::ChamberNeutral,
+                default_carry_slot: CarrySlotKind::HolsterOwbHipBelt,
+                allows_optic: true,
+                allows_long_rail_thermal: false,
+                allows_side_rail: true,
+                allows_underbarrel: false,
+                allows_underbarrel_ordnance: false,
+                allows_stock: false,
+            },
+            Self::PdwSmg => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Hk46x30,
+                default_action: FirearmActionType::DelayedBlowback,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 30,
+                barrel_length_cm: 18.0,
+                overall_length_cm: 44.0,
+                unloaded_weight_kg: 2.05,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::ChamberNeutral,
+                default_carry_slot: CarrySlotKind::SinglePointBungeeSling,
+                allows_optic: true,
+                allows_long_rail_thermal: false,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: true,
+            },
+            Self::Carbine => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Nato556x45,
+                default_action: FirearmActionType::ShortStrokeGasPiston,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 30,
+                barrel_length_cm: 36.8,
+                overall_length_cm: 79.0,
+                unloaded_weight_kg: 2.95,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::ModerateForward,
+                default_carry_slot: CarrySlotKind::TwoPointTacticalSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: true,
+                allows_stock: true,
+            },
+            Self::BullpupCarbine => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::PolymerTelescoped68x43,
+                default_action: FirearmActionType::ShortStrokeGasPiston,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 25,
+                barrel_length_cm: 46.0,
+                overall_length_cm: 69.0,
+                unloaded_weight_kg: 3.30,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::RearBullpup,
+                default_carry_slot: CarrySlotKind::TwoPointTacticalSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: false,
+            },
+            Self::ShotgunBreacher => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Gauge12,
+                default_action: FirearmActionType::PumpAction,
+                default_feed: WeaponFeedType::TubularMagazine,
+                default_capacity: 7,
+                barrel_length_cm: 47.0,
+                overall_length_cm: 94.0,
+                unloaded_weight_kg: 3.15,
+                barrel_mounting: BarrelMountingType::ClampedNonFreeFloated,
+                center_of_gravity: CenterOfGravityProfile::ModerateForward,
+                default_carry_slot: CarrySlotKind::BackScabbardOrSling,
+                allows_optic: true,
+                allows_long_rail_thermal: false,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: true,
+            },
+            Self::BattleRifleDmr => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Nato762x51,
+                default_action: FirearmActionType::ShortStrokeGasPiston,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 20,
+                barrel_length_cm: 46.0,
+                overall_length_cm: 95.0,
+                unloaded_weight_kg: 4.10,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::ModerateForward,
+                default_carry_slot: CarrySlotKind::TwoPointTacticalSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: true,
+                allows_stock: true,
+            },
+            Self::PrecisionSniper => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Creedmoor65,
+                default_action: FirearmActionType::BoltAction,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 10,
+                barrel_length_cm: 61.0,
+                overall_length_cm: 112.0,
+                unloaded_weight_kg: 5.20,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::ChamberNeutral,
+                default_carry_slot: CarrySlotKind::BackScabbardOrSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: true,
+            },
+            Self::SquadAutomaticLmg => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Nato556x45,
+                default_action: FirearmActionType::OpenBoltOrAutoSwitch,
+                default_feed: WeaponFeedType::BeltFed,
+                default_capacity: 150,
+                barrel_length_cm: 46.5,
+                overall_length_cm: 102.0,
+                unloaded_weight_kg: 6.80,
+                barrel_mounting: BarrelMountingType::ClampedNonFreeFloated,
+                center_of_gravity: CenterOfGravityProfile::ExtremeFrontHeavyOverhung,
+                default_carry_slot: CarrySlotKind::TwoPointTacticalSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: true,
+            },
+            Self::AntiMaterielRifle => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Bmg50,
+                default_action: FirearmActionType::BoltAction,
+                default_feed: WeaponFeedType::DetachableBoxMagazine,
+                default_capacity: 5,
+                barrel_length_cm: 73.5,
+                overall_length_cm: 138.0,
+                unloaded_weight_kg: 12.60,
+                barrel_mounting: BarrelMountingType::FreeFloating,
+                center_of_gravity: CenterOfGravityProfile::ExtremeFrontHeavyOverhung,
+                default_carry_slot: CarrySlotKind::BackScabbardOrSling,
+                allows_optic: true,
+                allows_long_rail_thermal: true,
+                allows_side_rail: true,
+                allows_underbarrel: true,
+                allows_underbarrel_ordnance: false,
+                allows_stock: true,
+            },
+            Self::AntiTankLauncher => WeaponPlatformDefaults {
+                size: self,
+                default_caliber: AmmoCaliberId::Bmg50,
+                default_action: FirearmActionType::BoltAction,
+                default_feed: WeaponFeedType::SingleOrInternalFixed,
+                default_capacity: 1,
+                barrel_length_cm: 95.0,
+                overall_length_cm: 108.0,
+                unloaded_weight_kg: 7.50,
+                barrel_mounting: BarrelMountingType::ClampedNonFreeFloated,
+                center_of_gravity: CenterOfGravityProfile::ChamberNeutral,
+                default_carry_slot: CarrySlotKind::BackScabbardOrSling,
+                allows_optic: true,
+                allows_long_rail_thermal: false,
+                allows_side_rail: false,
+                allows_underbarrel: false,
+                allows_underbarrel_ordnance: false,
+                allows_stock: false,
+            },
+        }
+    }
+}
+
+define_coded_enum! {
+    /// Physical rail or receiver mount point for weapon accessories.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum WeaponMountSlot [count = 5] {
+        TopOptic => { code: "TOP_OPTIC", label: "Top Optic Rail (MIL-STD-1913 / RMR)" },
+        InlineThermal => { code: "INLINE_THERMAL", label: "Forward Inline Clip-On Thermal Rail" },
+        SideRail => { code: "SIDE_RAIL", label: "Side / Under-Frame Light & Laser Rail" },
+        Underbarrel => { code: "UNDERBARREL", label: "Underbarrel M-LOK / Picatinny Mount" },
+        Stock => { code: "STOCK", label: "Rear Stock / Chassis Interface" },
+    }
+}
+
+define_coded_enum! {
+    /// Canonical 14-entry firearm accessory mount catalog reusing [`TacticalOpticOrGearId`] specs
+    /// where applicable with zero duplicate values.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum WeaponAccessoryId [count = 14] {
+        IronSights => { code: "IRON_SIGHTS", label: "Backup / Co-Witness Iron Sights", aliases: ["IRONS"] },
+        MicroRedDotReflex => { code: "MICRO_RDS", label: "Micro Red-Dot Reflex Sight (RMR / Acro)", aliases: ["RED_DOT"] },
+        HoloMagnifier3x => { code: "HOLO_3X_MAG", label: "Holographic + Flip-to-Side 3x Magnifier", aliases: ["HOLO_3X"] },
+        Lpvo1To8VariableOptic => { code: "LPVO_1_8X", label: "1-8x24 Low-Power Variable Optic (LPVO)", aliases: ["LPVO"] },
+        PrecisionLongRangeScope5To25 => { code: "SCOPE_5_25X", label: "5-25x56 FFP Precision Scope", aliases: ["LONG_RANGE_SCOPE"] },
+        SmartBallisticComputerScope2035 => { code: "BALLISTIC_AI_SCOPE", label: "2035 Smart LRF Ballistic Computer Scope", aliases: ["SMART_SCOPE"] },
+        ClipOnThermalFlirWeaponSight => { code: "CLIPON_THERMAL_FLIR", label: "Inline Clip-On Cooled Thermal / FLIR Sight", aliases: ["THERMAL_CLIPON"] },
+        WeaponLightWhiteIr => { code: "WEAPON_LIGHT", label: "Dual White / IR Tactical Weapon Light", aliases: ["FLASHLIGHT"] },
+        IrLaserDesignatorPeq => { code: "IR_LASER_PEQ", label: "IR Aiming Laser & Illuminator (PEQ/NGAL)", aliases: ["PEQ"] },
+        OffsetBackupSights => { code: "OFFSET_IRONS", label: "45-Deg Cantilever Offset Backup Sights", aliases: [] },
+        VerticalOrAngledForegrip => { code: "FOREGRIP", label: "Vertical / Angled Stabilizer Foregrip", aliases: ["VFG", "AFG"] },
+        BipodOrShootingTripod => { code: "BIPOD_TRIPOD", label: "Carbon Lock-Leg Bipod / Tripod", aliases: ["BIPOD"] },
+        Underbarrel40mmLauncher => { code: "UBGL_40MM", label: "Underbarrel 40mm Grenade / Sponge Launcher", aliases: ["M203", "M320"] },
+        FoldingCollapsibleStock => { code: "FOLDING_STOCK", label: "Folding / Telescoping Chassis Stock", aliases: ["FOLD_STOCK"] },
+    }
+}
+
+/// Mechanical, optical, dimensional, and cost specification for a [`WeaponAccessoryId`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct WeaponAccessorySpec {
+    pub id: WeaponAccessoryId,
+    pub slot: WeaponMountSlot,
+    pub linked_tactical_gear: Option<TacticalOpticOrGearId>,
+    pub mass_kg: f64,
+    pub oal_delta_cm: f64,
+    pub folded_oal_reduction_cm: f64,
+    pub aim_delta_tool_mod: i32,
+    pub cqb_snap_delta_mod: i32,
+    pub recoil_reduction: i32,
+    pub emp_vulnerable: bool,
+    pub grants_flir: bool,
+    pub requires_long_rail: bool,
+    pub requires_underbarrel_ordnance: bool,
+    pub cost_usd: u32,
+    pub access_class: BlackMarketRestrictionClass,
+    pub notes: &'static str,
+}
+
+const fn optic_acc(
+    id: WeaponAccessoryId,
+    slot: WeaponMountSlot,
+    gear_id: TacticalOpticOrGearId,
+    requires_long_rail: bool,
+) -> WeaponAccessorySpec {
+    let g = gear_id.spec();
+    WeaponAccessorySpec {
+        id,
+        slot,
+        linked_tactical_gear: Some(gear_id),
+        mass_kg: g.mass_kg,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: g.aim_delta_tool_mod,
+        cqb_snap_delta_mod: g.cqb_snap_delta_mod,
+        recoil_reduction: g.recoil_reduction,
+        emp_vulnerable: g.emp_vulnerable,
+        grants_flir: g.grants_flir,
+        requires_long_rail,
+        requires_underbarrel_ordnance: false,
+        cost_usd: g.cost_usd,
+        access_class: g.access_class,
+        notes: g.notes,
+    }
+}
+
+/// Canonical 14-entry Weapon Accessory Catalog.
+pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::IronSights,
+        slot: WeaponMountSlot::TopOptic,
+        linked_tactical_gear: None,
+        mass_kg: 0.08,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 0,
+        emp_vulnerable: false,
+        grants_flir: false,
+        requires_long_rail: false,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 120,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "EMP-proof tritium post & aperture sights; -1 Delta_tool CQB snap.",
+    },
+    optic_acc(
+        WeaponAccessoryId::MicroRedDotReflex,
+        WeaponMountSlot::TopOptic,
+        TacticalOpticOrGearId::MicroRedDotReflex,
+        false,
+    ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::HoloMagnifier3x,
+        slot: WeaponMountSlot::TopOptic,
+        linked_tactical_gear: None,
+        mass_kg: 0.56,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: -2,
+        cqb_snap_delta_mod: -2,
+        recoil_reduction: 0,
+        emp_vulnerable: true,
+        grants_flir: false,
+        requires_long_rail: true,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 1_250,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "1x holographic CQB reticle with flip-to-side 3x magnifier for 200m+ shots.",
+    },
+    optic_acc(
+        WeaponAccessoryId::Lpvo1To8VariableOptic,
+        WeaponMountSlot::TopOptic,
+        TacticalOpticOrGearId::Lpvo1To8VariableOptic,
+        true,
+    ),
+    optic_acc(
+        WeaponAccessoryId::PrecisionLongRangeScope5To25,
+        WeaponMountSlot::TopOptic,
+        TacticalOpticOrGearId::PrecisionLongRangeScope5To25,
+        true,
+    ),
+    optic_acc(
+        WeaponAccessoryId::SmartBallisticComputerScope2035,
+        WeaponMountSlot::TopOptic,
+        TacticalOpticOrGearId::SmartBallisticComputerScope2035,
+        true,
+    ),
+    optic_acc(
+        WeaponAccessoryId::ClipOnThermalFlirWeaponSight,
+        WeaponMountSlot::InlineThermal,
+        TacticalOpticOrGearId::ClipOnThermalFlirWeaponSight,
+        true,
+    ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::WeaponLightWhiteIr,
+        slot: WeaponMountSlot::SideRail,
+        linked_tactical_gear: None,
+        mass_kg: 0.14,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 0,
+        emp_vulnerable: true,
+        grants_flir: false,
+        requires_long_rail: false,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 320,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "1,000-lumen white + IR flood; negates indoor darkness penalty within 35m.",
+    },
+    optic_acc(
+        WeaponAccessoryId::IrLaserDesignatorPeq,
+        WeaponMountSlot::SideRail,
+        TacticalOpticOrGearId::IrLaserDesignatorPeq,
+        false,
+    ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::OffsetBackupSights,
+        slot: WeaponMountSlot::SideRail,
+        linked_tactical_gear: None,
+        mass_kg: 0.09,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 0,
+        emp_vulnerable: false,
+        grants_flir: false,
+        requires_long_rail: true,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 190,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "Cantilever backup irons bypass magnified scope eyebox penalties inside 25m.",
+    },
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::VerticalOrAngledForegrip,
+        slot: WeaponMountSlot::Underbarrel,
+        linked_tactical_gear: None,
+        mass_kg: 0.12,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 1,
+        emp_vulnerable: false,
+        grants_flir: false,
+        requires_long_rail: true,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 95,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "Improves off-hand weapon indexing (-1 Recoil, -1 Snap TC).",
+    },
+    optic_acc(
+        WeaponAccessoryId::BipodOrShootingTripod,
+        WeaponMountSlot::Underbarrel,
+        TacticalOpticOrGearId::BipodOrShootingTripod,
+        true,
+    ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::Underbarrel40mmLauncher,
+        slot: WeaponMountSlot::Underbarrel,
+        linked_tactical_gear: None,
+        mass_kg: 1.50,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: 2,
+        recoil_reduction: 1,
+        emp_vulnerable: false,
+        grants_flir: false,
+        requires_long_rail: true,
+        requires_underbarrel_ordnance: true,
+        cost_usd: 2_400,
+        access_class: BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        notes: "Single-shot 40mm HEDP/Smoke/Sponge module; adds front mass (+2 Snap penalty).",
+    },
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::FoldingCollapsibleStock,
+        slot: WeaponMountSlot::Stock,
+        linked_tactical_gear: None,
+        mass_kg: 0.25,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 21.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 1,
+        emp_vulnerable: false,
+        grants_flir: false,
+        requires_long_rail: false,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 340,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "Folds -21 cm for pack/vehicle stowage; bracing reduces recoil -1.",
+    },
+];
+
+impl_static_catalog!(WeaponAccessoryId => WeaponAccessorySpec : WEAPON_ACCESSORY_CATALOG);
+
+/// Returns all 14 canonical Weapon Accessory Specifications.
+#[must_use]
+pub const fn canonical_weapon_accessory_catalog() -> &'static [WeaponAccessorySpec] {
+    &WEAPON_ACCESSORY_CATALOG
+}
+
+/// Complete firearm + mounted accessory evaluation returned by [`evaluate_weapon_with_accessories`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CustomFirearmWithAccessoriesResult {
+    pub base: CustomFirearmDesignResult,
+    pub platform_size: WeaponPlatformSize,
+    pub mounted_accessories: Vec<WeaponAccessoryId>,
+    pub accessory_mass_kg: f64,
+    pub total_loaded_mass_kg: f64,
+    pub extended_oal_cm: f64,
+    pub folded_oal_cm: f64,
+    pub combined_aim_delta_tool: i32,
+    pub combined_cqb_snap_delta_tool: i32,
+    pub effective_recoil_r: i32,
+    pub grants_thermal_flir: bool,
+    pub has_emp_vulnerable_optics: bool,
+    pub total_cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+    pub mount_warnings: Vec<String>,
+}
+
+/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size`, validating
+/// rail compatibility, CoG forward shift, folded OAL, combined aim/recoil bonuses, and `[Access]`.
+pub fn evaluate_weapon_with_accessories(
+    bp: &CustomFirearmBlueprint,
+    platform_size: WeaponPlatformSize,
+    accessories: &[WeaponAccessoryId],
+    eval_range_m: f64,
+) -> CustomFirearmWithAccessoriesResult {
+    let base = build_custom_firearm_design(bp, eval_range_m);
+    let defaults = platform_size.defaults();
+
+    let mut accessory_mass_kg = 0.0;
+    let mut oal_delta_cm = 0.0;
+    let mut folded_reduction_cm = 0.0;
+    let mut best_top_aim = 0i32;
+    let mut best_cqb_snap = 0i32;
+    let mut extra_aim_bonus = 0i32;
+    let mut cqb_penalties = 0i32;
+    let mut recoil_reduction = 0i32;
+    let mut grants_thermal_flir = false;
+    let mut has_emp_vulnerable_optics = false;
+    let mut front_mounted_mass_kg = 0.0;
+    let mut acc_cost = 0i32;
+    let mut access_class = base.access_class;
+    let mut mount_warnings = Vec::new();
+    let mut slot_counts = [0u8; 5];
+
+    for &acc_id in accessories {
+        let s = acc_id.spec();
+        let slot_idx = s.slot as usize;
+        slot_counts[slot_idx] = slot_counts[slot_idx].saturating_add(1);
+        if matches!(
+            s.slot,
+            WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal | WeaponMountSlot::Stock
+        ) && slot_counts[slot_idx] > 1
+        {
+            mount_warnings.push(format!(
+                "Duplicate {} mount ({}); only one fits cleanly.",
+                s.slot.label(),
+                s.id.label()
+            ));
+        }
+        let slot_allowed = match s.slot {
+            WeaponMountSlot::TopOptic => defaults.allows_optic,
+            WeaponMountSlot::InlineThermal => defaults.allows_long_rail_thermal,
+            WeaponMountSlot::SideRail => defaults.allows_side_rail,
+            WeaponMountSlot::Underbarrel => defaults.allows_underbarrel,
+            WeaponMountSlot::Stock => defaults.allows_stock,
+        };
+        if !slot_allowed
+            || (s.requires_long_rail && !defaults.allows_long_rail_thermal && s.slot == WeaponMountSlot::TopOptic)
+            || (s.requires_underbarrel_ordnance && !defaults.allows_underbarrel_ordnance)
+        {
+            mount_warnings.push(format!(
+                "{} exceeds {} rail/chassis limits.",
+                s.id.label(),
+                platform_size.label()
+            ));
+        }
+
+        accessory_mass_kg += s.mass_kg;
+        if matches!(
+            s.slot,
+            WeaponMountSlot::InlineThermal | WeaponMountSlot::SideRail | WeaponMountSlot::Underbarrel
+        ) {
+            front_mounted_mass_kg += s.mass_kg;
+        }
+        oal_delta_cm += s.oal_delta_cm;
+        folded_reduction_cm += s.folded_oal_reduction_cm;
+        if s.slot == WeaponMountSlot::TopOptic {
+            best_top_aim = best_top_aim.min(s.aim_delta_tool_mod);
+        } else {
+            extra_aim_bonus += s.aim_delta_tool_mod;
+        }
+        if s.cqb_snap_delta_mod < 0 {
+            best_cqb_snap = best_cqb_snap.min(s.cqb_snap_delta_mod);
+        } else {
+            cqb_penalties += s.cqb_snap_delta_mod;
+        }
+        recoil_reduction += s.recoil_reduction;
+        grants_thermal_flir |= s.grants_flir;
+        has_emp_vulnerable_optics |= s.emp_vulnerable;
+        acc_cost += s.cost_usd as i32;
+        access_class = max_access_class(access_class, s.access_class);
+    }
+
+    if front_mounted_mass_kg > 1.2 {
+        mount_warnings.push(format!(
+            "Front rail accessories ({front_mounted_mass_kg:.2} kg) shift CoG forward (+1 Snap TC)."
+        ));
+        cqb_penalties += 1;
+    }
+
+    let extended_oal_cm = (base.spec.overall_length_cm + oal_delta_cm).max(12.0);
+    let folded_oal_cm = (extended_oal_cm - folded_reduction_cm).max(12.0);
+    let combined_aim_delta_tool = (best_top_aim + extra_aim_bonus.max(-2)).clamp(-6, 4);
+    let combined_cqb_snap_delta_tool = (best_cqb_snap + cqb_penalties).clamp(-4, 6);
+    let effective_recoil_r = (base.ballistics.base_recoil_r - recoil_reduction).max(1);
+    let total_loaded_mass_kg = ((base.spec.loaded_weight_kg + accessory_mass_kg) * 100.0).round() / 100.0;
+
+    CustomFirearmWithAccessoriesResult {
+        total_cost_usd: base.estimated_cost_usd + acc_cost,
+        base,
+        platform_size,
+        mounted_accessories: accessories.to_vec(),
+        accessory_mass_kg: (accessory_mass_kg * 100.0).round() / 100.0,
+        total_loaded_mass_kg,
+        extended_oal_cm,
+        folded_oal_cm,
+        combined_aim_delta_tool,
+        combined_cqb_snap_delta_tool,
+        effective_recoil_r,
+        grants_thermal_flir,
+        has_emp_vulnerable_optics,
+        access_class,
+        mount_warnings,
+    }
+}
+
+define_coded_enum! {
+    /// Man-portable anti-tank / anti-armor launcher architecture.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AntiTankLauncherClass [count = 4] {
+        #[default]
+        DisposableRecoilless66To84mm => { code: "DISPOSABLE_LAT", label: "Disposable Recoilless 66-84mm (M72 / AT4)" },
+        ReloadableRecoilless84mm => { code: "RELOADABLE_84MM", label: "Reloadable 84mm Recoilless Rifle (Carl Gustaf)" },
+        ShoulderFiredRocketRpg => { code: "SHOULDER_RPG", label: "Shoulder-Fired Rocket Launcher (RPG-7 / 29)" },
+        SoftLaunchTopAttackAtgm => { code: "TOP_ATTACK_ATGM", label: "Soft-Launch Guided ATGM (Javelin / NLAW)" },
+    }
+}
+
+define_coded_enum! {
+    /// Anti-armor / anti-structure warhead payload for man-portable AT launchers.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AntiTankWarheadKind [count = 5] {
+        #[default]
+        SingleHeat => { code: "SINGLE_HEAT", label: "Single Shaped-Charge HEAT (~400mm RHA)" },
+        TandemHeatEraDefeat => { code: "TANDEM_HEAT", label: "Tandem HEAT ERA-Defeat (~750mm RHA)" },
+        HedpAntiStructure => { code: "HEDP_BREACH", label: "HEDP Dual-Purpose Anti-Structure" },
+        ThermobaricConfined => { code: "THERMOBARIC", label: "Thermobaric Fuel-Air Confined Space" },
+        SmokeIllum => { code: "SMOKE_ILLUM", label: "IR-Screening Smoke / Illumination" },
+    }
+}
+
+define_coded_enum! {
+    /// Fire-control & guidance optic for man-portable anti-tank weapons.
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AntiTankGuidanceKind [count = 4] {
+        #[default]
+        IronOrOpticalStadiametric => { code: "OPTICAL_STADIAMETRIC", label: "Iron / Optical Stadiametric Sight (+0)" },
+        LaserRangefinderBallistic => { code: "LRF_BALLISTIC", label: "Laser-Rangefinder Ballistic Computer (-2 Aim)" },
+        CommandLineOfSight => { code: "SACLOS_WIRE_LASER", label: "SACLOS Wire / Beam-Riding Guidance (-3 Aim)" },
+        ImagingIrFireAndForget => { code: "IIR_FIRE_AND_FORGET", label: "Cooled Imaging-IR Fire-and-Forget (-4 Aim, Top-Attack)" },
+    }
+}
+
+/// Blueprint for a man-portable anti-tank / recoilless weapon configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AntiTankWeaponBlueprint {
+    pub name: String,
+    pub launcher: AntiTankLauncherClass,
+    pub warhead: AntiTankWarheadKind,
+    pub guidance: AntiTankGuidanceKind,
+    pub workshop: WorkshopFacilityTier,
+    pub complexity: ProjectClockComplexity,
+    pub build_outcome: BuildOutcomeQuality,
+}
+
+/// Complete engineering & tactical evaluation of a man-portable anti-tank weapon.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AntiTankWeaponEval {
+    pub armor_pen_pr: i32,
+    pub rha_pen_mm: i32,
+    pub blast_trauma: i32,
+    pub frag_radius_m: f64,
+    pub effective_range_m: f64,
+    pub min_arming_m: f64,
+    pub backblast_danger_m: f64,
+    pub confined_space_safe: bool,
+    pub total_mass_kg: f64,
+    pub oal_cm: f64,
+    pub reload_ticks: i32,
+    pub aim_delta_tool_mod: i32,
+    pub estimated_cost_usd: i32,
+    pub access_class: BlackMarketRestrictionClass,
+    pub clock_target_successes: i32,
+    pub quirks: Vec<PrototypeQuirkId>,
+}
+
+/// Evaluates a man-portable anti-tank / recoilless weapon blueprint.
+#[must_use]
+pub fn evaluate_anti_tank_weapon_design(bp: &AntiTankWeaponBlueprint) -> AntiTankWeaponEval {
+    let (base_mass_kg, oal_cm, base_range_m, min_arming_m, backblast_m, soft_launch, reload_ticks, base_cost, base_access): (
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        bool,
+        i32,
+        i32,
+        BlackMarketRestrictionClass,
+    ) = match bp.launcher {
+            AntiTankLauncherClass::DisposableRecoilless66To84mm => {
+                (6.7, 102.0, 300.0, 10.0, 20.0, false, 0, 2_200, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
+            }
+            AntiTankLauncherClass::ReloadableRecoilless84mm => {
+                (10.2, 106.0, 500.0, 15.0, 30.0, false, 24, 18_500, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
+            }
+            AntiTankLauncherClass::ShoulderFiredRocketRpg => {
+                (7.0, 95.0, 350.0, 10.0, 20.0, false, 20, 3_400, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
+            }
+            AntiTankLauncherClass::SoftLaunchTopAttackAtgm => {
+                (22.3, 120.0, 2_500.0, 65.0, 4.0, true, 32, 95_000, BlackMarketRestrictionClass::Class4StrategicStateSecret)
+            }
+        };
+
+    let (mut pr_pen, mut rha_mm, blast_trauma, frag_radius_m, warhead_kg, warhead_cost) = match bp.warhead {
+        AntiTankWarheadKind::SingleHeat => (18, 420, 12, 5.0, 1.8, 900),
+        AntiTankWarheadKind::TandemHeatEraDefeat => (24, 780, 14, 6.0, 2.6, 2_800),
+        AntiTankWarheadKind::HedpAntiStructure => (12, 180, 16, 10.0, 2.2, 1_100),
+        AntiTankWarheadKind::ThermobaricConfined => (6, 40, 22, 14.0, 2.4, 1_600),
+        AntiTankWarheadKind::SmokeIllum => (1, 0, 0, 18.0, 1.9, 600),
+    };
+
+    let (guid_aim, guid_range_mult, guid_kg, guid_cost, guid_access) = match bp.guidance {
+        AntiTankGuidanceKind::IronOrOpticalStadiametric => (0, 1.0, 0.2, 0, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto),
+        AntiTankGuidanceKind::LaserRangefinderBallistic => (-2, 1.4, 1.1, 4_200, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto),
+        AntiTankGuidanceKind::CommandLineOfSight => (-3, 1.6, 1.8, 12_000, BlackMarketRestrictionClass::Class4StrategicStateSecret),
+        AntiTankGuidanceKind::ImagingIrFireAndForget => (-4, 1.8, 2.4, 38_000, BlackMarketRestrictionClass::Class4StrategicStateSecret),
+    };
+
+    if bp.guidance == AntiTankGuidanceKind::ImagingIrFireAndForget && matches!(bp.warhead, AntiTankWarheadKind::SingleHeat | AntiTankWarheadKind::TandemHeatEraDefeat) {
+        // Top-attack trajectory strikes thin turret roof armor
+        pr_pen += 4;
+        rha_mm += 120;
+    }
+
+    let mut quirks = Vec::new();
+    let mut aim_delta_tool_mod = guid_aim;
+    if bp.workshop < WorkshopFacilityTier::CommercialCncMachineShop
+        && matches!(bp.guidance, AntiTankGuidanceKind::CommandLineOfSight | AntiTankGuidanceKind::ImagingIrFireAndForget)
+    {
+        quirks.push(PrototypeQuirkId::ProprietaryPartsOnly);
+        aim_delta_tool_mod += 2;
+    }
+    if bp.build_outcome == BuildOutcomeQuality::RushedOrBreached {
+        quirks.push(PrototypeQuirkId::HairTriggerOrLoudAction);
+    } else if bp.build_outcome == BuildOutcomeQuality::MasterworkExtraordinary
+        && bp.workshop >= WorkshopFacilityTier::CommercialCncMachineShop
+    {
+        aim_delta_tool_mod -= 1;
+    }
+
+    let comp = bp.complexity.spec();
+    let total_mass_kg = ((base_mass_kg + warhead_kg + guid_kg) * 100.0).round() / 100.0;
+    let estimated_cost_usd = (((base_cost + warhead_cost + guid_cost) as f64) * comp.parts_cost_multiplier).round() as i32;
+
+    AntiTankWeaponEval {
+        armor_pen_pr: pr_pen,
+        rha_pen_mm: rha_mm,
+        blast_trauma,
+        frag_radius_m,
+        effective_range_m: (base_range_m * guid_range_mult).round(),
+        min_arming_m,
+        backblast_danger_m: backblast_m,
+        confined_space_safe: soft_launch,
+        total_mass_kg,
+        oal_cm,
+        reload_ticks,
+        aim_delta_tool_mod,
+        estimated_cost_usd,
+        access_class: max_access_class(base_access, guid_access),
+        clock_target_successes: comp.target_successes,
         quirks,
     }
 }

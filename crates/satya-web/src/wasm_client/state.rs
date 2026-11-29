@@ -253,6 +253,8 @@ pub struct SatyaWasmState {
     pub viewer_can_see_gm_secrets: bool,
     /// Interactive state for the Character Creation Wizard notebook tab (`#notebook-pane-wizard`).
     pub wizard: crate::wasm_client::wizard::CharacterWizardState,
+    /// Interactive state for the 4-Category Equipment Builder notebook tab (`#notebook-pane-equipment`).
+    pub equipment_builder: crate::wasm_client::equipment_builder::EquipmentBuilderState,
     /// Interactive state for the Character Sheet / Status notebook tab (`#notebook-pane-character`).
     pub character_sheet: crate::wasm_client::character_sheet::CharacterSheetState,
     /// Whether the Outcome Distribution Graph breakdown table in `#ttrpg-odds-readout` is expanded.
@@ -368,6 +370,7 @@ impl Default for SatyaWasmState {
             selected_npc_id: None,
             viewer_can_see_gm_secrets: false,
             wizard: crate::wasm_client::wizard::CharacterWizardState::default(),
+            equipment_builder: crate::wasm_client::equipment_builder::EquipmentBuilderState::default(),
             character_sheet: crate::wasm_client::character_sheet::CharacterSheetState::default(),
             ttrpg_odds_table_expanded: false,
             planned_combat_action: PlannedCombatActionState::default(),

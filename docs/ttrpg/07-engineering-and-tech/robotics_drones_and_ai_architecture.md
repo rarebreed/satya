@@ -1,6 +1,6 @@
 # Robotics, Drones, AI 2.0 Architectures & Cyber-Prosthetics
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/robotics_and_ai_design.rs`](../../../crates/satya-engine/src/robotics_and_ai_design.rs) (`DroneChassisClass`, `DRONE_CHASSIS_CATALOG`, `DroneModuleId`, `DRONE_MODULE_CATALOG`, `evaluate_modular_drone_design`, `ChassisHitZone`, `evaluate_robot_chassis_damage`, `AiArchitectureParadigm`, `AI_ARCHITECTURE_CATALOG`, `evaluate_human_ai_codesign_session`, `evaluate_verification_debt_audit`, `CyberAugmentId`, `CYBER_AUGMENT_CATALOG`, `evaluate_cyber_augmentation_loadout`, `SyntheticMetabolicMode`), bridging [`crates/satya-campaign/src/awakened_ai_substrate.rs`](../../../crates/satya-campaign/src/awakened_ai_substrate.rs) (`SyntheticSubstrateState`).  
+> **Rust Engine Implementation**: [`crates/satya-engine/src/robotics_and_ai_design.rs`](../../../crates/satya-engine/src/robotics_and_ai_design.rs) (`DroneLocomotionKind`, `DroneChassisClass`, `DRONE_CHASSIS_CATALOG`, `DroneModuleId`, `DRONE_MODULE_CATALOG`, `DroneOpticsKind`, `DronePowerplantKind`, `DroneCoolingSystemKind`, `DroneActuatorKind`, `evaluate_modular_drone_design`, `evaluate_custom_drone_design`, `ChassisHitZone`, `evaluate_robot_chassis_damage`, `AiArchitectureParadigm`, `AI_ARCHITECTURE_CATALOG`, `evaluate_human_ai_codesign_session`, `evaluate_verification_debt_audit`, `CyberAugmentId`, `CYBER_AUGMENT_CATALOG`, `evaluate_cyber_augmentation_loadout`, `SyntheticMetabolicMode`), bridging [`crates/satya-campaign/src/awakened_ai_substrate.rs`](../../../crates/satya-campaign/src/awakened_ai_substrate.rs) (`SyntheticSubstrateState`).  
 > **Companion Chapters**: [Workshops & Custom Weapon/Armor Design (`engineering_and_weapon_design.md`)](engineering_and_weapon_design.md) · [Environmental Hazards, Fire & EMP (`environmental_hazards_and_survival.md`)](../06-health-and-survival/environmental_hazards_and_survival.md#3-fire-thermal-burns--smoke-inhalation) · [Tactical Triad (`tactical_triad_and_pools.md`)](../05-combat/tactical_triad_and_pools.md).
 
 In the *Awakened* 2035 setting, autonomous drones, tracked breaching crawlers, AI-accelerated R&D pipelines, and clinical myomer prosthetics obey strict physical conservation laws: **mass vs. lift thrust**, **battery Watt-hours vs. compute power draw**, **AI inference acceleration vs. Verification Debt**, and **clinical biocompatibility vs. proprioceptive friction**.
@@ -13,31 +13,48 @@ In the *Awakened* 2035 setting, autonomous drones, tracked breaching crawlers, A
 
 ### 1.1 Drone & UGV Chassis Catalog (`DroneChassisClass`)
 
-Pick an airframe or ground crawler chassis from the 6-entry catalog, then bolt on up to its **`Max Payload (kg)`** budget in mission modules and optional chassis armor plating (`+0..+4 PR`, where each `+1 PR` adds `max(0.15 kg, 12% base chassis mass)` and `$1,200`):
+Pick a quadruped, tracked, aerial VTOL, or non-VTOL fixed-wing chassis from the 11-entry catalog, then configure Optics (`DroneOpticsKind`), Control Link (`FlyByWireFiberTether`, `RfEncryptedFhss`, `PointToPointLaserOrDirectional`, `AutonomousOnboardAi`), Powerplant (`DronePowerplantKind`), Cooling (`DroneCoolingSystemKind`), Actuators/Artificial Muscles (`DroneActuatorKind`), and hardpoint modules up to **`Max Payload (kg)`** and optional chassis armor (`+0..+4 PR`):
 
-| Chassis (`DroneChassisClass`) | Base Mass | Max Payload | Battery ($E_{\text{bat}}$) | Base Draw ($P_{\text{base}}$) | Top Speed | Base `PR` / `SI` | `HEA` Acoustic Mod | Cost | `[Access]` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`MicroScoutQuadrotor`** | `0.25 kg` | `0.15 kg` | `18 Wh` | `22 W` | `12.0 m/s` | `0 / 1` | **`+2`** *(Quieter)* | `$650` | Class I |
-| **`TacticalQuadrotorFpv`** | `1.80 kg` | `1.50 kg` | `95 Wh` | `140 W` | `28.0 m/s` | `1 / 2` | `-2` | `$3,200` | Class I |
-| **`FixedWingReconUav`** | `4.50 kg` | `2.50 kg` | `240 Wh` | `85 W` | `34.0 m/s` | `1 / 3` | `0` | `$12,000` | Class II |
-| **`QuadrupedGroundUgw`** | `28.0 kg` | `14.0 kg` | `680 Wh` | `220 W` | `5.5 m/s` | `3 / 6` | `-1` | `$42,000` | Class II |
-| **`TrackedBreacherUgw`** | `65.0 kg` | `35.0 kg` | `1,400 Wh` | `380 W` | `4.0 m/s` | `6 / 10` | `-4` | `$78,000` | Class III |
-| **`HeavyCargoOrWeaponVtol`** | `18.0 kg` | `12.0 kg` | `850 Wh` | `950 W` | `24.0 m/s` | `2 / 5` | `-6` *(Loud)* | `$55,000` | Class III |
+| Chassis (`DroneChassisClass`) | Locomotion | Base Mass | Max Payload | Base Energy | Base Draw | Top Speed | `PR` / `SI` | `HEA` | Hardpoints (`C/U/W`) | Cost | `[Access]` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`MicroScoutQuadrotor`** | Aerial VTOL | `0.25 kg` | `0.15 kg` | `18 Wh` | `22 W` | `12.0 m/s` | `0 / 1` | **`+2`** | `0 / 0 / 0` | `$650` | Class I |
+| **`TacticalQuadrotorFpv`** | Aerial VTOL | `1.80 kg` | `1.50 kg` | `95 Wh` | `140 W` | `28.0 m/s` | `1 / 2` | `-2` | `1 / 1 / 1` | `$3,200` | Class I |
+| **`MediumTacticalHexacopter`** | Aerial VTOL | `6.50 kg` | `4.50 kg` | `380 Wh` | `390 W` | `24.0 m/s` | `1 / 3` | `-3` | `2 / 2 / 1` | `$14,500` | Class II |
+| **`HeavyCargoOrWeaponVtol`** | Aerial VTOL | `18.0 kg` | `12.0 kg` | `850 Wh` | `950 W` | `24.0 m/s` | `2 / 5` | `-6` | `2 / 2 / 2` | `$55,000` | Class III |
+| **`MicroFixedWingGlider`** | Non-VTOL Wing | `1.40 kg` | `0.60 kg` | `110 Wh` | `28 W` | `22.0 m/s` | `0 / 2` | **`+2`** | `1 / 1 / 0` | `$4,200` | Class I |
+| **`FixedWingReconUav`** | Non-VTOL Wing | `4.50 kg` | `2.50 kg` | `240 Wh` | `85 W` | `34.0 m/s` | `1 / 3` | `0` | `2 / 1 / 0` | `$12,000` | Class II |
+| **`TacticalLoiteringDelta`** | Non-VTOL Delta | `11.0 kg` | `5.50 kg` | `520 Wh` | `195 W` | `42.0 m/s` | `2 / 4` | `-2` | `2 / 1 / 1` | `$29,000` | Class III |
+| **`LightScoutQuadruped`** | Quadruped | `11.0 kg` | `4.00 kg` | `320 Wh` | `110 W` | `4.8 m/s` | `2 / 4` | `0` | `2 / 1 / 0` | `$26,000` | Class II |
+| **`QuadrupedGroundUgw`** | Quadruped | `28.0 kg` | `14.0 kg` | `680 Wh` | `220 W` | `5.5 m/s` | `3 / 6` | `-1` | `2 / 2 / 1` | `$42,000` | Class II |
+| **`HeavyArmedQuadruped`** | Quadruped | `54.0 kg` | `26.0 kg` | `1,250 Wh` | `360 W` | `4.5 m/s` | `5 / 9` | `-2` | `2 / 3 / 2` | `$88,000` | Class III |
+| **`TrackedBreacherUgw`** | Tracked UGV | `65.0 kg` | `35.0 kg` | `1,400 Wh` | `380 W` | `4.0 m/s` | `6 / 10` | `-4` | `2 / 3 / 2` | `$78,000` | Class III |
 
-### 1.2 Modular Payloads (`DroneModuleId`) & Real Battery Endurance
+### 1.2 Modular Payloads (`DroneModuleId`), Powerplants, Thermal Cooling & Artificial Muscles
 
 ![QPed-590 Modular Harness Configurations — Recon/comms/radar/cargo rig beside a tactical weapon-mount configuration](../../assets/66_qped590_harness_loadouts_style_b.jpg#half)
 
-| Module (`DroneModuleId`) | Mass | Power Draw | Battery Bonus | Special Effect | Cost | `[Access]` |
-| :--- | :---: | :---: | :---: | :--- | :---: | :---: |
-| **`ElectroOpticalFlirGimbal`** | `0.45 kg` | `18 W` | `—` | Stabilized daylight/LWIR thermal zoom (`-3` $\Delta_{\text{tool}}$ recon). | `$4,200` | Class II |
-| **`LidarSlamMapper`** | `0.35 kg` | `14 W` | `—` | Real-time 3D point-cloud mapping in GPS-denied pitch black. | `$3,800` | Class I |
-| **`MeshRelayTransceiver`** | `0.20 kg` | `10 W` | `—` | Encrypted directional RF bridge extending team mesh `2.5 km`. | `$1,600` | Class I |
-| **`AcousticNoiseShroud`** | `0.30 kg` | `12 W` | `—` | Toroidal shrouded blades granting **`+4` Acoustic Stealth** (`HEA`). | `$1,900` | Class II |
-| **`ArticulatedManipulatorArm`** | `3.20 kg` | `45 W` | `—` | `6-DoF` EOD / valve / keypad gripper (requires `Quadruped+`). | `$9,500` | Class II |
-| **`LightweightWeaponMount`** | `4.50 kg` | `25 W` | `—` | Gyro-stabilized carbine / breacher mount (requires `12+ kg` payload). | `$14,000` | Class III |
-| **`PayloadDropperBay`** | `0.40 kg` | `4 W` | `—` | Dual servo-latch release for smoke, flashbang, or charges. | `$850` | Class II |
-| **`SolidStateBatteryPack`** | `0.90 kg` | `0 W` | **`+220 Wh`** | Auxiliary solid-state flight cell stack. | `$1,400` | Class I |
+| Module (`DroneModuleId`) | Hardpoint | Mass | Power Draw | Battery Bonus | Special Effect | Cost | `[Access]` |
+| :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: |
+| **`ElectroOpticalFlirGimbal`** | Optics | `0.45 kg` | `18 W` | `—` | Stabilized daylight/LWIR thermal zoom (`-3` $\Delta_{\text{tool}}$ recon). | `$4,200` | Class II |
+| **`LidarSlamMapper`** | Optics | `0.35 kg` | `14 W` | `—` | Real-time 3D point-cloud mapping in GPS-denied pitch black. | `$3,800` | Class I |
+| **`MeshRelayTransceiver`** | Comms/EW | `0.20 kg` | `10 W` | `—` | Encrypted directional RF bridge extending team mesh `2.5 km`. | `$1,600` | Class I |
+| **`AcousticNoiseShroud`** | Comms/EW | `0.30 kg` | `12 W` | `—` | Toroidal shrouded blades granting **`+4` Acoustic Stealth** (`HEA`). | `$1,900` | Class II |
+| **`PassiveRfSnifferPod`** | Comms/EW | `0.35 kg` | `10 W` | `—` | Passive wideband SDR spectrum & emitter sniffer (`0 R_DF`). | `$2,600` | Class II |
+| **`MiniEcmJammerPod`** | Comms/EW | `1.10 kg` | `32 W` | `—` | Airborne/UGV directional cognitive jammer pod. | `$5,800` | Class III |
+| **`SatcomBurstRelay`** | Comms/EW | `0.65 kg` | `18 W` | `—` | LEO SATCOM beyond-line-of-sight relay link. | `$4,800` | Class II |
+| **`ArticulatedManipulatorArm`** | Utility | `3.20 kg` | `45 W` | `—` | `6-DoF` EOD / valve / keypad gripper (requires `Quadruped+`). | `$9,500` | Class II |
+| **`PayloadDropperBay`** | Utility | `0.40 kg` | `4 W` | `—` | Dual servo-latch release for smoke, flashbang, or charges. | `$850` | Class II |
+| **`SolidStateBatteryPack`** | Utility | `0.90 kg` | `0 W` | **`+220 Wh`** | Auxiliary solid-state flight cell stack. | `$1,400` | Class I |
+| **`AirGapPhysicalTapProbe`** | Utility | `0.45 kg` | `6 W` | `—` | Extendable RJ45 / fiber-bend probe to physically tap air-gapped bays. | `$3,100` | Class II |
+| **`LightweightWeaponMount`** | Weapon | `4.50 kg` | `25 W` | `—` | Gyro-stabilized recoil mount (requires recoil-rated chassis). | `$14,000` | Class III |
+| **`DisposableAtOrLoiterWarhead`** | Weapon | `2.80 kg` | `4 W` | `—` | Shaped-charge / frag loitering warhead. | `$6,500` | Class III |
+
+- **Powerplant & Chemistry (`DronePowerplantKind`)**: Standard `LiPoStandard` (`1.0x Wh`), `SiliconAnodeLiIon` (`1.45x Wh`), fire-resistant `SolidStateLiMetal2035` (`1.9x Wh`), `HydrogenPemFuelCell` (`3.4x Wh`), `MicroIceTwoStrokeGas` (`5.5x Wh` endurance on larger fixed-wing/VTOL/ground frames, **`-6 HEA` loud**, **`+5 LWIR` thermal plume**, `2.4x` waste heat), and `HybridIceGeneratorElectric` (`3.8x Wh` with silent electric sprint).
+- **Thermal Dissipation & Cooling (`DroneCoolingSystemKind`)**: High-draw AI cores, ICE powerplants, and Joule-heated actuators must balance waste heat against chassis cooling (`PassiveHeatsinkAirflow` `1.0x`, `ForcedAirDuctedBlower` `1.65x`, `LiquidMicroChannelLoop` `2.75x`, or baffled `PhaseChangeThermalSinkBaffled` `2.2x` and **`-3 LWIR`** stealth). Thermal deficit throttles top speed (`0.80x`) and adds **`+2 LWIR`** signature.
+- **Quadruped Artificial Muscles (`DroneActuatorKind`, Grounded in 2026 MIT & Penn Engineering Research)**:
+  - **`MitEhdElectrofluidicMuscles`** *(MIT Media Lab, Apr 2026)*: Closed-circuit `2 mm` electrohydrodynamic (EHD) fluidic fiber muscles eliminate noisy gearboxes—granting **`+4` Acoustic Stealth (`HEA`)**, `-10%` frame mass, `-1` LWIR, and `-1` fine manipulation `Delta_tool` at `0.90x` heavy payload ceiling.
+  - **`PennCoilLcePrecisionMuscles`** *(Penn Engineering, 2026)*: Graphene-toughened liquid-crystal elastomer (`CoilLCE`) fibers with embedded copper coils acting simultaneously as Joule heater and resistance proprioceptive sensor—granting **`-2` closed-loop manipulation `Delta_tool`** and **`+3 HEA`**, at the cost of `+25%` waste heat and `+2` raw LWIR unless paired with `LiquidMicroChannelLoop` or `PhaseChangeThermalSinkBaffled`.
+  - **`HybridEhdCoilLceMyomer2035`**: Combines EHD agonist power fibers with CoilLCE precision tendons (`+4 HEA`, `-2` manipulation, `+10%` payload, Class III).
 
 - **Payload Ceiling**: If total mounted module + extra armor mass exceeds `max_payload_kg`, `airworthy_or_mobile = false` (cannot lift off or drive under load). Above `60%` payload utilization ($u > 0.6$), top speed scales smoothly down by $1 - 0.35(u - 0.6)$.
 - **Real Endurance Formula**: Adding onboard autonomous vision/SSM compute (`autonomy_compute_w`) and sensors increases $P_{\text{draw}}$ directly:
