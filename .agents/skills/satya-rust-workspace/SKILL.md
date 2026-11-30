@@ -27,6 +27,9 @@ Domain-specific workflows and module maps:
    - Split into companion modules only when separating genuinely independent concerns (e.g., OAuth/Picker integration vs. Document Vault CRUD, or Omnisearch UI vs. Scenario Director).
 2. **Flat Companion Re-Exports Without Duplicate Glob Imports**:
    - When splitting `foo.rs` into `foo.rs` + `foo_sub.rs`, put `pub use crate::...::foo_sub::*;` in `foo.rs` and declare `pub mod foo_sub;` in the parent `lib.rs` / `mod.rs` (keeping `pub use foo::*;` in `lib.rs` / `mod.rs` without ALSO adding `pub use foo_sub::*;` there, which triggers `unused_imports` under `clippy -- -D warnings`).
+3. **Crate-Level Modularization & Anti-Monolith Firewall (Unidirectional DAGs)**:
+   - Keep crates focused by **dependency profile and consumer boundary** (never arbitrary line-count caps). Extract a focused library crate when a subtree has (a) heavy target/framework deps (`web-sys`, `wgpu`, `leptos`, `axum`, `sqlx`, `pyo3`) that unrelated consumers (`satya-signaling`, offline tools, tests) shouldn't pull, (b) pure CPU algorithms/contracts reusable by host tests or another crate, or (c) `> 25–30k` LOC of distinct procedural generators hurting incremental rebuilds.
+   - Maintain a clean **unidirectional DAG** (e.g., `satya-schema -> satya-map-art -> satya-3d-assets -> satya-web -> satya-web-ssr -> satya-signaling`) so pure data, SVG/mesh math, and SSR templates stay independently host-testable without framework coupling.
 
 ---
 
@@ -34,8 +37,10 @@ Domain-specific workflows and module maps:
 
 1. **Zero Parallel Domain Types or Duplicated Formulas**:
    - Never redefine a struct, enum, geometry helper, or mathematical formula in a downstream crate (`satya-web`, `satya-signaling`, `satya-py`, `src/satya_ml/`) when a canonical definition already exists in `satya-schema` or `satya-engine` (`MapPropPlacement::footprint_m()`, `PropFootprintM`).
+   - **Schema-First Wire DTOs & Validators**: Put every cross-crate REST/WS request/response DTO, canonical bounds constant, and input validator (`IssueWsTicketRequest`/`WsTicketResponse`, `validate_map_dimensions`, `MapWallEdge::in_bounds`, `MapSurfaceFeature::validate_points`, `is_campaign_default_id`, `ScenarioDirectorConfig`) once in `satya-schema` — never re-declare local `struct Req/Resp` mirrors or duplicate validation helpers in `satya-web` and `satya-signaling`.
 2. **Declarative Macros & Static Lookup Tables Over Repetitive Code**:
    - Use `satya_schema::define_wire_enum!` for `SCREAMING_SNAKE_CASE` wire enums (`aliases`, `as_str`, `code`, `label`, `from_code_str`), `satya_engine::define_coded_enum!` for domain enums, `bind_window_callbacks!` for Wasm globals, and `&'static [...]` `const` slice tables instead of runtime heap `Vec` catalogs.
+   - **No Stringly-Typed Modes, Parallel Tables, or Fragile UI Substring Checks**: Model finite UI tabs, interaction modes, shader/lighting presets, brushes, filter pills, and Python sprite/CLI modes as real enums (`enum NotebookTab`, `MapInteractionMode`, `TerrainBrush`, `DioramaShaderMode`, Python `StrEnum`) holding single-source metadata (`slug()`, `label()`, `icon_svg()`) rather than parallel `CONST_A`/`CONST_B` slices or `String` flags; expose explicit boolean/enum flags in `satya-schema` DTOs (e.g., `is_unloaded_campaign_npc`) rather than checking `.contains("Not Loaded")` on formatted UI subtitles.
 3. **Prefer Idiomatic High-Leverage Abstractions Over Verbose Procedural Plumbing**:
    - **Rust**: Use shared traits + generic parsers (e.g., `CodedEnum` / `FromStr` generic helpers generating valid-value errors from `T::ALL`) instead of per-enum `parse_*` boilerplate; use Serde tagged enums (`#[serde(tag = "action", rename_all = "SCREAMING_SNAKE_CASE")]`) and `#[serde(flatten)]` instead of manual `serde_json::Value` field probing; use PyO3 `FromPyObject`/`IntoPyObject` newtypes or `pythonize` rather than repeated manual JSON encode/decode wrappers.
    - **Python**: Use single-source registration decorators, `ABC` (`@abstractmethod`) + structural `Protocol` contracts, PEP 695 generics (`class SessionStore[T]`) / `type` aliases / `TypedDict` / `Final` + `MappingProxyType` tables, Pydantic v2 discriminated unions (`Annotated[..., Field(discriminator=...)]`), and functional helpers (`next(...)`, `sum(...)`, pure predicates) instead of `if/elif` chains, duplicated roll/reset boilerplate, mutable lookup dicts, or untyped `params_json: str` blobs.
@@ -86,10 +91,10 @@ Always invoke tools via `pixi run ...` (never call `.pixi/envs/default/*.exe` di
 | **Python-Only** (`src/satya_ml/`, `tests/` without `.rs` or `docs/ttrpg/` edits) | `pixi run pyrefly check <edited_files>` and `PYTHONPATH=src pixi run python -m pytest <targeted_files_or_-n_auto>` | `pixi run test-py` (forces `depends-on = ["build-py"]` release Rust build) |
 | **Targeted Rust Crate Edits** (`crates/satya-{signaling,engine,maps,campaign,rules-book}`) | `pixi run test-{rules-book,engine,maps,campaign}` or filtered `pixi run cargo test --offline -p <crate> <filter>` while iterating | Full multi-crate `clippy` / `test` suites until cross-crate verification or explicit full-suite checks are needed |
 
-- **Core Rust Workspace (8 non-PyO3 crates)**:
+- **Core Rust Workspace (11 non-PyO3 crates)**:
   ```powershell
-  pixi run cargo clippy --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-web -p satya-signaling -p satya-storage --all-targets -- -D warnings
-  pixi run cargo test --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-web -p satya-signaling -p satya-storage
+  pixi run cargo clippy --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr -p satya-signaling -p satya-storage --all-targets -- -D warnings
+  pixi run cargo test --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr -p satya-signaling -p satya-storage
   ```
 - **PyO3 Extension (`satya-py`)**: use `--no-default-features` (`auto-initialize` off) for Rust unit tests/clippy, and `pixi run build-py` to compile release `src/satya_py/_native.pyd`:
   ```powershell
