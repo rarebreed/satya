@@ -51,7 +51,10 @@ fn test_expanded_35_characteristics_and_9_psyche_traits() {
         CharacteristicCode::WRM.category(),
         CharacteristicCategory::Social
     );
-    assert_eq!(CharacteristicCode::from_code_str("POISE"), Some(CharacteristicCode::BEA));
+    assert_eq!(
+        CharacteristicCode::from_code_str("POISE"),
+        Some(CharacteristicCode::BEA)
+    );
     assert_eq!(
         CharacteristicCode::TRS.category(),
         CharacteristicCategory::Psyche
@@ -67,14 +70,20 @@ fn test_expanded_35_characteristics_and_9_psyche_traits() {
     assert_eq!(defaults.wrm, 10);
     assert_eq!(defaults.trs, 10);
     assert_eq!(defaults.cps, 10);
-    assert_eq!(defaults.compute_derived(0).cmp_social_composure_threshold, 5);
+    assert_eq!(
+        defaults.compute_derived(0).cmp_social_composure_threshold,
+        5
+    );
     let high_bea = CharacterCharacteristics {
         dis: 14,
         foc: 14,
         bea: 16,
         ..Default::default()
     };
-    assert_eq!(high_bea.compute_derived(0).cmp_social_composure_threshold, 7);
+    assert_eq!(
+        high_bea.compute_derived(0).cmp_social_composure_threshold,
+        7
+    );
     assert!(psyche_pole_descriptor(CharacteristicCode::TRS, 17).contains("Trust"));
     assert!(psyche_pole_descriptor(CharacteristicCode::CPS, 4).contains("Ruthless"));
     assert!(psyche_pole_descriptor(CharacteristicCode::CPS, 10).contains("Humane"));
@@ -519,8 +528,11 @@ fn test_bidirectional_lifepath_mobility_debt_and_echelons() {
         }],
         ..Default::default()
     };
-    let indebted =
-        compute_lifepath_baseline_from_config(&med_debt_cfg, &low_study_chars, &CharacterAptitudes::default());
+    let indebted = compute_lifepath_baseline_from_config(
+        &med_debt_cfg,
+        &low_study_chars,
+        &CharacterAptitudes::default(),
+    );
     assert_eq!(
         indebted.term_entry_evals[0].funding_mode,
         CareerFundingMode::DebtFunded

@@ -4,8 +4,8 @@
 pub use crate::wasm_client::wgpu_shared::*;
 
 use crate::wasm_client::dice_3d::parse_hex_color;
-use crate::wasm_client::glb_model::{
-    GlbVertex, LoadedGlbModel, build_preset_glb_bytes, encode_glb_bytes, load_preset_glb_model,
+use satya_3d_assets::glb_model::{
+    LoadedGlbModel, build_preset_glb_bytes, encode_glb_bytes, load_preset_glb_model,
     parse_glb_bytes,
 };
 use std::cell::{Cell, RefCell};
@@ -63,36 +63,6 @@ pub fn resolve_glb_model(preset: &str) -> LoadedGlbModel {
     load_preset_glb_model(preset)
 }
 
-/// Builds the `3.2m x 3.2m` (`[-1.6, 1.6]`) gridded turntable pedestal quad (`6` vertices,
-/// `zone_id = -1.0`) followed by all triangle vertices of `model`.
-#[must_use]
-pub fn build_pedestal_and_model_vertices(model: &LoadedGlbModel) -> Vec<GlbVertex> {
-    let mut verts = Vec::with_capacity(model.vertices.len() + 6);
-    let r = 1.6_f32;
-    let col = [0.07_f32, 0.11, 0.18, 0.0];
-    let n = [0.0_f32, 1.0, 0.0];
-    let corners = [
-        [-r, -0.002, -r],
-        [-r, -0.002, r],
-        [r, -0.002, r],
-        [r, -0.002, -r],
-    ];
-    let bary = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    for tri in [[0_usize, 1, 2], [0, 2, 3]] {
-        for (ci, &vi) in tri.iter().enumerate() {
-            verts.push(GlbVertex {
-                position: corners[vi],
-                normal: n,
-                color: col,
-                bary_zone: [bary[ci][0], bary[ci][1], bary[ci][2], -1.0],
-                uv: [-1.0, -1.0],
-            });
-        }
-    }
-    verts.extend_from_slice(&model.vertices);
-    verts
-}
-
 // ============================================================================
 // Browser WebGPU (`wgpu`) Runtime for Tab 3 (`#wgpu-model-canvas`)
 // ============================================================================
@@ -100,23 +70,15 @@ pub fn build_pedestal_and_model_vertices(model: &LoadedGlbModel) -> Vec<GlbVerte
 #[cfg(target_arch = "wasm32")]
 mod model_wgpu_runtime {
     use super::*;
-    use wasm_bindgen::JsCast;
+    use satya_3d_assets::glb_model::build_pedestal_and_model_vertices;
+    use satya_3d_assets::{DioramaLightingPreset, DioramaShaderMode};
     use wasm_bindgen_futures::spawn_local;
-    use web_sys::{MouseEvent, WheelEvent};
 
     pub struct ModelViewerPipeline {
-        device: wgpu::Device,
-        queue: wgpu::Queue,
-        surface: wgpu::Surface<'static>,
-        surface_config: wgpu::SurfaceConfiguration,
-        depth_view: wgpu::TextureView,
-        bind_group_layout: wgpu::BindGroupLayout,
-        uniform_buffer: wgpu::Buffer,
-        sampler: wgpu::Sampler,
-        _active_texture: wgpu::Texture,
-        bind_group: wgpu::BindGroup,
-        render_pipeline: wgpu::RenderPipeline,
-        outline_pipeline: wgpu::RenderPipeline,
+        gpu: WgpuCanvasSurface,
+        shared: SharedDioramaPipelines,
+        active_texture: Option<wgpu::Texture>,
+        active_bind_group: Option<wgpu::BindGroup>,
         vertex_buffer: wgpu::Buffer,
         vertex_count: u32,
         instance_buffer: wgpu::Buffer,
@@ -128,10 +90,10 @@ mod model_wgpu_runtime {
         pub initializing: bool,
         pub listeners_attached: bool,
         pub camera: OrbitOrthoCamera,
-        pub active_drag: Option<(bool, i32, i32)>,
+        pub active_drag: Option<(CanvasDragMode, i32, i32)>,
         pub active_preset: String,
-        pub shader_mode: String,
-        pub lighting_mode: String,
+        pub shader_mode: DioramaShaderMode,
+        pub lighting_mode: DioramaLightingPreset,
         pub tint_rgb: [f32; 3],
         pub loaded_model: Option<LoadedGlbModel>,
         pub mesh_dirty: bool,
@@ -146,8 +108,8 @@ mod model_wgpu_runtime {
                 camera: OrbitOrthoCamera::turntable_default(),
                 active_drag: None,
                 active_preset: "valkyrie_rig".to_string(),
-                shader_mode: "wireframe_pbr".to_string(),
-                lighting_mode: "studio_matte".to_string(),
+                shader_mode: DioramaShaderMode::WireframePbr,
+                lighting_mode: DioramaLightingPreset::StudioMatte,
                 tint_rgb: [0.06, 0.65, 0.91],
                 loaded_model: None,
                 mesh_dirty: true,
@@ -180,25 +142,30 @@ mod model_wgpu_runtime {
         let Some(pipe) = ctrl.pipeline.as_mut() else {
             return;
         };
-        let (tex, bg) = create_diorama_albedo_bind_group(
-            &pipe.device,
-            &pipe.queue,
-            &pipe.bind_group_layout,
-            &pipe.uniform_buffer,
-            &pipe.sampler,
-            albedo_atlas.as_ref(),
-            "satya-model-albedo",
-        );
-        pipe._active_texture = tex;
-        pipe.bind_group = bg;
+        if let Some(atlas) = albedo_atlas.as_ref() {
+            let (tex, bg) = create_diorama_albedo_bind_group(
+                &pipe.gpu.device,
+                &pipe.gpu.queue,
+                &pipe.shared.bind_group_layout,
+                &pipe.shared.uniform_buffer,
+                &pipe.shared.sampler,
+                Some(atlas),
+                "satya-model-albedo",
+            );
+            pipe.active_texture = Some(tex);
+            pipe.active_bind_group = Some(bg);
+        } else {
+            pipe.active_texture = None;
+            pipe.active_bind_group = None;
+        }
         let byte_slice: &[u8] = bytemuck::cast_slice(&all_verts);
-        let vb = pipe.device.create_buffer(&wgpu::BufferDescriptor {
+        let vb = pipe.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("satya-model-vb"),
             size: (byte_slice.len().max(64)) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        pipe.queue.write_buffer(&vb, 0, byte_slice);
+        pipe.gpu.queue.write_buffer(&vb, 0, byte_slice);
         pipe.vertex_buffer = vb;
         pipe.vertex_count = all_verts.len() as u32;
     }
@@ -211,27 +178,22 @@ mod model_wgpu_runtime {
             return;
         };
 
-        resize_canvas_surface_if_needed(
-            "wgpu-model-canvas",
-            &pipe.device,
-            &pipe.surface,
-            &mut pipe.surface_config,
-            &mut pipe.depth_view,
-            "satya-model-depth",
-        );
+        pipe.gpu.resize_if_needed();
 
-        let aspect =
-            (pipe.surface_config.width as f32) / (pipe.surface_config.height.max(1) as f32);
+        let aspect = pipe.gpu.aspect_ratio();
         let (view_proj, eye) = ctrl.camera.build_view_proj_and_eye(aspect);
-        let (gloss, rim) = lighting_preset_gloss_and_rim(&ctrl.lighting_mode);
+        let (gloss, rim) = ctrl.lighting_mode.gloss_and_rim();
         let uniforms = DioramaUniforms {
             view_proj,
             camera_pos: [eye[0], eye[1], eye[2], 1.0],
-            mode_params: [shader_mode_code(&ctrl.shader_mode), 1.0, 0.55, 0.0],
-            light_params: [lighting_preset_code(&ctrl.lighting_mode), gloss, rim, 0.0],
+            mode_params: [ctrl.shader_mode.shader_code(), 1.0, 0.55, 0.0],
+            light_params: [ctrl.lighting_mode.preset_code(), gloss, rim, 0.0],
         };
-        pipe.queue
-            .write_buffer(&pipe.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
+        pipe.gpu.queue.write_buffer(
+            &pipe.shared.uniform_buffer,
+            0,
+            bytemuck::bytes_of(&uniforms),
+        );
 
         let inst = GlbInstanceData::from_trs_and_tint(
             [0.0, 0.0, 0.0],
@@ -239,30 +201,30 @@ mod model_wgpu_runtime {
             [1.0, 1.0, 1.0],
             [ctrl.tint_rgb[0], ctrl.tint_rgb[1], ctrl.tint_rgb[2], 1.0],
         );
-        pipe.queue
+        pipe.gpu
+            .queue
             .write_buffer(&pipe.instance_buffer, 0, bytemuck::bytes_of(&inst));
         pipe.instance_count = 1;
 
-        let Some(frame) = acquire_surface_frame_with_retry(
-            &pipe.device,
-            &pipe.surface,
-            &pipe.surface_config,
-        ) else {
+        let Some(frame) = pipe.gpu.acquire_frame() else {
             return;
         };
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         let mut enc = pipe
+            .gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("satya-model-enc"),
             });
-        let (bg_r, bg_g, bg_b) = match ctrl.lighting_mode.as_str() {
-            "daylight" => (0.20, 0.25, 0.32),
-            "sunset" => (0.17, 0.13, 0.19),
-            "dramatic_rim" | "noir_night" => (0.055, 0.075, 0.12),
-            _ => (0.14, 0.17, 0.22),
+        let (bg_r, bg_g, bg_b) = match ctrl.lighting_mode {
+            DioramaLightingPreset::Daylight => (0.20, 0.25, 0.32),
+            DioramaLightingPreset::Sunset => (0.17, 0.13, 0.19),
+            DioramaLightingPreset::DramaticRim | DioramaLightingPreset::NoirNight => {
+                (0.055, 0.075, 0.12)
+            }
+            DioramaLightingPreset::StudioMatte => (0.14, 0.17, 0.22),
         };
         {
             let mut rpass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -281,7 +243,7 @@ mod model_wgpu_runtime {
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &pipe.depth_view,
+                    view: &pipe.gpu.depth_view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
@@ -291,20 +253,24 @@ mod model_wgpu_runtime {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            rpass.set_pipeline(&pipe.render_pipeline);
-            rpass.set_bind_group(0, &pipe.bind_group, &[]);
+            let bg = pipe
+                .active_bind_group
+                .as_ref()
+                .unwrap_or(&pipe.shared.default_bind_group);
+            rpass.set_pipeline(&pipe.shared.render_pipeline);
+            rpass.set_bind_group(0, bg, &[]);
             rpass.set_vertex_buffer(0, pipe.vertex_buffer.slice(..));
             rpass.set_vertex_buffer(1, pipe.instance_buffer.slice(..));
             rpass.draw(0..pipe.vertex_count, 0..pipe.instance_count);
-            if shader_mode_uses_outline(&ctrl.shader_mode) {
-                rpass.set_pipeline(&pipe.outline_pipeline);
-                rpass.set_bind_group(0, &pipe.bind_group, &[]);
+            if ctrl.shader_mode.uses_outline() {
+                rpass.set_pipeline(&pipe.shared.outline_pipeline);
+                rpass.set_bind_group(0, bg, &[]);
                 rpass.set_vertex_buffer(0, pipe.vertex_buffer.slice(..));
                 rpass.set_vertex_buffer(1, pipe.instance_buffer.slice(..));
                 rpass.draw(0..pipe.vertex_count, 0..pipe.instance_count);
             }
         }
-        pipe.queue.submit(std::iter::once(enc.finish()));
+        pipe.gpu.queue.submit(std::iter::once(enc.finish()));
         frame.present();
     }
 
@@ -320,79 +286,53 @@ mod model_wgpu_runtime {
         if already {
             return;
         }
-        let Some(canvas) = crate::wasm_client::dom::get_element("wgpu-model-canvas") else {
+        let attached = attach_canvas_orbit_listeners(
+            "wgpu-model-canvas",
+            1.12,
+            move |ev| {
+                let mode = drag_mode_from_mouse_event(ev);
+                with_model_ctrl(|c| c.active_drag = Some((mode, ev.client_x(), ev.client_y())));
+            },
+            Some(Box::new(|| {
+                with_model_ctrl(|c| {
+                    c.camera = OrbitOrthoCamera::turntable_default();
+                    render_model_frame(c);
+                });
+            })),
+            move |factor| {
+                with_model_ctrl(|c| {
+                    c.camera.zoom_by_factor(factor);
+                    render_model_frame(c);
+                });
+            },
+            move |ev| {
+                with_model_ctrl(|c| {
+                    let Some((mode, lx, ly)) = c.active_drag else {
+                        return;
+                    };
+                    let (cx, cy) = (ev.client_x(), ev.client_y());
+                    let (dx, dy) = ((cx - lx) as f32, (cy - ly) as f32);
+                    if dx.abs() < 0.5 && dy.abs() < 0.5 {
+                        return;
+                    }
+                    c.active_drag = Some((mode, cx, cy));
+                    match mode {
+                        CanvasDragMode::Pan => {
+                            c.camera.pan_by_screen_delta(-dx * 0.008, dy * 0.008, 3.0);
+                        }
+                        CanvasDragMode::Orbit => c.camera.orbit_by(-dx * 0.5, dy * 0.35),
+                    }
+                    render_model_frame(c);
+                });
+            },
+            move |_ev| {
+                with_model_ctrl(|c| c.active_drag = None);
+            },
+        )
+        .is_some();
+        if !attached {
             with_model_ctrl(|c| c.listeners_attached = false);
-            return;
-        };
-        let Some(win) = crate::wasm_client::dom::window() else {
-            return;
-        };
-
-        let on_down = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-            let is_pan = ev.shift_key() || ev.button() == 1 || ev.button() == 2;
-            with_model_ctrl(|c| c.active_drag = Some((is_pan, ev.client_x(), ev.client_y())));
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("mousedown", on_down.as_ref().unchecked_ref());
-        on_down.forget();
-
-        let on_ctx = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("contextmenu", on_ctx.as_ref().unchecked_ref());
-        on_ctx.forget();
-
-        let on_dbl = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-            with_model_ctrl(|c| {
-                c.camera = OrbitOrthoCamera::turntable_default();
-                render_model_frame(c);
-            });
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("dblclick", on_dbl.as_ref().unchecked_ref());
-        on_dbl.forget();
-
-        let on_wheel = Closure::<dyn FnMut(WheelEvent)>::new(move |ev: WheelEvent| {
-            ev.prevent_default();
-            let factor = if ev.delta_y() < 0.0 { 1.12 } else { 1.0 / 1.12 };
-            with_model_ctrl(|c| {
-                c.camera.zoom_by_factor(factor);
-                render_model_frame(c);
-            });
-        });
-        let _ = canvas.add_event_listener_with_callback("wheel", on_wheel.as_ref().unchecked_ref());
-        on_wheel.forget();
-
-        let on_move = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            with_model_ctrl(|c| {
-                let Some((is_pan, lx, ly)) = c.active_drag else {
-                    return;
-                };
-                let (cx, cy) = (ev.client_x(), ev.client_y());
-                let (dx, dy) = ((cx - lx) as f32, (cy - ly) as f32);
-                if dx.abs() < 0.5 && dy.abs() < 0.5 {
-                    return;
-                }
-                c.active_drag = Some((is_pan, cx, cy));
-                if is_pan {
-                    c.camera.pan_by_screen_delta(-dx * 0.008, dy * 0.008, 3.0);
-                } else {
-                    c.camera.orbit_by(-dx * 0.5, dy * 0.35);
-                }
-                render_model_frame(c);
-            });
-        });
-        let _ = win.add_event_listener_with_callback("mousemove", on_move.as_ref().unchecked_ref());
-        on_move.forget();
-
-        let on_up = Closure::<dyn FnMut(MouseEvent)>::new(move |_ev: MouseEvent| {
-            with_model_ctrl(|c| c.active_drag = None);
-        });
-        let _ = win.add_event_listener_with_callback("mouseup", on_up.as_ref().unchecked_ref());
-        on_up.forget();
+        }
     }
 
     pub fn ensure_model_viewer_initialized_and_render() {
@@ -436,28 +376,21 @@ mod model_wgpu_runtime {
     }
 
     async fn init_model_pipeline() -> Result<ModelViewerPipeline, String> {
-        let (_canvas, surface, device, queue, surface_config) =
-            init_wgpu_canvas_context("wgpu-model-canvas").await?;
-        let depth_view = create_depth_view(
-            &device,
-            surface_config.width,
-            surface_config.height,
-            "satya-model-depth",
-        );
+        let gpu = WgpuCanvasSurface::init("wgpu-model-canvas", "satya-model-depth").await?;
         let shared = create_shared_diorama_pipelines(
-            &device,
-            &queue,
-            surface_config.format,
+            &gpu.device,
+            &gpu.queue,
+            gpu.surface_config.format,
             "satya-model",
         );
 
-        let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let vertex_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("satya-model-empty-vb"),
             size: 64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let instance_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("satya-model-ib"),
             size: std::mem::size_of::<GlbInstanceData>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
@@ -465,18 +398,10 @@ mod model_wgpu_runtime {
         });
 
         Ok(ModelViewerPipeline {
-            device,
-            queue,
-            surface,
-            surface_config,
-            depth_view,
-            bind_group_layout: shared.bind_group_layout,
-            uniform_buffer: shared.uniform_buffer,
-            sampler: shared.sampler,
-            _active_texture: shared.default_texture,
-            bind_group: shared.default_bind_group,
-            render_pipeline: shared.render_pipeline,
-            outline_pipeline: shared.outline_pipeline,
+            gpu,
+            shared,
+            active_texture: None,
+            active_bind_group: None,
             vertex_buffer,
             vertex_count: 0,
             instance_buffer,
@@ -511,16 +436,12 @@ pub fn sync_3d_model_viewer_from_dom() {
         } else {
             preset
         };
-        let m_eff = if mode.is_empty() {
-            "wireframe_pbr".to_string()
+        let m_eff = if mode.trim().is_empty() {
+            satya_3d_assets::DioramaShaderMode::WireframePbr
         } else {
-            mode
+            satya_3d_assets::DioramaShaderMode::from_slug(&mode)
         };
-        let l_eff = if lighting.is_empty() {
-            "studio_matte".to_string()
-        } else {
-            lighting
-        };
+        let l_eff = satya_3d_assets::DioramaLightingPreset::from_slug(&lighting);
         model_wgpu_runtime::with_model_ctrl(|c| {
             if c.active_preset != p_eff {
                 c.active_preset = p_eff;

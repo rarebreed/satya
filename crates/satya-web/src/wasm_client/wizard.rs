@@ -28,6 +28,88 @@ use satya_engine::{
 };
 use wasm_bindgen::prelude::*;
 
+/// Rolled score pool paired with a fixed-size `[Option<usize>; N]` slot assignment array.
+#[derive(Debug, Clone)]
+pub struct PoolAssignment<P, const N: usize> {
+    pub pool: Option<P>,
+    pub slots: [Option<usize>; N],
+}
+
+impl<P, const N: usize> Default for PoolAssignment<P, N> {
+    fn default() -> Self {
+        Self {
+            pool: None,
+            slots: [None; N],
+        }
+    }
+}
+
+impl<P, const N: usize> PoolAssignment<P, N> {
+    pub fn assign_in_order(&mut self) {
+        for (i, slot) in self.slots.iter_mut().enumerate() {
+            *slot = Some(i);
+        }
+    }
+
+    pub fn set_pool_in_order(&mut self, pool: P) {
+        self.pool = Some(pool);
+        self.assign_in_order();
+    }
+
+    pub fn clear_assignments(&mut self) {
+        self.slots = [None; N];
+    }
+
+    pub fn clear_all(&mut self) {
+        self.pool = None;
+        self.slots = [None; N];
+    }
+}
+
+/// Display filter mode in Character Creation Wizard Step 5 (`Skills`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum WizardSkillViewMode {
+    #[default]
+    All,
+    Trained,
+    Unlockable,
+}
+
+impl WizardSkillViewMode {
+    /// All filter modes rendered in `#wizard-skill-view-select`.
+    pub const ALL: [Self; 3] = [Self::All, Self::Trained, Self::Unlockable];
+
+    /// Parses a UI select value (`"ALL"`, `"TRAINED"`, `"UNLOCKABLE"`), defaulting to [`Self::All`].
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        match raw.trim().to_ascii_uppercase().as_str() {
+            "TRAINED" => Self::Trained,
+            "UNLOCKABLE" => Self::Unlockable,
+            _ => Self::All,
+        }
+    }
+
+    /// Canonical uppercase option value code.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::All => "ALL",
+            Self::Trained => "TRAINED",
+            Self::Unlockable => "UNLOCKABLE",
+        }
+    }
+
+    /// Human-readable option label for `#wizard-skill-view-select`.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::All => "Show All Skills (Trained, Unlockable & Locked)",
+            Self::Trained => "Show Trained Skills Only (N >= 1)",
+            Self::Unlockable => "Show Skills Ready to Advance (+1 Valid Now)",
+        }
+    }
+}
+
 /// Client-side state for the step-by-step Character Creation Wizard tab (`#notebook-pane-wizard`).
 #[derive(Debug, Clone)]
 pub struct CharacterWizardState {
@@ -35,28 +117,20 @@ pub struct CharacterWizardState {
     pub active_step: u8,
     pub character_name: String,
     pub roll_method: CharacteristicRollMethod,
-    pub physical_pool: Option<CharacteristicGroupPool>,
-    pub physical_slots: [Option<usize>; 6],
+    pub physical: PoolAssignment<CharacteristicGroupPool, 6>,
     pub height_mass_roll: Option<CorrelatedHeightMassRoll>,
     pub height_mass_manual_override: bool,
-    pub mental_pool: Option<CharacteristicGroupPool>,
-    pub mental_slots: [Option<usize>; 6],
-    pub sensory_pool: Option<CharacteristicGroupPool>,
-    pub sensory_slots: [Option<usize>; 6],
-    pub social_pool: Option<CharacteristicGroupPool>,
-    pub social_slots: [Option<usize>; 6],
-    /// Psyche generation mode (`"CHOOSE"`, `"ROLL_DIRECT"`, or `"ROLL_POOL"`).
-    pub psyche_mode: String,
-    pub psyche_pool: Option<Vec<SingleCharacteristicRoll>>,
-    pub psyche_slots: [Option<usize>; 9],
-    pub aptitude_pool: Option<AptitudePoolRoll>,
-    pub aptitude_slots: [Option<usize>; 9],
+    pub mental: PoolAssignment<CharacteristicGroupPool, 6>,
+    pub sensory: PoolAssignment<CharacteristicGroupPool, 6>,
+    pub social: PoolAssignment<CharacteristicGroupPool, 6>,
+    pub psyche: PoolAssignment<Vec<SingleCharacteristicRoll>, 9>,
+    pub aptitude: PoolAssignment<AptitudePoolRoll, 9>,
     pub characteristics: CharacterCharacteristics,
     pub aptitudes: CharacterAptitudes,
     pub lifepath: LifepathBuildConfig,
     pub skills: BTreeMap<String, usize>,
     pub skill_tree_filter: String,
-    pub skill_view_mode: String,
+    pub skill_view_mode: WizardSkillViewMode,
 }
 
 impl Default for CharacterWizardState {
@@ -72,27 +146,20 @@ impl Default for CharacterWizardState {
             active_step: 1,
             character_name: "New Operator".to_string(),
             roll_method: CharacteristicRollMethod::Method1DropLowestD5,
-            physical_pool: None,
-            physical_slots: [None; 6],
+            physical: PoolAssignment::default(),
             height_mass_roll: None,
             height_mass_manual_override: false,
-            mental_pool: None,
-            mental_slots: [None; 6],
-            sensory_pool: None,
-            sensory_slots: [None; 6],
-            social_pool: None,
-            social_slots: [None; 6],
-            psyche_mode: "CHOOSE".to_string(),
-            psyche_pool: None,
-            psyche_slots: [None; 9],
-            aptitude_pool: None,
-            aptitude_slots: [None; 9],
+            mental: PoolAssignment::default(),
+            sensory: PoolAssignment::default(),
+            social: PoolAssignment::default(),
+            psyche: PoolAssignment::default(),
+            aptitude: PoolAssignment::default(),
             characteristics: chars,
             aptitudes: apts,
             lifepath,
             skills,
             skill_tree_filter: "ALL".to_string(),
-            skill_view_mode: "ALL".to_string(),
+            skill_view_mode: WizardSkillViewMode::All,
         }
     }
 }
@@ -135,12 +202,12 @@ impl CharacterWizardState {
     /// Returns a mutable slice of slot assignments for `group_slug` (`"physical"`, `"mental"`, `"sensory"`, `"social"`, `"psyche"`, `"aptitude"`).
     pub(crate) fn slots_mut(&mut self, group_slug: &str) -> Option<&mut [Option<usize>]> {
         match group_slug {
-            "physical" => Some(&mut self.physical_slots),
-            "mental" => Some(&mut self.mental_slots),
-            "sensory" => Some(&mut self.sensory_slots),
-            "social" => Some(&mut self.social_slots),
-            "psyche" => Some(&mut self.psyche_slots),
-            "aptitude" => Some(&mut self.aptitude_slots),
+            "physical" => Some(&mut self.physical.slots),
+            "mental" => Some(&mut self.mental.slots),
+            "sensory" => Some(&mut self.sensory.slots),
+            "social" => Some(&mut self.social.slots),
+            "psyche" => Some(&mut self.psyche.slots),
+            "aptitude" => Some(&mut self.aptitude.slots),
             _ => None,
         }
     }
@@ -158,23 +225,23 @@ impl CharacterWizardState {
     pub fn sync_from_slots(&mut self) {
         for (pool_opt, slots, codes) in [
             (
-                self.physical_pool.as_ref(),
-                &self.physical_slots[..],
+                self.physical.pool.as_ref(),
+                &self.physical.slots[..],
                 &CharacteristicCode::PHYSICAL_SCALED[..],
             ),
             (
-                self.mental_pool.as_ref(),
-                &self.mental_slots[..],
+                self.mental.pool.as_ref(),
+                &self.mental.slots[..],
                 &CharacteristicCode::MENTAL_ALL[..],
             ),
             (
-                self.sensory_pool.as_ref(),
-                &self.sensory_slots[..],
+                self.sensory.pool.as_ref(),
+                &self.sensory.slots[..],
                 &CharacteristicCode::SENSORY_ALL[..],
             ),
             (
-                self.social_pool.as_ref(),
-                &self.social_slots[..],
+                self.social.pool.as_ref(),
+                &self.social.slots[..],
                 &CharacteristicCode::SOCIAL_ALL[..],
             ),
         ] {
@@ -204,18 +271,18 @@ impl CharacterWizardState {
             self.characteristics.hgt_m = hgt_m;
             self.characteristics.mas_kg = mas_kg;
         }
-        if let Some(ref pool) = self.psyche_pool {
+        if let Some(ref pool) = self.psyche.pool {
             for (idx, &code) in CharacteristicCode::PSYCHE_ALL.iter().enumerate() {
-                if let Some(slot) = self.psyche_slots[idx]
+                if let Some(slot) = self.psyche.slots[idx]
                     && let Some(r) = pool.get(slot)
                 {
                     self.characteristics.set_scale(code, r.total);
                 }
             }
         }
-        if let Some(ref pool) = self.aptitude_pool {
+        if let Some(ref pool) = self.aptitude.pool {
             for (idx, &code) in AptitudeCode::ALL.iter().enumerate() {
-                if let Some(slot) = self.aptitude_slots[idx]
+                if let Some(slot) = self.aptitude.slots[idx]
                     && let Some(&val) = pool.kept_values.get(slot)
                 {
                     self.aptitudes.set(code, val);
@@ -253,13 +320,12 @@ impl CharacterWizardState {
         let mut pool = roll_characteristic_group_pool(cat, self.roll_method, rng);
         pool.kept_values.sort_by(|a, b| b.cmp(a));
         match group_slug {
-            "physical" => self.physical_pool = Some(pool),
-            "mental" => self.mental_pool = Some(pool),
-            "sensory" => self.sensory_pool = Some(pool),
-            "social" => self.social_pool = Some(pool),
-            _ => {}
+            "physical" => self.physical.set_pool_in_order(pool),
+            "mental" => self.mental.set_pool_in_order(pool),
+            "sensory" => self.sensory.set_pool_in_order(pool),
+            "social" => self.social.set_pool_in_order(pool),
+            _ => return,
         }
-        self.assign_slots_in_order(group_slug);
         self.sync_from_slots();
     }
 
@@ -560,9 +626,7 @@ pub fn satya_wizard_roll_psyche_pool() {
             .map(|_| roll_characteristic_2d4_2d5(&mut roll_browser_die_i32))
             .collect();
         rolls.sort_by_key(|a| std::cmp::Reverse(a.total));
-        st.wizard.psyche_pool = Some(rolls);
-        st.wizard.assign_slots_in_order("psyche");
-        st.wizard.psyche_mode = "ROLL_POOL".to_string();
+        st.wizard.psyche.set_pool_in_order(rolls);
         st.wizard.sync_from_slots();
     });
     render_character_wizard();
@@ -577,8 +641,7 @@ pub fn satya_wizard_roll_psyche_pool() {
 #[wasm_bindgen]
 pub fn satya_wizard_reset_psyche_balanced() {
     with_state_mut(|st| {
-        st.wizard.psyche_mode = "CHOOSE".to_string();
-        st.wizard.psyche_slots = [None; 9];
+        st.wizard.psyche.clear_assignments();
         for code in CharacteristicCode::PSYCHE_ALL {
             st.wizard.characteristics.set_scale(code, 10);
         }
@@ -598,7 +661,7 @@ pub fn satya_wizard_set_psyche(code_str: String, raw_value: String) {
             .iter()
             .position(|&c| c == code)
         {
-            st.wizard.psyche_slots[p_idx] = None;
+            st.wizard.psyche.slots[p_idx] = None;
         }
         st.wizard.characteristics.set_scale(code, val);
     });
@@ -611,8 +674,7 @@ pub fn satya_wizard_roll_aptitudes() {
     with_state_mut(|st| {
         let mut pool = roll_aptitude_pool_11_drop_2(&mut roll_browser_die_i32);
         pool.kept_values.sort_by(|a, b| b.cmp(a));
-        st.wizard.aptitude_pool = Some(pool);
-        st.wizard.assign_slots_in_order("aptitude");
+        st.wizard.aptitude.set_pool_in_order(pool);
         st.wizard.sync_from_slots();
     });
     render_character_wizard();
@@ -703,7 +765,7 @@ pub fn satya_wizard_update_career_term(term_idx: usize, field: String, raw_value
 pub fn satya_wizard_set_skill_filter(tree_code: String, view_mode: String) {
     with_state_mut(|st| {
         st.wizard.skill_tree_filter = tree_code.trim().to_ascii_uppercase();
-        st.wizard.skill_view_mode = view_mode.trim().to_ascii_uppercase();
+        st.wizard.skill_view_mode = WizardSkillViewMode::from_code_str(&view_mode);
     });
     render_character_wizard();
 }
@@ -854,28 +916,28 @@ mod tests {
         wiz.roll_group_with("physical", &mut rng);
 
         assert_eq!(
-            wiz.physical_slots,
+            wiz.physical.slots,
             [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)]
         );
-        let kept = wiz.physical_pool.as_ref().unwrap().kept_values.clone();
+        let kept = wiz.physical.pool.as_ref().unwrap().kept_values.clone();
         assert!(kept[0] > kept[5]);
         assert_eq!(wiz.characteristics.spd, kept[0]);
         assert_eq!(wiz.characteristics.fit, kept[5]);
 
         // Swap SPD (index 0) with slot 5 (currently held by FIT at index 5)
         wiz.assign_slot("physical", 0, Some(5));
-        assert_eq!(wiz.physical_slots[0], Some(5));
-        assert_eq!(wiz.physical_slots[5], Some(0));
+        assert_eq!(wiz.physical.slots[0], Some(5));
+        assert_eq!(wiz.physical.slots[5], Some(0));
         assert_eq!(wiz.characteristics.spd, kept[5]);
         assert_eq!(wiz.characteristics.fit, kept[0]);
 
         // Social group now uses symmetric 6-slot pool across COM, PRE, ELO, SAV, BEA, WRM
         wiz.roll_group_with("social", &mut rng);
         assert_eq!(
-            wiz.social_slots,
+            wiz.social.slots,
             [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)]
         );
-        let soc_kept = wiz.social_pool.as_ref().unwrap().kept_values.clone();
+        let soc_kept = wiz.social.pool.as_ref().unwrap().kept_values.clone();
         assert_eq!(soc_kept.len(), 6);
         assert_eq!(wiz.characteristics.sav, soc_kept[3]);
         assert_eq!(wiz.characteristics.bea, soc_kept[4]);
@@ -889,7 +951,7 @@ mod tests {
         let mut wiz = CharacterWizardState::default();
         let mut rng = make_cycling_die();
         wiz.roll_group_with("physical", &mut rng);
-        let kept = wiz.physical_pool.as_ref().unwrap().kept_values.clone();
+        let kept = wiz.physical.pool.as_ref().unwrap().kept_values.clone();
         assert!(kept[0] > kept[5]);
 
         // Assign FOR (index 1) to lowest slot (5), then roll correlated Height/Mass

@@ -90,6 +90,29 @@ pub fn compute_active_drawer_envelope(
     compute_tactical_pool(&params)
 }
 
+/// Quick Tactical Triad (`T / C / F`) allocation preset in `#ttrpg-triad-preset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum TriadPreset {
+    #[default]
+    Balanced,
+    BlitzTempo,
+    MaxControl,
+    HeavyForce,
+}
+
+impl TriadPreset {
+    /// Parses a UI preset slug (`"balanced"`, `"blitz_tempo"`, `"max_control"`, `"heavy_force"`).
+    #[must_use]
+    pub fn from_slug(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "blitz_tempo" => Self::BlitzTempo,
+            "max_control" => Self::MaxControl,
+            "heavy_force" => Self::HeavyForce,
+            _ => Self::Balanced,
+        }
+    }
+}
+
 /// Computes a valid `(Tempo, Control, Force)` integer split for a preset mode (`"balanced"`,
 /// `"blitz_tempo"`, `"max_control"`, or `"heavy_force"`) bounded by `envelope.p_eff` and aspect caps.
 pub fn compute_preset_triad_allocation(
@@ -102,29 +125,29 @@ pub fn compute_preset_triad_allocation(
     let c_cap = envelope.control_cap.max(0);
     let f_cap = envelope.force_cap.max(0);
 
-    let (mut t, mut c, mut f) = match preset {
-        "blitz_tempo" => {
+    let (mut t, mut c, mut f) = match TriadPreset::from_slug(preset) {
+        TriadPreset::BlitzTempo => {
             let t0 = t_cap.min(p_eff);
             let rem = (p_eff - t0).max(0);
             let c0 = (rem / 2).min(c_cap);
             let f0 = (rem - c0).min(f_cap);
             (t0, c0, f0)
         }
-        "max_control" => {
+        TriadPreset::MaxControl => {
             let c0 = c_cap.min(p_eff);
             let rem = (p_eff - c0).max(0);
             let t0 = (rem / 2).min(t_cap);
             let f0 = (rem - t0).min(f_cap);
             (t0, c0, f0)
         }
-        "heavy_force" => {
+        TriadPreset::HeavyForce => {
             let f0 = f_cap.min(p_eff);
             let rem = (p_eff - f0).max(0);
             let c0 = (rem / 2).min(c_cap);
             let t0 = (rem - c0).min(t_cap);
             (t0, c0, f0)
         }
-        _ => (b.min(t_cap), b.min(c_cap), b.min(f_cap)),
+        TriadPreset::Balanced => (b.min(t_cap), b.min(c_cap), b.min(f_cap)),
     };
 
     while t + c + f > p_eff && (t > 0 || c > 0 || f > 0) {
@@ -197,11 +220,8 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
             combat_tracker_html,
             drawer_warning_html: None,
             planned_action: PlannedCombatActionState {
-                technique_code: None,
-                technique_name: None,
-                tempo,
-                control,
-                force,
+                technique: None,
+                triad: Triad::new(tempo, control, force),
                 p_eff: env.p_eff,
                 effective_tc: None,
                 valid: true,
@@ -282,11 +302,8 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
     });
 
     let planned_action = PlannedCombatActionState {
-        technique_code: Some(tech_id.as_str().to_string()),
-        technique_name: Some(spec.name.to_string()),
-        tempo,
-        control,
-        force,
+        technique: Some(tech_id),
+        triad: Triad::new(tempo, control, force),
         p_eff: env.p_eff,
         effective_tc: Some(res.effective_tc),
         valid: res.valid,
@@ -374,6 +391,42 @@ pub fn satya_on_combat_tracker_technique_change() {
     satya_update_cascade_preview();
 }
 
+/// DOM inputs shared across `#ttrpg-drawer` triad preset/preview handlers and `satya_roll_task`.
+#[derive(Debug, Clone)]
+pub(crate) struct TtrpgDrawerInputs {
+    pub technique_raw: String,
+    pub tempo: Option<i32>,
+    pub control: Option<i32>,
+    pub force: Option<i32>,
+    pub skill_n: usize,
+    pub control_c: i32,
+    pub fatigue: i32,
+    pub wound_shock: f32,
+}
+
+impl TtrpgDrawerInputs {
+    pub(crate) fn read_from_dom() -> Self {
+        Self {
+            technique_raw: select_value("ttrpg-action-technique"),
+            tempo: input_value("ttrpg-pool-tempo").parse::<i32>().ok(),
+            control: input_value("ttrpg-pool-control").parse::<i32>().ok(),
+            force: input_value("ttrpg-pool-force").parse::<i32>().ok(),
+            skill_n: input_value("ttrpg-skill-level")
+                .parse::<usize>()
+                .unwrap_or(3)
+                .clamp(1, 10),
+            control_c: input_value("ttrpg-control-c")
+                .parse::<i32>()
+                .unwrap_or(12)
+                .clamp(1, 20),
+            fatigue: input_value("ttrpg-fatigue").parse::<i32>().unwrap_or(0),
+            wound_shock: input_value("ttrpg-wound-shock")
+                .parse::<f32>()
+                .unwrap_or(0.0),
+        }
+    }
+}
+
 /// Applies the selected `#ttrpg-triad-preset` (`"balanced"`, `"blitz_tempo"`, `"max_control"`, `"heavy_force"`)
 /// to `#ttrpg-pool-tempo`, `#ttrpg-pool-control`, and `#ttrpg-pool-force`.
 #[wasm_bindgen]
@@ -383,24 +436,18 @@ pub fn satya_apply_triad_preset() {
         satya_update_drawer_triad_preview();
         return;
     }
-    let tech_raw = select_value("ttrpg-action-technique");
-    let is_ranged = resolve_combat_technique_from_select(&tech_raw)
+    let inputs = TtrpgDrawerInputs::read_from_dom();
+    let is_ranged = resolve_combat_technique_from_select(&inputs.technique_raw)
         .map(|tid| tid.spec().allowed_ranged && !tid.spec().allowed_unarmed)
         .unwrap_or(false);
-    let skill_n = input_value("ttrpg-skill-level")
-        .parse::<usize>()
-        .unwrap_or(3)
-        .clamp(1, 10);
-    let control_c = input_value("ttrpg-control-c")
-        .parse::<i32>()
-        .unwrap_or(12)
-        .clamp(1, 20);
-    let fatigue = input_value("ttrpg-fatigue").parse::<i32>().unwrap_or(0);
-    let wound_shock = input_value("ttrpg-wound-shock")
-        .parse::<f32>()
-        .unwrap_or(0.0);
 
-    let env = compute_active_drawer_envelope(control_c, skill_n, is_ranged, fatigue, wound_shock);
+    let env = compute_active_drawer_envelope(
+        inputs.control_c,
+        inputs.skill_n,
+        is_ranged,
+        inputs.fatigue,
+        inputs.wound_shock,
+    );
     let (t, c, f) = compute_preset_triad_allocation(
         &env,
         if preset.is_empty() {
@@ -420,41 +467,17 @@ pub fn satya_apply_triad_preset() {
 /// or any drawer stat changes.
 #[wasm_bindgen]
 pub fn satya_update_drawer_triad_preview() {
-    let tech_raw = select_value("ttrpg-action-technique");
-    let tempo = input_value("ttrpg-pool-tempo")
-        .parse::<i32>()
-        .unwrap_or(7)
-        .max(0);
-    let control = input_value("ttrpg-pool-control")
-        .parse::<i32>()
-        .unwrap_or(7)
-        .max(0);
-    let force = input_value("ttrpg-pool-force")
-        .parse::<i32>()
-        .unwrap_or(7)
-        .max(0);
-    let skill_n = input_value("ttrpg-skill-level")
-        .parse::<usize>()
-        .unwrap_or(3)
-        .clamp(1, 10);
-    let control_c = input_value("ttrpg-control-c")
-        .parse::<i32>()
-        .unwrap_or(12)
-        .clamp(1, 20);
-    let fatigue = input_value("ttrpg-fatigue").parse::<i32>().unwrap_or(0);
-    let wound_shock = input_value("ttrpg-wound-shock")
-        .parse::<f32>()
-        .unwrap_or(0.0);
+    let inputs = TtrpgDrawerInputs::read_from_dom();
 
     let out = evaluate_drawer_triad_preview(&DrawerTriadInputs {
-        technique_raw: &tech_raw,
-        tempo,
-        control,
-        force,
-        skill_c: control_c,
-        skill_n,
-        fatigue_level: fatigue,
-        wound_shock_index: wound_shock,
+        technique_raw: &inputs.technique_raw,
+        tempo: inputs.tempo.unwrap_or(7).max(0),
+        control: inputs.control.unwrap_or(7).max(0),
+        force: inputs.force.unwrap_or(7).max(0),
+        skill_c: inputs.control_c,
+        skill_n: inputs.skill_n,
+        fatigue_level: inputs.fatigue,
+        wound_shock_index: inputs.wound_shock,
     });
     set_html("combat-action-mode-readout", &out.combat_tracker_html);
     if let Some(warn) = out.drawer_warning_html {
@@ -555,7 +578,7 @@ mod tests {
             wound_shock_index: 0.0,
         });
         assert!(non_combat_out.drawer_warning_html.is_none());
-        assert_eq!(non_combat_out.planned_action.technique_code, None);
+        assert_eq!(non_combat_out.planned_action.technique, None);
         assert!(non_combat_out.planned_action.valid);
 
         let env = compute_active_drawer_envelope(12, 3, false, 0, 0.0);
@@ -571,10 +594,7 @@ mod tests {
             wound_shock_index: 0.0,
         });
         assert!(valid_out.drawer_warning_html.is_none());
-        assert_eq!(
-            valid_out.planned_action.technique_code.as_deref(),
-            Some("punch")
-        );
+        assert_eq!(valid_out.planned_action.technique_code(), Some("punch"));
         assert!(valid_out.planned_action.effective_tc.is_some());
         assert!(valid_out.planned_action.valid);
 

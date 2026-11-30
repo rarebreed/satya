@@ -1915,8 +1915,7 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
     let ai_mass_kg = if bp.onboard_ai.is_some() { 0.35 } else { 0.0 };
     let ai_cost_usd = ai_spec.map_or(0, |s| s.hardware_cost_usd / 4);
 
-    let max_payload_kg =
-        ((ch.max_payload_kg * act.payload_capacity_mult) * 100.0).round() / 100.0;
+    let max_payload_kg = ((ch.max_payload_kg * act.payload_capacity_mult) * 100.0).round() / 100.0;
     let powerplant_mass_delta = (ch.base_mass_kg * pwr.payload_mass_fraction_added).max(-0.2);
 
     let mut payload_mass_kg = armor_mass_kg
@@ -1928,8 +1927,10 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
     let mut total_energy_wh = ch.base_battery_wh * pwr.energy_wh_multiplier;
     let mut total_power_draw_w =
         ch.base_power_draw_w + opt.power_draw_w + cool.power_draw_w + ai_draw_w;
-    let mut acoustic_hea_mod =
-        ch.base_acoustic_hea_mod + pwr.acoustic_hea_mod + cool.acoustic_hea_mod + act.acoustic_hea_mod;
+    let mut acoustic_hea_mod = ch.base_acoustic_hea_mod
+        + pwr.acoustic_hea_mod
+        + cool.acoustic_hea_mod
+        + act.acoustic_hea_mod;
     let mut total_cost_usd = ch.base_cost_usd
         + extra_pr * 1200
         + opt.cost_usd
@@ -1940,7 +1941,10 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
         + if bp.emp_hardened { 1400 } else { 0 };
     let mut access_class = max_access_class(
         ch.access_class,
-        max_access_class(opt.access_class, max_access_class(pwr.access_class, act.access_class)),
+        max_access_class(
+            opt.access_class,
+            max_access_class(pwr.access_class, act.access_class),
+        ),
     );
 
     let (mut comms_used, mut util_used, mut wpn_used) = (0u8, 0u8, 0u8);
@@ -1999,9 +2003,8 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
             / 10.0;
     let cooling_capacity_w =
         ((ch.base_thermal_dissipation_w * cool.dissipation_multiplier) * 10.0).round() / 10.0;
-    let thermal_margin_pct = (((cooling_capacity_w - waste_heat_w) / cooling_capacity_w.max(1.0))
-        * 100.0)
-        .round();
+    let thermal_margin_pct =
+        (((cooling_capacity_w - waste_heat_w) / cooling_capacity_w.max(1.0)) * 100.0).round();
     let thermal_throttling = waste_heat_w > cooling_capacity_w + 1e-6;
     if thermal_throttling {
         warnings.push(format!(
@@ -2014,7 +2017,8 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
         + act.lwir_signature_delta
         + if thermal_throttling { 2 } else { 0 };
 
-    let endurance_min = ((total_energy_wh / total_power_draw_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+    let endurance_min =
+        ((total_energy_wh / total_power_draw_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
     let thermal_speed_mult = if thermal_throttling { 0.80 } else { 1.0 };
     let speed_factor = if !airworthy_or_mobile {
         0.0
@@ -2031,7 +2035,11 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
         DroneControlLinkMode::RfEncryptedFhss => {
             let eccm = bp.rf_eccm_tier.spec();
             access_class = max_access_class(access_class, eccm.access_class);
-            (2 + eccm.auto_triangulation_bonus, eccm.immune_to_rf_jamming, eccm.cost_usd)
+            (
+                2 + eccm.auto_triangulation_bonus,
+                eccm.immune_to_rf_jamming,
+                eccm.cost_usd,
+            )
         }
     };
     total_cost_usd += link_cost;
@@ -2056,9 +2064,9 @@ pub fn evaluate_custom_drone_design(bp: &CustomDroneBlueprint) -> CustomDroneDes
         );
     }
 
-    let scaled_cost =
-        ((f64::from(total_cost_usd)) * (1.0 + 0.15 * (comp.parts_cost_multiplier - 1.0))).round()
-            as i32;
+    let scaled_cost = ((f64::from(total_cost_usd))
+        * (1.0 + 0.15 * (comp.parts_cost_multiplier - 1.0)))
+        .round() as i32;
 
     CustomDroneDesignEval {
         chassis: bp.chassis,

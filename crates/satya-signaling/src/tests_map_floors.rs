@@ -391,7 +391,11 @@ async fn multi_floor_mansion_generation_floor_switch_and_cross_floor_token_move(
         .floors
         .iter()
         .find(|f| f.floor_index == 0)
-        .and_then(|f| f.props.iter().find(|p| p.kind == satya_schema::PropKind::Stairwell))
+        .and_then(|f| {
+            f.props
+                .iter()
+                .find(|p| p.kind == satya_schema::PropKind::Stairwell)
+        })
         .map(|p| p.center_cm())
         .unwrap_or_else(|| {
             f2_map
@@ -711,7 +715,10 @@ async fn test_cross_floor_move_requires_vertical_portal_proximity() {
     let far_to_stair_resp = tower::ServiceExt::oneshot(app.clone(), far_to_stair_req)
         .await
         .unwrap();
-    assert_eq!(far_to_stair_resp.status(), axum::http::StatusCode::BAD_REQUEST);
+    assert_eq!(
+        far_to_stair_resp.status(),
+        axum::http::StatusCode::BAD_REQUEST
+    );
 
     // Stage player onto the 1F stairwell (<= 2.5m), then climbing onto 2F stairwell succeeds
     let stage_portal_req = axum::http::Request::builder()
@@ -817,7 +824,11 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         .authenticate_user("sara_valkyrie", "satya-truth-2026")
         .await
         .unwrap();
-    let gm_user = state.auth.verify_auth_token(&gm_auth.auth_token).await.unwrap();
+    let gm_user = state
+        .auth
+        .verify_auth_token(&gm_auth.auth_token)
+        .await
+        .unwrap();
     let sara_user = state
         .auth
         .verify_auth_token(&sara_auth.auth_token)
@@ -839,7 +850,13 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         .unwrap();
     state
         .auth
-        .join_session(&sara_user, "w2-floor-door", "pass", SessionRole::Player, None)
+        .join_session(
+            &sara_user,
+            "w2-floor-door",
+            "pass",
+            SessionRole::Player,
+            None,
+        )
         .await
         .unwrap();
 
@@ -883,14 +900,8 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         7,
     );
     map.notes = Some("SECRET_GM_NOTES_SHOULD_BE_STRIPPED".to_string());
-    let stair = satya_maps::map_dressing::make_prop(
-        satya_schema::PropKind::Stairwell,
-        2,
-        2,
-        0,
-        None,
-        0,
-    );
+    let stair =
+        satya_maps::map_dressing::make_prop(satya_schema::PropKind::Stairwell, 2, 2, 0, None, 0);
     let f0_edges = vec![
         MapWallEdge {
             x: 3,

@@ -21,7 +21,7 @@ use satya_schema::{
     UpdateProfileRequest, subjects,
 };
 use satya_storage::TopicMetricsSnapshot;
-use satya_web::render_satya_app_html;
+use satya_web_ssr::render_satya_app_html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::net::SocketAddr;
@@ -71,7 +71,11 @@ pub async fn register_handler(
     Json(req): Json<RegisterRequest>,
 ) -> impl IntoResponse {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
-    let reg_limit = state.storage.config().quotas.max_registrations_per_ip_per_hour;
+    let reg_limit = state
+        .storage
+        .config()
+        .quotas
+        .max_registrations_per_ip_per_hour;
     if let Err(retry_secs) = state
         .rate_limiter
         .check_and_record("register_ip", &ip, reg_limit, Duration::from_secs(3600))
@@ -1022,11 +1026,17 @@ pub async fn join_session_handler(
                     target_participant: None,
                     password_protected: true,
                     roster_snapshot: roster.clone(),
-                    reason: Some(if req.approval_token.as_deref().is_some_and(|s| !s.trim().is_empty()) {
-                        "Authenticated user joined with GM approval grant".to_string()
-                    } else {
-                        "Authenticated user joined with valid session password".to_string()
-                    }),
+                    reason: Some(
+                        if req
+                            .approval_token
+                            .as_deref()
+                            .is_some_and(|s| !s.trim().is_empty())
+                        {
+                            "Authenticated user joined with GM approval grant".to_string()
+                        } else {
+                            "Authenticated user joined with valid session password".to_string()
+                        },
+                    ),
                 };
                 let _ = state.storage.log_session_lifecycle(&ev).await;
             }
@@ -1227,7 +1237,11 @@ pub async fn update_profile_handler(
 
     match state
         .auth
-        .update_user_profile(&user.user_id, req.display_name.as_deref(), req.email.as_deref())
+        .update_user_profile(
+            &user.user_id,
+            req.display_name.as_deref(),
+            req.email.as_deref(),
+        )
         .await
     {
         Ok(updated) => (

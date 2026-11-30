@@ -798,10 +798,22 @@ fn dress_urban_street_props(b: &mut SectorBuilder, bw: i32, bh: i32, cx: i32, cy
     {
         b.scatter_filtered(PropKind::WoodCrate, whole, 1, false, off_road);
     }
-    b.scatter_filtered(PropKind::StreetLamp, whole, (scale / 2).max(1), w >= 16, off_road);
+    b.scatter_filtered(
+        PropKind::StreetLamp,
+        whole,
+        (scale / 2).max(1),
+        w >= 16,
+        off_road,
+    );
     b.scatter_filtered(PropKind::AtmKiosk, whole, 1, w >= 16, off_road);
     if w >= 20 && h >= 14 {
-        b.scatter_filtered(PropKind::PatioUmbrellaTable, whole, (scale / 2).max(1), true, off_road);
+        b.scatter_filtered(
+            PropKind::PatioUmbrellaTable,
+            whole,
+            (scale / 2).max(1),
+            true,
+            off_road,
+        );
         b.scatter_filtered(PropKind::BusShelter, whole, 1, true, off_road);
     }
 }

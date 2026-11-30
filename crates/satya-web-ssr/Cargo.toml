@@ -1,0 +1,24 @@
+[package]
+name = "satya-web-ssr"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Enables quick-fill demo account buttons on the login card for local development only (never enabled in prod).
+demo-accounts = ["satya-web/demo-accounts"]
+
+[dependencies]
+satya-web = { path = "../satya-web" }
+satya-map-art = { path = "../satya-map-art" }
+satya-3d-assets = { path = "../satya-3d-assets" }
+satya-schema = { path = "../satya-schema" }
+satya-rules-book = { path = "../satya-rules-book" }
+satya-engine = { path = "../satya-engine" }
+satya-maps = { path = "../satya-maps" }
+satya-campaign = { path = "../satya-campaign" }
+leptos.workspace = true
+serde.workspace = true
+serde_json.workspace = true

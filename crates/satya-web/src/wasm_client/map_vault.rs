@@ -2,9 +2,9 @@
 //! offline browser `localStorage` persistence, and portable `.satyamap` file export/import.
 
 use crate::wasm_client::dom::{
-    escape_html, fetch_json, input_value, local_storage_get, local_storage_set, prompt_save_bytes,
-    read_first_file_bytes, select_value, set_button_disabled, set_class, set_display, set_html,
-    set_input_value, set_text, slugify_identifier,
+    escape_html, fetch_json, input_value, local_storage_get, local_storage_set, now_utc_us,
+    prompt_save_bytes, read_first_file_bytes, select_value, set_button_disabled, set_class,
+    set_display, set_html, set_input_value, set_text, slugify_identifier,
 };
 use crate::wasm_client::map_2d_camera::local_user_can_author_map;
 use crate::wasm_client::map_3d::{
@@ -12,9 +12,9 @@ use crate::wasm_client::map_3d::{
 };
 use crate::wasm_client::state::with_state;
 use satya_schema::{
-    GenerateSessionMapRequest, GmMapUpdateRequest, MapSurfaceFeature, SAVED_MAP_FORMAT_VERSION,
-    SaveMapRequest, SaveMapResponse, SavedMapBundle, SavedMapListResponse, SavedMapRecordResponse,
-    SavedMapSummary, SurfaceShapeKind,
+    GenerateSessionMapRequest, GmMapUpdateRequest, SAVED_MAP_FORMAT_VERSION, SaveMapRequest,
+    SaveMapResponse, SavedMapBundle, SavedMapListResponse, SavedMapRecordResponse, SavedMapSummary,
+    validate_map_dimensions,
 };
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -24,9 +24,6 @@ use wasm_bindgen_futures::spawn_local;
 pub const LOCAL_SAVED_MAPS_STORAGE_KEY: &str = "satya.saved_maps.v1";
 
 const MAX_LOCAL_SAVED_MAPS: usize = 20;
-const MIN_MAP_DIM: i32 = 8;
-const MAX_MAP_WIDTH: i32 = 240;
-const MAX_MAP_HEIGHT: i32 = 180;
 
 #[derive(Debug, Clone, Default)]
 struct MapVaultState {
@@ -47,17 +44,6 @@ where
     F: FnOnce(&mut MapVaultState) -> R,
 {
     MAP_VAULT_STATE.with(|c| f(&mut c.borrow_mut()))
-}
-
-fn now_utc_us() -> i64 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        (js_sys::Date::now() * 1000.0) as i64
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        0
-    }
 }
 
 /// Formats `<option>` elements for `#map-saved-select` from [`SavedMapSummary`] records.
@@ -107,34 +93,14 @@ pub fn serialize_saved_map_bundle_json(
         saved_at_us,
         map: normalized,
     };
-    serde_json::to_vec_pretty(&bundle).map_err(|err| format!("Failed to serialize battlemap: {err}"))
-}
-
-fn validate_surface_pts(sf: &MapSurfaceFeature) -> Result<(), String> {
-    let min_pts = match sf.shape {
-        SurfaceShapeKind::Polygon | SurfaceShapeKind::OrganicClosed => 3,
-        SurfaceShapeKind::RibbonSpline => 2,
-    };
-    if sf.points_cm.len() < min_pts {
-        return Err(format!(
-            "Surface feature '{}' requires at least {min_pts} control points",
-            sf.kind.label()
-        ));
-    }
-    Ok(())
+    serde_json::to_vec_pretty(&bundle)
+        .map_err(|err| format!("Failed to serialize battlemap: {err}"))
 }
 
 /// Parses and validates an imported `.satyamap` bundle or bare [`GmMapUpdateRequest`] JSON bytes.
 pub fn parse_imported_map_bytes(bytes: &[u8]) -> Result<GmMapUpdateRequest, String> {
     let mut map = SavedMapBundle::parse_json_bytes(bytes)?;
-    if !(MIN_MAP_DIM..=MAX_MAP_WIDTH).contains(&map.grid_width)
-        || !(MIN_MAP_DIM..=MAX_MAP_HEIGHT).contains(&map.grid_height)
-    {
-        return Err(format!(
-            "Map dimensions {}x{} out of valid bounds ({MIN_MAP_DIM}..={MAX_MAP_WIDTH} x {MIN_MAP_DIM}..={MAX_MAP_HEIGHT})",
-            map.grid_width, map.grid_height
-        ));
-    }
+    validate_map_dimensions(map.grid_width, map.grid_height)?;
     map.cell_size_cm = if map.cell_size_cm <= 0 {
         100
     } else {
@@ -147,11 +113,11 @@ pub fn parse_imported_map_bytes(bytes: &[u8]) -> Result<GmMapUpdateRequest, Stri
         trimmed.chars().take(120).collect()
     };
     for sf in &map.surfaces {
-        validate_surface_pts(sf)?;
+        sf.validate_points()?;
     }
     for fl in &map.floors {
         for sf in &fl.surfaces {
-            validate_surface_pts(sf)?;
+            sf.validate_points()?;
         }
     }
     map.sync_active_floor_snapshot();
@@ -176,7 +142,8 @@ fn upsert_local_saved_map_bundle(
     let is_ephemeral =
         incoming_id.is_empty() || incoming_id == "map-default" || incoming_id == "map-starter";
 
-    if !save_as_new && !is_ephemeral
+    if !save_as_new
+        && !is_ephemeral
         && let Some(slot) = bundles.iter_mut().find(|b| b.map.map_id == incoming_id)
     {
         slot.map = map.clone();
@@ -326,15 +293,14 @@ pub fn reset_map_vault_client_cache() {
 fn push_loaded_map_to_active_session_if_connected(map: GmMapUpdateRequest) {
     if crate::wasm_client::map_3d::is_map_draft_mode() {
         with_vault_mut(|v| {
-            v.feedback = "Loaded into Local Draft — click 'Push Draft to Session' when ready"
-                .to_string();
+            v.feedback =
+                "Loaded into Local Draft — click 'Push Draft to Session' when ready".to_string();
             v.feedback_is_error = false;
         });
         sync_map_vault_dom();
         return;
     }
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
+    let Some((token, sid)) = crate::wasm_client::map_3d::session_map_auth() else {
         return;
     };
     if !local_user_can_author_map() {
@@ -346,14 +312,7 @@ fn push_loaded_map_to_active_session_if_connected(map: GmMapUpdateRequest) {
         ..Default::default()
     };
     spawn_local(async move {
-        match fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
+        match crate::wasm_client::map_3d::request_session_map_post(&sid, &token, &req).await {
             Ok(updated) => apply_incoming_map_update(&updated),
             Err(err) => {
                 with_vault_mut(|v| {

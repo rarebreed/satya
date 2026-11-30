@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
+
 from satya_ml.texture_gen.prop_catalog_interior import (
     BATCH_3_LIVING_BEDROOM_IDS,
     BATCH_4_KITCHEN_BATH_BAR_IDS,
@@ -616,28 +618,49 @@ PROP_SPRITE_CATALOG: tuple[PropSpriteSpec, ...] = (
     _CLINIC_PROP_SPECS + INTERIOR_PROP_SPECS + WORLD_PROP_SPECS + PACK_PROP_SPECS
 )
 
-_BATCH_IDS: dict[str, tuple[str, ...]] = {
-    "pilot": PILOT_CLINIC_PROP_IDS,
-    "batch1": PILOT_CLINIC_PROP_IDS,
-    "batch2": BATCH_2_CLINIC_PROP_IDS,
-    "batch3": BATCH_3_LIVING_BEDROOM_IDS,
-    "batch4": BATCH_4_KITCHEN_BATH_BAR_IDS,
-    "batch5": BATCH_5_OFFICE_CLINICAL_PORTALS_IDS,
-    "batch6": BATCH_6_LAB_RETAIL_INDUSTRIAL_IDS,
-    "batch7": BATCH_7_OUTDOOR_VEHICLES_INFRA_IDS,
-    "batch8": BATCH_8_CAFE_RETAIL_IDS,
-    "batch9": BATCH_9_INDUSTRIAL_FARM_IDS,
-    "batch10": BATCH_10_SCIFI_OFFICE_STREET_IDS,
-    "batch11": BATCH_11_RESTROOM_DINER_FARM_IDS,
-    "batch12": BATCH_12_INDOOR_TRASH_IDS,
-    "packs": (
+class PropBatch(StrEnum):
+    """Canonical batch selectors accepted by `select_prop_sprite_specs` and `prop_cli`."""
+
+    PILOT = "pilot"
+    BATCH1 = "batch1"
+    BATCH2 = "batch2"
+    BATCH3 = "batch3"
+    BATCH4 = "batch4"
+    BATCH5 = "batch5"
+    BATCH6 = "batch6"
+    BATCH7 = "batch7"
+    BATCH8 = "batch8"
+    BATCH9 = "batch9"
+    BATCH10 = "batch10"
+    BATCH11 = "batch11"
+    BATCH12 = "batch12"
+    PACKS = "packs"
+    REMAINING = "remaining"
+    ALL = "all"
+
+
+_BATCH_IDS: dict[PropBatch, tuple[str, ...]] = {
+    PropBatch.PILOT: PILOT_CLINIC_PROP_IDS,
+    PropBatch.BATCH1: PILOT_CLINIC_PROP_IDS,
+    PropBatch.BATCH2: BATCH_2_CLINIC_PROP_IDS,
+    PropBatch.BATCH3: BATCH_3_LIVING_BEDROOM_IDS,
+    PropBatch.BATCH4: BATCH_4_KITCHEN_BATH_BAR_IDS,
+    PropBatch.BATCH5: BATCH_5_OFFICE_CLINICAL_PORTALS_IDS,
+    PropBatch.BATCH6: BATCH_6_LAB_RETAIL_INDUSTRIAL_IDS,
+    PropBatch.BATCH7: BATCH_7_OUTDOOR_VEHICLES_INFRA_IDS,
+    PropBatch.BATCH8: BATCH_8_CAFE_RETAIL_IDS,
+    PropBatch.BATCH9: BATCH_9_INDUSTRIAL_FARM_IDS,
+    PropBatch.BATCH10: BATCH_10_SCIFI_OFFICE_STREET_IDS,
+    PropBatch.BATCH11: BATCH_11_RESTROOM_DINER_FARM_IDS,
+    PropBatch.BATCH12: BATCH_12_INDOOR_TRASH_IDS,
+    PropBatch.PACKS: (
         BATCH_8_CAFE_RETAIL_IDS
         + BATCH_9_INDUSTRIAL_FARM_IDS
         + BATCH_10_SCIFI_OFFICE_STREET_IDS
         + BATCH_11_RESTROOM_DINER_FARM_IDS
         + BATCH_12_INDOOR_TRASH_IDS
     ),
-    "remaining": (
+    PropBatch.REMAINING: (
         BATCH_3_LIVING_BEDROOM_IDS
         + BATCH_4_KITCHEN_BATH_BAR_IDS
         + BATCH_5_OFFICE_CLINICAL_PORTALS_IDS
@@ -656,19 +679,20 @@ def get_prop_sprite_spec(sprite_id: str) -> PropSpriteSpec:
 
 
 def select_prop_sprite_specs(
-    *, pilot: bool = False, batch: str | None = None, only: str | None = None
+    *, pilot: bool = False, batch: PropBatch | str | None = None, only: str | None = None
 ) -> list[PropSpriteSpec]:
     """Select all, batch (`pilot`, `batch1`..`batch7`, `remaining`, `all`), or comma-separated specs."""
     if only:
         wanted = [item.strip() for item in only.split(",") if item.strip()]
         return [get_prop_sprite_spec(item) for item in wanted]
     if batch is not None:
-        key = batch.strip().lower()
-        if key == "all":
+        try:
+            key = PropBatch(batch.strip().lower()) if isinstance(batch, str) else batch
+        except ValueError as exc:
+            raise ValueError(f"Unknown prop sprite batch: {batch!r}") from exc
+        if key == PropBatch.ALL:
             return list(PROP_SPRITE_CATALOG)
-        ids = _BATCH_IDS.get(key)
-        if ids is None:
-            raise ValueError(f"Unknown prop sprite batch: {batch!r}")
+        ids = _BATCH_IDS[key]
         return [get_prop_sprite_spec(item) for item in ids]
     if pilot:
         return [get_prop_sprite_spec(item) for item in PILOT_CLINIC_PROP_IDS]
@@ -691,6 +715,7 @@ __all__ = [
     "PILOT_CLINIC_PROP_IDS",
     "PROP_SPRITE_CATALOG",
     "PROP_STYLE_PREAMBLE",
+    "PropBatch",
     "PropSpriteSpec",
     "get_prop_sprite_spec",
     "prop_prompt",

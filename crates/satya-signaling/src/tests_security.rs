@@ -156,10 +156,8 @@ async fn test_wave2_login_rate_limit_retry_after_and_xff_spoof_ignored() {
     // Confirm extract_client_ip ignores X-Forwarded-For by default.
     let mut hdrs = HeaderMap::new();
     hdrs.insert("x-forwarded-for", HeaderValue::from_static("1.2.3.4"));
-    let extracted = crate::rate_limit::extract_client_ip(
-        &hdrs,
-        Some("198.51.100.7".parse().unwrap()),
-    );
+    let extracted =
+        crate::rate_limit::extract_client_ip(&hdrs, Some("198.51.100.7".parse().unwrap()));
     assert_eq!(extracted, "198.51.100.7");
 
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -183,7 +181,11 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         .authenticate_user("tok_user", "strong-pass-1")
         .await
         .unwrap();
-    let user = state.auth.verify_auth_token(&reg1.auth_token).await.unwrap();
+    let user = state
+        .auth
+        .verify_auth_token(&reg1.auth_token)
+        .await
+        .unwrap();
     let (join_tok, claims_participant, _) = state
         .auth
         .create_session(
@@ -220,10 +222,9 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         .await
         .unwrap();
     assert_eq!(ticket_resp.status(), StatusCode::OK);
-    let ticket_body: serde_json::Value = serde_json::from_slice(
-        &to_bytes(ticket_resp.into_body(), usize::MAX).await.unwrap(),
-    )
-    .unwrap();
+    let ticket_body: serde_json::Value =
+        serde_json::from_slice(&to_bytes(ticket_resp.into_body(), usize::MAX).await.unwrap())
+            .unwrap();
     let ticket = ticket_body["ticket"].as_str().unwrap().to_string();
 
     // Cross-origin upgrade attempt is rejected with 403 before consuming the ticket (or even with valid host).
@@ -253,10 +254,9 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
     assert!(crate::security::verify_ws_origin(&same_origin_hdrs).is_ok());
 
     // Direct ticket consumption succeeds once; replay returns 401.
-    let (consumed_claims, _) =
-        crate::ws::consume_ws_session_ticket(&state, Some(&ticket))
-            .await
-            .expect("first WS ticket use should succeed");
+    let (consumed_claims, _) = crate::ws::consume_ws_session_ticket(&state, Some(&ticket))
+        .await
+        .expect("first WS ticket use should succeed");
     assert_eq!(consumed_claims.session_id, "sec-ws-room");
     let replay_err = crate::ws::consume_ws_session_ticket(&state, Some(&ticket))
         .await
@@ -284,8 +284,20 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         .await
         .unwrap();
     assert_eq!(logout_all_resp.status(), StatusCode::OK);
-    assert!(state.auth.verify_auth_token(&reg1.auth_token).await.is_none());
-    assert!(state.auth.verify_auth_token(&login2.auth_token).await.is_none());
+    assert!(
+        state
+            .auth
+            .verify_auth_token(&reg1.auth_token)
+            .await
+            .is_none()
+    );
+    assert!(
+        state
+            .auth
+            .verify_auth_token(&login2.auth_token)
+            .await
+            .is_none()
+    );
 
     // 4. Expired auth_token is rejected on verify.
     let login3 = state
@@ -297,7 +309,13 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         let mut at_guard = state.auth.auth_tokens.write().await;
         at_guard.get_mut(&login3.auth_token).unwrap().expires_at_us = 1;
     }
-    assert!(state.auth.verify_auth_token(&login3.auth_token).await.is_none());
+    assert!(
+        state
+            .auth
+            .verify_auth_token(&login3.auth_token)
+            .await
+            .is_none()
+    );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
@@ -323,10 +341,7 @@ async fn test_wave2_security_headers_and_authenticated_maps_route() {
         .unwrap();
     assert_eq!(index_resp.status(), StatusCode::OK);
     let hdrs = index_resp.headers();
-    assert_eq!(
-        hdrs.get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
-        "nosniff"
-    );
+    assert_eq!(hdrs.get(header::X_CONTENT_TYPE_OPTIONS).unwrap(), "nosniff");
     assert_eq!(hdrs.get(header::X_FRAME_OPTIONS).unwrap(), "DENY");
     assert_eq!(hdrs.get(header::REFERRER_POLICY).unwrap(), "no-referrer");
     assert!(hdrs.get("permissions-policy").is_some());
@@ -468,7 +483,10 @@ async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
             .oneshot(
                 Request::builder()
                     .method("GET")
-                    .uri(format!("/api/directory/search?q={}", query.replace('%', "%25")))
+                    .uri(format!(
+                        "/api/directory/search?q={}",
+                        query.replace('%', "%25")
+                    ))
                     .header("Authorization", format!("Bearer {}", searcher.auth_token))
                     .body(Body::empty())
                     .unwrap(),
@@ -476,10 +494,8 @@ async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::OK);
-        let q_body: serde_json::Value = serde_json::from_slice(
-            &to_bytes(res.into_body(), usize::MAX).await.unwrap(),
-        )
-        .unwrap();
+        let q_body: serde_json::Value =
+            serde_json::from_slice(&to_bytes(res.into_body(), usize::MAX).await.unwrap()).unwrap();
         assert_eq!(q_body["gms"].as_array().unwrap().len(), 0, "query={query}");
     }
 
@@ -498,7 +514,9 @@ async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
         .unwrap();
     assert_eq!(search_other.status(), StatusCode::OK);
     let body_other: serde_json::Value = serde_json::from_slice(
-        &to_bytes(search_other.into_body(), usize::MAX).await.unwrap(),
+        &to_bytes(search_other.into_body(), usize::MAX)
+            .await
+            .unwrap(),
     )
     .unwrap();
     assert_eq!(body_other["gms"].as_array().unwrap().len(), 0);
@@ -510,17 +528,19 @@ async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
             Request::builder()
                 .method("GET")
                 .uri("/api/directory/search?q=hidden_account")
-                .header("Authorization", format!("Bearer {}", hidden_user.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", hidden_user.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
         .await
         .unwrap();
     assert_eq!(search_self.status(), StatusCode::OK);
-    let body_self: serde_json::Value = serde_json::from_slice(
-        &to_bytes(search_self.into_body(), usize::MAX).await.unwrap(),
-    )
-    .unwrap();
+    let body_self: serde_json::Value =
+        serde_json::from_slice(&to_bytes(search_self.into_body(), usize::MAX).await.unwrap())
+            .unwrap();
     assert_eq!(body_self["gms"].as_array().unwrap().len(), 1);
 
     // Non-persistent gm_memories + session_npcs purged when session is deleted.
@@ -677,8 +697,16 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
         .register_user("player_wave4", "strong-pass-1", "Player W4")
         .await
         .unwrap();
-    let gm_a_acc = state.auth.verify_auth_token(&gm_a.auth_token).await.unwrap();
-    let gm_b_acc = state.auth.verify_auth_token(&gm_b.auth_token).await.unwrap();
+    let gm_a_acc = state
+        .auth
+        .verify_auth_token(&gm_a.auth_token)
+        .await
+        .unwrap();
+    let gm_b_acc = state
+        .auth
+        .verify_auth_token(&gm_b.auth_token)
+        .await
+        .unwrap();
     let player_acc = state
         .auth
         .verify_auth_token(&player_u.auth_token)
@@ -748,12 +776,28 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
     // 3. Cross-session GM memory IDOR: GM B cannot overwrite or delete GM A's memory_id.
     state
         .auth
-        .create_session(&gm_a_acc, "room-a", "pw", SessionMode::Ttrpg, SessionRole::Gm, None, false)
+        .create_session(
+            &gm_a_acc,
+            "room-a",
+            "pw",
+            SessionMode::Ttrpg,
+            SessionRole::Gm,
+            None,
+            false,
+        )
         .await
         .unwrap();
     state
         .auth
-        .create_session(&gm_b_acc, "room-b", "pw", SessionMode::Ttrpg, SessionRole::Gm, None, false)
+        .create_session(
+            &gm_b_acc,
+            "room-b",
+            "pw",
+            SessionMode::Ttrpg,
+            SessionRole::Gm,
+            None,
+            false,
+        )
         .await
         .unwrap();
 
@@ -839,7 +883,10 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/sessions/room-a/ai-players/{}", player_u.user_id))
+                .uri(format!(
+                    "/api/sessions/room-a/ai-players/{}",
+                    player_u.user_id
+                ))
                 .header("Authorization", format!("Bearer {}", gm_a.auth_token))
                 .body(Body::empty())
                 .unwrap(),
@@ -890,11 +937,12 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
         .await
         .unwrap();
     assert!(imported.0.starts_with("join_"));
-    let mem_content: String =
-        sqlx::query_scalar("SELECT content FROM gm_memories WHERE campaign_tag = 'room-imported-sec' LIMIT 1")
-            .fetch_one(state.auth.db_pool())
-            .await
-            .unwrap();
+    let mem_content: String = sqlx::query_scalar(
+        "SELECT content FROM gm_memories WHERE campaign_tag = 'room-imported-sec' LIMIT 1",
+    )
+    .fetch_one(state.auth.db_pool())
+    .await
+    .unwrap();
     assert!(!mem_content.contains("<img"));
 
     // Oversized body (> 8 MiB) rejected with 413 Payload Too Large.
@@ -1265,8 +1313,14 @@ async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
     );
     assert!(sec_metric.flushed_batches_count >= 1);
 
-    let sec_topic_dir = temp_dir.join("data").join("topics").join("account-security");
-    assert!(sec_topic_dir.exists(), "account-security topic directory missing");
+    let sec_topic_dir = temp_dir
+        .join("data")
+        .join("topics")
+        .join("account-security");
+    assert!(
+        sec_topic_dir.exists(),
+        "account-security topic directory missing"
+    );
     let mut stack = vec![sec_topic_dir];
     let mut inspected_files = 0usize;
     while let Some(dir) = stack.pop() {
@@ -1296,7 +1350,10 @@ async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
             }
         }
     }
-    assert!(inspected_files >= 1, "expected flushed .avro files under account-security");
+    assert!(
+        inspected_files >= 1,
+        "expected flushed .avro files under account-security"
+    );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }

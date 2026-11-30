@@ -207,7 +207,10 @@ fn measure_node_box(lines: &[StyledLine], is_diamond: bool) -> (f64, f64) {
     (w, h)
 }
 
-fn parse_mermaid_node_token(token: &str, max_chars: usize) -> Option<(String, Option<MermaidNode>)> {
+fn parse_mermaid_node_token(
+    token: &str,
+    max_chars: usize,
+) -> Option<(String, Option<MermaidNode>)> {
     let t = token.trim();
     if t.is_empty() {
         return None;
@@ -372,11 +375,7 @@ fn dfs_mark_back_edges(
     state[u] = 2;
 }
 
-fn layout_dag(
-    sizes: &[(f64, f64)],
-    edges: &[(usize, usize, bool)],
-    is_lr: bool,
-) -> DagLayout {
+fn layout_dag(sizes: &[(f64, f64)], edges: &[(usize, usize, bool)], is_lr: bool) -> DagLayout {
     let n = sizes.len();
     if n == 0 {
         return DagLayout {
@@ -743,24 +742,23 @@ pub fn render_mermaid_to_html(diagram_src: &str) -> String {
         }
 
         if let Some((first_tok, chain)) = split_mermaid_edge_chain(trimmed) {
-            let mut prev_id = if let Some((id, node_opt)) =
-                parse_mermaid_node_token(&first_tok, wrap_chars)
-            {
-                let is_known_sg = node_opt.is_none() && subgraphs.iter().any(|sg| sg.id == id);
-                if !is_known_sg {
-                    upsert_node(
-                        id.clone(),
-                        node_opt,
-                        active_subgraph,
-                        &mut nodes,
-                        &mut node_index,
-                        &mut subgraphs,
-                    );
-                }
-                id
-            } else {
-                first_tok
-            };
+            let mut prev_id =
+                if let Some((id, node_opt)) = parse_mermaid_node_token(&first_tok, wrap_chars) {
+                    let is_known_sg = node_opt.is_none() && subgraphs.iter().any(|sg| sg.id == id);
+                    if !is_known_sg {
+                        upsert_node(
+                            id.clone(),
+                            node_opt,
+                            active_subgraph,
+                            &mut nodes,
+                            &mut node_index,
+                            &mut subgraphs,
+                        );
+                    }
+                    id
+                } else {
+                    first_tok
+                };
 
             for (edge_lbl, is_dashed, target_tok) in chain {
                 let target_id = if let Some((id, node_opt)) =
@@ -921,10 +919,8 @@ pub fn render_mermaid_to_html(diagram_src: &str) -> String {
             }
         }
 
-        let avg_sg_w =
-            sg_sizes.iter().map(|s| s.0).sum::<f64>() / sg_sizes.len().max(1) as f64;
-        let avg_sg_h =
-            sg_sizes.iter().map(|s| s.1).sum::<f64>() / sg_sizes.len().max(1) as f64;
+        let avg_sg_w = sg_sizes.iter().map(|s| s.0).sum::<f64>() / sg_sizes.len().max(1) as f64;
+        let avg_sg_h = sg_sizes.iter().map(|s| s.1).sum::<f64>() / sg_sizes.len().max(1) as f64;
         flow_lr = is_lr || (subgraphs.len() >= 2 && avg_sg_h > avg_sg_w * 1.05);
 
         let outer = layout_dag(&super_sizes, &super_edges, flow_lr);
@@ -969,11 +965,8 @@ pub fn render_mermaid_to_html(diagram_src: &str) -> String {
         }
     }
 
-    let is_diamond_id = |id: &str| -> bool {
-        node_index
-            .get(id)
-            .is_some_and(|&idx| nodes[idx].is_diamond)
-    };
+    let is_diamond_id =
+        |id: &str| -> bool { node_index.get(id).is_some_and(|&idx| nodes[idx].is_diamond) };
 
     // Determine edge exit/entry sides and distribute port slots evenly.
     #[derive(Clone, Copy)]
@@ -1093,18 +1086,10 @@ pub fn render_mermaid_to_html(diagram_src: &str) -> String {
             back_counter += 1;
             if flow_lr {
                 let by = content_max_y + 28.0 + slot as f64 * 18.0;
-                (
-                    (x1, by),
-                    (x2, by),
-                    (x1.min(x2), y1.min(y2), x1.max(x2), by),
-                )
+                ((x1, by), (x2, by), (x1.min(x2), y1.min(y2), x1.max(x2), by))
             } else {
                 let rx = content_max_x + 28.0 + slot as f64 * 18.0;
-                (
-                    (rx, y1),
-                    (rx, y2),
-                    (x1.min(x2), y1.min(y2), rx, y1.max(y2)),
-                )
+                ((rx, y1), (rx, y2), (x1.min(x2), y1.min(y2), rx, y1.max(y2)))
             }
         } else {
             match (plan.src_side, plan.dst_side) {
@@ -1280,7 +1265,10 @@ pub fn render_mermaid_to_html(diagram_src: &str) -> String {
                 r.x,
                 r.cy()
             );
-            let _ = write!(html, "<polygon class=\"mermaid-node-box\" points=\"{pts}\"/>");
+            let _ = write!(
+                html,
+                "<polygon class=\"mermaid-node-box\" points=\"{pts}\"/>"
+            );
         } else {
             let _ = write!(
                 html,

@@ -35,7 +35,10 @@ use super::py_bridge::{
 };
 
 fn normalize_wall_edges_and_props(container: &mut Map<String, Value>) {
-    if let Some(edges_val) = container.get_mut("wall_edges").and_then(Value::as_array_mut) {
+    if let Some(edges_val) = container
+        .get_mut("wall_edges")
+        .and_then(Value::as_array_mut)
+    {
         for edge_val in edges_val.iter_mut() {
             if let Some(edge) = edge_val.as_object_mut()
                 && edge.get("material").and_then(Value::as_str) == Some("CONCRETE")
@@ -224,7 +227,10 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
                     .unwrap_or("PUBLIC")
                     .trim()
                     .to_ascii_uppercase();
-                let is_hidden = tok.get("is_hidden").and_then(Value::as_bool).unwrap_or(false)
+                let is_hidden = tok
+                    .get("is_hidden")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
                     || tok.get("hidden").and_then(Value::as_bool).unwrap_or(false)
                     || tok.get("gm_only").and_then(Value::as_bool).unwrap_or(false)
                     || raw_vis == "GM_ONLY";
@@ -238,7 +244,10 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
                         _ => "PUBLIC",
                     }
                 };
-                tok.insert("visibility".to_string(), Value::String(norm_vis.to_string()));
+                tok.insert(
+                    "visibility".to_string(),
+                    Value::String(norm_vis.to_string()),
+                );
 
                 let opt_i32 = |k: &str| tok.get(k).and_then(Value::as_i64).map(|v| v as i32);
                 let opt_str = |k: &str| {
@@ -284,16 +293,16 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
     if let Some(floors_val) = obj.get_mut("floors").and_then(Value::as_array_mut) {
         for floor_val in floors_val.iter_mut() {
             if let Some(floor) = floor_val.as_object_mut() {
-                strip_null_fields(
-                    floor,
-                    &["wall_edges", "props", "surfaces", "elevation_cm"],
-                );
+                strip_null_fields(floor, &["wall_edges", "props", "surfaces", "elevation_cm"]);
                 if floor.get("label").is_none_or(Value::is_null) {
                     let fidx = floor
                         .get("floor_index")
                         .and_then(Value::as_i64)
                         .unwrap_or(0) as i32;
-                    floor.insert("label".to_string(), Value::String(default_floor_badge(fidx)));
+                    floor.insert(
+                        "label".to_string(),
+                        Value::String(default_floor_badge(fidx)),
+                    );
                 }
                 normalize_wall_edges_and_props(floor);
             }
@@ -493,7 +502,9 @@ pub fn generate_procedural_sector(
         .ok_or_else(|| to_py_err(format!("Unknown sector preset '{preset_or_theme}'")))?;
     let tier_opt = economic_tier.and_then(EconomicTier::from_code_str);
     let zoning_opt = zoning.and_then(ZoningContext::from_code_str);
-    let effective_scale = scale.map(MapScalePreset::parse_loose).unwrap_or(MapScalePreset::Auto);
+    let effective_scale = scale
+        .map(MapScalePreset::parse_loose)
+        .unwrap_or(MapScalePreset::Auto);
     let (default_w, default_h) = preset.resolve_scale_dimensions(effective_scale);
     let req = build_procedural_map_request_with_options(
         map_id,
@@ -572,8 +583,7 @@ pub fn evaluate_passive_perceptions(
 ) -> PyResult<PyJsonList> {
     let map = parse_flexible_map_obj(&map_state)?;
     let obs_val = py_to_json_value(&observers, "observers")?;
-    let parsed_obs =
-        super::schema_py::parse_flexible_character_list(obs_val).map_err(to_py_err)?;
+    let parsed_obs = super::schema_py::parse_flexible_character_list(obs_val).map_err(to_py_err)?;
     let parsed_pins: Vec<SpatialSensoryPin> =
         super::py_bridge::opt_from_py_object(pins, "sensory pins")?.unwrap_or_default();
     to_py_object(
@@ -1061,8 +1071,8 @@ pub fn register_tactical_map_functions(m: &Bound<'_, PyModule>) -> PyResult<()> 
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
     use satya_maps::tactical_map_inspect::MapHoverCategory;
 
@@ -1092,7 +1102,12 @@ mod tests {
             let manifest = extract_narrative_manifest(py, sector.bind(py).clone()).unwrap();
             let manifest_val = py_to_value(manifest.bind(py)).unwrap();
             assert_eq!(manifest_val["cardinal_exits"].as_array().unwrap().len(), 4);
-            assert!(!manifest_val["walkable_anchors"].as_array().unwrap().is_empty());
+            assert!(
+                !manifest_val["walkable_anchors"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
 
             let hosp = generate_procedural_sector(
                 py,
@@ -1230,12 +1245,18 @@ mod tests {
             let merged = parse_flexible_map_json(&merged_json).unwrap();
             assert_eq!(merged.token_floor("tok-f1"), 1);
 
-            let collides_f1 =
-                check_tactical_token_collision(auto_map.bind(py).clone(), 0.05, 0.05, 0.30, Some(1))
-                    .unwrap();
+            let collides_f1 = check_tactical_token_collision(
+                auto_map.bind(py).clone(),
+                0.05,
+                0.05,
+                0.30,
+                Some(1),
+            )
+            .unwrap();
             assert!(collides_f1);
 
-            let f1_parsed = map_for_floor(parse_flexible_map_obj(auto_map.bind(py)).unwrap(), Some(1)).unwrap();
+            let f1_parsed =
+                map_for_floor(parse_flexible_map_obj(auto_map.bind(py)).unwrap(), Some(1)).unwrap();
             let mut f1_clear = None;
             for gy in 2..((f1_parsed.grid_height - 2).max(3)) {
                 for gx in 2..((f1_parsed.grid_width - 2).max(3)) {
@@ -1268,7 +1289,12 @@ mod tests {
                 Some(1),
             )
             .unwrap();
-            assert!(py_to_value(los_f1.bind(py)).unwrap().get("cover_grade").is_some());
+            assert!(
+                py_to_value(los_f1.bind(py))
+                    .unwrap()
+                    .get("cover_grade")
+                    .is_some()
+            );
 
             let hover_f1 = inspect_tactical_map_point(
                 py,
@@ -1280,7 +1306,12 @@ mod tests {
             )
             .unwrap()
             .expect("hover on floor 1 returns inspection dict");
-            assert!(py_to_value(hover_f1.bind(py)).unwrap().get("category").is_some());
+            assert!(
+                py_to_value(hover_f1.bind(py))
+                    .unwrap()
+                    .get("category")
+                    .is_some()
+            );
         });
     }
 
@@ -1338,12 +1369,21 @@ mod tests {
             .unwrap();
             let bunker_val = py_to_value(bunker.bind(py)).unwrap();
             let fz = &bunker_val["faraday_zones"][0];
-            let fz_x = ((fz["x0_cm"].as_f64().unwrap() + fz["x1_cm"].as_f64().unwrap()) / 200.0) as f32;
-            let fz_y = ((fz["y0_cm"].as_f64().unwrap() + fz["y1_cm"].as_f64().unwrap()) / 200.0) as f32;
+            let fz_x =
+                ((fz["x0_cm"].as_f64().unwrap() + fz["x1_cm"].as_f64().unwrap()) / 200.0) as f32;
+            let fz_y =
+                ((fz["y0_cm"].as_f64().unwrap() + fz["y1_cm"].as_f64().unwrap()) / 200.0) as f32;
 
-            let pt = inspect_tactical_map_point(py, bunker.bind(py).clone(), "Bunker", fz_x, fz_y, Some(0))
-                .unwrap()
-                .expect("point inside Faraday zone inspects cleanly");
+            let pt = inspect_tactical_map_point(
+                py,
+                bunker.bind(py).clone(),
+                "Bunker",
+                fz_x,
+                fz_y,
+                Some(0),
+            )
+            .unwrap()
+            .expect("point inside Faraday zone inspects cleanly");
             let pt_val = py_to_value(pt.bind(py)).unwrap();
             assert_eq!(pt_val["in_faraday_zone"], true);
             assert!(pt_val.get("acoustic_surface").is_some());
@@ -1466,20 +1506,20 @@ mod tests {
             )
             .unwrap();
             let b_val = py_to_value(blackout.bind(py)).unwrap();
-            assert!(b_val["updated_map"]["ambient_light_delta_ext"].as_i64().unwrap() >= 3);
-            assert_eq!(b_val["updated_map"]["surveillance_nodes"][0]["powered"], false);
+            assert!(
+                b_val["updated_map"]["ambient_light_delta_ext"]
+                    .as_i64()
+                    .unwrap()
+                    >= 3
+            );
+            assert_eq!(
+                b_val["updated_map"]["surveillance_nodes"][0]["powered"],
+                false
+            );
 
-            let blast = evaluate_spatial_blast_and_breach(
-                py,
-                after_wall,
-                6.5,
-                4.9,
-                "C4",
-                2,
-                true,
-                None,
-            )
-            .unwrap();
+            let blast =
+                evaluate_spatial_blast_and_breach(py, after_wall, 6.5, 4.9, "C4", 2, true, None)
+                    .unwrap();
             assert!(
                 py_to_value(blast.bind(py)).unwrap()["outcome"]["breached_edges_count"]
                     .as_u64()

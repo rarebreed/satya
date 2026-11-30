@@ -9,23 +9,19 @@ use crate::wasm_client::character_sheet::{CharacterSheetState, render_character_
 pub use crate::wasm_client::character_sheet_record::*;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 pub use crate::wasm_client::dom::encode_base64_bytes;
-use crate::wasm_client::dom::{
-    escape_html, fetch_json, select_value, slugify_identifier, window,
-};
+use crate::wasm_client::dom::{escape_html, fetch_json, select_value, slugify_identifier};
 pub(crate) use crate::wasm_client::dom::{
     prompt_save_bytes as prompt_save_satyachar_bytes, read_first_file_bytes,
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
-use js_sys::Uint8Array;
 use satya_schema::{
     BindCharacterSessionRequest, CharacterAssetKind, CharacterListResponse, CharacterSheetRecord,
     CharacterVerificationStatus, ImportCharacterRequest, SaveCharacterRequest,
     SaveCharacterResponse, UploadCharacterAssetRequest,
 };
 use std::cell::RefCell;
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::{JsFuture, spawn_local};
+use wasm_bindgen_futures::spawn_local;
 
 #[derive(Debug, Default)]
 struct CharacterAutosaveState {
@@ -342,7 +338,7 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                 <div class="char-table-card">
                     <div class="char-table-title">
                         <span>Save, Export &amp; Import</span>
-                        <span class="pill pill-muted">Schema ID 11 · CRC-64-AVRO + HMAC-SHA256</span>
+                        <span class="pill pill-muted">CharacterSheet v4 · CRC-64-AVRO + HMAC-SHA256</span>
                     </div>
                     <div class="model-controls-row">
                         <button type="button" id="char-sheet-save-vault-btn" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetSaveToVault()">
@@ -553,28 +549,14 @@ pub fn satya_char_sheet_export_file() {
                         .apply_character_sheet_record(&saved.character);
                     st.character_sheet.local_satya_file_path = Some(saved.local_file_path);
                 });
-                if let Some(win) = window() {
-                    let qs = session_id
-                        .as_deref()
-                        .map(|s| format!("?session_id={s}"))
-                        .unwrap_or_default();
-                    let url = format!("/api/characters/{cid}/export{qs}");
-                    let init = web_sys::RequestInit::new();
-                    init.set_method("GET");
-                    if let Ok(headers) = web_sys::Headers::new() {
-                        let _ = headers.set("Authorization", &format!("Bearer {tok}"));
-                        init.set_headers(&headers);
-                    }
-                    if let Ok(req) = web_sys::Request::new_with_str_and_init(&url, &init)
-                        && let Ok(resp_val) = JsFuture::from(win.fetch_with_request(&req)).await
-                        && let Ok(resp) = resp_val.dyn_into::<web_sys::Response>()
-                        && resp.ok()
-                        && let Ok(ab_prom) = resp.array_buffer()
-                        && let Ok(ab_val) = JsFuture::from(ab_prom).await
-                    {
-                        exported_bytes = Some(Uint8Array::new(&ab_val).to_vec());
-                    }
-                }
+                let qs = session_id
+                    .as_deref()
+                    .map(|s| format!("?session_id={s}"))
+                    .unwrap_or_default();
+                let url = format!("/api/characters/{cid}/export{qs}");
+                exported_bytes = crate::wasm_client::dom::fetch_bytes("GET", &url, Some(tok))
+                    .await
+                    .ok();
             }
         }
 

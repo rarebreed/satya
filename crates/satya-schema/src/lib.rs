@@ -291,10 +291,7 @@ mod tests {
                             && let apache_avro::types::Value::Record(stat_fields) = cv
                         {
                             stat_fields.retain(|(sf, _)| {
-                                !matches!(
-                                    sf.as_str(),
-                                    "trs" | "cps" | "sav" | "bea" | "wrm"
-                                )
+                                !matches!(sf.as_str(), "trs" | "cps" | "sav" | "bea" | "wrm")
                             });
                         }
                     }
@@ -587,9 +584,7 @@ mod tests {
             map_json: Some(snapshot.to_string()),
         };
 
-        let framed = registry
-            .encode_framed(subjects::SAVED_MAP, 1, &ev)
-            .unwrap();
+        let framed = registry.encode_framed(subjects::SAVED_MAP, 1, &ev).unwrap();
         let (hdr, decoded): (_, SavedMapEvent) = registry.decode_framed(&framed, None).unwrap();
         assert_eq!(hdr.schema_id, 14);
         assert_eq!(hdr.schema_version, 1);
@@ -601,8 +596,7 @@ mod tests {
             .anonymize_framed_for_subject(&framed, "u-gm-1", "anon-gm-1")
             .unwrap();
         assert_eq!(match_kind, GdprSubjectMatchKind::PrimaryActor);
-        let (_, anon_ev): (_, SavedMapEvent) =
-            registry.decode_framed(&anon_bytes, None).unwrap();
+        let (_, anon_ev): (_, SavedMapEvent) = registry.decode_framed(&anon_bytes, None).unwrap();
         assert_eq!(anon_ev.actor.user_id, "anon-gm-1");
         assert_eq!(anon_ev.metadata.timezone_offset_min, 0);
         assert_eq!(anon_ev.map_json, None);

@@ -9,8 +9,9 @@ use crate::wasm_client::gm_docs::format_gm_documents_list_html;
 pub use crate::wasm_client::gm_omnisearch::*;
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_schema::{
-    GmMemoryCategory, GmMemoryNoteRecord, SessionGmMemoriesResponse,
-    ToggleGmDocumentPersistenceRequest, UpsertGmMemoryRequest,
+    GmMemoryCategory, GmMemoryNoteRecord, ScenarioDialId, ScenarioDirectorConfig, ScenarioFlowMode,
+    ScenarioPreset, SessionGmMemoriesResponse, ToggleGmDocumentPersistenceRequest,
+    UpsertGmMemoryRequest, is_campaign_default_id,
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -31,8 +32,7 @@ pub fn format_gm_memories_list_html(memories: &[GmMemoryNoteRecord]) -> String {
             } else {
                 ""
             };
-            let is_default = m.memory_id.starts_with("default_")
-                || m.memory_id.starts_with("campaign_default_");
+            let is_default = is_campaign_default_id(&m.memory_id);
             let persist_badge = if is_default {
                 r#" <span class="pill pill-muted">Campaign Default</span>"#.to_string()
             } else if m.is_persistent {
@@ -229,7 +229,7 @@ pub fn satya_toggle_gm_memory_persistence(memory_id: String, is_persistent: bool
 /// Deletes a `GM_ONLY` document via `DELETE /api/sessions/:session_id/docs/:doc_id`.
 #[wasm_bindgen]
 pub fn satya_delete_gm_document(doc_id: String) {
-    if doc_id.starts_with("default_") || doc_id.starts_with("campaign_default_") {
+    if is_campaign_default_id(&doc_id) {
         set_feedback(
             "gm-doc-feedback",
             "Built-in campaign default documents cannot be deleted.",
@@ -291,7 +291,7 @@ pub fn satya_delete_gm_document(doc_id: String) {
 /// Deletes a GM memory note via `DELETE /api/sessions/:session_id/memories/:memory_id`.
 #[wasm_bindgen]
 pub fn satya_delete_gm_memory(memory_id: String) {
-    if memory_id.starts_with("default_") || memory_id.starts_with("campaign_default_") {
+    if is_campaign_default_id(&memory_id) {
         set_feedback(
             "gm-doc-feedback",
             "Built-in campaign default notes cannot be deleted.",
@@ -332,111 +332,34 @@ pub fn satya_delete_gm_memory(memory_id: String) {
     });
 }
 
-/// Canonical 12 TTRPG Scenario Director event sub-routine dials (`(slug, label, pillar_hint, default_weight)`).
-pub const SCENARIO_DIRECTOR_DIAL_SPECS: &[(&str, &str, &str, u32)] = &[
-    (
-        "combat_encounter",
-        "Combat & Ambush",
-        "Tactical / Action",
-        20,
-    ),
-    (
-        "mysterious_stranger",
-        "Mysterious Stranger",
-        "Intrigue / Espionage",
-        15,
-    ),
-    (
-        "new_npc_arrives",
-        "New NPC Arrives",
-        "Social / Dynamic Scene",
-        15,
-    ),
-    (
-        "dramatic_revelation",
-        "Dramatic Revelation",
-        "Drama / Plot Twist",
-        15,
-    ),
-    (
-        "thought_provoking_discussion",
-        "Thought-Provoking Discussion",
-        "Philosophy / 7 Psyche Traits",
-        10,
-    ),
-    (
-        "discovery_or_clue",
-        "Discovery or Clue",
-        "Investigation / Lore",
-        10,
-    ),
-    (
-        "environmental_hazard",
-        "Environmental Hazard",
-        "Survival / Exploration",
-        10,
-    ),
-    (
-        "ticking_clock_escalation",
-        "Ticking Clock Escalation",
-        "Pacing / Tension",
-        10,
-    ),
-    (
-        "heist_or_infiltration_complication",
-        "Heist / Stealth Complication",
-        "Infiltration / Improv",
-        10,
-    ),
-    (
-        "moral_or_faction_dilemma",
-        "Moral / Faction Dilemma",
-        "Politics / Factions",
-        10,
-    ),
-    (
-        "resource_or_gear_windfall",
-        "Resource / Gear Windfall",
-        "Loot / Opportunity",
-        5,
-    ),
-    (
-        "downtime_campfire_moment",
-        "Downtime / Campfire Beat",
-        "Character Bonding",
-        5,
-    ),
-];
-
 /// Updates the percentage readouts (`#scenario-dial-val-{slug}`) and normalized share summary pill
 /// (`#scenario-dials-summary-pill`) whenever a Scenario Director probability slider or preset changes.
 #[wasm_bindgen]
 pub fn satya_update_scenario_dial_readouts() {
-    let mut weights: Vec<(&str, &str, u32)> =
-        Vec::with_capacity(SCENARIO_DIRECTOR_DIAL_SPECS.len());
+    let mut weights: Vec<(ScenarioDialId, u32)> = Vec::with_capacity(ScenarioDialId::ALL.len());
     let mut total: u32 = 0;
-    for &(slug, label, _, default_w) in SCENARIO_DIRECTOR_DIAL_SPECS {
-        let id = format!("scenario-dial-{slug}");
+    for dial in ScenarioDialId::ALL {
+        let id = format!("scenario-dial-{}", dial.slug());
         let w = input_value(&id)
             .parse::<u32>()
-            .unwrap_or(default_w)
+            .unwrap_or_else(|_| dial.default_weight())
             .min(100);
         total += w;
-        weights.push((slug, label, w));
+        weights.push((dial, w));
     }
     let mut top_active: Vec<String> = Vec::new();
-    for (slug, label, w) in &weights {
+    for (dial, w) in &weights {
         let share_pct = if total > 0 {
             (*w as f64 / total as f64) * 100.0
         } else {
             0.0
         };
-        let readout_id = format!("scenario-dial-val-{slug}");
+        let readout_id = format!("scenario-dial-val-{}", dial.slug());
         if *w == 0 {
             set_text(&readout_id, "0 (Off)");
         } else {
             set_text(&readout_id, &format!("{w} ({share_pct:.0}%)"));
-            top_active.push(format!("{label}: {share_pct:.0}%"));
+            top_active.push(format!("{}: {share_pct:.0}%", dial.label()));
         }
     }
     let prob = input_value("scenario-beat-prob")
@@ -465,77 +388,37 @@ pub fn satya_update_scenario_dial_readouts() {
 /// `"intrigue_drama"`, or `"investigation_heist"`).
 #[wasm_bindgen]
 pub fn satya_apply_scenario_preset(preset: String) {
-    let p = preset.trim().to_lowercase();
-    for &(slug, _, _, default_w) in SCENARIO_DIRECTOR_DIAL_SPECS {
-        let w = match p.as_str() {
-            "combat_heavy" => match slug {
-                "combat_encounter" => 50,
-                "ticking_clock_escalation" => 20,
-                "environmental_hazard" => 15,
-                "heist_or_infiltration_complication" => 15,
-                "resource_or_gear_windfall" => 10,
-                "thought_provoking_discussion" | "downtime_campfire_moment" => 0,
-                _ => 5,
-            },
-            "intrigue_drama" => match slug {
-                "dramatic_revelation" => 35,
-                "mysterious_stranger" => 30,
-                "moral_or_faction_dilemma" => 25,
-                "new_npc_arrives" => 20,
-                "thought_provoking_discussion" => 20,
-                "combat_encounter" => 5,
-                _ => 10,
-            },
-            "investigation_heist" => match slug {
-                "discovery_or_clue" => 35,
-                "heist_or_infiltration_complication" => 35,
-                "mysterious_stranger" => 25,
-                "ticking_clock_escalation" => 20,
-                "thought_provoking_discussion" => 0,
-                _ => 10,
-            },
-            _ => default_w,
-        };
-        set_input_value(&format!("scenario-dial-{slug}"), &w.to_string());
+    let parsed_preset = ScenarioPreset::from_slug(&preset);
+    for dial in ScenarioDialId::ALL {
+        let w = dial.preset_weight(parsed_preset);
+        set_input_value(&format!("scenario-dial-{}", dial.slug()), &w.to_string());
     }
     satya_update_scenario_dial_readouts();
 }
 
 /// Applies a serialized `mem-scenario-director` JSON string onto the Scenario Designer DOM controls.
 pub fn apply_scenario_director_json_to_dom(raw_json: &str) {
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(raw_json) else {
+    let Ok(cfg) = serde_json::from_str::<ScenarioDirectorConfig>(raw_json) else {
         return;
     };
-    if let Some(fm) = val.get("flow_mode").and_then(|v| v.as_str()) {
-        set_select_value("scenario-flow-mode", fm);
-    }
-    if let Some(premise) = val.get("campaign_premise").and_then(|v| v.as_str()) {
-        set_input_value("scenario-premise", premise);
-    }
-    if let Some(beats) = val.get("planned_beats").and_then(|v| v.as_array()) {
-        let joined = beats
-            .iter()
-            .filter_map(|b| b.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        set_input_value("scenario-planned-beats", &joined);
-    }
-    if let Some(prob) = val
-        .get("beat_probability_per_turn")
-        .and_then(|v| v.as_f64())
-    {
-        let pct = (prob * 100.0).round().clamp(0.0, 100.0) as u32;
-        set_input_value("scenario-beat-prob", &pct.to_string());
-    }
-    if let Some(interval) = val.get("beat_interval_turns").and_then(|v| v.as_u64()) {
-        set_input_value("scenario-beat-interval", &interval.to_string());
-    }
-    if let Some(weights) = val.get("event_weights").and_then(|v| v.as_object()) {
-        for &(slug, _, _, _) in SCENARIO_DIRECTOR_DIAL_SPECS {
-            if let Some(w) = weights.get(slug).and_then(|v| v.as_f64()) {
-                let clamped = w.round().clamp(0.0, 100.0) as u32;
-                set_input_value(&format!("scenario-dial-{slug}"), &clamped.to_string());
-            }
+    set_select_value("scenario-flow-mode", cfg.flow_mode.as_str());
+    set_input_value("scenario-premise", &cfg.campaign_premise);
+    set_input_value("scenario-planned-beats", &cfg.planned_beats.join("\n"));
+    let pct = (cfg.beat_probability_per_turn * 100.0)
+        .round()
+        .clamp(0.0, 100.0) as u32;
+    set_input_value("scenario-beat-prob", &pct.to_string());
+    set_input_value(
+        "scenario-beat-interval",
+        &cfg.beat_interval_turns.clamp(1, 20).to_string(),
+    );
+    for dial in ScenarioDialId::ALL {
+        if let Some(w) = cfg.event_weights.get(dial.slug()) {
+            let clamped = w.round().clamp(0.0, 100.0) as u32;
+            set_input_value(
+                &format!("scenario-dial-{}", dial.slug()),
+                &clamped.to_string(),
+            );
         }
     }
     satya_update_scenario_dial_readouts();
@@ -556,24 +439,24 @@ pub fn build_scenario_director_config_json(
         .filter(|l| !l.is_empty())
         .map(ToString::to_string)
         .collect();
-    let mut weights_map = serde_json::Map::new();
+    let mut weights_map = std::collections::BTreeMap::new();
     let mut player_desires = Vec::new();
     for (slug, w) in event_weights {
-        weights_map.insert(slug.clone(), serde_json::json!(*w));
+        weights_map.insert(slug.clone(), *w);
         if *w > 0.0 {
             player_desires.push(slug.clone());
         }
     }
-    serde_json::json!({
-        "flow_mode": if flow_mode.trim().is_empty() { "hybrid" } else { flow_mode.trim() },
-        "campaign_premise": campaign_premise.trim(),
-        "planned_beats": planned_beats,
-        "player_desires": player_desires,
-        "beat_probability_per_turn": (beat_prob_pct.min(100) as f64) / 100.0,
-        "beat_interval_turns": beat_interval_turns.clamp(1, 20),
-        "event_weights": weights_map,
-    })
-    .to_string()
+    let cfg = ScenarioDirectorConfig {
+        flow_mode: ScenarioFlowMode::from_code_str(flow_mode),
+        campaign_premise: campaign_premise.trim().to_string(),
+        planned_beats,
+        player_desires,
+        beat_probability_per_turn: (beat_prob_pct.min(100) as f64) / 100.0,
+        beat_interval_turns: beat_interval_turns.clamp(1, 20),
+        event_weights: weights_map,
+    };
+    serde_json::to_string(&cfg).unwrap_or_else(|_| "{}".to_string())
 }
 
 /// Saves the Scenario & Campaign Director configuration (`flow_mode`, `campaign_premise`,
@@ -604,11 +487,12 @@ pub fn satya_save_scenario_director_config() {
     let is_persistent = input_checked("scenario-persistent");
     let ctag_raw = input_value("gm-doc-campaign-tag").trim().to_string();
 
-    let mut weights = Vec::with_capacity(SCENARIO_DIRECTOR_DIAL_SPECS.len());
-    for &(slug, _, _, default_w) in SCENARIO_DIRECTOR_DIAL_SPECS {
+    let mut weights = Vec::with_capacity(ScenarioDialId::ALL.len());
+    for dial in ScenarioDialId::ALL {
+        let slug = dial.slug();
         let w = input_value(&format!("scenario-dial-{slug}"))
             .parse::<f64>()
-            .unwrap_or(default_w as f64)
+            .unwrap_or_else(|_| f64::from(dial.default_weight()))
             .clamp(0.0, 100.0);
         weights.push((slug.to_string(), w));
     }

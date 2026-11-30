@@ -1563,7 +1563,10 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
 
     let observer_filtered = filter_map_for_role(&seeded_map, SessionRole::Observer);
     assert_eq!(observer_filtered.surveillance_nodes.len(), 1);
-    assert_eq!(observer_filtered.surveillance_nodes[0].node_id, "cam-public");
+    assert_eq!(
+        observer_filtered.surveillance_nodes[0].node_id,
+        "cam-public"
+    );
 
     let gm_filtered = filter_map_for_role(&seeded_map, SessionRole::Gm);
     assert_eq!(gm_filtered.surveillance_nodes.len(), 2);
@@ -1674,8 +1677,7 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
 #[tokio::test]
 async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
     let mut cfg = StorageConfig::default();
-    let temp_dir =
-        std::env::temp_dir().join(format!("satya_sig_combat_sync_{}", Uuid::now_v7()));
+    let temp_dir = std::env::temp_dir().join(format!("satya_sig_combat_sync_{}", Uuid::now_v7()));
     for topic_cfg in cfg.topics.values_mut() {
         topic_cfg.local_path = temp_dir
             .join(&topic_cfg.local_path)
@@ -1804,8 +1806,7 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
     let p1_bytes = axum::body::to_bytes(p1_sync_resp.into_body(), 64 * 1024)
         .await
         .unwrap();
-    let p1_tracker: satya_schema::CombatTrackerState =
-        serde_json::from_slice(&p1_bytes).unwrap();
+    let p1_tracker: satya_schema::CombatTrackerState = serde_json::from_slice(&p1_bytes).unwrap();
     let self_entry = p1_tracker
         .combatants
         .iter()
@@ -1848,7 +1849,9 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
                 .uri("/api/sessions/ep-combat-sync/combat")
                 .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
                 .header("Content-Type", "application/json")
-                .body(axum::body::Body::from(serde_json::to_vec(&bad_req).unwrap()))
+                .body(axum::body::Body::from(
+                    serde_json::to_vec(&bad_req).unwrap(),
+                ))
                 .unwrap(),
         )
         .await

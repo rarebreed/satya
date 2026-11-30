@@ -106,8 +106,12 @@ pub fn extract_character_lifepath_anchors(
     index: usize,
 ) -> PyResult<PyJsonDict> {
     let val = py_to_json_value(&character, "character")?;
-    let record = super::schema_py::parse_flexible_character_record(val, index).map_err(to_py_err)?;
-    to_py_object(py, &satya_campaign::extract_character_lifepath_anchors(&record))
+    let record =
+        super::schema_py::parse_flexible_character_record(val, index).map_err(to_py_err)?;
+    to_py_object(
+        py,
+        &satya_campaign::extract_character_lifepath_anchors(&record),
+    )
 }
 
 /// Returns the single-source compile-time embedded `config/campaign.toml` structure (`active_pack`, `packs`).
@@ -127,8 +131,8 @@ pub fn register_hooks_and_npc_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::{PyList, PyString};
 
     #[test]
@@ -155,12 +159,21 @@ mod tests {
             .unwrap();
             let npc_val = py_to_value(npc.bind(py)).unwrap();
             assert_eq!(npc_val["character"]["character_name"], "Dr. Bandajara");
-            assert!(npc_val["motivation"]["core_drive"].as_str().unwrap_or("").len() > 10);
+            assert!(
+                npc_val["motivation"]["core_drive"]
+                    .as_str()
+                    .unwrap_or("")
+                    .len()
+                    > 10
+            );
 
             let char_obj = npc.bind(py).get_item("character").unwrap();
             let sheets = PyList::new(py, [&char_obj]).unwrap().into_any();
-            let ctx = PyString::new(py, r#"{"location":"St. Jude Clinic","sector_preset":"hospital"}"#)
-                .into_any();
+            let ctx = PyString::new(
+                py,
+                r#"{"location":"St. Jude Clinic","sector_preset":"hospital"}"#,
+            )
+            .into_any();
             let hooks =
                 compile_party_motivational_hooks(py, sheets, Some(ctx), Some("awakened")).unwrap();
             let hooks_val = py_to_value(hooks.bind(py)).unwrap();
@@ -180,7 +193,10 @@ mod tests {
             let satyang_val = py_to_value(satyang.bind(py)).unwrap();
             assert_eq!(satyang_val["psyche_traits"].as_array().unwrap().len(), 9);
             assert_eq!(satyang_val["character"]["faction_id"], "SATYANG");
-            assert_eq!(satyang_val["character"]["faction_archetype"], "SATYANG_MANJUSRI");
+            assert_eq!(
+                satyang_val["character"]["faction_archetype"],
+                "SATYANG_MANJUSRI"
+            );
             assert!(satyang_val["awakened_social_origin_hook"]["hook_kind"].is_string());
 
             let sat_char = satyang.bind(py).get_item("character").unwrap();
@@ -195,7 +211,8 @@ mod tests {
                 r#"{"character_name":"Partial Runner","characteristics":{"for":14,"trs":4,"cps":17},"youth_hobby":"CITIZEN_OSINT_DEEPFAKE","faction_archetype":"SATYANG_MANJUSRI"}"#,
             )
             .into_any();
-            let partial_anchors = extract_character_lifepath_anchors(py, partial_json.clone(), 2).unwrap();
+            let partial_anchors =
+                extract_character_lifepath_anchors(py, partial_json.clone(), 2).unwrap();
             let pa_val = py_to_value(partial_anchors.bind(py)).unwrap();
             assert_eq!(pa_val["faction_id"], "SATYANG");
             assert_eq!(pa_val["faction_archetype"], "SATYANG_MANJUSRI");

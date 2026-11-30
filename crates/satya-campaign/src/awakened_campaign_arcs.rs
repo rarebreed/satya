@@ -1096,7 +1096,8 @@ pub fn evaluate_four_bloc_political_economy(
             );
             bloc_postures.insert(
                 "TECHNO_AUTHORITARIANS".to_string(),
-                "Propose centralized Bayesian price-control boards paired with anti-riot curfews.".to_string(),
+                "Propose centralized Bayesian price-control boards paired with anti-riot curfews."
+                    .to_string(),
             );
         }
         PoliticalEconomyTrigger::ShellCompanyB2bAudit => {

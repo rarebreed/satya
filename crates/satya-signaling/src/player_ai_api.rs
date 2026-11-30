@@ -101,13 +101,21 @@ pub(crate) fn validate_ai_player_service_url(
                 .nth(1)
                 .and_then(|s| s.strip_prefix(':'))
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(if trimmed.starts_with("https://") { 443 } else { 80 })
+                .unwrap_or(if trimmed.starts_with("https://") {
+                    443
+                } else {
+                    80
+                })
         } else {
             host_port
                 .split(':')
                 .nth(1)
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(if trimmed.starts_with("https://") { 443 } else { 80 })
+                .unwrap_or(if trimmed.starts_with("https://") {
+                    443
+                } else {
+                    80
+                })
         };
         if req_port == self_port {
             anyhow::bail!(
@@ -188,7 +196,12 @@ impl SignalingAppState {
         let mut session_opt = sessions_guard.get_mut(sid);
         let default_cfg = &self.storage.config().ai_gm;
         for cfg in persisted {
-            let Some(uid) = cfg.user_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            let Some(uid) = cfg
+                .user_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
                 continue;
             };
             let display_name = cfg.display_name.as_deref().unwrap_or(uid).to_string();
@@ -214,17 +227,21 @@ impl SignalingAppState {
                 "tactical-party-player",
             );
             if let Some(ref mut sess) = session_opt {
-                sess.roster.entry(uid.to_string()).or_insert_with(|| participant.clone());
+                sess.roster
+                    .entry(uid.to_string())
+                    .or_insert_with(|| participant.clone());
             }
-            room_map.entry(uid.to_string()).or_insert_with(|| SessionAiPlayerEntry {
-                participant,
-                persona_prompt: cfg.persona_prompt.unwrap_or_default(),
-                provider,
-                model_id,
-                service_url: cfg.service_url,
-                auto_respond: cfg.auto_respond,
-                max_rally_turns: cfg.max_rally_turns.clamp(1, MAX_AUTONOMOUS_RALLY_ROUNDS),
-            });
+            room_map
+                .entry(uid.to_string())
+                .or_insert_with(|| SessionAiPlayerEntry {
+                    participant,
+                    persona_prompt: cfg.persona_prompt.unwrap_or_default(),
+                    provider,
+                    model_id,
+                    service_url: cfg.service_url,
+                    auto_respond: cfg.auto_respond,
+                    max_rally_turns: cfg.max_rally_turns.clamp(1, MAX_AUTONOMOUS_RALLY_ROUNDS),
+                });
         }
     }
 }
@@ -317,7 +334,9 @@ pub async fn update_session_ai_rally_handler(
     if !crate::npcs::can_caller_orchestrate_ai_session(&state, sid, &user).await {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can control autonomous AI rallies" })),
+            Json(
+                json!({ "error": "Only the session GM or host can control autonomous AI rallies" }),
+            ),
         )
             .into_response();
     }
@@ -387,8 +406,7 @@ pub async fn upsert_session_ai_player_handler(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        match validate_ai_player_service_url(raw_url, &default_cfg.allowed_ai_player_service_urls)
-        {
+        match validate_ai_player_service_url(raw_url, &default_cfg.allowed_ai_player_service_urls) {
             Ok(u) => Some(u),
             Err(err) => {
                 return (
@@ -485,7 +503,9 @@ pub async fn upsert_session_ai_player_handler(
             {
                 Err((
                     StatusCode::CONFLICT,
-                    format!("Roster slot '{uid}' is already occupied by a Human or AI GM participant"),
+                    format!(
+                        "Roster slot '{uid}' is already occupied by a Human or AI GM participant"
+                    ),
                 ))
             } else {
                 session.roster.insert(uid.clone(), participant.clone());
@@ -1232,34 +1252,35 @@ pub async fn trigger_ai_player_turn(
         .clone()
         .or_else(|| std::env::var("SATYA_AI_PLAYER_URL").ok())
         .unwrap_or_else(|| ai_cfg.service_url.clone());
-    let target_url =
-        match validate_ai_player_service_url(&raw_target_url, &ai_cfg.allowed_ai_player_service_urls)
-        {
-            Ok(u) => u,
-            Err(err) => {
-                tracing::error!(
-                    session_id = %session_id,
-                    player_user_id = %entry.participant.user_id,
-                    "Blocked AI Player dispatch to untrusted service URL: {err}"
+    let target_url = match validate_ai_player_service_url(
+        &raw_target_url,
+        &ai_cfg.allowed_ai_player_service_urls,
+    ) {
+        Ok(u) => u,
+        Err(err) => {
+            tracing::error!(
+                session_id = %session_id,
+                player_user_id = %entry.participant.user_id,
+                "Blocked AI Player dispatch to untrusted service URL: {err}"
+            );
+            if let Some((ctx, _)) = state.auth.get_session_gm_context(session_id).await {
+                let msg = format!(
+                    "[AI Player Blocked] Refused dispatch for {} due to untrusted service_url: {err}",
+                    entry.participant.display_name
                 );
-                if let Some((ctx, _)) = state.auth.get_session_gm_context(session_id).await {
-                    let msg = format!(
-                        "[AI Player Blocked] Refused dispatch for {} due to untrusted service_url: {err}",
-                        entry.participant.display_name
-                    );
-                    state
-                        .broadcast_system_notice_to_humans(
-                            session_id,
-                            ctx.session_mode,
-                            &entry.participant,
-                            &ctx.roster,
-                            &msg,
-                        )
-                        .await;
-                }
-                return;
+                state
+                    .broadcast_system_notice_to_humans(
+                        session_id,
+                        ctx.session_mode,
+                        &entry.participant,
+                        &ctx.roster,
+                        &msg,
+                    )
+                    .await;
             }
-        };
+            return;
+        }
+    };
 
     let (ctx_opt, vault_opt) = match state.auth.get_session_gm_context(session_id).await {
         Some((c, v)) => (Some(c), v),
@@ -1309,7 +1330,8 @@ pub async fn trigger_ai_player_turn(
         "model_id": entry.model_id,
     });
 
-    let service_token = crate::gm_api::resolve_effective_gm_service_token(state).unwrap_or_default();
+    let service_token =
+        crate::gm_api::resolve_effective_gm_service_token(state).unwrap_or_default();
     let dispatch_res = if service_token.is_empty() {
         Err(anyhow::anyhow!("AI Player service token is not configured"))
     } else {
@@ -1480,7 +1502,9 @@ async fn post_ai_player_event_to_fastapi(
     };
 
     let client = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(connect_timeout_ms.max(100)))
+        .connect_timeout(std::time::Duration::from_millis(
+            connect_timeout_ms.max(100),
+        ))
         .timeout(std::time::Duration::from_secs(request_timeout_secs.max(1)))
         .build()?;
 

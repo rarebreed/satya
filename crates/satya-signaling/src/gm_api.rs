@@ -19,8 +19,8 @@ use satya_engine::{
 use satya_schema::{
     AiGmOperatingMode, AiGmProviderConfig, AiGmTrajectoryEvent, AiGmTurnTriggerRequest,
     CanvasEventType, ChannelContext, ChatMessageEvent, CombatStance, GmChatRequest,
-    GmMapUpdateRequest, GmRollRequest, LogLevel, MechanicEventType, MessageVisibility,
-    Participant, ParticipantKind, ServerWsPacket, SessionLogEvent, SessionMode, SessionRole,
+    GmMapUpdateRequest, GmRollRequest, LogLevel, MechanicEventType, MessageVisibility, Participant,
+    ParticipantKind, ServerWsPacket, SessionLogEvent, SessionMode, SessionRole,
     TabletopCanvasEvent, TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
 };
 use serde_json::json;
@@ -215,15 +215,20 @@ pub async fn verify_session_gm_config_handler(
         .as_ref()
         .map(|v| v.model_id.clone())
         .unwrap_or_else(|| ai_cfg.reasoning_model.clone());
-    let base_url = vault_opt.as_ref().and_then(|v| v.base_url.clone()).or_else(|| {
-        if provider == "ollama" {
-            Some(ai_cfg.ollama_base_url.clone())
-        } else {
-            None
-        }
-    });
+    let base_url = vault_opt
+        .as_ref()
+        .and_then(|v| v.base_url.clone())
+        .or_else(|| {
+            if provider == "ollama" {
+                Some(ai_cfg.ollama_base_url.clone())
+            } else {
+                None
+            }
+        });
     let ephemeral_key = vault_opt.as_ref().and_then(|v| v.api_key.clone());
-    let has_api_key = ephemeral_key.as_deref().is_some_and(|k| !k.trim().is_empty());
+    let has_api_key = ephemeral_key
+        .as_deref()
+        .is_some_and(|k| !k.trim().is_empty());
 
     let Some(service_token) = resolve_effective_gm_service_token(&state) else {
         return (
@@ -242,7 +247,9 @@ pub async fn verify_session_gm_config_handler(
 
     let endpoint = build_ai_gm_internal_url(&ai_cfg.service_url, "/internal/ai-gm/verify-provider");
     let Ok(client) = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(ai_cfg.connect_timeout_ms.max(100)))
+        .connect_timeout(std::time::Duration::from_millis(
+            ai_cfg.connect_timeout_ms.max(100),
+        ))
         .timeout(std::time::Duration::from_secs(15))
         .build()
     else {
@@ -328,7 +335,9 @@ pub async fn get_session_gm_usage_handler(
         &format!("/internal/ai-gm/usage/{session_id}"),
     );
     let Ok(client) = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(ai_cfg.connect_timeout_ms.max(100)))
+        .connect_timeout(std::time::Duration::from_millis(
+            ai_cfg.connect_timeout_ms.max(100),
+        ))
         .timeout(std::time::Duration::from_secs(10))
         .build()
     else {
@@ -1491,21 +1500,23 @@ pub async fn trigger_ai_gm_chat_reply(
         None => (None, None),
     };
 
-    let operating_mode = ctx_opt.as_ref().map(|c| c.operating_mode).unwrap_or_else(|| {
-        if roster
-            .iter()
-            .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
-        {
-            AiGmOperatingMode::CoPilot
-        } else if roster
-            .iter()
-            .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm)
-        {
-            AiGmOperatingMode::SoloCoGm
-        } else {
-            AiGmOperatingMode::Autonomous
-        }
-    });
+    let operating_mode = ctx_opt
+        .as_ref()
+        .map(|c| c.operating_mode)
+        .unwrap_or_else(|| {
+            if roster
+                .iter()
+                .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
+            {
+                AiGmOperatingMode::CoPilot
+            } else if roster.iter().any(|p| {
+                p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm
+            }) {
+                AiGmOperatingMode::SoloCoGm
+            } else {
+                AiGmOperatingMode::Autonomous
+            }
+        });
     let human_gm_user_id = ctx_opt
         .as_ref()
         .and_then(|c| c.human_gm_user_id.clone())

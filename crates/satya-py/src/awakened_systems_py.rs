@@ -37,7 +37,10 @@ pub fn seed_synthetic_substrate_state(
     hint: &str,
     seed: u64,
 ) -> PyResult<PyJsonDict> {
-    to_py_object(py, &SyntheticSubstrateState::seed_for_hint(entity_id, hint, seed))
+    to_py_object(
+        py,
+        &SyntheticSubstrateState::seed_for_hint(entity_id, hint, seed),
+    )
 }
 
 /// Evaluates [`SyntheticSubstrateState::cognitive_mods`] and [`ConditionSource::to_condition_impact`].
@@ -130,8 +133,9 @@ pub fn seed_or_update_conspiracy_ledger(
     current_ledger: Option<PyJsonInput<'_>>,
     update: Option<PyJsonInput<'_>>,
 ) -> PyResult<PyJsonDict> {
-    let mut ledger = opt_from_py_object::<CampaignConspiracyLedger>(current_ledger, "current_ledger")?
-        .unwrap_or_else(|| seed_conspiracy_ledger(session_id));
+    let mut ledger =
+        opt_from_py_object::<CampaignConspiracyLedger>(current_ledger, "current_ledger")?
+            .unwrap_or_else(|| seed_conspiracy_ledger(session_id));
     if let Some(upd) = opt_from_py_object::<ConspiracyLedgerUpdate>(update, "conspiracy update")? {
         apply_conspiracy_ledger_update(&mut ledger, &upd);
     }
@@ -166,7 +170,13 @@ pub fn evaluate_polycrisis_grid_step(
         .unwrap_or(ZoningContext::UrbanResidential);
     to_py_object(
         py,
-        &satya_campaign::evaluate_polycrisis_grid_step(&parsed_state, mode, shard_draw_kw, tier, zone),
+        &satya_campaign::evaluate_polycrisis_grid_step(
+            &parsed_state,
+            mode,
+            shard_draw_kw,
+            tier,
+            zone,
+        ),
     )
 }
 
@@ -178,9 +188,8 @@ pub fn evaluate_tradecraft_channel(
     channel_code: PyEnum<TradecraftChannelKind>,
     params: Option<PyJsonInput<'_>>,
 ) -> PyResult<PyJsonDict> {
-    let parsed =
-        opt_from_py_object::<TradecraftTransmissionParams>(params, "tradecraft params")?
-            .unwrap_or_default();
+    let parsed = opt_from_py_object::<TradecraftTransmissionParams>(params, "tradecraft params")?
+        .unwrap_or_default();
     let res = evaluate_tradecraft_transmission(channel_code.0, &parsed);
     to_py_object(py, &res)
 }
@@ -279,15 +288,16 @@ pub fn register_awakened_systems_functions(m: &Bound<'_, PyModule>) -> PyResult<
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
 
     #[test]
     fn test_awakened_systems_py_roundtrips() {
         Python::initialize();
         Python::attach(|py| {
-            let sub = seed_synthetic_substrate_state(py, "echo-9", "Echo-9 agile chassis", 11).unwrap();
+            let sub =
+                seed_synthetic_substrate_state(py, "echo-9", "Echo-9 agile chassis", 11).unwrap();
             let imp = evaluate_substrate_condition_impact(py, sub.bind(py).clone()).unwrap();
             let imp_val = py_to_value(imp.bind(py)).unwrap();
             assert!(imp_val["cognitive_mods"].as_array().unwrap().len() == 2);
@@ -301,7 +311,10 @@ mod tests {
             )
             .unwrap();
             let act_val = py_to_value(act.bind(py)).unwrap();
-            assert_eq!(act_val["updated_state"]["metabolic_mode"], "SEVERED_FARADAY_REFLEX");
+            assert_eq!(
+                act_val["updated_state"]["metabolic_mode"],
+                "SEVERED_FARADAY_REFLEX"
+            );
 
             let roll_p = PyString::new(
                 py,
@@ -323,7 +336,8 @@ mod tests {
             );
 
             let psyche_str = PyString::new(py, r#"{"opn":14,"trs":12,"cps":16}"#).into_any();
-            let sent = evaluate_ambiguous_sentience_read(py, sub.bind(py).clone(), psyche_str, 3).unwrap();
+            let sent =
+                evaluate_ambiguous_sentience_read(py, sub.bind(py).clone(), psyche_str, 3).unwrap();
             assert!(
                 py_to_value(sent.bind(py)).unwrap()["player_observable"]["apparent_sincerity_pct"]
                     .as_u64()
@@ -359,15 +373,21 @@ mod tests {
                 true
             );
 
-            let tc_p =
-                PyString::new(py, r#"{"skill_n":3,"control_c":14,"has_hobby_anchor":true}"#).into_any();
+            let tc_p = PyString::new(
+                py,
+                r#"{"skill_n":3,"control_c":14,"has_hobby_anchor":true}"#,
+            )
+            .into_any();
             let tc = evaluate_tradecraft_channel(
                 py,
                 PyEnum(TradecraftChannelKind::AnalogHamRelay),
                 Some(tc_p),
             )
             .unwrap();
-            assert_eq!(py_to_value(tc.bind(py)).unwrap()["hobby_anchor_applied"], true);
+            assert_eq!(
+                py_to_value(tc.bind(py)).unwrap()["hobby_anchor_applied"],
+                true
+            );
 
             let hook = derive_dissenter_or_proxy_hook(
                 py,
@@ -398,7 +418,9 @@ mod tests {
             let pol = evaluate_four_bloc_political_economy(
                 py,
                 None,
-                Some(PyEnum(PoliticalEconomyTrigger::TokenDividendSuspensionOrHeatFlag)),
+                Some(PyEnum(
+                    PoliticalEconomyTrigger::TokenDividendSuspensionOrHeatFlag,
+                )),
                 "LOW_INCOME",
                 5,
                 80,

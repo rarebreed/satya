@@ -2141,8 +2141,7 @@ mod tests {
         let c_roll =
             sarah_contested.evaluate_contested_pairs(vec![(11, 9), (7, 6), (12, 10)], vec![(9, 9)]);
         assert_eq!(c_roll.contested_kind, "CLEAN_SUCCESS");
-        let grazing_tie =
-            sarah_contested.evaluate_contested_pairs(vec![(11, 10)], vec![(11, 10)]);
+        let grazing_tie = sarah_contested.evaluate_contested_pairs(vec![(11, 10)], vec![(11, 10)]);
         assert_eq!(grazing_tie.outcome_tier, "PARTIAL_SUCCESS");
 
         let gate_res =
@@ -2260,15 +2259,9 @@ mod tests {
             .unwrap();
             let env_dict = env.to_dict(py).unwrap();
             let triad_class = env.evaluate_triad(8, 8, 8, 6);
-            let triad_dict = evaluate_tactical_triad_from_dict(
-                py,
-                env_dict.bind(py).clone(),
-                8,
-                8,
-                8,
-                6,
-            )
-            .unwrap();
+            let triad_dict =
+                evaluate_tactical_triad_from_dict(py, env_dict.bind(py).clone(), 8, 8, 8, 6)
+                    .unwrap();
             let triad_val = py_bridge::py_to_value(triad_dict.bind(py)).unwrap();
             assert_eq!(triad_val["valid"], serde_json::json!(triad_class.valid));
             assert_eq!(

@@ -608,7 +608,12 @@ pub fn generate_store_unit(
             let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(2));
             let _ = furn.against_any_wall(PropKind::Booth, sales, None);
             let _ = furn.against_any_wall(PropKind::Booth, sales, None);
-            furn.scatter(PropKind::RoundTable, sales, (sales.area() / 16).clamp(2, 6) as usize, 0);
+            furn.scatter(
+                PropKind::RoundTable,
+                sales,
+                (sales.area() / 16).clamp(2, 6) as usize,
+                0,
+            );
             let _ = furn.against_any_wall(PropKind::Planter, sales, None);
         }
         StoreArchetype::Pharmacy => {

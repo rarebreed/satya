@@ -122,9 +122,7 @@ pub(crate) fn format_group_pool_section_html(
     method: CharacteristicRollMethod,
 ) -> String {
     let method_badge = match method {
-        CharacteristicRollMethod::Method1DropLowestD5 => {
-            "Method 1: 6 × (2d4 + 3d5 drop lowest d5)"
-        }
+        CharacteristicRollMethod::Method1DropLowestD5 => "Method 1: 6 × (2d4 + 3d5 drop lowest d5)",
         CharacteristicRollMethod::Method2PoolKeepHighest => {
             "Method 2: 8 × (2d4 + 2d5), keep 6 highest"
         }
@@ -370,7 +368,7 @@ pub(crate) fn format_height_mass_section_html(st: &CharacterWizardState) -> Stri
 
 /// Formats Step 2: Psyche Characteristics (`9` bipolar traits: `EGO`, `SLF`, `OPN`, `BLG`, `EXT`, `CNF`, `AGG`, `TRS`, `CPS`).
 pub(crate) fn format_psyche_step_html(st: &CharacterWizardState) -> String {
-    let pool_html = if let Some(ref pool) = st.psyche_pool {
+    let pool_html = if let Some(ref pool) = st.psyche.pool {
         let badges: String = pool
             .iter()
             .enumerate()
@@ -403,9 +401,9 @@ pub(crate) fn format_psyche_step_html(st: &CharacterWizardState) -> String {
             let num_id = format!("wiz-psyche-num-{code_lower}");
             let slot_id = format!("wiz-slot-psyche-{code_lower}");
 
-            let slot_select_html = if let Some(ref pool) = st.psyche_pool {
+            let slot_select_html = if let Some(ref pool) = st.psyche.pool {
                 let opts_html = format_pool_slot_options_html(
-                    &st.psyche_slots,
+                    &st.psyche.slots,
                     p_idx,
                     &CharacteristicCode::PSYCHE_ALL,
                     &format!("-- Manual / Custom Score ({val}) --"),
@@ -509,7 +507,7 @@ pub(crate) fn format_psyche_step_html(st: &CharacterWizardState) -> String {
 
 /// Formats Step 3: Domain Aptitudes (`11 × 3d6` drop 2 lowest $\to$ 9 kept scores in `-2..=+3`).
 pub(crate) fn format_aptitudes_step_html(st: &CharacterWizardState) -> String {
-    let pool_html = if let Some(ref pool) = st.aptitude_pool {
+    let pool_html = if let Some(ref pool) = st.aptitude.pool {
         let raw_badges: String = pool
             .raw_rolls
             .iter()
@@ -544,7 +542,8 @@ pub(crate) fn format_aptitudes_step_html(st: &CharacterWizardState) -> String {
             .enumerate()
             .map(|(slot_idx, &val)| {
                 let assigned_to = st
-                    .aptitude_slots
+                    .aptitude
+                    .slots
                     .iter()
                     .position(|&s| s == Some(slot_idx))
                     .and_then(|a_idx| AptitudeCode::ALL.get(a_idx))
@@ -595,9 +594,9 @@ pub(crate) fn format_aptitudes_step_html(st: &CharacterWizardState) -> String {
                 code.as_str().to_ascii_lowercase().replace('-', "_")
             );
 
-            let options_html = if let Some(ref pool) = st.aptitude_pool {
+            let options_html = if let Some(ref pool) = st.aptitude.pool {
                 format_pool_slot_options_html(
-                    &st.aptitude_slots,
+                    &st.aptitude.slots,
                     a_idx,
                     &AptitudeCode::ALL,
                     "-- Choose Aptitude Slot --",

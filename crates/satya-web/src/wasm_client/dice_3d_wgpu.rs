@@ -11,141 +11,73 @@ use crate::wasm_client::dice_3d::{
     DICE_PAIR_PALETTE_STORAGE_KEY, DiceCameraConfig, DiceMaterialConfig, DicePairColor,
     DicePairPaletteConfig, DicePhysicsScene,
 };
+#[cfg(target_arch = "wasm32")]
+use satya_3d_assets::math::DICE_WGSL_SHADER;
 use satya_schema::WgpuDiceSpec;
 use wasm_bindgen::JsCast;
-
-/// WGSL shader source implementing two-pass translucent polyhedral rendering:
-/// - `fs_back`: interior back-face pass (`CullMode::Front`) rendering refracted internal facets,
-///   tabletop grid lines, and opposite-side numerals visible through the glass die body.
-/// - `fs_front`: exterior front-face pass (`CullMode::Back`) rendering Blinn-Phong + Fresnel rim lighting,
-///   chamfered facet edges, and high-contrast numeral ink sampled from the procedural atlas.
-pub const DICE_WGSL_SHADER: &str = r#"
-struct SceneUniforms {
-    view_proj: mat4x4<f32>,
-    camera_pos: vec4<f32>,
-    base_color: vec4<f32>,
-    ink_color: vec4<f32>,
-};
-
-@group(0) @binding(0)
-var<uniform> scene: SceneUniforms;
-
-@group(0) @binding(1)
-var numeral_tex: texture_2d<f32>;
-
-@group(0) @binding(2)
-var numeral_sampler: sampler;
-
-struct VertexInput {
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) edge_factors: vec3<f32>,
-    @location(4) model_0: vec4<f32>,
-    @location(5) model_1: vec4<f32>,
-    @location(6) model_2: vec4<f32>,
-    @location(7) model_3: vec4<f32>,
-    @location(8) base_color: vec4<f32>,
-    @location(9) ink_color: vec4<f32>,
-};
-
-struct VertexOutput {
-    @builtin(position) clip_pos: vec4<f32>,
-    @location(0) world_pos: vec3<f32>,
-    @location(1) world_normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) edge_dist: f32,
-    @location(4) base_color: vec4<f32>,
-    @location(5) ink_color: vec4<f32>,
-};
-
-@vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
-    let model = mat4x4<f32>(in.model_0, in.model_1, in.model_2, in.model_3);
-    let world_p = model * vec4<f32>(in.position, 1.0);
-    let rot_m = mat3x3<f32>(in.model_0.xyz, in.model_1.xyz, in.model_2.xyz);
-    var out: VertexOutput;
-    out.clip_pos = scene.view_proj * world_p;
-    out.world_pos = world_p.xyz;
-    out.world_normal = normalize(rot_m * in.normal);
-    out.uv = in.uv;
-    out.edge_dist = in.edge_factors.x;
-    out.base_color = in.base_color;
-    out.ink_color = in.ink_color;
-    return out;
-}
-
-@fragment
-fn fs_back(in: VertexOutput) -> @location(0) vec4<f32> {
-    let n = normalize(-in.world_normal);
-    let v = normalize(scene.camera_pos.xyz - in.world_pos);
-    let l1 = normalize(vec3<f32>(0.45, 0.85, 0.35));
-    let ndl = max(dot(n, l1), 0.22);
-
-    // Internal facet edge refraction & tabletop grid visible through translucent dice
-    let edge_highlight = 1.0 - smoothstep(0.0, 0.10, in.edge_dist);
-    let ink_mask = textureSample(numeral_tex, numeral_sampler, in.uv).a;
-
-    let grid_uv = fract(in.world_pos.xz * 0.85);
-    let grid_line = (1.0 - smoothstep(0.0, 0.06, min(grid_uv.x, 1.0 - grid_uv.x)))
-        + (1.0 - smoothstep(0.0, 0.06, min(grid_uv.y, 1.0 - grid_uv.y)));
-    let tray_refract = vec3<f32>(0.08, 0.18, 0.30) * clamp(grid_line, 0.0, 1.0) * (1.0 - in.base_color.a);
-    let view_tint = max(dot(-n, v), 0.0) * 0.04;
-
-    let body_rgb = in.base_color.rgb * (0.30 + 0.38 * ndl + view_tint)
-        + mix(in.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.38) * edge_highlight * 0.44
-        + tray_refract;
-    let mixed_rgb = mix(body_rgb, in.ink_color.rgb * 0.72, ink_mask * 0.52);
-    let back_alpha = clamp(in.base_color.a * 0.40 + edge_highlight * 0.24 + ink_mask * 0.20, 0.05, 0.80);
-    return vec4<f32>(mixed_rgb, back_alpha);
-}
-
-@fragment
-fn fs_front(in: VertexOutput) -> @location(0) vec4<f32> {
-    let n = normalize(in.world_normal);
-    let v = normalize(scene.camera_pos.xyz - in.world_pos);
-    let l1 = normalize(vec3<f32>(0.42, 0.86, 0.40));
-    let l2 = normalize(vec3<f32>(-0.55, 0.45, -0.45));
-
-    let diff1 = max(dot(n, l1), 0.0);
-    let diff2 = max(dot(n, l2), 0.0) * 0.35;
-    let h = normalize(l1 + v);
-    let spec = pow(max(dot(n, h), 0.0), 54.0) * 0.70;
-    let fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.8);
-
-    // Chamfered polygon edge bevel highlight
-    let edge_bevel = 1.0 - smoothstep(0.0, 0.07, in.edge_dist);
-    let ink_mask = textureSample(numeral_tex, numeral_sampler, in.uv).a;
-
-    let lit_body = in.base_color.rgb * (0.24 + 0.64 * diff1 + diff2)
-        + vec3<f32>(1.0, 1.0, 1.0) * spec
-        + mix(in.base_color.rgb, vec3<f32>(1.0, 1.0, 1.0), 0.55) * (fresnel * 0.40 + edge_bevel * 0.28);
-
-    let final_rgb = mix(lit_body, in.ink_color.rgb, ink_mask);
-    let glass_base = mix(in.base_color.a * 0.50, 1.0, pow(in.base_color.a, 3.2));
-    let body_alpha = clamp(glass_base + fresnel * 0.16 + spec * 0.35 + edge_bevel * 0.14, 0.06, 1.0);
-    let final_alpha = max(body_alpha, ink_mask * 0.96);
-    return vec4<f32>(final_rgb, final_alpha);
-}
-"#;
 
 // ============================================================================
 // Browser WebGPU (`wgpu`) Runtime State
 // ============================================================================
 
+/// Shared WebGPU & host state controller for the 3D dice renderer.
+#[derive(Default)]
+pub struct DiceRendererController {
+    #[cfg(target_arch = "wasm32")]
+    pub pipeline: Option<webgpu_runtime::WebGpuDicePipeline>,
+    #[cfg(target_arch = "wasm32")]
+    pub initializing: bool,
+    #[cfg(target_arch = "wasm32")]
+    pub canvas_listeners_attached: bool,
+    pub material: DiceMaterialConfig,
+    pub pair_palette: DicePairPaletteConfig,
+    pub pair_palette_loaded: bool,
+    pub camera: DiceCameraConfig,
+    #[cfg(target_arch = "wasm32")]
+    pub active_drag: Option<(crate::wasm_client::wgpu_shared::CanvasDragMode, i32, i32)>,
+    pub scene: Option<DicePhysicsScene>,
+    pub anim_start_ms: f64,
+    #[cfg(target_arch = "wasm32")]
+    pub anim_loop_active: bool,
+}
+
+impl DiceRendererController {
+    const fn has_pipeline(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.pipeline.is_some()
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            false
+        }
+    }
+}
+
+thread_local! {
+    static DICE_CONTROLLER: std::cell::RefCell<DiceRendererController> =
+        std::cell::RefCell::new(DiceRendererController::default());
+}
+
+fn with_dice_controller<F, R>(f: F) -> R
+where
+    F: FnOnce(&mut DiceRendererController) -> R,
+{
+    DICE_CONTROLLER.with(|cell| f(&mut cell.borrow_mut()))
+}
+
 #[cfg(target_arch = "wasm32")]
 mod webgpu_runtime {
     use super::*;
+    pub(super) use super::{DiceRendererController, with_dice_controller};
     use crate::wasm_client::wgpu_shared::{
-        create_depth_view, init_wgpu_canvas_context, resize_canvas_surface_if_needed,
+        CanvasDragMode, WgpuCanvasSurface, attach_canvas_orbit_listeners,
+        drag_mode_from_mouse_event,
     };
-    use std::cell::RefCell;
     use std::collections::HashMap;
-    use std::rc::Rc;
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     use wasm_bindgen_futures::spawn_local;
-    use web_sys::{MouseEvent, WheelEvent};
 
     struct GpuMeshBuffer {
         vertex_buffer: wgpu::Buffer,
@@ -153,50 +85,13 @@ mod webgpu_runtime {
     }
 
     pub struct WebGpuDicePipeline {
-        device: wgpu::Device,
-        queue: wgpu::Queue,
-        surface: wgpu::Surface<'static>,
-        surface_config: wgpu::SurfaceConfiguration,
-        depth_view: wgpu::TextureView,
+        gpu: WgpuCanvasSurface,
         uniform_buffer: wgpu::Buffer,
         bind_group: wgpu::BindGroup,
         instance_buffer: wgpu::Buffer,
         back_pipeline: wgpu::RenderPipeline,
         front_pipeline: wgpu::RenderPipeline,
         meshes: HashMap<DieKind, GpuMeshBuffer>,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum CanvasDragMode {
-        Orbit,
-        Pan,
-    }
-
-    #[derive(Default)]
-    pub struct DiceRendererController {
-        pub pipeline: Option<WebGpuDicePipeline>,
-        pub initializing: bool,
-        pub canvas_listeners_attached: bool,
-        pub material: DiceMaterialConfig,
-        pub pair_palette: DicePairPaletteConfig,
-        pub pair_palette_loaded: bool,
-        pub camera: DiceCameraConfig,
-        pub active_drag: Option<(CanvasDragMode, i32, i32)>,
-        pub scene: Option<DicePhysicsScene>,
-        pub anim_start_ms: f64,
-        pub anim_loop_active: bool,
-    }
-
-    thread_local! {
-        static DICE_CONTROLLER: Rc<RefCell<DiceRendererController>> =
-            Rc::new(RefCell::new(DiceRendererController::default()));
-    }
-
-    pub fn with_dice_controller<F, R>(f: F) -> R
-    where
-        F: FnOnce(&mut DiceRendererController) -> R,
-    {
-        DICE_CONTROLLER.with(|cell| f(&mut cell.borrow_mut()))
     }
 
     pub fn attach_canvas_camera_listeners_if_needed() {
@@ -211,98 +106,60 @@ mod webgpu_runtime {
         if already_attached {
             return;
         }
-        let Some(canvas) = crate::wasm_client::dom::get_element("wgpu-dice-canvas") else {
+        let attached = attach_canvas_orbit_listeners(
+            "wgpu-dice-canvas",
+            1.10,
+            move |ev| {
+                let mode = drag_mode_from_mouse_event(ev);
+                with_dice_controller(|ctrl| {
+                    ctrl.active_drag = Some((mode, ev.client_x(), ev.client_y()));
+                });
+            },
+            Some(Box::new(|| {
+                with_dice_controller(|ctrl| {
+                    ctrl.camera.reset();
+                    super::sync_camera_dom_from_config(&ctrl.camera);
+                    render_current_frame(ctrl);
+                });
+            })),
+            move |factor| {
+                with_dice_controller(|ctrl| {
+                    ctrl.camera.zoom_by_factor(factor);
+                    super::sync_camera_dom_from_config(&ctrl.camera);
+                    render_current_frame(ctrl);
+                });
+            },
+            move |ev| {
+                with_dice_controller(|ctrl| {
+                    let Some((mode, last_x, last_y)) = ctrl.active_drag else {
+                        return;
+                    };
+                    let (cx, cy) = (ev.client_x(), ev.client_y());
+                    let (dx, dy) = ((cx - last_x) as f32, (cy - last_y) as f32);
+                    if dx.abs() < 0.5 && dy.abs() < 0.5 {
+                        return;
+                    }
+                    ctrl.active_drag = Some((mode, cx, cy));
+                    match mode {
+                        CanvasDragMode::Orbit => ctrl.camera.orbit_by(-dx * 0.45, dy * 0.35),
+                        CanvasDragMode::Pan => {
+                            ctrl.camera.pan_by_screen_delta(-dx * 0.015, -dy * 0.015)
+                        }
+                    }
+                    super::sync_camera_dom_from_config(&ctrl.camera);
+                    render_current_frame(ctrl);
+                });
+            },
+            move |_ev| {
+                with_dice_controller(|ctrl| ctrl.active_drag = None);
+            },
+        )
+        .is_some();
+        if !attached {
             with_dice_controller(|ctrl| {
                 ctrl.canvas_listeners_attached = false;
             });
-            return;
-        };
-        let Some(win) = crate::wasm_client::dom::window() else {
-            return;
-        };
-
-        let on_down = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-            let mode = if ev.shift_key() || ev.button() == 1 || ev.button() == 2 {
-                CanvasDragMode::Pan
-            } else {
-                CanvasDragMode::Orbit
-            };
-            with_dice_controller(|ctrl| {
-                ctrl.active_drag = Some((mode, ev.client_x(), ev.client_y()));
-            });
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("mousedown", on_down.as_ref().unchecked_ref());
-        on_down.forget();
-
-        let on_ctx = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("contextmenu", on_ctx.as_ref().unchecked_ref());
-        on_ctx.forget();
-
-        let on_dbl = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            ev.prevent_default();
-            with_dice_controller(|ctrl| {
-                ctrl.camera.reset();
-                super::sync_camera_dom_from_config(&ctrl.camera);
-                render_current_frame(ctrl);
-            });
-        });
-        let _ =
-            canvas.add_event_listener_with_callback("dblclick", on_dbl.as_ref().unchecked_ref());
-        on_dbl.forget();
-
-        let on_wheel = Closure::<dyn FnMut(WheelEvent)>::new(move |ev: WheelEvent| {
-            ev.prevent_default();
-            let dy = ev.delta_y();
-            let factor = if dy < 0.0 {
-                1.10_f32
-            } else if dy > 0.0 {
-                1.0 / 1.10_f32
-            } else {
-                1.0
-            };
-            with_dice_controller(|ctrl| {
-                ctrl.camera.zoom_by_factor(factor);
-                super::sync_camera_dom_from_config(&ctrl.camera);
-                render_current_frame(ctrl);
-            });
-        });
-        let _ = canvas.add_event_listener_with_callback("wheel", on_wheel.as_ref().unchecked_ref());
-        on_wheel.forget();
-
-        let on_move = Closure::<dyn FnMut(MouseEvent)>::new(move |ev: MouseEvent| {
-            with_dice_controller(|ctrl| {
-                let Some((mode, last_x, last_y)) = ctrl.active_drag else {
-                    return;
-                };
-                let (cx, cy) = (ev.client_x(), ev.client_y());
-                let (dx, dy) = ((cx - last_x) as f32, (cy - last_y) as f32);
-                if dx.abs() < 0.5 && dy.abs() < 0.5 {
-                    return;
-                }
-                ctrl.active_drag = Some((mode, cx, cy));
-                match mode {
-                    CanvasDragMode::Orbit => ctrl.camera.orbit_by(-dx * 0.45, dy * 0.35),
-                    CanvasDragMode::Pan => {
-                        ctrl.camera.pan_by_screen_delta(-dx * 0.015, -dy * 0.015)
-                    }
-                }
-                super::sync_camera_dom_from_config(&ctrl.camera);
-                render_current_frame(ctrl);
-            });
-        });
-        let _ = win.add_event_listener_with_callback("mousemove", on_move.as_ref().unchecked_ref());
-        on_move.forget();
-
-        let on_up = Closure::<dyn FnMut(MouseEvent)>::new(move |_ev: MouseEvent| {
-            with_dice_controller(|ctrl| ctrl.active_drag = None);
-        });
-        let _ = win.add_event_listener_with_callback("mouseup", on_up.as_ref().unchecked_ref());
-        on_up.forget();
+        }
     }
 
     pub fn ensure_webgpu_initialized_and_render() {
@@ -418,14 +275,7 @@ mod webgpu_runtime {
     }
 
     async fn init_webgpu_pipeline() -> Result<WebGpuDicePipeline, String> {
-        let (_canvas, surface, device, queue, surface_config) =
-            init_wgpu_canvas_context("wgpu-dice-canvas").await?;
-        let depth_view = create_depth_view(
-            &device,
-            surface_config.width,
-            surface_config.height,
-            "satya-dice-depth",
-        );
+        let gpu = WgpuCanvasSurface::init("wgpu-dice-canvas", "satya-dice-depth").await?;
 
         // Upload procedural 5x4 numeral texture atlas (faces 1..=20)
         let atlas_rgba = generate_dice_numeral_atlas_rgba8();
@@ -434,7 +284,7 @@ mod webgpu_runtime {
             height: ATLAS_HEIGHT,
             depth_or_array_layers: 1,
         };
-        let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
+        let atlas_tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("satya-dice-numeral-atlas"),
             size: atlas_size,
             mip_level_count: 1,
@@ -444,7 +294,7 @@ mod webgpu_runtime {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        queue.write_texture(
+        gpu.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &atlas_tex,
                 mip_level: 0,
@@ -460,7 +310,7 @@ mod webgpu_runtime {
             atlas_size,
         );
         let atlas_view = atlas_tex.create_view(&wgpu::TextureViewDescriptor::default());
-        let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        let atlas_sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("satya-dice-sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
             address_mode_v: wgpu::AddressMode::ClampToEdge,
@@ -469,52 +319,54 @@ mod webgpu_runtime {
             ..Default::default()
         });
 
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let uniform_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("satya-dice-scene-uniforms"),
             size: std::mem::size_of::<SceneUniforms>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        let instance_buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("satya-dice-instances"),
             size: (std::mem::size_of::<DieInstanceData>() * 24) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
 
-        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("satya-dice-bgl"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        multisampled: false,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
+        let bind_group_layout =
+            gpu.device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("satya-dice-bgl"),
+                    entries: &[
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 0,
+                            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 1,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Texture {
+                                multisampled: false,
+                                view_dimension: wgpu::TextureViewDimension::D2,
+                                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                            count: None,
+                        },
+                    ],
+                });
 
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("satya-dice-bg"),
             layout: &bind_group_layout,
             entries: &[
@@ -533,15 +385,19 @@ mod webgpu_runtime {
             ],
         });
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("satya-dice-wgsl"),
-            source: wgpu::ShaderSource::Wgsl(DICE_WGSL_SHADER.into()),
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("satya-dice-pipeline-layout"),
-            bind_group_layouts: &[&bind_group_layout],
-            push_constant_ranges: &[],
-        });
+        let shader = gpu
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("satya-dice-wgsl"),
+                source: wgpu::ShaderSource::Wgsl(DICE_WGSL_SHADER.into()),
+            });
+        let pipeline_layout = gpu
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("satya-dice-pipeline-layout"),
+                bind_group_layouts: &[&bind_group_layout],
+                push_constant_ranges: &[],
+            });
 
         let vertex_buffers = [
             wgpu::VertexBufferLayout {
@@ -608,9 +464,9 @@ mod webgpu_runtime {
             },
         ];
 
-        let format = surface_config.format;
+        let format = gpu.surface_config.format;
         let back_pipeline = create_dice_pass_pipeline(
-            &device,
+            &gpu.device,
             &pipeline_layout,
             &shader,
             format,
@@ -618,7 +474,7 @@ mod webgpu_runtime {
             false,
         );
         let front_pipeline = create_dice_pass_pipeline(
-            &device,
+            &gpu.device,
             &pipeline_layout,
             &shader,
             format,
@@ -637,13 +493,13 @@ mod webgpu_runtime {
         ] {
             let cpu_mesh = build_polyhedral_mesh(kind);
             let bytes = bytemuck::cast_slice(&cpu_mesh.vertices);
-            let vb = device.create_buffer(&wgpu::BufferDescriptor {
+            let vb = gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(kind.label()),
                 size: bytes.len() as u64,
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            queue.write_buffer(&vb, 0, bytes);
+            gpu.queue.write_buffer(&vb, 0, bytes);
             meshes.insert(
                 kind,
                 GpuMeshBuffer {
@@ -654,11 +510,7 @@ mod webgpu_runtime {
         }
 
         Ok(WebGpuDicePipeline {
-            device,
-            queue,
-            surface,
-            surface_config,
-            depth_view,
+            gpu,
             uniform_buffer,
             bind_group,
             instance_buffer,
@@ -676,17 +528,9 @@ mod webgpu_runtime {
             return;
         };
 
-        resize_canvas_surface_if_needed(
-            "wgpu-dice-canvas",
-            &pipe.device,
-            &pipe.surface,
-            &mut pipe.surface_config,
-            &mut pipe.depth_view,
-            "satya-dice-depth",
-        );
+        pipe.gpu.resize_if_needed();
 
-        let aspect =
-            (pipe.surface_config.width as f32) / (pipe.surface_config.height.max(1) as f32);
+        let aspect = pipe.gpu.aspect_ratio();
         let die_count = scene.dice.len().max(1);
         let (view_proj, eye) =
             compute_view_proj_matrix_with_camera(aspect, die_count, &ctrl.camera);
@@ -694,20 +538,9 @@ mod webgpu_runtime {
         let uniforms = SceneUniforms {
             view_proj,
             camera_pos: [eye[0], eye[1], eye[2], scene.progress],
-            base_color: [
-                ctrl.material.base_rgb[0],
-                ctrl.material.base_rgb[1],
-                ctrl.material.base_rgb[2],
-                ctrl.material.opacity,
-            ],
-            ink_color: [
-                ctrl.material.ink_rgb[0],
-                ctrl.material.ink_rgb[1],
-                ctrl.material.ink_rgb[2],
-                1.0,
-            ],
         };
-        pipe.queue
+        pipe.gpu
+            .queue
             .write_buffer(&pipe.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
 
         let active_kind = scene.dice.first().map(|d| d.kind).unwrap_or(DieKind::D20);
@@ -717,8 +550,7 @@ mod webgpu_runtime {
 
         // Sort dice back-to-front relative to camera eye for accurate translucent compositing
         let total_dice = scene.dice.len();
-        let mut instances_with_dist: Vec<(f32, DieInstanceData)> =
-            Vec::with_capacity(total_dice);
+        let mut instances_with_dist: Vec<(f32, DieInstanceData)> = Vec::with_capacity(total_dice);
         for i in 0..total_dice {
             let (pos, rot) = scene.sample_die_transform(i, scene.progress);
             let diff = vec3_sub(pos, eye);
@@ -740,14 +572,11 @@ mod webgpu_runtime {
             .sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
         let instances: Vec<DieInstanceData> =
             instances_with_dist.into_iter().map(|(_, d)| d).collect();
-        pipe.queue
+        pipe.gpu
+            .queue
             .write_buffer(&pipe.instance_buffer, 0, bytemuck::cast_slice(&instances));
 
-        let Some(frame) = crate::wasm_client::wgpu_shared::acquire_surface_frame_with_retry(
-            &pipe.device,
-            &pipe.surface,
-            &pipe.surface_config,
-        ) else {
+        let Some(frame) = pipe.gpu.acquire_frame() else {
             return;
         };
         let color_view = frame
@@ -755,6 +584,7 @@ mod webgpu_runtime {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         let mut encoder = pipe
+            .gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("satya-dice-encoder"),
@@ -777,7 +607,7 @@ mod webgpu_runtime {
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &pipe.depth_view,
+                    view: &pipe.gpu.depth_view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
@@ -801,7 +631,7 @@ mod webgpu_runtime {
             rpass.draw(0..gpu_mesh.vertex_count, 0..inst_count);
         }
 
-        pipe.queue.submit(std::iter::once(encoder.finish()));
+        pipe.gpu.queue.submit(std::iter::once(encoder.finish()));
         frame.present();
     }
 
@@ -843,31 +673,7 @@ mod webgpu_runtime {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod webgpu_runtime {
-    use super::*;
-    use std::cell::RefCell;
-
-    #[derive(Default)]
-    pub struct DiceRendererController {
-        pub pipeline: Option<()>,
-        pub material: DiceMaterialConfig,
-        pub pair_palette: DicePairPaletteConfig,
-        pub pair_palette_loaded: bool,
-        pub camera: DiceCameraConfig,
-        pub scene: Option<DicePhysicsScene>,
-        pub anim_start_ms: f64,
-    }
-
-    thread_local! {
-        static DICE_CONTROLLER: RefCell<DiceRendererController> =
-            RefCell::new(DiceRendererController::default());
-    }
-
-    pub fn with_dice_controller<F, R>(f: F) -> R
-    where
-        F: FnOnce(&mut DiceRendererController) -> R,
-    {
-        DICE_CONTROLLER.with(|cell| f(&mut cell.borrow_mut()))
-    }
+    pub(super) use super::{DiceRendererController, with_dice_controller};
 
     pub fn render_current_frame(_ctrl: &mut DiceRendererController) {}
     pub fn start_animation_loop_if_needed(_ctrl: &mut DiceRendererController) {}
@@ -1001,7 +807,8 @@ pub fn spawn_wgpu_dice_scene(spec: &WgpuDiceSpec) {
             && ctrl.pair_palette.randomize_per_roll
             && DicePairPaletteConfig::is_multi_2d20_roll(first_kind, die_count)
         {
-            ctrl.pair_palette.randomize_from_seed(spec.physics_seed as u64);
+            ctrl.pair_palette
+                .randomize_from_seed(spec.physics_seed as u64);
             crate::wasm_client::dom::local_storage_set(
                 DICE_PAIR_PALETTE_STORAGE_KEY,
                 &ctrl.pair_palette.to_storage_json(),
@@ -1010,7 +817,7 @@ pub fn spawn_wgpu_dice_scene(spec: &WgpuDiceSpec) {
         }
         ctrl.scene = Some(scene);
         ctrl.anim_start_ms = js_sys::Date::now();
-        if ctrl.pipeline.is_some() {
+        if ctrl.has_pipeline() {
             webgpu_runtime::render_current_frame(ctrl);
             webgpu_runtime::start_animation_loop_if_needed(ctrl);
         }
@@ -1071,7 +878,8 @@ pub fn randomize_dice_pair_palette_and_render() {
         return;
     }
     #[cfg(target_arch = "wasm32")]
-    let seed = ((js_sys::Math::random() * 9_000_000_000_000.0) as u64) ^ (js_sys::Date::now() as u64);
+    let seed =
+        ((js_sys::Math::random() * 9_000_000_000_000.0) as u64) ^ (js_sys::Date::now() as u64);
     #[cfg(not(target_arch = "wasm32"))]
     let seed = 0x5a7a_d1ce_u64;
 
@@ -1159,8 +967,8 @@ pub fn apply_dice_material_preset_from_dom() {
     let preset = crate::wasm_client::dom::select_value("dice-material-preset");
     let mat = DiceMaterialConfig::from_preset(&preset);
     let pct = (mat.opacity * 100.0).round() as i32;
-    crate::wasm_client::dom::set_input_value("dice-base-color", &mat.base_color_hex);
-    crate::wasm_client::dom::set_input_value("dice-ink-color", &mat.ink_color_hex);
+    crate::wasm_client::dom::set_input_value("dice-base-color", &mat.colors.base_color_hex);
+    crate::wasm_client::dom::set_input_value("dice-ink-color", &mat.colors.ink_color_hex);
     crate::wasm_client::dom::set_input_value("dice-opacity-slider", &pct.to_string());
     sync_dice_material_from_dom_and_render();
 }

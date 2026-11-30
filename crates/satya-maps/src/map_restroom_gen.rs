@@ -134,10 +134,38 @@ fn put_entry_door(
     };
     let (cx, cy) = sub_cell(sub, entry_side, s_idx, 0);
     match entry_side {
-        CardinalEntry::West => upsert_edge(edges, cx, cy, EdgeSide::West, kind, MaterialClass::SolidWood),
-        CardinalEntry::East => upsert_edge(edges, cx + 1, cy, EdgeSide::West, kind, MaterialClass::SolidWood),
-        CardinalEntry::North => upsert_edge(edges, cx, cy, EdgeSide::North, kind, MaterialClass::SolidWood),
-        CardinalEntry::South => upsert_edge(edges, cx, cy + 1, EdgeSide::North, kind, MaterialClass::SolidWood),
+        CardinalEntry::West => upsert_edge(
+            edges,
+            cx,
+            cy,
+            EdgeSide::West,
+            kind,
+            MaterialClass::SolidWood,
+        ),
+        CardinalEntry::East => upsert_edge(
+            edges,
+            cx + 1,
+            cy,
+            EdgeSide::West,
+            kind,
+            MaterialClass::SolidWood,
+        ),
+        CardinalEntry::North => upsert_edge(
+            edges,
+            cx,
+            cy,
+            EdgeSide::North,
+            kind,
+            MaterialClass::SolidWood,
+        ),
+        CardinalEntry::South => upsert_edge(
+            edges,
+            cx,
+            cy + 1,
+            EdgeSide::North,
+            kind,
+            MaterialClass::SolidWood,
+        ),
     }
 }
 
@@ -190,10 +218,38 @@ fn put_stall_door(
     };
     let (cx, cy) = sub_cell(sub, entry_side, s_idx, d_idx);
     match entry_side {
-        CardinalEntry::West => upsert_edge(edges, cx, cy, EdgeSide::West, kind, MaterialClass::SheetSteel),
-        CardinalEntry::East => upsert_edge(edges, cx + 1, cy, EdgeSide::West, kind, MaterialClass::SheetSteel),
-        CardinalEntry::North => upsert_edge(edges, cx, cy, EdgeSide::North, kind, MaterialClass::SheetSteel),
-        CardinalEntry::South => upsert_edge(edges, cx, cy + 1, EdgeSide::North, kind, MaterialClass::SheetSteel),
+        CardinalEntry::West => upsert_edge(
+            edges,
+            cx,
+            cy,
+            EdgeSide::West,
+            kind,
+            MaterialClass::SheetSteel,
+        ),
+        CardinalEntry::East => upsert_edge(
+            edges,
+            cx + 1,
+            cy,
+            EdgeSide::West,
+            kind,
+            MaterialClass::SheetSteel,
+        ),
+        CardinalEntry::North => upsert_edge(
+            edges,
+            cx,
+            cy,
+            EdgeSide::North,
+            kind,
+            MaterialClass::SheetSteel,
+        ),
+        CardinalEntry::South => upsert_edge(
+            edges,
+            cx,
+            cy + 1,
+            EdgeSide::North,
+            kind,
+            MaterialClass::SheetSteel,
+        ),
     }
 }
 

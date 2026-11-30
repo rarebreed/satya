@@ -63,7 +63,13 @@ impl LocalOutboxEmailNotifier {
 /// Sanitizes an email subject to prevent CRLF header or log injection.
 fn sanitize_email_subject(raw: &str) -> String {
     raw.chars()
-        .map(|c| if c == '\r' || c == '\n' || c.is_control() { ' ' } else { c })
+        .map(|c| {
+            if c == '\r' || c == '\n' || c.is_control() {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect::<String>()
         .trim()
         .chars()
@@ -222,7 +228,9 @@ impl EmailNotifier for HttpEmailNotifier {
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .ok_or_else(|| anyhow::anyhow!("Mailgun provider requires email.api_base_url"))?;
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("Mailgun provider requires email.api_base_url")
+                    })?;
                 let url = format!("{}/messages", base.trim_end_matches('/'));
                 let auth_b64 = BASE64_STANDARD.encode(format!("api:{key}"));
                 self.client
@@ -244,7 +252,9 @@ impl EmailNotifier for HttpEmailNotifier {
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .ok_or_else(|| anyhow::anyhow!("Webhook provider requires email.api_base_url"))?;
+                    .ok_or_else(|| {
+                        anyhow::anyhow!("Webhook provider requires email.api_base_url")
+                    })?;
                 self.client
                     .post(url)
                     .bearer_auth(&key)

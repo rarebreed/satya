@@ -735,11 +735,8 @@ pub async fn import_character_handler(
     };
 
     if !imported_record.character_id.trim().is_empty()
-        && crate::security::validate_safe_resource_id(
-            "character_id",
-            &imported_record.character_id,
-        )
-        .is_err()
+        && crate::security::validate_safe_resource_id("character_id", &imported_record.character_id)
+            .is_err()
     {
         imported_record.character_id = format!("char_{}", Uuid::now_v7());
     }

@@ -14,6 +14,9 @@ pub use crate::wasm_client::map_3d_wgpu::*;
 pub use crate::wasm_client::map_edge_edit::*;
 pub use crate::wasm_client::map_editor::*;
 pub use crate::wasm_client::map_vault::*;
+pub use satya_3d_assets::{
+    DioramaLightingPreset, DioramaShaderMode, MapInteractionMode, TerrainBrush,
+};
 
 use crate::wasm_client::dom::{
     escape_html, get_element, set_class, set_display, set_html, set_input_value, set_select_value,
@@ -54,8 +57,8 @@ pub struct TacticalMapUiState {
     pub snap_to_half_meter: bool,
     pub gait: CombatMovementGait,
     pub tick_budget: u32,
-    /// `"move_or_select"`, `"measure_los"`, or `"edit_terrain"`.
-    pub interaction_mode: String,
+    /// Active toolbar pointer interaction mode (`MoveOrSelect`, `MeasureLos`, or `EditTerrain`).
+    pub interaction_mode: MapInteractionMode,
     pub selected_weapon_id: String,
     pub wall_cutaway: bool,
     pub last_los: Option<TacticalLosEvaluation>,
@@ -68,15 +71,15 @@ pub struct TacticalMapUiState {
     /// Draws the visual `1.0m` / `5.0m` scale grid overlay on the 2D battlemap (`#btn-map-grid-overlay`).
     pub show_grid_overlay: bool,
     /// Paper/ink SVG filter style for the 2D battlemap (`#map-ink-style-select`).
-    pub ink_style: crate::wasm_client::map_2d_tokens::BattlemapInkStyle,
+    pub ink_style: satya_map_art::BattlemapInkStyle,
     /// Ground & prop material mode (`Painted` WebP tiles vs. `ProceduralVector` SVG fills).
-    pub texture_mode: crate::wasm_client::map_2d_art_textures::BattlemapTextureMode,
-    /// Active brush selection in `edit_terrain` mode (`"__wall_edge__"`/`""` = edge cycle, `"__erase__"` = eraser, else `PropKind`).
-    pub edit_prop_brush: String,
+    pub texture_mode: satya_map_art::BattlemapTextureMode,
+    /// Active brush selection in `EditTerrain` mode (`WallEdge`, `Erase`, or `Prop(PropKind)`).
+    pub edit_prop_brush: TerrainBrush,
     /// Clockwise placement rotation (`0..=359°`, `+15°` steps or direct numeric input) when placing props.
     pub edit_prop_rotation_deg: i32,
     /// 2D SVG battlemap viewport zoom/pan camera and drag state.
-    pub camera_2d: crate::wasm_client::map_2d_camera::BattlemapCamera2d,
+    pub camera_2d: satya_map_art::BattlemapCamera2d,
     /// Direction of an in-flight local continuation click/overscroll so the incoming map nudges into the new area.
     pub pending_stitch_nudge: Option<satya_schema::MapContinuationDir>,
     /// True while a `/map` procedural continuation POST request is in flight.
@@ -94,7 +97,7 @@ impl Default for TacticalMapUiState {
         let map =
             build_procedural_map_request("map-starter", SectorPreset::default(), None, 20, 14, 42);
         let selected = map.tokens.first().map(|t| t.entity_id.clone());
-        let camera_2d = crate::wasm_client::map_2d_camera::BattlemapCamera2d::default();
+        let camera_2d = satya_map_art::BattlemapCamera2d::default();
         let mut st = Self {
             map,
             selected_entity_id: selected,
@@ -106,7 +109,7 @@ impl Default for TacticalMapUiState {
             snap_to_half_meter: false,
             gait: CombatMovementGait::CombatGlideTacticalWalk,
             tick_budget: 8,
-            interaction_mode: "move_or_select".to_string(),
+            interaction_mode: MapInteractionMode::MoveOrSelect,
             selected_weapon_id: "hk416_carbine_556".to_string(),
             wall_cutaway: true,
             last_los: None,
@@ -116,9 +119,9 @@ impl Default for TacticalMapUiState {
             seed_counter: 42,
             view_battlemap: false,
             show_grid_overlay: true,
-            ink_style: crate::wasm_client::map_2d_tokens::BattlemapInkStyle::default(),
-            texture_mode: crate::wasm_client::map_2d_art_textures::BattlemapTextureMode::default(),
-            edit_prop_brush: String::new(),
+            ink_style: satya_map_art::BattlemapInkStyle::default(),
+            texture_mode: satya_map_art::BattlemapTextureMode::default(),
+            edit_prop_brush: TerrainBrush::WallEdge,
             edit_prop_rotation_deg: 0,
             camera_2d,
             pending_stitch_nudge: None,
@@ -293,24 +296,6 @@ where
     F: FnOnce(&mut TacticalMapUiState) -> R,
 {
     MAP_UI_STATE.with(|c| f(&mut c.borrow_mut()))
-}
-
-/// Converts continuous metric `(x_m, y_m)` coordinates to centered 3D world-space `[wx, wz]` in meters.
-#[must_use]
-pub fn metric_to_world_xz(x_m: f32, y_m: f32, board_w_m: f32, board_h_m: f32) -> [f32; 2] {
-    [x_m - board_w_m * 0.5, y_m - board_h_m * 0.5]
-}
-
-/// Converts 3D world-space `(wx, wz)` in meters back to board-local `(x_m, y_m)` if inside bounds.
-#[must_use]
-pub fn world_xz_to_metric(wx: f32, wz: f32, board_w_m: f32, board_h_m: f32) -> Option<(f32, f32)> {
-    let x_m = wx + board_w_m * 0.5;
-    let y_m = wz + board_h_m * 0.5;
-    if x_m >= 0.0 && y_m >= 0.0 && x_m <= board_w_m && y_m <= board_h_m {
-        Some((x_m, y_m))
-    } else {
-        None
-    }
 }
 
 /// Converts grid coordinates `(gx, gy)` to centered world-space `(wx, wz)` in meters.
@@ -535,8 +520,8 @@ pub fn refresh_map_dom_and_wgpu() {
             stance,
             color,
             ui.selected_weapon_id.clone(),
-            ui.interaction_mode == "edit_terrain",
-            ui.edit_prop_brush.clone(),
+            ui.interaction_mode == MapInteractionMode::EditTerrain,
+            ui.edit_prop_brush,
             ui.edit_prop_rotation_deg,
             ui.snap_to_half_meter,
             ui.inspect_mode_pinned,
@@ -561,8 +546,8 @@ pub fn refresh_map_dom_and_wgpu() {
         "map-prop-brush-wrap",
         if edit_on { "inline-flex" } else { "none" },
     );
-    set_select_value("map-prop-brush-select", &prop_brush);
-    let show_rot = edit_on && satya_schema::PropKind::from_code_str(&prop_brush).is_some();
+    set_select_value("map-prop-brush-select", prop_brush.as_str());
+    let show_rot = edit_on && prop_brush.prop_kind().is_some();
     set_display(
         "btn-map-prop-rotate",
         if show_rot { "inline-flex" } else { "none" },
@@ -721,11 +706,7 @@ pub fn apply_incoming_map_update(incoming: &GmMapUpdateRequest) {
             incoming.grid_width != ui.map.grid_width || incoming.grid_height != ui.map.grid_height;
         let explicit_nudge = ui.pending_stitch_nudge.take();
         ui.continuation_in_flight = false;
-        let stitch_dir = crate::wasm_client::map_2d_camera::detect_map_stitch_dir(
-            &ui.map,
-            incoming,
-            explicit_nudge,
-        );
+        let stitch_dir = satya_map_art::detect_map_stitch_dir(&ui.map, incoming, explicit_nudge);
         if let Some(dir) = stitch_dir {
             ui.camera_2d
                 .adjust_after_stitch(old_size, new_size, dir, explicit_nudge.is_some());
@@ -769,9 +750,8 @@ pub fn is_map_draft_mode() -> bool {
 
 /// Synchronizes the Draft Mode toolbar buttons and `#map-draft-banner` visibility/text.
 pub fn sync_map_draft_dom() {
-    let (draft_on, bg_updated) = with_map_ui(|ui| {
-        (ui.draft_mode, ui.session_map_updated_while_drafting)
-    });
+    let (draft_on, bg_updated) =
+        with_map_ui(|ui| (ui.draft_mode, ui.session_map_updated_while_drafting));
     set_text(
         "btn-map-draft-mode",
         if draft_on {
@@ -906,11 +886,55 @@ pub fn satya_return_to_active_scene_map() {
     }
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
-    let connected =
-        crate::wasm_client::state::with_state(|st| st.auth_token.is_some() && st.session_id.is_some());
+    let connected = crate::wasm_client::state::with_state(|st| {
+        st.auth_token.is_some() && st.session_id.is_some()
+    });
     if connected {
         sync_session_map_from_server(true);
     }
+}
+
+/// Returns `(auth_token, session_id)` if currently authenticated inside an active session.
+pub(crate) fn session_map_auth() -> Option<(String, String)> {
+    crate::wasm_client::state::with_state(|st| {
+        Some((st.auth_token.clone()?, st.session_id.clone()?))
+    })
+}
+
+/// Issues `POST /api/sessions/{sid}/map` with `req`.
+pub(crate) async fn request_session_map_post(
+    sid: &str,
+    token: &str,
+    req: &satya_schema::GenerateSessionMapRequest,
+) -> Result<GmMapUpdateRequest, String> {
+    crate::wasm_client::dom::fetch_json::<_, GmMapUpdateRequest>(
+        "POST",
+        &format!("/api/sessions/{sid}/map"),
+        Some(token),
+        Some(req),
+    )
+    .await
+}
+
+/// Posts a session map mutation to `POST /api/sessions/{sid}/map` when online and not in Draft Mode,
+/// applying the authoritative server response via [`apply_incoming_map_update`].
+pub(crate) fn post_session_map_edit(req: satya_schema::GenerateSessionMapRequest) {
+    if is_map_draft_mode() {
+        return;
+    }
+    let Some((token, sid)) = session_map_auth() else {
+        return;
+    };
+    #[cfg(target_arch = "wasm32")]
+    {
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Ok(updated) = request_session_map_post(&sid, &token, &req).await {
+                apply_incoming_map_update(&updated);
+            }
+        });
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (token, sid, req);
 }
 
 /// Publishes the current local draft map to the active session (`POST /api/sessions/:id/map`) and exits Draft Mode.
@@ -919,10 +943,7 @@ pub fn satya_push_draft_map_to_session() {
     if !crate::wasm_client::map_2d_camera::local_user_can_author_map() {
         return;
     }
-    let (auth_token, session_id) = crate::wasm_client::state::with_state(|st| {
-        (st.auth_token.clone(), st.session_id.clone())
-    });
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
+    let Some((token, sid)) = session_map_auth() else {
         crate::wasm_client::chat_and_ttrpg::append_system_notice(
             "Join a session as GM / Solo GM to push a draft map.",
         );
@@ -933,7 +954,6 @@ pub fn satya_push_draft_map_to_session() {
 
     #[cfg(target_arch = "wasm32")]
     {
-        use crate::wasm_client::dom::fetch_json;
         use satya_schema::GenerateSessionMapRequest;
         use wasm_bindgen_futures::spawn_local;
 
@@ -943,14 +963,7 @@ pub fn satya_push_draft_map_to_session() {
             ..Default::default()
         };
         spawn_local(async move {
-            match fetch_json::<_, GmMapUpdateRequest>(
-                "POST",
-                &format!("/api/sessions/{sid}/map"),
-                Some(&token),
-                Some(&req),
-            )
-            .await
-            {
+            match request_session_map_post(&sid, &token, &req).await {
                 Ok(updated) => {
                     with_map_ui_mut(|ui| {
                         ui.draft_mode = false;

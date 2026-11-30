@@ -8,14 +8,11 @@ use crate::wasm_client::dom::{
     set_select_value, set_text, toggle_element_display,
 };
 use crate::wasm_client::options::{
-    APPEARANCE_THEME_OPTIONS, default_model_for_provider, normalize_corners_id,
-    normalize_density_id, normalize_font_id, normalize_font_size_id, normalize_style_id,
-    normalize_theme_id,
+    APPEARANCE_FIELD_SPECS, APPEARANCE_THEME_OPTIONS, default_model_for_provider,
+    normalize_appearance_value, normalize_theme_id,
 };
 use crate::wasm_client::state::with_state_mut;
-use satya_schema::{
-    AiGmProviderConfig, AiPlayerConfig, StepAiPlayerRequest, UpdateAiRallyRequest,
-};
+use satya_schema::{AiGmProviderConfig, AiPlayerConfig, StepAiPlayerRequest, UpdateAiRallyRequest};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -153,12 +150,6 @@ pub fn satya_toggle_advanced_settings() {
     let _ = toggle_element_display("menu-advanced-settings-panel", "flex");
 }
 
-const STORAGE_KEY_THEME: &str = "satya.appearance.theme";
-const STORAGE_KEY_STYLE: &str = "satya.appearance.style";
-const STORAGE_KEY_DENSITY: &str = "satya.appearance.density";
-const STORAGE_KEY_CORNERS: &str = "satya.appearance.corners";
-const STORAGE_KEY_FONT: &str = "satya.appearance.font";
-const STORAGE_KEY_FONT_SIZE: &str = "satya.appearance.font_size";
 const STORAGE_KEY_TAB_ICONS: &str = "satya.appearance.tab_icons";
 const STORAGE_KEY_ADVANCED_ROLLER: &str = "satya.settings.advanced_roller";
 const STORAGE_KEY_SHOW_IGGY_TAB: &str = "satya.settings.show_iggy_tab";
@@ -212,41 +203,24 @@ fn sync_theme_swatch_buttons(active_theme: &str) {
     }
 }
 
-fn apply_appearance_to_root(
-    theme: &str,
-    style: &str,
-    density: &str,
-    corners: &str,
-    font: &str,
-    font_size: &str,
-) {
-    set_root_data_attribute("data-theme", theme);
-    set_root_data_attribute("data-style", style);
-    set_root_data_attribute("data-density", density);
-    set_root_data_attribute("data-corners", corners);
-    set_root_data_attribute("data-font", font);
-    set_root_data_attribute("data-font-size", font_size);
-    sync_theme_swatch_buttons(theme);
+fn apply_appearance_field(spec: &crate::wasm_client::options::AppearanceFieldSpec, val: &str) {
+    set_root_data_attribute(spec.data_attr, val);
+    if spec.data_attr == "data-theme" {
+        sync_theme_swatch_buttons(val);
+    }
 }
 
 /// Restores saved appearance preferences (`theme`, `style`, `density`, `corners`, `font`, `font_size`) from browser
 /// `localStorage` onto `document.documentElement` and synchronizes the Hamburger Menu controls.
 pub fn restore_saved_appearance_settings() {
-    let theme = normalize_theme_id(&local_storage_get(STORAGE_KEY_THEME).unwrap_or_default());
-    let style = normalize_style_id(&local_storage_get(STORAGE_KEY_STYLE).unwrap_or_default());
-    let density = normalize_density_id(&local_storage_get(STORAGE_KEY_DENSITY).unwrap_or_default());
-    let corners = normalize_corners_id(&local_storage_get(STORAGE_KEY_CORNERS).unwrap_or_default());
-    let font = normalize_font_id(&local_storage_get(STORAGE_KEY_FONT).unwrap_or_default());
-    let font_size =
-        normalize_font_size_id(&local_storage_get(STORAGE_KEY_FONT_SIZE).unwrap_or_default());
-
-    set_select_value("menu-theme-select", theme);
-    set_select_value("menu-style-select", style);
-    set_select_value("menu-density-select", density);
-    set_select_value("menu-corners-select", corners);
-    set_select_value("menu-font-select", font);
-    set_select_value("menu-font-size-select", font_size);
-    apply_appearance_to_root(theme, style, density, corners, font, font_size);
+    for spec in APPEARANCE_FIELD_SPECS {
+        let val = normalize_appearance_value(
+            spec,
+            &local_storage_get(spec.storage_key).unwrap_or_default(),
+        );
+        set_select_value(spec.select_id, val);
+        apply_appearance_field(spec, val);
+    }
 
     let tab_icons = local_storage_get(STORAGE_KEY_TAB_ICONS).as_deref() != Some("false");
     set_input_checked("menu-tab-icons-toggle", tab_icons);
@@ -271,20 +245,11 @@ pub fn restore_saved_appearance_settings() {
 /// and `#menu-font-size-select`, applies the normalized `data-*` attributes to `<html>`, and persists them to `localStorage`.
 #[wasm_bindgen]
 pub fn satya_apply_appearance_settings() {
-    let theme = normalize_theme_id(&select_value("menu-theme-select"));
-    let style = normalize_style_id(&select_value("menu-style-select"));
-    let density = normalize_density_id(&select_value("menu-density-select"));
-    let corners = normalize_corners_id(&select_value("menu-corners-select"));
-    let font = normalize_font_id(&select_value("menu-font-select"));
-    let font_size = normalize_font_size_id(&select_value("menu-font-size-select"));
-
-    local_storage_set(STORAGE_KEY_THEME, theme);
-    local_storage_set(STORAGE_KEY_STYLE, style);
-    local_storage_set(STORAGE_KEY_DENSITY, density);
-    local_storage_set(STORAGE_KEY_CORNERS, corners);
-    local_storage_set(STORAGE_KEY_FONT, font);
-    local_storage_set(STORAGE_KEY_FONT_SIZE, font_size);
-    apply_appearance_to_root(theme, style, density, corners, font, font_size);
+    for spec in APPEARANCE_FIELD_SPECS {
+        let val = normalize_appearance_value(spec, &select_value(spec.select_id));
+        local_storage_set(spec.storage_key, val);
+        apply_appearance_field(spec, val);
+    }
 }
 
 /// Selects a color theme preset by ID (from a visual swatch chip), updates `#menu-theme-select`,
@@ -300,12 +265,9 @@ pub fn satya_select_theme_preset(theme_id: String) {
 /// (`obsidian`, `default`, `default`, `default`, `sans`, `default`) and persists the reset state.
 #[wasm_bindgen]
 pub fn satya_reset_appearance_settings() {
-    set_select_value("menu-theme-select", "obsidian");
-    set_select_value("menu-style-select", "default");
-    set_select_value("menu-density-select", "default");
-    set_select_value("menu-corners-select", "default");
-    set_select_value("menu-font-select", "sans");
-    set_select_value("menu-font-size-select", "default");
+    for spec in APPEARANCE_FIELD_SPECS {
+        set_select_value(spec.select_id, spec.default_value);
+    }
     set_input_checked("menu-tab-icons-toggle", true);
     local_storage_set(STORAGE_KEY_TAB_ICONS, "true");
     set_root_data_attribute("data-tab-icons", "true");
@@ -430,9 +392,18 @@ pub fn format_ai_gm_usage_summary(val: &serde_json::Value) -> (String, bool) {
     let last_line = if let Some(lt) = val.get("last_turn").filter(|v| v.is_object()) {
         let model = lt.get("model_id").and_then(|v| v.as_str()).unwrap_or("?");
         let in_tok = lt.get("input_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
-        let cached = lt.get("cached_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
-        let out_tok = lt.get("output_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
-        let think_tok = lt.get("thinking_tokens").and_then(|v| v.as_u64()).unwrap_or(0);
+        let cached = lt
+            .get("cached_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        let out_tok = lt
+            .get("output_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        let think_tok = lt
+            .get("thinking_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
         let turn_cost = fmt_cost(lt.get("estimated_cost_usd"));
         let est_tag = if lt
             .get("usage_estimated")
@@ -544,7 +515,10 @@ pub fn satya_trigger_ai_gm_opening_scene() {
 #[wasm_bindgen]
 pub fn satya_menu_ai_player_provider_changed() {
     let provider = select_value("menu-ai-player-provider");
-    set_input_value("menu-ai-player-model", default_model_for_provider(&provider));
+    set_input_value(
+        "menu-ai-player-model",
+        default_model_for_provider(&provider),
+    );
 }
 
 /// Spawns or updates an AI Player test agent in the active session via `POST /api/sessions/:id/ai-players`.
@@ -558,11 +532,8 @@ pub fn satya_spawn_session_ai_player() {
             return;
         };
         let display_name = input_value("menu-ai-player-name").trim().to_string();
-        let persona_prompt = input_value("menu-ai-player-persona").trim().to_string();
         let auto_respond = input_checked("menu-ai-player-auto");
         let provider_raw = select_value("menu-ai-player-provider").trim().to_string();
-        let model_raw = input_value("menu-ai-player-model").trim().to_string();
-        let char_raw = input_value("menu-ai-player-character-id").trim().to_string();
         let user_id = ai_player_uid_from_name(&display_name);
         let max_rally = input_value("menu-ai-rally-max-rounds")
             .trim()
@@ -572,31 +543,15 @@ pub fn satya_spawn_session_ai_player() {
 
         let cfg = AiPlayerConfig {
             user_id: Some(user_id.clone()),
-            display_name: if display_name.is_empty() {
-                None
-            } else {
-                Some(display_name)
-            },
-            character_id: if char_raw.is_empty() {
-                None
-            } else {
-                Some(char_raw)
-            },
-            persona_prompt: if persona_prompt.is_empty() {
-                None
-            } else {
-                Some(persona_prompt)
-            },
+            display_name: crate::wasm_client::dom::input_non_empty("menu-ai-player-name"),
+            character_id: crate::wasm_client::dom::input_non_empty("menu-ai-player-character-id"),
+            persona_prompt: crate::wasm_client::dom::input_non_empty("menu-ai-player-persona"),
             provider: if provider_raw.is_empty() {
                 None
             } else {
                 Some(provider_raw)
             },
-            model_id: if model_raw.is_empty() {
-                None
-            } else {
-                Some(model_raw)
-            },
+            model_id: crate::wasm_client::dom::input_non_empty("menu-ai-player-model"),
             service_url: None,
             auto_respond,
             max_rally_turns: max_rally,

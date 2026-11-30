@@ -627,7 +627,10 @@ impl CareerTermTrack {
             ),
             (Self::GraduateSchool, _) => (
                 chars.ana.max(chars.cre),
-                aptitudes.apt_qnt.max(aptitudes.apt_cmp).max(aptitudes.apt_bio),
+                aptitudes
+                    .apt_qnt
+                    .max(aptitudes.apt_cmp)
+                    .max(aptitudes.apt_bio),
             ),
             (Self::MedicalAndLawProfessional, Some(LawSchoolJdClerkship)) => (
                 chars.mem.max(chars.elo).max(chars.ana),
@@ -636,9 +639,7 @@ impl CareerTermTrack {
             (Self::MedicalAndLawProfessional, Some(VeterinarySchoolDvm)) => {
                 (chars.mem.max(chars.ins), aptitudes.apt_bio)
             }
-            (Self::MedicalAndLawProfessional, _) => {
-                (chars.mem.max(chars.ana), aptitudes.apt_bio)
-            }
+            (Self::MedicalAndLawProfessional, _) => (chars.mem.max(chars.ana), aptitudes.apt_bio),
             (t, Some(MilMedicalCorps)) if t.is_military_service() => {
                 (chars.mem.max(chars.dex), aptitudes.apt_bio)
             }
@@ -666,9 +667,10 @@ impl CareerTermTrack {
                     .max(aptitudes.apt_qnt)
                     .max(aptitudes.apt_mec),
             ),
-            (t, Some(MilMechanicsOrdnance)) if t.is_military_service() => {
-                (chars.dex.max(chars.ana), aptitudes.apt_mec.max(aptitudes.apt_fin))
-            }
+            (t, Some(MilMechanicsOrdnance)) if t.is_military_service() => (
+                chars.dex.max(chars.ana),
+                aptitudes.apt_mec.max(aptitudes.apt_fin),
+            ),
             (t, Some(MilLogisticsSupply)) if t.is_military_service() => (
                 chars.ana.max(chars.ins).max(chars.elo),
                 aptitudes.apt_qnt.max(aptitudes.apt_soc),
@@ -736,7 +738,9 @@ impl CareerTermTrack {
                 chars.pre.max(chars.ins).max(chars.sav),
                 aptitudes.apt_soc.max(aptitudes.apt_fin),
             ),
-            (Self::BlueCollarTradesMerchantMarine, _) => (chars.dex.max(chars.ana), aptitudes.apt_mec),
+            (Self::BlueCollarTradesMerchantMarine, _) => {
+                (chars.dex.max(chars.ana), aptitudes.apt_mec)
+            }
             (Self::RuralAgrarianFrontierRanger, _) => (
                 chars.ins.max(chars.sig.max(chars.fit)),
                 aptitudes.apt_bio.max(aptitudes.apt_mec),
@@ -796,7 +800,10 @@ impl CareerTermTrack {
     /// Evaluates how entering Socio-Economic state (`wealth`, `institutional_status`, `street_cred`, `heat`)
     /// modifies tuition/debt, advancement TN, and starting Role Echelon for this Career Track, Grade & Specialty.
     #[must_use]
-    pub fn evaluate_socioeconomic_entry(self, ctx: &CareerEntryContext<'_>) -> CareerTermEntryEvaluation {
+    pub fn evaluate_socioeconomic_entry(
+        self,
+        ctx: &CareerEntryContext<'_>,
+    ) -> CareerTermEntryEvaluation {
         let resolved_service_grade = self.resolve_service_grade(ctx.service_grade);
         let resolved_specialty =
             self.resolve_specialty_for_grade(resolved_service_grade, ctx.specialty);
@@ -857,12 +864,17 @@ impl CareerTermTrack {
         }
         if ep.requires_clean_clearance && ctx.current_heat >= 3 {
             entry_tn_mod += 3;
-            notes.push(format!("Clearance scrutiny at Heat {} (+3 TN)", ctx.current_heat));
+            notes.push(format!(
+                "Clearance scrutiny at Heat {} (+3 TN)",
+                ctx.current_heat
+            ));
         }
 
         let natural_echelon = match self {
             Self::UniversityUndergraduate => {
-                if same_track_count >= 1 && (ctx.prior_tracks.len() >= 2 || ctx.institutional_status >= 7) {
+                if same_track_count >= 1
+                    && (ctx.prior_tracks.len() >= 2 || ctx.institutional_status >= 7)
+                {
                     CareerEchelonTier::SeniorLeadership
                 } else if has_degree || same_track_count >= 1 {
                     CareerEchelonTier::MidSpecialist
@@ -875,7 +887,10 @@ impl CareerTermTrack {
                     || resolved_specialty == Some(CareerSpecialty::MedicalInternshipResidency)
                     || matches!(
                         resolved_specialty,
-                        Some(CareerSpecialty::DoctoralPhdStem | CareerSpecialty::DoctoralPhdHumanitiesSocial)
+                        Some(
+                            CareerSpecialty::DoctoralPhdStem
+                                | CareerSpecialty::DoctoralPhdHumanitiesSocial
+                        )
                     ))
                     && (ctx.prior_tracks.len() >= 2 || ctx.institutional_status >= 7)
                 {
@@ -966,8 +981,11 @@ impl CareerTermTrack {
             }
         };
         let resolved_echelon = ctx.echelon_override.unwrap_or(natural_echelon);
-        let role_title =
-            self.echelon_role_title_for_grade(resolved_service_grade, resolved_specialty, resolved_echelon);
+        let role_title = self.echelon_role_title_for_grade(
+            resolved_service_grade,
+            resolved_specialty,
+            resolved_echelon,
+        );
         if notes.is_empty() {
             notes.push("Standard entry".to_string());
         }
@@ -1053,7 +1071,9 @@ impl CareerTermTrack {
                     | MilEodDivingCbrn
                     | MilOrbitalOperations,
                 ),
-            ) if t.is_military_service() => "ANA >= 11, DIS >= 11, FOC >= 10, HLT >= 10 (Officer: 4-yr Degree)",
+            ) if t.is_military_service() => {
+                "ANA >= 11, DIS >= 11, FOC >= 10, HLT >= 10 (Officer: 4-yr Degree)"
+            }
             (t, _) if t.is_military_service() => {
                 "Enlisted: FOR >= 9, FIT >= 10, HLT >= 10 · Warrant: Prior Military · Officer: 4-yr Degree, DIS >= 11, PRE >= 10"
             }
@@ -1456,10 +1476,8 @@ impl CareerTermTrack {
                 )
             }
             (Self::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor)) => {
-                let ok = chars.for_stat >= 10
-                    && chars.fit >= 10
-                    && chars.hlt >= 10
-                    && chars.dis >= 10;
+                let ok =
+                    chars.for_stat >= 10 && chars.fit >= 10 && chars.hlt >= 10 && chars.dis >= 10;
                 (
                     ok,
                     format!(

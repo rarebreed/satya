@@ -988,50 +988,52 @@ pub fn auto_allocate_career_and_elective_skills(
         "manual_dexterity_tinkering",
     ];
 
-    let try_buy_step = |sk_id: &str, max_target_n: usize, skills: &mut BTreeMap<String, usize>| -> bool {
-        let cur_n = skills.get(sk_id).copied().unwrap_or(0);
-        let floor_n = baseline.baseline_skills.get(sk_id).copied().unwrap_or(0);
-        if cur_n >= max_target_n
-            || cur_n >= 5
-            || cur_n.saturating_sub(floor_n) >= baseline.max_post_school_gain_per_skill
-        {
-            return false;
-        }
-        let target_n = cur_n + 1;
-        let validation = validate_skill_advancement(
-            sk_id,
-            target_n,
-            skills,
-            chars,
-            aptitudes,
-            &baseline.granted_access_tags,
-            baseline.academic_tree_frozen,
-        );
-        if !validation.is_valid {
-            return false;
-        }
-        let ledger = compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
-        let (_, affordable) =
-            preview_next_skill_step_sp(sk_id, target_n, cfg, &ledger, chars, aptitudes);
-        if !affordable {
-            return false;
-        }
-        skills.insert(sk_id.to_string(), target_n);
-        let post_ledger =
-            compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
-        if post_ledger.formal_sp_spent <= post_ledger.formal_sp_budget
-            && post_ledger.experience_sp_spent <= post_ledger.experience_sp_budget
-        {
-            true
-        } else {
-            if cur_n == 0 {
-                skills.remove(sk_id);
-            } else {
-                skills.insert(sk_id.to_string(), cur_n);
+    let try_buy_step =
+        |sk_id: &str, max_target_n: usize, skills: &mut BTreeMap<String, usize>| -> bool {
+            let cur_n = skills.get(sk_id).copied().unwrap_or(0);
+            let floor_n = baseline.baseline_skills.get(sk_id).copied().unwrap_or(0);
+            if cur_n >= max_target_n
+                || cur_n >= 5
+                || cur_n.saturating_sub(floor_n) >= baseline.max_post_school_gain_per_skill
+            {
+                return false;
             }
-            false
-        }
-    };
+            let target_n = cur_n + 1;
+            let validation = validate_skill_advancement(
+                sk_id,
+                target_n,
+                skills,
+                chars,
+                aptitudes,
+                &baseline.granted_access_tags,
+                baseline.academic_tree_frozen,
+            );
+            if !validation.is_valid {
+                return false;
+            }
+            let ledger =
+                compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
+            let (_, affordable) =
+                preview_next_skill_step_sp(sk_id, target_n, cfg, &ledger, chars, aptitudes);
+            if !affordable {
+                return false;
+            }
+            skills.insert(sk_id.to_string(), target_n);
+            let post_ledger =
+                compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
+            if post_ledger.formal_sp_spent <= post_ledger.formal_sp_budget
+                && post_ledger.experience_sp_spent <= post_ledger.experience_sp_budget
+            {
+                true
+            } else {
+                if cur_n == 0 {
+                    skills.remove(sk_id);
+                } else {
+                    skills.insert(sk_id.to_string(), cur_n);
+                }
+                false
+            }
+        };
 
     // Phase 1: Career breadth & prerequisite foundations (up to N=2)
     for _ in 0..4 {
@@ -2016,7 +2018,11 @@ mod tests {
             skills.get("anatomy_physiology")
         );
         assert!(
-            skills.get("paramedic_combat_trauma_care").copied().unwrap_or(0) >= 2,
+            skills
+                .get("paramedic_combat_trauma_care")
+                .copied()
+                .unwrap_or(0)
+                >= 2,
             "expected paramedic >= 2, got {:?}",
             skills.get("paramedic_combat_trauma_care")
         );
@@ -2026,7 +2032,11 @@ mod tests {
             skills.get("nursing_patient_care")
         );
         assert!(
-            skills.get("long_guns_rifles_carbines_shotguns").copied().unwrap_or(0) >= 2,
+            skills
+                .get("long_guns_rifles_carbines_shotguns")
+                .copied()
+                .unwrap_or(0)
+                >= 2,
             "expected long_guns >= 2, got {:?}",
             skills.get("long_guns_rifles_carbines_shotguns")
         );
@@ -2036,7 +2046,11 @@ mod tests {
             skills.get("tactical_carbine_cqb")
         );
         assert!(
-            skills.get("small_unit_tactics_cqb_doctrine").copied().unwrap_or(0) >= 1,
+            skills
+                .get("small_unit_tactics_cqb_doctrine")
+                .copied()
+                .unwrap_or(0)
+                >= 1,
             "expected small_unit_tactics >= 1, got {:?}",
             skills.get("small_unit_tactics_cqb_doctrine")
         );

@@ -11,38 +11,21 @@ use crate::wasm_client::dom::{
 };
 use crate::wasm_client::map_2d_art::{
     BATTLEMAP_CELL_PX, battlemap_art_cache_key, battlemap_theme_for_preset,
-    format_battlemap_art_layer,
-};
-use crate::wasm_client::map_2d_art_textures::load_persisted_texture_mode_pref;
-use crate::wasm_client::map_2d_tokens::{
-    TokenRenderInput, load_persisted_ink_style_pref, push_token_2d_svg,
+    format_battlemap_art_layer, load_persisted_ink_style_pref, load_persisted_texture_mode_pref,
 };
 use crate::wasm_client::map_3d::{
     TacticalMapUiState, mark_map_wgpu_dirty, refresh_map_wgpu_if_active, resolve_token_visual,
     with_map_ui, with_map_ui_mut,
 };
+use satya_map_art::{TokenRenderInput, push_token_2d_svg};
 use satya_maps::map_dressing::make_prop_at_cm;
 use satya_maps::tactical_map_geom::MapHoverCategory;
-use satya_schema::{CoverGrade, PropKind};
+use satya_schema::CoverGrade;
 use std::cell::Cell;
 use std::fmt::Write as _;
 use wasm_bindgen::prelude::*;
 
 const VIEW_PREF_KEY: &str = "satya.map.view_mode";
-
-pub(crate) fn token_initials(label: &str) -> String {
-    let mut s: String = label
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|p| !p.is_empty())
-        .take(2)
-        .filter_map(|p| p.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect();
-    if s.is_empty() {
-        s.push('?');
-    }
-    s
-}
 
 fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
     use crate::wasm_client::map_editor::{
@@ -112,10 +95,10 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
                 (hx_m, hy_m)
             };
             let p = make_prop_at_cm(
-                ed.prop_kind,
+                ed.prop.kind,
                 (px_m * 100.0).round() as i32,
                 (py_m * 100.0).round() as i32,
-                ed.prop_rotation_deg,
+                ed.prop.rotation_deg,
                 None,
                 0,
             );
@@ -132,7 +115,7 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
                 -bh * 0.5,
             );
         } else if ed.tool == EditorTool::PaintWall
-            && let (Some(st), Some(en)) = (ed.wall_drag_start, ed.wall_drag_cur)
+            && let (Some(st), Some(en)) = (ed.draft.wall_start, ed.draft.wall_cur)
         {
             let cell_m = ui.map.cell_size_m().max(0.25);
             for r in rasterize_wall_stroke_edges(&ui.map, st, en) {
@@ -156,8 +139,9 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
                 );
             }
         } else if ed.tool == EditorTool::PaintSurface {
-            if ed.surface_shape == SurfaceBrushShape::Rect
-                && let (Some(a), Some(b)) = (ed.surface_rect_start_cm, ed.surface_rect_cur_cm)
+            if ed.surface.shape == SurfaceBrushShape::Rect
+                && let (Some(a), Some(b)) =
+                    (ed.draft.surface_rect_start_cm, ed.draft.surface_rect_cur_cm)
             {
                 let x = (a.0.min(b.0) as f32 / 100.0) * cf;
                 let y = (a.1.min(b.1) as f32 / 100.0) * cf;
@@ -167,8 +151,9 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
                     out,
                     r##"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="4" fill="#c084fc" fill-opacity=".22" stroke="#a855f7" stroke-width="3" stroke-dasharray="8 4" pointer-events="none"/>"##
                 );
-            } else if !ed.surface_draft_pts_cm.is_empty() {
+            } else if !ed.draft.surface_draft_pts_cm.is_empty() {
                 let pts: String = ed
+                    .draft
                     .surface_draft_pts_cm
                     .iter()
                     .map(|pt| {
@@ -184,7 +169,7 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
                     out,
                     r##"<polyline points="{pts}" fill="none" stroke="#c084fc" stroke-width="3" stroke-dasharray="6 4" pointer-events="none"/>"##
                 );
-                for (i, pt) in ed.surface_draft_pts_cm.iter().enumerate() {
+                for (i, pt) in ed.draft.surface_draft_pts_cm.iter().enumerate() {
                     let (px, py) = ((pt.x_cm as f32 / 100.0) * cf, (pt.y_cm as f32 / 100.0) * cf);
                     let col = if i == 0 { "#facc15" } else { "#c084fc" };
                     let r = if i == 0 { 7.0 } else { 5.0 };
@@ -240,15 +225,17 @@ pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
     }
 
     if let Some((hx_m, hy_m)) = ui.hovered_point_m {
-        if ui.interaction_mode == "edit_terrain" && ui.edit_prop_brush == "__erase__" {
+        if ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
+            && ui.edit_prop_brush == crate::wasm_client::map_3d::TerrainBrush::Erase
+        {
             let _ = write!(
                 out,
                 r##"<circle cx="{:.1}" cy="{:.1}" r="24" fill="#f43f5e" fill-opacity=".2" stroke="#e11d48" stroke-width="3" stroke-dasharray="7 4" pointer-events="none"/>"##,
                 hx_m * cf,
                 hy_m * cf,
             );
-        } else if ui.interaction_mode == "edit_terrain"
-            && let Some(kind) = PropKind::from_code_str(&ui.edit_prop_brush)
+        } else if ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
+            && let Some(kind) = ui.edit_prop_brush.prop_kind()
         {
             let (px_m, py_m) = if ui.snap_to_half_meter {
                 ((hx_m * 2.0).round() * 0.5, (hy_m * 2.0).round() * 0.5)
@@ -598,7 +585,7 @@ mod tests {
             &ui.map.wall_edges,
             &occupied,
             (bw_m, bh_m),
-            make_prop_at_cm(PropKind::PoolTable, 1150, 550, 30, None, 7),
+            make_prop_at_cm(satya_schema::PropKind::PoolTable, 1150, 550, 30, None, 7),
         );
         ui.recompute_overlays();
         let (w, h) = (ui.map.grid_width.max(1), ui.map.grid_height.max(1));

@@ -11,6 +11,7 @@
 //! - [`crate::wasm_client::character_sheet_record`]: `CharacterSheetRecord` conversion & offline `.satyachar` framing.
 //! - [`crate::wasm_client::character_sheet_vault`]: Vault API sync, `.satyachar` file picker, and multimodal assets.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 pub use crate::wasm_client::character_sheet_equip_views::*;
@@ -23,18 +24,33 @@ use crate::wasm_client::dom::{
     get_element, input_value, roll_browser_die_i32, select_value, set_class, set_text,
     slugify_identifier,
 };
-use crate::wasm_client::dom_tooltip::{TooltipClampSpec, sync_floating_tooltip_dom};
+use crate::wasm_client::dom_tooltip::{
+    TooltipClampSpec, reposition_floating_tooltip_dom, sync_floating_tooltip_dom,
+};
+
+/// Canonical nominal melee weapon length (`cm`) derived from weapon mass (`kg`).
+#[must_use]
+pub(crate) fn default_melee_length_cm(mass_kg: f64) -> f64 {
+    if mass_kg > 1.0 { 75.0 } else { 24.0 }
+}
+
+thread_local! {
+    /// Cached `(zone_key, html, est_h)` for the active equipment hotspot hover card so `mousemove`
+    /// only repositions coordinates instead of rebuilding the full loadout model on every pixel.
+    static EQUIP_HOVER_CACHE: RefCell<Option<(String, String, f64)>> = const { RefCell::new(None) };
+}
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_engine::{
     AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarrySlotKind, CharacterAptitudes,
-    CharacterCharacteristics, CharacteristicCode, CodedEnum, ConditionImpact, ConditionSource, DebtTier,
-    HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
-    LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
-    SocialWoundKind, StructuralWoundTier, TacticalPoolEnvelope, TacticalPoolParams, Triad,
-    accumulate_exertion_marks, build_amara_okafor_lifepath, build_linnea_cho_lifepath,
-    build_mateo_vance_lifepath, build_priya_nair_lifepath, compute_lifepath_baseline_from_config,
-    compute_tactical_pool, evaluate_acute_mental_trauma, evaluate_blood_loss_progression,
-    evaluate_fatigue_level, evaluate_loadout_summary, evaluate_physiological_status_conditions,
+    CharacterCharacteristics, CharacteristicCode, CodedEnum, ConditionImpact, ConditionSource,
+    DebtTier, HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId,
+    LoadoutCarrySummary, LoadoutItemInput, MeleeWeaponId, MoraleState,
+    PhysiologicalStatusCondition, SkillAccessTier, SocialWoundKind, StructuralWoundTier,
+    TacticalPoolEnvelope, TacticalPoolParams, Triad, accumulate_exertion_marks,
+    build_amara_okafor_lifepath, build_linnea_cho_lifepath, build_mateo_vance_lifepath,
+    build_priya_nair_lifepath, compute_lifepath_baseline_from_config, compute_tactical_pool,
+    evaluate_acute_mental_trauma, evaluate_blood_loss_progression, evaluate_fatigue_level,
+    evaluate_loadout_summary, evaluate_physiological_status_conditions,
     initialize_universal_talents, lookup_field_gear_carry_defaults, resolve_hit_location_d20,
 };
 pub use satya_engine::{
@@ -107,6 +123,66 @@ impl CarryPlacementState {
             notes: String::new(),
         }
     }
+}
+
+/// Canonical prefix-qualified key identifying an item in [`CharacterSheetState::carry_placements`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CarryItemKey<'a> {
+    Ranged(&'a str),
+    Melee(MeleeWeaponId),
+    Armor(ArmorProfileId),
+    Gear(&'a str),
+    Custom(&'a str),
+}
+
+impl CarryItemKey<'_> {
+    #[must_use]
+    pub fn format_key(self) -> String {
+        match self {
+            Self::Ranged(id) => format!("ranged:{id}"),
+            Self::Melee(id) => format!("melee:{}", id as usize),
+            Self::Armor(id) => format!("armor:{}", id as usize),
+            Self::Gear(id) => format!("gear:{id}"),
+            Self::Custom(id) => format!("custom:{id}"),
+        }
+    }
+
+    #[must_use]
+    pub const fn item_kind_code(self) -> &'static str {
+        match self {
+            Self::Ranged(_) => "RANGED",
+            Self::Melee(_) => "MELEE",
+            Self::Armor(_) => "ARMOR",
+            Self::Gear(_) => "GEAR",
+            Self::Custom(_) => "CUSTOM",
+        }
+    }
+
+    #[must_use]
+    pub fn item_id_str(self) -> String {
+        match self {
+            Self::Ranged(id) | Self::Gear(id) | Self::Custom(id) => id.to_string(),
+            Self::Melee(id) => (id as usize).to_string(),
+            Self::Armor(id) => (id as usize).to_string(),
+        }
+    }
+}
+
+/// Unified descriptor yielded by [`CharacterSheetState::iter_carried_items`].
+#[derive(Debug, Clone)]
+pub struct CarriedItemEntry<'a> {
+    pub item_key: CarryItemKey<'a>,
+    pub key: String,
+    pub category_label: &'static str,
+    pub name: String,
+    pub subtitle: String,
+    pub unit_mass_kg: f64,
+    pub length_cm: f64,
+    pub default_slot: CarrySlotKind,
+    pub default_container: Option<LoadBearingRigId>,
+    pub fixed_quantity_one: bool,
+    pub exo_load_offset_kg: f64,
+    pub custom_item: Option<&'a CustomCarriedItem>,
 }
 
 /// User-authored custom equipment item tracked on the character sheet.
@@ -674,99 +750,214 @@ impl CharacterSheetState {
             .find(|r| r.spec().category == cat)
     }
 
-    /// Assigns sensible default [`CarryPlacementState`] entries for any equipped firearm, melee weapon,
-    /// armor piece, field gear item, or custom item that does not yet have an explicit placement.
-    pub fn ensure_default_carry_placements(&mut self) {
+    /// Resolves defaults `(length_cm, default_slot, default_container, worn_zone_hint)` for a firearm.
+    pub(crate) fn default_ranged_carry(
+        &self,
+        overall_length_cm: f64,
+    ) -> (CarrySlotKind, Option<LoadBearingRigId>) {
+        if overall_length_cm <= 28.0 {
+            let holster = self.first_rig_in_category(LoadBearingCategory::HolsterOrSling);
+            if let Some(h) = holster.filter(|r| {
+                matches!(
+                    r,
+                    LoadBearingRigId::DropLegThighHolsterRig
+                        | LoadBearingRigId::ConcealedIwbKydexHolster
+                        | LoadBearingRigId::UnderarmShoulderHolsterRig
+                )
+            }) {
+                let s = match h {
+                    LoadBearingRigId::DropLegThighHolsterRig => CarrySlotKind::HolsterDropLegThigh,
+                    LoadBearingRigId::ConcealedIwbKydexHolster => CarrySlotKind::HolsterIwbAppendix,
+                    _ => CarrySlotKind::HolsterShoulderRig,
+                };
+                (s, Some(h))
+            } else {
+                (CarrySlotKind::HolsterOwbHipBelt, None)
+            }
+        } else {
+            (
+                CarrySlotKind::TwoPointTacticalSling,
+                self.load_bearing_rigs
+                    .iter()
+                    .copied()
+                    .find(|r| *r == LoadBearingRigId::QuickAdjustTwoPointSling),
+            )
+        }
+    }
+
+    /// Iterates every carried weapon, armor profile, field gear item, and custom item in canonical order.
+    #[must_use]
+    pub fn iter_carried_items(&self) -> Vec<CarriedItemEntry<'_>> {
         let pack = self.first_rig_in_category(LoadBearingCategory::BackpackOrBag);
         let chest_or_belt = self
             .first_rig_in_category(LoadBearingCategory::ArmorPlateRig)
             .or_else(|| self.first_rig_in_category(LoadBearingCategory::AmmoCarrierOrBelt));
-        let holster = self.first_rig_in_category(LoadBearingCategory::HolsterOrSling);
+        let mut out = Vec::with_capacity(
+            self.equipped_ranged_ids.len()
+                + self.equipped_melee.len()
+                + self.equipped_armor.len()
+                + self.field_gear.len()
+                + self.custom_items.len(),
+        );
 
         for r_id in &self.equipped_ranged_ids {
-            let key = format!("ranged:{r_id}");
-            if !self.carry_placements.contains_key(&key)
-                && let Some(spec) = lookup_firearm_preset(r_id)
-            {
-                let (slot, container) = if spec.overall_length_cm <= 28.0 {
-                    if let Some(h) = holster.filter(|r| {
-                        matches!(
-                            r,
-                            LoadBearingRigId::DropLegThighHolsterRig
-                                | LoadBearingRigId::ConcealedIwbKydexHolster
-                                | LoadBearingRigId::UnderarmShoulderHolsterRig
-                        )
-                    }) {
-                        let s = match h {
-                            LoadBearingRigId::DropLegThighHolsterRig => {
-                                CarrySlotKind::HolsterDropLegThigh
-                            }
-                            LoadBearingRigId::ConcealedIwbKydexHolster => {
-                                CarrySlotKind::HolsterIwbAppendix
-                            }
-                            _ => CarrySlotKind::HolsterShoulderRig,
-                        };
-                        (s, Some(h))
-                    } else {
-                        (CarrySlotKind::HolsterOwbHipBelt, None)
-                    }
-                } else {
-                    (
-                        CarrySlotKind::TwoPointTacticalSling,
-                        self.load_bearing_rigs
-                            .iter()
-                            .copied()
-                            .find(|r| *r == LoadBearingRigId::QuickAdjustTwoPointSling),
-                    )
-                };
-                self.carry_placements
-                    .insert(key, CarryPlacementState::new(slot, container));
+            if let Some(spec) = lookup_firearm_preset(r_id) {
+                let item_key = CarryItemKey::Ranged(r_id);
+                let (default_slot, default_container) =
+                    self.default_ranged_carry(spec.overall_length_cm);
+                out.push(CarriedItemEntry {
+                    key: item_key.format_key(),
+                    item_key,
+                    category_label: "Firearm",
+                    name: spec.name.to_string(),
+                    subtitle: format!("{} · {:.0}cm", spec.ammo.name, spec.overall_length_cm),
+                    unit_mass_kg: spec.loaded_weight_kg,
+                    length_cm: spec.overall_length_cm,
+                    default_slot,
+                    default_container,
+                    fixed_quantity_one: false,
+                    exo_load_offset_kg: 0.0,
+                    custom_item: None,
+                });
             }
         }
         for &m_id in &self.equipped_melee {
-            let key = format!("melee:{}", m_id as usize);
-            self.carry_placements.entry(key).or_insert_with(|| {
-                let slot = if m_id.mass_kg() <= 0.01 {
-                    CarrySlotKind::WornOnBodyOrHead
-                } else if m_id.mass_kg() <= 0.6 {
-                    CarrySlotKind::DutyBeltPouchOrClip
-                } else {
-                    CarrySlotKind::BackScabbardOrSling
-                };
-                CarryPlacementState::new(slot, None)
+            let item_key = CarryItemKey::Melee(m_id);
+            let spec = m_id.spec();
+            let mass_kg = m_id.mass_kg();
+            let default_slot = if mass_kg <= 0.01 {
+                CarrySlotKind::WornOnBodyOrHead
+            } else if mass_kg <= 0.6 {
+                CarrySlotKind::DutyBeltPouchOrClip
+            } else {
+                CarrySlotKind::BackScabbardOrSling
+            };
+            out.push(CarriedItemEntry {
+                key: item_key.format_key(),
+                item_key,
+                category_label: "Melee",
+                name: spec.name.to_string(),
+                subtitle: format!(
+                    "Reach {}-{} · {}t",
+                    spec.min_reach, spec.max_reach, spec.base_tc
+                ),
+                unit_mass_kg: mass_kg,
+                length_cm: default_melee_length_cm(mass_kg),
+                default_slot,
+                default_container: None,
+                fixed_quantity_one: false,
+                exo_load_offset_kg: 0.0,
+                custom_item: None,
             });
         }
         for &a_id in &self.equipped_armor {
-            let key = format!("armor:{}", a_id as usize);
-            self.carry_placements
-                .entry(key)
-                .or_insert_with(|| CarryPlacementState::new(CarrySlotKind::WornOnBodyOrHead, None));
+            let item_key = CarryItemKey::Armor(a_id);
+            let spec = a_id.spec();
+            out.push(CarriedItemEntry {
+                key: item_key.format_key(),
+                item_key,
+                category_label: "Armor",
+                name: spec.name.to_string(),
+                subtitle: format!(
+                    "PR {} / BTD {} · {}",
+                    spec.pr_ballistic, spec.blunt_trauma_dampening_btd, spec.encumbered_zones
+                ),
+                unit_mass_kg: spec.weight_kg,
+                length_cm: 45.0,
+                default_slot: CarrySlotKind::WornOnBodyOrHead,
+                default_container: None,
+                fixed_quantity_one: true,
+                exo_load_offset_kg: spec.exo_load_offset_kg,
+                custom_item: None,
+            });
         }
         for g in &self.field_gear {
-            let key = format!("gear:{}", g.id);
-            self.carry_placements.entry(key).or_insert_with(|| {
-                let (_, default_slot, _) = lookup_field_gear_carry_defaults(&g.id);
-                let container = if default_slot.is_pack_slot() {
-                    pack
-                } else if matches!(
-                    default_slot,
-                    CarrySlotKind::ChestRigMagOrAdminPouch
-                        | CarrySlotKind::PlateCarrierMollePouch
-                        | CarrySlotKind::DutyBeltPouchOrClip
-                        | CarrySlotKind::BandolierOrAmmoCarrier
-                ) {
-                    chest_or_belt
+            let item_key = CarryItemKey::Gear(&g.id);
+            let (def_len, default_slot, _) = lookup_field_gear_carry_defaults(&g.id);
+            let default_container = if default_slot.is_pack_slot() {
+                pack
+            } else if matches!(
+                default_slot,
+                CarrySlotKind::ChestRigMagOrAdminPouch
+                    | CarrySlotKind::PlateCarrierMollePouch
+                    | CarrySlotKind::DutyBeltPouchOrClip
+                    | CarrySlotKind::BandolierOrAmmoCarrier
+            ) {
+                chest_or_belt
+            } else {
+                None
+            };
+            out.push(CarriedItemEntry {
+                key: item_key.format_key(),
+                item_key,
+                category_label: "Gear",
+                name: g.name.clone(),
+                subtitle: if g.tool_mod != 0 {
+                    format!("{} · {:+} Δ_tool", g.category, g.tool_mod)
                 } else {
-                    None
-                };
-                CarryPlacementState::new(default_slot, container)
+                    g.category.clone()
+                },
+                unit_mass_kg: g.mass_kg,
+                length_cm: def_len,
+                default_slot,
+                default_container,
+                fixed_quantity_one: false,
+                exo_load_offset_kg: 0.0,
+                custom_item: None,
             });
         }
         for c_item in &self.custom_items {
-            let key = format!("custom:{}", c_item.id);
+            let item_key = CarryItemKey::Custom(&c_item.id);
+            out.push(CarriedItemEntry {
+                key: item_key.format_key(),
+                item_key,
+                category_label: "Custom",
+                name: c_item.name.clone(),
+                subtitle: if c_item.notes.is_empty() {
+                    "Custom Carried Item".to_string()
+                } else {
+                    c_item.notes.clone()
+                },
+                unit_mass_kg: c_item.unit_mass_kg,
+                length_cm: c_item.length_cm,
+                default_slot: CarrySlotKind::CargoPantPocket,
+                default_container: None,
+                fixed_quantity_one: false,
+                exo_load_offset_kg: 0.0,
+                custom_item: Some(c_item),
+            });
+        }
+        out
+    }
+
+    /// Inserts `item` with a deduplicated `id` (if needed) and initializes its [`CarryPlacementState`].
+    pub fn push_custom_item(&mut self, mut item: CustomCarriedItem, slot: CarrySlotKind) -> String {
+        let base_id = item.id.clone();
+        let mut suffix = 2usize;
+        while self.custom_items.iter().any(|c| c.id == item.id) {
+            item.id = format!("{base_id}-{suffix}");
+            suffix += 1;
+        }
+        let key = CarryItemKey::Custom(&item.id).format_key();
+        let id = item.id.clone();
+        self.custom_items.push(item);
+        self.carry_placements
+            .insert(key, CarryPlacementState::new(slot, None));
+        id
+    }
+
+    /// Assigns sensible default [`CarryPlacementState`] entries for any equipped firearm, melee weapon,
+    /// armor piece, field gear item, or custom item that does not yet have an explicit placement.
+    pub fn ensure_default_carry_placements(&mut self) {
+        let defaults: Vec<(String, CarrySlotKind, Option<LoadBearingRigId>)> = self
+            .iter_carried_items()
+            .into_iter()
+            .map(|e| (e.key, e.default_slot, e.default_container))
+            .collect();
+        for (key, slot, container) in defaults {
             self.carry_placements
                 .entry(key)
-                .or_insert_with(|| CarryPlacementState::new(CarrySlotKind::CargoPantPocket, None));
+                .or_insert_with(|| CarryPlacementState::new(slot, container));
         }
     }
 
@@ -777,82 +968,28 @@ impl CharacterSheetState {
         let mut items = Vec::new();
         let mut exo_offset_kg = 0.0;
 
-        for r_id in &self.equipped_ranged_ids {
-            if let Some(spec) = lookup_firearm_preset(r_id) {
-                let key = format!("ranged:{r_id}");
-                let p = self.carry_placements.get(&key);
-                let slot = p
-                    .map(|x| x.slot)
-                    .unwrap_or(CarrySlotKind::TwoPointTacticalSling);
-                items.push(LoadoutItemInput {
-                    unit_mass_kg: spec.loaded_weight_kg,
-                    quantity: p.map_or(1, |x| x.quantity.max(1)),
-                    length_cm: spec.overall_length_cm,
-                    slot,
-                    container: p.and_then(|x| x.container),
-                    counts_as_worn_armor: false,
-                });
+        for entry in self.iter_carried_items() {
+            if matches!(entry.item_key, CarryItemKey::Melee(_)) && entry.unit_mass_kg <= 0.0 {
+                continue;
             }
-        }
-        for &m_id in &self.equipped_melee {
-            let mass_kg = m_id.mass_kg();
-            if mass_kg > 0.0 {
-                let key = format!("melee:{}", m_id as usize);
-                let p = self.carry_placements.get(&key);
-                let slot = p
-                    .map(|x| x.slot)
-                    .unwrap_or(CarrySlotKind::DutyBeltPouchOrClip);
-                items.push(LoadoutItemInput {
-                    unit_mass_kg: mass_kg,
-                    quantity: p.map_or(1, |x| x.quantity.max(1)),
-                    length_cm: 28.0,
-                    slot,
-                    container: p.and_then(|x| x.container),
-                    counts_as_worn_armor: false,
-                });
-            }
-        }
-        for &a_id in &self.equipped_armor {
-            let spec = a_id.spec();
-            let key = format!("armor:{}", a_id as usize);
-            let p = self.carry_placements.get(&key);
-            let slot = p.map(|x| x.slot).unwrap_or(CarrySlotKind::WornOnBodyOrHead);
-            let is_worn = slot == CarrySlotKind::WornOnBodyOrHead;
-            if is_worn {
-                exo_offset_kg += spec.exo_load_offset_kg;
+            let p = self.carry_placements.get(&entry.key);
+            let slot = p.map(|x| x.slot).unwrap_or(entry.default_slot);
+            let is_armor = matches!(entry.item_key, CarryItemKey::Armor(_));
+            let is_worn_armor = is_armor && slot == CarrySlotKind::WornOnBodyOrHead;
+            if is_worn_armor {
+                exo_offset_kg += entry.exo_load_offset_kg;
             }
             items.push(LoadoutItemInput {
-                unit_mass_kg: spec.weight_kg,
-                quantity: 1,
-                length_cm: 45.0,
+                unit_mass_kg: entry.unit_mass_kg,
+                quantity: if entry.fixed_quantity_one {
+                    1
+                } else {
+                    p.map_or(1, |x| x.quantity.max(1))
+                },
+                length_cm: entry.length_cm,
                 slot,
                 container: p.and_then(|x| x.container),
-                counts_as_worn_armor: is_worn,
-            });
-        }
-        for g in &self.field_gear {
-            let key = format!("gear:{}", g.id);
-            let (def_len, def_slot, _) = lookup_field_gear_carry_defaults(&g.id);
-            let p = self.carry_placements.get(&key);
-            items.push(LoadoutItemInput {
-                unit_mass_kg: g.mass_kg,
-                quantity: p.map_or(1, |x| x.quantity.max(1)),
-                length_cm: def_len,
-                slot: p.map(|x| x.slot).unwrap_or(def_slot),
-                container: p.and_then(|x| x.container),
-                counts_as_worn_armor: false,
-            });
-        }
-        for c_item in &self.custom_items {
-            let key = format!("custom:{}", c_item.id);
-            let p = self.carry_placements.get(&key);
-            items.push(LoadoutItemInput {
-                unit_mass_kg: c_item.unit_mass_kg,
-                quantity: p.map_or(1, |x| x.quantity.max(1)),
-                length_cm: c_item.length_cm,
-                slot: p.map(|x| x.slot).unwrap_or(CarrySlotKind::CargoPantPocket),
-                container: p.and_then(|x| x.container),
-                counts_as_worn_armor: false,
+                counts_as_worn_armor: is_worn_armor,
             });
         }
 
@@ -1151,7 +1288,8 @@ impl CharacterSheetState {
             }
             "remove_ranged" => {
                 self.equipped_ranged_ids.retain(|x| x != id);
-                self.carry_placements.remove(&format!("ranged:{id}"));
+                self.carry_placements
+                    .remove(&CarryItemKey::Ranged(id).format_key());
             }
             "add_melee" => {
                 if let Ok(idx) = id.parse::<usize>()
@@ -1167,7 +1305,8 @@ impl CharacterSheetState {
                     && let Some(&mw) = MeleeWeaponId::ALL.get(idx)
                 {
                     self.equipped_melee.retain(|&x| x != mw);
-                    self.carry_placements.remove(&format!("melee:{idx}"));
+                    self.carry_placements
+                        .remove(&CarryItemKey::Melee(mw).format_key());
                 }
             }
             "add_armor" => {
@@ -1184,7 +1323,8 @@ impl CharacterSheetState {
                     && let Some(&ar) = ArmorProfileId::ALL.get(idx)
                 {
                     self.equipped_armor.retain(|&x| x != ar);
-                    self.carry_placements.remove(&format!("armor:{idx}"));
+                    self.carry_placements
+                        .remove(&CarryItemKey::Armor(ar).format_key());
                 }
             }
             "add_gear" => {
@@ -1197,7 +1337,8 @@ impl CharacterSheetState {
             }
             "remove_gear" => {
                 self.field_gear.retain(|g| g.id != id);
-                self.carry_placements.remove(&format!("gear:{id}"));
+                self.carry_placements
+                    .remove(&CarryItemKey::Gear(id).format_key());
             }
             "add_rig" => {
                 if let Some(rig) = LoadBearingRigId::from_code_str(id)
@@ -1223,7 +1364,8 @@ impl CharacterSheetState {
             }
             "remove_custom" => {
                 self.custom_items.retain(|c| c.id != id);
-                self.carry_placements.remove(&format!("custom:{id}"));
+                self.carry_placements
+                    .remove(&CarryItemKey::Custom(id).format_key());
             }
             _ => {}
         }
@@ -1243,8 +1385,9 @@ impl CharacterSheetState {
                 if let Some(slot) = CarrySlotKind::from_code_str(v) {
                     p.slot = slot;
                     if !slot.is_pack_slot()
-                        && p.container
-                            .is_some_and(|r| r.spec().category == LoadBearingCategory::BackpackOrBag)
+                        && p.container.is_some_and(|r| {
+                            r.spec().category == LoadBearingCategory::BackpackOrBag
+                        })
                     {
                         p.container = None;
                     }
@@ -1291,7 +1434,8 @@ impl CharacterSheetState {
             unique_id = format!("{base_slug}-{suffix}");
             suffix += 1;
         }
-        let slot = CarrySlotKind::from_code_str(slot_code).unwrap_or(CarrySlotKind::CargoPantPocket);
+        let slot =
+            CarrySlotKind::from_code_str(slot_code).unwrap_or(CarrySlotKind::CargoPantPocket);
         let container = if container_code.trim().is_empty() {
             None
         } else {
@@ -1313,6 +1457,7 @@ impl CharacterSheetState {
 
 /// Re-renders `#char-sheet-stage-container` and `#char-sheet-status-pill` from thread-local state.
 pub fn render_character_sheet() {
+    EQUIP_HOVER_CACHE.with(|c| *c.borrow_mut() = None);
     let notes_dom = input_value("char-sheet-notes-textarea");
     with_state_mut(|st| {
         if get_element("char-sheet-notes-textarea").is_some() {
@@ -1471,6 +1616,10 @@ pub fn satya_char_sheet_update_zone(zone_idx: usize, field: String, value: Strin
 /// Adjusts or sets Damage, Fatigue, Exertion, Blood Loss, Morale, or Psyche status fields on the Character Sheet.
 #[wasm_bindgen]
 pub fn satya_char_sheet_update_status(field: String, value: String) {
+    if field.trim().eq_ignore_ascii_case("sync_to_roller") {
+        crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+        return;
+    }
     with_state_mut(|st| {
         st.character_sheet.apply_status_mutation(&field, &value);
     });
@@ -1507,8 +1656,35 @@ pub fn satya_char_sheet_modify_equipment(action: String, item_id: String) {
 /// Shows or updates the floating equipment pop-up hover card (`#char-equip-hover-card`) for a body zone or container.
 #[wasm_bindgen]
 pub fn satya_char_sheet_hover_equip_zone(zone_key: String, client_x: f64, client_y: f64) {
-    let tip = with_state(|st| format_equipment_zone_hover_card_html(&st.character_sheet, &zone_key));
+    let cached = EQUIP_HOVER_CACHE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(k, _, _)| k == &zone_key)
+            .map(|(_, html, est_h)| (!html.is_empty(), *est_h))
+    });
+    if let Some((has_tip, est_h)) = cached {
+        if has_tip {
+            reposition_floating_tooltip_dom(
+                "char-equip-hover-card",
+                "char-equip-diagram-wrap",
+                client_x,
+                client_y,
+                TooltipClampSpec {
+                    offset_x_px: 14.0,
+                    offset_y_px: 14.0,
+                    est_width_px: 316.0,
+                    est_height_px: est_h,
+                    margin_px: 8.0,
+                },
+            );
+        }
+        return;
+    }
+
+    let tip =
+        with_state(|st| format_equipment_zone_hover_card_html(&st.character_sheet, &zone_key));
     if let Some((html, est_h)) = tip {
+        EQUIP_HOVER_CACHE.with(|c| *c.borrow_mut() = Some((zone_key, html.clone(), est_h)));
         sync_floating_tooltip_dom(
             "char-equip-hover-card",
             "char-equip-diagram-wrap",
@@ -1525,6 +1701,7 @@ pub fn satya_char_sheet_hover_equip_zone(zone_key: String, client_x: f64, client
             },
         );
     } else {
+        EQUIP_HOVER_CACHE.with(|c| *c.borrow_mut() = Some((zone_key, String::new(), 0.0)));
         sync_floating_tooltip_dom(
             "char-equip-hover-card",
             "char-equip-diagram-wrap",
@@ -1540,6 +1717,7 @@ pub fn satya_char_sheet_hover_equip_zone(zone_key: String, client_x: f64, client
 /// Hides the floating equipment pop-up hover card (`#char-equip-hover-card`).
 #[wasm_bindgen]
 pub fn satya_char_sheet_clear_equip_hover() {
+    EQUIP_HOVER_CACHE.with(|c| *c.borrow_mut() = None);
     sync_floating_tooltip_dom(
         "char-equip-hover-card",
         "char-equip-diagram-wrap",
@@ -1556,8 +1734,7 @@ pub fn satya_char_sheet_clear_equip_hover() {
 pub fn satya_char_sheet_select_equip_zone(zone_key: String) {
     let trimmed = zone_key.trim();
     with_state_mut(|st| {
-        if trimmed.is_empty()
-            || st.character_sheet.selected_equip_zone.as_deref() == Some(trimmed)
+        if trimmed.is_empty() || st.character_sheet.selected_equip_zone.as_deref() == Some(trimmed)
         {
             st.character_sheet.selected_equip_zone = None;
             st.character_sheet.equip_zone_filter_tables = false;

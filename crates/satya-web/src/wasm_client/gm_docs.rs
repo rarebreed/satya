@@ -10,18 +10,14 @@ pub use crate::wasm_client::gm_memories_and_director::*;
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_schema::{
     GmDocumentRecord, GmDocumentSource, Participant, SessionGmDocsResponse, SessionRole,
-    SubmitGmDocumentRequest, ToggleGmDocumentPersistenceRequest,
+    SubmitGmDocumentRequest, ToggleGmDocumentPersistenceRequest, is_campaign_default_id,
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
 /// Parses a `GM_ONLY` document source select string into [`GmDocumentSource`].
 pub fn parse_gm_doc_source(raw: &str) -> GmDocumentSource {
-    match raw.trim().to_uppercase().as_str() {
-        "GOOGLE_DOC" => GmDocumentSource::GoogleDoc,
-        "GOOGLE_SHEET" => GmDocumentSource::GoogleSheet,
-        _ => GmDocumentSource::DirectTextUpload,
-    }
+    GmDocumentSource::from_code_str(raw).unwrap_or(GmDocumentSource::DirectTextUpload)
 }
 
 /// Returns `true` when the active viewer is offline or has GM / Solo Co-GM Vault management privileges
@@ -45,9 +41,7 @@ pub fn viewer_can_manage_gm_doc(
 }
 
 fn can_delete_specific_doc(doc: &GmDocumentRecord) -> bool {
-    let is_default = doc.doc_id.starts_with("default_")
-        || doc.doc_id.starts_with("campaign_default_");
-    if is_default {
+    if is_campaign_default_id(&doc.doc_id) {
         return false;
     }
     with_state(|st| {
@@ -69,11 +63,7 @@ pub fn format_gm_documents_list_html(docs: &[GmDocumentRecord]) -> String {
     docs.iter()
         .rev()
         .map(|d| {
-            let src_label = match d.source_kind {
-                GmDocumentSource::GoogleDoc => "Google Doc (drive.file)",
-                GmDocumentSource::GoogleSheet => "Google Sheet (drive.file)",
-                GmDocumentSource::DirectTextUpload => "Text/Markdown",
-            };
+            let src_label = d.source_kind.label();
             let flag_badge = if d.safety_flagged {
                 r#" <span class="pill pill-muted" title="HTML/script or prompt-injection tokens were scrubbed">Sanitized</span>"#
             } else {
@@ -84,8 +74,7 @@ pub fn format_gm_documents_list_html(docs: &[GmDocumentRecord]) -> String {
                 .as_deref()
                 .filter(|s| !s.is_empty())
                 .unwrap_or(&d.session_id);
-            let is_default = d.doc_id.starts_with("default_")
-                || d.doc_id.starts_with("campaign_default_");
+            let is_default = is_campaign_default_id(&d.doc_id);
             let persist_badge = if is_default {
                 r#" <span class="pill pill-muted">Campaign Default</span>"#.to_string()
             } else if d.is_persistent {
@@ -230,13 +219,7 @@ pub fn satya_load_gm_doc_preset(preset_kind: String) {
 /// to `POST /api/sessions/:session_id/docs`.
 #[wasm_bindgen]
 pub fn satya_submit_gm_document() {
-    if with_state(|st| {
-        st.session_id.is_some()
-            && st
-                .self_participant
-                .as_ref()
-                .is_some_and(|p| p.role == satya_schema::SessionRole::Observer)
-    }) {
+    if with_state(crate::wasm_client::state::SatyaWasmState::is_active_observer) {
         set_feedback(
             "gm-doc-feedback",
             "Observers cannot submit GM vault documents.",
@@ -251,7 +234,7 @@ pub fn satya_submit_gm_document() {
         ) else {
             return;
         };
-        let google_tok = with_state(|st| st.google_access_token.clone());
+        let google_tok = with_state(|st| st.google.access_token.clone());
 
         let title = input_value("gm-doc-title").trim().to_string();
         let source_kind = parse_gm_doc_source(&select_value("gm-doc-source"));

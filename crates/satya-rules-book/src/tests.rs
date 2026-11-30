@@ -368,9 +368,18 @@ fn test_markdown_url_sanitization_blocks_javascript_and_data_uris() {
         "[ok-anchor](#combat-basics)"
     );
     let html = crate::rules_book_html::render_rules_markdown_to_html(md);
-    assert!(!html.contains("javascript:"), "unsafe javascript: URI leaked: {html}");
-    assert!(!html.contains("data:text/html"), "unsafe data: URI leaked: {html}");
-    assert!(!html.contains("DATA:text/html"), "unsafe DATA: URI leaked: {html}");
+    assert!(
+        !html.contains("javascript:"),
+        "unsafe javascript: URI leaked: {html}"
+    );
+    assert!(
+        !html.contains("data:text/html"),
+        "unsafe data: URI leaked: {html}"
+    );
+    assert!(
+        !html.contains("DATA:text/html"),
+        "unsafe DATA: URI leaked: {html}"
+    );
     assert!(
         html.contains(r#"href="https://example.com/rules?a=1&amp;b=2" target="_blank" rel="noopener noreferrer""#),
         "external https link should retain rel=noopener noreferrer: {html}"
@@ -454,10 +463,14 @@ fn test_embedded_ic_ooc_blocks_rendering_and_inspection() {
     assert!(summary.has_outer_text);
 
     let html = render_rules_markdown_to_html(mixed_ooc_in_ic);
-    assert!(html.contains(r#"<aside class="rules-alert rules-chat-ooc" data-chat-channel="OUT_OF_CHARACTER">"#));
+    assert!(html.contains(
+        r#"<aside class="rules-alert rules-chat-ooc" data-chat-channel="OUT_OF_CHARACTER">"#
+    ));
     assert!(html.contains(r#"<div class="rules-alert-title">OUT OF CHARACTER</div>"#));
     assert!(html.contains("Do I need an <strong>Electronics</strong> check"));
-    assert!(html.contains("<li>Also checking if my <code class=\"rules-inline-code\">Tempo</code> carry applies.</li>"));
+    assert!(html.contains(
+        "<li>Also checking if my <code class=\"rules-inline-code\">Tempo</code> carry applies.</li>"
+    ));
     assert!(html.contains(r#"<div class="rules-alert-title">OUT OF CHARACTER · Table Note</div>"#));
     assert!(html.contains("<strong>Tick 5</strong>"));
     assert!(!html.contains("<script>"));
@@ -479,7 +492,11 @@ fn test_embedded_ic_ooc_blocks_rendering_and_inspection() {
     assert!(mixed_summary.has_outer_text);
 
     let mixed_html = render_rules_markdown_to_html(mixed_ic_in_ooc);
-    assert!(mixed_html.contains(r#"<aside class="rules-alert rules-chat-ic" data-chat-channel="IN_CHARACTER">"#));
+    assert!(
+        mixed_html.contains(
+            r#"<aside class="rules-alert rules-chat-ic" data-chat-channel="IN_CHARACTER">"#
+        )
+    );
     assert!(mixed_html.contains(r#"<div class="rules-alert-title">IN CHARACTER</div>"#));
     assert!(mixed_html.contains(r#"<div class="rules-alert-title">IN CHARACTER · Comms</div>"#));
     assert!(mixed_html.contains("<em>Kael whispers.</em>"));

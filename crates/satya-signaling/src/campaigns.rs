@@ -267,7 +267,9 @@ pub async fn create_campaign_handler(
                 campaign_id: None,
                 requested_role: None,
                 delivery_channel: None,
-                reason: Some(format!("Campaign creation rate limit (retry_after={retry_secs}s)")),
+                reason: Some(format!(
+                    "Campaign creation rate limit (retry_after={retry_secs}s)"
+                )),
             },
         )
         .await;
@@ -875,7 +877,9 @@ pub async fn search_gm_directory_handler(
                 campaign_id: None,
                 requested_role: None,
                 delivery_channel: None,
-                reason: Some(format!("Directory search rate limit (retry_after={retry_secs}s)")),
+                reason: Some(format!(
+                    "Directory search rate limit (retry_after={retry_secs}s)"
+                )),
             },
         )
         .await;
@@ -919,7 +923,11 @@ pub async fn search_gm_directory_handler(
         .await
         .unwrap_or_default()
     } else {
-        let handle = raw_query.strip_prefix('@').unwrap_or(&raw_query).trim().to_lowercase();
+        let handle = raw_query
+            .strip_prefix('@')
+            .unwrap_or(&raw_query)
+            .trim()
+            .to_lowercase();
         if handle.chars().count() < 3 {
             Vec::new()
         } else {
@@ -942,13 +950,12 @@ pub async fn search_gm_directory_handler(
     };
 
     // Load caller's existing memberships & latest join requests per session
-    let member_sids: Vec<String> = sqlx::query_scalar(
-        "SELECT session_id FROM session_participants WHERE user_id = ?1",
-    )
-    .bind(&user.user_id)
-    .fetch_all(state.auth.db_pool())
-    .await
-    .unwrap_or_default();
+    let member_sids: Vec<String> =
+        sqlx::query_scalar("SELECT session_id FROM session_participants WHERE user_id = ?1")
+            .bind(&user.user_id)
+            .fetch_all(state.auth.db_pool())
+            .await
+            .unwrap_or_default();
 
     let caller_reqs = sqlx::query(
         r#"
@@ -1260,7 +1267,9 @@ async fn check_join_request_rate_and_quota(
                 campaign_id: campaign_id.clone(),
                 requested_role: Some(requested_role),
                 delivery_channel: None,
-                reason: Some(format!("Join request rate limit (retry_after={retry_secs}s)")),
+                reason: Some(format!(
+                    "Join request rate limit (retry_after={retry_secs}s)"
+                )),
             },
         )
         .await;
@@ -1445,7 +1454,12 @@ async fn persist_and_notify_access_request(
             )
             .await;
     } else if let Some(to_email) = draft.owner_email {
-        let app_url = state.storage.config().email.public_app_url.trim_end_matches('/');
+        let app_url = state
+            .storage
+            .config()
+            .email
+            .public_app_url
+            .trim_end_matches('/');
         let camp_label = draft
             .campaign_title
             .as_deref()
@@ -1578,8 +1592,11 @@ pub async fn create_join_request_handler(
             .into_response();
     };
 
-    let session_mode =
-        session_mode_from_db(&sess_row.try_get::<String, _>("session_mode").unwrap_or_default());
+    let session_mode = session_mode_from_db(
+        &sess_row
+            .try_get::<String, _>("session_mode")
+            .unwrap_or_default(),
+    );
     let owner_user_id: String = sess_row.try_get("owner_user_id").unwrap_or_default();
     let owner_username: String = sess_row.try_get("owner_username").unwrap_or_default();
     let owner_display_name: String = sess_row.try_get("owner_display_name").unwrap_or_default();
@@ -1592,7 +1609,10 @@ pub async fn create_join_request_handler(
     let campaign_title: Option<String> = sess_row.try_get("campaign_title").ok().flatten();
     let session_title: Option<String> = sess_row.try_get("session_title").ok().flatten();
     let is_discoverable = sess_row.try_get::<i64, _>("is_discoverable").unwrap_or(1) != 0;
-    let allow_join_requests = sess_row.try_get::<i64, _>("allow_join_requests").unwrap_or(1) != 0;
+    let allow_join_requests = sess_row
+        .try_get::<i64, _>("allow_join_requests")
+        .unwrap_or(1)
+        != 0;
 
     if !is_discoverable {
         let is_participant: i64 = sqlx::query_scalar(
@@ -1606,7 +1626,9 @@ pub async fn create_join_request_handler(
         if is_participant == 0 {
             return (
                 StatusCode::FORBIDDEN,
-                Json(json!({ "error": "This session is private and does not accept join requests" })),
+                Json(
+                    json!({ "error": "This session is private and does not accept join requests" }),
+                ),
             )
                 .into_response();
         }
@@ -1702,12 +1724,13 @@ pub async fn create_campaign_session_request_handler(
     if let Err(resp) = validate_requested_member_role(req.requested_role) {
         return resp.into_response();
     }
-    let session_title = match crate::security::validate_title("Proposed session title", &req.session_title, 128) {
-        Ok(t) => t,
-        Err(msg) => {
-            return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-        }
-    };
+    let session_title =
+        match crate::security::validate_title("Proposed session title", &req.session_title, 128) {
+            Ok(t) => t,
+            Err(msg) => {
+                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
+            }
+        };
     let cid = campaign_id.trim().to_string();
     let actor = actor_from_user(&user, req.requested_role);
 
@@ -1758,7 +1781,9 @@ pub async fn create_campaign_session_request_handler(
     if !is_discoverable {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({ "error": "This campaign is private and does not accept session requests" })),
+            Json(
+                json!({ "error": "This campaign is private and does not accept session requests" }),
+            ),
         )
             .into_response();
     }
@@ -1886,7 +1911,8 @@ fn row_to_join_request_record(
         requester_username: row.try_get("requester_username").unwrap_or_default(),
         requester_display_name: row.try_get("requester_display_name").unwrap_or_default(),
         requested_role: session_role_from_db(
-            &row.try_get::<String, _>("requested_role").unwrap_or_default(),
+            &row.try_get::<String, _>("requested_role")
+                .unwrap_or_default(),
         ),
         message: row.try_get("message").ok().flatten(),
         status,
@@ -2075,7 +2101,8 @@ pub async fn decide_join_request_handler(
     } else {
         None
     };
-    let grant_ttl_us = (state.storage.config().quotas.approval_grant_ttl_hours as i64) * 3_600_000_000;
+    let grant_ttl_us =
+        (state.storage.config().quotas.approval_grant_ttl_hours as i64) * 3_600_000_000;
     let expires_at_us = if req.approve {
         now_us + grant_ttl_us
     } else {
@@ -2127,14 +2154,14 @@ pub async fn decide_join_request_handler(
             )
                 .into_response();
         };
-        let Some(camp_row) = sqlx::query(
-            "SELECT slug, is_archived FROM campaigns WHERE campaign_id = ?1",
-        )
-        .bind(cid)
-        .fetch_optional(state.auth.db_pool())
-        .await
-        .ok()
-        .flatten() else {
+        let Some(camp_row) =
+            sqlx::query("SELECT slug, is_archived FROM campaigns WHERE campaign_id = ?1")
+                .bind(cid)
+                .fetch_optional(state.auth.db_pool())
+                .await
+                .ok()
+                .flatten()
+        else {
             let _ = sqlx::query(
                 "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
             )
@@ -2323,7 +2350,8 @@ pub async fn cancel_join_request_handler(
         )
             .into_response();
     }
-    let status = join_request_status_from_db(&row.try_get::<String, _>("status").unwrap_or_default());
+    let status =
+        join_request_status_from_db(&row.try_get::<String, _>("status").unwrap_or_default());
     if status != JoinRequestStatus::Pending {
         return (
             StatusCode::CONFLICT,
@@ -2350,8 +2378,10 @@ pub async fn cancel_join_request_handler(
     let session_id: String = row.try_get("session_id").unwrap_or_default();
     let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
     let campaign_id: Option<String> = row.try_get("campaign_id").ok().flatten();
-    let requested_role =
-        session_role_from_db(&row.try_get::<String, _>("requested_role").unwrap_or_default());
+    let requested_role = session_role_from_db(
+        &row.try_get::<String, _>("requested_role")
+            .unwrap_or_default(),
+    );
 
     emit_session_access_event(
         &state,

@@ -16,8 +16,8 @@ use satya_schema::{
     CharacterSheetRecord, CombatTrackerState, CombatantTickEntry, GmDocumentRecord,
     GmDocumentSource, GmLookupHit, GmLookupSourceKind, GmMapUpdateRequest, GmMemoryCategory,
     GmMemoryNoteRecord, GmOmnisearchResponse, MessageVisibility, Participant, ParticipantKind,
-    ServerWsPacket, SessionGmMemoriesResponse, ToggleGmDocumentPersistenceRequest,
-    TokenPlacement, UpdateCombatTrackerRequest, UpsertGmMemoryRequest,
+    ServerWsPacket, SessionGmMemoriesResponse, ToggleGmDocumentPersistenceRequest, TokenPlacement,
+    UpdateCombatTrackerRequest, UpsertGmMemoryRequest, is_campaign_default_id,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -27,19 +27,11 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 fn source_kind_to_str(src: GmDocumentSource) -> &'static str {
-    match src {
-        GmDocumentSource::DirectTextUpload => "DIRECT_TEXT_UPLOAD",
-        GmDocumentSource::GoogleDoc => "GOOGLE_DOC",
-        GmDocumentSource::GoogleSheet => "GOOGLE_SHEET",
-    }
+    src.as_str()
 }
 
 fn source_kind_from_str(raw: &str) -> GmDocumentSource {
-    match raw.trim().to_uppercase().as_str() {
-        "GOOGLE_DOC" => GmDocumentSource::GoogleDoc,
-        "GOOGLE_SHEET" => GmDocumentSource::GoogleSheet,
-        _ => GmDocumentSource::DirectTextUpload,
-    }
+    GmDocumentSource::from_code_str(raw).unwrap_or(GmDocumentSource::DirectTextUpload)
 }
 
 /// Extracts a normalized NPC name from an auto-generated `NPC: <Name> (<Role>)` memory title.
@@ -233,8 +225,7 @@ impl AuthAndSessionManager {
                 .values()
                 .filter(|p| {
                     p.participant_kind == ParticipantKind::Human
-                        && (p.role.is_human_gm_or_co_gm()
-                            || p.user_id == updated.uploader_user_id)
+                        && (p.role.is_human_gm_or_co_gm() || p.user_id == updated.uploader_user_id)
                 })
                 .map(|p| p.user_id.clone())
                 .collect();
@@ -262,7 +253,7 @@ impl AuthAndSessionManager {
     ) -> anyhow::Result<bool> {
         let sid = session_id.trim();
         let did = doc_id.trim();
-        if did.starts_with("default_") || did.starts_with("campaign_default_") {
+        if is_campaign_default_id(did) {
             anyhow::bail!("Built-in campaign default documents cannot be deleted");
         }
         let (removed_in_mem, is_gm, session_ctag, host_uid) = {
@@ -437,17 +428,17 @@ impl AuthAndSessionManager {
             })
             .unwrap_or_else(|| format!("mem_{}", Uuid::now_v7()));
 
-        if let Some(existing_row) = sqlx::query(
-            "SELECT session_id, author_user_id FROM gm_memories WHERE memory_id = ?1",
-        )
-        .bind(&mem_id)
-        .fetch_optional(self.db_pool())
-        .await
-        .ok()
-        .flatten()
+        if let Some(existing_row) =
+            sqlx::query("SELECT session_id, author_user_id FROM gm_memories WHERE memory_id = ?1")
+                .bind(&mem_id)
+                .fetch_optional(self.db_pool())
+                .await
+                .ok()
+                .flatten()
         {
             let existing_sid: String = existing_row.try_get("session_id").unwrap_or_default();
-            let existing_author: String = existing_row.try_get("author_user_id").unwrap_or_default();
+            let existing_author: String =
+                existing_row.try_get("author_user_id").unwrap_or_default();
             if existing_sid != sid && existing_author != author_user_id {
                 anyhow::bail!("memory_id '{mem_id}' belongs to another session");
             }
@@ -858,7 +849,7 @@ impl AuthAndSessionManager {
         if mid == "mem-scenario-director" {
             mid = format!("mem-scenario-director-{sid}");
         }
-        if mid.starts_with("default_") || mid.starts_with("campaign_default_") {
+        if is_campaign_default_id(&mid) {
             anyhow::bail!("Built-in campaign default memory notes cannot be deleted");
         }
         if !self.sessions.read().await.contains_key(sid) {
@@ -1004,8 +995,7 @@ impl AuthAndSessionManager {
             .unwrap_or_default();
         let mut filtered = tracker.clone();
         filtered.combatants.retain(|c| {
-            c.visibility != MessageVisibility::GmOnly
-                && !hidden_ids.contains(c.entity_id.as_str())
+            c.visibility != MessageVisibility::GmOnly && !hidden_ids.contains(c.entity_id.as_str())
         });
         filtered
     }
@@ -1446,6 +1436,7 @@ impl AuthAndSessionManager {
                     section_anchor: Some(satya_rules_book::slugify_heading(&r.section_heading)),
                     can_delete: false,
                     is_campaign_default: true,
+                    ..Default::default()
                 });
             }
         }
@@ -1459,8 +1450,7 @@ impl AuthAndSessionManager {
                 let sc = score_text(&doc.sanitized_content, &doc.title);
                 if sc > 0 {
                     let excerpt: String = doc.sanitized_content.chars().take(420).collect();
-                    let is_default_doc = doc.doc_id.starts_with("default_")
-                        || doc.doc_id.starts_with("campaign_default_");
+                    let is_default_doc = is_campaign_default_id(&doc.doc_id);
                     hits.push(GmLookupHit {
                         source_kind: GmLookupSourceKind::GmDocument,
                         item_id: doc.doc_id.clone(),
@@ -1483,6 +1473,7 @@ impl AuthAndSessionManager {
                             && (caller_can_manage
                                 || Some(doc.uploader_user_id.as_str()) == caller_user_id),
                         is_campaign_default: is_default_doc,
+                        ..Default::default()
                     });
                 }
             }
@@ -1498,8 +1489,7 @@ impl AuthAndSessionManager {
             for mem in &gm_memories {
                 let sc = score_text(&mem.content, &mem.title);
                 if sc > 0 {
-                    let is_default_mem = mem.memory_id.starts_with("default_")
-                        || mem.memory_id.starts_with("campaign_default_");
+                    let is_default_mem = is_campaign_default_id(&mem.memory_id);
                     hits.push(GmLookupHit {
                         source_kind: GmLookupSourceKind::GmMemory,
                         item_id: mem.memory_id.clone(),
@@ -1516,6 +1506,7 @@ impl AuthAndSessionManager {
                         section_anchor: None,
                         can_delete: !is_default_mem && caller_can_manage,
                         is_campaign_default: is_default_mem,
+                        ..Default::default()
                     });
                 }
             }
@@ -1564,6 +1555,7 @@ impl AuthAndSessionManager {
                         section_anchor: None,
                         can_delete: false,
                         is_campaign_default: false,
+                        ..Default::default()
                     });
                 }
             }
@@ -1617,6 +1609,7 @@ impl AuthAndSessionManager {
                     section_anchor: None,
                     can_delete: false,
                     is_campaign_default: false,
+                    ..Default::default()
                 });
             }
 
@@ -1653,6 +1646,7 @@ impl AuthAndSessionManager {
                         section_anchor: None,
                         can_delete: false,
                         is_campaign_default: false,
+                        ..Default::default()
                     });
                 }
             }
@@ -1972,9 +1966,7 @@ pub async fn update_session_combat_tracker_handler(
                 && req.grid_y.is_none()
                 && req.zone_label.is_none()
         });
-    let caller_is_player = if is_self_condition_sync
-        && let Some(ref user) = user_opt
-    {
+    let caller_is_player = if is_self_condition_sync && let Some(ref user) = user_opt {
         state
             .auth
             .get_session_roster(&session_id)
@@ -2014,9 +2006,7 @@ pub async fn update_session_combat_tracker_handler(
                 .await;
             }
             let filtered = AuthAndSessionManager::filter_combat_tracker_for_viewer(
-                &tracker,
-                active_map,
-                can_see_gm,
+                &tracker, active_map, can_see_gm,
             );
             (StatusCode::OK, Json(filtered)).into_response()
         }

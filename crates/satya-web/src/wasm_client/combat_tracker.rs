@@ -132,6 +132,69 @@ fn summarize_record_trauma_pills(rec: &CharacterSheetRecord) -> Vec<(&'static st
     )
 }
 
+/// Semantic apparent-condition severity tier shared across Combat Tracker and NPC cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ApparentConditionTier {
+    Critical,
+    InjuredOrFatigued,
+    Healthy,
+}
+
+impl ApparentConditionTier {
+    /// Classifies an apparent-condition label paired with `(fatigue, shock)` counters.
+    #[must_use]
+    pub fn classify(label: &str, fatigue: i32, shock: i32) -> Self {
+        let low = label.to_ascii_lowercase();
+        if shock >= 3
+            || fatigue >= 4
+            || low.contains("severe")
+            || low.contains("critical")
+            || low.contains("bleed")
+            || low.contains("unconscious")
+            || low.contains("incapacitated")
+        {
+            Self::Critical
+        } else if shock >= 1
+            || fatigue >= 2
+            || low.contains("winded")
+            || low.contains("wounded")
+            || low.contains("injured")
+            || low.contains("fatigued")
+            || low.contains("exhausted")
+        {
+            Self::InjuredOrFatigued
+        } else {
+            Self::Healthy
+        }
+    }
+
+    /// Classifies a standalone apparent-condition label string.
+    #[must_use]
+    pub fn from_label(label: &str) -> Self {
+        Self::classify(label, 0, 0)
+    }
+
+    /// Compact pill CSS class used inside Combat Tracker rows.
+    #[must_use]
+    pub const fn tracker_pill_class(self) -> &'static str {
+        match self {
+            Self::Critical => "pill-danger",
+            Self::InjuredOrFatigued => "pill-warn",
+            Self::Healthy => "pill-muted",
+        }
+    }
+
+    /// Full pill CSS class used inside NPC cards.
+    #[must_use]
+    pub const fn npc_pill_class(self) -> &'static str {
+        match self {
+            Self::Critical => "pill pill-danger",
+            Self::InjuredOrFatigued => "pill pill-iggy",
+            Self::Healthy => "pill pill-active",
+        }
+    }
+}
+
 fn apparent_condition_pill(
     apparent: Option<&str>,
     fatigue: i32,
@@ -150,29 +213,12 @@ fn apparent_condition_pill(
                 "Healthy & Alert".to_string()
             }
         });
-    let low = label.to_ascii_lowercase();
-    let cls = if shock >= 3
-        || fatigue >= 4
-        || low.contains("severe")
-        || low.contains("critical")
-        || low.contains("bleed")
-    {
-        "pill-danger"
-    } else if shock >= 1
-        || fatigue >= 2
-        || low.contains("winded")
-        || low.contains("wounded")
-        || low.contains("injured")
-    {
-        "pill-warn"
-    } else {
-        "pill-muted"
-    };
+    let cls = ApparentConditionTier::classify(&label, fatigue, shock).tracker_pill_class();
     (cls, label)
 }
 
 fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
-    if let Some(ref tech_name) = planned.technique_name {
+    if let Some(tech_name) = planned.technique_name() {
         let tc_part = planned
             .effective_tc
             .map(|tc| format!(" · {tc}t"))
@@ -185,14 +231,14 @@ fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
         format!(
             r#"<span class="pill {cls}">Planned: {} (T{}/C{}/F{}{tc_part}{violation_tag})</span>"#,
             escape_html(tech_name),
-            planned.tempo,
-            planned.control,
-            planned.force,
+            planned.triad.tempo,
+            planned.triad.control,
+            planned.triad.force,
         )
     } else if planned.p_eff > 0 {
         format!(
             r#"<span class="pill pill-muted">T{}/C{}/F{}</span>"#,
-            planned.tempo, planned.control, planned.force,
+            planned.triad.tempo, planned.triad.control, planned.triad.force,
         )
     } else {
         String::new()
@@ -435,98 +481,6 @@ pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> 
     render_combatant_row_html("combatant-row is-self", &main_html, &pills)
 }
 
-/// Formats authoritative server [`CombatantTickEntry`] rows (including NPCs, stance, fatigue, and wound shock) for `#combat-tracker-list`.
-pub fn format_combat_tracker_entries_html(
-    combatants: &[CombatantTickEntry],
-    round: u32,
-) -> String {
-    if combatants.is_empty() {
-        return r#"<span class="pill pill-muted">No active combatants recorded in session tracker.</span>"#
-            .to_string();
-    }
-    let mut ordered: Vec<&CombatantTickEntry> = combatants.iter().collect();
-    ordered.sort_by_key(|c| (c.next_action_tick, c.display_name.as_str()));
-    ordered
-        .into_iter()
-        .map(|c| {
-            let actor_sec = f64::from(c.next_action_tick) * SECONDS_PER_TICK;
-            let role_low = c.role_or_faction.to_ascii_lowercase();
-            let badge_cls = if c.entity_id.starts_with("ai-")
-                || role_low.contains("ai")
-                || role_low.contains("npc")
-                || role_low.contains("enemy")
-            {
-                "participant-chip ai"
-            } else {
-                "participant-chip"
-            };
-            let stance = c
-                .active_stance
-                .as_deref()
-                .map(|s| format!(" · {}", escape_html(s)))
-                .unwrap_or_default();
-            let fatigue = if c.fatigue_level != 0 {
-                format!(" · Fatigue {}", c.fatigue_level)
-            } else {
-                String::new()
-            };
-            let shock = if c.wound_shock != 0 {
-                format!(" · Shock {}", c.wound_shock)
-            } else {
-                String::new()
-            };
-            let zone = c
-                .zone_label
-                .as_deref()
-                .map(str::trim)
-                .filter(|z| !z.is_empty())
-                .map(|z| format!(" · {}", escape_html(z)))
-                .unwrap_or_default();
-            format!(
-                r#"<div class="{badge_cls}"><strong>{}</strong> [{}] · OODA {} · Next Action @ Tick {} ({actor_sec:.2}s · W{round}){stance}{fatigue}{shock}{zone}</div>"#,
-                escape_html(&c.display_name),
-                escape_html(&c.role_or_faction),
-                c.ooda_score,
-                c.next_action_tick,
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("")
-}
-
-/// Formats the HTML chip list of active session combatants and their continuous Count-Up Tick readiness (`1 Tick = 0.25s`, `Tick_start = max(1, 15 - OODA - Awareness)`) for `#combat-tracker-list`.
-pub fn format_combat_tracker_html(roster: &[Participant], round: u32, tick: u32) -> String {
-    let combatants: Vec<&Participant> = roster
-        .iter()
-        .filter(|p| p.role.is_player_actor())
-        .collect();
-    if combatants.is_empty() {
-        return r#"<span class="pill pill-muted">No active player combatants in roster.</span>"#
-            .to_string();
-    }
-    combatants
-        .into_iter()
-        .enumerate()
-        .map(|(idx, p)| {
-            let ooda = (13 - (idx as i32)).clamp(8, 16);
-            let start_tick = satya_engine::compute_starting_tick(ooda, 0, 0, ooda + 1, 12) as u32;
-            let actor_tick = tick.max(start_tick) + (idx as u32) * 2;
-            let actor_sec = f64::from(actor_tick) * SECONDS_PER_TICK;
-            let badge_cls = if p.participant_kind == ParticipantKind::AiAgent {
-                "participant-chip ai"
-            } else {
-                "participant-chip"
-            };
-            format!(
-                r#"<div class="{badge_cls}"><strong>{}</strong> [{:?}] · OODA {ooda} · Next Action @ Tick {actor_tick} ({actor_sec:.2}s · W{round})</div>"#,
-                escape_html(&p.display_name),
-                p.role
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("")
-}
-
 /// Re-renders `#combat-tracker-list` from current [`SatyaWasmState`].
 pub(crate) fn render_combat_tracker() {
     let html = with_state(|st| {
@@ -587,13 +541,7 @@ pub(crate) fn refresh_combat_tracker() {
 /// Advances (or resets when `delta == 0`) the Satya Count-Up Tick Timeline (`1 Tick = 0.25s`, `20 Ticks = 5.0s`) in the `Combat Tracker` notebook tab and persists the updated state to SQLite when in a live session.
 #[wasm_bindgen]
 pub fn satya_advance_combat_tick(delta: i32) {
-    if with_state(|st| {
-        st.session_id.is_some()
-            && st
-                .self_participant
-                .as_ref()
-                .is_some_and(|p| p.role == SessionRole::Observer)
-    }) {
+    if with_state(crate::wasm_client::state::SatyaWasmState::is_active_observer) {
         return;
     }
     let (round, tick, session_opt, token_opt) = with_state_mut(|st| {
@@ -667,7 +615,11 @@ pub fn satya_open_combatant_details(kind: String, target_id: String) {
         return;
     }
     with_state_mut(|st| {
-        if !st.character_sheet.section_filter.eq_ignore_ascii_case("ALL") {
+        if !st
+            .character_sheet
+            .section_filter
+            .eq_ignore_ascii_case("ALL")
+        {
             st.character_sheet.section_filter = "STATUS".to_string();
         }
     });
@@ -771,7 +723,8 @@ mod tests {
         sheet.hit_zones[6].wound_tier = 2;
         sheet.hit_zones[6].bleed_grade = HemorrhageGrade::Grade2Venous;
 
-        let self_part = Participant::human("u-sara", "sara", "Sara (Valkyrie)", SessionRole::Player);
+        let self_part =
+            Participant::human("u-sara", "sara", "Sara (Valkyrie)", SessionRole::Player);
         let mut npc_sheet = sheet.to_character_sheet_record("gm");
         npc_sheet.character_id = "npc-guard".to_string();
         npc_sheet.character_name = "Gate Sentry".to_string();
@@ -828,11 +781,8 @@ mod tests {
         ];
 
         let planned = PlannedCombatActionState {
-            technique_code: Some("punch".to_string()),
-            technique_name: Some("Strike: Punch / Palm / Elbow".to_string()),
-            tempo: 8,
-            control: 6,
-            force: 5,
+            technique: Some(satya_engine::CombatTechniqueId::Punch),
+            triad: satya_engine::Triad::new(8, 6, 5),
             p_eff: 19,
             effective_tc: Some(7),
             valid: true,
@@ -855,7 +805,7 @@ mod tests {
         assert!(gm_html.contains("Fatigue L2/5"));
         assert!(gm_html.contains("1 Wound (T2)"));
         assert!(gm_html.contains("Bleed G2"));
-        assert!(gm_html.contains("Planned: Strike: Punch / Palm / Elbow (T8/C6/F5 · 7t)"));
+        assert!(gm_html.contains("Planned: Punch (Jab / Cross / Hook / Uppercut) (T8/C6/F5 · 7t)"));
         assert!(gm_html.contains("window.satyaOpenCombatantDetails('self', '')"));
         assert!(gm_html.contains("Fatigue L3/5"));
         assert!(gm_html.contains("Shock 2/5"));

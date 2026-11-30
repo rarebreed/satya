@@ -238,8 +238,7 @@ pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32)
         ui.hover_inspection = next_ins;
         let significant = prev_ref != next_ref
             || prev_cell != ui.hovered_cell
-            || ui.interaction_mode == "measure_los"
-            || ui.interaction_mode == "edit_terrain";
+            || ui.interaction_mode != crate::wasm_client::map_3d::MapInteractionMode::MoveOrSelect;
         if significant {
             ui.recompute_overlays();
         }
@@ -336,7 +335,9 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
         "r" | "R" => {
             let delta = if ev.shift_key() { -15 } else { 15 };
             let (is_edit, rot) = with_map_ui_mut(|ui| {
-                if ui.interaction_mode != "edit_terrain" {
+                if ui.interaction_mode
+                    != crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
+                {
                     return (false, ui.edit_prop_rotation_deg);
                 }
                 ui.edit_prop_rotation_deg = (ui.edit_prop_rotation_deg + delta).rem_euclid(360);

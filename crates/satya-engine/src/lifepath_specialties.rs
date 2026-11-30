@@ -342,9 +342,7 @@ impl CareerTermTrack {
     pub const fn is_higher_education(self) -> bool {
         matches!(
             self,
-            Self::UniversityUndergraduate
-                | Self::GraduateSchool
-                | Self::MedicalAndLawProfessional
+            Self::UniversityUndergraduate | Self::GraduateSchool | Self::MedicalAndLawProfessional
         )
     }
 
@@ -385,7 +383,9 @@ impl CareerTermTrack {
             | Self::MilitaryNavy
             | Self::MilitaryMarines
             | Self::MilitaryCoastGuard => &[EnlistedNco, WarrantOfficer, CommissionedOfficer],
-            Self::MilitaryAirForce | Self::MilitarySpaceForce => &[EnlistedNco, CommissionedOfficer],
+            Self::MilitaryAirForce | Self::MilitarySpaceForce => {
+                &[EnlistedNco, CommissionedOfficer]
+            }
             _ => &[],
         }
     }
@@ -851,7 +851,9 @@ pub(crate) fn economic_profile_for_track_specialty(
         }
         (
             CareerTermTrack::UniversityUndergraduate,
-            Some(CareerSpecialty::PreLawPoliticalScience | CareerSpecialty::HumanitiesPhilosophyArts),
+            Some(
+                CareerSpecialty::PreLawPoliticalScience | CareerSpecialty::HumanitiesPhilosophyArts,
+            ),
         ) => CareerEconomicProfile {
             requires_tuition_wealth_min: Some(6),
             high_status_institutional: true,
@@ -989,30 +991,35 @@ pub(crate) fn economic_profile_for_track_specialty(
                 base_contact_reach: 3,
             }
         }
-        (t, Some(CareerSpecialty::MilAviation | CareerSpecialty::MilNavyNuclearPower | CareerSpecialty::MilNavySubmarine | CareerSpecialty::MilOrbitalOperations | CareerSpecialty::MilSpacecraftFlight))
-            if t.is_military_service() =>
-        {
-            CareerEconomicProfile {
-                requires_tuition_wealth_min: None,
-                high_status_institutional: true,
-                requires_clean_clearance: true,
-                underworld_or_grassroots: false,
-                target_wealth_tier: 6,
-                target_institutional_status: 7,
-                street_cred_gain: 0,
-                heat_gain: 0,
-                contact_role: match resolved {
-                    Some(CareerSpecialty::MilNavyNuclearPower | CareerSpecialty::MilNavySubmarine) => {
-                        "Submarine Chief of the Boat / Naval Reactor Inspector"
-                    }
-                    Some(CareerSpecialty::MilOrbitalOperations | CareerSpecialty::MilSpacecraftFlight) => {
-                        "Space Operations Flight Director / Orbital Wing Lead"
-                    }
-                    _ => "Squadron Flight Lead / Wing Maintenance Chief",
-                },
-                base_contact_reach: 3,
-            }
-        }
+        (
+            t,
+            Some(
+                CareerSpecialty::MilAviation
+                | CareerSpecialty::MilNavyNuclearPower
+                | CareerSpecialty::MilNavySubmarine
+                | CareerSpecialty::MilOrbitalOperations
+                | CareerSpecialty::MilSpacecraftFlight,
+            ),
+        ) if t.is_military_service() => CareerEconomicProfile {
+            requires_tuition_wealth_min: None,
+            high_status_institutional: true,
+            requires_clean_clearance: true,
+            underworld_or_grassroots: false,
+            target_wealth_tier: 6,
+            target_institutional_status: 7,
+            street_cred_gain: 0,
+            heat_gain: 0,
+            contact_role: match resolved {
+                Some(CareerSpecialty::MilNavyNuclearPower | CareerSpecialty::MilNavySubmarine) => {
+                    "Submarine Chief of the Boat / Naval Reactor Inspector"
+                }
+                Some(
+                    CareerSpecialty::MilOrbitalOperations | CareerSpecialty::MilSpacecraftFlight,
+                ) => "Space Operations Flight Director / Orbital Wing Lead",
+                _ => "Squadron Flight Lead / Wing Maintenance Chief",
+            },
+            base_contact_reach: 3,
+        },
         (t, Some(CareerSpecialty::MilJagLegal | CareerSpecialty::MilMedicalCorps))
             if t.is_military_service() =>
         {
@@ -1026,8 +1033,12 @@ pub(crate) fn economic_profile_for_track_specialty(
                 street_cred_gain: 0,
                 heat_gain: 0,
                 contact_role: match resolved {
-                    Some(CareerSpecialty::MilJagLegal) => "JAG Staff Judge Advocate / Military Tribunal Counsel",
-                    _ if t == CareerTermTrack::MilitaryNavy => "Senior Chief Hospital Corpsman (HMCS / FMF) / Fleet Surgeon",
+                    Some(CareerSpecialty::MilJagLegal) => {
+                        "JAG Staff Judge Advocate / Military Tribunal Counsel"
+                    }
+                    _ if t == CareerTermTrack::MilitaryNavy => {
+                        "Senior Chief Hospital Corpsman (HMCS / FMF) / Fleet Surgeon"
+                    }
                     _ => "Brigade Medical Chief / Combat Trauma Instructor",
                 },
                 base_contact_reach: 3,
@@ -1046,8 +1057,12 @@ pub(crate) fn economic_profile_for_track_specialty(
                 street_cred_gain: 1,
                 heat_gain: 0,
                 contact_role: match resolved {
-                    Some(CareerSpecialty::MilHumintCiPsyops) => "Counter-Intelligence Case Officer / HUMINT Handler",
-                    _ if t == CareerTermTrack::MilitaryNavy => "Master Navy Diver / EOD Mobile Unit Chief",
+                    Some(CareerSpecialty::MilHumintCiPsyops) => {
+                        "Counter-Intelligence Case Officer / HUMINT Handler"
+                    }
+                    _ if t == CareerTermTrack::MilitaryNavy => {
+                        "Master Navy Diver / EOD Mobile Unit Chief"
+                    }
                     _ => "EOD / CBRN Response Team Lead",
                 },
                 base_contact_reach: 3,
@@ -1066,7 +1081,9 @@ pub(crate) fn economic_profile_for_track_specialty(
                 street_cred_gain: 1,
                 heat_gain: 0,
                 contact_role: match resolved {
-                    Some(CareerSpecialty::MilMechanicsOrdnance) => "Motor Pool Chief / Ordnance Armorer Warrant",
+                    Some(CareerSpecialty::MilMechanicsOrdnance) => {
+                        "Motor Pool Chief / Ordnance Armorer Warrant"
+                    }
                     _ => "Battalion Quartermaster / Supply Corps Logistician",
                 },
                 base_contact_reach: 3,
@@ -1085,8 +1102,12 @@ pub(crate) fn economic_profile_for_track_specialty(
                 CareerTermTrack::MilitaryNavy => "Chief Petty Officer / Fleet Quartermaster",
                 CareerTermTrack::MilitaryAirForce => "Flight Chief / Air Logistics Dispatcher",
                 CareerTermTrack::MilitaryMarines => "Gunnery Sergeant / MEU Armorer",
-                CareerTermTrack::MilitaryCoastGuard => "Cutter Boatswain's Mate / Maritime SAR Coordinator",
-                CareerTermTrack::MilitarySpaceForce => "Telemetry Watch Officer / Launch Systems Lead",
+                CareerTermTrack::MilitaryCoastGuard => {
+                    "Cutter Boatswain's Mate / Maritime SAR Coordinator"
+                }
+                CareerTermTrack::MilitarySpaceForce => {
+                    "Telemetry Watch Officer / Launch Systems Lead"
+                }
                 _ => "Platoon Sergeant / Arms Quartermaster",
             },
             base_contact_reach: 2,
@@ -1282,24 +1303,42 @@ pub(crate) fn echelon_role_title_for_track_grade_specialty(
                 "Special Operations Task Unit / Squadron Commander"
             }
 
-            (CareerTermTrack::MilitaryNavy, Some(EnlistedNco), Some(MilMedicalCorps), EntryRank) => {
-                "Hospital Corpsman HM3 / FMF 8404 (Green-Side w/ Marines)"
-            }
-            (CareerTermTrack::MilitaryNavy, Some(EnlistedNco), Some(MilMedicalCorps), MidSpecialist) => {
-                "HM1 / Special Amphibious Reconnaissance Corpsman (8427 SARC)"
-            }
-            (CareerTermTrack::MilitaryNavy, Some(EnlistedNco), Some(MilMedicalCorps), SeniorLeadership) => {
-                "Senior Chief Hospital Corpsman (HMCS / Independent Duty)"
-            }
-            (CareerTermTrack::MilitaryArmy, Some(EnlistedNco), Some(MilMedicalCorps), EntryRank) => {
-                "Combat Medic Specialist (68W)"
-            }
-            (CareerTermTrack::MilitaryArmy, Some(EnlistedNco), Some(MilMedicalCorps), MidSpecialist) => {
-                "Senior Flight / Evacuation Medic NCO (68W F2)"
-            }
-            (CareerTermTrack::MilitaryArmy, Some(EnlistedNco), Some(MilMedicalCorps), SeniorLeadership) => {
-                "Brigade Medical Sergeant First Class (68W)"
-            }
+            (
+                CareerTermTrack::MilitaryNavy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                EntryRank,
+            ) => "Hospital Corpsman HM3 / FMF 8404 (Green-Side w/ Marines)",
+            (
+                CareerTermTrack::MilitaryNavy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                MidSpecialist,
+            ) => "HM1 / Special Amphibious Reconnaissance Corpsman (8427 SARC)",
+            (
+                CareerTermTrack::MilitaryNavy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                SeniorLeadership,
+            ) => "Senior Chief Hospital Corpsman (HMCS / Independent Duty)",
+            (
+                CareerTermTrack::MilitaryArmy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                EntryRank,
+            ) => "Combat Medic Specialist (68W)",
+            (
+                CareerTermTrack::MilitaryArmy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                MidSpecialist,
+            ) => "Senior Flight / Evacuation Medic NCO (68W F2)",
+            (
+                CareerTermTrack::MilitaryArmy,
+                Some(EnlistedNco),
+                Some(MilMedicalCorps),
+                SeniorLeadership,
+            ) => "Brigade Medical Sergeant First Class (68W)",
             (CareerTermTrack::MilitaryAirForce, Some(EnlistedNco), Some(MilMedicalCorps), _) => {
                 "Aerospace Medical Service Craftsman (4N0X1)"
             }
@@ -1426,88 +1465,304 @@ pub(crate) fn echelon_role_title_for_track_grade_specialty(
     }
 
     match (track, resolved, echelon) {
-        (CareerTermTrack::UniversityUndergraduate, Some(StemEngineeringHardScience), EntryRank) => "B.S. STEM Undergraduate",
-        (CareerTermTrack::UniversityUndergraduate, Some(StemEngineeringHardScience), MidSpecialist) => "Honors STEM Researcher / Teaching Assistant",
-        (CareerTermTrack::UniversityUndergraduate, Some(StemEngineeringHardScience), SeniorLeadership) => "Senior Research Scholar / Lab Fellow",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), EntryRank) => "B.S. Pre-Med Undergraduate",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), MidSpecialist) => "Biomedical Lab Researcher / Clinical Shadow",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), SeniorLeadership) => "Honors Pre-Med Fellow",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreLawPoliticalScience), EntryRank) => "B.A. Pre-Law / PolSci Undergraduate",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreLawPoliticalScience), MidSpecialist) => "Policy Research Fellow / Debate Captain",
-        (CareerTermTrack::UniversityUndergraduate, Some(PreLawPoliticalScience), SeniorLeadership) => "Honors Constitutional Scholar",
-        (CareerTermTrack::UniversityUndergraduate, Some(HumanitiesPhilosophyArts), EntryRank) => "B.A. Humanities / Philosophy Scholar",
-        (CareerTermTrack::UniversityUndergraduate, Some(HumanitiesPhilosophyArts), MidSpecialist) => "Ethics & Arts Research Fellow",
-        (CareerTermTrack::UniversityUndergraduate, Some(HumanitiesPhilosophyArts), SeniorLeadership) => "Senior Humanities Fellow",
-        (CareerTermTrack::UniversityUndergraduate, Some(AgricultureForestryVetSci), EntryRank) => "B.S. Agriculture / Forestry Undergraduate",
-        (CareerTermTrack::UniversityUndergraduate, Some(AgricultureForestryVetSci), MidSpecialist) => "Agronomy Extension Specialist",
-        (CareerTermTrack::UniversityUndergraduate, Some(AgricultureForestryVetSci), SeniorLeadership) => "Lead Land & Ecological Researcher",
-        (CareerTermTrack::UniversityUndergraduate, Some(EconomicsBusinessPolicy), EntryRank) => "B.S. Economics / Business Undergraduate",
-        (CareerTermTrack::UniversityUndergraduate, Some(EconomicsBusinessPolicy), MidSpecialist) => "Quantitative Policy / Market Fellow",
-        (CareerTermTrack::UniversityUndergraduate, Some(EconomicsBusinessPolicy), SeniorLeadership) => "Senior Economic Research Scholar",
+        (CareerTermTrack::UniversityUndergraduate, Some(StemEngineeringHardScience), EntryRank) => {
+            "B.S. STEM Undergraduate"
+        }
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(StemEngineeringHardScience),
+            MidSpecialist,
+        ) => "Honors STEM Researcher / Teaching Assistant",
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(StemEngineeringHardScience),
+            SeniorLeadership,
+        ) => "Senior Research Scholar / Lab Fellow",
+        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), EntryRank) => {
+            "B.S. Pre-Med Undergraduate"
+        }
+        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), MidSpecialist) => {
+            "Biomedical Lab Researcher / Clinical Shadow"
+        }
+        (CareerTermTrack::UniversityUndergraduate, Some(PreMedLifeSciences), SeniorLeadership) => {
+            "Honors Pre-Med Fellow"
+        }
+        (CareerTermTrack::UniversityUndergraduate, Some(PreLawPoliticalScience), EntryRank) => {
+            "B.A. Pre-Law / PolSci Undergraduate"
+        }
+        (CareerTermTrack::UniversityUndergraduate, Some(PreLawPoliticalScience), MidSpecialist) => {
+            "Policy Research Fellow / Debate Captain"
+        }
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(PreLawPoliticalScience),
+            SeniorLeadership,
+        ) => "Honors Constitutional Scholar",
+        (CareerTermTrack::UniversityUndergraduate, Some(HumanitiesPhilosophyArts), EntryRank) => {
+            "B.A. Humanities / Philosophy Scholar"
+        }
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(HumanitiesPhilosophyArts),
+            MidSpecialist,
+        ) => "Ethics & Arts Research Fellow",
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(HumanitiesPhilosophyArts),
+            SeniorLeadership,
+        ) => "Senior Humanities Fellow",
+        (CareerTermTrack::UniversityUndergraduate, Some(AgricultureForestryVetSci), EntryRank) => {
+            "B.S. Agriculture / Forestry Undergraduate"
+        }
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(AgricultureForestryVetSci),
+            MidSpecialist,
+        ) => "Agronomy Extension Specialist",
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(AgricultureForestryVetSci),
+            SeniorLeadership,
+        ) => "Lead Land & Ecological Researcher",
+        (CareerTermTrack::UniversityUndergraduate, Some(EconomicsBusinessPolicy), EntryRank) => {
+            "B.S. Economics / Business Undergraduate"
+        }
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(EconomicsBusinessPolicy),
+            MidSpecialist,
+        ) => "Quantitative Policy / Market Fellow",
+        (
+            CareerTermTrack::UniversityUndergraduate,
+            Some(EconomicsBusinessPolicy),
+            SeniorLeadership,
+        ) => "Senior Economic Research Scholar",
 
-        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), EntryRank) => "M.S. Graduate Candidate",
-        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), MidSpecialist) => "M.S. Graduate Research Fellow",
-        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), SeniorLeadership) => "Lead M.S. Thesis Engineer",
-        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), EntryRank) => "M.A. / M.B.A. Graduate Candidate",
-        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), MidSpecialist) => "M.P.P. / M.B.A. Graduate Fellow",
-        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), SeniorLeadership) => "Senior Policy / Strategy Fellow",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), EntryRank) => "Ph.D. STEM Doctoral Student",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), MidSpecialist) => "Ph.D. Candidate / Lab Lead",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), SeniorLeadership) => "Postdoctoral Principal Investigator",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), EntryRank) => "Ph.D. Humanities Doctoral Student",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), MidSpecialist) => "Ph.D. Candidate / Ethics Lecturer",
-        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), SeniorLeadership) => "Postdoctoral Fellow / Chair",
+        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), EntryRank) => {
+            "M.S. Graduate Candidate"
+        }
+        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), MidSpecialist) => {
+            "M.S. Graduate Research Fellow"
+        }
+        (CareerTermTrack::GraduateSchool, Some(MastersStemApplied), SeniorLeadership) => {
+            "Lead M.S. Thesis Engineer"
+        }
+        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), EntryRank) => {
+            "M.A. / M.B.A. Graduate Candidate"
+        }
+        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), MidSpecialist) => {
+            "M.P.P. / M.B.A. Graduate Fellow"
+        }
+        (CareerTermTrack::GraduateSchool, Some(MastersHumanitiesPolicyMba), SeniorLeadership) => {
+            "Senior Policy / Strategy Fellow"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), EntryRank) => {
+            "Ph.D. STEM Doctoral Student"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), MidSpecialist) => {
+            "Ph.D. Candidate / Lab Lead"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdStem), SeniorLeadership) => {
+            "Postdoctoral Principal Investigator"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), EntryRank) => {
+            "Ph.D. Humanities Doctoral Student"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), MidSpecialist) => {
+            "Ph.D. Candidate / Ethics Lecturer"
+        }
+        (CareerTermTrack::GraduateSchool, Some(DoctoralPhdHumanitiesSocial), SeniorLeadership) => {
+            "Postdoctoral Fellow / Chair"
+        }
 
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), EntryRank) => "M.D. Pre-Clinical Medical Student",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), MidSpecialist) => "Clinical Clerkship Medical Student",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), SeniorLeadership) => "Honors M.D. Graduate",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalInternshipResidency), EntryRank) => "Medical Intern (PGY-1)",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalInternshipResidency), MidSpecialist) => "Surgical / Trauma Resident",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalInternshipResidency), SeniorLeadership) => "Chief Resident / Attending Physician",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(LawSchoolJdClerkship), EntryRank) => "J.D. Law Student",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(LawSchoolJdClerkship), MidSpecialist) => "Judicial Law Clerk / Bar Counsel",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(LawSchoolJdClerkship), SeniorLeadership) => "Senior Litigator / Constitutional Counsel",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(VeterinarySchoolDvm), EntryRank) => "D.V.M. Veterinary Student",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(VeterinarySchoolDvm), MidSpecialist) => "Clinical Veterinary Intern",
-        (CareerTermTrack::MedicalAndLawProfessional, Some(VeterinarySchoolDvm), SeniorLeadership) => "Lead Veterinary Surgeon",
+        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), EntryRank) => {
+            "M.D. Pre-Clinical Medical Student"
+        }
+        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), MidSpecialist) => {
+            "Clinical Clerkship Medical Student"
+        }
+        (CareerTermTrack::MedicalAndLawProfessional, Some(MedicalSchoolMd), SeniorLeadership) => {
+            "Honors M.D. Graduate"
+        }
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(MedicalInternshipResidency),
+            EntryRank,
+        ) => "Medical Intern (PGY-1)",
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(MedicalInternshipResidency),
+            MidSpecialist,
+        ) => "Surgical / Trauma Resident",
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(MedicalInternshipResidency),
+            SeniorLeadership,
+        ) => "Chief Resident / Attending Physician",
+        (CareerTermTrack::MedicalAndLawProfessional, Some(LawSchoolJdClerkship), EntryRank) => {
+            "J.D. Law Student"
+        }
+        (CareerTermTrack::MedicalAndLawProfessional, Some(LawSchoolJdClerkship), MidSpecialist) => {
+            "Judicial Law Clerk / Bar Counsel"
+        }
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(LawSchoolJdClerkship),
+            SeniorLeadership,
+        ) => "Senior Litigator / Constitutional Counsel",
+        (CareerTermTrack::MedicalAndLawProfessional, Some(VeterinarySchoolDvm), EntryRank) => {
+            "D.V.M. Veterinary Student"
+        }
+        (CareerTermTrack::MedicalAndLawProfessional, Some(VeterinarySchoolDvm), MidSpecialist) => {
+            "Clinical Veterinary Intern"
+        }
+        (
+            CareerTermTrack::MedicalAndLawProfessional,
+            Some(VeterinarySchoolDvm),
+            SeniorLeadership,
+        ) => "Lead Veterinary Surgeon",
 
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LePatrolDetective), EntryRank) => "Patrol Officer / Beat Investigator",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LePatrolDetective), MidSpecialist) => "Homicide / Cyber Detective",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LePatrolDetective), SeniorLeadership) => "Detective Bureau Chief",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LeSwatFederalTactical), EntryRank) => "Federal Special Agent (FBI / DAISE)",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LeSwatFederalTactical), MidSpecialist) => "Senior Special Agent / Tactical Lead",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LeSwatFederalTactical), SeniorLeadership) => "Special Agent in Charge / Task Force Commander",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelAnalystSigint), EntryRank) => "Intelligence Analyst (CIA / NSA / DIA)",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelAnalystSigint), MidSpecialist) => "Senior Threat & Counter-Intel Officer",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelAnalystSigint), SeniorLeadership) => "Intelligence Directorate Chief",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelClandestineOps), EntryRank) => "Operations Officer Trainee (CIA DO)",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelClandestineOps), MidSpecialist) => "Clandestine Field Case Officer",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelClandestineOps), SeniorLeadership) => "Chief of Station / Covert Handler",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection), EntryRank) => "Site Guard / Perimeter Specialist",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection), MidSpecialist) => "Executive Protection Detail Lead",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection), SeniorLeadership) => "Corporate SecOps Director",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor), EntryRank) => "PMC Rifleman / Convoy Escort",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor), MidSpecialist) => "PMC Tactical Team Lead",
-        (CareerTermTrack::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor), SeniorLeadership) => "PMC Operations Commander",
+        (CareerTermTrack::SecurityEnforcementIntelligence, Some(LePatrolDetective), EntryRank) => {
+            "Patrol Officer / Beat Investigator"
+        }
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(LePatrolDetective),
+            MidSpecialist,
+        ) => "Homicide / Cyber Detective",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(LePatrolDetective),
+            SeniorLeadership,
+        ) => "Detective Bureau Chief",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(LeSwatFederalTactical),
+            EntryRank,
+        ) => "Federal Special Agent (FBI / DAISE)",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(LeSwatFederalTactical),
+            MidSpecialist,
+        ) => "Senior Special Agent / Tactical Lead",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(LeSwatFederalTactical),
+            SeniorLeadership,
+        ) => "Special Agent in Charge / Task Force Commander",
+        (CareerTermTrack::SecurityEnforcementIntelligence, Some(IntelAnalystSigint), EntryRank) => {
+            "Intelligence Analyst (CIA / NSA / DIA)"
+        }
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(IntelAnalystSigint),
+            MidSpecialist,
+        ) => "Senior Threat & Counter-Intel Officer",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(IntelAnalystSigint),
+            SeniorLeadership,
+        ) => "Intelligence Directorate Chief",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(IntelClandestineOps),
+            EntryRank,
+        ) => "Operations Officer Trainee (CIA DO)",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(IntelClandestineOps),
+            MidSpecialist,
+        ) => "Clandestine Field Case Officer",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(IntelClandestineOps),
+            SeniorLeadership,
+        ) => "Chief of Station / Covert Handler",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(CorporateSecOpsExecProtection),
+            EntryRank,
+        ) => "Site Guard / Perimeter Specialist",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(CorporateSecOpsExecProtection),
+            MidSpecialist,
+        ) => "Executive Protection Detail Lead",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(CorporateSecOpsExecProtection),
+            SeniorLeadership,
+        ) => "Corporate SecOps Director",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(PrivateMilitaryContractor),
+            EntryRank,
+        ) => "PMC Rifleman / Convoy Escort",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(PrivateMilitaryContractor),
+            MidSpecialist,
+        ) => "PMC Tactical Team Lead",
+        (
+            CareerTermTrack::SecurityEnforcementIntelligence,
+            Some(PrivateMilitaryContractor),
+            SeniorLeadership,
+        ) => "PMC Operations Commander",
 
-        (CareerTermTrack::CorporateManagementFinancePolicy, _, EntryRank) => "Liability-Sink Junior Analyst",
-        (CareerTermTrack::CorporateManagementFinancePolicy, _, MidSpecialist) => "Director / Quantitative Strategist",
-        (CareerTermTrack::CorporateManagementFinancePolicy, _, SeniorLeadership) => "VP / Executive Fast-Track",
-        (CareerTermTrack::JournalismMediaPerformingArts, _, EntryRank) => "Stringer / Indie Performer",
-        (CareerTermTrack::JournalismMediaPerformingArts, _, MidSpecialist) => "Investigative Beat Correspondent",
-        (CareerTermTrack::JournalismMediaPerformingArts, _, SeniorLeadership) => "Senior Editor / Bureau Producer",
-        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, EntryRank) => "Clinic Volunteer / Field Organizer",
-        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, MidSpecialist) => "Relief Coordinator / Lead Mediator",
-        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, SeniorLeadership) => "Coalition Director / Envoy",
-        (CareerTermTrack::CybersecurityAiRedTeaming, _, EntryRank) => "SOC Analyst / Bug-Bounty Hunter",
-        (CareerTermTrack::CybersecurityAiRedTeaming, _, MidSpecialist) => "Red-Team Exploit Engineer",
-        (CareerTermTrack::CybersecurityAiRedTeaming, _, SeniorLeadership) => "Zero-Day Cell Architect",
-        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, EntryRank) => "Street Soldier / Wheelman / Runner",
-        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, MidSpecialist) => "Crew Enforcer / White-Collar Launderer",
-        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, SeniorLeadership) => "Syndicate Lieutenant / Capo",
-        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, EntryRank) => "Apprentice Tradesperson / Deckhand",
-        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, MidSpecialist) => "Journeyman Machinist / Chief Mate",
-        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, SeniorLeadership) => "Master Foreman / Port Chief Engineer",
+        (CareerTermTrack::CorporateManagementFinancePolicy, _, EntryRank) => {
+            "Liability-Sink Junior Analyst"
+        }
+        (CareerTermTrack::CorporateManagementFinancePolicy, _, MidSpecialist) => {
+            "Director / Quantitative Strategist"
+        }
+        (CareerTermTrack::CorporateManagementFinancePolicy, _, SeniorLeadership) => {
+            "VP / Executive Fast-Track"
+        }
+        (CareerTermTrack::JournalismMediaPerformingArts, _, EntryRank) => {
+            "Stringer / Indie Performer"
+        }
+        (CareerTermTrack::JournalismMediaPerformingArts, _, MidSpecialist) => {
+            "Investigative Beat Correspondent"
+        }
+        (CareerTermTrack::JournalismMediaPerformingArts, _, SeniorLeadership) => {
+            "Senior Editor / Bureau Producer"
+        }
+        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, EntryRank) => {
+            "Clinic Volunteer / Field Organizer"
+        }
+        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, MidSpecialist) => {
+            "Relief Coordinator / Lead Mediator"
+        }
+        (CareerTermTrack::GrassrootsActivismHumanitarianNgo, _, SeniorLeadership) => {
+            "Coalition Director / Envoy"
+        }
+        (CareerTermTrack::CybersecurityAiRedTeaming, _, EntryRank) => {
+            "SOC Analyst / Bug-Bounty Hunter"
+        }
+        (CareerTermTrack::CybersecurityAiRedTeaming, _, MidSpecialist) => {
+            "Red-Team Exploit Engineer"
+        }
+        (CareerTermTrack::CybersecurityAiRedTeaming, _, SeniorLeadership) => {
+            "Zero-Day Cell Architect"
+        }
+        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, EntryRank) => {
+            "Street Soldier / Wheelman / Runner"
+        }
+        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, MidSpecialist) => {
+            "Crew Enforcer / White-Collar Launderer"
+        }
+        (CareerTermTrack::OrganizedCrimeCartelSyndicate, _, SeniorLeadership) => {
+            "Syndicate Lieutenant / Capo"
+        }
+        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, EntryRank) => {
+            "Apprentice Tradesperson / Deckhand"
+        }
+        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, MidSpecialist) => {
+            "Journeyman Machinist / Chief Mate"
+        }
+        (CareerTermTrack::BlueCollarTradesMerchantMarine, _, SeniorLeadership) => {
+            "Master Foreman / Port Chief Engineer"
+        }
         _ => match echelon {
             EntryRank => "Field Hand / Trainee Tracker",
             MidSpecialist => "Licensed Frontier Ranger / Homesteader",
@@ -1917,7 +2172,11 @@ pub(crate) fn recommended_skills_for_track_grade_specialty(
                 "pistols_handguns",
             ];
             if t == CareerTermTrack::MilitaryNavy {
-                eod.extend(["swimming_diving", "scuba_combat_diving", "small_boat_seamanship"]);
+                eod.extend([
+                    "swimming_diving",
+                    "scuba_combat_diving",
+                    "small_boat_seamanship",
+                ]);
             }
             eod
         }
@@ -2165,51 +2424,49 @@ pub(crate) fn recommended_skills_for_track_grade_specialty(
             "strategic_intelligence_analysis",
             "forgery_counterfeiting_document_alteration",
         ],
-        (
-            CareerTermTrack::SecurityEnforcementIntelligence,
-            Some(CorporateSecOpsExecProtection),
-        ) => vec![
-            "manual_dexterity_tinkering",
-            "alertness_situational_awareness",
-            "stealth_sneaking_hiding",
-            "brawling_unarmed_striking",
-            "balance_footwork",
-            "first_aid_bls_cpr",
-            "pistols_handguns",
-            "long_guns_rifles_carbines_shotguns",
-            "tactical_carbine_cqb",
-            "grappling_wrestling_submissions",
-            "surveillance_reconnaissance_countersurveillance",
-            "driving_wheeled_tracked",
-            "high_speed_pursuit_evasive_driving",
-            "paramedic_combat_trauma_care",
-            "persuasion_fast_talk",
-            "leadership_command",
-            "small_unit_tactics_cqb_doctrine",
-            "tactical_drone_uas_operations",
-        ],
-        (
-            CareerTermTrack::SecurityEnforcementIntelligence,
-            Some(PrivateMilitaryContractor),
-        ) => vec![
-            "manual_dexterity_tinkering",
-            "brawling_unarmed_striking",
-            "alertness_situational_awareness",
-            "first_aid_bls_cpr",
-            "pistols_handguns",
-            "long_guns_rifles_carbines_shotguns",
-            "tactical_carbine_cqb",
-            "fully_automatic_burst_weapons",
-            "heavy_weapons_mounted_gunnery_atgms",
-            "persuasion_fast_talk",
-            "leadership_command",
-            "small_unit_tactics_cqb_doctrine",
-            "paramedic_combat_trauma_care",
-            "driving_wheeled_tracked",
-            "high_speed_pursuit_evasive_driving",
-            "tactical_drone_uas_operations",
-            "foreign_language_specific",
-        ],
+        (CareerTermTrack::SecurityEnforcementIntelligence, Some(CorporateSecOpsExecProtection)) => {
+            vec![
+                "manual_dexterity_tinkering",
+                "alertness_situational_awareness",
+                "stealth_sneaking_hiding",
+                "brawling_unarmed_striking",
+                "balance_footwork",
+                "first_aid_bls_cpr",
+                "pistols_handguns",
+                "long_guns_rifles_carbines_shotguns",
+                "tactical_carbine_cqb",
+                "grappling_wrestling_submissions",
+                "surveillance_reconnaissance_countersurveillance",
+                "driving_wheeled_tracked",
+                "high_speed_pursuit_evasive_driving",
+                "paramedic_combat_trauma_care",
+                "persuasion_fast_talk",
+                "leadership_command",
+                "small_unit_tactics_cqb_doctrine",
+                "tactical_drone_uas_operations",
+            ]
+        }
+        (CareerTermTrack::SecurityEnforcementIntelligence, Some(PrivateMilitaryContractor)) => {
+            vec![
+                "manual_dexterity_tinkering",
+                "brawling_unarmed_striking",
+                "alertness_situational_awareness",
+                "first_aid_bls_cpr",
+                "pistols_handguns",
+                "long_guns_rifles_carbines_shotguns",
+                "tactical_carbine_cqb",
+                "fully_automatic_burst_weapons",
+                "heavy_weapons_mounted_gunnery_atgms",
+                "persuasion_fast_talk",
+                "leadership_command",
+                "small_unit_tactics_cqb_doctrine",
+                "paramedic_combat_trauma_care",
+                "driving_wheeled_tracked",
+                "high_speed_pursuit_evasive_driving",
+                "tactical_drone_uas_operations",
+                "foreign_language_specific",
+            ]
+        }
 
         // === Cluster D: Corporate, Civic, Cyber, Underworld, Trades, Rural ===
         (CareerTermTrack::CorporateManagementFinancePolicy, _) => vec![
@@ -2350,7 +2607,10 @@ pub(crate) fn recommended_skills_for_track_grade_specialty(
                 }
             }
             CareerTermTrack::MilitaryAirForce => {
-                for extra in ["piloting_fixed_wing_rotary", "electronic_warfare_sigint_comms"] {
+                for extra in [
+                    "piloting_fixed_wing_rotary",
+                    "electronic_warfare_sigint_comms",
+                ] {
                     if !skills.contains(&extra) {
                         skills.push(extra);
                     }

@@ -56,7 +56,10 @@ pub fn satya_core_rules_cheatsheet() -> String {
 
 /// Returns the integer score (`1..=20`) for any canonical [`CharacteristicCode`] on [`CharacterCharacteristicsRecord`].
 #[must_use]
-pub fn characteristic_value(chars: &CharacterCharacteristicsRecord, code: CharacteristicCode) -> i32 {
+pub fn characteristic_value(
+    chars: &CharacterCharacteristicsRecord,
+    code: CharacteristicCode,
+) -> i32 {
     match code {
         CharacteristicCode::SPD => chars.spd,
         CharacteristicCode::FOR => chars.for_stat,
@@ -124,9 +127,7 @@ pub fn parse_skill_category_filter(raw: &str) -> Result<Vec<SkillCategory>, Stri
             "CMB" | "GUNS" | "MARKSMANSHIP" | "MELEE" | "TACTICAL" | "WEAPONS" => {
                 Some(SkillCategory::Combat)
             }
-            "SOC" | "PERSUASION" | "LANGUAGE" | "SOCIAL_INFLUENCE" => {
-                Some(SkillCategory::Social)
-            }
+            "SOC" | "PERSUASION" | "LANGUAGE" | "SOCIAL_INFLUENCE" => Some(SkillCategory::Social),
             "FLD" | "STEALTH" | "SURVIVAL" | "PERCEPTION" | "TRADECRAFT" => {
                 Some(SkillCategory::Fieldcraft)
             }
@@ -155,19 +156,36 @@ pub fn parse_skill_category_filter(raw: &str) -> Result<Vec<SkillCategory>, Stri
 fn map_gear_domain(category: &str, item_id: &str) -> &'static str {
     let cat_low = category.trim().to_ascii_lowercase();
     let id_low = item_id.trim().to_ascii_lowercase();
-    if cat_low.contains("med") || id_low.contains("trauma") || id_low.contains("ifak") || id_low.contains("med") {
+    if cat_low.contains("med")
+        || id_low.contains("trauma")
+        || id_low.contains("ifak")
+        || id_low.contains("med")
+    {
         "MED"
     } else if cat_low.contains("drone") || id_low.starts_with("drone_") {
         "DRN"
-    } else if cat_low.contains("comms") || id_low.contains("comms") || id_low.contains("radio") || id_low.contains("jammer") {
+    } else if cat_low.contains("comms")
+        || id_low.contains("comms")
+        || id_low.contains("radio")
+        || id_low.contains("jammer")
+    {
         "COM"
-    } else if cat_low.contains("optic") || id_low.starts_with("optic:") || id_low.contains("nvg") || id_low.contains("thermal") {
+    } else if cat_low.contains("optic")
+        || id_low.starts_with("optic:")
+        || id_low.contains("nvg")
+        || id_low.contains("thermal")
+    {
         "OPT"
-    } else if cat_low.contains("tech") || id_low.contains("cyber") || id_low.contains("analyzer") || id_low.contains("lockpick") {
+    } else if cat_low.contains("tech")
+        || id_low.contains("cyber")
+        || id_low.contains("analyzer")
+        || id_low.contains("lockpick")
+    {
         "TECH"
     } else if cat_low.contains("ordnance") || id_low.starts_with("ordnance:") {
         "ORD"
-    } else if cat_low.contains("survival") || id_low.contains("eva") || id_low.contains("hydration") {
+    } else if cat_low.contains("survival") || id_low.contains("eva") || id_low.contains("hydration")
+    {
         "SURV"
     } else if cat_low.contains("ammo") || id_low.starts_with("ammo_") {
         "AMMO"
@@ -199,7 +217,14 @@ fn shorten_item_slug(raw_id: &str, custom_name: Option<&str>) -> String {
         _ => {}
     }
     let mut s = trimmed.to_ascii_lowercase();
-    for prefix in ["edc_", "drone_ctrl_", "ordnance:", "optic:", "nonfirearm:", "concealable_"] {
+    for prefix in [
+        "edc_",
+        "drone_ctrl_",
+        "ordnance:",
+        "optic:",
+        "nonfirearm:",
+        "concealable_",
+    ] {
         if let Some(rest) = s.strip_prefix(prefix) {
             s = rest.to_string();
             break;
@@ -228,9 +253,18 @@ fn is_stowed_slot(carry_slot: &str, container_id: Option<&str>) -> bool {
         return kind.is_pack_slot();
     }
     let low = trimmed.to_ascii_lowercase();
-    ["pack", "backpack", "rucksack", "stowed", "bag", "container", "trunk", "vehicle"]
-        .iter()
-        .any(|kw| low.contains(kw))
+    [
+        "pack",
+        "backpack",
+        "rucksack",
+        "stowed",
+        "bag",
+        "container",
+        "trunk",
+        "vehicle",
+    ]
+    .iter()
+    .any(|kw| low.contains(kw))
 }
 
 #[derive(Debug, Clone)]
@@ -260,7 +294,10 @@ fn collect_normalized_equipment(sheet: &CharacterSheetRecord) -> Vec<NormalizedC
             .unwrap_or(&ce.item_kind);
         let kind_upper = ce.item_kind.trim().to_ascii_uppercase();
         let is_custom = kind_upper == "CUSTOM"
-            || ce.custom_name.as_deref().is_some_and(|n| !n.trim().is_empty());
+            || ce
+                .custom_name
+                .as_deref()
+                .is_some_and(|n| !n.trim().is_empty());
         let name = ce
             .custom_name
             .as_deref()
@@ -340,11 +377,41 @@ fn collect_normalized_equipment(sheet: &CharacterSheetRecord) -> Vec<NormalizedC
         }
     };
 
-    push_plain(&mut entries, &mut seen_ids, &sheet.equipped_ranged_ids, "RANGED", "SLING_OR_HOLSTER");
-    push_plain(&mut entries, &mut seen_ids, &sheet.equipped_melee_codes, "MELEE", "BELT_SCABBARD");
-    push_plain(&mut entries, &mut seen_ids, &sheet.equipped_armor_codes, "ARMOR", "WORN_ON_BODY");
-    push_plain(&mut entries, &mut seen_ids, &sheet.load_bearing_ids, "LBE", "WORN_ON_BODY");
-    push_plain(&mut entries, &mut seen_ids, &sheet.field_gear_ids, "FIELD_GEAR", "READY_GEAR");
+    push_plain(
+        &mut entries,
+        &mut seen_ids,
+        &sheet.equipped_ranged_ids,
+        "RANGED",
+        "SLING_OR_HOLSTER",
+    );
+    push_plain(
+        &mut entries,
+        &mut seen_ids,
+        &sheet.equipped_melee_codes,
+        "MELEE",
+        "BELT_SCABBARD",
+    );
+    push_plain(
+        &mut entries,
+        &mut seen_ids,
+        &sheet.equipped_armor_codes,
+        "ARMOR",
+        "WORN_ON_BODY",
+    );
+    push_plain(
+        &mut entries,
+        &mut seen_ids,
+        &sheet.load_bearing_ids,
+        "LBE",
+        "WORN_ON_BODY",
+    );
+    push_plain(
+        &mut entries,
+        &mut seen_ids,
+        &sheet.field_gear_ids,
+        "FIELD_GEAR",
+        "READY_GEAR",
+    );
 
     entries
 }
@@ -367,7 +434,10 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {
 ///
 /// Format: `{name} ({role}) | WPN:... | ARM:... | TOOLS: MED(...), COM(...) | PACK:~...`
 #[must_use]
-pub fn format_character_compact_index_line(sheet: &CharacterSheetRecord, max_chars: usize) -> String {
+pub fn format_character_compact_index_line(
+    sheet: &CharacterSheetRecord,
+    max_chars: usize,
+) -> String {
     let entries = collect_normalized_equipment(sheet);
     let mut weapons = Vec::new();
     let mut armor = Vec::new();
@@ -517,7 +587,10 @@ pub fn build_character_equipment_digest(sheet: &CharacterSheetRecord) -> Charact
     CharacterEquipmentDigest {
         character_id: sheet.character_id.clone(),
         character_name: sheet.character_name.clone(),
-        compact_loadout: format_character_compact_index_line(sheet, DEFAULT_COMPACT_INDEX_MAX_CHARS),
+        compact_loadout: format_character_compact_index_line(
+            sheet,
+            DEFAULT_COMPACT_INDEX_MAX_CHARS,
+        ),
         weapons: EquipmentWeaponsDigest {
             ranged: sheet.equipped_ranged_ids.clone(),
             melee: sheet.equipped_melee_codes.clone(),
@@ -555,7 +628,9 @@ pub fn build_character_status_digest(sheet: &CharacterSheetRecord) -> CharacterS
         .hit_zones
         .iter()
         .filter(|hz| {
-            hz.wound_tier > 0 || hz.bleed_grade > 0 || !hz.bone_status.eq_ignore_ascii_case("INTACT")
+            hz.wound_tier > 0
+                || hz.bleed_grade > 0
+                || !hz.bone_status.eq_ignore_ascii_case("INTACT")
         })
         .cloned()
         .collect();
@@ -609,7 +684,11 @@ pub fn build_character_summary_digest(sheet: &CharacterSheetRecord) -> Character
             rank: *rank,
         })
         .collect();
-    ranked.sort_by(|a, b| b.rank.cmp(&a.rank).then_with(|| a.skill_id.cmp(&b.skill_id)));
+    ranked.sort_by(|a, b| {
+        b.rank
+            .cmp(&a.rank)
+            .then_with(|| a.skill_id.cmp(&b.skill_id))
+    });
     ranked.truncate(8);
 
     CharacterSummaryDigest {
@@ -617,7 +696,10 @@ pub fn build_character_summary_digest(sheet: &CharacterSheetRecord) -> Character
         character_name: sheet.character_name.clone(),
         callsign_or_role: sheet.callsign_or_role.clone(),
         owner_user_id: sheet.owner_user_id.clone(),
-        compact_loadout: format_character_compact_index_line(sheet, DEFAULT_COMPACT_INDEX_MAX_CHARS),
+        compact_loadout: format_character_compact_index_line(
+            sheet,
+            DEFAULT_COMPACT_INDEX_MAX_CHARS,
+        ),
         top_skills: ranked,
         status: build_character_status_digest(sheet),
     }
@@ -856,29 +938,30 @@ pub fn query_character_skills_digest(
     });
     let skills: Vec<ResolvedSkillDigestRow> = rows.into_iter().map(|(_, _, _, row)| row).collect();
     let count = skills.len();
-    let character_relevant_skills: Vec<String> = if sheet.is_some() && (!parsed_cats.is_empty() || q_opt.is_some()) {
-        skills
-            .iter()
-            .filter(|row| row.status == "TRAINED" || row.status == "DEFAULT")
-            .map(|row| {
-                if row.status == "TRAINED" {
-                    format!(
-                        "{} [TRAINED N={}, {} TN {}, tool={}]",
-                        row.name, row.effective_n, row.char, row.base_tn, row.tool
-                    )
-                } else {
-                    let delta = row.default_delta_ext.unwrap_or(4);
-                    let src = row.default_source.as_deref().unwrap_or("tree");
-                    format!(
-                        "{} [DEFAULT +{} from {}, N={}, {} TN {}, tool={}]",
-                        row.name, delta, src, row.effective_n, row.char, row.base_tn, row.tool
-                    )
-                }
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
+    let character_relevant_skills: Vec<String> =
+        if sheet.is_some() && (!parsed_cats.is_empty() || q_opt.is_some()) {
+            skills
+                .iter()
+                .filter(|row| row.status == "TRAINED" || row.status == "DEFAULT")
+                .map(|row| {
+                    if row.status == "TRAINED" {
+                        format!(
+                            "{} [TRAINED N={}, {} TN {}, tool={}]",
+                            row.name, row.effective_n, row.char, row.base_tn, row.tool
+                        )
+                    } else {
+                        let delta = row.default_delta_ext.unwrap_or(4);
+                        let src = row.default_source.as_deref().unwrap_or("tree");
+                        format!(
+                            "{} [DEFAULT +{} from {}, N={}, {} TN {}, tool={}]",
+                            row.name, delta, src, row.effective_n, row.char, row.base_tn, row.tool
+                        )
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
     let hint = if trained_only {
         Some(
             "Showing trained skills only. Pass `category` (e.g. 'CYBER', 'MEDICAL', 'TECHNICAL') or `query` to inspect untrained and defaultable canonical Satya skills."
@@ -1058,7 +1141,10 @@ mod tests {
         // Sheet-less lookup returns all 141 when queried by empty/category
         let catalog = query_character_skills_digest(None, "", "");
         assert_eq!(catalog.skill_count, 141);
-        assert_eq!(catalog.available_categories.as_ref().map(BTreeMap::len), Some(10));
+        assert_eq!(
+            catalog.available_categories.as_ref().map(BTreeMap::len),
+            Some(10)
+        );
     }
 
     #[test]

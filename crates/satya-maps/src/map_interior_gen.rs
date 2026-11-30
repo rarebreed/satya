@@ -543,19 +543,35 @@ pub fn generate_furnished_interior(
         {
             let has_door_west = r.x0 > 0
                 && shell.edges.iter().any(|e| {
-                    e.x == r.x0 && e.side == EdgeSide::West && e.y >= r.y0 && e.y < r.y1 && e.kind.is_door()
+                    e.x == r.x0
+                        && e.side == EdgeSide::West
+                        && e.y >= r.y0
+                        && e.y < r.y1
+                        && e.kind.is_door()
                 });
             let has_door_east = r.x1 < w
                 && shell.edges.iter().any(|e| {
-                    e.x == r.x1 && e.side == EdgeSide::West && e.y >= r.y0 && e.y < r.y1 && e.kind.is_door()
+                    e.x == r.x1
+                        && e.side == EdgeSide::West
+                        && e.y >= r.y0
+                        && e.y < r.y1
+                        && e.kind.is_door()
                 });
             let has_door_north = r.y0 > 0
                 && shell.edges.iter().any(|e| {
-                    e.y == r.y0 && e.side == EdgeSide::North && e.x >= r.x0 && e.x < r.x1 && e.kind.is_door()
+                    e.y == r.y0
+                        && e.side == EdgeSide::North
+                        && e.x >= r.x0
+                        && e.x < r.x1
+                        && e.kind.is_door()
                 });
             let has_door_south = r.y1 < h
                 && shell.edges.iter().any(|e| {
-                    e.y == r.y1 && e.side == EdgeSide::North && e.x >= r.x0 && e.x < r.x1 && e.kind.is_door()
+                    e.y == r.y1
+                        && e.side == EdgeSide::North
+                        && e.x >= r.x0
+                        && e.x < r.x1
+                        && e.kind.is_door()
                 });
             let entry_side = if has_door_west {
                 CardinalEntry::West

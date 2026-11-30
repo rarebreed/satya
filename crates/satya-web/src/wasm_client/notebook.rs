@@ -20,109 +20,196 @@ use satya_schema::{
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-/// Canonical list of the 11 Tabbed Notebook tab slugs and their `(button_id, pane_id)` pairs.
-pub const NOTEBOOK_TABS: &[(&str, &str, &str)] = &[
-    ("maps", "tab-btn-maps", "notebook-pane-maps"),
-    ("dice", "tab-btn-dice", "notebook-pane-dice"),
-    ("model", "tab-btn-model", "notebook-pane-model"),
-    ("character", "tab-btn-character", "notebook-pane-character"),
-    ("wizard", "tab-btn-wizard", "notebook-pane-wizard"),
-    ("equipment", "tab-btn-equipment", "notebook-pane-equipment"),
-    ("npcs", "tab-btn-npcs", "notebook-pane-npcs"),
-    ("combat", "tab-btn-combat", "notebook-pane-combat"),
-    ("rules", "tab-btn-rules", "notebook-pane-rules"),
-    ("docs", "tab-btn-docs", "notebook-pane-docs"),
-    ("iggy", "tab-btn-iggy", "notebook-pane-iggy"),
-];
+/// Canonical 11 tabs inside the Left Tabbed Notebook (`#tabletop-canvas-card`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum NotebookTab {
+    #[default]
+    Maps,
+    Dice,
+    Model,
+    Character,
+    Wizard,
+    Equipment,
+    Npcs,
+    Combat,
+    Rules,
+    Docs,
+    Iggy,
+}
 
-/// Canonical list of the 11 Tabbed Notebook tabs with `(slug, button_id, pane_id, label)` for SSR and Wasm.
-pub const NOTEBOOK_TAB_SPECS: &[(&str, &str, &str, &str)] = &[
-    ("maps", "tab-btn-maps", "notebook-pane-maps", "Maps"),
-    ("dice", "tab-btn-dice", "notebook-pane-dice", "3D Dice"),
-    ("model", "tab-btn-model", "notebook-pane-model", "3D Model"),
-    (
-        "character",
-        "tab-btn-character",
-        "notebook-pane-character",
-        "Character Sheet/Status",
-    ),
-    (
-        "wizard",
-        "tab-btn-wizard",
-        "notebook-pane-wizard",
-        "Character Wizard",
-    ),
-    (
-        "equipment",
-        "tab-btn-equipment",
-        "notebook-pane-equipment",
-        "Equipment Builder",
-    ),
-    ("npcs", "tab-btn-npcs", "notebook-pane-npcs", "NPC List"),
-    (
-        "combat",
-        "tab-btn-combat",
-        "notebook-pane-combat",
-        "Combat Tracker",
-    ),
-    (
-        "rules",
-        "tab-btn-rules",
-        "notebook-pane-rules",
-        "Rules & Lore",
-    ),
-    (
-        "docs",
-        "tab-btn-docs",
-        "notebook-pane-docs",
-        "GM Docs",
-    ),
-    (
-        "iggy",
-        "tab-btn-iggy",
-        "notebook-pane-iggy",
-        "Apache Iggy, Topics & PyLance",
-    ),
-];
+impl NotebookTab {
+    /// All 11 notebook tabs in rendered tablist order.
+    pub const ALL: [Self; 11] = [
+        Self::Maps,
+        Self::Dice,
+        Self::Model,
+        Self::Character,
+        Self::Wizard,
+        Self::Equipment,
+        Self::Npcs,
+        Self::Combat,
+        Self::Rules,
+        Self::Docs,
+        Self::Iggy,
+    ];
 
-/// Returns a crisp `14×14` `currentColor` inline SVG icon for each Notebook tab slug.
-#[must_use]
-pub fn notebook_tab_icon_svg(slug: &str) -> &'static str {
-    match slug {
-        "maps" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>"#
+    /// DOM/data attribute tab slug (`"maps"`, `"dice"`, ...).
+    #[must_use]
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Maps => "maps",
+            Self::Dice => "dice",
+            Self::Model => "model",
+            Self::Character => "character",
+            Self::Wizard => "wizard",
+            Self::Equipment => "equipment",
+            Self::Npcs => "npcs",
+            Self::Combat => "combat",
+            Self::Rules => "rules",
+            Self::Docs => "docs",
+            Self::Iggy => "iggy",
         }
-        "dice" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><polyline points="12 2 12 8 21 7"/><polyline points="12 8 3 7"/><polyline points="12 8 7 16 17 16 12 8"/><line x1="7" y1="16" x2="3" y2="17"/><line x1="17" y1="16" x2="21" y2="17"/><line x1="7" y1="16" x2="12" y2="22"/><line x1="17" y1="16" x2="12" y2="22"/></svg>"#
+    }
+
+    /// DOM `<button>` element ID for this tab.
+    #[must_use]
+    pub const fn btn_id(self) -> &'static str {
+        match self {
+            Self::Maps => "tab-btn-maps",
+            Self::Dice => "tab-btn-dice",
+            Self::Model => "tab-btn-model",
+            Self::Character => "tab-btn-character",
+            Self::Wizard => "tab-btn-wizard",
+            Self::Equipment => "tab-btn-equipment",
+            Self::Npcs => "tab-btn-npcs",
+            Self::Combat => "tab-btn-combat",
+            Self::Rules => "tab-btn-rules",
+            Self::Docs => "tab-btn-docs",
+            Self::Iggy => "tab-btn-iggy",
         }
-        "model" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>"#
+    }
+
+    /// DOM pane container element ID for this tab.
+    #[must_use]
+    pub const fn pane_id(self) -> &'static str {
+        match self {
+            Self::Maps => "notebook-pane-maps",
+            Self::Dice => "notebook-pane-dice",
+            Self::Model => "notebook-pane-model",
+            Self::Character => "notebook-pane-character",
+            Self::Wizard => "notebook-pane-wizard",
+            Self::Equipment => "notebook-pane-equipment",
+            Self::Npcs => "notebook-pane-npcs",
+            Self::Combat => "notebook-pane-combat",
+            Self::Rules => "notebook-pane-rules",
+            Self::Docs => "notebook-pane-docs",
+            Self::Iggy => "notebook-pane-iggy",
         }
-        "character" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5a3.5 3.5 0 0 1 7 0"/><line x1="14.5" y1="9" x2="18.5" y2="9"/><line x1="14.5" y1="13" x2="18.5" y2="13"/></svg>"#
+    }
+
+    /// Human-readable tab label rendered in SSR and Wasm.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Maps => "Maps",
+            Self::Dice => "3D Dice",
+            Self::Model => "3D Model",
+            Self::Character => "Character Sheet/Status",
+            Self::Wizard => "Character Wizard",
+            Self::Equipment => "Equipment Builder",
+            Self::Npcs => "NPC List",
+            Self::Combat => "Combat Tracker",
+            Self::Rules => "Rules & Lore",
+            Self::Docs => "GM Docs",
+            Self::Iggy => "Apache Iggy, Topics & PyLance",
         }
-        "wizard" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1 1-2 1 2z"/><path d="m3 21 9-9"/></svg>"#
+    }
+
+    /// Returns a crisp `14×14` `currentColor` inline SVG icon for this tab.
+    #[must_use]
+    pub const fn icon_svg(self) -> &'static str {
+        match self {
+            Self::Maps => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>"#
+            }
+            Self::Dice => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><polyline points="12 2 12 8 21 7"/><polyline points="12 8 3 7"/><polyline points="12 8 7 16 17 16 12 8"/><line x1="7" y1="16" x2="3" y2="17"/><line x1="17" y1="16" x2="21" y2="17"/><line x1="7" y1="16" x2="12" y2="22"/><line x1="17" y1="16" x2="12" y2="22"/></svg>"#
+            }
+            Self::Model => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>"#
+            }
+            Self::Character => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5a3.5 3.5 0 0 1 7 0"/><line x1="14.5" y1="9" x2="18.5" y2="9"/><line x1="14.5" y1="13" x2="18.5" y2="13"/></svg>"#
+            }
+            Self::Wizard => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1 1-2 1 2z"/><path d="m3 21 9-9"/></svg>"#
+            }
+            Self::Equipment => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>"#
+            }
+            Self::Npcs => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/></svg>"#
+            }
+            Self::Combat => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>"#
+            }
+            Self::Rules => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#
+            }
+            Self::Docs => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>"#
+            }
+            Self::Iggy => {
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>"#
+            }
         }
-        "equipment" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>"#
+    }
+
+    /// Parses a tab slug (`"maps"`, `"dice"`, ...) into [`NotebookTab`].
+    #[must_use]
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        let trimmed = slug.trim();
+        Self::ALL.into_iter().find(|t| t.slug() == trimmed)
+    }
+
+    /// Resolves a requested Notebook tab slug, falling back to [`Self::Maps`] for unknown slugs
+    /// or when [`Self::Iggy`] is disabled via `Settings -> Advanced`.
+    #[must_use]
+    pub fn resolve(tab_id: &str, show_iggy_tab: bool) -> Self {
+        match Self::from_slug(tab_id) {
+            Some(Self::Iggy) if !show_iggy_tab => Self::Maps,
+            Some(tab) => tab,
+            None => Self::Maps,
         }
-        "npcs" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/></svg>"#
+    }
+}
+
+/// Active content source in the unified `Rules & Lore` reader (`#notebook-pane-rules`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ReaderSourceMode {
+    #[default]
+    Rules,
+    CampaignLore,
+}
+
+impl ReaderSourceMode {
+    /// Parses `"RULES"` or `"CAMPAIGN_LORE"`, defaulting unknown strings to [`Self::Rules`].
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        if raw.trim().eq_ignore_ascii_case("CAMPAIGN_LORE") {
+            Self::CampaignLore
+        } else {
+            Self::Rules
         }
-        "combat" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>"#
+    }
+
+    /// Canonical wire/DOM option code (`"RULES"` or `"CAMPAIGN_LORE"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Rules => "RULES",
+            Self::CampaignLore => "CAMPAIGN_LORE",
         }
-        "rules" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#
-        }
-        "docs" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>"#
-        }
-        "iggy" => {
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>"#
-        }
-        _ => "",
     }
 }
 
@@ -136,16 +223,7 @@ pub const fn is_session_gm_role(role: Option<SessionRole>) -> bool {
 /// or when `"iggy"` is disabled via `Settings -> Advanced`.
 #[must_use]
 pub fn resolve_notebook_tab_target(tab_id: &str, show_iggy_tab: bool) -> &'static str {
-    let matched = NOTEBOOK_TABS
-        .iter()
-        .find(|(slug, _, _)| *slug == tab_id)
-        .map(|(slug, _, _)| *slug)
-        .unwrap_or("maps");
-    if matched == "iggy" && !show_iggy_tab {
-        "maps"
-    } else {
-        matched
-    }
+    NotebookTab::resolve(tab_id, show_iggy_tab).slug()
 }
 
 /// Shows or hides the `Apache Iggy, Topics & PyLance` tab (`#tab-btn-iggy`) based on the
@@ -153,24 +231,24 @@ pub fn resolve_notebook_tab_target(tab_id: &str, show_iggy_tab: bool) -> &'stati
 pub(crate) fn sync_iggy_tab_visibility() {
     let enabled = with_state(|st| st.show_iggy_tab);
     set_display("tab-btn-iggy", if enabled { "inline-flex" } else { "none" });
-    if !enabled && with_state(|st| st.active_notebook_tab == "iggy") {
+    if !enabled && with_state(|st| st.active_notebook_tab == NotebookTab::Iggy) {
         satya_select_notebook_tab("maps".to_string());
     }
 }
 
-/// Switches the active view inside the 10-pane Left Tabbed Notebook (`#tabletop-canvas-card`) between
-/// `"maps"`, `"dice"`, `"model"`, `"character"`, `"wizard"`, `"npcs"`, `"combat"`, `"rules"`, `"docs"`, and `"iggy"`.
+/// Switches the active view inside the 11-pane Left Tabbed Notebook (`#tabletop-canvas-card`).
 #[wasm_bindgen]
 pub fn satya_select_notebook_tab(tab_id: String) {
-    let target =
-        resolve_notebook_tab_target(&tab_id, with_state(|st| st.show_iggy_tab)).to_string();
+    let target = with_state(|st| NotebookTab::resolve(&tab_id, st.show_iggy_tab));
 
     with_state_mut(|st| {
-        st.active_notebook_tab = target.clone();
+        st.active_notebook_tab = target;
     });
 
-    for (slug, btn_id, pane_id) in NOTEBOOK_TABS {
-        let is_active = *slug == target;
+    for tab in NotebookTab::ALL {
+        let is_active = tab == target;
+        let btn_id = tab.btn_id();
+        let pane_id = tab.pane_id();
         set_class(
             btn_id,
             if is_active {
@@ -193,34 +271,35 @@ pub fn satya_select_notebook_tab(tab_id: String) {
         );
     }
 
-    if target == "maps" {
-        crate::wasm_client::map_3d::refresh_map_dom_and_wgpu();
-        let should_sync_session_map = with_state(|st| st.session_id.is_some() && st.auth_token.is_some())
-            && crate::wasm_client::map_3d::with_map_ui(|ui| ui.map.map_id == "map-starter");
-        if should_sync_session_map {
-            crate::wasm_client::map_3d::sync_session_map_from_server(false);
+    match target {
+        NotebookTab::Maps => {
+            crate::wasm_client::map_3d::refresh_map_dom_and_wgpu();
+            let should_sync_session_map =
+                with_state(|st| st.session_id.is_some() && st.auth_token.is_some())
+                    && crate::wasm_client::map_3d::with_map_ui(|ui| ui.map.map_id == "map-starter");
+            if should_sync_session_map {
+                crate::wasm_client::map_3d::sync_session_map_from_server(false);
+            }
         }
-    } else if target == "model" {
-        crate::wasm_client::model_3d_wgpu::sync_3d_model_viewer_from_dom();
-    } else if target == "iggy" {
-        satya_refresh_metrics();
-    } else if target == "combat" {
-        refresh_combat_tracker();
-        crate::wasm_client::ttrpg_drawer_triad::satya_update_drawer_triad_preview();
-    } else if target == "docs" {
-        satya_refresh_gm_documents();
-    } else if target == "npcs" {
-        crate::wasm_client::npcs::satya_refresh_npcs_tab();
-    } else if target == "character" {
-        crate::wasm_client::character_sheet::render_character_sheet();
-    } else if target == "wizard" {
-        crate::wasm_client::wizard::render_character_wizard();
-    } else if target == "equipment" {
-        crate::wasm_client::equipment_builder::render_equipment_builder();
-    } else if target == "dice" {
-        crate::wasm_client::dice_3d::ensure_pair_palette_loaded_and_synced_dom();
-        crate::wasm_client::dice_3d::sync_dice_material_from_dom_and_render();
-        crate::wasm_client::dice_3d::sync_dice_camera_from_dom_and_render();
+        NotebookTab::Model => crate::wasm_client::model_3d_wgpu::sync_3d_model_viewer_from_dom(),
+        NotebookTab::Iggy => satya_refresh_metrics(),
+        NotebookTab::Combat => {
+            refresh_combat_tracker();
+            crate::wasm_client::ttrpg_drawer_triad::satya_update_drawer_triad_preview();
+        }
+        NotebookTab::Docs => satya_refresh_gm_documents(),
+        NotebookTab::Npcs => crate::wasm_client::npcs::satya_refresh_npcs_tab(),
+        NotebookTab::Character => crate::wasm_client::character_sheet::render_character_sheet(),
+        NotebookTab::Wizard => crate::wasm_client::wizard::render_character_wizard(),
+        NotebookTab::Equipment => {
+            crate::wasm_client::equipment_builder::render_equipment_builder();
+        }
+        NotebookTab::Dice => {
+            crate::wasm_client::dice_3d::ensure_pair_palette_loaded_and_synced_dom();
+            crate::wasm_client::dice_3d::sync_dice_material_from_dom_and_render();
+            crate::wasm_client::dice_3d::sync_dice_camera_from_dom_and_render();
+        }
+        NotebookTab::Rules => {}
     }
 }
 
@@ -278,13 +357,7 @@ pub fn satya_reset_dice_camera() {
 /// Triggers a quick 3D dice roll from the `3D Dice` notebook tab and updates the 3D dice tray readout.
 #[wasm_bindgen]
 pub fn satya_quick_3d_dice_roll(notation: String) {
-    if with_state(|st| {
-        st.session_id.is_some()
-            && st
-                .self_participant
-                .as_ref()
-                .is_some_and(|p| p.role == SessionRole::Observer)
-    }) {
+    if with_state(crate::wasm_client::state::SatyaWasmState::is_active_observer) {
         append_system_notice(
             "Observers are in read-only spectator mode and cannot broadcast dice rolls.",
         );
@@ -322,7 +395,7 @@ pub fn satya_quick_3d_dice_roll(notation: String) {
     };
     render_wgpu_dice_roll(&actor, &spec);
 
-    let has_ws = with_state(|st| st.ws.is_some());
+    let has_ws = with_state(|st| st.ws_conn.ws.is_some());
     if has_ws {
         send_ws_packet(&ClientWsPacket::SendChat {
             visibility: MessageVisibility::Public,
@@ -429,8 +502,11 @@ pub fn satya_update_3d_model_view() {
 #[wasm_bindgen]
 pub fn satya_load_skill_preset(skill_name: String, skill_level: i32, control_c: i32) {
     let was_collapsed = with_state_mut(|st| {
-        let prev = st.ttrpg_collapsed;
-        st.ttrpg_collapsed = false;
+        let pane = st
+            .layout
+            .pane_mut(crate::wasm_client::workspace_drawers::FloatingPaneKind::Ttrpg);
+        let prev = pane.collapsed;
+        pane.collapsed = false;
         prev
     });
     if was_collapsed {
@@ -480,8 +556,10 @@ pub fn format_wgpu_dice_roll_html_with_palette(
     spec: &WgpuDiceSpec,
     palette: &crate::wasm_client::dice_3d::DicePairPaletteConfig,
 ) -> String {
-    let (kind, _) =
-        crate::wasm_client::dice_3d::parse_dice_notation_kind(&spec.dice_notation, spec.outcomes.len());
+    let (kind, _) = crate::wasm_client::dice_3d::parse_dice_notation_kind(
+        &spec.dice_notation,
+        spec.outcomes.len(),
+    );
     let total = spec.outcomes.len();
     let cubes: String = if palette.pair_colors_enabled
         && crate::wasm_client::dice_3d::DicePairPaletteConfig::is_multi_2d20_roll(kind, total)
@@ -581,7 +659,10 @@ fn scroll_and_highlight_anchor(anchor: &str) {
     if let Some(el) = get_element(trimmed) {
         el.scroll_into_view();
         let prev = el.class_name();
-        if !prev.split_whitespace().any(|c| c == "archivist-jump-highlight") {
+        if !prev
+            .split_whitespace()
+            .any(|c| c == "archivist-jump-highlight")
+        {
             let next = if prev.trim().is_empty() {
                 "archivist-jump-highlight".to_string()
             } else {
@@ -679,9 +760,9 @@ pub(crate) fn refresh_campaign_lore_catalog() {
             let active_mode = with_state_mut(|st| {
                 st.campaign_pack_name = resp.pack_name.clone();
                 st.campaign_lore_catalog = resp.chapters;
-                st.reader_source_mode.clone()
+                st.reader_source_mode
             });
-            if active_mode == "CAMPAIGN_LORE" {
+            if active_mode == ReaderSourceMode::CampaignLore {
                 render_campaign_lore_chapters_dropdown("");
             }
         }
@@ -689,7 +770,12 @@ pub(crate) fn refresh_campaign_lore_catalog() {
 }
 
 fn load_campaign_lore_chapter_and_scroll(rel_path: String, anchor: String) {
-    let clean_path = rel_path.split('#').next().unwrap_or(&rel_path).trim().to_string();
+    let clean_path = rel_path
+        .split('#')
+        .next()
+        .unwrap_or(&rel_path)
+        .trim()
+        .to_string();
     if clean_path.is_empty() {
         return;
     }
@@ -750,15 +836,11 @@ pub fn satya_select_reader_source(source: String) {
         set_select_value("rules-lore-source-select", &source);
         source
     };
-    let mode = if raw.trim().eq_ignore_ascii_case("CAMPAIGN_LORE") {
-        "CAMPAIGN_LORE".to_string()
-    } else {
-        "RULES".to_string()
-    };
+    let mode = ReaderSourceMode::from_code_str(&raw);
     with_state_mut(|st| {
-        st.reader_source_mode = mode.clone();
+        st.reader_source_mode = mode;
     });
-    if mode == "CAMPAIGN_LORE" {
+    if mode == ReaderSourceMode::CampaignLore {
         let first_path = with_state(|st| {
             st.campaign_lore_catalog
                 .first()
@@ -784,9 +866,9 @@ pub fn satya_select_reader_source(source: String) {
 #[wasm_bindgen]
 pub fn satya_open_rules_section(chapter_id: String, anchor: String) {
     with_state_mut(|st| {
-        st.reader_source_mode = "RULES".to_string();
+        st.reader_source_mode = ReaderSourceMode::Rules;
     });
-    set_select_value("rules-lore-source-select", "RULES");
+    set_select_value("rules-lore-source-select", ReaderSourceMode::Rules.as_str());
     render_rules_chapters_dropdown(&chapter_id);
     satya_select_notebook_tab("rules".to_string());
     satya_select_rules_chapter(chapter_id);
@@ -797,10 +879,18 @@ pub fn satya_open_rules_section(chapter_id: String, anchor: String) {
 #[wasm_bindgen]
 pub fn satya_open_campaign_lore_section(rel_path: String, anchor: String) {
     with_state_mut(|st| {
-        st.reader_source_mode = "CAMPAIGN_LORE".to_string();
+        st.reader_source_mode = ReaderSourceMode::CampaignLore;
     });
-    set_select_value("rules-lore-source-select", "CAMPAIGN_LORE");
-    let clean_path = rel_path.split('#').next().unwrap_or(&rel_path).trim().to_string();
+    set_select_value(
+        "rules-lore-source-select",
+        ReaderSourceMode::CampaignLore.as_str(),
+    );
+    let clean_path = rel_path
+        .split('#')
+        .next()
+        .unwrap_or(&rel_path)
+        .trim()
+        .to_string();
     render_campaign_lore_chapters_dropdown(&clean_path);
     refresh_campaign_lore_catalog();
     satya_select_notebook_tab("rules".to_string());
@@ -810,14 +900,14 @@ pub fn satya_open_campaign_lore_section(rel_path: String, anchor: String) {
 /// Switches the displayed chapter in the `Rules & Lore` notebook tab (`#rules-book-viewport`).
 #[wasm_bindgen]
 pub fn satya_select_rules_chapter(chapter_id: String) {
-    let active_mode = with_state(|st| st.reader_source_mode.clone());
+    let active_mode = with_state(|st| st.reader_source_mode);
     let chosen = if chapter_id.trim().is_empty() {
         select_value("rules-chapter-select")
     } else {
         set_select_value("rules-chapter-select", &chapter_id);
         chapter_id
     };
-    if active_mode == "CAMPAIGN_LORE" {
+    if active_mode == ReaderSourceMode::CampaignLore {
         load_campaign_lore_chapter_and_scroll(chosen, String::new());
         return;
     }

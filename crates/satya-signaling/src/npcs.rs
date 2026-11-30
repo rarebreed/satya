@@ -553,9 +553,10 @@ pub async fn load_starter_npc_handler(
         .map(|u| u.display_name.clone())
         .unwrap_or_else(|| "Satya AI GM".to_string());
 
-    let Some(table) =
-        crate::campaign_lore::find_pack_starter_npc_table(Some(state.campaign_pack.as_str()), needle)
-    else {
+    let Some(table) = crate::campaign_lore::find_pack_starter_npc_table(
+        Some(state.campaign_pack.as_str()),
+        needle,
+    ) else {
         return json_err(
             StatusCode::NOT_FOUND,
             format!("Campaign starter NPC '{needle}' not found in active pack"),
@@ -632,8 +633,10 @@ pub async fn list_session_npcs_handler(
         Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, e),
     };
     let pack = crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
-    let campaign_npcs =
-        crate::campaign_lore::load_pack_starter_npcs(Some(state.campaign_pack.as_str()), can_see_gm);
+    let campaign_npcs = crate::campaign_lore::load_pack_starter_npcs(
+        Some(state.campaign_pack.as_str()),
+        can_see_gm,
+    );
 
     (
         StatusCode::OK,

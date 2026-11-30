@@ -11,8 +11,8 @@
 //! - [`SectorPreset::BrownoutLogisticsDepot`] (Logistics bay + fenced `500 kV` substation + wet-bulb shelter)
 
 use satya_schema::{
-    EdgeSide, MapFaradayZone, MapFloorLevel, MapPropPlacement, MapSurveillanceNode,
-    MapWallEdge, MaterialClass, MessageVisibility, PropKind, SurfaceFeatureKind, WallEdgeKind,
+    EdgeSide, MapFaradayZone, MapFloorLevel, MapPropPlacement, MapSurveillanceNode, MapWallEdge,
+    MaterialClass, MessageVisibility, PropKind, SurfaceFeatureKind, WallEdgeKind,
 };
 
 use crate::map_dressing::{make_prop, prop_spec};
@@ -135,8 +135,20 @@ impl<'a> FloorCanvas<'a> {
 }
 
 fn safe_interior_lot(w: i32, h: i32, has_south_street: bool) -> LotBox {
-    let lx0 = if w >= 16 { 4 } else if w >= 12 { 3 } else { 1 };
-    let lx1 = if w >= 16 { w - 4 } else if w >= 12 { w - 3 } else { w - 1 };
+    let lx0 = if w >= 16 {
+        4
+    } else if w >= 12 {
+        3
+    } else {
+        1
+    };
+    let lx1 = if w >= 16 {
+        w - 4
+    } else if w >= 12 {
+        w - 3
+    } else {
+        w - 1
+    };
     let ly0 = if h >= 14 { 2 } else { 1 };
     let ly1 = if has_south_street && h >= 14 {
         h - 4
@@ -166,11 +178,8 @@ fn try_push_prop(
 ) -> bool {
     let fp = cand.footprint_m();
     let (sw_cm, sh_cm) = cand.local_span_cm();
-    let (hw_cm, hh_cm) = crate::map_dressing::rotated_aabb_half_extents_cm(
-        sw_cm,
-        sh_cm,
-        cand.rotation_deg,
-    );
+    let (hw_cm, hh_cm) =
+        crate::map_dressing::rotated_aabb_half_extents_cm(sw_cm, sh_cm, cand.rotation_deg);
     let (hw, hh) = (hw_cm / 100.0, hh_cm / 100.0);
     if fp.cx_m - hw < 0.05
         || fp.cy_m - hh < 0.05
@@ -240,14 +249,63 @@ fn furnish_clinic_pharmacy_and_restroom(
     s: u32,
 ) {
     let p_cands = [
-        make_prop(PropKind::MedicalCounter, pharm.x0 + 1, pharm.y0, 0, Some(2), s + 100),
+        make_prop(
+            PropKind::MedicalCounter,
+            pharm.x0 + 1,
+            pharm.y0,
+            0,
+            Some(2),
+            s + 100,
+        ),
         make_prop(PropKind::Fridge, pharm.x1 - 1, pharm.y0, 0, None, s + 101),
-        make_prop(PropKind::SteelShelving, pharm.x1 - 1, pharm.y0 + 2, 90, None, s + 102),
-        make_prop(PropKind::LabBench, pharm.x0 + 1, pharm.y0 + 3, 0, None, s + 103),
-        make_prop(PropKind::DeskClutter, pharm.x0 + 1, pharm.y0 + 3, 0, None, s + 104),
-        make_prop(PropKind::FilingCabinet, pharm.x0, pharm.y1 - 1, 0, None, s + 105),
-        make_prop(PropKind::BiohazardBin, pharm.x1 - 1, pharm.y1 - 1, 0, None, s + 106),
-        make_prop(PropKind::IndoorTrashCan, pharm.x0 + 1, pharm.y1 - 2, 0, None, s + 107),
+        make_prop(
+            PropKind::SteelShelving,
+            pharm.x1 - 1,
+            pharm.y0 + 2,
+            90,
+            None,
+            s + 102,
+        ),
+        make_prop(
+            PropKind::LabBench,
+            pharm.x0 + 1,
+            pharm.y0 + 3,
+            0,
+            None,
+            s + 103,
+        ),
+        make_prop(
+            PropKind::DeskClutter,
+            pharm.x0 + 1,
+            pharm.y0 + 3,
+            0,
+            None,
+            s + 104,
+        ),
+        make_prop(
+            PropKind::FilingCabinet,
+            pharm.x0,
+            pharm.y1 - 1,
+            0,
+            None,
+            s + 105,
+        ),
+        make_prop(
+            PropKind::BiohazardBin,
+            pharm.x1 - 1,
+            pharm.y1 - 1,
+            0,
+            None,
+            s + 106,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            pharm.x0 + 1,
+            pharm.y1 - 2,
+            0,
+            None,
+            s + 107,
+        ),
     ];
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, p_cands);
 
@@ -255,7 +313,14 @@ fn furnish_clinic_pharmacy_and_restroom(
         let b_cands = [
             make_prop(PropKind::Toilet, br.x0, br.y0, 0, None, s + 110),
             make_prop(PropKind::BathroomSink, br.x0, br.y1 - 1, 90, None, s + 111),
-            make_prop(PropKind::BathroomTrashCan, br.x1 - 1, br.y0, 0, None, s + 112),
+            make_prop(
+                PropKind::BathroomTrashCan,
+                br.x1 - 1,
+                br.y0,
+                0,
+                None,
+                s + 112,
+            ),
         ];
         push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, b_cands);
     }
@@ -284,8 +349,22 @@ fn furnish_clinic_intake_lobby(
         w,
         h,
         [
-            make_prop(PropKind::NurseStation, lot.x0 + 1, lot.y1 - 4, 0, None, s + 120),
-            make_prop(PropKind::NurseStation, lot.x0 + 1, lot.y1 - 3, 0, None, s + 121),
+            make_prop(
+                PropKind::NurseStation,
+                lot.x0 + 1,
+                lot.y1 - 4,
+                0,
+                None,
+                s + 120,
+            ),
+            make_prop(
+                PropKind::NurseStation,
+                lot.x0 + 1,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 121,
+            ),
         ],
     );
     push_props_checked(
@@ -295,14 +374,70 @@ fn furnish_clinic_intake_lobby(
         w,
         h,
         [
-            make_prop(PropKind::DeskClutter, lot.x0 + 2, lot.y1 - 4, 0, None, s + 122),
-            make_prop(PropKind::BiometricTurnstile, front_door_x + 1, lot.y1 - 1, 0, None, s + 123),
-            make_prop(PropKind::WaterPurifierKiosk, split_x - 1, lot.y1 - 1, 0, None, s + 124),
-            make_prop(PropKind::WaterCooler, split_x - 2, lot.y0 + 4, 0, None, s + 125),
-            make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0 + 3, 0, None, s + 126),
-            make_prop(PropKind::FilingCabinet, lot.x0, lot.y1 - 4, 270, None, s + 127),
-            make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y1 - 1, 0, None, s + 128),
-            make_prop(PropKind::Planter, front_door_x - 1, lot.y1 - 1, 0, None, s + 129),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 2,
+                lot.y1 - 4,
+                0,
+                None,
+                s + 122,
+            ),
+            make_prop(
+                PropKind::BiometricTurnstile,
+                front_door_x + 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 123,
+            ),
+            make_prop(
+                PropKind::WaterPurifierKiosk,
+                split_x - 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 124,
+            ),
+            make_prop(
+                PropKind::WaterCooler,
+                split_x - 2,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 125,
+            ),
+            make_prop(
+                PropKind::FireExtinguisher,
+                split_x - 1,
+                lot.y0 + 3,
+                0,
+                None,
+                s + 126,
+            ),
+            make_prop(
+                PropKind::FilingCabinet,
+                lot.x0,
+                lot.y1 - 4,
+                270,
+                None,
+                s + 127,
+            ),
+            make_prop(
+                PropKind::IndoorTrashCan,
+                lot.x0,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 128,
+            ),
+            make_prop(
+                PropKind::Planter,
+                front_door_x - 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 129,
+            ),
             make_prop(PropKind::Planter, split_x - 1, lot.y1 - 2, 0, None, s + 130),
         ],
     );
@@ -318,9 +453,23 @@ fn furnish_clinic_intake_lobby(
             [
                 make_prop(PropKind::Desk, lot.x0 + 1, lot.y0, 0, None, s + 131),
                 make_prop(PropKind::DeskClutter, lot.x0 + 1, lot.y0, 0, None, s + 132),
-                make_prop(PropKind::SteelShelving, lot.x0, lot.y0 + 2, 270, None, s + 133),
+                make_prop(
+                    PropKind::SteelShelving,
+                    lot.x0,
+                    lot.y0 + 2,
+                    270,
+                    None,
+                    s + 133,
+                ),
                 make_prop(PropKind::Fridge, lot.x0 + 3, lot.y0, 0, None, s + 134),
-                make_prop(PropKind::MedicalCounter, lot.x0 + 4, lot.y0, 0, Some(2), s + 135),
+                make_prop(
+                    PropKind::MedicalCounter,
+                    lot.x0 + 4,
+                    lot.y0,
+                    0,
+                    Some(2),
+                    s + 135,
+                ),
             ],
         );
     }
@@ -329,26 +478,117 @@ fn furnish_clinic_intake_lobby(
     let lounge_x = lot.x0 + (lobby_w / 2).max(3);
     let lounge_y = (lobby_top_y + 1).max(lot.y0 + 4);
     let mut lounge = vec![
-        make_prop(PropKind::Rug, (lounge_x - 1).max(lot.x0 + 1), lounge_y, 0, None, s + 140),
+        make_prop(
+            PropKind::Rug,
+            (lounge_x - 1).max(lot.x0 + 1),
+            lounge_y,
+            0,
+            None,
+            s + 140,
+        ),
         make_prop(PropKind::Sofa, split_x - 1, lounge_y, 90, None, s + 141),
-        make_prop(PropKind::CoffeeTable, lounge_x, lounge_y + 1, 90, None, s + 142),
-        make_prop(PropKind::Loveseat, lounge_x, (lot.y1 - 3).max(lounge_y + 3), 180, None, s + 143),
-        make_prop(PropKind::ReclinerChair, lot.x0, lot.y0 + 2, 90, None, s + 144),
-        make_prop(PropKind::ReclinerChair, lounge_x - 1, lounge_y + 2, 0, None, s + 145),
-        make_prop(PropKind::StandingLamp, split_x - 1, lot.y1 - 3, 0, None, s + 146),
+        make_prop(
+            PropKind::CoffeeTable,
+            lounge_x,
+            lounge_y + 1,
+            90,
+            None,
+            s + 142,
+        ),
+        make_prop(
+            PropKind::Loveseat,
+            lounge_x,
+            (lot.y1 - 3).max(lounge_y + 3),
+            180,
+            None,
+            s + 143,
+        ),
+        make_prop(
+            PropKind::ReclinerChair,
+            lot.x0,
+            lot.y0 + 2,
+            90,
+            None,
+            s + 144,
+        ),
+        make_prop(
+            PropKind::ReclinerChair,
+            lounge_x - 1,
+            lounge_y + 2,
+            0,
+            None,
+            s + 145,
+        ),
+        make_prop(
+            PropKind::StandingLamp,
+            split_x - 1,
+            lot.y1 - 3,
+            0,
+            None,
+            s + 146,
+        ),
         make_prop(PropKind::LinenCloset, split_x - 1, lot.y0, 0, None, s + 147),
     ];
     if lobby_w >= 11 && lobby_h >= 8 {
         lounge.extend([
-            make_prop(PropKind::TvStand, split_x - 3, lot.y1 - 1, 180, None, s + 148),
+            make_prop(
+                PropKind::TvStand,
+                split_x - 3,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 148,
+            ),
             make_prop(PropKind::Sofa, lounge_x - 2, lounge_y + 3, 0, None, s + 149),
-            make_prop(PropKind::CoffeeTable, lounge_x - 1, lounge_y + 5, 0, None, s + 150),
-            make_prop(PropKind::Armchair, lounge_x - 3, lounge_y + 3, 90, None, s + 151),
-            make_prop(PropKind::Armchair, lounge_x - 3, lounge_y + 5, 90, None, s + 152),
+            make_prop(
+                PropKind::CoffeeTable,
+                lounge_x - 1,
+                lounge_y + 5,
+                0,
+                None,
+                s + 150,
+            ),
+            make_prop(
+                PropKind::Armchair,
+                lounge_x - 3,
+                lounge_y + 3,
+                90,
+                None,
+                s + 151,
+            ),
+            make_prop(
+                PropKind::Armchair,
+                lounge_x - 3,
+                lounge_y + 5,
+                90,
+                None,
+                s + 152,
+            ),
             make_prop(PropKind::Desk, lot.x0 + 4, lot.y1 - 1, 180, None, s + 153),
-            make_prop(PropKind::DeskClutter, lot.x0 + 4, lot.y1 - 1, 0, None, s + 154),
-            make_prop(PropKind::RunnerRug, split_x - 3, lot.y0 + 1, 0, Some(2), s + 155),
-            make_prop(PropKind::SteelShelving, lot.x0 + 7, lot.y0, 0, None, s + 156),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 4,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 154,
+            ),
+            make_prop(
+                PropKind::RunnerRug,
+                split_x - 3,
+                lot.y0 + 1,
+                0,
+                Some(2),
+                s + 155,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 7,
+                lot.y0,
+                0,
+                None,
+                s + 156,
+            ),
         ]);
     }
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, lounge);
@@ -376,7 +616,14 @@ fn furnish_clinic_east_wards(
             _ => PropKind::SurgicalTable,
         };
         let rot = if bed_kind == PropKind::Gurney { 0 } else { 90 };
-        ne_props.push(make_prop(bed_kind, bx, lot.y0, rot, None, s + 170 + idx * 4));
+        ne_props.push(make_prop(
+            bed_kind,
+            bx,
+            lot.y0,
+            rot,
+            None,
+            s + 170 + idx * 4,
+        ));
         if bx + 1 < lot.x1 - 1 {
             ne_props.push(make_prop(
                 PropKind::TelemetryMonitor,
@@ -402,25 +649,95 @@ fn furnish_clinic_east_wards(
     }
 
     ne_props.extend([
-        make_prop(PropKind::HospitalBed, lot.x1 - 2, split_y - 3, 90, None, s + 190),
-        make_prop(PropKind::TelemetryMonitor, lot.x1 - 1, split_y - 4, 0, None, s + 191),
-        make_prop(PropKind::MedicalCounter, split_x + 1, split_y - 1, 180, Some(2), s + 192),
-        make_prop(PropKind::LinenCart, lot.x1 - 3, split_y - 1, 180, None, s + 193),
-        make_prop(PropKind::BiohazardBin, split_x + 3, split_y - 1, 0, None, s + 194),
-        make_prop(PropKind::IndoorTrashCan, lot.x1 - 1, split_y - 1, 0, None, s + 195),
-        make_prop(PropKind::FireExtinguisher, split_x, split_y - 1, 0, None, s + 196),
-        make_prop(PropKind::SteelShelving, lot.x1 - 2, lot.y0, 0, None, s + 197),
+        make_prop(
+            PropKind::HospitalBed,
+            lot.x1 - 2,
+            split_y - 3,
+            90,
+            None,
+            s + 190,
+        ),
+        make_prop(
+            PropKind::TelemetryMonitor,
+            lot.x1 - 1,
+            split_y - 4,
+            0,
+            None,
+            s + 191,
+        ),
+        make_prop(
+            PropKind::MedicalCounter,
+            split_x + 1,
+            split_y - 1,
+            180,
+            Some(2),
+            s + 192,
+        ),
+        make_prop(
+            PropKind::LinenCart,
+            lot.x1 - 3,
+            split_y - 1,
+            180,
+            None,
+            s + 193,
+        ),
+        make_prop(
+            PropKind::BiohazardBin,
+            split_x + 3,
+            split_y - 1,
+            0,
+            None,
+            s + 194,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            lot.x1 - 1,
+            split_y - 1,
+            0,
+            None,
+            s + 195,
+        ),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x,
+            split_y - 1,
+            0,
+            None,
+            s + 196,
+        ),
+        make_prop(
+            PropKind::SteelShelving,
+            lot.x1 - 2,
+            lot.y0,
+            0,
+            None,
+            s + 197,
+        ),
     ]);
     if lot.x1 - split_x >= 10 && split_y - lot.y0 >= 8 {
         let mid_x = split_x + (lot.x1 - split_x) / 2;
         let mid_y = lot.y0 + (split_y - lot.y0) / 2;
         ne_props.extend([
             make_prop(PropKind::SurgicalTable, mid_x - 1, mid_y, 0, None, s + 200),
-            make_prop(PropKind::TelemetryMonitor, mid_x + 1, mid_y, 0, None, s + 201),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                mid_x + 1,
+                mid_y,
+                0,
+                None,
+                s + 201,
+            ),
             make_prop(PropKind::LinenCart, mid_x - 1, mid_y + 2, 0, None, s + 202),
             make_prop(PropKind::Desk, split_x, lot.y0 + 3, 270, None, s + 203),
             make_prop(PropKind::DeskClutter, split_x, lot.y0 + 3, 0, None, s + 204),
-            make_prop(PropKind::MedicalCounter, lot.x1 - 4, lot.y0 + 4, 90, Some(2), s + 205),
+            make_prop(
+                PropKind::MedicalCounter,
+                lot.x1 - 4,
+                lot.y0 + 4,
+                90,
+                Some(2),
+                s + 205,
+            ),
         ]);
     }
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, ne_props);
@@ -431,43 +748,204 @@ fn furnish_clinic_east_wards(
         // Recovery / Cot Ward (split_x..dx)
         se_props.extend([
             make_prop(PropKind::Cot, split_x + 1, split_y, 0, None, s + 210),
-            make_prop(PropKind::PrivacyCurtain, split_x + 2, split_y + 1, 90, Some(2), s + 211),
+            make_prop(
+                PropKind::PrivacyCurtain,
+                split_x + 2,
+                split_y + 1,
+                90,
+                Some(2),
+                s + 211,
+            ),
             make_prop(PropKind::Cot, split_x + 4, split_y, 0, None, s + 212),
-            make_prop(PropKind::TelemetryMonitor, split_x + 5, split_y, 0, None, s + 213),
-            make_prop(PropKind::HospitalBed, split_x + 1, lot.y1 - 2, 270, None, s + 214),
-            make_prop(PropKind::TelemetryMonitor, split_x + 2, lot.y1 - 1, 0, None, s + 215),
-            make_prop(PropKind::ReclinerChair, split_x + 3, lot.y1 - 1, 180, None, s + 216),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                split_x + 5,
+                split_y,
+                0,
+                None,
+                s + 213,
+            ),
+            make_prop(
+                PropKind::HospitalBed,
+                split_x + 1,
+                lot.y1 - 2,
+                270,
+                None,
+                s + 214,
+            ),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                split_x + 2,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 215,
+            ),
+            make_prop(
+                PropKind::ReclinerChair,
+                split_x + 3,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 216,
+            ),
             make_prop(PropKind::ReclinerChair, dx - 2, split_y, 0, None, s + 217),
-            make_prop(PropKind::MedicalCounter, dx - 3, lot.y1 - 1, 180, Some(2), s + 218),
-            make_prop(PropKind::LinenCart, split_x + 1, split_y + 3, 0, None, s + 219),
+            make_prop(
+                PropKind::MedicalCounter,
+                dx - 3,
+                lot.y1 - 1,
+                180,
+                Some(2),
+                s + 218,
+            ),
+            make_prop(
+                PropKind::LinenCart,
+                split_x + 1,
+                split_y + 3,
+                0,
+                None,
+                s + 219,
+            ),
             make_prop(PropKind::BiohazardBin, dx - 1, lot.y1 - 1, 0, None, s + 220),
             make_prop(PropKind::WaterCooler, split_x, lot.y1 - 1, 0, None, s + 221),
         ]);
         // Diagnostics & Lab Suite (dx..lot.x1)
         se_props.extend([
-            make_prop(PropKind::ImagingScanner, lot.x1 - 3, split_y + 1, 0, None, s + 230),
+            make_prop(
+                PropKind::ImagingScanner,
+                lot.x1 - 3,
+                split_y + 1,
+                0,
+                None,
+                s + 230,
+            ),
             make_prop(PropKind::FumeHood, dx + 1, split_y, 0, None, s + 231),
-            make_prop(PropKind::LabBench, dx + 1, lot.y1 - 1, 180, Some(2), s + 232),
+            make_prop(
+                PropKind::LabBench,
+                dx + 1,
+                lot.y1 - 1,
+                180,
+                Some(2),
+                s + 232,
+            ),
             make_prop(PropKind::DeskClutter, dx + 1, lot.y1 - 1, 0, None, s + 233),
-            make_prop(PropKind::AirGappedTerminal, dx + 4, lot.y1 - 1, 180, None, s + 234),
-            make_prop(PropKind::SteelShelving, lot.x1 - 1, split_y + 4, 90, None, s + 235),
-            make_prop(PropKind::MedicalCounter, lot.x1 - 3, lot.y1 - 1, 180, Some(2), s + 236),
-            make_prop(PropKind::BiohazardBin, lot.x1 - 1, lot.y1 - 1, 0, None, s + 237),
+            make_prop(
+                PropKind::AirGappedTerminal,
+                dx + 4,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 234,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x1 - 1,
+                split_y + 4,
+                90,
+                None,
+                s + 235,
+            ),
+            make_prop(
+                PropKind::MedicalCounter,
+                lot.x1 - 3,
+                lot.y1 - 1,
+                180,
+                Some(2),
+                s + 236,
+            ),
+            make_prop(
+                PropKind::BiohazardBin,
+                lot.x1 - 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 237,
+            ),
             make_prop(PropKind::IndoorTrashCan, dx, split_y, 0, None, s + 238),
         ]);
     } else {
         se_props.extend([
             make_prop(PropKind::Cot, split_x + 1, split_y + 1, 0, None, s + 240),
-            make_prop(PropKind::PrivacyCurtain, split_x + 2, split_y + 1, 90, Some(2), s + 241),
-            make_prop(PropKind::HospitalBed, lot.x1 - 2, split_y + 1, 90, None, s + 242),
-            make_prop(PropKind::TelemetryMonitor, lot.x1 - 1, split_y, 0, None, s + 243),
-            make_prop(PropKind::MedicalCounter, lot.x1 - 3, lot.y1 - 1, 180, Some(2), s + 244),
-            make_prop(PropKind::LabBench, split_x + 1, lot.y1 - 1, 180, None, s + 245),
-            make_prop(PropKind::DeskClutter, split_x + 1, lot.y1 - 1, 0, None, s + 246),
-            make_prop(PropKind::LinenCart, split_x + 3, lot.y1 - 1, 180, None, s + 247),
-            make_prop(PropKind::ReclinerChair, lot.x1 - 4, lot.y1 - 1, 180, None, s + 248),
-            make_prop(PropKind::BiohazardBin, lot.x1 - 1, lot.y1 - 1, 0, None, s + 249),
-            make_prop(PropKind::SteelShelving, split_x + 4, split_y, 0, None, s + 250),
+            make_prop(
+                PropKind::PrivacyCurtain,
+                split_x + 2,
+                split_y + 1,
+                90,
+                Some(2),
+                s + 241,
+            ),
+            make_prop(
+                PropKind::HospitalBed,
+                lot.x1 - 2,
+                split_y + 1,
+                90,
+                None,
+                s + 242,
+            ),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                lot.x1 - 1,
+                split_y,
+                0,
+                None,
+                s + 243,
+            ),
+            make_prop(
+                PropKind::MedicalCounter,
+                lot.x1 - 3,
+                lot.y1 - 1,
+                180,
+                Some(2),
+                s + 244,
+            ),
+            make_prop(
+                PropKind::LabBench,
+                split_x + 1,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 245,
+            ),
+            make_prop(
+                PropKind::DeskClutter,
+                split_x + 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 246,
+            ),
+            make_prop(
+                PropKind::LinenCart,
+                split_x + 3,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 247,
+            ),
+            make_prop(
+                PropKind::ReclinerChair,
+                lot.x1 - 4,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 248,
+            ),
+            make_prop(
+                PropKind::BiohazardBin,
+                lot.x1 - 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 249,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                split_x + 4,
+                split_y,
+                0,
+                None,
+                s + 250,
+            ),
         ]);
     }
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, se_props);
@@ -483,22 +961,106 @@ fn furnish_clinic_exterior(
 ) {
     if w >= 12 && lot.x0 >= 3 {
         let alley_x = 110.min(lot.x0 * 100 - 80).max(70);
-        let _ = b.try_place_cm(PropKind::Dumpster, alley_x, lot.y0 * 100 + 300, 90, None, true);
-        let _ = b.try_place_cm(PropKind::DrumCluster, alley_x, lot.y0 * 100 + 120, 0, None, true);
-        let _ = b.try_place_cm(PropKind::GarbagePile, alley_x, lot.y1 * 100 - 280, 90, None, true);
-        let _ = b.try_place_cm(PropKind::WoodCrate, alley_x, lot.y1 * 100 - 120, 15, None, true);
-        let _ = b.try_place_cm(PropKind::StreetDebris, 160, lot.y1 * 100 - 110, 15, None, true);
-        let _ = b.try_place_cm(PropKind::SecurityCameraMast, 70, lot.y1 * 100 - 70, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::Dumpster,
+            alley_x,
+            lot.y0 * 100 + 300,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DrumCluster,
+            alley_x,
+            lot.y0 * 100 + 120,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::GarbagePile,
+            alley_x,
+            lot.y1 * 100 - 280,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::WoodCrate,
+            alley_x,
+            lot.y1 * 100 - 120,
+            15,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::StreetDebris,
+            160,
+            lot.y1 * 100 - 110,
+            15,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::SecurityCameraMast,
+            70,
+            lot.y1 * 100 - 70,
+            0,
+            None,
+            true,
+        );
     }
     if w >= 12 && lot.x1 + 3 <= w {
         let pad_x = (lot.x1 * 100 + 200).min(w * 100 - 100);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x1 * 100 + 100, lot.y0 * 100 + 520, 0, None, true);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x1 * 100 + 100, lot.y0 * 100 + 660, 0, None, true);
-        if !b.try_place_cm(PropKind::DieselGenerator, pad_x, lot.y0 * 100 + 260, 90, None, true) {
-            let _ = b.try_place_cm(PropKind::DieselGenerator, pad_x, lot.y1 * 100 - 220, 90, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x1 * 100 + 100,
+            lot.y0 * 100 + 520,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x1 * 100 + 100,
+            lot.y0 * 100 + 660,
+            0,
+            None,
+            true,
+        );
+        if !b.try_place_cm(
+            PropKind::DieselGenerator,
+            pad_x,
+            lot.y0 * 100 + 260,
+            90,
+            None,
+            true,
+        ) {
+            let _ = b.try_place_cm(
+                PropKind::DieselGenerator,
+                pad_x,
+                lot.y1 * 100 - 220,
+                90,
+                None,
+                true,
+            );
         }
-        let _ = b.try_place_cm(PropKind::BatteryBankWall, lot.x1 * 100 + 100, lot.y1 * 100 - 200, 90, None, true);
-        let _ = b.try_place_cm(PropKind::DrumCluster, pad_x, lot.y1 * 100 - 90, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::BatteryBankWall,
+            lot.x1 * 100 + 100,
+            lot.y1 * 100 - 200,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DrumCluster,
+            pad_x,
+            lot.y1 * 100 - 90,
+            0,
+            None,
+            true,
+        );
         let _ = b.try_place_cm(
             PropKind::SecurityCameraMast,
             (w * 100 - 70).max(pad_x),
@@ -597,55 +1159,307 @@ fn build_clinic_b1_vault_floor(
     {
         let mut b1_fc = FloorCanvas::new(&mut b1_edges, w, h);
         b1_fc.enclose(lot, MaterialClass::ReinforcedConcrete, 0);
-        b1_fc.v_partition(split_x, lot.y0, lot.y1, lot.y0 + lot.h() / 2, false, MaterialClass::ArmorSteel);
+        b1_fc.v_partition(
+            split_x,
+            lot.y0,
+            lot.y1,
+            lot.y0 + lot.h() / 2,
+            false,
+            MaterialClass::ArmorSteel,
+        );
     }
     let mut b1_props = vec![
-        make_prop(PropKind::Stairwell, portal_x.max(lot.x0), portal_y, 0, None, s + 40),
-        make_prop(PropKind::ServiceElevator, split_x.min(lot.x1 - 3), lot.y0, 0, None, s + 41),
+        make_prop(
+            PropKind::Stairwell,
+            portal_x.max(lot.x0),
+            portal_y,
+            0,
+            None,
+            s + 40,
+        ),
+        make_prop(
+            PropKind::ServiceElevator,
+            split_x.min(lot.x1 - 3),
+            lot.y0,
+            0,
+            None,
+            s + 41,
+        ),
     ];
     let mut cands = vec![
         // West cleanroom prep, power backup & cold-storage shelving
-        make_prop(PropKind::DieselGenerator, lot.x0, lot.y1 - 1, 0, None, s + 42),
-        make_prop(PropKind::BatteryBankWall, lot.x0, lot.y0 + 1, 270, Some(2), s + 43),
-        make_prop(PropKind::AirCompressor, lot.x0 + 3, lot.y1 - 1, 0, None, s + 44),
+        make_prop(
+            PropKind::DieselGenerator,
+            lot.x0,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 42,
+        ),
+        make_prop(
+            PropKind::BatteryBankWall,
+            lot.x0,
+            lot.y0 + 1,
+            270,
+            Some(2),
+            s + 43,
+        ),
+        make_prop(
+            PropKind::AirCompressor,
+            lot.x0 + 3,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 44,
+        ),
         make_prop(PropKind::FumeHood, lot.x0 + 2, lot.y0, 0, None, s + 45),
         make_prop(PropKind::Fridge, lot.x0 + 5, lot.y0, 0, None, s + 46),
-        make_prop(PropKind::SteelShelving, lot.x0 + 2, lot.y0 + 3, 0, None, s + 47),
-        make_prop(PropKind::LabBench, lot.x0 + 2, lot.y1 - 3, 0, Some(2), s + 48),
-        make_prop(PropKind::DeskClutter, lot.x0 + 2, lot.y1 - 3, 0, None, s + 49),
-        make_prop(PropKind::HazardSpill, split_x - 2, lot.y1 - 2, 0, None, s + 50),
-        make_prop(PropKind::DrumCluster, lot.x0 + 1, lot.y0 + 6, 0, None, s + 51),
+        make_prop(
+            PropKind::SteelShelving,
+            lot.x0 + 2,
+            lot.y0 + 3,
+            0,
+            None,
+            s + 47,
+        ),
+        make_prop(
+            PropKind::LabBench,
+            lot.x0 + 2,
+            lot.y1 - 3,
+            0,
+            Some(2),
+            s + 48,
+        ),
+        make_prop(
+            PropKind::DeskClutter,
+            lot.x0 + 2,
+            lot.y1 - 3,
+            0,
+            None,
+            s + 49,
+        ),
+        make_prop(
+            PropKind::HazardSpill,
+            split_x - 2,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 50,
+        ),
+        make_prop(
+            PropKind::DrumCluster,
+            lot.x0 + 1,
+            lot.y0 + 6,
+            0,
+            None,
+            s + 51,
+        ),
         make_prop(PropKind::WoodCrate, lot.x0 + 5, lot.y1 - 1, 0, None, s + 52),
-        make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0 + 4, 0, None, s + 53),
-        make_prop(PropKind::IndoorTrashCan, split_x - 1, lot.y1 - 1, 0, None, s + 54),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x - 1,
+            lot.y0 + 4,
+            0,
+            None,
+            s + 53,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            split_x - 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 54,
+        ),
         // East Faraday cryo-vault compute clusters, bio-vats & air-gapped terminals
-        make_prop(PropKind::CryoComputeCluster, lot.x1 - 2, lot.y0 + 1, 0, None, s + 60),
-        make_prop(PropKind::BioServerVat, lot.x1 - 1, lot.y1 - 2, 0, None, s + 61),
-        make_prop(PropKind::AirGappedTerminal, split_x + 1, lot.y1 - 1, 180, None, s + 62),
-        make_prop(PropKind::BatteryBankWall, split_x + 1, lot.y0 + 3, 270, Some(2), s + 63),
-        make_prop(PropKind::ServerRack, lot.x1 - 1, lot.y0 + 4, 90, Some(2), s + 64),
-        make_prop(PropKind::LabBench, split_x + 4, lot.y1 - 1, 180, None, s + 65),
-        make_prop(PropKind::DeskClutter, split_x + 4, lot.y1 - 1, 0, None, s + 66),
-        make_prop(PropKind::FireExtinguisher, split_x, lot.y1 - 1, 0, None, s + 67),
+        make_prop(
+            PropKind::CryoComputeCluster,
+            lot.x1 - 2,
+            lot.y0 + 1,
+            0,
+            None,
+            s + 60,
+        ),
+        make_prop(
+            PropKind::BioServerVat,
+            lot.x1 - 1,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 61,
+        ),
+        make_prop(
+            PropKind::AirGappedTerminal,
+            split_x + 1,
+            lot.y1 - 1,
+            180,
+            None,
+            s + 62,
+        ),
+        make_prop(
+            PropKind::BatteryBankWall,
+            split_x + 1,
+            lot.y0 + 3,
+            270,
+            Some(2),
+            s + 63,
+        ),
+        make_prop(
+            PropKind::ServerRack,
+            lot.x1 - 1,
+            lot.y0 + 4,
+            90,
+            Some(2),
+            s + 64,
+        ),
+        make_prop(
+            PropKind::LabBench,
+            split_x + 4,
+            lot.y1 - 1,
+            180,
+            None,
+            s + 65,
+        ),
+        make_prop(
+            PropKind::DeskClutter,
+            split_x + 4,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 66,
+        ),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 67,
+        ),
     ];
     if lot.w() >= 20 && lot.h() >= 16 {
         cands.extend([
-            make_prop(PropKind::SteelShelving, lot.x0 + 6, lot.y0 + 3, 0, None, s + 70),
-            make_prop(PropKind::SteelShelving, lot.x0 + 2, lot.y0 + 9, 0, None, s + 71),
-            make_prop(PropKind::LabBench, lot.x0 + 7, lot.y0 + 9, 0, Some(2), s + 72),
-            make_prop(PropKind::DeskClutter, lot.x0 + 7, lot.y0 + 9, 0, None, s + 73),
-            make_prop(PropKind::CryoComputeCluster, split_x + 5, lot.y0 + 1, 0, None, s + 74),
-            make_prop(PropKind::CryoComputeCluster, split_x + 5, lot.y0 + 5, 0, None, s + 75),
-            make_prop(PropKind::CryoComputeCluster, lot.x1 - 4, lot.y0 + 5, 0, None, s + 76),
-            make_prop(PropKind::BioServerVat, split_x + 3, lot.y0 + 8, 0, None, s + 77),
-            make_prop(PropKind::BioServerVat, split_x + 6, lot.y0 + 8, 0, None, s + 78),
-            make_prop(PropKind::BioServerVat, lot.x1 - 4, lot.y0 + 8, 0, None, s + 79),
-            make_prop(PropKind::BioServerVat, lot.x1 - 2, lot.y0 + 11, 0, None, s + 80),
-            make_prop(PropKind::AirGappedTerminal, lot.x1 - 3, lot.y1 - 1, 180, None, s + 81),
-            make_prop(PropKind::ServerRack, lot.x1 - 1, lot.y0 + 8, 90, Some(2), s + 82),
-            make_prop(PropKind::SteelShelving, split_x + 2, lot.y0 + 12, 0, None, s + 83),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 6,
+                lot.y0 + 3,
+                0,
+                None,
+                s + 70,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 2,
+                lot.y0 + 9,
+                0,
+                None,
+                s + 71,
+            ),
+            make_prop(
+                PropKind::LabBench,
+                lot.x0 + 7,
+                lot.y0 + 9,
+                0,
+                Some(2),
+                s + 72,
+            ),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 7,
+                lot.y0 + 9,
+                0,
+                None,
+                s + 73,
+            ),
+            make_prop(
+                PropKind::CryoComputeCluster,
+                split_x + 5,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 74,
+            ),
+            make_prop(
+                PropKind::CryoComputeCluster,
+                split_x + 5,
+                lot.y0 + 5,
+                0,
+                None,
+                s + 75,
+            ),
+            make_prop(
+                PropKind::CryoComputeCluster,
+                lot.x1 - 4,
+                lot.y0 + 5,
+                0,
+                None,
+                s + 76,
+            ),
+            make_prop(
+                PropKind::BioServerVat,
+                split_x + 3,
+                lot.y0 + 8,
+                0,
+                None,
+                s + 77,
+            ),
+            make_prop(
+                PropKind::BioServerVat,
+                split_x + 6,
+                lot.y0 + 8,
+                0,
+                None,
+                s + 78,
+            ),
+            make_prop(
+                PropKind::BioServerVat,
+                lot.x1 - 4,
+                lot.y0 + 8,
+                0,
+                None,
+                s + 79,
+            ),
+            make_prop(
+                PropKind::BioServerVat,
+                lot.x1 - 2,
+                lot.y0 + 11,
+                0,
+                None,
+                s + 80,
+            ),
+            make_prop(
+                PropKind::AirGappedTerminal,
+                lot.x1 - 3,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 81,
+            ),
+            make_prop(
+                PropKind::ServerRack,
+                lot.x1 - 1,
+                lot.y0 + 8,
+                90,
+                Some(2),
+                s + 82,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                split_x + 2,
+                lot.y0 + 12,
+                0,
+                None,
+                s + 83,
+            ),
             make_prop(PropKind::Desk, lot.x0 + 6, lot.y1 - 1, 180, None, s + 84),
-            make_prop(PropKind::DeskClutter, lot.x0 + 6, lot.y1 - 1, 0, None, s + 85),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 6,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 85,
+            ),
         ]);
     }
     // Keep vertical portals and validate all additional props cleanly.
@@ -657,10 +1471,16 @@ fn build_clinic_b1_vault_floor(
         trim_floor_props_to_connected(w, h, lot, &b1_edges, &mut b1_props);
     }
     let mut b1_surfaces = vec![
-        LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-            .polygon_feature(SurfaceFeatureKind::AntiStaticCleanroomFloor, 0, s + 50),
-        LotBox::new(split_x, lot.y0, lot.x1, lot.y1)
-            .polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 51),
+        LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+            SurfaceFeatureKind::AntiStaticCleanroomFloor,
+            0,
+            s + 50,
+        ),
+        LotBox::new(split_x, lot.y0, lot.x1, lot.y1).polygon_feature(
+            SurfaceFeatureKind::FaradayCopperFloor,
+            0,
+            s + 51,
+        ),
     ];
     prune_occluded_surfaces(&mut b1_surfaces, w, h);
     let floor = MapFloorLevel {
@@ -695,24 +1515,31 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
 
     if w >= 12 && lot.x0 >= 3 {
         let alley = LotBox::new(0, lot.y0, lot.x0, lot.y1);
-        b.surfaces.push(alley.polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 1));
+        b.surfaces
+            .push(alley.polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 1));
         if lot.h() >= 5 {
             b.surfaces.push(
-                LotBox::new(0, lot.y1 - 2, 2.min(lot.x0), lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::FloodedAsphalt, 0, s + 12),
+                LotBox::new(0, lot.y1 - 2, 2.min(lot.x0), lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FloodedAsphalt,
+                    0,
+                    s + 12,
+                ),
             );
         }
     }
     if w >= 12 && lot.x1 + 3 <= w {
         let util = LotBox::new(lot.x1, lot.y0, w, lot.y1);
-        b.surfaces.push(util.polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 2));
+        b.surfaces
+            .push(util.polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 2));
     }
     if has_street {
         let walk = LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h));
-        b.surfaces.push(walk.polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 3));
+        b.surfaces
+            .push(walk.polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 3));
         if lot.y1 + 2 <= h {
             let road = LotBox::new(0, lot.y1 + 1, w, h);
-            b.surfaces.push(road.polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 4));
+            b.surfaces
+                .push(road.polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 4));
         }
     }
 
@@ -724,7 +1551,9 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
     let front_door_x = lot.x0 + (lot.w() / 4).max(1);
 
     let pharm_box = (has_two_wings && split_x - lot.x0 >= 9 && lot.h() >= 14).then(|| {
-        let pw = ((split_x - lot.x0) / 2).clamp(4, 6).min(portal_x - 1 - lot.x0);
+        let pw = ((split_x - lot.x0) / 2)
+            .clamp(4, 6)
+            .min(portal_x - 1 - lot.x0);
         let ph = (lot.h() / 3).clamp(4, 6);
         LotBox::new(lot.x0, lot.y0, lot.x0 + pw, lot.y0 + ph)
     });
@@ -736,45 +1565,87 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
 
     if has_two_wings {
         if let Some(pharm) = pharm_box {
-            b.surfaces.push(pharm.polygon_feature(SurfaceFeatureKind::ClinicalVinylFloor, 0, s + 5));
+            b.surfaces.push(pharm.polygon_feature(
+                SurfaceFeatureKind::ClinicalVinylFloor,
+                0,
+                s + 5,
+            ));
             b.surfaces.push(
-                LotBox::new(pharm.x1, lot.y0, split_x, pharm.y1)
-                    .polygon_feature(SurfaceFeatureKind::TerrazzoFloor, 0, s + 7),
+                LotBox::new(pharm.x1, lot.y0, split_x, pharm.y1).polygon_feature(
+                    SurfaceFeatureKind::TerrazzoFloor,
+                    0,
+                    s + 7,
+                ),
             );
             let lobby_top_y = if let Some(bath) = bath_box {
-                b.surfaces.push(bath.polygon_feature(SurfaceFeatureKind::CeramicTileFloor, 0, s + 8));
+                b.surfaces.push(bath.polygon_feature(
+                    SurfaceFeatureKind::CeramicTileFloor,
+                    0,
+                    s + 8,
+                ));
                 b.surfaces.push(
-                    LotBox::new(bath.x1, pharm.y1, split_x, bath.y1)
-                        .polygon_feature(SurfaceFeatureKind::TerrazzoFloor, 0, s + 9),
+                    LotBox::new(bath.x1, pharm.y1, split_x, bath.y1).polygon_feature(
+                        SurfaceFeatureKind::TerrazzoFloor,
+                        0,
+                        s + 9,
+                    ),
                 );
                 bath.y1
             } else {
                 pharm.y1
             };
             b.surfaces.push(
-                LotBox::new(lot.x0, lobby_top_y, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::TerrazzoFloor, 0, s + 13),
+                LotBox::new(lot.x0, lobby_top_y, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::TerrazzoFloor,
+                    0,
+                    s + 13,
+                ),
             );
         } else {
             b.surfaces.push(
-                LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::TerrazzoFloor, 0, s + 5),
+                LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::TerrazzoFloor,
+                    0,
+                    s + 5,
+                ),
             );
         }
         b.surfaces.push(
-            LotBox::new(split_x, lot.y0, lot.x1, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::ClinicalVinylFloor, 0, s + 6),
+            LotBox::new(split_x, lot.y0, lot.x1, lot.y1).polygon_feature(
+                SurfaceFeatureKind::ClinicalVinylFloor,
+                0,
+                s + 6,
+            ),
         );
     } else {
-        b.surfaces.push(lot.polygon_feature(SurfaceFeatureKind::ClinicalVinylFloor, 0, s + 6));
+        b.surfaces
+            .push(lot.polygon_feature(SurfaceFeatureKind::ClinicalVinylFloor, 0, s + 6));
     }
 
     {
         let mut fc = FloorCanvas::new(&mut b.edges, w, h);
         fc.enclose(lot, MaterialClass::Brick, 3);
-        fc.upsert(front_door_x, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
-        fc.upsert(lot.x0, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SheetSteel);
-        fc.upsert(lot.x1, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SheetSteel);
+        fc.upsert(
+            front_door_x,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::Glass,
+        );
+        fc.upsert(
+            lot.x0,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SheetSteel,
+        );
+        fc.upsert(
+            lot.x1,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SheetSteel,
+        );
         if has_two_wings {
             if lot.h() >= 10 {
                 let ne_door_y = lot.y0 + (split_y - lot.y0) / 2;
@@ -789,28 +1660,83 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
                     fc.upsert(split_x, y, EdgeSide::West, kind, mat);
                 }
             } else {
-                fc.v_partition(split_x, lot.y0, lot.y1, lot.y0 + lot.h() / 2, true, MaterialClass::Drywall);
+                fc.v_partition(
+                    split_x,
+                    lot.y0,
+                    lot.y1,
+                    lot.y0 + lot.h() / 2,
+                    true,
+                    MaterialClass::Drywall,
+                );
             }
-            let h_door_x = diag_x.map_or(split_x + (lot.x1 - split_x) / 2, |dx| split_x + (dx - split_x) / 2);
-            fc.h_partition(split_y, split_x, lot.x1, h_door_x, true, MaterialClass::Drywall);
+            let h_door_x = diag_x.map_or(split_x + (lot.x1 - split_x) / 2, |dx| {
+                split_x + (dx - split_x) / 2
+            });
+            fc.h_partition(
+                split_y,
+                split_x,
+                lot.x1,
+                h_door_x,
+                true,
+                MaterialClass::Drywall,
+            );
             if let Some(pharm) = pharm_box {
                 for y in pharm.y0..pharm.y1 {
-                    fc.upsert(pharm.x1, y, EdgeSide::West, WallEdgeKind::Wall, MaterialClass::Drywall);
+                    fc.upsert(
+                        pharm.x1,
+                        y,
+                        EdgeSide::West,
+                        WallEdgeKind::Wall,
+                        MaterialClass::Drywall,
+                    );
                 }
                 let p_door_x = (pharm.x0 + pharm.w() / 2).max(lot.x0 + 3).min(pharm.x1 - 1);
-                fc.h_partition(pharm.y1, pharm.x0, pharm.x1, p_door_x, true, MaterialClass::Drywall);
+                fc.h_partition(
+                    pharm.y1,
+                    pharm.x0,
+                    pharm.x1,
+                    p_door_x,
+                    true,
+                    MaterialClass::Drywall,
+                );
             }
             if let Some(bath) = bath_box {
                 for y in bath.y0..bath.y1 {
-                    fc.upsert(lot.x0, y, EdgeSide::West, WallEdgeKind::Wall, MaterialClass::Brick);
+                    fc.upsert(
+                        lot.x0,
+                        y,
+                        EdgeSide::West,
+                        WallEdgeKind::Wall,
+                        MaterialClass::Brick,
+                    );
                 }
                 for x in bath.x0..bath.x1 {
-                    fc.upsert(x, bath.y1, EdgeSide::North, WallEdgeKind::Wall, MaterialClass::Drywall);
+                    fc.upsert(
+                        x,
+                        bath.y1,
+                        EdgeSide::North,
+                        WallEdgeKind::Wall,
+                        MaterialClass::Drywall,
+                    );
                 }
-                fc.v_partition(bath.x1, bath.y0, bath.y1, bath.y0 + 1, false, MaterialClass::Drywall);
+                fc.v_partition(
+                    bath.x1,
+                    bath.y0,
+                    bath.y1,
+                    bath.y0 + 1,
+                    false,
+                    MaterialClass::Drywall,
+                );
             }
             if let Some(dx) = diag_x {
-                fc.v_partition(dx, split_y, lot.y1, split_y + (lot.y1 - split_y) / 2, true, MaterialClass::Drywall);
+                fc.v_partition(
+                    dx,
+                    split_y,
+                    lot.y1,
+                    split_y + (lot.y1 - split_y) / 2,
+                    true,
+                    MaterialClass::Drywall,
+                );
             }
         }
     }
@@ -822,7 +1748,14 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
         &b.spawn_pads_m,
         w,
         h,
-        make_prop(PropKind::Stairwell, portal_x.max(lot.x0), portal_y, 0, None, s + 10),
+        make_prop(
+            PropKind::Stairwell,
+            portal_x.max(lot.x0),
+            portal_y,
+            0,
+            None,
+            s + 10,
+        ),
     );
     let _ = try_push_prop(
         &b.edges,
@@ -830,7 +1763,14 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
         &b.spawn_pads_m,
         w,
         h,
-        make_prop(PropKind::ServiceElevator, split_x.min(lot.x1 - 3), lot.y0, 0, None, s + 11),
+        make_prop(
+            PropKind::ServiceElevator,
+            split_x.min(lot.x1 - 3),
+            lot.y0,
+            0,
+            None,
+            s + 11,
+        ),
     );
 
     if has_two_wings {
@@ -852,17 +1792,73 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
         furnish_clinic_east_wards(&mut b, lot, split_x, split_y, diag_x, s);
     } else {
         let compact = [
-            make_prop(PropKind::MedicalCounter, lot.x0 + 1, lot.y0 + 1, 0, Some(2), s + 20),
-            make_prop(PropKind::HospitalBed, lot.x1 - 2, lot.y0 + 1, 90, None, s + 21),
+            make_prop(
+                PropKind::MedicalCounter,
+                lot.x0 + 1,
+                lot.y0 + 1,
+                0,
+                Some(2),
+                s + 20,
+            ),
+            make_prop(
+                PropKind::HospitalBed,
+                lot.x1 - 2,
+                lot.y0 + 1,
+                90,
+                None,
+                s + 21,
+            ),
             make_prop(PropKind::Cot, lot.x1 - 2, lot.y1 - 2, 0, None, s + 22),
-            make_prop(PropKind::TelemetryMonitor, lot.x1 - 1, lot.y0 + 1, 0, None, s + 23),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                lot.x1 - 1,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 23,
+            ),
             make_prop(PropKind::Desk, lot.x0 + 1, lot.y1 - 2, 180, None, s + 24),
-            make_prop(PropKind::DeskClutter, lot.x0 + 1, lot.y1 - 2, 0, None, s + 25),
-            make_prop(PropKind::ReclinerChair, lot.x0 + 3, lot.y1 - 1, 180, None, s + 26),
-            make_prop(PropKind::BiohazardBin, lot.x0 + 1, lot.y1 - 1, 0, None, s + 27),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 1,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 25,
+            ),
+            make_prop(
+                PropKind::ReclinerChair,
+                lot.x0 + 3,
+                lot.y1 - 1,
+                180,
+                None,
+                s + 26,
+            ),
+            make_prop(
+                PropKind::BiohazardBin,
+                lot.x0 + 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 27,
+            ),
             make_prop(PropKind::LinenCart, lot.x0 + 3, lot.y0 + 1, 0, None, s + 28),
-            make_prop(PropKind::SteelShelving, lot.x0, lot.y0 + 2, 270, None, s + 29),
-            make_prop(PropKind::FireExtinguisher, lot.x1 - 1, lot.y1 - 1, 0, None, s + 30),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0,
+                lot.y0 + 2,
+                270,
+                None,
+                s + 29,
+            ),
+            make_prop(
+                PropKind::FireExtinguisher,
+                lot.x1 - 1,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 30,
+            ),
         ];
         push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, w, h, compact);
     }
@@ -874,16 +1870,8 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
 
     let mut floors = Vec::new();
     let faraday_zones = if has_multi_floor {
-        let (b1_floor, faraday) = build_clinic_b1_vault_floor(
-            w,
-            h,
-            lot,
-            split_x,
-            portal_x,
-            portal_y,
-            &b.spawn_pads_m,
-            s,
-        );
+        let (b1_floor, faraday) =
+            build_clinic_b1_vault_floor(w, h, lot, split_x, portal_x, portal_y, &b.spawn_pads_m, s);
         floors.push(b1_floor);
         floors.push(MapFloorLevel {
             floor_index: 0,
@@ -955,20 +1943,76 @@ fn furnish_bunker_west_secops(
 
     // North SecOps / Biometric Control Wing
     cands.extend([
-        make_prop(PropKind::BiometricTurnstile, lot.x0, mid_y + 1, 0, None, s + 10),
-        make_prop(PropKind::TelemetryMonitor, lot.x0 + 1, lot.y0, 0, None, s + 11),
+        make_prop(
+            PropKind::BiometricTurnstile,
+            lot.x0,
+            mid_y + 1,
+            0,
+            None,
+            s + 10,
+        ),
+        make_prop(
+            PropKind::TelemetryMonitor,
+            lot.x0 + 1,
+            lot.y0,
+            0,
+            None,
+            s + 11,
+        ),
         make_prop(PropKind::DeskL, lot.x0 + 1, lot.y0 + 1, 0, None, s + 12),
         make_prop(PropKind::FilingCabinet, lot.x0, lot.y0, 0, None, s + 13),
-        make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0, 0, None, s + 14),
-        make_prop(PropKind::FilingCabinet, split_x - 2, lot.y0, 0, None, s + 15),
-        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y0 + 2, 0, None, s + 16),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x - 1,
+            lot.y0,
+            0,
+            None,
+            s + 14,
+        ),
+        make_prop(
+            PropKind::FilingCabinet,
+            split_x - 2,
+            lot.y0,
+            0,
+            None,
+            s + 15,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            lot.x0,
+            lot.y0 + 2,
+            0,
+            None,
+            s + 16,
+        ),
     ]);
     if w_inner >= 6 && north_end - lot.y0 >= 4 {
         cands.extend([
-            make_prop(PropKind::ServerRack, split_x - 1, lot.y0 + 1, 0, None, s + 17),
+            make_prop(
+                PropKind::ServerRack,
+                split_x - 1,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 17,
+            ),
             make_prop(PropKind::Desk, lot.x0 + 4, lot.y0 + 1, 0, None, s + 18),
-            make_prop(PropKind::SteelShelving, lot.x0 + 1, north_end - 2, 0, None, s + 19),
-            make_prop(PropKind::WaterCooler, split_x - 2, north_end - 2, 0, None, s + 20),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 1,
+                north_end - 2,
+                0,
+                None,
+                s + 19,
+            ),
+            make_prop(
+                PropKind::WaterCooler,
+                split_x - 2,
+                north_end - 2,
+                0,
+                None,
+                s + 20,
+            ),
         ]);
     }
     if w_inner >= 9 && north_end - lot.y0 >= 5 {
@@ -977,33 +2021,124 @@ fn furnish_bunker_west_secops(
             make_prop(PropKind::FilingCabinet, lot.x0 + 6, lot.y0, 0, None, s + 22),
             make_prop(PropKind::LinenCloset, lot.x0, lot.y0 + 3, 0, None, s + 23),
             make_prop(PropKind::Sofa, lot.x0 + 1, lot.y0 + 4, 0, None, s + 24),
-            make_prop(PropKind::DeskClutter, lot.x0 + 2, lot.y0 + 1, 0, None, s + 24),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 2,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 24,
+            ),
         ]);
     }
 
     // South Hardware Diagnostics & Quarantine Lab
     cands.extend([
-        make_prop(PropKind::FilingCabinet, split_x - 1, lot.y1 - 1, 0, None, s + 25),
-        make_prop(PropKind::SteelShelving, lot.x0 + 1, lot.y1 - 1, 0, None, s + 26),
-        make_prop(PropKind::SolderingStation, lot.x0, lot.y1 - 2, 0, None, s + 27),
-        make_prop(PropKind::TestBench, lot.x0 + 2, south_start.min(lot.y1 - 2), 0, None, s + 28),
-        make_prop(PropKind::Printer3dStation, split_x - 2, lot.y1 - 2, 0, None, s + 29),
+        make_prop(
+            PropKind::FilingCabinet,
+            split_x - 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 25,
+        ),
+        make_prop(
+            PropKind::SteelShelving,
+            lot.x0 + 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 26,
+        ),
+        make_prop(
+            PropKind::SolderingStation,
+            lot.x0,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 27,
+        ),
+        make_prop(
+            PropKind::TestBench,
+            lot.x0 + 2,
+            south_start.min(lot.y1 - 2),
+            0,
+            None,
+            s + 28,
+        ),
+        make_prop(
+            PropKind::Printer3dStation,
+            split_x - 2,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 29,
+        ),
     ]);
     if w_inner >= 6 && lot.y1 - south_start >= 4 {
         cands.extend([
             make_prop(PropKind::LabBench, lot.x0 + 2, lot.y1 - 2, 0, None, s + 30),
             make_prop(PropKind::FilingCabinet, lot.x0, lot.y1 - 3, 0, None, s + 31),
-            make_prop(PropKind::WoodCrate, split_x - 3, lot.y1 - 2, 0, None, s + 32),
-            make_prop(PropKind::LinenCart, lot.x0 + 1, south_start + 1, 0, None, s + 33),
-            make_prop(PropKind::FireExtinguisher, split_x - 1, south_start, 0, None, s + 34),
+            make_prop(
+                PropKind::WoodCrate,
+                split_x - 3,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 32,
+            ),
+            make_prop(
+                PropKind::LinenCart,
+                lot.x0 + 1,
+                south_start + 1,
+                0,
+                None,
+                s + 33,
+            ),
+            make_prop(
+                PropKind::FireExtinguisher,
+                split_x - 1,
+                south_start,
+                0,
+                None,
+                s + 34,
+            ),
         ]);
     }
     if w_inner >= 9 && lot.y1 - south_start >= 5 {
         cands.extend([
-            make_prop(PropKind::AirGappedTerminal, lot.x0 + 4, south_start, 0, None, s + 35),
-            make_prop(PropKind::PalletRack, lot.x0 + 5, lot.y1 - 3, 0, None, s + 36),
-            make_prop(PropKind::SteelShelving, lot.x0 + 1, lot.y1 - 3, 0, None, s + 37),
-            make_prop(PropKind::TrashCan, split_x - 2, south_start + 1, 0, None, s + 38),
+            make_prop(
+                PropKind::AirGappedTerminal,
+                lot.x0 + 4,
+                south_start,
+                0,
+                None,
+                s + 35,
+            ),
+            make_prop(
+                PropKind::PalletRack,
+                lot.x0 + 5,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 36,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 1,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 37,
+            ),
+            make_prop(
+                PropKind::TrashCan,
+                split_x - 2,
+                south_start + 1,
+                0,
+                None,
+                s + 38,
+            ),
         ]);
     }
 
@@ -1025,10 +2160,21 @@ fn furnish_bunker_east_qpu_vault(
     let mut col = split_x + 1;
     let mut idx = 0u32;
     while col + 1 < lot.x1 {
-        cands.push(make_prop(PropKind::CryoComputeCluster, col, lot.y0 + 1, 0, None, s + 40 + idx));
+        cands.push(make_prop(
+            PropKind::CryoComputeCluster,
+            col,
+            lot.y0 + 1,
+            0,
+            None,
+            s + 40 + idx,
+        ));
         if north_h >= 6 {
             cands.push(make_prop(
-                if idx.is_multiple_of(2) { PropKind::BioServerVat } else { PropKind::CryoComputeCluster },
+                if idx.is_multiple_of(2) {
+                    PropKind::BioServerVat
+                } else {
+                    PropKind::CryoComputeCluster
+                },
                 col,
                 lot.y0 + 4,
                 0,
@@ -1036,7 +2182,14 @@ fn furnish_bunker_east_qpu_vault(
                 s + 50 + idx,
             ));
         } else if north_h >= 4 {
-            cands.push(make_prop(PropKind::ServerRack, col, lot.y0, 0, None, s + 50 + idx));
+            cands.push(make_prop(
+                PropKind::ServerRack,
+                col,
+                lot.y0,
+                0,
+                None,
+                s + 50 + idx,
+            ));
         }
         if north_h >= 9 {
             cands.push(make_prop(
@@ -1054,39 +2207,158 @@ fn furnish_bunker_east_qpu_vault(
 
     // Perimeter racks, cryo consoles, and safety equipment in north hall
     for x in (split_x + 1..lot.x1 - 1).step_by(3) {
-        cands.push(make_prop(PropKind::ServerRack, x, lot.y0, 0, None, s + 70 + x as u32));
+        cands.push(make_prop(
+            PropKind::ServerRack,
+            x,
+            lot.y0,
+            0,
+            None,
+            s + 70 + x as u32,
+        ));
     }
     cands.extend([
-        make_prop(PropKind::FireExtinguisher, split_x + 1, breaker_y - 1, 0, None, s + 78),
-        make_prop(PropKind::AirGappedTerminal, (lot.x1 - 2).max(split_x + 1), lot.y0, 0, None, s + 79),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x + 1,
+            breaker_y - 1,
+            0,
+            None,
+            s + 78,
+        ),
+        make_prop(
+            PropKind::AirGappedTerminal,
+            (lot.x1 - 2).max(split_x + 1),
+            lot.y0,
+            0,
+            None,
+            s + 79,
+        ),
     ]);
 
     // South Breaker / Chiller SCADA & Power Bay
     cands.extend([
-        make_prop(PropKind::AirGappedTerminal, split_x + 1, lot.y1 - 1, 0, None, s + 80),
-        make_prop(PropKind::BatteryBankWall, lot.x1 - 2, breaker_y + 1, 0, None, s + 81),
-        make_prop(PropKind::ServerRack, lot.x1 - 1, lot.y1 - 1, 0, None, s + 82),
-        make_prop(PropKind::TelemetryMonitor, (lot.x1 - 2).max(split_x + 2), breaker_y + 1, 0, None, s + 83),
-        make_prop(PropKind::FilingCabinet, split_x + 1, breaker_y + 1, 0, None, s + 84),
-        make_prop(PropKind::IndoorTrashCan, split_x + 2, lot.y1 - 1, 0, None, s + 85),
+        make_prop(
+            PropKind::AirGappedTerminal,
+            split_x + 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 80,
+        ),
+        make_prop(
+            PropKind::BatteryBankWall,
+            lot.x1 - 2,
+            breaker_y + 1,
+            0,
+            None,
+            s + 81,
+        ),
+        make_prop(
+            PropKind::ServerRack,
+            lot.x1 - 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 82,
+        ),
+        make_prop(
+            PropKind::TelemetryMonitor,
+            (lot.x1 - 2).max(split_x + 2),
+            breaker_y + 1,
+            0,
+            None,
+            s + 83,
+        ),
+        make_prop(
+            PropKind::FilingCabinet,
+            split_x + 1,
+            breaker_y + 1,
+            0,
+            None,
+            s + 84,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            split_x + 2,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 85,
+        ),
     ]);
     if east_w >= 8 && lot.y1 - breaker_y >= 4 {
         cands.extend([
-            make_prop(PropKind::BatteryBankWall, lot.x1 - 4, breaker_y + 1, 0, None, s + 86),
-            make_prop(PropKind::DieselGenerator, lot.x1 - 3, lot.y1 - 2, 0, None, s + 87),
-            make_prop(PropKind::SteelShelving, split_x + 3, lot.y1 - 1, 0, None, s + 88),
+            make_prop(
+                PropKind::BatteryBankWall,
+                lot.x1 - 4,
+                breaker_y + 1,
+                0,
+                None,
+                s + 86,
+            ),
+            make_prop(
+                PropKind::DieselGenerator,
+                lot.x1 - 3,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 87,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                split_x + 3,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 88,
+            ),
             make_prop(PropKind::Desk, split_x + 3, breaker_y + 2, 0, None, s + 89),
-            make_prop(PropKind::FireExtinguisher, lot.x1 - 1, breaker_y + 2, 0, None, s + 90),
+            make_prop(
+                PropKind::FireExtinguisher,
+                lot.x1 - 1,
+                breaker_y + 2,
+                0,
+                None,
+                s + 90,
+            ),
             make_prop(PropKind::WoodCrate, lot.x1 - 5, lot.y1 - 2, 0, None, s + 91),
-            make_prop(PropKind::DrumCluster, split_x + 2, breaker_y + 2, 0, None, s + 92),
+            make_prop(
+                PropKind::DrumCluster,
+                split_x + 2,
+                breaker_y + 2,
+                0,
+                None,
+                s + 92,
+            ),
         ]);
     }
     if east_w >= 11 && lot.y1 - breaker_y >= 6 {
         cands.extend([
-            make_prop(PropKind::ServerRack, lot.x1 - 5, breaker_y + 1, 0, None, s + 93),
-            make_prop(PropKind::ServerRack, lot.x1 - 7, breaker_y + 1, 0, None, s + 94),
+            make_prop(
+                PropKind::ServerRack,
+                lot.x1 - 5,
+                breaker_y + 1,
+                0,
+                None,
+                s + 93,
+            ),
+            make_prop(
+                PropKind::ServerRack,
+                lot.x1 - 7,
+                breaker_y + 1,
+                0,
+                None,
+                s + 94,
+            ),
             make_prop(PropKind::LabBench, split_x + 5, lot.y1 - 2, 0, None, s + 95),
-            make_prop(PropKind::PalletRack, lot.x1 - 6, lot.y1 - 2, 0, None, s + 96),
+            make_prop(
+                PropKind::PalletRack,
+                lot.x1 - 6,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 96,
+            ),
         ]);
     }
 
@@ -1098,15 +2370,57 @@ fn furnish_bunker_exterior(b: &mut OutdoorBuilder, lot: LotBox, has_apron: bool)
     let h = b.h;
     if w >= 12 && lot.x0 >= 3 {
         let _ = b.try_place_cm(PropKind::Dumpster, 120, (lot.y0 + 1) * 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x0 * 100 - 55, (lot.y0 + 2) * 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x0 * 100 - 55, (lot.y1 - 2) * 100, 90, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x0 * 100 - 55,
+            (lot.y0 + 2) * 100,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x0 * 100 - 55,
+            (lot.y1 - 2) * 100,
+            90,
+            None,
+            true,
+        );
         let _ = b.try_place_cm(PropKind::WoodCrate, 120, (lot.y1 - 1) * 100, 0, None, true);
     }
     if w >= 16 && lot.x1 + 3 <= w {
-        let _ = b.try_place_cm(PropKind::DroneDockPad, lot.x1 * 100 + 150, lot.y0 * 100 + 200, 0, None, true);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x1 * 100 + 55, (lot.y0 + 1) * 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::DieselGenerator, (lot.x1 + 1) * 100 + 60, (lot.y1 - 2) * 100, 0, None, true);
-        let _ = b.try_place_cm(PropKind::DrumCluster, lot.x1 * 100 + 120, (lot.y1 - 1) * 100, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::DroneDockPad,
+            lot.x1 * 100 + 150,
+            lot.y0 * 100 + 200,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x1 * 100 + 55,
+            (lot.y0 + 1) * 100,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DieselGenerator,
+            (lot.x1 + 1) * 100 + 60,
+            (lot.y1 - 2) * 100,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DrumCluster,
+            lot.x1 * 100 + 120,
+            (lot.y1 - 1) * 100,
+            0,
+            None,
+            true,
+        );
     }
     if has_apron {
         let _ = b.try_place_cm(
@@ -1125,8 +2439,22 @@ fn furnish_bunker_exterior(b: &mut OutdoorBuilder, lot: LotBox, has_apron: bool)
             None,
             true,
         );
-        let _ = b.try_place_cm(PropKind::SecurityCameraMast, (lot.x0 + 1) * 100, lot.y1 * 100 + 50, 0, None, true);
-        let _ = b.try_place_cm(PropKind::TrashCan, (lot.x1 - 1) * 100, lot.y1 * 100 + 50, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::SecurityCameraMast,
+            (lot.x0 + 1) * 100,
+            lot.y1 * 100 + 50,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::TrashCan,
+            (lot.x1 - 1) * 100,
+            lot.y1 * 100 + 50,
+            0,
+            None,
+            true,
+        );
         if lot.y1 + 2 <= h {
             let _ = b.try_place_cm(
                 PropKind::Car,
@@ -1155,27 +2483,36 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
     let s = (b.rng.next() & 0xffff_ffff) as u32;
 
     if w >= 12 && lot.x0 >= 3 {
-        b.surfaces.push(
-            LotBox::new(0, lot.y0, lot.x0, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 1),
-        );
+        b.surfaces
+            .push(LotBox::new(0, lot.y0, lot.x0, lot.y1).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 1,
+            ));
     }
     if w >= 12 && lot.x1 + 3 <= w {
-        b.surfaces.push(
-            LotBox::new(lot.x1, lot.y0, w, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 2),
-        );
+        b.surfaces
+            .push(LotBox::new(lot.x1, lot.y0, w, lot.y1).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 2,
+            ));
     }
     if has_apron {
         b.surfaces.push(
-            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h))
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 3),
+            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h)).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 3,
+            ),
         );
         if lot.y1 + 2 <= h {
-            b.surfaces.push(
-                LotBox::new(0, lot.y1 + 1, w, h)
-                    .polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 4),
-            );
+            b.surfaces
+                .push(LotBox::new(0, lot.y1 + 1, w, h).polygon_feature(
+                    SurfaceFeatureKind::AsphaltRoad,
+                    0,
+                    s + 4,
+                ));
         }
     }
 
@@ -1190,18 +2527,25 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
 
     if has_wings {
         if let Some(sy) = sec_y {
-            b.surfaces.push(
-                LotBox::new(lot.x0, lot.y0, split_x, sy)
-                    .polygon_feature(SurfaceFeatureKind::CarpetFloor, 0, s + 4),
-            );
-            b.surfaces.push(
-                LotBox::new(lot.x0, sy, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::AntiStaticCleanroomFloor, 0, s + 5),
-            );
+            b.surfaces
+                .push(LotBox::new(lot.x0, lot.y0, split_x, sy).polygon_feature(
+                    SurfaceFeatureKind::CarpetFloor,
+                    0,
+                    s + 4,
+                ));
+            b.surfaces
+                .push(LotBox::new(lot.x0, sy, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::AntiStaticCleanroomFloor,
+                    0,
+                    s + 5,
+                ));
         } else {
             b.surfaces.push(
-                LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::AntiStaticCleanroomFloor, 0, s + 5),
+                LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::AntiStaticCleanroomFloor,
+                    0,
+                    s + 5,
+                ),
             );
         }
 
@@ -1214,45 +2558,102 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
         };
         if sub_x < lot.x1 {
             b.surfaces.push(
-                LotBox::new(split_x, lot.y0, lot.x1, breaker_y)
-                    .polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 6),
+                LotBox::new(split_x, lot.y0, lot.x1, breaker_y).polygon_feature(
+                    SurfaceFeatureKind::FaradayCopperFloor,
+                    0,
+                    s + 6,
+                ),
             );
             b.surfaces.push(
-                LotBox::new(split_x, breaker_y, sub_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 7),
+                LotBox::new(split_x, breaker_y, sub_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FaradayCopperFloor,
+                    0,
+                    s + 7,
+                ),
             );
             b.surfaces.push(
-                LotBox::new(sub_x, breaker_y, lot.x1, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::SubstationGrating, 0, s + 8),
+                LotBox::new(sub_x, breaker_y, lot.x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::SubstationGrating,
+                    0,
+                    s + 8,
+                ),
             );
         } else {
             b.surfaces.push(
-                LotBox::new(split_x, lot.y0, lot.x1, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 6),
+                LotBox::new(split_x, lot.y0, lot.x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FaradayCopperFloor,
+                    0,
+                    s + 6,
+                ),
             );
         }
     } else {
-        b.surfaces.push(lot.polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 6));
+        b.surfaces
+            .push(lot.polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 6));
     }
 
     {
         let mut fc = FloorCanvas::new(&mut b.edges, w, h);
         fc.enclose(lot, MaterialClass::ReinforcedConcrete, 0);
-        fc.upsert(lot.x0, lot.y0 + lot.h() / 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
-        fc.upsert(lot.x1, lot.y0 + lot.h() / 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
-        fc.upsert(lot.x0 + lot.w() / 2, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+        fc.upsert(
+            lot.x0,
+            lot.y0 + lot.h() / 2,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::ArmorSteel,
+        );
+        fc.upsert(
+            lot.x1,
+            lot.y0 + lot.h() / 2,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::ArmorSteel,
+        );
+        fc.upsert(
+            lot.x0 + lot.w() / 2,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
         if has_wings {
             for y in lot.y0..lot.y1 {
                 if y == breaker_y {
-                    fc.upsert(split_x, y, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
+                    fc.upsert(
+                        split_x,
+                        y,
+                        EdgeSide::West,
+                        WallEdgeKind::DoorClosed,
+                        MaterialClass::ArmorSteel,
+                    );
                 } else {
-                    fc.upsert(split_x, y, EdgeSide::West, WallEdgeKind::Window, MaterialClass::Glass);
+                    fc.upsert(
+                        split_x,
+                        y,
+                        EdgeSide::West,
+                        WallEdgeKind::Window,
+                        MaterialClass::Glass,
+                    );
                 }
             }
             if let Some(sy) = sec_y {
-                fc.h_partition(sy, lot.x0, split_x, lot.x0 + (split_x - lot.x0) / 2, false, MaterialClass::ReinforcedConcrete);
+                fc.h_partition(
+                    sy,
+                    lot.x0,
+                    split_x,
+                    lot.x0 + (split_x - lot.x0) / 2,
+                    false,
+                    MaterialClass::ReinforcedConcrete,
+                );
             }
-            fc.h_partition(breaker_y, split_x + 2, lot.x1, (split_x + 2).min(lot.x1 - 1), true, MaterialClass::ArmorSteel);
+            fc.h_partition(
+                breaker_y,
+                split_x + 2,
+                lot.x1,
+                (split_x + 2).min(lot.x1 - 1),
+                true,
+                MaterialClass::ArmorSteel,
+            );
         }
     }
 
@@ -1267,9 +2668,30 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
             w,
             h,
             [
-                make_prop(PropKind::AirGappedTerminal, lot.x0 + 1, lot.y0 + 1, 0, None, s + 10),
-                make_prop(PropKind::CryoComputeCluster, lot.x1 - 2, lot.y0 + 1, 0, None, s + 11),
-                make_prop(PropKind::BioServerVat, lot.x0 + 1, lot.y1 - 2, 0, None, s + 12),
+                make_prop(
+                    PropKind::AirGappedTerminal,
+                    lot.x0 + 1,
+                    lot.y0 + 1,
+                    0,
+                    None,
+                    s + 10,
+                ),
+                make_prop(
+                    PropKind::CryoComputeCluster,
+                    lot.x1 - 2,
+                    lot.y0 + 1,
+                    0,
+                    None,
+                    s + 11,
+                ),
+                make_prop(
+                    PropKind::BioServerVat,
+                    lot.x0 + 1,
+                    lot.y1 - 2,
+                    0,
+                    None,
+                    s + 12,
+                ),
             ],
         );
     }
@@ -1350,40 +2772,173 @@ fn furnish_safehouse_1f_shop(b: &mut OutdoorBuilder, lot: LotBox, split_x: i32, 
         make_prop(PropKind::Desk, lot.x0, lot.y0 + 3, 0, None, s + 12),
         make_prop(PropKind::Bookshelf, lot.x0 + 1, lot.y0, 0, None, s + 13),
         make_prop(PropKind::Sofa, lot.x0 + 1, lot.y1 - 3, 0, None, s + 14),
-        make_prop(PropKind::CoffeeTable, lot.x0 + 1, lot.y1 - 4, 0, None, s + 15),
-        make_prop(PropKind::SteelShelving, split_x - 2, lot.y0, 0, None, s + 16),
+        make_prop(
+            PropKind::CoffeeTable,
+            lot.x0 + 1,
+            lot.y1 - 4,
+            0,
+            None,
+            s + 15,
+        ),
+        make_prop(
+            PropKind::SteelShelving,
+            split_x - 2,
+            lot.y0,
+            0,
+            None,
+            s + 16,
+        ),
         make_prop(PropKind::Planter, lot.x0 + 2, lot.y1 - 1, 0, None, s + 17),
-        make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y1 - 1, 0, None, s + 18),
-        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y1 - 2, 0, None, s + 19),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x - 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 18,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            lot.x0,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 19,
+        ),
     ];
     if shop_w >= 6 && lot.h() >= 8 {
         cands.extend([
-            make_prop(PropKind::Bookshelf, (lot.x0 + 3).min(split_x - 2), lot.y0, 0, None, s + 20),
-            make_prop(PropKind::CheckoutCounter, lot.x0 + 2, lot.y0 + 4, 0, None, s + 21),
-            make_prop(PropKind::SolderingStation, split_x - 2, lot.y0 + 2, 0, None, s + 22),
+            make_prop(
+                PropKind::Bookshelf,
+                (lot.x0 + 3).min(split_x - 2),
+                lot.y0,
+                0,
+                None,
+                s + 20,
+            ),
+            make_prop(
+                PropKind::CheckoutCounter,
+                lot.x0 + 2,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 21,
+            ),
+            make_prop(
+                PropKind::SolderingStation,
+                split_x - 2,
+                lot.y0 + 2,
+                0,
+                None,
+                s + 22,
+            ),
             make_prop(PropKind::Armchair, lot.x0 + 3, lot.y1 - 3, 0, None, s + 23),
-            make_prop(PropKind::FilingCabinet, split_x - 1, lot.y0 + 1, 0, None, s + 24),
-            make_prop(PropKind::WoodCrate, split_x - 2, lot.y1 - 2, 0, None, s + 25),
-            make_prop(PropKind::DeskClutter, lot.x0 + 1, lot.y0 + 1, 0, None, s + 26),
+            make_prop(
+                PropKind::FilingCabinet,
+                split_x - 1,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 24,
+            ),
+            make_prop(
+                PropKind::WoodCrate,
+                split_x - 2,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 25,
+            ),
+            make_prop(
+                PropKind::DeskClutter,
+                lot.x0 + 1,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 26,
+            ),
         ]);
     }
     if shop_w >= 8 && lot.h() >= 11 {
         cands.extend([
-            make_prop(PropKind::TelemetryMonitor, split_x - 3, lot.y0 + 2, 0, None, s + 27),
+            make_prop(
+                PropKind::TelemetryMonitor,
+                split_x - 3,
+                lot.y0 + 2,
+                0,
+                None,
+                s + 27,
+            ),
             make_prop(PropKind::LabBench, lot.x0 + 1, lot.y0 + 6, 0, None, s + 28),
-            make_prop(PropKind::Printer3dStation, lot.x0 + 4, lot.y0 + 6, 0, None, s + 29),
-            make_prop(PropKind::DrumCluster, split_x - 3, lot.y1 - 3, 0, None, s + 30),
-            make_prop(PropKind::DisplayRack, lot.x0 + 4, lot.y1 - 5, 0, None, s + 31),
-            make_prop(PropKind::WaterCooler, split_x - 1, lot.y0 + 5, 0, None, s + 32),
+            make_prop(
+                PropKind::Printer3dStation,
+                lot.x0 + 4,
+                lot.y0 + 6,
+                0,
+                None,
+                s + 29,
+            ),
+            make_prop(
+                PropKind::DrumCluster,
+                split_x - 3,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 30,
+            ),
+            make_prop(
+                PropKind::DisplayRack,
+                lot.x0 + 4,
+                lot.y1 - 5,
+                0,
+                None,
+                s + 31,
+            ),
+            make_prop(
+                PropKind::WaterCooler,
+                split_x - 1,
+                lot.y0 + 5,
+                0,
+                None,
+                s + 32,
+            ),
             make_prop(PropKind::TvStand, lot.x0 + 3, lot.y1 - 1, 0, None, s + 33),
         ]);
     }
     if shop_w >= 11 && lot.h() >= 15 {
         cands.extend([
-            make_prop(PropKind::Bookshelf, (lot.x0 + 6).min(split_x - 2), lot.y0, 0, None, s + 34),
-            make_prop(PropKind::SteelShelving, lot.x0 + 6, lot.y0 + 4, 0, None, s + 35),
-            make_prop(PropKind::ServerRack, split_x - 2, lot.y0 + 7, 0, None, s + 36),
-            make_prop(PropKind::PalletRack, lot.x0 + 6, lot.y1 - 4, 0, None, s + 37),
+            make_prop(
+                PropKind::Bookshelf,
+                (lot.x0 + 6).min(split_x - 2),
+                lot.y0,
+                0,
+                None,
+                s + 34,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                lot.x0 + 6,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 35,
+            ),
+            make_prop(
+                PropKind::ServerRack,
+                split_x - 2,
+                lot.y0 + 7,
+                0,
+                None,
+                s + 36,
+            ),
+            make_prop(
+                PropKind::PalletRack,
+                lot.x0 + 6,
+                lot.y1 - 4,
+                0,
+                None,
+                s + 37,
+            ),
             make_prop(PropKind::Planter, lot.x0 + 5, lot.y1 - 1, 0, None, s + 38),
         ]);
     }
@@ -1405,19 +2960,61 @@ fn furnish_safehouse_1f_living(
     let mut cands = vec![
         make_prop(PropKind::Stairwell, portal_x, portal_y, 0, None, s + 40),
         make_prop(PropKind::Fridge, split_x + 1, lot.y0, 0, None, s + 41),
-        make_prop(PropKind::KitchenCounter, split_x + 2, lot.y0, 0, None, s + 42),
-        make_prop(PropKind::DiningTable, split_x + 2, (mid_y - 2).max(lot.y0 + 2), 0, None, s + 43),
+        make_prop(
+            PropKind::KitchenCounter,
+            split_x + 2,
+            lot.y0,
+            0,
+            None,
+            s + 42,
+        ),
+        make_prop(
+            PropKind::DiningTable,
+            split_x + 2,
+            (mid_y - 2).max(lot.y0 + 2),
+            0,
+            None,
+            s + 43,
+        ),
         make_prop(PropKind::WaterCooler, split_x + 3, lot.y0, 0, None, s + 44),
-        make_prop(PropKind::IndoorTrashCan, split_x + 1, (mid_y - 1).max(lot.y0 + 2), 0, None, s + 45),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            split_x + 1,
+            (mid_y - 1).max(lot.y0 + 2),
+            0,
+            None,
+            s + 45,
+        ),
         make_prop(PropKind::Cot, split_x + 1, lot.y1 - 2, 0, None, s + 46),
     ];
 
     if east_w >= 7 {
         cands.extend([
             make_prop(PropKind::Stove, split_x + 4, lot.y0, 0, None, s + 47),
-            make_prop(PropKind::KitchenCounter, split_x + 5, lot.y0, 0, None, s + 48),
-            make_prop(PropKind::BarStool, split_x + 1, (mid_y - 2).max(lot.y0 + 2), 0, None, s + 49),
-            make_prop(PropKind::BarStool, split_x + 4, (mid_y - 2).max(lot.y0 + 2), 0, None, s + 50),
+            make_prop(
+                PropKind::KitchenCounter,
+                split_x + 5,
+                lot.y0,
+                0,
+                None,
+                s + 48,
+            ),
+            make_prop(
+                PropKind::BarStool,
+                split_x + 1,
+                (mid_y - 2).max(lot.y0 + 2),
+                0,
+                None,
+                s + 49,
+            ),
+            make_prop(
+                PropKind::BarStool,
+                split_x + 4,
+                (mid_y - 2).max(lot.y0 + 2),
+                0,
+                None,
+                s + 50,
+            ),
         ]);
     }
 
@@ -1425,16 +3022,51 @@ fn furnish_safehouse_1f_living(
         cands.extend([
             make_prop(PropKind::Toilet, bl.x1 - 1, bl.y1 - 1, 0, None, s + 51),
             make_prop(PropKind::BathroomSink, bl.x1 - 1, bl.y0, 0, None, s + 52),
-            make_prop(PropKind::BathroomTrashCan, bl.x0, bl.y1 - 1, 0, None, s + 53),
+            make_prop(
+                PropKind::BathroomTrashCan,
+                bl.x0,
+                bl.y1 - 1,
+                0,
+                None,
+                s + 53,
+            ),
         ]);
     }
 
     if south_x1 - split_x >= 4 && lot.y1 - mid_y >= 4 {
         cands.extend([
-            make_prop(PropKind::SingleBed, (south_x1 - 2).max(split_x + 1), lot.y1 - 2, 0, None, s + 54),
-            make_prop(PropKind::Nightstand, split_x + 2, lot.y1 - 1, 0, None, s + 55),
-            make_prop(PropKind::LinenCloset, split_x + 1, mid_y + 1, 0, None, s + 56),
-            make_prop(PropKind::Wardrobe, (south_x1 - 2).max(split_x + 2), mid_y + 1, 0, None, s + 57),
+            make_prop(
+                PropKind::SingleBed,
+                (south_x1 - 2).max(split_x + 1),
+                lot.y1 - 2,
+                0,
+                None,
+                s + 54,
+            ),
+            make_prop(
+                PropKind::Nightstand,
+                split_x + 2,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 55,
+            ),
+            make_prop(
+                PropKind::LinenCloset,
+                split_x + 1,
+                mid_y + 1,
+                0,
+                None,
+                s + 56,
+            ),
+            make_prop(
+                PropKind::Wardrobe,
+                (south_x1 - 2).max(split_x + 2),
+                mid_y + 1,
+                0,
+                None,
+                s + 57,
+            ),
             make_prop(PropKind::Rug, split_x + 2, mid_y + 2, 0, None, s + 58),
             make_prop(PropKind::Planter, split_x + 3, lot.y1 - 1, 0, None, s + 59),
         ]);
@@ -1443,36 +3075,118 @@ fn furnish_safehouse_1f_living(
         cands.extend([
             make_prop(PropKind::Sofa, split_x + 3, mid_y + 2, 0, None, s + 60),
             make_prop(PropKind::TvStand, split_x + 3, mid_y + 4, 0, None, s + 61),
-            make_prop(PropKind::SingleBed, split_x + 5, lot.y1 - 2, 0, None, s + 62),
+            make_prop(
+                PropKind::SingleBed,
+                split_x + 5,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 62,
+            ),
             make_prop(PropKind::Dresser, split_x + 7, mid_y + 1, 0, None, s + 63),
             make_prop(PropKind::Desk, split_x + 8, mid_y + 1, 0, None, s + 64),
-            make_prop(PropKind::KitchenCounter, split_x + 6, lot.y0 + 1, 0, None, s + 65),
+            make_prop(
+                PropKind::KitchenCounter,
+                split_x + 6,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 65,
+            ),
         ]);
     }
 
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, b.w, b.h, cands);
 }
 
-fn furnish_safehouse_exterior(b: &mut OutdoorBuilder, lot: LotBox, front_door_x: i32, has_street: bool) {
+fn furnish_safehouse_exterior(
+    b: &mut OutdoorBuilder,
+    lot: LotBox,
+    front_door_x: i32,
+    has_street: bool,
+) {
     let w = b.w;
     let h = b.h;
     if w >= 12 && lot.x0 >= 3 {
         let _ = b.try_place_cm(PropKind::Dumpster, 120, lot.y0 * 100 + 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x0 * 100 - 55, (lot.y0 + 2) * 100, 90, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x0 * 100 - 55,
+            (lot.y0 + 2) * 100,
+            90,
+            None,
+            true,
+        );
         let _ = b.try_place_cm(PropKind::WoodCrate, 120, (lot.y1 - 1) * 100, 0, None, true);
     }
     if w >= 16 && lot.x1 + 3 <= w {
-        let _ = b.try_place_cm(PropKind::AcUnit, lot.x1 * 100 + 55, (lot.y0 + 1) * 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::DieselGenerator, (lot.x1 + 1) * 100 + 50, lot.y0 * 100 + 160, 0, None, true);
-        let _ = b.try_place_cm(PropKind::DrumCluster, (lot.x1 + 1) * 100, (lot.y1 - 2) * 100, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AcUnit,
+            lot.x1 * 100 + 55,
+            (lot.y0 + 1) * 100,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DieselGenerator,
+            (lot.x1 + 1) * 100 + 50,
+            lot.y0 * 100 + 160,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DrumCluster,
+            (lot.x1 + 1) * 100,
+            (lot.y1 - 2) * 100,
+            0,
+            None,
+            true,
+        );
     }
     if has_street {
-        let _ = b.try_place_cm(PropKind::AwningCanopy, front_door_x * 100 + 100, lot.y1 * 100 + 40, 0, None, true);
-        let _ = b.try_place_cm(PropKind::TrashCan, (front_door_x + 3).min(lot.x1 - 1) * 100, lot.y1 * 100 + 50, 0, None, true);
-        let _ = b.try_place_cm(PropKind::SecurityCameraMast, (lot.x1 - 2).max(front_door_x + 2) * 100, lot.y1 * 100 + 50, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AwningCanopy,
+            front_door_x * 100 + 100,
+            lot.y1 * 100 + 40,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::TrashCan,
+            (front_door_x + 3).min(lot.x1 - 1) * 100,
+            lot.y1 * 100 + 50,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::SecurityCameraMast,
+            (lot.x1 - 2).max(front_door_x + 2) * 100,
+            lot.y1 * 100 + 50,
+            0,
+            None,
+            true,
+        );
         if lot.y1 + 2 <= h {
-            let _ = b.try_place_cm(PropKind::Car, (lot.x1 - 2).max(4) * 100, (lot.y1 + 2).min(h - 1) * 100, 90, None, true);
-            let _ = b.try_place_cm(PropKind::UtilityVan, (lot.x0 + 1).min(w - 5) * 100, (lot.y1 + 2).min(h - 1) * 100, 90, None, true);
+            let _ = b.try_place_cm(
+                PropKind::Car,
+                (lot.x1 - 2).max(4) * 100,
+                (lot.y1 + 2).min(h - 1) * 100,
+                90,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::UtilityVan,
+                (lot.x0 + 1).min(w - 5) * 100,
+                (lot.y1 + 2).min(h - 1) * 100,
+                90,
+                None,
+                true,
+            );
         }
     }
 }
@@ -1489,49 +3203,223 @@ fn build_safehouse_b1_cellar(
     {
         let mut b1_fc = FloorCanvas::new(&mut b1_edges, b.w, b.h);
         b1_fc.enclose(lot, MaterialClass::ReinforcedConcrete, 0);
-        b1_fc.v_partition(split_x, lot.y0, lot.y1, lot.y0 + lot.h() / 2, false, MaterialClass::ReinforcedConcrete);
+        b1_fc.v_partition(
+            split_x,
+            lot.y0,
+            lot.y1,
+            lot.y0 + lot.h() / 2,
+            false,
+            MaterialClass::ReinforcedConcrete,
+        );
         if lot.h() >= 10 {
-            b1_fc.upsert(split_x, lot.y0 + 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
+            b1_fc.upsert(
+                split_x,
+                lot.y0 + 2,
+                EdgeSide::West,
+                WallEdgeKind::DoorClosed,
+                MaterialClass::ArmorSteel,
+            );
         }
     }
 
     let mut cands = vec![
         // East B1 stairwell & backup power/armory bay
         make_prop(PropKind::Stairwell, portal_x, portal_y, 0, None, s + 70),
-        make_prop(PropKind::DieselGenerator, (lot.x1 - 3).max(split_x + 1), lot.y1 - 2, 0, None, s + 71),
+        make_prop(
+            PropKind::DieselGenerator,
+            (lot.x1 - 3).max(split_x + 1),
+            lot.y1 - 2,
+            0,
+            None,
+            s + 71,
+        ),
         make_prop(PropKind::LabBench, split_x + 1, lot.y0 + 1, 0, None, s + 72),
-        make_prop(PropKind::FilingCabinet, split_x + 1, lot.y0 + 3, 0, None, s + 73),
-        make_prop(PropKind::SteelShelving, split_x + 1, lot.y1 - 1, 0, None, s + 74),
-        make_prop(PropKind::WoodCrate, split_x + 3, lot.y1 - 2, 0, None, s + 75),
-        make_prop(PropKind::LinenCloset, split_x + 1, lot.y0 + 5, 0, None, s + 76),
-        make_prop(PropKind::FireExtinguisher, lot.x1 - 1, lot.y0 + 2, 0, None, s + 77),
+        make_prop(
+            PropKind::FilingCabinet,
+            split_x + 1,
+            lot.y0 + 3,
+            0,
+            None,
+            s + 73,
+        ),
+        make_prop(
+            PropKind::SteelShelving,
+            split_x + 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 74,
+        ),
+        make_prop(
+            PropKind::WoodCrate,
+            split_x + 3,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 75,
+        ),
+        make_prop(
+            PropKind::LinenCloset,
+            split_x + 1,
+            lot.y0 + 5,
+            0,
+            None,
+            s + 76,
+        ),
+        make_prop(
+            PropKind::FireExtinguisher,
+            lot.x1 - 1,
+            lot.y0 + 2,
+            0,
+            None,
+            s + 77,
+        ),
         // West B1 Copper-Mesh SIGINT Sanctuary
         make_prop(PropKind::Rug, lot.x0 + 1, lot.y0 + 2, 0, None, s + 78),
-        make_prop(PropKind::AirGappedTerminal, lot.x0, lot.y0 + 1, 0, None, s + 79),
-        make_prop(PropKind::TelemetryMonitor, lot.x0 + 1, lot.y0, 0, None, s + 80),
-        make_prop(PropKind::SolderingStation, lot.x0, lot.y1 - 2, 0, None, s + 81),
+        make_prop(
+            PropKind::AirGappedTerminal,
+            lot.x0,
+            lot.y0 + 1,
+            0,
+            None,
+            s + 79,
+        ),
+        make_prop(
+            PropKind::TelemetryMonitor,
+            lot.x0 + 1,
+            lot.y0,
+            0,
+            None,
+            s + 80,
+        ),
+        make_prop(
+            PropKind::SolderingStation,
+            lot.x0,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 81,
+        ),
         make_prop(PropKind::TestBench, lot.x0 + 2, lot.y0 + 4, 0, None, s + 82),
-        make_prop(PropKind::BatteryBankWall, split_x - 2, lot.y1 - 1, 0, None, s + 83),
-        make_prop(PropKind::ServerRack, split_x - 1, lot.y0 + 1, 0, None, s + 84),
+        make_prop(
+            PropKind::BatteryBankWall,
+            split_x - 2,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 83,
+        ),
+        make_prop(
+            PropKind::ServerRack,
+            split_x - 1,
+            lot.y0 + 1,
+            0,
+            None,
+            s + 84,
+        ),
         make_prop(PropKind::DeskClutter, lot.x0, lot.y0, 0, None, s + 85),
-        make_prop(PropKind::Printer3dStation, lot.x0 + 2, lot.y1 - 2, 0, None, s + 86),
+        make_prop(
+            PropKind::Printer3dStation,
+            lot.x0 + 2,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 86,
+        ),
         make_prop(PropKind::Cot, lot.x0 + 1, lot.y0 + 6, 0, None, s + 87),
-        make_prop(PropKind::FilingCabinet, split_x - 2, lot.y0, 0, None, s + 88),
-        make_prop(PropKind::IndoorTrashCan, lot.x0, lot.y0 + 3, 0, None, s + 89),
+        make_prop(
+            PropKind::FilingCabinet,
+            split_x - 2,
+            lot.y0,
+            0,
+            None,
+            s + 88,
+        ),
+        make_prop(
+            PropKind::IndoorTrashCan,
+            lot.x0,
+            lot.y0 + 3,
+            0,
+            None,
+            s + 89,
+        ),
     ];
 
     if split_x - lot.x0 >= 10 && lot.h() >= 14 {
         cands.extend([
             make_prop(PropKind::DeskL, lot.x0 + 3, lot.y0 + 1, 0, None, s + 90),
-            make_prop(PropKind::ServerRack, split_x - 1, lot.y0 + 4, 0, None, s + 91),
-            make_prop(PropKind::BatteryBankWall, split_x - 4, lot.y1 - 1, 0, None, s + 92),
-            make_prop(PropKind::AirGappedTerminal, lot.x0 + 5, lot.y0 + 5, 0, None, s + 93),
-            make_prop(PropKind::WaterCooler, lot.x0 + 1, lot.y0 + 8, 0, None, s + 94),
-            make_prop(PropKind::DrumCluster, lot.x0 + 4, lot.y1 - 3, 0, None, s + 95),
-            make_prop(PropKind::SteelShelving, split_x + 3, lot.y0 + 1, 0, None, s + 96),
-            make_prop(PropKind::PalletRack, lot.x1 - 4, lot.y0 + 4, 0, None, s + 97),
-            make_prop(PropKind::LinenCart, split_x + 2, lot.y1 - 3, 0, None, s + 98),
-            make_prop(PropKind::FilingCabinet, lot.x1 - 1, lot.y0 + 4, 0, None, s + 99),
+            make_prop(
+                PropKind::ServerRack,
+                split_x - 1,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 91,
+            ),
+            make_prop(
+                PropKind::BatteryBankWall,
+                split_x - 4,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 92,
+            ),
+            make_prop(
+                PropKind::AirGappedTerminal,
+                lot.x0 + 5,
+                lot.y0 + 5,
+                0,
+                None,
+                s + 93,
+            ),
+            make_prop(
+                PropKind::WaterCooler,
+                lot.x0 + 1,
+                lot.y0 + 8,
+                0,
+                None,
+                s + 94,
+            ),
+            make_prop(
+                PropKind::DrumCluster,
+                lot.x0 + 4,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 95,
+            ),
+            make_prop(
+                PropKind::SteelShelving,
+                split_x + 3,
+                lot.y0 + 1,
+                0,
+                None,
+                s + 96,
+            ),
+            make_prop(
+                PropKind::PalletRack,
+                lot.x1 - 4,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 97,
+            ),
+            make_prop(
+                PropKind::LinenCart,
+                split_x + 2,
+                lot.y1 - 3,
+                0,
+                None,
+                s + 98,
+            ),
+            make_prop(
+                PropKind::FilingCabinet,
+                lot.x1 - 1,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 99,
+            ),
         ]);
     }
 
@@ -1540,10 +3428,16 @@ fn build_safehouse_b1_cellar(
     trim_floor_props_to_connected(b.w, b.h, lot, &b1_edges, &mut b1_props);
 
     let mut b1_surfaces = vec![
-        LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-            .polygon_feature(SurfaceFeatureKind::FaradayCopperFloor, 0, s + 100),
-        LotBox::new(split_x, lot.y0, lot.x1, lot.y1)
-            .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 101),
+        LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+            SurfaceFeatureKind::FaradayCopperFloor,
+            0,
+            s + 100,
+        ),
+        LotBox::new(split_x, lot.y0, lot.x1, lot.y1).polygon_feature(
+            SurfaceFeatureKind::StainedConcreteFloor,
+            0,
+            s + 101,
+        ),
     ];
     prune_occluded_surfaces(&mut b1_surfaces, b.w, b.h);
 
@@ -1580,43 +3474,60 @@ fn generate_satyang_safehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
     if w >= 12 && lot.x0 >= 3 {
         if lot.h() >= 5 {
             let puddle_x1 = 2.min(lot.x0);
+            b.surfaces
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2).polygon_feature(
+                    SurfaceFeatureKind::BrickPaverWalk,
+                    0,
+                    s + 1,
+                ));
             b.surfaces.push(
-                LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2)
-                    .polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 1),
-            );
-            b.surfaces.push(
-                LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::FloodedAsphalt, 0, s + 8),
+                LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FloodedAsphalt,
+                    0,
+                    s + 8,
+                ),
             );
             if puddle_x1 < lot.x0 {
                 b.surfaces.push(
-                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1)
-                        .polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 9),
+                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1).polygon_feature(
+                        SurfaceFeatureKind::BrickPaverWalk,
+                        0,
+                        s + 9,
+                    ),
                 );
             }
         } else {
-            b.surfaces.push(
-                LotBox::new(0, lot.y0, lot.x0, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 1),
-            );
+            b.surfaces
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::BrickPaverWalk,
+                    0,
+                    s + 1,
+                ));
         }
     }
     if w >= 12 && lot.x1 + 3 <= w {
-        b.surfaces.push(
-            LotBox::new(lot.x1, lot.y0, w, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::BrickPaverWalk, 0, s + 2),
-        );
+        b.surfaces
+            .push(LotBox::new(lot.x1, lot.y0, w, lot.y1).polygon_feature(
+                SurfaceFeatureKind::BrickPaverWalk,
+                0,
+                s + 2,
+            ));
     }
     if has_street {
         b.surfaces.push(
-            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h))
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 2),
+            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h)).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 2,
+            ),
         );
         if lot.y1 + 2 <= h {
-            b.surfaces.push(
-                LotBox::new(0, lot.y1 + 1, w, h)
-                    .polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 3),
-            );
+            b.surfaces
+                .push(LotBox::new(0, lot.y1 + 1, w, h).polygon_feature(
+                    SurfaceFeatureKind::AsphaltRoad,
+                    0,
+                    s + 3,
+                ));
         }
     }
 
@@ -1634,49 +3545,107 @@ fn generate_satyang_safehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
 
     if has_wings {
         b.surfaces.push(
-            LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 4),
+            LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+                SurfaceFeatureKind::InteriorFloor,
+                0,
+                s + 4,
+            ),
         );
-        b.surfaces.push(
-            LotBox::new(split_x, lot.y0, lot.x1, mid_y)
-                .polygon_feature(SurfaceFeatureKind::CeramicTileFloor, 0, s + 5),
-        );
+        b.surfaces
+            .push(LotBox::new(split_x, lot.y0, lot.x1, mid_y).polygon_feature(
+                SurfaceFeatureKind::CeramicTileFloor,
+                0,
+                s + 5,
+            ));
         if let Some(bl) = bath {
-            b.surfaces.push(
-                LotBox::new(split_x, mid_y, bl.x0, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::CarpetFloor, 0, s + 6),
-            );
-            b.surfaces.push(
-                LotBox::new(bl.x0, mid_y, lot.x1, bl.y0)
-                    .polygon_feature(SurfaceFeatureKind::CarpetFloor, 0, s + 7),
-            );
-            b.surfaces.push(bl.polygon_feature(SurfaceFeatureKind::CeramicTileFloor, 0, s + 8));
+            b.surfaces
+                .push(LotBox::new(split_x, mid_y, bl.x0, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::CarpetFloor,
+                    0,
+                    s + 6,
+                ));
+            b.surfaces
+                .push(LotBox::new(bl.x0, mid_y, lot.x1, bl.y0).polygon_feature(
+                    SurfaceFeatureKind::CarpetFloor,
+                    0,
+                    s + 7,
+                ));
+            b.surfaces
+                .push(bl.polygon_feature(SurfaceFeatureKind::CeramicTileFloor, 0, s + 8));
         } else {
-            b.surfaces.push(
-                LotBox::new(split_x, mid_y, lot.x1, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::CarpetFloor, 0, s + 6),
-            );
+            b.surfaces
+                .push(LotBox::new(split_x, mid_y, lot.x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::CarpetFloor,
+                    0,
+                    s + 6,
+                ));
         }
     } else {
-        b.surfaces.push(lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 4));
+        b.surfaces
+            .push(lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 4));
     }
 
     let front_door_x = lot.x0 + 1;
     {
         let mut fc = FloorCanvas::new(&mut b.edges, w, h);
         fc.enclose(lot, MaterialClass::Brick, 3);
-        fc.upsert(front_door_x, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SolidWood);
-        fc.upsert(lot.x0, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SolidWood);
+        fc.upsert(
+            front_door_x,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SolidWood,
+        );
+        fc.upsert(
+            lot.x0,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SolidWood,
+        );
         if has_wings {
-            fc.v_partition(split_x, lot.y0, lot.y1, mid_y, false, MaterialClass::Drywall);
+            fc.v_partition(
+                split_x,
+                lot.y0,
+                lot.y1,
+                mid_y,
+                false,
+                MaterialClass::Drywall,
+            );
             if lot.h() >= 12 {
-                fc.upsert(split_x, lot.y0 + 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SolidWood);
+                fc.upsert(
+                    split_x,
+                    lot.y0 + 2,
+                    EdgeSide::West,
+                    WallEdgeKind::DoorClosed,
+                    MaterialClass::SolidWood,
+                );
             }
-            fc.h_partition(mid_y, split_x, lot.x1, split_x + 2, false, MaterialClass::Drywall);
+            fc.h_partition(
+                mid_y,
+                split_x,
+                lot.x1,
+                split_x + 2,
+                false,
+                MaterialClass::Drywall,
+            );
             if let Some(bl) = bath {
-                fc.v_partition(bl.x0, bl.y0, bl.y1, bl.y0 + 1, false, MaterialClass::Drywall);
+                fc.v_partition(
+                    bl.x0,
+                    bl.y0,
+                    bl.y1,
+                    bl.y0 + 1,
+                    false,
+                    MaterialClass::Drywall,
+                );
                 for x in bl.x0..bl.x1 {
-                    fc.upsert(x, bl.y0, EdgeSide::North, WallEdgeKind::Wall, MaterialClass::Drywall);
+                    fc.upsert(
+                        x,
+                        bl.y0,
+                        EdgeSide::North,
+                        WallEdgeKind::Wall,
+                        MaterialClass::Drywall,
+                    );
                 }
             }
         }
@@ -1760,9 +3729,30 @@ fn furnish_depot_warehouse(
             make_prop(PropKind::DeskL, off.x0 + 1, off.y0 + 1, 0, None, s + 10),
             make_prop(PropKind::FilingCabinet, off.x1 - 1, off.y0, 0, None, s + 11),
             make_prop(PropKind::CopyMachine, off.x0, off.y0, 0, None, s + 12),
-            make_prop(PropKind::WaterCooler, off.x1 - 1, off.y1 - 1, 0, None, s + 13),
-            make_prop(PropKind::VendingMachine, off.x1 + 1, off.y0, 0, None, s + 14),
-            make_prop(PropKind::FireExtinguisher, off.x0, off.y1 - 1, 0, None, s + 15),
+            make_prop(
+                PropKind::WaterCooler,
+                off.x1 - 1,
+                off.y1 - 1,
+                0,
+                None,
+                s + 13,
+            ),
+            make_prop(
+                PropKind::VendingMachine,
+                off.x1 + 1,
+                off.y0,
+                0,
+                None,
+                s + 14,
+            ),
+            make_prop(
+                PropKind::FireExtinguisher,
+                off.x0,
+                off.y1 - 1,
+                0,
+                None,
+                s + 15,
+            ),
         ]);
     } else {
         cands.extend([
@@ -1778,9 +3768,23 @@ fn furnish_depot_warehouse(
         let row_x0 = if ry < south_top { floor_x0 } else { lot.x0 + 2 };
         let mut rx = row_x0;
         while rx + 3 <= split_x - 2 {
-            cands.push(make_prop(PropKind::PalletRack, rx, ry, 0, None, s + 20 + idx));
+            cands.push(make_prop(
+                PropKind::PalletRack,
+                rx,
+                ry,
+                0,
+                None,
+                s + 20 + idx,
+            ));
             if idx.is_multiple_of(2) && rx + 4 < split_x - 1 {
-                cands.push(make_prop(PropKind::CargoPallet, rx + 3, ry, 0, None, s + 30 + idx));
+                cands.push(make_prop(
+                    PropKind::CargoPallet,
+                    rx + 3,
+                    ry,
+                    0,
+                    None,
+                    s + 30 + idx,
+                ));
             }
             rx += 5;
             idx += 1;
@@ -1790,23 +3794,107 @@ fn furnish_depot_warehouse(
 
     // Sorting ConveyorBelt lines, Forklifts & maintenance bay in south half
     cands.extend([
-        make_prop(PropKind::ConveyorBelt, lot.x0 + 2, lot.y1 - 2, 0, Some((hall_w / 3).clamp(3, 5)), s + 40),
-        make_prop(PropKind::Forklift, split_x - 3, lot.y0 + 1, 90, None, s + 41),
-        make_prop(PropKind::ToolChestWorkbench, lot.x0 + 1, (south_top + 1).min(lot.y1 - 4), 0, None, s + 42),
-        make_prop(PropKind::WoodCrate, split_x - 2, lot.y1 - 2, 0, None, s + 43),
-        make_prop(PropKind::DrumCluster, split_x - 3, lot.y1 - 3, 0, None, s + 44),
-        make_prop(PropKind::CargoPallet, lot.x0 + 1, lot.y1 - 3, 0, None, s + 45),
-        make_prop(PropKind::SteelShelving, lot.x0 + 1, lot.y1 - 1, 0, None, s + 46),
-        make_prop(PropKind::FireExtinguisher, split_x - 1, lot.y0 + 1, 0, None, s + 47),
+        make_prop(
+            PropKind::ConveyorBelt,
+            lot.x0 + 2,
+            lot.y1 - 2,
+            0,
+            Some((hall_w / 3).clamp(3, 5)),
+            s + 40,
+        ),
+        make_prop(
+            PropKind::Forklift,
+            split_x - 3,
+            lot.y0 + 1,
+            90,
+            None,
+            s + 41,
+        ),
+        make_prop(
+            PropKind::ToolChestWorkbench,
+            lot.x0 + 1,
+            (south_top + 1).min(lot.y1 - 4),
+            0,
+            None,
+            s + 42,
+        ),
+        make_prop(
+            PropKind::WoodCrate,
+            split_x - 2,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 43,
+        ),
+        make_prop(
+            PropKind::DrumCluster,
+            split_x - 3,
+            lot.y1 - 3,
+            0,
+            None,
+            s + 44,
+        ),
+        make_prop(
+            PropKind::CargoPallet,
+            lot.x0 + 1,
+            lot.y1 - 3,
+            0,
+            None,
+            s + 45,
+        ),
+        make_prop(
+            PropKind::SteelShelving,
+            lot.x0 + 1,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 46,
+        ),
+        make_prop(
+            PropKind::FireExtinguisher,
+            split_x - 1,
+            lot.y0 + 1,
+            0,
+            None,
+            s + 47,
+        ),
     ]);
     if hall_w >= 14 && lot.h() >= 14 {
         let mid_c = lot.x0 + hall_w / 2;
         cands.extend([
-            make_prop(PropKind::ConveyorBelt, mid_c, lot.y1 - 3, 0, Some(4), s + 48),
+            make_prop(
+                PropKind::ConveyorBelt,
+                mid_c,
+                lot.y1 - 3,
+                0,
+                Some(4),
+                s + 48,
+            ),
             make_prop(PropKind::Forklift, mid_c - 2, lot.y1 - 5, 180, None, s + 49),
-            make_prop(PropKind::CargoPallet, mid_c + 4, lot.y1 - 2, 0, None, s + 50),
-            make_prop(PropKind::CargoPallet, lot.x0 + 6, lot.y1 - 4, 0, None, s + 51),
-            make_prop(PropKind::DrumCluster, split_x - 2, lot.y0 + 3, 0, None, s + 52),
+            make_prop(
+                PropKind::CargoPallet,
+                mid_c + 4,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 50,
+            ),
+            make_prop(
+                PropKind::CargoPallet,
+                lot.x0 + 6,
+                lot.y1 - 4,
+                0,
+                None,
+                s + 51,
+            ),
+            make_prop(
+                PropKind::DrumCluster,
+                split_x - 2,
+                lot.y0 + 3,
+                0,
+                None,
+                s + 52,
+            ),
             make_prop(PropKind::WoodCrate, mid_c - 3, lot.y1 - 2, 0, None, s + 53),
         ]);
     }
@@ -1817,32 +3905,165 @@ fn furnish_depot_warehouse(
 fn furnish_depot_substation(b: &mut OutdoorBuilder, lot: LotBox, split_x: i32, s: u32) {
     let sub_w = lot.x1 - split_x;
     let mut cands = vec![
-        make_prop(PropKind::HvTransformer, split_x + 1, lot.y0, 0, None, s + 60),
-        make_prop(PropKind::DieselGenerator, (lot.x1 - 2).max(split_x + 3), lot.y0 + 1, 0, None, s + 61),
-        make_prop(PropKind::ElectricalSwitchgear, split_x + 1, lot.y0 + 3, 0, None, s + 62),
-        make_prop(PropKind::BatteryBankWall, (lot.x1 - 2).max(split_x + 2), lot.y1 - 1, 0, None, s + 63),
-        make_prop(PropKind::SecurityCameraMast, split_x, lot.y1 - 1, 0, None, s + 64),
-        make_prop(PropKind::JerseyBarrier, split_x + 2, lot.y1 - 1, 0, None, s + 65),
-        make_prop(PropKind::HazardSpill, split_x + 2, lot.y0 + 2, 0, None, s + 66),
-        make_prop(PropKind::DrumCluster, lot.x1 - 1, lot.y1 - 2, 0, None, s + 67),
+        make_prop(
+            PropKind::HvTransformer,
+            split_x + 1,
+            lot.y0,
+            0,
+            None,
+            s + 60,
+        ),
+        make_prop(
+            PropKind::DieselGenerator,
+            (lot.x1 - 2).max(split_x + 3),
+            lot.y0 + 1,
+            0,
+            None,
+            s + 61,
+        ),
+        make_prop(
+            PropKind::ElectricalSwitchgear,
+            split_x + 1,
+            lot.y0 + 3,
+            0,
+            None,
+            s + 62,
+        ),
+        make_prop(
+            PropKind::BatteryBankWall,
+            (lot.x1 - 2).max(split_x + 2),
+            lot.y1 - 1,
+            0,
+            None,
+            s + 63,
+        ),
+        make_prop(
+            PropKind::SecurityCameraMast,
+            split_x,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 64,
+        ),
+        make_prop(
+            PropKind::JerseyBarrier,
+            split_x + 2,
+            lot.y1 - 1,
+            0,
+            None,
+            s + 65,
+        ),
+        make_prop(
+            PropKind::HazardSpill,
+            split_x + 2,
+            lot.y0 + 2,
+            0,
+            None,
+            s + 66,
+        ),
+        make_prop(
+            PropKind::DrumCluster,
+            lot.x1 - 1,
+            lot.y1 - 2,
+            0,
+            None,
+            s + 67,
+        ),
     ];
     if sub_w >= 8 && lot.h() >= 10 {
         cands.extend([
-            make_prop(PropKind::HvTransformer, (split_x + 4).min(lot.x1 - 2), lot.y0, 0, None, s + 68),
-            make_prop(PropKind::ElectricalSwitchgear, split_x + 4, lot.y0 + 3, 0, None, s + 69),
-            make_prop(PropKind::DieselGenerator, split_x + 1, lot.y1 - 4, 0, None, s + 70),
-            make_prop(PropKind::BatteryBankWall, split_x + 4, lot.y1 - 1, 0, None, s + 71),
-            make_prop(PropKind::ToolChestWorkbench, lot.x1 - 3, lot.y0 + 5, 0, None, s + 72),
-            make_prop(PropKind::CargoPallet, lot.x1 - 2, lot.y0 + 7, 0, None, s + 73),
-            make_prop(PropKind::JerseyBarrier, lot.x1 - 4, lot.y1 - 2, 0, None, s + 74),
+            make_prop(
+                PropKind::HvTransformer,
+                (split_x + 4).min(lot.x1 - 2),
+                lot.y0,
+                0,
+                None,
+                s + 68,
+            ),
+            make_prop(
+                PropKind::ElectricalSwitchgear,
+                split_x + 4,
+                lot.y0 + 3,
+                0,
+                None,
+                s + 69,
+            ),
+            make_prop(
+                PropKind::DieselGenerator,
+                split_x + 1,
+                lot.y1 - 4,
+                0,
+                None,
+                s + 70,
+            ),
+            make_prop(
+                PropKind::BatteryBankWall,
+                split_x + 4,
+                lot.y1 - 1,
+                0,
+                None,
+                s + 71,
+            ),
+            make_prop(
+                PropKind::ToolChestWorkbench,
+                lot.x1 - 3,
+                lot.y0 + 5,
+                0,
+                None,
+                s + 72,
+            ),
+            make_prop(
+                PropKind::CargoPallet,
+                lot.x1 - 2,
+                lot.y0 + 7,
+                0,
+                None,
+                s + 73,
+            ),
+            make_prop(
+                PropKind::JerseyBarrier,
+                lot.x1 - 4,
+                lot.y1 - 2,
+                0,
+                None,
+                s + 74,
+            ),
         ]);
     }
     if sub_w >= 11 && lot.h() >= 14 {
         cands.extend([
-            make_prop(PropKind::HvTransformer, lot.x1 - 3, lot.y0 + 4, 0, None, s + 75),
-            make_prop(PropKind::ElectricalSwitchgear, lot.x1 - 3, lot.y0 + 7, 0, None, s + 76),
-            make_prop(PropKind::DieselGenerator, split_x + 2, lot.y0 + 6, 0, None, s + 77),
-            make_prop(PropKind::WoodCrate, split_x + 5, lot.y0 + 8, 0, None, s + 78),
+            make_prop(
+                PropKind::HvTransformer,
+                lot.x1 - 3,
+                lot.y0 + 4,
+                0,
+                None,
+                s + 75,
+            ),
+            make_prop(
+                PropKind::ElectricalSwitchgear,
+                lot.x1 - 3,
+                lot.y0 + 7,
+                0,
+                None,
+                s + 76,
+            ),
+            make_prop(
+                PropKind::DieselGenerator,
+                split_x + 2,
+                lot.y0 + 6,
+                0,
+                None,
+                s + 77,
+            ),
+            make_prop(
+                PropKind::WoodCrate,
+                split_x + 5,
+                lot.y0 + 8,
+                0,
+                None,
+                s + 78,
+            ),
         ]);
     }
     push_props_checked(&b.edges, &mut b.props, &b.spawn_pads_m, b.w, b.h, cands);
@@ -1852,24 +4073,101 @@ fn furnish_depot_exterior(b: &mut OutdoorBuilder, lot: LotBox, has_street: bool)
     let (w, h) = (b.w, b.h);
     if w >= 12 && lot.x0 >= 3 {
         let _ = b.try_place_cm(PropKind::Dumpster, 120, (lot.y0 + 1) * 100, 90, None, true);
-        let _ = b.try_place_cm(PropKind::CargoPallet, 120, (lot.y0 + 3) * 100, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::CargoPallet,
+            120,
+            (lot.y0 + 3) * 100,
+            0,
+            None,
+            true,
+        );
         let _ = b.try_place_cm(PropKind::StreetLamp, 120, (lot.y1 - 2) * 100, 0, None, true);
     }
     if w >= 16 && h >= 14 {
-        let _ = b.try_place_cm(PropKind::ShippingContainer, (w - 3) * 100 + 50, lot.y0 * 100 + 200, 90, None, true);
-        let _ = b.try_place_cm(PropKind::DroneDockPad, (w - 3) * 100 + 50, (lot.y0 + 5).min(lot.y1 - 2) * 100, 0, None, true);
-        let _ = b.try_place_cm(PropKind::ShippingContainer, (w - 3) * 100 + 50, (lot.y1 - 4).max(lot.y0 + 7) * 100, 90, None, true);
+        let _ = b.try_place_cm(
+            PropKind::ShippingContainer,
+            (w - 3) * 100 + 50,
+            lot.y0 * 100 + 200,
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::DroneDockPad,
+            (w - 3) * 100 + 50,
+            (lot.y0 + 5).min(lot.y1 - 2) * 100,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::ShippingContainer,
+            (w - 3) * 100 + 50,
+            (lot.y1 - 4).max(lot.y0 + 7) * 100,
+            90,
+            None,
+            true,
+        );
     }
     if has_street {
         let can_x = (lot.x0 + 2).min(w - 3) * 100;
-        let _ = b.try_place_cm(PropKind::AwningCanopy, can_x, lot.y1 * 100 + 40, 0, None, true);
-        let _ = b.try_place_cm(PropKind::ParkBench, can_x + 200, lot.y1 * 100 + 45, 0, None, true);
-        let _ = b.try_place_cm(PropKind::WaterPurifierKiosk, can_x - 100, lot.y1 * 100 + 45, 0, None, true);
-        let _ = b.try_place_cm(PropKind::BusShelter, (lot.x0 + 7).min(w - 6) * 100, lot.y1 * 100 + 50, 0, None, true);
-        let _ = b.try_place_cm(PropKind::StreetLamp, (lot.x1 - 5).max(lot.x0 + 4) * 100, lot.y1 * 100 + 45, 0, None, true);
+        let _ = b.try_place_cm(
+            PropKind::AwningCanopy,
+            can_x,
+            lot.y1 * 100 + 40,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::ParkBench,
+            can_x + 200,
+            lot.y1 * 100 + 45,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::WaterPurifierKiosk,
+            can_x - 100,
+            lot.y1 * 100 + 45,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::BusShelter,
+            (lot.x0 + 7).min(w - 6) * 100,
+            lot.y1 * 100 + 50,
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::StreetLamp,
+            (lot.x1 - 5).max(lot.x0 + 4) * 100,
+            lot.y1 * 100 + 45,
+            0,
+            None,
+            true,
+        );
         if lot.y1 + 2 <= h {
-            let _ = b.try_place_cm(PropKind::UtilityVan, (lot.x1 - 3).max(5) * 100, (lot.y1 + 2).min(h - 1) * 100, 90, None, true);
-            let _ = b.try_place_cm(PropKind::Car, (lot.x0 + 3).min(w - 6) * 100, (lot.y1 + 2).min(h - 1) * 100, 90, None, true);
+            let _ = b.try_place_cm(
+                PropKind::UtilityVan,
+                (lot.x1 - 3).max(5) * 100,
+                (lot.y1 + 2).min(h - 1) * 100,
+                90,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::Car,
+                (lot.x0 + 3).min(w - 6) * 100,
+                (lot.y1 + 2).min(h - 1) * 100,
+                90,
+                None,
+                true,
+            );
         }
     }
 }
@@ -1883,43 +4181,60 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
     if w >= 12 && lot.x0 >= 3 {
         if lot.h() >= 5 {
             let puddle_x1 = 2.min(lot.x0);
+            b.surfaces
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2).polygon_feature(
+                    SurfaceFeatureKind::ConcreteWalk,
+                    0,
+                    s + 9,
+                ));
             b.surfaces.push(
-                LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2)
-                    .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 9),
-            );
-            b.surfaces.push(
-                LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::FloodedAsphalt, 0, s + 8),
+                LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FloodedAsphalt,
+                    0,
+                    s + 8,
+                ),
             );
             if puddle_x1 < lot.x0 {
                 b.surfaces.push(
-                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1)
-                        .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 10),
+                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1).polygon_feature(
+                        SurfaceFeatureKind::ConcreteWalk,
+                        0,
+                        s + 10,
+                    ),
                 );
             }
         } else {
-            b.surfaces.push(
-                LotBox::new(0, lot.y0, lot.x0, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 9),
-            );
+            b.surfaces
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::ConcreteWalk,
+                    0,
+                    s + 9,
+                ));
         }
     }
     if w >= 12 && lot.x1 + 3 <= w {
-        b.surfaces.push(
-            LotBox::new(lot.x1, lot.y0, w, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 11),
-        );
+        b.surfaces
+            .push(LotBox::new(lot.x1, lot.y0, w, lot.y1).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 11,
+            ));
     }
     if has_street {
         b.surfaces.push(
-            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h))
-                .polygon_feature(SurfaceFeatureKind::ConcreteWalk, 0, s + 1),
+            LotBox::new(0, lot.y1, w, (lot.y1 + 1).min(h)).polygon_feature(
+                SurfaceFeatureKind::ConcreteWalk,
+                0,
+                s + 1,
+            ),
         );
         if lot.y1 + 2 <= h {
-            b.surfaces.push(
-                LotBox::new(0, lot.y1 + 1, w, h)
-                    .polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 2),
-            );
+            b.surfaces
+                .push(LotBox::new(0, lot.y1 + 1, w, h).polygon_feature(
+                    SurfaceFeatureKind::AsphaltRoad,
+                    0,
+                    s + 2,
+                ));
         }
     }
 
@@ -1933,54 +4248,137 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
 
     if has_substation {
         if let Some(off) = office {
-            b.surfaces.push(off.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 12));
+            b.surfaces
+                .push(off.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 12));
             b.surfaces.push(
-                LotBox::new(off.x1, lot.y0, split_x, off.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 13),
+                LotBox::new(off.x1, lot.y0, split_x, off.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 13,
+                ),
             );
             b.surfaces.push(
-                LotBox::new(lot.x0, off.y1, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 14),
+                LotBox::new(lot.x0, off.y1, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 14,
+                ),
             );
         } else {
             b.surfaces.push(
-                LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 3),
+                LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 3,
+                ),
             );
         }
         let pad_y1 = lot.y0 + (lot.h() / 2).max(2);
         b.surfaces.push(
-            LotBox::new(split_x, lot.y0, lot.x1, pad_y1)
-                .polygon_feature(SurfaceFeatureKind::SubstationGrating, 0, s + 5),
+            LotBox::new(split_x, lot.y0, lot.x1, pad_y1).polygon_feature(
+                SurfaceFeatureKind::SubstationGrating,
+                0,
+                s + 5,
+            ),
         );
         b.surfaces.push(
-            LotBox::new(split_x, pad_y1, lot.x1, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::GravelRoad, 0, s + 4),
+            LotBox::new(split_x, pad_y1, lot.x1, lot.y1).polygon_feature(
+                SurfaceFeatureKind::GravelRoad,
+                0,
+                s + 4,
+            ),
         );
 
         let door_y = lot.y0 + lot.h() / 2;
         let mut fc = FloorCanvas::new(&mut b.edges, w, h);
-        fc.enclose(LotBox::new(lot.x0, lot.y0, split_x, lot.y1), MaterialClass::ConcreteBlock, 4);
+        fc.enclose(
+            LotBox::new(lot.x0, lot.y0, split_x, lot.y1),
+            MaterialClass::ConcreteBlock,
+            4,
+        );
         for x in split_x..lot.x1 {
-            fc.upsert(x, lot.y0, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
-            fc.upsert(x, lot.y1, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            fc.upsert(
+                x,
+                lot.y0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
+            fc.upsert(
+                x,
+                lot.y1,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
         for y in lot.y0..lot.y1 {
-            fc.upsert(lot.x1, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            fc.upsert(
+                lot.x1,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
-        fc.upsert(lot.x0, door_y, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
-        fc.upsert(split_x, door_y, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
-        fc.upsert(lot.x1, door_y, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
-        fc.upsert(lot.x0 + 2, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+        fc.upsert(
+            lot.x0,
+            door_y,
+            EdgeSide::West,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
+        fc.upsert(
+            split_x,
+            door_y,
+            EdgeSide::West,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
+        fc.upsert(
+            lot.x1,
+            door_y,
+            EdgeSide::West,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
+        fc.upsert(
+            lot.x0 + 2,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
         if let Some(off) = office {
-            fc.h_partition(off.y1, off.x0, off.x1, off.x0 + 3, true, MaterialClass::Drywall);
-            fc.v_partition(off.x1, off.y0, off.y1, off.y0 + 2, true, MaterialClass::Drywall);
+            fc.h_partition(
+                off.y1,
+                off.x0,
+                off.x1,
+                off.x0 + 3,
+                true,
+                MaterialClass::Drywall,
+            );
+            fc.v_partition(
+                off.x1,
+                off.y0,
+                off.y1,
+                off.y0 + 2,
+                true,
+                MaterialClass::Drywall,
+            );
         }
     } else {
-        b.surfaces.push(lot.polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 3));
+        b.surfaces
+            .push(lot.polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 3));
         let mut fc = FloorCanvas::new(&mut b.edges, w, h);
         fc.enclose(lot, MaterialClass::ConcreteBlock, 4);
-        fc.upsert(lot.x0 + lot.w() / 2, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+        fc.upsert(
+            lot.x0 + lot.w() / 2,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
     }
 
     if has_substation {
@@ -1994,8 +4392,22 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
             w,
             h,
             [
-                make_prop(PropKind::PalletRack, lot.x0 + 1, lot.y0 + 1, 0, None, s + 10),
-                make_prop(PropKind::DieselGenerator, lot.x1 - 2, lot.y1 - 2, 0, None, s + 11),
+                make_prop(
+                    PropKind::PalletRack,
+                    lot.x0 + 1,
+                    lot.y0 + 1,
+                    0,
+                    None,
+                    s + 10,
+                ),
+                make_prop(
+                    PropKind::DieselGenerator,
+                    lot.x1 - 2,
+                    lot.y1 - 2,
+                    0,
+                    None,
+                    s + 11,
+                ),
                 make_prop(PropKind::WoodCrate, lot.x0 + 1, lot.y1 - 2, 0, None, s + 12),
             ],
         );
@@ -2024,7 +4436,12 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
             label: "500 kV Substation Acoustic Array".to_string(),
             node_kind_code: "ACOUSTIC_GUNSHOT_ARRAY".to_string(),
             floor_index: 0,
-            x_cm: (if has_substation { split_x + 1 } else { lot.x0 + 1 }) * 100 + 50,
+            x_cm: (if has_substation {
+                split_x + 1
+            } else {
+                lot.x0 + 1
+            }) * 100
+                + 50,
             y_cm: (lot.y0 + 1) * 100 + 50,
             facing_deg: 0,
             fov_deg: 360,

@@ -16,7 +16,9 @@ use crate::wasm_client::gm_docs::{satya_refresh_gm_documents, satya_refresh_gm_m
 use crate::wasm_client::notebook::{render_combat_tracker, render_map_updated};
 use crate::wasm_client::npcs::satya_refresh_npcs_tab;
 use crate::wasm_client::options::parse_session_role;
-use crate::wasm_client::state::{SECONDS_PER_TICK, SessionSelectionKey, with_state, with_state_mut};
+use crate::wasm_client::state::{
+    SECONDS_PER_TICK, SessionSelectionKey, with_state, with_state_mut,
+};
 use satya_schema::{
     AuthSuccessResponse, ChatMessageEvent, ImportSessionSnapshotRequest, ResumeSessionRequest,
     SavedSessionsListResponse, SessionEnterResponse, SessionHistorySnapshot, SessionRole,
@@ -225,10 +227,12 @@ pub fn satya_refresh_saved_sessions() {
 
 fn resolve_target_session_id() -> String {
     let from_state = with_state(|st| {
-        st.session_id.clone().or_else(|| match &st.selected_session_key {
-            SessionSelectionKey::Existing(sid) => Some(sid.clone()),
-            _ => None,
-        })
+        st.session_id
+            .clone()
+            .or_else(|| match &st.lobby.selected_session_key {
+                SessionSelectionKey::Existing(sid) => Some(sid.clone()),
+                _ => None,
+            })
     });
     from_state
         .filter(|s| !s.trim().is_empty())
@@ -509,7 +513,9 @@ pub fn satya_export_chat_transcript(format: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use satya_schema::{ChannelContext, EventMetadata, MessageVisibility, Participant, SessionMode};
+    use satya_schema::{
+        ChannelContext, EventMetadata, MessageVisibility, Participant, SessionMode,
+    };
 
     fn dummy_meta(seq: i64) -> EventMetadata {
         EventMetadata {

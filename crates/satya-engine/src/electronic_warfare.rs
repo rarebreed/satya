@@ -1168,9 +1168,15 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
 
     let (ai_w, ai_kg, ai_sigint_bonus, ai_jam_w_mult, ai_df_shift, ai_cost, ai_access) =
         match bp.ai_coprocessor {
-            AiSpectrumCoprocessorTier::None => {
-                (0.0, 0.0, 0, 1.0, 0, 0, BlackMarketRestrictionClass::Class1LicensedCivilian)
-            }
+            AiSpectrumCoprocessorTier::None => (
+                0.0,
+                0.0,
+                0,
+                1.0,
+                0,
+                0,
+                BlackMarketRestrictionClass::Class1LicensedCivilian,
+            ),
             AiSpectrumCoprocessorTier::EdgeSpectrumClassifier => (
                 12.0,
                 0.25,
@@ -1192,7 +1198,11 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
         };
 
     let sniffer_w = if bp.include_passive_sniffer { 8.0 } else { 0.0 };
-    let sniffer_kg = if bp.include_passive_sniffer { 0.30 } else { 0.0 };
+    let sniffer_kg = if bp.include_passive_sniffer {
+        0.30
+    } else {
+        0.0
+    };
     let sniffer_cost = if bp.include_passive_sniffer { 1_600 } else { 0 };
     let df_w = if bp.include_df_array { 6.0 } else { 0.0 };
     let df_kg = if bp.include_df_array { 0.45 } else { 0.0 };
@@ -1210,11 +1220,12 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
     };
 
     let idle_rx_power_w = ((8.0_f64 + sniffer_w + df_w + ai_w) * 10.0).round() / 10.0;
-    let active_tx_power_w =
-        ((idle_rx_power_w + band_tx_w + jam_tx_w) * 10.0).round() / 10.0;
+    let active_tx_power_w = ((idle_rx_power_w + band_tx_w + jam_tx_w) * 10.0).round() / 10.0;
     let bat_wh = bp.battery_wh.max(10.0);
-    let battery_endurance_rx_min = ((bat_wh / idle_rx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
-    let battery_endurance_tx_min = ((bat_wh / active_tx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+    let battery_endurance_rx_min =
+        ((bat_wh / idle_rx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
+    let battery_endurance_tx_min =
+        ((bat_wh / active_tx_power_w.max(1.0)) * 60.0 * 10.0).round() / 10.0;
 
     let mut warnings = Vec::new();
     if emf.rf_jam_immune && jam_active {
@@ -1257,9 +1268,10 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
 
     let (crypto_cost, crypto_posture_note) = match bp.crypto_suite {
         CryptoSuiteTier::Cleartext => (0, "PLAINTEXT: Any passive sniffer captures full payload."),
-        CryptoSuiteTier::LegacyRsaEccBrokenByQpu => {
-            (150, "COMPROMISED: Shor's algorithm on QPU breaks handshake in seconds.")
-        }
+        CryptoSuiteTier::LegacyRsaEccBrokenByQpu => (
+            150,
+            "COMPROMISED: Shor's algorithm on QPU breaks handshake in seconds.",
+        ),
         CryptoSuiteTier::PqcMlKemAes256 => (
             450,
             "PUBLIC STANDARD: Safe vs. street/QPU Grover, BUT secret Class IV AI 2.0+QPU GF(2^8) shortcut threatens AES-256 on MW clusters.",
@@ -1277,10 +1289,11 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
     let tempest_kg = if bp.tempest_shielded { 0.45 } else { 0.0 };
     let tempest_cost = if bp.tempest_shielded { 1_400 } else { 0 };
     let bat_kg = (bat_wh / 420.0 * 100.0).round() / 100.0;
-    let total_mass_kg = ((base_ew.mass_kg + band_kg + ant_kg + ai_kg + sniffer_kg + df_kg + tempest_kg + bat_kg)
-        * 100.0)
-        .round()
-        / 100.0;
+    let total_mass_kg =
+        ((base_ew.mass_kg + band_kg + ant_kg + ai_kg + sniffer_kg + df_kg + tempest_kg + bat_kg)
+            * 100.0)
+            .round()
+            / 100.0;
     let estimated_cost_usd = base_ew.estimated_cost_usd
         + emf.base_cost_usd
         + ant_cost
@@ -1300,7 +1313,11 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
     );
 
     CommsEwSystemEval {
-        ecm_power: if jam_active { base_ew.effective_ew_power } else { 0 },
+        ecm_power: if jam_active {
+            base_ew.effective_ew_power
+        } else {
+            0
+        },
         eccm_rating: eccm.eccm_rating,
         rf_jam_immune: emf.rf_jam_immune || eccm.immune_to_rf_jamming,
         base_ew,

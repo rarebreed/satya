@@ -112,9 +112,12 @@ async fn test_gm_rbac_quotas_and_reclamation() {
         .await
         .unwrap();
     assert_eq!(admin_camp_res.status(), StatusCode::OK);
-    let admin_camp: CampaignSummary =
-        serde_json::from_slice(&to_bytes(admin_camp_res.into_body(), 64 * 1024).await.unwrap())
-            .unwrap();
+    let admin_camp: CampaignSummary = serde_json::from_slice(
+        &to_bytes(admin_camp_res.into_body(), 64 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
 
     // Non-owner USER cannot create a session directly inside another user's campaign or delete it
     let hijack_sess_res = app
@@ -168,7 +171,8 @@ async fn test_gm_rbac_quotas_and_reclamation() {
                     .header("Authorization", format!("Bearer {user_tok}"))
                     .header("Content-Type", "application/json")
                     .body(Body::from(
-                        json!({ "title": title, "description": format!("{title} ops") }).to_string(),
+                        json!({ "title": title, "description": format!("{title} ops") })
+                            .to_string(),
                     ))
                     .unwrap(),
             )
@@ -276,8 +280,7 @@ async fn test_gm_rbac_quotas_and_reclamation() {
         .await
         .unwrap();
     let quota: AccountQuotaUsage =
-        serde_json::from_slice(&to_bytes(quota_res.into_body(), 64 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(quota_res.into_body(), 64 * 1024).await.unwrap()).unwrap();
     assert_eq!(quota.campaigns_used, 2);
     assert_eq!(quota.sessions_used, 1);
 
@@ -379,11 +382,12 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
     }
 
     // Verify campaign_tag was unified to the campaign slug on saved_sessions
-    let stored_tag: String =
-        sqlx::query_scalar("SELECT campaign_tag FROM saved_sessions WHERE session_id = 'satyang-airlock'")
-            .fetch_one(state.auth.db_pool())
-            .await
-            .unwrap();
+    let stored_tag: String = sqlx::query_scalar(
+        "SELECT campaign_tag FROM saved_sessions WHERE session_id = 'satyang-airlock'",
+    )
+    .fetch_one(state.auth.db_pool())
+    .await
+    .unwrap();
     assert_eq!(stored_tag, "satyang");
 
     // 2. Sara searches by GM's exact email AND by @handle; neither response leaks GM's email
@@ -423,7 +427,8 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
                 .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
                 .header("Content-Type", "application/json")
                 .body(Body::from(
-                    json!({ "requested_role": "PLAYER", "message": "Ready to breach!" }).to_string(),
+                    json!({ "requested_role": "PLAYER", "message": "Ready to breach!" })
+                        .to_string(),
                 ))
                 .unwrap(),
         )
@@ -440,13 +445,12 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
     assert!(jr_sara.emailed_offline);
     assert!(jr_sara.approval_token.is_none());
 
-    let outbox_row = sqlx::query(
-        "SELECT to_email, subject, status FROM email_outbox WHERE request_id = ?1",
-    )
-    .bind(&jr_sara.request_id)
-    .fetch_one(state.auth.db_pool())
-    .await
-    .unwrap();
+    let outbox_row =
+        sqlx::query("SELECT to_email, subject, status FROM email_outbox WHERE request_id = ?1")
+            .bind(&jr_sara.request_id)
+            .fetch_one(state.auth.db_pool())
+            .await
+            .unwrap();
     assert_eq!(
         outbox_row.try_get::<String, _>("to_email").unwrap(),
         "gm_sean@satya.local"
@@ -472,10 +476,14 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/daise-blackout/join-requests")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
-                    json!({ "requested_role": "PLAYER", "message": "DAISE recon ready" }).to_string(),
+                    json!({ "requested_role": "PLAYER", "message": "DAISE recon ready" })
+                        .to_string(),
                 ))
                 .unwrap(),
         )
@@ -490,7 +498,9 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
     .unwrap();
     assert!(!jr_marcus.emailed_offline);
 
-    let pushed_pkt_raw = gm_rx.try_recv().expect("GM should receive live WS notification");
+    let pushed_pkt_raw = gm_rx
+        .try_recv()
+        .expect("GM should receive live WS notification");
     let pushed_pkt: AccountWsPacket = serde_json::from_str(&pushed_pkt_raw).unwrap();
     match pushed_pkt {
         AccountWsPacket::JoinRequestReceived { request } => {
@@ -512,12 +522,9 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         )
         .await
         .unwrap();
-    let incoming: JoinRequestsListResponse = serde_json::from_slice(
-        &to_bytes(incoming_res.into_body(), 64 * 1024)
-            .await
-            .unwrap(),
-    )
-    .unwrap();
+    let incoming: JoinRequestsListResponse =
+        serde_json::from_slice(&to_bytes(incoming_res.into_body(), 64 * 1024).await.unwrap())
+            .unwrap();
     assert_eq!(incoming.requests.len(), 2);
 
     let decide_res = app
@@ -568,10 +575,9 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         )
         .await
         .unwrap();
-    let dir_parsed: DirectorySearchResponse = serde_json::from_slice(
-        &to_bytes(dir_after.into_body(), 128 * 1024).await.unwrap(),
-    )
-    .unwrap();
+    let dir_parsed: DirectorySearchResponse =
+        serde_json::from_slice(&to_bytes(dir_after.into_body(), 128 * 1024).await.unwrap())
+            .unwrap();
     let satyang_sess = dir_parsed.gms[0]
         .campaigns
         .iter()
@@ -583,7 +589,10 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         satyang_sess.caller_membership_status,
         DirectoryMembershipStatus::ApprovedReady
     );
-    assert_eq!(satyang_sess.approval_token.as_deref(), Some(approval_token.as_str()));
+    assert_eq!(
+        satyang_sess.approval_token.as_deref(),
+        Some(approval_token.as_str())
+    );
 
     // 7. Wrong user (Marcus) CANNOT steal Sara's approval_token!
     let stolen_res = app
@@ -592,7 +601,10 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/join")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
                     json!({
@@ -630,12 +642,9 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         .await
         .unwrap();
     assert_eq!(join_ok_res.status(), StatusCode::OK);
-    let entered: SessionEnterResponse = serde_json::from_slice(
-        &to_bytes(join_ok_res.into_body(), 128 * 1024)
-            .await
-            .unwrap(),
-    )
-    .unwrap();
+    let entered: SessionEnterResponse =
+        serde_json::from_slice(&to_bytes(join_ok_res.into_body(), 128 * 1024).await.unwrap())
+            .unwrap();
     assert_eq!(entered.session_id, "satyang-airlock");
     assert_eq!(entered.session_mode, SessionMode::Ttrpg);
     assert_eq!(entered.self_participant.role, SessionRole::Player);
@@ -689,12 +698,9 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         )
         .await
         .unwrap();
-    let my_camps: CampaignListResponse = serde_json::from_slice(
-        &to_bytes(my_camps_res.into_body(), 64 * 1024)
-            .await
-            .unwrap(),
-    )
-    .unwrap();
+    let my_camps: CampaignListResponse =
+        serde_json::from_slice(&to_bytes(my_camps_res.into_body(), 64 * 1024).await.unwrap())
+            .unwrap();
     assert_eq!(my_camps.campaigns.len(), 2);
 
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -750,7 +756,10 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/campaigns/{}/session-requests", camp.campaign_id))
+                .uri(format!(
+                    "/api/campaigns/{}/session-requests",
+                    camp.campaign_id
+                ))
                 .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
                 .header("Content-Type", "application/json")
                 .body(Body::from(
@@ -774,7 +783,10 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
             Request::builder()
                 .method("GET")
                 .uri("/api/directory/search?q=@sara_valkyrie")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -785,15 +797,24 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         serde_json::from_slice(&to_bytes(search_res.into_body(), 64 * 1024).await.unwrap())
             .unwrap();
     assert_eq!(dir.gms.len(), 1);
-    assert_eq!(dir.gms[0].campaigns[0].campaign_id.as_deref(), Some(camp.campaign_id.as_str()));
+    assert_eq!(
+        dir.gms[0].campaigns[0].campaign_id.as_deref(),
+        Some(camp.campaign_id.as_str())
+    );
 
     let req_res = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/campaigns/{}/session-requests", camp.campaign_id))
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .uri(format!(
+                    "/api/campaigns/{}/session-requests",
+                    camp.campaign_id
+                ))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
                     json!({
@@ -835,15 +856,24 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         serde_json::from_slice(&to_bytes(incoming_res.into_body(), 64 * 1024).await.unwrap())
             .unwrap();
     assert_eq!(incoming.requests.len(), 1);
-    assert_eq!(incoming.requests[0].request_kind, JoinRequestKind::CreateSession);
-    assert_eq!(incoming.requests[0].session_title.as_deref(), Some("Night Watch"));
+    assert_eq!(
+        incoming.requests[0].request_kind,
+        JoinRequestKind::CreateSession
+    );
+    assert_eq!(
+        incoming.requests[0].session_title.as_deref(),
+        Some("Night Watch")
+    );
 
     let approve_res = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/join-requests/{}/decide", created_req.request_id))
+                .uri(format!(
+                    "/api/join-requests/{}/decide",
+                    created_req.request_id
+                ))
                 .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
                 .header("Content-Type", "application/json")
                 .body(Body::from(json!({ "approve": true }).to_string()))
@@ -867,14 +897,16 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         .await
         .unwrap();
     let saved: SavedSessionsListResponse =
-        serde_json::from_slice(&to_bytes(saved_res.into_body(), 64 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(saved_res.into_body(), 64 * 1024).await.unwrap()).unwrap();
     let created_sess = saved
         .sessions
         .iter()
         .find(|s| s.session_id == created_req.session_id)
         .expect("approved session should be provisioned in saved_sessions");
-    assert_eq!(created_sess.campaign_id.as_deref(), Some(camp.campaign_id.as_str()));
+    assert_eq!(
+        created_sess.campaign_id.as_deref(),
+        Some(camp.campaign_id.as_str())
+    );
     assert_eq!(created_sess.title.as_deref(), Some("Night Watch"));
     assert!(created_sess.has_ai_gm);
 
@@ -885,15 +917,17 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
             Request::builder()
                 .method("GET")
                 .uri("/api/join-requests/mine")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
         .await
         .unwrap();
     let mine: JoinRequestsListResponse =
-        serde_json::from_slice(&to_bytes(mine_res.into_body(), 64 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(mine_res.into_body(), 64 * 1024).await.unwrap()).unwrap();
     assert_eq!(mine.requests[0].status, JoinRequestStatus::Approved);
     let tok = mine.requests[0].approval_token.clone().unwrap();
 
@@ -903,7 +937,10 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/join")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
                     json!({
@@ -919,8 +956,7 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         .unwrap();
     assert_eq!(join_res.status(), StatusCode::OK);
     let entered: SessionEnterResponse =
-        serde_json::from_slice(&to_bytes(join_res.into_body(), 128 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(join_res.into_body(), 128 * 1024).await.unwrap()).unwrap();
     assert_eq!(entered.session_id, created_req.session_id);
     assert_eq!(entered.self_participant.role, SessionRole::Player);
 

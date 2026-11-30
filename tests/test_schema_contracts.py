@@ -486,11 +486,58 @@ def test_battlemap_2d_texture_catalog_matches_rust_wasm_registry() -> None:
 
     repo_root = Path(__file__).resolve().parent.parent
     rust_src = (
-        repo_root / "crates" / "satya-web" / "src" / "wasm_client" / "map_2d_art_textures.rs"
+        repo_root / "crates" / "satya-map-art" / "src" / "textures.rs"
     ).read_text(encoding="utf-8")
-    rust_files = re.findall(r'asset_file:\s*"([^"]+)"', rust_src)
-    py_files = [spec.filename for spec in BATTLEMAP_2D_TEXTURE_CATALOG]
+    rust_entries = {
+        asset: (int(span), hex_val.lower())
+        for asset, span, hex_val in re.findall(
+            r'asset_file:\s*"([^"]+)",\s*span_px:\s*(\d+),\s*fallback_hex:\s*"([^"]+)"',
+            rust_src,
+        )
+    }
+    py_entries = {
+        spec.filename: (spec.svg_span_px, spec.fallback_hex.lower())
+        for spec in BATTLEMAP_2D_TEXTURE_CATALOG
+    }
 
-    assert len(py_files) == 50
-    assert len(rust_files) == 50
-    assert set(py_files) == set(rust_files)
+    assert len(py_entries) == 50
+    assert len(rust_entries) == 50
+    assert py_entries == rust_entries
+
+
+def test_battlemap_prop_and_token_sprite_catalogs_match_rust_registry() -> None:
+    import re
+    from pathlib import Path
+    from satya_ml.texture_gen.prop_catalog import PROP_SPRITE_CATALOG
+    from satya_ml.texture_gen.token_catalog import TOKEN_SPRITE_CATALOG
+
+    repo_root = Path(__file__).resolve().parent.parent
+    prop_src = (
+        repo_root / "crates" / "satya-map-art" / "src" / "sprites.rs"
+    ).read_text(encoding="utf-8")
+    rust_props = {
+        stem: (int(w), int(h))
+        for _kind, stem, w, h in re.findall(
+            r'([A-Za-z0-9_]+)\s*=>\s*"([^"]+)"\s*\((\d+)\s*x\s*(\d+)',
+            prop_src,
+        )
+    }
+    py_props = {spec.id: (spec.base_w_cells, spec.base_h_cells) for spec in PROP_SPRITE_CATALOG}
+    assert len(py_props) == 159
+    assert len(rust_props) == 159
+    assert py_props == rust_props
+
+    token_src = (
+        repo_root / "crates" / "satya-map-art" / "src" / "token_sprites.rs"
+    ).read_text(encoding="utf-8")
+    rust_tokens = {
+        (preset, stem)
+        for preset, _stance, stem in re.findall(
+            r'"([^"]+)"\s*:\s*([A-Za-z0-9_]+)\s*=>\s*"([^"]+)"',
+            token_src,
+        )
+    }
+    py_tokens = {(spec.preset, spec.id) for spec in TOKEN_SPRITE_CATALOG}
+    assert len(py_tokens) == 59
+    assert len(rust_tokens) == 59
+    assert py_tokens == rust_tokens

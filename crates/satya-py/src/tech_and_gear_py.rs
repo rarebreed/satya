@@ -24,9 +24,9 @@ use satya_engine::economy_gear::{
     evaluate_contact_favor_request, evaluate_safehouse_compromise_check,
 };
 use satya_engine::electronic_warfare::{
-    CustomEwHardwareBlueprint, EccmHardeningId, EcmMethodId, EwHardwareRole,
-    NetworkIntrusionPhase, SurveillanceNodeKind, evaluate_custom_ew_hardware_design,
-    evaluate_ecm_vs_eccm_contest, evaluate_network_or_sensor_intrusion,
+    CustomEwHardwareBlueprint, EccmHardeningId, EcmMethodId, EwHardwareRole, NetworkIntrusionPhase,
+    SurveillanceNodeKind, evaluate_custom_ew_hardware_design, evaluate_ecm_vs_eccm_contest,
+    evaluate_network_or_sensor_intrusion,
 };
 use satya_engine::engineering_design::{
     ArmorCoverageTier, ArmorMaterialArchitecture, BuildOutcomeQuality, BulletConstructionKind,
@@ -185,11 +185,7 @@ fn opt_serde<T: serde::de::DeserializeOwned>(
     }
 }
 
-fn inject_kind_tag(
-    obj_opt: Option<PyJsonInput<'_>>,
-    tag: &str,
-    context: &str,
-) -> PyResult<Value> {
+fn inject_kind_tag(obj_opt: Option<PyJsonInput<'_>>, tag: &str, context: &str) -> PyResult<Value> {
     let mut val = match obj_opt {
         Some(bound) => {
             let v = py_to_json_value(&bound, context)?;
@@ -201,9 +197,11 @@ fn inject_kind_tag(
         }
         None => Value::Object(Map::new()),
     };
-    let map = val
-        .as_object_mut()
-        .ok_or_else(|| to_py_err(format!("{context} payload must be a mapping or JSON object")))?;
+    let map = val.as_object_mut().ok_or_else(|| {
+        to_py_err(format!(
+            "{context} payload must be a mapping or JSON object"
+        ))
+    })?;
     map.insert("kind".to_string(), Value::String(tag.to_string()));
     Ok(val)
 }
@@ -452,9 +450,9 @@ pub fn evaluate_multi_spectrum_stealth(
             DigitalRfHygiene::AirGappedFaradayPouch,
         )?,
         social_wardrobe_fit: match raw.social_wardrobe_fit.as_deref() {
-            Some(s) if !s.trim().is_empty() => {
-                Some(parse_serde_enum_ci::<SocialStealthWardrobeFit>(s, "social_wardrobe_fit")?)
-            }
+            Some(s) if !s.trim().is_empty() => Some(
+                parse_serde_enum_ci::<SocialStealthWardrobeFit>(s, "social_wardrobe_fit")?,
+            ),
             _ => None,
         },
         cover_identity_pr_bonus: raw.cover_identity_pr_bonus,
@@ -855,8 +853,10 @@ pub fn evaluate_environmental_hazard(
             gm_pair,
         } => {
             let st = parse_serde_enum_ci::<SepsisStage>(&current_stage, "sepsis_stage")?;
-            let ct =
-                parse_serde_enum_ci::<WoundContaminationLevel>(&contamination, "wound_contamination")?;
+            let ct = parse_serde_enum_ci::<WoundContaminationLevel>(
+                &contamination,
+                "wound_contamination",
+            )?;
             to_py_object(
                 py,
                 &evaluate_wound_sepsis(
@@ -1200,7 +1200,10 @@ pub fn evaluate_custom_ew_hardware(
         battery_wh: p.battery_wh,
         workshop: parse_coded_enum::<WorkshopFacilityTier>(&p.workshop, "workshop_tier")?,
         complexity: parse_coded_enum::<ProjectClockComplexity>(&p.complexity, "complexity")?,
-        build_outcome: parse_serde_enum_ci::<BuildOutcomeQuality>(&p.build_outcome, "build_outcome")?,
+        build_outcome: parse_serde_enum_ci::<BuildOutcomeQuality>(
+            &p.build_outcome,
+            "build_outcome",
+        )?,
     };
     to_py_object(py, &evaluate_custom_ew_hardware_design(&bp))
 }
@@ -1232,8 +1235,8 @@ pub fn register_tech_and_gear_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
 
     #[test]
@@ -1393,21 +1396,45 @@ mod tests {
             );
 
             for (kind, body) in [
-                ("fall_impact", r#"{"height_m":10.0,"surface":"hardwood_asphalt_concrete"}"#),
-                ("dehydration", r#"{"env":"hot_arid_desert_or_jungle_tactical","water_consumed_liters":2.0}"#),
+                (
+                    "fall_impact",
+                    r#"{"height_m":10.0,"surface":"hardwood_asphalt_concrete"}"#,
+                ),
+                (
+                    "dehydration",
+                    r#"{"env":"hot_arid_desert_or_jungle_tactical","water_consumed_liters":2.0}"#,
+                ),
                 ("radiation", r#"{"cumulative_sieverts_sv":2.5}"#),
-                ("electrical_shock", r#"{"tier":"industrial_three_phase480_v_to5k_v","wet_or_submerged":true}"#),
-                ("weather_footing", r#"{"wind":"gale36_to65_kmh","traction":"black_ice","range_m":400.0}"#),
-                ("wound_sepsis", r#"{"current_stage":"stage1_localized_infection","contamination":"dirty_field_or_second_degree_burn","antibiotics_active":true}"#),
+                (
+                    "electrical_shock",
+                    r#"{"tier":"industrial_three_phase480_v_to5k_v","wet_or_submerged":true}"#,
+                ),
+                (
+                    "weather_footing",
+                    r#"{"wind":"gale36_to65_kmh","traction":"black_ice","range_m":400.0}"#,
+                ),
+                (
+                    "wound_sepsis",
+                    r#"{"current_stage":"stage1_localized_infection","contamination":"dirty_field_or_second_degree_burn","antibiotics_active":true}"#,
+                ),
             ] {
                 let v = evaluate_environmental_hazard(py, kind, Some(py_s(body))).unwrap();
                 assert!(py_to_value(v.bind(py)).unwrap().is_object());
             }
 
             for (kind, body) in [
-                ("melee", r#"{"chassis":"AXE_BREACHER","material":"TOOL_STEEL_S7","tuning":"HEAVY_IMPACT","workshop":"COMMERCIAL_CNC","outcome":"masterwork_extraordinary"}"#),
-                ("armor", r#"{"material":"BORON_CARBIDE","coverage":"TACTICAL_CARRIER","workshop":"FIELD_BENCH","outcome":"rushed_or_breached"}"#),
-                ("firearm", r#"{"caliber":"nato556x45","bullet":"ARMOR_PIERCING_AP","workshop":"COMMERCIAL_CNC","muzzle_device":"sound_suppressor"}"#),
+                (
+                    "melee",
+                    r#"{"chassis":"AXE_BREACHER","material":"TOOL_STEEL_S7","tuning":"HEAVY_IMPACT","workshop":"COMMERCIAL_CNC","outcome":"masterwork_extraordinary"}"#,
+                ),
+                (
+                    "armor",
+                    r#"{"material":"BORON_CARBIDE","coverage":"TACTICAL_CARRIER","workshop":"FIELD_BENCH","outcome":"rushed_or_breached"}"#,
+                ),
+                (
+                    "firearm",
+                    r#"{"caliber":"nato556x45","bullet":"ARMOR_PIERCING_AP","workshop":"COMMERCIAL_CNC","muzzle_device":"sound_suppressor"}"#,
+                ),
             ] {
                 let v = evaluate_custom_gear_design(py, kind, Some(py_s(body))).unwrap();
                 assert!(py_to_value(v.bind(py)).unwrap().is_object());
@@ -1443,7 +1470,10 @@ mod tests {
                 false,
             )
             .unwrap();
-            assert_eq!(py_to_value(chassis_dmg.bind(py)).unwrap()["emp_reboot_ticks"], 40);
+            assert_eq!(
+                py_to_value(chassis_dmg.bind(py)).unwrap()["emp_reboot_ticks"],
+                40
+            );
 
             let codesign = evaluate_human_ai_codesign(
                 py,

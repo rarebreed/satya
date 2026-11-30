@@ -8,7 +8,7 @@ use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 use crate::wasm_client::character_sheet::{
-    CarryPlacementState, CharacterSheetState, CustomCarriedItem, render_character_sheet,
+    CharacterSheetState, CustomCarriedItem, render_character_sheet,
 };
 use crate::wasm_client::dom::{prompt_save_bytes, set_html, set_text, slugify_identifier};
 pub use crate::wasm_client::equipment_builder_views::*;
@@ -17,7 +17,7 @@ use satya_engine::{
     AiArchitectureParadigm, AiSpectrumCoprocessorTier, AmmoCaliberId, AntennaFormFactor,
     AntiTankGuidanceKind, AntiTankLauncherClass, AntiTankWarheadKind, AntiTankWeaponBlueprint,
     BarrelMountingType, BuildOutcomeQuality, BulletConstructionKind, CarrySlotKind,
-    CenterOfGravityProfile, CommsEwSystemBlueprint, CommsRangeBand,
+    CenterOfGravityProfile, CodedEnum, CommsEwSystemBlueprint, CommsRangeBand,
     ComputeAcceleratorTier, CryptoSuiteTier, CustomDroneBlueprint, CustomFirearmBlueprint,
     DroneActuatorKind, DroneChassisClass, DroneControlLinkMode, DroneCoolingSystemKind,
     DroneModuleId, DroneOpticsKind, DronePowerplantKind, EccmHardeningId, EmfMediumBand,
@@ -25,7 +25,8 @@ use satya_engine::{
     PortableComputeBlueprint, PortableComputeFormFactor, ProjectClockComplexity,
     StorageCapacityTier, WeaponAccessoryId, WeaponFeedType, WeaponPlatformSize,
     WorkshopFacilityTier, evaluate_anti_tank_weapon_design, evaluate_comms_ew_system_design,
-    evaluate_custom_drone_design, evaluate_portable_compute_design, evaluate_weapon_with_accessories,
+    evaluate_custom_drone_design, evaluate_portable_compute_design,
+    evaluate_weapon_with_accessories,
 };
 
 /// Active sub-builder category inside `#notebook-pane-equipment`.
@@ -172,32 +173,56 @@ pub const EQUIPMENT_PRESETS: &[(&str, EquipmentBuilderCategory, &str)] = &[
     ),
 ];
 
+/// Shared workshop tier, clock complexity, and build outcome across all builder categories.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FabricationSettings {
+    pub workshop: WorkshopFacilityTier,
+    pub complexity: ProjectClockComplexity,
+    pub build_outcome: BuildOutcomeQuality,
+}
+
+impl Default for FabricationSettings {
+    fn default() -> Self {
+        Self {
+            workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+            complexity: ProjectClockComplexity::CustomSubassembly,
+            build_outcome: BuildOutcomeQuality::CleanStandard,
+        }
+    }
+}
+
+/// Custom firearm / anti-tank drafting fields for Category 1 of the Equipment Builder.
+#[derive(Debug, Clone)]
+pub struct FirearmBuilderDraft {
+    pub mode: EquipmentWeaponMode,
+    pub name: String,
+    pub size: WeaponPlatformSize,
+    pub caliber: AmmoCaliberId,
+    pub bullet: BulletConstructionKind,
+    pub handload_q: f64,
+    pub action: FirearmActionType,
+    pub feed: WeaponFeedType,
+    pub capacity: i32,
+    pub barrel_cm: f64,
+    pub oal_cm: f64,
+    pub unloaded_kg: f64,
+    pub barrel_mount: BarrelMountingType,
+    pub muzzle: MuzzleDeviceType,
+    pub cog: CenterOfGravityProfile,
+    pub tau: f64,
+    pub barrel_q: f64,
+    pub mfg_q: i32,
+    pub eval_range_m: f64,
+    pub accessories: Vec<WeaponAccessoryId>,
+}
+
 /// Complete client state for the 4-category Equipment Builder (`#notebook-pane-equipment`).
 #[derive(Debug, Clone)]
 pub struct EquipmentBuilderState {
     pub active_category: EquipmentBuilderCategory,
     pub selected_preset_id: String,
     // --- Category 1: Weapons ---
-    pub weapon_mode: EquipmentWeaponMode,
-    pub weapon_name: String,
-    pub weapon_size: WeaponPlatformSize,
-    pub weapon_caliber: AmmoCaliberId,
-    pub weapon_bullet: BulletConstructionKind,
-    pub weapon_handload_q: f64,
-    pub weapon_action: FirearmActionType,
-    pub weapon_feed: WeaponFeedType,
-    pub weapon_capacity: i32,
-    pub weapon_barrel_cm: f64,
-    pub weapon_oal_cm: f64,
-    pub weapon_unloaded_kg: f64,
-    pub weapon_barrel_mount: BarrelMountingType,
-    pub weapon_muzzle: MuzzleDeviceType,
-    pub weapon_cog: CenterOfGravityProfile,
-    pub weapon_tau: f64,
-    pub weapon_barrel_q: f64,
-    pub weapon_mfg_q: i32,
-    pub weapon_eval_range_m: f64,
-    pub weapon_accessories: Vec<WeaponAccessoryId>,
+    pub firearm: FirearmBuilderDraft,
     pub anti_tank: AntiTankWeaponBlueprint,
     // --- Category 2: Drones ---
     pub drone: CustomDroneBlueprint,
@@ -206,9 +231,7 @@ pub struct EquipmentBuilderState {
     // --- Category 4: Portable Computing ---
     pub compute: PortableComputeBlueprint,
     // --- Shared Fabrication Tier ---
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    pub fab: FabricationSettings,
 }
 
 impl Default for EquipmentBuilderState {
@@ -218,30 +241,32 @@ impl Default for EquipmentBuilderState {
         Self {
             active_category: EquipmentBuilderCategory::Weapons,
             selected_preset_id: "wpn_suppressed_300blk".to_string(),
-            weapon_mode: EquipmentWeaponMode::Firearm,
-            weapon_name: "Suppressed .300 BLK Tactical Carbine".to_string(),
-            weapon_size: size,
-            weapon_caliber: AmmoCaliberId::Blackout300Subsonic,
-            weapon_bullet: BulletConstructionKind::SubsonicHeavy,
-            weapon_handload_q: 0.5,
-            weapon_action: d.default_action,
-            weapon_feed: d.default_feed,
-            weapon_capacity: d.default_capacity,
-            weapon_barrel_cm: 24.0,
-            weapon_oal_cm: 68.0,
-            weapon_unloaded_kg: 2.85,
-            weapon_barrel_mount: d.barrel_mounting,
-            weapon_muzzle: MuzzleDeviceType::SoundSuppressor,
-            weapon_cog: CenterOfGravityProfile::ChamberNeutral,
-            weapon_tau: 0.5,
-            weapon_barrel_q: 1.0,
-            weapon_mfg_q: 1,
-            weapon_eval_range_m: 100.0,
-            weapon_accessories: vec![
-                WeaponAccessoryId::Lpvo1To8VariableOptic,
-                WeaponAccessoryId::IrLaserDesignatorPeq,
-                WeaponAccessoryId::FoldingCollapsibleStock,
-            ],
+            firearm: FirearmBuilderDraft {
+                mode: EquipmentWeaponMode::Firearm,
+                name: "Suppressed .300 BLK Tactical Carbine".to_string(),
+                size,
+                caliber: AmmoCaliberId::Blackout300Subsonic,
+                bullet: BulletConstructionKind::SubsonicHeavy,
+                handload_q: 0.5,
+                action: d.default_action,
+                feed: d.default_feed,
+                capacity: d.default_capacity,
+                barrel_cm: 24.0,
+                oal_cm: 68.0,
+                unloaded_kg: 2.85,
+                barrel_mount: d.barrel_mounting,
+                muzzle: MuzzleDeviceType::SoundSuppressor,
+                cog: CenterOfGravityProfile::ChamberNeutral,
+                tau: 0.5,
+                barrel_q: 1.0,
+                mfg_q: 1,
+                eval_range_m: 100.0,
+                accessories: vec![
+                    WeaponAccessoryId::Lpvo1To8VariableOptic,
+                    WeaponAccessoryId::IrLaserDesignatorPeq,
+                    WeaponAccessoryId::FoldingCollapsibleStock,
+                ],
+            },
             anti_tank: AntiTankWeaponBlueprint {
                 name: "Soft-Launch Top-Attack Guided ATGM".to_string(),
                 launcher: AntiTankLauncherClass::SoftLaunchTopAttackAtgm,
@@ -310,9 +335,7 @@ impl Default for EquipmentBuilderState {
                 complexity: ProjectClockComplexity::CustomSubassembly,
                 build_outcome: BuildOutcomeQuality::CleanStandard,
             },
-            workshop: WorkshopFacilityTier::CommercialCncMachineShop,
-            complexity: ProjectClockComplexity::CustomSubassembly,
-            build_outcome: BuildOutcomeQuality::CleanStandard,
+            fab: FabricationSettings::default(),
         }
     }
 }
@@ -321,64 +344,65 @@ impl EquipmentBuilderState {
     /// Materializes a [`CustomFirearmBlueprint`] synchronized with shared workshop/complexity settings.
     #[must_use]
     pub fn firearm_blueprint(&self) -> CustomFirearmBlueprint {
+        let f = &self.firearm;
         CustomFirearmBlueprint {
-            name: self.weapon_size.label(),
-            caliber: self.weapon_caliber,
-            bullet: self.weapon_bullet,
-            handload_quality_q: self.weapon_handload_q,
-            action_type: self.weapon_action,
-            feed_type: self.weapon_feed,
-            capacity_rounds: self.weapon_capacity,
-            barrel_length_cm: self.weapon_barrel_cm,
-            overall_length_cm: self.weapon_oal_cm,
-            unloaded_weight_kg: self.weapon_unloaded_kg,
-            barrel_mounting: self.weapon_barrel_mount,
-            muzzle_device: self.weapon_muzzle,
-            center_of_gravity: self.weapon_cog,
-            requested_tolerance_tau: self.weapon_tau,
-            requested_barrel_quality_q: self.weapon_barrel_q,
-            requested_mfg_quality_q: self.weapon_mfg_q,
-            workshop: self.workshop,
-            complexity: self.complexity,
-            build_outcome: self.build_outcome,
+            name: f.size.label(),
+            caliber: f.caliber,
+            bullet: f.bullet,
+            handload_quality_q: f.handload_q,
+            action_type: f.action,
+            feed_type: f.feed,
+            capacity_rounds: f.capacity,
+            barrel_length_cm: f.barrel_cm,
+            overall_length_cm: f.oal_cm,
+            unloaded_weight_kg: f.unloaded_kg,
+            barrel_mounting: f.barrel_mount,
+            muzzle_device: f.muzzle,
+            center_of_gravity: f.cog,
+            requested_tolerance_tau: f.tau,
+            requested_barrel_quality_q: f.barrel_q,
+            requested_mfg_quality_q: f.mfg_q,
+            workshop: self.fab.workshop,
+            complexity: self.fab.complexity,
+            build_outcome: self.fab.build_outcome,
         }
     }
 
     /// Applies shared workshop/complexity/outcome settings to the Anti-Tank, Drone, Comms/EW, and Compute blueprints.
     fn sync_shared_workshop(&mut self) {
-        self.anti_tank.workshop = self.workshop;
-        self.anti_tank.complexity = self.complexity;
-        self.anti_tank.build_outcome = self.build_outcome;
-        self.drone.workshop = self.workshop;
-        self.drone.complexity = self.complexity;
-        self.drone.build_outcome = self.build_outcome;
-        self.comms_ew.workshop = self.workshop;
-        self.comms_ew.complexity = self.complexity;
-        self.comms_ew.build_outcome = self.build_outcome;
-        self.compute.workshop = self.workshop;
-        self.compute.complexity = self.complexity;
-        self.compute.build_outcome = self.build_outcome;
+        self.anti_tank.workshop = self.fab.workshop;
+        self.anti_tank.complexity = self.fab.complexity;
+        self.anti_tank.build_outcome = self.fab.build_outcome;
+        self.drone.workshop = self.fab.workshop;
+        self.drone.complexity = self.fab.complexity;
+        self.drone.build_outcome = self.fab.build_outcome;
+        self.comms_ew.workshop = self.fab.workshop;
+        self.comms_ew.complexity = self.fab.complexity;
+        self.comms_ew.build_outcome = self.fab.build_outcome;
+        self.compute.workshop = self.fab.workshop;
+        self.compute.complexity = self.fab.complexity;
+        self.compute.build_outcome = self.fab.build_outcome;
     }
 
     /// Applies platform-size defaults when the user picks a new weapon size class.
     pub fn apply_weapon_size_defaults(&mut self, size: WeaponPlatformSize) {
-        self.weapon_size = size;
+        self.firearm.size = size;
         if size == WeaponPlatformSize::AntiTankLauncher {
-            self.weapon_mode = EquipmentWeaponMode::AntiTank;
+            self.firearm.mode = EquipmentWeaponMode::AntiTank;
             return;
         }
-        self.weapon_mode = EquipmentWeaponMode::Firearm;
+        self.firearm.mode = EquipmentWeaponMode::Firearm;
         let d = size.defaults();
-        self.weapon_caliber = d.default_caliber;
-        self.weapon_action = d.default_action;
-        self.weapon_feed = d.default_feed;
-        self.weapon_capacity = d.default_capacity;
-        self.weapon_barrel_cm = d.barrel_length_cm;
-        self.weapon_oal_cm = d.overall_length_cm;
-        self.weapon_unloaded_kg = d.unloaded_weight_kg;
-        self.weapon_barrel_mount = d.barrel_mounting;
-        self.weapon_cog = d.center_of_gravity;
-        self.weapon_accessories.retain(|acc| {
+        self.firearm.caliber = d.default_caliber;
+        self.firearm.action = d.default_action;
+        self.firearm.feed = d.default_feed;
+        self.firearm.capacity = d.default_capacity;
+        self.firearm.barrel_cm = d.barrel_length_cm;
+        self.firearm.oal_cm = d.overall_length_cm;
+        self.firearm.unloaded_kg = d.unloaded_weight_kg;
+        self.firearm.barrel_mount = d.barrel_mounting;
+        self.firearm.cog = d.center_of_gravity;
+        self.firearm.accessories.retain(|acc| {
             let s = acc.spec();
             match s.slot {
                 satya_engine::WeaponMountSlot::TopOptic => {
@@ -399,27 +423,27 @@ impl EquipmentBuilderState {
     #[must_use]
     pub fn evaluate_active_summary(&self) -> EquipmentSummaryTelemetry {
         match self.active_category {
-            EquipmentBuilderCategory::Weapons => match self.weapon_mode {
+            EquipmentBuilderCategory::Weapons => match self.firearm.mode {
                 EquipmentWeaponMode::Firearm => {
                     let res = evaluate_weapon_with_accessories(
                         &self.firearm_blueprint(),
-                        self.weapon_size,
-                        &self.weapon_accessories,
-                        self.weapon_eval_range_m,
+                        self.firearm.size,
+                        &self.firearm.accessories,
+                        self.firearm.eval_range_m,
                     );
                     let b = &res.base.ballistics;
                     EquipmentSummaryTelemetry {
-                        item_name: self.weapon_name.clone(),
+                        item_name: self.firearm.name.clone(),
                         sheet_category: "Custom Weapon",
                         mass_kg: res.total_loaded_mass_kg,
                         length_cm: res.folded_oal_cm,
                         cost_usd: res.total_cost_usd,
                         access_label: res.access_class.as_str(),
-                        default_slot: self.weapon_size.defaults().default_carry_slot,
+                        default_slot: self.firearm.size.defaults().default_carry_slot,
                         notes_summary: format!(
                             "{} | {} | KE {}J | Imp {} | Pen {} | Rec {} | Acc {} | Rel {} | Aim Δ{}",
-                            self.weapon_size.label(),
-                            self.weapon_caliber.label(),
+                            self.firearm.size.label(),
+                            self.firearm.caliber.label(),
                             b.impact_energy_joules.round() as i64,
                             b.raw_ballistic_impact,
                             b.base_armor_pen,
@@ -525,7 +549,11 @@ impl EquipmentBuilderState {
                         ev.effective_ram_gb,
                         ev.effective_storage_tb,
                         ev.runtime_peak_min,
-                        if ev.air_gap_scada_ready { "READY" } else { "NO" },
+                        if ev.air_gap_scada_ready {
+                            "READY"
+                        } else {
+                            "NO"
+                        },
                         ev.intrusion_delta_tool,
                     ),
                 }
@@ -536,53 +564,58 @@ impl EquipmentBuilderState {
     /// Loads one of the canonical presets across any of the 4 equipment categories.
     pub fn apply_preset(&mut self, preset_id: &str) {
         self.selected_preset_id = preset_id.to_string();
+        let FabricationSettings {
+            workshop,
+            complexity,
+            build_outcome,
+        } = self.fab;
         match preset_id {
             "wpn_service_9mm" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
                 self.apply_weapon_size_defaults(WeaponPlatformSize::ServiceSidearm);
-                self.weapon_name = "Custom 9x19mm Tactical Sidearm".to_string();
-                self.weapon_bullet = BulletConstructionKind::HollowPointJhp;
-                self.weapon_muzzle = MuzzleDeviceType::BareCrown;
-                self.weapon_accessories = vec![
+                self.firearm.name = "Custom 9x19mm Tactical Sidearm".to_string();
+                self.firearm.bullet = BulletConstructionKind::HollowPointJhp;
+                self.firearm.muzzle = MuzzleDeviceType::BareCrown;
+                self.firearm.accessories = vec![
                     WeaponAccessoryId::MicroRedDotReflex,
                     WeaponAccessoryId::WeaponLightWhiteIr,
                 ];
-                self.weapon_eval_range_m = 25.0;
+                self.firearm.eval_range_m = 25.0;
             }
             "wpn_suppressed_300blk" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
                 self.apply_weapon_size_defaults(WeaponPlatformSize::Carbine);
-                self.weapon_name = "Suppressed .300 BLK Tactical Carbine".to_string();
-                self.weapon_caliber = AmmoCaliberId::Blackout300Subsonic;
-                self.weapon_bullet = BulletConstructionKind::SubsonicHeavy;
-                self.weapon_barrel_cm = 24.0;
-                self.weapon_oal_cm = 68.0;
-                self.weapon_unloaded_kg = 2.85;
-                self.weapon_muzzle = MuzzleDeviceType::SoundSuppressor;
-                self.weapon_accessories = vec![
+                self.firearm.name = "Suppressed .300 BLK Tactical Carbine".to_string();
+                self.firearm.caliber = AmmoCaliberId::Blackout300Subsonic;
+                self.firearm.bullet = BulletConstructionKind::SubsonicHeavy;
+                self.firearm.barrel_cm = 24.0;
+                self.firearm.oal_cm = 68.0;
+                self.firearm.unloaded_kg = 2.85;
+                self.firearm.muzzle = MuzzleDeviceType::SoundSuppressor;
+                self.firearm.accessories = vec![
                     WeaponAccessoryId::Lpvo1To8VariableOptic,
                     WeaponAccessoryId::IrLaserDesignatorPeq,
                     WeaponAccessoryId::FoldingCollapsibleStock,
                 ];
-                self.weapon_eval_range_m = 100.0;
+                self.firearm.eval_range_m = 100.0;
             }
             "wpn_amr_50bmg" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
                 self.apply_weapon_size_defaults(WeaponPlatformSize::AntiMaterielRifle);
-                self.weapon_name = ".50 BMG Long-Range Anti-Materiel Rifle".to_string();
-                self.weapon_bullet = BulletConstructionKind::ArmorPiercingAp;
-                self.weapon_muzzle = MuzzleDeviceType::MuzzleBrakeCompensator;
-                self.weapon_accessories = vec![
+                self.firearm.name = ".50 BMG Long-Range Anti-Materiel Rifle".to_string();
+                self.firearm.bullet = BulletConstructionKind::ArmorPiercingAp;
+                self.firearm.muzzle = MuzzleDeviceType::MuzzleBrakeCompensator;
+                self.firearm.accessories = vec![
                     WeaponAccessoryId::SmartBallisticComputerScope2035,
                     WeaponAccessoryId::ClipOnThermalFlirWeaponSight,
                     WeaponAccessoryId::BipodOrShootingTripod,
                 ];
-                self.weapon_eval_range_m = 800.0;
+                self.firearm.eval_range_m = 800.0;
             }
             "wpn_atgm_top_attack" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
-                self.weapon_size = WeaponPlatformSize::AntiTankLauncher;
-                self.weapon_mode = EquipmentWeaponMode::AntiTank;
+                self.firearm.size = WeaponPlatformSize::AntiTankLauncher;
+                self.firearm.mode = EquipmentWeaponMode::AntiTank;
                 self.anti_tank.name = "Soft-Launch Top-Attack Guided ATGM".to_string();
                 self.anti_tank.launcher = AntiTankLauncherClass::SoftLaunchTopAttackAtgm;
                 self.anti_tank.warhead = AntiTankWarheadKind::TandemHeatEraDefeat;
@@ -607,9 +640,9 @@ impl EquipmentBuilderState {
                     ],
                     extra_armor_pr: 0,
                     emp_hardened: true,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "drn_penn_coillce_eod" => {
@@ -631,9 +664,9 @@ impl EquipmentBuilderState {
                     ],
                     extra_armor_pr: 2,
                     emp_hardened: true,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "drn_ice_fixed_wing" => {
@@ -655,9 +688,9 @@ impl EquipmentBuilderState {
                     ],
                     extra_armor_pr: 0,
                     emp_hardened: false,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "drn_heavy_vtol_armed" => {
@@ -679,9 +712,9 @@ impl EquipmentBuilderState {
                     ],
                     extra_armor_pr: 2,
                     emp_hardened: true,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "ew_cognitive_manpack" => {
@@ -702,9 +735,9 @@ impl EquipmentBuilderState {
                     tempest_shielded: true,
                     rf_stealth_baffled: true,
                     battery_wh: 220.0,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "ew_60ghz_lpi_bridge" => {
@@ -725,9 +758,9 @@ impl EquipmentBuilderState {
                     tempest_shielded: true,
                     rf_stealth_baffled: true,
                     battery_wh: 120.0,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "ew_fso_optical_link" => {
@@ -748,9 +781,9 @@ impl EquipmentBuilderState {
                     tempest_shielded: true,
                     rf_stealth_baffled: true,
                     battery_wh: 140.0,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "cmp_airgap_deck" => {
@@ -769,9 +802,9 @@ impl EquipmentBuilderState {
                     hardware_killswitches: true,
                     crypto_zeroize_deadman: true,
                     emp_faraday_chassis: true,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "cmp_burner_phone" => {
@@ -786,9 +819,9 @@ impl EquipmentBuilderState {
                     hardware_killswitches: true,
                     crypto_zeroize_deadman: true,
                     emp_faraday_chassis: false,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             "cmp_pelican_cluster" => {
@@ -808,14 +841,47 @@ impl EquipmentBuilderState {
                     hardware_killswitches: true,
                     crypto_zeroize_deadman: true,
                     emp_faraday_chassis: true,
-                    workshop: self.workshop,
-                    complexity: self.complexity,
-                    build_outcome: self.build_outcome,
+                    workshop,
+                    complexity,
+                    build_outcome,
                 };
             }
             _ => {}
         }
         self.sync_shared_workshop();
+    }
+
+    fn set_coded<T: CodedEnum>(slot: &mut T, raw: &str) {
+        if let Some(v) = T::from_code_str(raw) {
+            *slot = v;
+        }
+    }
+
+    fn set_clamped<T: std::str::FromStr + PartialOrd + Copy>(
+        slot: &mut T,
+        raw: &str,
+        min: T,
+        max: T,
+    ) {
+        if let Ok(v) = raw.parse::<T>() {
+            *slot = if v.partial_cmp(&min).is_none_or(|o| o.is_lt()) {
+                min
+            } else if v > max {
+                max
+            } else {
+                v
+            };
+        }
+    }
+
+    fn toggle_coded_in_vec<T: CodedEnum + PartialEq>(vec: &mut Vec<T>, code: &str) {
+        if let Some(item) = T::from_code_str(code) {
+            if let Some(pos) = vec.iter().position(|x| *x == item) {
+                vec.remove(pos);
+            } else {
+                vec.push(item);
+            }
+        }
     }
 
     /// Unified field setter driven by `window.satyaEquipUpdateField(field, value)`.
@@ -824,38 +890,30 @@ impl EquipmentBuilderState {
         match field {
             // Shared fabrication controls
             "workshop" => {
-                if let Some(v) = WorkshopFacilityTier::from_code_str(trimmed) {
-                    self.workshop = v;
-                    self.sync_shared_workshop();
-                }
+                Self::set_coded(&mut self.fab.workshop, trimmed);
+                self.sync_shared_workshop();
             }
             "complexity" => {
-                if let Some(v) = ProjectClockComplexity::from_code_str(trimmed) {
-                    self.complexity = v;
-                    self.sync_shared_workshop();
-                }
+                Self::set_coded(&mut self.fab.complexity, trimmed);
+                self.sync_shared_workshop();
             }
             "build_outcome" => {
-                self.build_outcome = match trimmed {
-                    "masterwork" => BuildOutcomeQuality::MasterworkExtraordinary,
-                    "rushed" => BuildOutcomeQuality::RushedOrBreached,
-                    _ => BuildOutcomeQuality::CleanStandard,
-                };
+                Self::set_coded(&mut self.fab.build_outcome, trimmed);
                 self.sync_shared_workshop();
             }
             // Weapons
             "weapon_mode" => {
-                self.weapon_mode = if trimmed == "anti_tank" {
+                self.firearm.mode = if trimmed == "anti_tank" {
                     EquipmentWeaponMode::AntiTank
                 } else {
                     EquipmentWeaponMode::Firearm
                 };
             }
             "weapon_name" => {
-                if self.weapon_mode == EquipmentWeaponMode::AntiTank {
+                if self.firearm.mode == EquipmentWeaponMode::AntiTank {
                     self.anti_tank.name = trimmed.to_string();
                 } else {
-                    self.weapon_name = trimmed.to_string();
+                    self.firearm.name = trimmed.to_string();
                 }
             }
             "weapon_size" => {
@@ -863,127 +921,41 @@ impl EquipmentBuilderState {
                     self.apply_weapon_size_defaults(s);
                 }
             }
-            "weapon_caliber" => {
-                if let Some(v) = AmmoCaliberId::from_code_str(trimmed) {
-                    self.weapon_caliber = v;
-                }
-            }
-            "weapon_bullet" => {
-                if let Some(v) = BulletConstructionKind::from_code_str(trimmed) {
-                    self.weapon_bullet = v;
-                }
-            }
+            "weapon_caliber" => Self::set_coded(&mut self.firearm.caliber, trimmed),
+            "weapon_bullet" => Self::set_coded(&mut self.firearm.bullet, trimmed),
             "weapon_handload_q" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_handload_q = v.clamp(-1.5, 1.0);
-                }
+                Self::set_clamped(&mut self.firearm.handload_q, trimmed, -1.5, 1.0)
             }
-            "weapon_action" => {
-                if let Some(v) = FirearmActionType::from_code_str(trimmed) {
-                    self.weapon_action = v;
-                }
-            }
-            "weapon_feed" => {
-                if let Some(v) = WeaponFeedType::from_code_str(trimmed) {
-                    self.weapon_feed = v;
-                }
-            }
-            "weapon_capacity" => {
-                if let Ok(v) = trimmed.parse::<i32>() {
-                    self.weapon_capacity = v.clamp(1, 250);
-                }
-            }
+            "weapon_action" => Self::set_coded(&mut self.firearm.action, trimmed),
+            "weapon_feed" => Self::set_coded(&mut self.firearm.feed, trimmed),
+            "weapon_capacity" => Self::set_clamped(&mut self.firearm.capacity, trimmed, 1, 250),
             "weapon_barrel_cm" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_barrel_cm = v.clamp(4.0, 110.0);
-                }
+                Self::set_clamped(&mut self.firearm.barrel_cm, trimmed, 4.0, 110.0)
             }
-            "weapon_oal_cm" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_oal_cm = v.clamp(12.0, 160.0);
-                }
-            }
+            "weapon_oal_cm" => Self::set_clamped(&mut self.firearm.oal_cm, trimmed, 12.0, 160.0),
             "weapon_unloaded_kg" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_unloaded_kg = v.clamp(0.4, 20.0);
-                }
+                Self::set_clamped(&mut self.firearm.unloaded_kg, trimmed, 0.4, 20.0)
             }
-            "weapon_barrel_mount" => {
-                if let Some(v) = BarrelMountingType::from_code_str(trimmed) {
-                    self.weapon_barrel_mount = v;
-                }
-            }
-            "weapon_muzzle" => {
-                if let Some(v) = MuzzleDeviceType::from_code_str(trimmed) {
-                    self.weapon_muzzle = v;
-                }
-            }
-            "weapon_cog" => {
-                if let Some(v) = CenterOfGravityProfile::from_code_str(trimmed) {
-                    self.weapon_cog = v;
-                }
-            }
-            "weapon_tau" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_tau = v.clamp(-1.5, 1.5);
-                }
-            }
-            "weapon_barrel_q" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_barrel_q = v.clamp(-2.0, 1.5);
-                }
-            }
-            "weapon_mfg_q" => {
-                if let Ok(v) = trimmed.parse::<i32>() {
-                    self.weapon_mfg_q = v.clamp(-2, 2);
-                }
-            }
+            "weapon_barrel_mount" => Self::set_coded(&mut self.firearm.barrel_mount, trimmed),
+            "weapon_muzzle" => Self::set_coded(&mut self.firearm.muzzle, trimmed),
+            "weapon_cog" => Self::set_coded(&mut self.firearm.cog, trimmed),
+            "weapon_tau" => Self::set_clamped(&mut self.firearm.tau, trimmed, -1.5, 1.5),
+            "weapon_barrel_q" => Self::set_clamped(&mut self.firearm.barrel_q, trimmed, -2.0, 1.5),
+            "weapon_mfg_q" => Self::set_clamped(&mut self.firearm.mfg_q, trimmed, -2, 2),
             "weapon_eval_range_m" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.weapon_eval_range_m = v.clamp(1.0, 2_500.0);
-                }
+                Self::set_clamped(&mut self.firearm.eval_range_m, trimmed, 1.0, 2_500.0)
             }
-            "at_launcher" => {
-                if let Some(v) = AntiTankLauncherClass::from_code_str(trimmed) {
-                    self.anti_tank.launcher = v;
-                }
-            }
-            "at_warhead" => {
-                if let Some(v) = AntiTankWarheadKind::from_code_str(trimmed) {
-                    self.anti_tank.warhead = v;
-                }
-            }
-            "at_guidance" => {
-                if let Some(v) = AntiTankGuidanceKind::from_code_str(trimmed) {
-                    self.anti_tank.guidance = v;
-                }
-            }
+            "at_launcher" => Self::set_coded(&mut self.anti_tank.launcher, trimmed),
+            "at_warhead" => Self::set_coded(&mut self.anti_tank.warhead, trimmed),
+            "at_guidance" => Self::set_coded(&mut self.anti_tank.guidance, trimmed),
             // Drones
             "drone_name" => self.drone.name = trimmed.to_string(),
-            "drone_chassis" => {
-                if let Some(v) = DroneChassisClass::from_code_str(trimmed) {
-                    self.drone.chassis = v;
-                }
-            }
-            "drone_optics" => {
-                if let Some(v) = DroneOpticsKind::from_code_str(trimmed) {
-                    self.drone.optics = v;
-                }
-            }
-            "drone_control_link" => {
-                if let Some(v) = DroneControlLinkMode::from_code_str(trimmed) {
-                    self.drone.control_link = v;
-                }
-            }
-            "drone_rf_eccm" => {
-                if let Some(v) = EccmHardeningId::from_code_str(trimmed) {
-                    self.drone.rf_eccm_tier = v;
-                }
-            }
+            "drone_chassis" => Self::set_coded(&mut self.drone.chassis, trimmed),
+            "drone_optics" => Self::set_coded(&mut self.drone.optics, trimmed),
+            "drone_control_link" => Self::set_coded(&mut self.drone.control_link, trimmed),
+            "drone_rf_eccm" => Self::set_coded(&mut self.drone.rf_eccm_tier, trimmed),
             "drone_fiber_km" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.drone.fiber_spool_km = v.clamp(0.5, 20.0);
-                }
+                Self::set_clamped(&mut self.drone.fiber_spool_km, trimmed, 0.5, 20.0)
             }
             "drone_onboard_ai" => {
                 self.drone.onboard_ai = if trimmed == "NONE" || trimmed.is_empty() {
@@ -992,94 +964,30 @@ impl EquipmentBuilderState {
                     AiArchitectureParadigm::from_code_str(trimmed)
                 };
             }
-            "drone_powerplant" => {
-                if let Some(v) = DronePowerplantKind::from_code_str(trimmed) {
-                    self.drone.powerplant = v;
-                }
-            }
-            "drone_cooling" => {
-                if let Some(v) = DroneCoolingSystemKind::from_code_str(trimmed) {
-                    self.drone.cooling = v;
-                }
-            }
-            "drone_actuator" => {
-                if let Some(v) = DroneActuatorKind::from_code_str(trimmed) {
-                    self.drone.actuator = v;
-                }
-            }
-            "drone_extra_pr" => {
-                if let Ok(v) = trimmed.parse::<i32>() {
-                    self.drone.extra_armor_pr = v.clamp(0, 4);
-                }
-            }
+            "drone_powerplant" => Self::set_coded(&mut self.drone.powerplant, trimmed),
+            "drone_cooling" => Self::set_coded(&mut self.drone.cooling, trimmed),
+            "drone_actuator" => Self::set_coded(&mut self.drone.actuator, trimmed),
+            "drone_extra_pr" => Self::set_clamped(&mut self.drone.extra_armor_pr, trimmed, 0, 4),
             // Comms / EW
             "ew_name" => self.comms_ew.name = trimmed.to_string(),
-            "ew_role" => {
-                if let Some(v) = EwHardwareRole::from_code_str(trimmed) {
-                    self.comms_ew.primary_role = v;
-                }
-            }
-            "ew_emf" => {
-                if let Some(v) = EmfMediumBand::from_code_str(trimmed) {
-                    self.comms_ew.emf_medium = v;
-                }
-            }
-            "ew_range" => {
-                if let Some(v) = CommsRangeBand::from_code_str(trimmed) {
-                    self.comms_ew.range_band = v;
-                }
-            }
-            "ew_antenna" => {
-                if let Some(v) = AntennaFormFactor::from_code_str(trimmed) {
-                    self.comms_ew.antenna = v;
-                }
-            }
-            "ew_power" => {
-                if let Ok(v) = trimmed.parse::<i32>() {
-                    self.comms_ew.requested_ew_power = v.clamp(1, 6);
-                }
-            }
-            "ew_eccm" => {
-                if let Some(v) = EccmHardeningId::from_code_str(trimmed) {
-                    self.comms_ew.eccm_hardening = v;
-                }
-            }
-            "ew_ai" => {
-                if let Some(v) = AiSpectrumCoprocessorTier::from_code_str(trimmed) {
-                    self.comms_ew.ai_coprocessor = v;
-                }
-            }
-            "ew_crypto" => {
-                if let Some(v) = CryptoSuiteTier::from_code_str(trimmed) {
-                    self.comms_ew.crypto_suite = v;
-                }
-            }
+            "ew_role" => Self::set_coded(&mut self.comms_ew.primary_role, trimmed),
+            "ew_emf" => Self::set_coded(&mut self.comms_ew.emf_medium, trimmed),
+            "ew_range" => Self::set_coded(&mut self.comms_ew.range_band, trimmed),
+            "ew_antenna" => Self::set_coded(&mut self.comms_ew.antenna, trimmed),
+            "ew_power" => Self::set_clamped(&mut self.comms_ew.requested_ew_power, trimmed, 1, 6),
+            "ew_eccm" => Self::set_coded(&mut self.comms_ew.eccm_hardening, trimmed),
+            "ew_ai" => Self::set_coded(&mut self.comms_ew.ai_coprocessor, trimmed),
+            "ew_crypto" => Self::set_coded(&mut self.comms_ew.crypto_suite, trimmed),
             "ew_battery_wh" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.comms_ew.battery_wh = v.clamp(10.0, 2_000.0);
-                }
+                Self::set_clamped(&mut self.comms_ew.battery_wh, trimmed, 10.0, 2_000.0)
             }
             // Portable Computing
             "cmp_name" => self.compute.name = trimmed.to_string(),
-            "cmp_form_factor" => {
-                if let Some(v) = PortableComputeFormFactor::from_code_str(trimmed) {
-                    self.compute.form_factor = v;
-                }
-            }
-            "cmp_accelerator" => {
-                if let Some(v) = ComputeAcceleratorTier::from_code_str(trimmed) {
-                    self.compute.accelerator = v;
-                }
-            }
-            "cmp_storage" => {
-                if let Some(v) = StorageCapacityTier::from_code_str(trimmed) {
-                    self.compute.storage = v;
-                }
-            }
+            "cmp_form_factor" => Self::set_coded(&mut self.compute.form_factor, trimmed),
+            "cmp_accelerator" => Self::set_coded(&mut self.compute.accelerator, trimmed),
+            "cmp_storage" => Self::set_coded(&mut self.compute.storage, trimmed),
             "cmp_aux_bat_wh" => {
-                if let Ok(v) = trimmed.parse::<f64>() {
-                    self.compute.aux_battery_wh = v.clamp(0.0, 1_500.0);
-                }
+                Self::set_clamped(&mut self.compute.aux_battery_wh, trimmed, 0.0, 1_500.0)
             }
             _ => {}
         }
@@ -1088,49 +996,35 @@ impl EquipmentBuilderState {
     /// Toggles multi-select accessory/module/interface items or boolean flags.
     pub fn toggle_option(&mut self, group: &str, code: &str) {
         match group {
-            "weapon_accessory" => {
-                if let Some(acc) = WeaponAccessoryId::from_code_str(code) {
-                    if let Some(pos) = self.weapon_accessories.iter().position(|x| *x == acc) {
-                        self.weapon_accessories.remove(pos);
-                    } else {
-                        self.weapon_accessories.push(acc);
-                    }
-                }
-            }
-            "drone_module" => {
-                if let Some(m) = DroneModuleId::from_code_str(code) {
-                    if let Some(pos) = self.drone.modules.iter().position(|x| *x == m) {
-                        self.drone.modules.remove(pos);
-                    } else {
-                        self.drone.modules.push(m);
-                    }
-                }
-            }
+            "weapon_accessory" => Self::toggle_coded_in_vec(&mut self.firearm.accessories, code),
+            "drone_module" => Self::toggle_coded_in_vec(&mut self.drone.modules, code),
             "drone_flag" => {
                 if code == "emp_hardened" {
                     self.drone.emp_hardened = !self.drone.emp_hardened;
                 }
             }
             "ew_flag" => match code {
-                "sniffer" => self.comms_ew.include_passive_sniffer = !self.comms_ew.include_passive_sniffer,
+                "sniffer" => {
+                    self.comms_ew.include_passive_sniffer = !self.comms_ew.include_passive_sniffer
+                }
                 "df_array" => self.comms_ew.include_df_array = !self.comms_ew.include_df_array,
-                "active_jammer" => self.comms_ew.include_active_jammer = !self.comms_ew.include_active_jammer,
+                "active_jammer" => {
+                    self.comms_ew.include_active_jammer = !self.comms_ew.include_active_jammer
+                }
                 "tempest" => self.comms_ew.tempest_shielded = !self.comms_ew.tempest_shielded,
-                "rf_baffled" => self.comms_ew.rf_stealth_baffled = !self.comms_ew.rf_stealth_baffled,
+                "rf_baffled" => {
+                    self.comms_ew.rf_stealth_baffled = !self.comms_ew.rf_stealth_baffled
+                }
                 _ => {}
             },
-            "cmp_interface" => {
-                if let Some(iface) = PhysicalHackingInterfaceId::from_code_str(code) {
-                    if let Some(pos) = self.compute.interfaces.iter().position(|x| *x == iface) {
-                        self.compute.interfaces.remove(pos);
-                    } else {
-                        self.compute.interfaces.push(iface);
-                    }
-                }
-            }
+            "cmp_interface" => Self::toggle_coded_in_vec(&mut self.compute.interfaces, code),
             "cmp_flag" => match code {
-                "killswitches" => self.compute.hardware_killswitches = !self.compute.hardware_killswitches,
-                "zeroize" => self.compute.crypto_zeroize_deadman = !self.compute.crypto_zeroize_deadman,
+                "killswitches" => {
+                    self.compute.hardware_killswitches = !self.compute.hardware_killswitches
+                }
+                "zeroize" => {
+                    self.compute.crypto_zeroize_deadman = !self.compute.crypto_zeroize_deadman
+                }
                 "emp" => self.compute.emp_faraday_chassis = !self.compute.emp_faraday_chassis,
                 _ => {}
             },
@@ -1147,27 +1041,20 @@ impl EquipmentBuilderState {
             sum.item_name.trim()
         };
         let base_slug = slugify_identifier(trimmed, "built-gear");
-        let mut unique_id = base_slug.clone();
-        let mut suffix = 2usize;
-        while sheet.custom_items.iter().any(|c| c.id == unique_id) {
-            unique_id = format!("{base_slug}-{suffix}");
-            suffix += 1;
-        }
-        let key = format!("custom:{unique_id}");
-        sheet.custom_items.push(CustomCarriedItem {
-            id: unique_id,
-            name: trimmed.to_string(),
-            category: sum.sheet_category.to_string(),
-            unit_mass_kg: sum.mass_kg.clamp(0.0, 200.0),
-            length_cm: sum.length_cm.clamp(5.0, 250.0),
-            notes: format!(
-                "{} · ${} · {}",
-                sum.notes_summary, sum.cost_usd, sum.access_label
-            ),
-        });
-        sheet
-            .carry_placements
-            .insert(key, CarryPlacementState::new(sum.default_slot, None));
+        sheet.push_custom_item(
+            CustomCarriedItem {
+                id: base_slug,
+                name: trimmed.to_string(),
+                category: sum.sheet_category.to_string(),
+                unit_mass_kg: sum.mass_kg.clamp(0.0, 200.0),
+                length_cm: sum.length_cm.clamp(5.0, 250.0),
+                notes: format!(
+                    "{} · ${} · {}",
+                    sum.notes_summary, sum.cost_usd, sum.access_label
+                ),
+            },
+            sum.default_slot,
+        );
         trimmed.to_string()
     }
 
@@ -1185,14 +1072,14 @@ impl EquipmentBuilderState {
         let file_stem = slugify_identifier(&summary.item_name, "satya-equipment");
         let filename = format!("{file_stem}.json");
         let json = match self.active_category {
-            EquipmentBuilderCategory::Weapons => match self.weapon_mode {
+            EquipmentBuilderCategory::Weapons => match self.firearm.mode {
                 EquipmentWeaponMode::Firearm => {
                     let bp = self.firearm_blueprint();
                     let ev = evaluate_weapon_with_accessories(
                         &bp,
-                        self.weapon_size,
-                        &self.weapon_accessories,
-                        self.weapon_eval_range_m,
+                        self.firearm.size,
+                        &self.firearm.accessories,
+                        self.firearm.eval_range_m,
                     );
                     serde_json::to_string_pretty(&BlueprintEnvelope {
                         category: "weapon_firearm",
@@ -1271,7 +1158,10 @@ pub fn satya_equip_load_preset(preset_id: String) {
     with_state_mut(|st| {
         st.equipment_builder.apply_preset(&preset_id);
     });
-    set_text("equip-builder-feedback", &format!("Loaded preset '{preset_id}'."));
+    set_text(
+        "equip-builder-feedback",
+        &format!("Loaded preset '{preset_id}'."),
+    );
     render_equipment_builder();
 }
 

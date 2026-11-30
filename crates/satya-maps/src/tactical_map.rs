@@ -804,7 +804,10 @@ fn find_unblocked_starter_cell(
             }
         }
     }
-    (ideal.0.clamp(1, (w - 2).max(1)), ideal.1.clamp(1, (h - 2).max(1)))
+    (
+        ideal.0.clamp(1, (w - 2).max(1)),
+        ideal.1.clamp(1, (h - 2).max(1)),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -58,12 +58,12 @@ pub fn sync_google_auth_status_from_server() {
         .await
         {
             with_state_mut(|st| {
-                st.google_linked = status.google_linked;
+                st.google.linked = status.google_linked;
                 if status.google_oauth_client_id.is_some() {
-                    st.google_oauth_client_id = status.google_oauth_client_id.clone();
+                    st.google.oauth_client_id = status.google_oauth_client_id.clone();
                 }
                 if status.google_picker_api_key.is_some() {
-                    st.google_picker_api_key = status.google_picker_api_key.clone();
+                    st.google.picker_api_key = status.google_picker_api_key.clone();
                 }
             });
             if let Some(cid) = status.google_oauth_client_id.as_deref()
@@ -126,7 +126,7 @@ pub fn satya_link_google_account() {
         {
             Ok(status) => {
                 with_state_mut(|st| {
-                    st.google_linked = status.google_linked;
+                    st.google.linked = status.google_linked;
                 });
                 set_text(
                     "google-auth-status-pill",
@@ -149,7 +149,7 @@ fn resolved_google_client_id() -> String {
     if !ui_val.is_empty() {
         return ui_val;
     }
-    with_state(|st| st.google_oauth_client_id.clone().unwrap_or_default())
+    with_state(|st| st.google.oauth_client_id.clone().unwrap_or_default())
 }
 
 fn resolved_google_api_key() -> String {
@@ -157,7 +157,7 @@ fn resolved_google_api_key() -> String {
     if !ui_val.is_empty() {
         return ui_val;
     }
-    with_state(|st| st.google_picker_api_key.clone().unwrap_or_default())
+    with_state(|st| st.google.picker_api_key.clone().unwrap_or_default())
 }
 
 /// Receives a live Google OAuth 2.0 `drive.file` access token from Google Identity Services in the browser
@@ -169,8 +169,8 @@ pub fn satya_receive_google_token(access_token: String) {
         return;
     }
     with_state_mut(|st| {
-        st.google_access_token = Some(clean_tok.clone());
-        st.google_linked = true;
+        st.google.access_token = Some(clean_tok.clone());
+        st.google.linked = true;
     });
     set_text(
         "google-auth-status-pill",

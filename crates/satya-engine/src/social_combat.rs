@@ -8,7 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::characteristics::{compute_social_composure_score, compute_social_composure_with_bearing};
+use crate::characteristics::{
+    compute_social_composure_score, compute_social_composure_with_bearing,
+};
 use crate::combat::MoraleState;
 use crate::define_coded_enum;
 use crate::psyche_social::{HasPsyche, PsycheTraitId};

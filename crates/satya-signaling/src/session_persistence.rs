@@ -14,11 +14,11 @@ use axum::{
 };
 use chrono::Utc;
 use satya_schema::{
-    AiPlayerConfig, AuthSuccessResponse, CharacterSheetRecord, ChatMessageEvent, GmMapUpdateRequest,
-    LifecycleEventType, MessageVisibility, Participant, ParticipantKind, ResumeSessionRequest,
-    SavedSessionSummary, SavedSessionsListResponse, ServerWsPacket, SessionEnterResponse,
-    SessionHistorySnapshot, SessionLifecycleEvent, SessionMode, SessionRole, TtrpgMechanicsEvent,
-    subjects,
+    AiPlayerConfig, AuthSuccessResponse, CharacterSheetRecord, ChatMessageEvent,
+    GmMapUpdateRequest, LifecycleEventType, MessageVisibility, Participant, ParticipantKind,
+    ResumeSessionRequest, SavedSessionSummary, SavedSessionsListResponse, ServerWsPacket,
+    SessionEnterResponse, SessionHistorySnapshot, SessionLifecycleEvent, SessionMode, SessionRole,
+    TtrpgMechanicsEvent, subjects,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -114,7 +114,12 @@ impl AuthAndSessionManager {
         session_id: &str,
         cfg: &AiPlayerConfig,
     ) {
-        let Some(uid) = cfg.user_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+        let Some(uid) = cfg
+            .user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
             return;
         };
         let now_us = Utc::now().timestamp_micros();
@@ -158,13 +163,12 @@ impl AuthAndSessionManager {
         session_id: &str,
         player_user_id: &str,
     ) {
-        let _ = sqlx::query(
-            "DELETE FROM session_ai_players WHERE session_id = ?1 AND user_id = ?2",
-        )
-        .bind(session_id.trim())
-        .bind(player_user_id.trim())
-        .execute(&self.db_pool)
-        .await;
+        let _ =
+            sqlx::query("DELETE FROM session_ai_players WHERE session_id = ?1 AND user_id = ?2")
+                .bind(session_id.trim())
+                .bind(player_user_id.trim())
+                .execute(&self.db_pool)
+                .await;
     }
 
     /// Loads persisted [`AiPlayerConfig`] entries for `session_id` from SQLite `session_ai_players`.
@@ -192,7 +196,10 @@ impl AuthAndSessionManager {
                 Some(AiPlayerConfig {
                     user_id: Some(r.try_get::<String, _>("user_id").ok()?),
                     display_name: r.try_get::<String, _>("display_name").ok(),
-                    character_id: r.try_get::<Option<String>, _>("character_id").ok().flatten(),
+                    character_id: r
+                        .try_get::<Option<String>, _>("character_id")
+                        .ok()
+                        .flatten(),
                     persona_prompt: r.try_get::<String, _>("persona_prompt").ok(),
                     provider: r.try_get::<String, _>("provider").ok(),
                     model_id: r.try_get::<String, _>("model_id").ok(),
@@ -453,7 +460,12 @@ impl AuthAndSessionManager {
 
         let persisted_ai_players = self.load_session_ai_players_from_db(sid).await;
         for ai_cfg in &persisted_ai_players {
-            let Some(uid) = ai_cfg.user_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            let Some(uid) = ai_cfg
+                .user_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
                 continue;
             };
             let display_name = ai_cfg.display_name.as_deref().unwrap_or(uid);
@@ -866,12 +878,15 @@ impl AuthAndSessionManager {
             anyhow::bail!("session_id cannot be empty");
         }
         if let Some(pwd) = req.session_password.as_deref() {
-            crate::security::validate_password_upper_bound(pwd)
-                .map_err(|e| anyhow::anyhow!(e))?;
+            crate::security::validate_password_upper_bound(pwd).map_err(|e| anyhow::anyhow!(e))?;
         }
-        if let Some(dname) = req.display_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            crate::security::validate_display_name(dname)
-                .map_err(|e| anyhow::anyhow!(e))?;
+        if let Some(dname) = req
+            .display_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            crate::security::validate_display_name(dname).map_err(|e| anyhow::anyhow!(e))?;
         }
 
         if !self.sessions.read().await.contains_key(sid) {

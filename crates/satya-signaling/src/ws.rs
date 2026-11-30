@@ -27,9 +27,9 @@ use satya_engine::{
 };
 use satya_schema::{
     CanvasEventType, ChannelContext, ChatMessageEvent, ClientWsPacket, IceCandidateType,
-    InteractionDynamicsEvent, LifecycleEventType, MessageVisibility, ParticipantKind,
-    ServerWsPacket, SessionMode, SessionRole, TabletopCanvasEvent, WebRtcTelemetryEvent,
-    WgpuDiceSpec, subjects,
+    InteractionDynamicsEvent, IssueWsTicketRequest, LifecycleEventType, MessageVisibility,
+    ParticipantKind, ServerWsPacket, SessionMode, SessionRole, TabletopCanvasEvent,
+    WebRtcTelemetryEvent, WgpuDiceSpec, WsTicketKind, WsTicketResponse, subjects,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -39,16 +39,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use uuid::Uuid;
-
-/// Request body for `POST /api/ws/ticket` to obtain a single-use, short-lived WebSocket ticket.
-#[derive(Debug, Deserialize)]
-pub struct IssueWsTicketRequest {
-    /// Target stream kind: `"notifications"` or `"session"`.
-    pub kind: String,
-    /// Session join token (`join_*`) required when `kind == "session"`.
-    #[serde(default)]
-    pub join_token: Option<String>,
-}
 
 /// Issues a short-lived (`30s`), single-use WebSocket upgrade ticket at `POST /api/ws/ticket`.
 pub async fn issue_ws_ticket_handler(
@@ -71,10 +61,9 @@ pub async fn issue_ws_ticket_handler(
             .into_response();
     };
 
-    let kind_norm = req.kind.trim().to_ascii_lowercase();
-    let entry_kind = match kind_norm.as_str() {
-        "notifications" => crate::state::WsTicketKind::Notifications(user),
-        "session" => {
+    let entry_kind = match req.parsed_kind() {
+        Some(WsTicketKind::Notifications) => crate::state::WsTicketKind::Notifications(user),
+        Some(WsTicketKind::Session) => {
             let Some(jtok) = req
                 .join_token
                 .as_deref()
@@ -106,7 +95,7 @@ pub async fn issue_ws_ticket_handler(
                 join_token: jtok.to_string(),
             }
         }
-        _ => {
+        None => {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(json!({ "error": "Unsupported WS ticket kind; use 'notifications' or 'session'" })),
@@ -141,10 +130,10 @@ pub async fn issue_ws_ticket_handler(
 
     (
         StatusCode::OK,
-        Json(json!({
-            "ticket": ticket,
-            "expires_in_secs": ttl_secs,
-        })),
+        Json(WsTicketResponse {
+            ticket,
+            expires_in_secs: ttl_secs,
+        }),
     )
         .into_response()
 }
@@ -191,10 +180,11 @@ pub async fn ws_session_handler(
     if let Err(err_resp) = crate::security::verify_ws_origin(&headers) {
         return err_resp.into_response();
     }
-    let (claims, join_token) = match consume_ws_session_ticket(&state, query.ticket.as_deref()).await {
-        Ok(pair) => pair,
-        Err(err_resp) => return err_resp.into_response(),
-    };
+    let (claims, join_token) =
+        match consume_ws_session_ticket(&state, query.ticket.as_deref()).await {
+            Ok(pair) => pair,
+            Err(err_resp) => return err_resp.into_response(),
+        };
     let open_count = {
         let guard = state.active_sockets.read().await;
         guard
@@ -481,9 +471,7 @@ async fn handle_ws_client(
                             && ((self_participant.role.is_player_actor()
                                 && chat_message_has_ic_content(channel_context, &body)
                                 && (!multi_human_players
-                                    || current_roster
-                                        .iter()
-                                        .all(|p| p.role != SessionRole::AiGm)))
+                                    || current_roster.iter().all(|p| p.role != SessionRole::AiGm)))
                                 || (self_participant.role.is_human_gm_or_co_gm()
                                     && matches!(
                                         channel_context,

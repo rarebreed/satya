@@ -6,8 +6,8 @@
 //! are host-testable without browser `web-sys` APIs.
 
 use crate::wasm_client::character_sheet::{
-    AnatomicalZoneState, BoneFractureStatus, CarryPlacementState, CharacterSheetState,
-    CustomCarriedItem,
+    AnatomicalZoneState, BoneFractureStatus, CarryItemKey, CarryPlacementState,
+    CharacterSheetState, CustomCarriedItem,
 };
 use satya_engine::{
     AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, CodedEnum, HemorrhageGrade,
@@ -37,73 +37,33 @@ impl CharacterSheetState {
             })
             .collect();
 
-        let mut carried_equipment = Vec::new();
-        let push_placement = |out: &mut Vec<CarriedEquipmentRecord>,
-                              item_kind: &str,
-                              item_id: &str,
-                              key: &str| {
-            let p = self.carry_placements.get(key);
-            out.push(CarriedEquipmentRecord {
-                item_kind: item_kind.to_string(),
-                item_id: item_id.to_string(),
-                carry_slot: p
-                    .map(|x| x.slot.code().to_string())
-                    .unwrap_or_else(|| CarrySlotKind::CargoPantPocket.code().to_string()),
-                container_id: p.and_then(|x| x.container.map(|c| c.code().to_string())),
-                quantity: p.map_or(1, |x| x.quantity.max(1) as i32),
-                custom_name: None,
-                custom_mass_grams: None,
-                notes: p
-                    .map(|x| x.notes.trim())
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string),
-            });
-        };
-        for r_id in &self.equipped_ranged_ids {
-            push_placement(&mut carried_equipment, "RANGED", r_id, &format!("ranged:{r_id}"));
-        }
-        for &m_id in &self.equipped_melee {
-            let idx_str = format!("{}", m_id as usize);
-            push_placement(
-                &mut carried_equipment,
-                "MELEE",
-                &idx_str,
-                &format!("melee:{idx_str}"),
-            );
-        }
-        for &a_id in &self.equipped_armor {
-            let idx_str = format!("{}", a_id as usize);
-            push_placement(
-                &mut carried_equipment,
-                "ARMOR",
-                &idx_str,
-                &format!("armor:{idx_str}"),
-            );
-        }
-        for g in &self.field_gear {
-            push_placement(
-                &mut carried_equipment,
-                "GEAR",
-                &g.id,
-                &format!("gear:{}", g.id),
-            );
-        }
-        for c_item in &self.custom_items {
-            let key = format!("custom:{}", c_item.id);
-            let p = self.carry_placements.get(&key);
-            carried_equipment.push(CarriedEquipmentRecord {
-                item_kind: "CUSTOM".to_string(),
-                item_id: c_item.id.clone(),
-                carry_slot: p
-                    .map(|x| x.slot.code().to_string())
-                    .unwrap_or_else(|| CarrySlotKind::CargoPantPocket.code().to_string()),
-                container_id: p.and_then(|x| x.container.map(|c| c.code().to_string())),
-                quantity: p.map_or(1, |x| x.quantity.max(1) as i32),
-                custom_name: Some(c_item.name.clone()),
-                custom_mass_grams: Some((c_item.unit_mass_kg * 1000.0).round() as i32),
-                notes: (!c_item.notes.trim().is_empty()).then(|| c_item.notes.clone()),
-            });
-        }
+        let carried_equipment: Vec<CarriedEquipmentRecord> = self
+            .iter_carried_items()
+            .into_iter()
+            .map(|entry| {
+                let p = self.carry_placements.get(&entry.key);
+                CarriedEquipmentRecord {
+                    item_kind: entry.item_key.item_kind_code().to_string(),
+                    item_id: entry.item_key.item_id_str(),
+                    carry_slot: p
+                        .map(|x| x.slot.code().to_string())
+                        .unwrap_or_else(|| CarrySlotKind::CargoPantPocket.code().to_string()),
+                    container_id: p.and_then(|x| x.container.map(|c| c.code().to_string())),
+                    quantity: p.map_or(1, |x| x.quantity.max(1) as i32),
+                    custom_name: entry.custom_item.map(|c| c.name.clone()),
+                    custom_mass_grams: entry
+                        .custom_item
+                        .map(|c| (c.unit_mass_kg * 1000.0).round() as i32),
+                    notes: if let Some(c) = entry.custom_item {
+                        (!c.notes.trim().is_empty()).then(|| c.notes.clone())
+                    } else {
+                        p.map(|x| x.notes.trim())
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string)
+                    },
+                }
+            })
+            .collect();
 
         let mut rec = CharacterSheetRecord {
             character_id: if self.character_id.trim().is_empty() {
@@ -270,24 +230,21 @@ impl CharacterSheetState {
             placement.quantity = ce.quantity.clamp(1, 99) as u32;
             placement.notes = ce.notes.clone().unwrap_or_default();
             let key = match ce.item_kind.trim().to_ascii_uppercase().as_str() {
-                "RANGED" => format!("ranged:{}", ce.item_id),
+                "RANGED" => CarryItemKey::Ranged(&ce.item_id).format_key(),
                 "MELEE" => format!("melee:{}", ce.item_id),
                 "ARMOR" => format!("armor:{}", ce.item_id),
-                "GEAR" => format!("gear:{}", ce.item_id),
+                "GEAR" => CarryItemKey::Gear(&ce.item_id).format_key(),
                 "CUSTOM" => {
                     self.custom_items.push(CustomCarriedItem {
                         id: ce.item_id.clone(),
-                        name: ce
-                            .custom_name
-                            .clone()
-                            .unwrap_or_else(|| ce.item_id.clone()),
+                        name: ce.custom_name.clone().unwrap_or_else(|| ce.item_id.clone()),
                         category: "Custom".to_string(),
                         unit_mass_kg: f64::from(ce.custom_mass_grams.unwrap_or(100).max(0))
                             / 1000.0,
                         length_cm: 16.0,
                         notes: ce.notes.clone().unwrap_or_default(),
                     });
-                    format!("custom:{}", ce.item_id)
+                    CarryItemKey::Custom(&ce.item_id).format_key()
                 }
                 _ => continue,
             };
@@ -538,16 +495,8 @@ mod tests {
     fn test_v4_equipment_carry_holsters_packs_and_custom_items_roundtrip() {
         let mut sheet = CharacterSheetState::from_preset("mateo_vance");
         sheet.apply_equipment_mutation("add_rig", "TOP_LOAD_RUCKSACK_55L");
-        sheet.apply_carry_mutation(
-            "ranged:sig_p320_9mm",
-            "slot",
-            "HOLSTER_DROP_LEG_THIGH",
-        );
-        sheet.apply_carry_mutation(
-            "gear:ammo_rifle_3mags_intermediate",
-            "qty_delta",
-            "1",
-        );
+        sheet.apply_carry_mutation("ranged:sig_p320_9mm", "slot", "HOLSTER_DROP_LEG_THIGH");
+        sheet.apply_carry_mutation("gear:ammo_rifle_3mags_intermediate", "qty_delta", "1");
         sheet.add_custom_item(
             "Encrypted Dead-Drop Drive",
             0.35,
@@ -563,7 +512,10 @@ mod tests {
         );
 
         let rec = sheet.to_character_sheet_record("usr-mateo");
-        assert!(rec.load_bearing_ids.contains(&"TOP_LOAD_RUCKSACK_55L".to_string()));
+        assert!(
+            rec.load_bearing_ids
+                .contains(&"TOP_LOAD_RUCKSACK_55L".to_string())
+        );
         assert!(rec.carried_equipment.iter().any(|c| {
             c.item_kind == "CUSTOM"
                 && c.custom_name.as_deref() == Some("Encrypted Dead-Drop Drive")
@@ -572,8 +524,8 @@ mod tests {
 
         let bytes = encode_offline_satyachar_bytes(&rec, Some("sess-v4"))
             .expect("v4 .satyachar encode must succeed");
-        let decoded = decode_offline_satyachar_bytes(&bytes)
-            .expect("v4 .satyachar decode must succeed");
+        let decoded =
+            decode_offline_satyachar_bytes(&bytes).expect("v4 .satyachar decode must succeed");
         let mut restored = CharacterSheetState::default();
         restored.apply_character_sheet_record(&decoded);
         assert_eq!(restored.custom_items.len(), 1);

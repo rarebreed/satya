@@ -143,7 +143,7 @@ pub(crate) fn apply_lifepath_field_in_config<F: FnMut(i32) -> i32>(
 }
 
 /// Applies a Stage 5 Career Term (`0..6`) track, specialty, duration, hobby, life event, override, or re-roll mutation onto `lp`.
-pub(crate) fn apply_career_term_in_config<F: FnMut(i32) -> i32>(
+pub fn apply_career_term_in_config<F: FnMut(i32) -> i32>(
     lp: &mut LifepathBuildConfig,
     term_idx: usize,
     field: &str,
@@ -162,7 +162,8 @@ pub(crate) fn apply_career_term_in_config<F: FnMut(i32) -> i32>(
                     term.track = trk;
                     let resolved_grade = trk.resolve_service_grade(None);
                     term.service_grade = resolved_grade;
-                    let resolved_spec = trk.resolve_specialty_for_grade(resolved_grade, legacy_spec);
+                    let resolved_spec =
+                        trk.resolve_specialty_for_grade(resolved_grade, legacy_spec);
                     term.specialty = resolved_spec;
                     term.duration_years = Some(
                         trk.term_duration_policy_for_grade(resolved_grade, resolved_spec)
@@ -624,7 +625,9 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
             let detail = if n == num_terms {
                 format!(
                     " — Starting Age {} ({} Formal + {} Experience SP)",
-                    baseline.age_years, baseline.career_skill_budget, baseline.elective_skill_budget
+                    baseline.age_years,
+                    baseline.career_skill_budget,
+                    baseline.elective_skill_budget
                 )
             } else {
                 String::new()
@@ -970,6 +973,10 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
         .map(|entry| format!("<li>{}</li>", escape_html(entry)))
         .collect::<Vec<_>>()
         .join("");
+    let talent_count = satya_engine::CANONICAL_SKILL_TREES
+        .iter()
+        .filter(|s| s.skill_type == satya_engine::SkillType::Tal)
+        .count();
 
     format!(
         r#"<fieldset class="wiz-fieldset">
@@ -1013,7 +1020,7 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
                 <span class="pill pill-iggy">2d20 Roll = {orig_roll} · SQM {sqm:+} · Dropout Risk &lt;= {drop_max}</span>
             </legend>
             <div class="pane-toolbar">
-                <span class="subtitle">Grants all 20 Universal Childhood Talents (`Native Language Speech` N=2, others N=1) plus +1 in an Early Environment Talent:</span>
+                <span class="subtitle">Grants all {talent_count} Universal Childhood Talents (`Native Language Speech` N=2, others N=1) plus +1 in an Early Environment Talent:</span>
                 <button
                     type="button"
                     class="btn wiz-roll-btn"

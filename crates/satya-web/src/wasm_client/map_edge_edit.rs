@@ -8,12 +8,10 @@
 //!   (GM only on the server).
 //! - Any other click falls through to [`crate::wasm_client::map_3d::handle_map_grid_cell_clicked`].
 
-use crate::wasm_client::dom::{fetch_json, input_value, select_value};
+use crate::wasm_client::dom::{input_value, select_value};
 use crate::wasm_client::map_3d::{
-    apply_incoming_map_update, handle_map_point_clicked, mark_map_wgpu_dirty,
-    refresh_map_dom_and_wgpu, with_map_ui_mut,
+    handle_map_point_clicked, mark_map_wgpu_dirty, refresh_map_dom_and_wgpu, with_map_ui_mut,
 };
-use crate::wasm_client::state::with_state;
 use satya_maps::map_dressing::{make_prop_at_cm, normalize_prop_rotation_deg};
 use satya_maps::tactical_map_geom::{place_prop_on_map, remove_prop_at_point};
 use satya_schema::{
@@ -347,12 +345,13 @@ pub fn next_brush_rotation_deg(_brush: &str, current_deg: i32) -> i32 {
 #[wasm_bindgen]
 pub fn satya_update_map_prop_brush() {
     let raw = select_value("map-prop-brush-select");
+    let brush = crate::wasm_client::map_3d::TerrainBrush::from_slug(&raw);
     with_map_ui_mut(|ui| {
-        if let Some(kind) = PropKind::from_code_str(&raw) {
+        if let Some(kind) = brush.prop_kind() {
             ui.edit_prop_rotation_deg =
                 normalize_prop_rotation_deg(kind, ui.edit_prop_rotation_deg);
         }
-        ui.edit_prop_brush = raw;
+        ui.edit_prop_brush = brush;
     });
     refresh_map_dom_and_wgpu();
 }
@@ -362,7 +361,7 @@ pub fn satya_update_map_prop_brush() {
 pub fn satya_rotate_map_prop_brush() {
     with_map_ui_mut(|ui| {
         ui.edit_prop_rotation_deg =
-            next_brush_rotation_deg(&ui.edit_prop_brush, ui.edit_prop_rotation_deg);
+            next_brush_rotation_deg(ui.edit_prop_brush.as_str(), ui.edit_prop_rotation_deg);
     });
     refresh_map_dom_and_wgpu();
 }
@@ -411,7 +410,7 @@ pub fn handle_map_prop_brush_point(fx_m: f32, fy_m: f32) {
             .theme_preset
             .clone()
             .unwrap_or_else(|| "orbital_airlock".to_string());
-        if ui.edit_prop_brush == "__erase__" {
+        if ui.edit_prop_brush == crate::wasm_client::map_3d::TerrainBrush::Erase {
             remove_prop_at_point(&mut ui.map.props, fx_m, fy_m)?;
             ui.recompute_overlays();
             let cx_cm = (fx_m * 100.0).round() as i32;
@@ -422,7 +421,7 @@ pub fn handle_map_prop_brush_point(fx_m: f32, fy_m: f32) {
                 clear_prop_at_cm: Some((cx_cm, cy_cm)),
             });
         }
-        let kind = PropKind::from_code_str(&ui.edit_prop_brush)?;
+        let kind = ui.edit_prop_brush.prop_kind()?;
         let (px_m, py_m) = if ui.snap_to_half_meter {
             ((fx_m * 2.0).round() * 0.5, (fy_m * 2.0).round() * 0.5)
         } else {
@@ -472,11 +471,11 @@ pub fn handle_map_prop_brush_click(gx: i32, gy: i32) {
 pub fn satya_click_map_point(fx_m: f32, fy_m: f32) {
     let (is_edit, brush) = crate::wasm_client::map_3d::with_map_ui(|ui| {
         (
-            ui.interaction_mode == "edit_terrain",
-            ui.edit_prop_brush.clone(),
+            ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain,
+            ui.edit_prop_brush,
         )
     });
-    if is_edit && !brush.is_empty() && brush != "__wall_edge__" {
+    if is_edit && brush != crate::wasm_client::map_3d::TerrainBrush::WallEdge {
         handle_map_prop_brush_point(fx_m, fy_m);
         return;
     }
@@ -511,31 +510,12 @@ fn post_prop_edit_if_in_session(
     edit_prop: Option<MapPropPlacement>,
     clear_prop_at_cm: Option<(i32, i32)>,
 ) {
-    if crate::wasm_client::map_3d::is_map_draft_mode() {
-        return;
-    }
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
-        return;
-    };
-    let req = GenerateSessionMapRequest {
+    crate::wasm_client::map_3d::post_session_map_edit(GenerateSessionMapRequest {
         preset,
         populate_roster_tokens: false,
         edit_prop,
         clear_prop_at_cm,
         ..Default::default()
-    };
-    wasm_bindgen_futures::spawn_local(async move {
-        if let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
-            apply_incoming_map_update(&updated);
-        }
     });
 }
 
@@ -544,32 +524,13 @@ pub(crate) fn post_edge_edit_if_in_session(
     r: MapEdgeRef,
     next: Option<WallEdgeKind>,
 ) {
-    if crate::wasm_client::map_3d::is_map_draft_mode() {
-        return;
-    }
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
-        return;
-    };
-    let req = GenerateSessionMapRequest {
+    crate::wasm_client::map_3d::post_session_map_edit(GenerateSessionMapRequest {
         preset,
         populate_roster_tokens: false,
         edit_edge: Some(r),
         set_edge_kind: next,
         clear_edge: next.is_none(),
         ..Default::default()
-    };
-    wasm_bindgen_futures::spawn_local(async move {
-        if let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
-            apply_incoming_map_update(&updated);
-        }
     });
 }
 

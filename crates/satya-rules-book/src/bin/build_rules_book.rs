@@ -444,8 +444,14 @@ fn rewrite_chapter_links(rendered_html: &str) -> String {
             "href=\"../campaign/03-minds-and-factions/factions_of_2035.md",
             "href=\"../campaign-book/factions_of_2035.html",
         )
-        .replace("href=\"../../campaign/SUMMARY.md", "href=\"../campaign-book/index.html")
-        .replace("href=\"../campaign/SUMMARY.md", "href=\"../campaign-book/index.html")
+        .replace(
+            "href=\"../../campaign/SUMMARY.md",
+            "href=\"../campaign-book/index.html",
+        )
+        .replace(
+            "href=\"../campaign/SUMMARY.md",
+            "href=\"../campaign-book/index.html",
+        )
         .replace("href=\"../../campaign/", "href=\"../campaign/")
         .replace("src=\"/docs-assets/", "src=\"../assets/")
         .replace("src=\"../../assets/", "src=\"../assets/")

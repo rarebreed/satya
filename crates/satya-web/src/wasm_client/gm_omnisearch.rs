@@ -9,7 +9,9 @@ use crate::wasm_client::dom::{
     input_value, select_value, set_display, set_html, set_text,
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
-use satya_schema::{GmLookupHit, GmLookupSourceKind, GmOmnisearchResponse, SessionNpcEntry};
+use satya_schema::{
+    GmLookupHit, GmLookupSourceKind, GmOmnisearchResponse, SessionNpcEntry, is_campaign_default_id,
+};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -72,16 +74,7 @@ pub fn format_gm_omnisearch_hits_html(resp: &GmOmnisearchResponse) -> String {
         .iter()
         .enumerate()
         .map(|(idx, h)| {
-            let kind_badge = match h.source_kind {
-                GmLookupSourceKind::RulesBook => "Rules Book",
-                GmLookupSourceKind::GmDocument => "GM Doc",
-                GmLookupSourceKind::GmMemory => "GM Memory",
-                GmLookupSourceKind::CharacterSheet => "Character Sheet",
-                GmLookupSourceKind::CombatTracker => "Combat Tracker",
-                GmLookupSourceKind::TacticalMap => "Tactical Map",
-                GmLookupSourceKind::CampaignLore => "Campaign Lore",
-                GmLookupSourceKind::SessionNpc => "Session NPC",
-            };
+            let kind_badge = h.source_kind.label();
             let is_mutable_vault_hit = matches!(
                 h.source_kind,
                 GmLookupSourceKind::GmDocument
@@ -142,7 +135,7 @@ pub fn format_gm_omnisearch_hits_html(resp: &GmOmnisearchResponse) -> String {
                     h.is_persistent,
                 ),
                 GmLookupSourceKind::SessionNpc if can_manage => {
-                    if h.is_campaign_default || h.subtitle.contains("Not Loaded") {
+                    if h.is_campaign_default || h.is_unloaded_campaign_npc {
                         format!(
                             r#"<button type="button" class="btn-chip btn-chip-accent" onclick="window.satyaLoadStarterNpc('{js_id}')">Load into Session</button>"#
                         )
@@ -203,7 +196,10 @@ pub fn format_archivist_modal_html(
     };
     let rendered = satya_rules_book::render_rules_markdown_to_html(body_source);
     let body_html = if rendered.trim().is_empty() {
-        format!(r#"<pre class="gm-doc-body">{}</pre>"#, escape_html(body_source))
+        format!(
+            r#"<pre class="gm-doc-body">{}</pre>"#,
+            escape_html(body_source)
+        )
     } else {
         rendered
     };
@@ -260,7 +256,7 @@ pub fn format_archivist_modal_html(
             }
         }
         GmLookupSourceKind::SessionNpc => {
-            if hit.is_campaign_default || hit.subtitle.contains("Not Loaded") {
+            if hit.is_campaign_default || hit.is_unloaded_campaign_npc {
                 if can_manage {
                     actions.push_str(&format!(
                         r#"<button type="button" class="btn btn-sm btn-accent" onclick="window.satyaLoadStarterNpc('{js_id}'); window.satyaCloseArchivistModal()">Load into Session</button>"#
@@ -366,7 +362,10 @@ pub fn satya_open_archivist_hit(idx_str: String) {
                 .unwrap_or_else(|| hit.snippet.clone()),
             GmLookupSourceKind::SessionNpc => {
                 if let Some(ref npc) = npc_opt {
-                    let mut md = format!("**{}** — {}\n\n{}", npc.character_name, npc.callsign_or_role, npc.public_summary);
+                    let mut md = format!(
+                        "**{}** — {}\n\n{}",
+                        npc.character_name, npc.callsign_or_role, npc.public_summary
+                    );
                     if st.viewer_can_see_gm_secrets {
                         if let Some(ref ag) = npc.immediate_agenda {
                             md.push_str(&format!("\n\n**Immediate Agenda:** {ag}"));
@@ -416,9 +415,8 @@ pub fn satya_search_gm_omnisearch() {
             let encoded_q: String = js_sys::encode_uri_component(&query).into();
             let encoded_s: String = js_sys::encode_uri_component(&norm_scope).into();
             let shield_q = if shielded { "&spoiler_shield=true" } else { "" };
-            let url = format!(
-                "/api/sessions/{sid}/lookup?q={encoded_q}&scope={encoded_s}{shield_q}"
-            );
+            let url =
+                format!("/api/sessions/{sid}/lookup?q={encoded_q}&scope={encoded_s}{shield_q}");
             if let Ok(resp) =
                 fetch_json::<(), GmOmnisearchResponse>("GET", &url, Some(&tok), None).await
             {
@@ -468,14 +466,14 @@ pub fn satya_search_gm_omnisearch() {
                 section_anchor: Some(satya_rules_book::slugify_heading(&r.section_heading)),
                 can_delete: false,
                 is_campaign_default: true,
+                ..Default::default()
             });
         }
     }
     if matches!(norm_scope.as_str(), "ALL" | "DOCS" | "GM_DOC" | "GM_DOCS") {
         for d in &local_docs {
             if matches_q(&d.title, &d.sanitized_content) {
-                let is_default_doc = d.doc_id.starts_with("default_")
-                    || d.doc_id.starts_with("campaign_default_");
+                let is_default_doc = is_campaign_default_id(&d.doc_id);
                 hits.push(GmLookupHit {
                     source_kind: GmLookupSourceKind::GmDocument,
                     item_id: d.doc_id.clone(),
@@ -487,6 +485,7 @@ pub fn satya_search_gm_omnisearch() {
                     section_anchor: None,
                     can_delete: !is_default_doc,
                     is_campaign_default: is_default_doc,
+                    ..Default::default()
                 });
             }
         }
@@ -517,8 +516,7 @@ pub fn satya_search_gm_omnisearch() {
                             )))
                 });
             if !dup_npc && matches_q(&m.title, &m.content) {
-                let is_default_mem = m.memory_id.starts_with("default_")
-                    || m.memory_id.starts_with("campaign_default_");
+                let is_default_mem = is_campaign_default_id(&m.memory_id);
                 hits.push(GmLookupHit {
                     source_kind: GmLookupSourceKind::GmMemory,
                     item_id: m.memory_id.clone(),
@@ -530,6 +528,7 @@ pub fn satya_search_gm_omnisearch() {
                     section_anchor: None,
                     can_delete: !is_default_mem,
                     is_campaign_default: is_default_mem,
+                    ..Default::default()
                 });
             }
         }
@@ -551,6 +550,7 @@ pub fn satya_search_gm_omnisearch() {
                     section_anchor: None,
                     can_delete: true,
                     is_campaign_default: false,
+                    ..Default::default()
                 });
             }
         }
@@ -690,6 +690,7 @@ mod tests {
                     is_persistent: false,
                     score: 24,
                     is_campaign_default: true,
+                    is_unloaded_campaign_npc: true,
                     ..Default::default()
                 },
             ],
@@ -731,7 +732,8 @@ mod tests {
 
         let default_lore = GmLookupHit {
             source_kind: GmLookupSourceKind::CampaignLore,
-            item_id: "docs/campaign/03-minds-and-factions/major_and_minor_characters.md#2".to_string(),
+            item_id: "docs/campaign/03-minds-and-factions/major_and_minor_characters.md#2"
+                .to_string(),
             title: "Dr. Budi Bandajara".to_string(),
             subtitle: "Campaign Lore (awakened)".to_string(),
             snippet: "Malaysian mathematician.".to_string(),
@@ -740,6 +742,7 @@ mod tests {
             section_anchor: Some("dr-budi-bandajara".to_string()),
             can_delete: false,
             is_campaign_default: true,
+            ..Default::default()
         };
         let (_, meta2, _, actions2) = format_archivist_modal_html(&default_lore, "", true, None);
         assert!(meta2.contains("Campaign Default (Read-Only)"));

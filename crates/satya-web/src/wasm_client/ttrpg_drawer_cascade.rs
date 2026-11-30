@@ -7,7 +7,7 @@ use crate::wasm_client::dom::{
     set_html, set_input_value, set_text, toggle_element_display,
 };
 use crate::wasm_client::options::parse_combat_stance;
-use crate::wasm_client::state::{with_state, with_state_mut};
+use crate::wasm_client::state::{SatyaWasmState, with_state, with_state_mut};
 use crate::wasm_client::webrtc::send_ws_packet;
 use satya_schema::ClientWsPacket;
 use wasm_bindgen::prelude::*;
@@ -290,7 +290,10 @@ pub fn satya_toggle_ttrpg_odds_graph() {
         st.ttrpg_odds_table_expanded = !st.ttrpg_odds_table_expanded;
         st.ttrpg_odds_table_expanded
     });
-    set_display("ttrpg-odds-table-wrap", if expanded { "block" } else { "none" });
+    set_display(
+        "ttrpg-odds-table-wrap",
+        if expanded { "block" } else { "none" },
+    );
     if let Some(btn) = get_element("btn-toggle-ttrpg-odds-table") {
         let _ = btn.set_attribute("aria-expanded", if expanded { "true" } else { "false" });
         let _ = btn.set_attribute(
@@ -301,11 +304,7 @@ pub fn satya_toggle_ttrpg_odds_graph() {
                 "Expand Outcome Tier breakdown table"
             },
         );
-        btn.set_text_content(Some(if expanded {
-            "Hide ▴"
-        } else {
-            "Details ▾"
-        }));
+        btn.set_text_content(Some(if expanded { "Hide ▴" } else { "Details ▾" }));
     }
 }
 
@@ -350,12 +349,6 @@ pub fn satya_update_cascade_preview() {
     set_text("ttrpg-odds-pill", &pill_text);
     set_html("ttrpg-odds-readout", &readout_text);
     crate::wasm_client::ttrpg_drawer_triad::satya_update_drawer_triad_preview();
-}
-
-/// Alias for [`satya_update_cascade_preview`] updating both `#ttrpg-odds-pill` and `#ttrpg-odds-readout`.
-#[wasm_bindgen]
-pub fn satya_update_cascade_odds() {
-    satya_update_cascade_preview();
 }
 
 /// Searches [`satya_engine::CANONICAL_SKILL_TREES`] by case-insensitive query tokens across skill name,
@@ -609,13 +602,7 @@ pub fn satya_ttrpg_skill_keydown(ev: KeyboardEvent) {
 /// Evaluates and emits a Satya `2d20xN` Cascade TTRPG task resolution event (`ROLL_TTRPG_TASK`) over the WebSocket.
 #[wasm_bindgen]
 pub fn satya_roll_task() {
-    if with_state(|st| {
-        st.session_id.is_some()
-            && st
-                .self_participant
-                .as_ref()
-                .is_some_and(|p| p.role == satya_schema::SessionRole::Observer)
-    }) {
+    if with_state(SatyaWasmState::is_active_observer) {
         crate::wasm_client::chat_and_ttrpg::append_system_notice(
             "Observers are in read-only spectator mode and cannot roll TTRPG task checks.",
         );
@@ -627,14 +614,9 @@ pub fn satya_roll_task() {
     } else {
         skill_raw
     };
-    let skill_level = input_value("ttrpg-skill-level")
-        .parse::<usize>()
-        .unwrap_or(3)
-        .clamp(1, 10);
-    let control_c = input_value("ttrpg-control-c")
-        .parse::<i32>()
-        .unwrap_or(12)
-        .clamp(1, 20);
+    let drawer = crate::wasm_client::ttrpg_drawer_triad::TtrpgDrawerInputs::read_from_dom();
+    let skill_level = drawer.skill_n;
+    let control_c = drawer.control_c;
     let internal_mod = input_value("ttrpg-internal-mod")
         .parse::<i32>()
         .unwrap_or(0)
@@ -660,25 +642,18 @@ pub fn satya_roll_task() {
         Some(botch_rule_raw)
     };
     let combat_stance = parse_combat_stance(&select_value("ttrpg-stance"));
-    let fatigue_level = input_value("ttrpg-fatigue").parse::<i32>().unwrap_or(0);
-    let wound_shock_index = input_value("ttrpg-wound-shock")
-        .parse::<f32>()
-        .unwrap_or(0.0);
-    let tech_raw = select_value("ttrpg-action-technique");
-    let combat_technique = if tech_raw.trim().is_empty()
-        || tech_raw.eq_ignore_ascii_case("non_combat")
-        || tech_raw.eq_ignore_ascii_case("none")
+    let fatigue_level = drawer.fatigue;
+    let wound_shock_index = drawer.wound_shock;
+    let combat_technique = if drawer.technique_raw.trim().is_empty()
+        || drawer.technique_raw.eq_ignore_ascii_case("non_combat")
+        || drawer.technique_raw.eq_ignore_ascii_case("none")
     {
         None
     } else {
-        Some(tech_raw)
+        Some(drawer.technique_raw)
     };
     let (tempo_pool, control_pool, force_pool) = if combat_technique.is_some() {
-        (
-            input_value("ttrpg-pool-tempo").parse::<i32>().ok(),
-            input_value("ttrpg-pool-control").parse::<i32>().ok(),
-            input_value("ttrpg-pool-force").parse::<i32>().ok(),
-        )
+        (drawer.tempo, drawer.control, drawer.force)
     } else {
         (None, None, None)
     };

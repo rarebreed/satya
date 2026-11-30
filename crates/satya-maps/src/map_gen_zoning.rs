@@ -1077,7 +1077,8 @@ fn build_urban_rowhouse_neighborhood(
             );
             let door_x = find_lot_front_door_coord(&home.ground.wall_edges, unit_lot, entry);
             stack.absorb_home(b, home, allow_basement && i == 0);
-            let walk_x = door_x.map_or((unit_lot.x0 + unit_lot.x1) as f32 * 0.5, |x| x as f32 + 0.5);
+            let walk_x =
+                door_x.map_or((unit_lot.x0 + unit_lot.x1) as f32 * 0.5, |x| x as f32 + 0.5);
             let front_y = if street_north {
                 unit_lot.y0 as f32
             } else {
@@ -1728,8 +1729,8 @@ fn build_luxury_mansion_site(
         &pads,
         seed ^ 0x00E5_7A7E,
     );
-    let gate_x =
-        find_lot_front_door_coord(&home.ground.wall_edges, manor, entry).unwrap_or((manor.x0 + manor.x1) / 2);
+    let gate_x = find_lot_front_door_coord(&home.ground.wall_edges, manor, entry)
+        .unwrap_or((manor.x0 + manor.x1) / 2);
     stack.absorb_home(b, home, true);
 
     let approach_y = if gate_south {
@@ -1956,12 +1957,30 @@ fn build_rural_countryside(
         let fy0 = lot.y0.max(2);
         let fy1 = (lot.y0 + 3).min(lot.y1);
         for x in fx0..lot.x0 {
-            b.put_edge(x, fy0, EdgeSide::North, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
-            b.put_edge(x, fy1, EdgeSide::North, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+            b.put_edge(
+                x,
+                fy0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
+            b.put_edge(
+                x,
+                fy1,
+                EdgeSide::North,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
         }
         // Leave south-west corner gap open for walkway connectivity, rail West edge partially.
         for y in fy0..(fy1 - 1).max(fy0) {
-            b.put_edge(fx0, y, EdgeSide::West, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+            b.put_edge(
+                fx0,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
         }
     }
     if wf >= 24.0 && hf >= 18.0 {
@@ -1976,7 +1995,11 @@ fn build_rural_countryside(
         let _ = b.try_place_cm(
             PropKind::Dog,
             OutdoorBuilder::cm(entry_m + 1.6),
-            OutdoorBuilder::cm(if variant == 1 { lot.y0 as f32 - 0.8 } else { lot.y1 as f32 + 0.8 }),
+            OutdoorBuilder::cm(if variant == 1 {
+                lot.y0 as f32 - 0.8
+            } else {
+                lot.y1 as f32 + 0.8
+            }),
             15,
             None,
             true,

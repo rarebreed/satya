@@ -102,9 +102,7 @@ pub fn apply_faction_template_to_wizard(
         wiz.lifepath.career_terms = terms;
     }
 
-    wiz.psyche_mode = "CHOOSE".to_string();
-    wiz.psyche_pool = None;
-    wiz.psyche_slots = [None; 9];
+    wiz.psyche.clear_all();
     wiz.characteristics.set_psyche_profile(spec.psyche);
     wiz.rebuild_and_auto_allocate_skills();
     Some(spec)
@@ -325,11 +323,13 @@ pub fn format_faction_quickstart_fieldset_html(st: &CharacterWizardState) -> Str
     } else {
         String::new()
     };
+    let faction_count = satya_campaign::AwakenedFactionId::ALL.len();
+    let arch_count = satya_campaign::FactionArchetypeId::ALL.len();
     format!(
         r#"<fieldset class="wiz-fieldset">
             <legend class="wiz-legend">
                 <span>Awakened Faction Archetype Quick-Start (Optional)</span>
-                <span class="pill pill-iggy">5 Factions · 14 Archetypes · 9-Trait Psyche Blueprints</span>
+                <span class="pill pill-iggy">{faction_count} Factions · {arch_count} Archetypes · 9-Trait Psyche Blueprints</span>
             </legend>
             <label for="wiz-s4-faction-archetype">
                 <span>Select Faction Sub-Archetype (Pre-fills Origin, Hobbies, Career &amp; 9 Psyche Traits)</span>

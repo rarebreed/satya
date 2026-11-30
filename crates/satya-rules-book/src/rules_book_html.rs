@@ -613,7 +613,11 @@ pub(crate) fn is_safe_markdown_url(raw: &str) -> bool {
     {
         return true;
     }
-    !trimmed.split(['/', '?', '#']).next().unwrap_or("").contains(':')
+    !trimmed
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .contains(':')
 }
 
 /// Formats inline Markdown syntax (inline code `` `...` ``, display math `$$...$$`, inline math `$...$`,
@@ -1181,21 +1185,22 @@ pub struct EmbeddedChatChannelSummary {
     pub has_outer_text: bool,
 }
 
-fn parse_embedded_channel_fence_header(lang_and_title: &str) -> Option<(EmbeddedChatChannel, String)> {
+fn parse_embedded_channel_fence_header(
+    lang_and_title: &str,
+) -> Option<(EmbeddedChatChannel, String)> {
     let trimmed = lang_and_title.trim();
     let (lang, custom_title) = match trimmed.find(|c: char| c.is_ascii_whitespace()) {
         Some(idx) => (&trimmed[..idx], trimmed[idx..].trim()),
         None => (trimmed, ""),
     };
-    let (channel, base_title) = if lang.eq_ignore_ascii_case("ooc")
-        || lang.eq_ignore_ascii_case("out_of_character")
-    {
-        (EmbeddedChatChannel::OutOfCharacter, "OUT OF CHARACTER")
-    } else if lang.eq_ignore_ascii_case("ic") || lang.eq_ignore_ascii_case("in_character") {
-        (EmbeddedChatChannel::InCharacter, "IN CHARACTER")
-    } else {
-        return None;
-    };
+    let (channel, base_title) =
+        if lang.eq_ignore_ascii_case("ooc") || lang.eq_ignore_ascii_case("out_of_character") {
+            (EmbeddedChatChannel::OutOfCharacter, "OUT OF CHARACTER")
+        } else if lang.eq_ignore_ascii_case("ic") || lang.eq_ignore_ascii_case("in_character") {
+            (EmbeddedChatChannel::InCharacter, "IN CHARACTER")
+        } else {
+            return None;
+        };
     let title = if custom_title.is_empty() {
         base_title.to_string()
     } else {
@@ -1208,7 +1213,11 @@ fn parse_embedded_channel_callout_first_line(
     first: &str,
 ) -> Option<(EmbeddedChatChannel, &'static str, &str)> {
     const TAGS: &[(&str, EmbeddedChatChannel, &str)] = &[
-        ("[!OOC]", EmbeddedChatChannel::OutOfCharacter, "OUT OF CHARACTER"),
+        (
+            "[!OOC]",
+            EmbeddedChatChannel::OutOfCharacter,
+            "OUT OF CHARACTER",
+        ),
         (
             "[!OUT_OF_CHARACTER]",
             EmbeddedChatChannel::OutOfCharacter,

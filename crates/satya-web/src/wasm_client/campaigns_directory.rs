@@ -6,12 +6,10 @@ use crate::wasm_client::auth_session::{create_session_in_campaign, enter_session
 use crate::wasm_client::dom::{
     escape_html, escape_js_single_quoted_attr, fetch_json, input_checked, input_value,
     select_value, set_class, set_display, set_feedback, set_html, set_input_value, set_text,
-    slugify_identifier, window,
+    slugify_identifier,
 };
 use crate::wasm_client::options::{parse_session_mode, parse_session_role};
-use crate::wasm_client::session_persistence::{
-    resume_session_by_id, satya_refresh_saved_sessions,
-};
+use crate::wasm_client::session_persistence::{resume_session_by_id, satya_refresh_saved_sessions};
 use crate::wasm_client::state::{
     CampaignSelectionKey, LobbyScope, LobbyStep, SatyaWasmState, SessionSelectionKey, with_state,
     with_state_mut,
@@ -145,12 +143,12 @@ fn sessions_for_mine_campaign<'a>(
 /// without ever skipping ahead past the user's current step.
 pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
     let my_uid = st.user.as_ref().map(|u| u.user_id.clone());
-    match st.lobby_scope {
+    match st.lobby.scope {
         LobbyScope::Mine => {
-            if st.lobby_step == LobbyStep::ChooseCampaign {
+            if st.lobby.step == LobbyStep::ChooseCampaign {
                 return;
             }
-            let camp_valid = match &st.selected_campaign_key {
+            let camp_valid = match &st.lobby.selected_campaign_key {
                 CampaignSelectionKey::NewCampaign => true,
                 CampaignSelectionKey::OwnedCampaign(cid) => st
                     .my_campaigns
@@ -165,51 +163,52 @@ pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
                 CampaignSelectionKey::None | CampaignSelectionKey::OtherCampaign { .. } => false,
             };
             if !camp_valid {
-                st.selected_campaign_key = CampaignSelectionKey::None;
-                st.selected_session_key = SessionSelectionKey::None;
-                st.lobby_step = LobbyStep::ChooseCampaign;
+                st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
+                st.lobby.step = LobbyStep::ChooseCampaign;
                 return;
             }
-            if st.lobby_step == LobbyStep::TakeAction {
+            if st.lobby.step == LobbyStep::TakeAction {
                 let matching = sessions_for_mine_campaign(
-                    &st.selected_campaign_key,
+                    &st.lobby.selected_campaign_key,
                     my_uid.as_deref(),
                     &st.saved_sessions,
                 );
-                let sess_valid = match &st.selected_session_key {
+                let sess_valid = match &st.lobby.selected_session_key {
                     SessionSelectionKey::Existing(sid) => {
                         matching.iter().any(|s| s.session_id == *sid)
                     }
-                    SessionSelectionKey::NewSession => {
-                        !matches!(st.selected_campaign_key, CampaignSelectionKey::JoinedOther)
-                    }
+                    SessionSelectionKey::NewSession => !matches!(
+                        st.lobby.selected_campaign_key,
+                        CampaignSelectionKey::JoinedOther
+                    ),
                     SessionSelectionKey::None => false,
                 };
                 if !sess_valid {
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseSession;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseSession;
                 }
             }
         }
         LobbyScope::Search => {
             let Some(gm) = selected_directory_user(
-                st.directory_results.as_ref(),
-                st.selected_directory_user_id.as_deref(),
+                st.lobby.directory_results.as_ref(),
+                st.lobby.selected_directory_user_id.as_deref(),
             ) else {
-                st.selected_directory_user_id = None;
-                st.selected_campaign_key = CampaignSelectionKey::None;
-                st.selected_session_key = SessionSelectionKey::None;
-                st.lobby_step = LobbyStep::ChooseCampaign;
+                st.lobby.selected_directory_user_id = None;
+                st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
+                st.lobby.step = LobbyStep::ChooseCampaign;
                 return;
             };
             let gm_uid = gm.user_id.clone();
             let gm_camps = gm.campaigns.clone();
-            st.selected_directory_user_id = Some(gm_uid.clone());
+            st.lobby.selected_directory_user_id = Some(gm_uid.clone());
 
-            if st.lobby_step == LobbyStep::ChooseCampaign {
+            if st.lobby.step == LobbyStep::ChooseCampaign {
                 return;
             }
-            let camp_valid = match &st.selected_campaign_key {
+            let camp_valid = match &st.lobby.selected_campaign_key {
                 CampaignSelectionKey::OtherCampaign {
                     owner_user_id,
                     campaign_id,
@@ -219,13 +218,13 @@ pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
                 _ => false,
             };
             if !camp_valid {
-                st.selected_campaign_key = CampaignSelectionKey::None;
-                st.selected_session_key = SessionSelectionKey::None;
-                st.lobby_step = LobbyStep::ChooseCampaign;
+                st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
+                st.lobby.step = LobbyStep::ChooseCampaign;
                 return;
             }
-            if st.lobby_step == LobbyStep::TakeAction {
-                let selected_camp_id = match &st.selected_campaign_key {
+            if st.lobby.step == LobbyStep::TakeAction {
+                let selected_camp_id = match &st.lobby.selected_campaign_key {
                     CampaignSelectionKey::OtherCampaign { campaign_id, .. } => {
                         campaign_id.as_deref()
                     }
@@ -235,13 +234,13 @@ pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
                     .iter()
                     .find(|c| c.campaign_id.as_deref() == selected_camp_id)
                 else {
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseSession;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseSession;
                     return;
                 };
                 let can_request_new =
                     camp.campaign_id.is_some() && my_uid.as_deref() != Some(gm_uid.as_str());
-                let sess_valid = match &st.selected_session_key {
+                let sess_valid = match &st.lobby.selected_session_key {
                     SessionSelectionKey::Existing(sid) => {
                         camp.sessions.iter().any(|s| s.session_id == *sid)
                     }
@@ -249,8 +248,8 @@ pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
                     SessionSelectionKey::None => false,
                 };
                 if !sess_valid {
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseSession;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseSession;
                 }
             }
         }
@@ -259,7 +258,10 @@ pub fn ensure_valid_lobby_selection(st: &mut SatyaWasmState) {
 
 /// Formats clickable breadcrumb step pills (`#lobby-step-breadcrumb`).
 #[must_use]
-pub fn format_lobby_breadcrumb_html(step: LobbyStep, selected_campaign: &CampaignSelectionKey) -> String {
+pub fn format_lobby_breadcrumb_html(
+    step: LobbyStep,
+    selected_campaign: &CampaignSelectionKey,
+) -> String {
     let step1 = match step {
         LobbyStep::ChooseCampaign => r#"<span class="lobby-crumb is-active">1. Campaign</span>"#.to_string(),
         _ => r#"<button type="button" class="lobby-crumb is-done" onclick="window.satyaLobbyGoStep(1)">1. Campaign</button>"#.to_string(),
@@ -271,7 +273,9 @@ pub fn format_lobby_breadcrumb_html(step: LobbyStep, selected_campaign: &Campaig
     };
     let step2 = match step {
         LobbyStep::ChooseCampaign => format!(r#"<span class="lobby-crumb">{step2_label}</span>"#),
-        LobbyStep::ChooseSession => format!(r#"<span class="lobby-crumb is-active">{step2_label}</span>"#),
+        LobbyStep::ChooseSession => {
+            format!(r#"<span class="lobby-crumb is-active">{step2_label}</span>"#)
+        }
         LobbyStep::TakeAction => format!(
             r#"<button type="button" class="lobby-crumb is-done" onclick="window.satyaLobbyGoStep(2)">{step2_label}</button>"#
         ),
@@ -305,7 +309,11 @@ pub fn format_directory_user_chips_html(
     let mut out = String::with_capacity(resp.gms.len() * 160);
     for gm in &resp.gms {
         let is_sel = gm.user_id == active_uid;
-        let cls = if is_sel { "btn-chip active" } else { "btn-chip" };
+        let cls = if is_sel {
+            "btn-chip active"
+        } else {
+            "btn-chip"
+        };
         let status_dot = if gm.is_online { "●" } else { "○" };
         let uid_js = escape_js_single_quoted_attr(&gm.user_id);
         out.push_str(&format!(
@@ -466,8 +474,12 @@ fn membership_badge_html(s: &DirectorySessionEntry) -> &'static str {
     match s.caller_membership_status {
         DirectoryMembershipStatus::Owner => r#"<span class="pill pill-active">Owner</span>"#,
         DirectoryMembershipStatus::Member => r#"<span class="pill pill-active">Member</span>"#,
-        DirectoryMembershipStatus::ApprovedReady => r#"<span class="pill pill-active">Approved</span>"#,
-        DirectoryMembershipStatus::PendingRequest => r#"<span class="pill pill-warn">Pending</span>"#,
+        DirectoryMembershipStatus::ApprovedReady => {
+            r#"<span class="pill pill-active">Approved</span>"#
+        }
+        DirectoryMembershipStatus::PendingRequest => {
+            r#"<span class="pill pill-warn">Pending</span>"#
+        }
         DirectoryMembershipStatus::Denied => r#"<span class="pill pill-muted">Denied</span>"#,
         DirectoryMembershipStatus::None => {
             if s.allow_join_requests {
@@ -486,8 +498,11 @@ pub fn format_lobby_session_list_html(ctx: &LobbyRenderContext<'_>) -> String {
         CampaignSelectionKey::OwnedCampaign(_)
         | CampaignSelectionKey::StandaloneOwned
         | CampaignSelectionKey::JoinedOther => {
-            let sessions =
-                sessions_for_mine_campaign(ctx.selected_campaign, ctx.my_user_id, ctx.saved_sessions);
+            let sessions = sessions_for_mine_campaign(
+                ctx.selected_campaign,
+                ctx.my_user_id,
+                ctx.saved_sessions,
+            );
             let mut out = String::with_capacity((sessions.len() + 1) * 220);
             for s in sessions {
                 let sid_js = escape_js_single_quoted_attr(&s.session_id);
@@ -1009,7 +1024,7 @@ pub fn format_notifications_popover_html(
 }
 
 fn step2_context_html(st: &SatyaWasmState) -> String {
-    match &st.selected_campaign_key {
+    match &st.lobby.selected_campaign_key {
         CampaignSelectionKey::NewCampaign => {
             r#"<h2>Create a New Campaign</h2><span class="subtitle">Group related sessions, maps, and notes under one campaign.</span>"#.to_string()
         }
@@ -1032,7 +1047,7 @@ fn step2_context_html(st: &SatyaWasmState) -> String {
             campaign_id,
         } => {
             let gm_opt =
-                selected_directory_user(st.directory_results.as_ref(), Some(owner_user_id));
+                selected_directory_user(st.lobby.directory_results.as_ref(), Some(owner_user_id));
             let camp_title = gm_opt
                 .and_then(|gm| find_selected_dir_campaign(gm, campaign_id.as_deref()))
                 .map(|c| c.title.as_str())
@@ -1049,7 +1064,7 @@ fn step2_context_html(st: &SatyaWasmState) -> String {
 }
 
 fn step3_context_html(st: &SatyaWasmState) -> String {
-    let camp_name = match &st.selected_campaign_key {
+    let camp_name = match &st.lobby.selected_campaign_key {
         CampaignSelectionKey::OwnedCampaign(cid) => st
             .my_campaigns
             .iter()
@@ -1061,14 +1076,14 @@ fn step3_context_html(st: &SatyaWasmState) -> String {
         CampaignSelectionKey::OtherCampaign {
             owner_user_id,
             campaign_id,
-        } => selected_directory_user(st.directory_results.as_ref(), Some(owner_user_id))
+        } => selected_directory_user(st.lobby.directory_results.as_ref(), Some(owner_user_id))
             .and_then(|gm| find_selected_dir_campaign(gm, campaign_id.as_deref()))
             .map(|c| c.title.clone())
             .unwrap_or_else(|| "Campaign".to_string()),
         CampaignSelectionKey::NewCampaign | CampaignSelectionKey::None => "Campaign".to_string(),
     };
-    let heading = match &st.selected_session_key {
-        SessionSelectionKey::NewSession => match &st.selected_campaign_key {
+    let heading = match &st.lobby.selected_session_key {
+        SessionSelectionKey::NewSession => match &st.lobby.selected_campaign_key {
             CampaignSelectionKey::OtherCampaign { .. } => "Request a New Session".to_string(),
             _ => "Create a New Session".to_string(),
         },
@@ -1078,16 +1093,14 @@ fn step3_context_html(st: &SatyaWasmState) -> String {
             .find(|s| &s.session_id == sid)
             .and_then(|s| s.title.clone())
             .or_else(|| {
-                st.directory_results
-                    .as_ref()
-                    .and_then(|d| {
-                        d.gms
-                            .iter()
-                            .flat_map(|g| &g.campaigns)
-                            .flat_map(|c| &c.sessions)
-                            .find(|s| &s.session_id == sid)
-                            .and_then(|s| s.title.clone())
-                    })
+                st.lobby.directory_results.as_ref().and_then(|d| {
+                    d.gms
+                        .iter()
+                        .flat_map(|g| &g.campaigns)
+                        .flat_map(|c| &c.sessions)
+                        .find(|s| &s.session_id == sid)
+                        .and_then(|s| s.title.clone())
+                })
             })
             .unwrap_or_else(|| sid.clone()),
         SessionSelectionKey::None => "Session".to_string(),
@@ -1118,45 +1131,58 @@ pub(crate) fn render_session_lobby_ui() {
         ensure_valid_lobby_selection(st);
         let my_uid = st.user.as_ref().map(|u| u.user_id.as_str());
         let ctx = LobbyRenderContext {
-            scope: st.lobby_scope,
-            lobby_step: st.lobby_step,
+            scope: st.lobby.scope,
+            lobby_step: st.lobby.step,
             my_user_id: my_uid,
             my_campaigns: &st.my_campaigns,
             saved_sessions: &st.saved_sessions,
-            directory_results: st.directory_results.as_ref(),
-            selected_dir_user_id: st.selected_directory_user_id.as_deref(),
-            selected_campaign: &st.selected_campaign_key,
-            selected_session: &st.selected_session_key,
-            my_join_requests: &st.my_join_requests,
-            show_join_password_box: st.show_join_password_box,
+            directory_results: st.lobby.directory_results.as_ref(),
+            selected_dir_user_id: st.lobby.selected_directory_user_id.as_deref(),
+            selected_campaign: &st.lobby.selected_campaign_key,
+            selected_session: &st.lobby.selected_session_key,
+            my_join_requests: &st.lobby.my_join_requests,
+            show_join_password_box: st.lobby.show_join_password_box,
         };
         let chips = st
+            .lobby
             .directory_results
             .as_ref()
-            .map(|r| format_directory_user_chips_html(r, st.selected_directory_user_id.as_deref()))
+            .map(|r| {
+                format_directory_user_chips_html(r, st.lobby.selected_directory_user_id.as_deref())
+            })
             .unwrap_or_default();
         let pending_in = st
+            .lobby
             .incoming_join_requests
             .iter()
             .filter(|r| r.status == JoinRequestStatus::Pending)
             .count();
         let active_mine = st
+            .lobby
             .my_join_requests
             .iter()
-            .filter(|r| matches!(r.status, JoinRequestStatus::Pending | JoinRequestStatus::Approved))
+            .filter(|r| {
+                matches!(
+                    r.status,
+                    JoinRequestStatus::Pending | JoinRequestStatus::Approved
+                )
+            })
             .count();
         (
-            st.lobby_scope,
-            st.lobby_step,
-            matches!(st.selected_campaign_key, CampaignSelectionKey::NewCampaign),
-            format_lobby_breadcrumb_html(st.lobby_step, &st.selected_campaign_key),
+            st.lobby.scope,
+            st.lobby.step,
+            matches!(
+                st.lobby.selected_campaign_key,
+                CampaignSelectionKey::NewCampaign
+            ),
+            format_lobby_breadcrumb_html(st.lobby.step, &st.lobby.selected_campaign_key),
             chips,
             format_lobby_campaign_list_html(&ctx),
             step2_context_html(st),
             format_lobby_session_list_html(&ctx),
             step3_context_html(st),
             format_lobby_action_panel_html(&ctx),
-            st.requests_tray_open,
+            st.lobby.requests_tray_open,
             (pending_in + active_mine) > 0,
         )
     });
@@ -1276,23 +1302,20 @@ pub fn satya_toggle_notifications_popover() {
         st.notifications_popover_open = !st.notifications_popover_open;
         st.notifications_popover_open
     });
-    set_display(
-        "notifications-popover",
-        if open { "flex" } else { "none" },
-    );
+    set_display("notifications-popover", if open { "flex" } else { "none" });
 }
 
 /// Switches between `My Campaigns` (`"mine"`) and `Find Another User` (`"search"`) on Step 1.
 #[wasm_bindgen]
 pub fn satya_set_lobby_scope(scope: String) {
     with_state_mut(|st| {
-        st.lobby_scope = if scope.trim().eq_ignore_ascii_case("search") {
+        st.lobby.scope = if scope.trim().eq_ignore_ascii_case("search") {
             LobbyScope::Search
         } else {
             LobbyScope::Mine
         };
-        st.lobby_step = LobbyStep::ChooseCampaign;
-        st.show_join_password_box = false;
+        st.lobby.step = LobbyStep::ChooseCampaign;
+        st.lobby.show_join_password_box = false;
     });
     render_session_lobby_ui();
 }
@@ -1301,11 +1324,11 @@ pub fn satya_set_lobby_scope(scope: String) {
 #[wasm_bindgen]
 pub fn satya_select_directory_user(user_id: String) {
     with_state_mut(|st| {
-        st.selected_directory_user_id = Some(user_id);
-        st.selected_campaign_key = CampaignSelectionKey::None;
-        st.selected_session_key = SessionSelectionKey::None;
-        st.lobby_step = LobbyStep::ChooseCampaign;
-        st.show_join_password_box = false;
+        st.lobby.selected_directory_user_id = Some(user_id);
+        st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+        st.lobby.selected_session_key = SessionSelectionKey::None;
+        st.lobby.step = LobbyStep::ChooseCampaign;
+        st.lobby.show_join_password_box = false;
     });
     render_session_lobby_ui();
 }
@@ -1314,15 +1337,15 @@ pub fn satya_select_directory_user(user_id: String) {
 #[wasm_bindgen]
 pub fn satya_select_lobby_campaign(kind: String, id: String) {
     with_state_mut(|st| {
-        st.selected_campaign_key = match kind.as_str() {
+        st.lobby.selected_campaign_key = match kind.as_str() {
             "new" => CampaignSelectionKey::NewCampaign,
             "owned" => CampaignSelectionKey::OwnedCampaign(id),
             "standalone" => CampaignSelectionKey::StandaloneOwned,
             "joined" => CampaignSelectionKey::JoinedOther,
             "other" => {
                 let owner_uid = selected_directory_user(
-                    st.directory_results.as_ref(),
-                    st.selected_directory_user_id.as_deref(),
+                    st.lobby.directory_results.as_ref(),
+                    st.lobby.selected_directory_user_id.as_deref(),
                 )
                 .map(|g| g.user_id.clone())
                 .unwrap_or_default();
@@ -1333,9 +1356,9 @@ pub fn satya_select_lobby_campaign(kind: String, id: String) {
             }
             _ => CampaignSelectionKey::None,
         };
-        st.selected_session_key = SessionSelectionKey::None;
-        st.lobby_step = LobbyStep::ChooseSession;
-        st.show_join_password_box = false;
+        st.lobby.selected_session_key = SessionSelectionKey::None;
+        st.lobby.step = LobbyStep::ChooseSession;
+        st.lobby.show_join_password_box = false;
     });
     set_feedback("session-feedback", "", false);
     render_session_lobby_ui();
@@ -1345,13 +1368,13 @@ pub fn satya_select_lobby_campaign(kind: String, id: String) {
 #[wasm_bindgen]
 pub fn satya_select_lobby_session(kind: String, id: String) {
     with_state_mut(|st| {
-        st.selected_session_key = match kind.as_str() {
+        st.lobby.selected_session_key = match kind.as_str() {
             "new" => SessionSelectionKey::NewSession,
             "existing" if !id.trim().is_empty() => SessionSelectionKey::Existing(id),
             _ => SessionSelectionKey::None,
         };
-        st.lobby_step = LobbyStep::TakeAction;
-        st.show_join_password_box = false;
+        st.lobby.step = LobbyStep::TakeAction;
+        st.lobby.show_join_password_box = false;
     });
     set_feedback("session-feedback", "", false);
     render_session_lobby_ui();
@@ -1361,15 +1384,15 @@ pub fn satya_select_lobby_session(kind: String, id: String) {
 #[wasm_bindgen]
 pub fn satya_lobby_go_back() {
     with_state_mut(|st| {
-        st.show_join_password_box = false;
-        st.lobby_step = match st.lobby_step {
+        st.lobby.show_join_password_box = false;
+        st.lobby.step = match st.lobby.step {
             LobbyStep::TakeAction => {
-                st.selected_session_key = SessionSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
                 LobbyStep::ChooseSession
             }
             LobbyStep::ChooseSession | LobbyStep::ChooseCampaign => {
-                st.selected_campaign_key = CampaignSelectionKey::None;
-                st.selected_session_key = SessionSelectionKey::None;
+                st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
                 LobbyStep::ChooseCampaign
             }
         };
@@ -1382,16 +1405,16 @@ pub fn satya_lobby_go_back() {
 #[wasm_bindgen]
 pub fn satya_lobby_go_step(step: u8) {
     with_state_mut(|st| {
-        st.show_join_password_box = false;
+        st.lobby.show_join_password_box = false;
         match step {
             1 => {
-                st.lobby_step = LobbyStep::ChooseCampaign;
-                st.selected_campaign_key = CampaignSelectionKey::None;
-                st.selected_session_key = SessionSelectionKey::None;
+                st.lobby.step = LobbyStep::ChooseCampaign;
+                st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
             }
-            2 if st.lobby_step == LobbyStep::TakeAction => {
-                st.lobby_step = LobbyStep::ChooseSession;
-                st.selected_session_key = SessionSelectionKey::None;
+            2 if st.lobby.step == LobbyStep::TakeAction => {
+                st.lobby.step = LobbyStep::ChooseSession;
+                st.lobby.selected_session_key = SessionSelectionKey::None;
             }
             _ => {}
         }
@@ -1404,7 +1427,7 @@ pub fn satya_lobby_go_step(step: u8) {
 #[wasm_bindgen]
 pub fn satya_toggle_dir_password_join() {
     with_state_mut(|st| {
-        st.show_join_password_box = !st.show_join_password_box;
+        st.lobby.show_join_password_box = !st.lobby.show_join_password_box;
     });
     render_session_lobby_ui();
 }
@@ -1413,8 +1436,8 @@ pub fn satya_toggle_dir_password_join() {
 #[wasm_bindgen]
 pub fn satya_toggle_requests_tray() {
     let open = with_state_mut(|st| {
-        st.requests_tray_open = !st.requests_tray_open;
-        st.requests_tray_open
+        st.lobby.requests_tray_open = !st.lobby.requests_tray_open;
+        st.lobby.requests_tray_open
     });
     set_display("session-requests-tray", if open { "block" } else { "none" });
 }
@@ -1461,13 +1484,13 @@ pub fn satya_create_campaign_step(and_start_session: bool) {
                 let ctitle = camp.title.clone();
                 with_state_mut(|st| {
                     st.my_campaigns.insert(0, camp);
-                    st.selected_campaign_key = CampaignSelectionKey::OwnedCampaign(cid);
+                    st.lobby.selected_campaign_key = CampaignSelectionKey::OwnedCampaign(cid);
                     if and_start_session {
-                        st.selected_session_key = SessionSelectionKey::NewSession;
-                        st.lobby_step = LobbyStep::TakeAction;
+                        st.lobby.selected_session_key = SessionSelectionKey::NewSession;
+                        st.lobby.step = LobbyStep::TakeAction;
                     } else {
-                        st.selected_session_key = SessionSelectionKey::None;
-                        st.lobby_step = LobbyStep::ChooseSession;
+                        st.lobby.selected_session_key = SessionSelectionKey::None;
+                        st.lobby.step = LobbyStep::ChooseSession;
                     }
                 });
                 refresh_account_quotas();
@@ -1487,7 +1510,7 @@ pub fn satya_create_campaign_step(and_start_session: bool) {
 #[wasm_bindgen]
 pub fn satya_submit_lobby_create() {
     spawn_local(async move {
-        let sel_camp = with_state(|st| st.selected_campaign_key.clone());
+        let sel_camp = with_state(|st| st.lobby.selected_campaign_key.clone());
         match sel_camp {
             CampaignSelectionKey::OwnedCampaign(cid) => {
                 let slug = with_state(|st| {
@@ -1545,15 +1568,20 @@ pub fn satya_delete_selected_session(session_id: String) {
         .await
         {
             Ok(_) => {
-                let deleted_active = with_state(|st| st.session_id.as_deref() == Some(sid.as_str()));
+                let deleted_active =
+                    with_state(|st| st.session_id.as_deref() == Some(sid.as_str()));
                 if deleted_active {
                     crate::wasm_client::auth_session::cleanup_client_session_state();
                 }
                 with_state_mut(|st| {
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseSession;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseSession;
                 });
-                set_feedback("session-feedback", &format!("Deleted session '{sid}'"), false);
+                set_feedback(
+                    "session-feedback",
+                    &format!("Deleted session '{sid}'"),
+                    false,
+                );
                 satya_refresh_saved_sessions();
                 satya_refresh_my_campaigns();
                 refresh_account_quotas();
@@ -1573,7 +1601,11 @@ pub fn satya_join_directory_session_with_password(session_id: String) {
         };
         let password = input_value("dir-join-password-input");
         if password.is_empty() {
-            set_feedback("session-feedback", "Enter the session password first.", true);
+            set_feedback(
+                "session-feedback",
+                "Enter the session password first.",
+                true,
+            );
             return;
         }
         let role_raw = select_value("dir-join-role-select");
@@ -1678,8 +1710,8 @@ pub fn satya_request_campaign_session(campaign_id: String) {
                     "owner notified"
                 };
                 with_state_mut(|st| {
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseSession;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseSession;
                 });
                 set_feedback(
                     "session-feedback",
@@ -1707,8 +1739,12 @@ pub fn derive_session_id_slug(campaign_slug: Option<&str>, session_title: &str) 
 }
 
 fn sync_notifications_ui() {
-    let (incoming, mine) =
-        with_state(|st| (st.incoming_join_requests.clone(), st.my_join_requests.clone()));
+    let (incoming, mine) = with_state(|st| {
+        (
+            st.lobby.incoming_join_requests.clone(),
+            st.lobby.my_join_requests.clone(),
+        )
+    });
     let pending_count = incoming
         .iter()
         .filter(|r| r.status == JoinRequestStatus::Pending)
@@ -1727,8 +1763,14 @@ fn sync_notifications_ui() {
     set_class("notifications-badge", badge_cls);
     set_text("requests-tray-badge", &total_badge.to_string());
     set_class("requests-tray-badge", badge_cls);
-    set_html("gm-join-requests-list", &format_gm_join_requests_html(&incoming));
-    set_html("my-join-requests-list", &format_my_join_requests_html(&mine));
+    set_html(
+        "gm-join-requests-list",
+        &format_gm_join_requests_html(&incoming),
+    );
+    set_html(
+        "my-join-requests-list",
+        &format_my_join_requests_html(&mine),
+    );
     set_html(
         "notifications-popover-list",
         &format_notifications_popover_html(&incoming, &mine),
@@ -1813,12 +1855,12 @@ pub fn satya_search_gm_directory() {
         let query = input_value("directory-gm-query").trim().to_string();
         if query.is_empty() {
             with_state_mut(|st| {
-                st.directory_results = None;
-                st.selected_directory_user_id = None;
-                if st.lobby_scope == LobbyScope::Search {
-                    st.selected_campaign_key = CampaignSelectionKey::None;
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.lobby_step = LobbyStep::ChooseCampaign;
+                st.lobby.directory_results = None;
+                st.lobby.selected_directory_user_id = None;
+                if st.lobby.scope == LobbyScope::Search {
+                    st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.step = LobbyStep::ChooseCampaign;
                 }
             });
             render_session_lobby_ui();
@@ -1837,14 +1879,14 @@ pub fn satya_search_gm_directory() {
         {
             Ok(resp) => {
                 with_state_mut(|st| {
-                    st.lobby_scope = LobbyScope::Search;
-                    st.lobby_step = LobbyStep::ChooseCampaign;
-                    st.selected_directory_user_id =
+                    st.lobby.scope = LobbyScope::Search;
+                    st.lobby.step = LobbyStep::ChooseCampaign;
+                    st.lobby.selected_directory_user_id =
                         resp.gms.first().map(|g| g.user_id.clone());
-                    st.directory_results = Some(resp);
-                    st.selected_campaign_key = CampaignSelectionKey::None;
-                    st.selected_session_key = SessionSelectionKey::None;
-                    st.show_join_password_box = false;
+                    st.lobby.directory_results = Some(resp);
+                    st.lobby.selected_campaign_key = CampaignSelectionKey::None;
+                    st.lobby.selected_session_key = SessionSelectionKey::None;
+                    st.lobby.show_join_password_box = false;
                 });
                 render_session_lobby_ui();
             }
@@ -1898,7 +1940,7 @@ pub fn satya_request_join_session(session_id: String) {
                     false,
                 );
                 satya_refresh_join_requests();
-                if with_state(|st| st.directory_results.is_some()) {
+                if with_state(|st| st.lobby.directory_results.is_some()) {
                     satya_search_gm_directory();
                 }
             }
@@ -1914,12 +1956,7 @@ pub fn satya_join_approved_session(session_id: String, approval_token: String) {
         let Some(tok) = with_state(|st| st.auth_token.clone()) else {
             return;
         };
-        let display_raw = input_value("auth-display-name").trim().to_string();
-        let display_name = if display_raw.is_empty() {
-            None
-        } else {
-            Some(display_raw)
-        };
+        let display_name = crate::wasm_client::dom::input_non_empty("auth-display-name");
         let req = JoinSessionRequest {
             session_id: session_id.clone(),
             session_password: String::new(),
@@ -1966,7 +2003,7 @@ pub fn satya_cancel_join_request(request_id: String) {
         .is_ok()
         {
             satya_refresh_join_requests();
-            if with_state(|st| st.directory_results.is_some()) {
+            if with_state(|st| st.lobby.directory_results.is_some()) {
                 satya_search_gm_directory();
             }
         }
@@ -1996,7 +2033,10 @@ pub fn satya_decide_join_request(request_id: String, approve: bool) {
                 let verb = if approve { "Approved" } else { "Denied" };
                 set_feedback(
                     "session-feedback",
-                    &format!("{verb} @{} for '{}'", updated.requester_username, updated.session_id),
+                    &format!(
+                        "{verb} @{} for '{}'",
+                        updated.requester_username, updated.session_id
+                    ),
                     false,
                 );
                 satya_refresh_join_requests();
@@ -2026,7 +2066,7 @@ pub fn satya_refresh_join_requests() {
         )
         .await
         {
-            with_state_mut(|st| st.my_join_requests = mine.requests);
+            with_state_mut(|st| st.lobby.my_join_requests = mine.requests);
         }
         if let Ok(incoming) = fetch_json::<(), JoinRequestsListResponse>(
             "GET",
@@ -2036,21 +2076,13 @@ pub fn satya_refresh_join_requests() {
         )
         .await
         {
-            with_state_mut(|st| st.incoming_join_requests = incoming.requests);
+            with_state_mut(|st| st.lobby.incoming_join_requests = incoming.requests);
         }
         sync_notifications_ui();
     });
 }
 
-#[derive(serde::Serialize)]
-struct WsNotifTicketReq {
-    kind: &'static str,
-}
-
-#[derive(serde::Deserialize)]
-struct WsNotifTicketResp {
-    ticket: String,
-}
+use satya_schema::{IssueWsTicketRequest, WsTicketResponse};
 
 /// Connects the account-level `/ws/notifications` WebSocket for live alerts via a short-lived ticket.
 pub(crate) fn connect_notifications_websocket() {
@@ -2061,13 +2093,11 @@ pub(crate) fn connect_notifications_websocket() {
     disconnect_notifications_websocket();
 
     spawn_local(async move {
-        let Ok(ticket_resp) = fetch_json::<_, WsNotifTicketResp>(
+        let Ok(ticket_resp) = fetch_json::<_, WsTicketResponse>(
             "POST",
             "/api/ws/ticket",
             Some(&tok),
-            Some(&WsNotifTicketReq {
-                kind: "notifications",
-            }),
+            Some(&IssueWsTicketRequest::notifications()),
         )
         .await
         else {
@@ -2078,17 +2108,12 @@ pub(crate) fn connect_notifications_websocket() {
         if !still_logged_in {
             return;
         }
-        let Some(win) = window() else {
+        let Some(url) = crate::wasm_client::dom::ws_url(&format!(
+            "/ws/notifications?ticket={}",
+            ticket_resp.ticket
+        )) else {
             return;
         };
-        let loc = win.location();
-        let proto = if loc.protocol().unwrap_or_default() == "https:" {
-            "wss:"
-        } else {
-            "ws:"
-        };
-        let host = loc.host().unwrap_or_else(|_| "127.0.0.1:3000".to_string());
-        let url = format!("{proto}//{host}/ws/notifications?ticket={}", ticket_resp.ticket);
         let Ok(ws) = WebSocket::new(&url) else {
             return;
         };
@@ -2172,7 +2197,7 @@ fn handle_account_ws_packet(pkt: AccountWsPacket) {
                 .unwrap_or(&request.session_id);
             show_live_notification_toast(&format!("Your request for '{label}' was {status_txt}"));
             satya_refresh_join_requests();
-            if with_state(|st| st.directory_results.is_some()) {
+            if with_state(|st| st.lobby.directory_results.is_some()) {
                 satya_search_gm_directory();
             }
         }
@@ -2332,8 +2357,16 @@ mod tests {
             show_join_password_box: false,
         });
         assert!(row2_collapsed.dynamic_html.contains("Request to Join"));
-        assert!(row2_collapsed.dynamic_html.contains("satyaToggleDirPasswordJoin"));
-        assert!(!row2_collapsed.dynamic_html.contains("dir-join-password-input"));
+        assert!(
+            row2_collapsed
+                .dynamic_html
+                .contains("satyaToggleDirPasswordJoin")
+        );
+        assert!(
+            !row2_collapsed
+                .dynamic_html
+                .contains("dir-join-password-input")
+        );
 
         let row2_expanded = format_lobby_action_panel_html(&LobbyRenderContext {
             scope: LobbyScope::Search,
@@ -2352,7 +2385,11 @@ mod tests {
             show_join_password_box: true,
         });
         assert!(row2_expanded.dynamic_html.contains("Join with Password"));
-        assert!(row2_expanded.dynamic_html.contains("dir-join-password-input"));
+        assert!(
+            row2_expanded
+                .dynamic_html
+                .contains("dir-join-password-input")
+        );
 
         // Step 3 Row 3: Existing | Self | New -> SSR new-session form
         let row3 = format_lobby_action_panel_html(&LobbyRenderContext {
@@ -2389,20 +2426,26 @@ mod tests {
         });
         assert!(!row4.show_new_session_panel);
         assert!(row4.dynamic_html.contains("Send New Session Request"));
-        assert!(row4.dynamic_html.contains("satyaRequestCampaignSession('camp-other')"));
+        assert!(
+            row4.dynamic_html
+                .contains("satyaRequestCampaignSession('camp-other')")
+        );
 
         // Step validation steps back gracefully if selected session disappears
         let mut state = SatyaWasmState {
             my_campaigns: camps.to_vec(),
             saved_sessions: saved.to_vec(),
-            lobby_scope: LobbyScope::Mine,
-            lobby_step: LobbyStep::TakeAction,
-            selected_campaign_key: CampaignSelectionKey::OwnedCampaign("camp-self".to_string()),
-            selected_session_key: SessionSelectionKey::Existing("deleted-ep".to_string()),
+            lobby: crate::wasm_client::state::LobbyUiState {
+                scope: LobbyScope::Mine,
+                step: LobbyStep::TakeAction,
+                selected_campaign_key: CampaignSelectionKey::OwnedCampaign("camp-self".to_string()),
+                selected_session_key: SessionSelectionKey::Existing("deleted-ep".to_string()),
+                ..Default::default()
+            },
             ..Default::default()
         };
         ensure_valid_lobby_selection(&mut state);
-        assert_eq!(state.lobby_step, LobbyStep::ChooseSession);
-        assert_eq!(state.selected_session_key, SessionSelectionKey::None);
+        assert_eq!(state.lobby.step, LobbyStep::ChooseSession);
+        assert_eq!(state.lobby.selected_session_key, SessionSelectionKey::None);
     }
 }

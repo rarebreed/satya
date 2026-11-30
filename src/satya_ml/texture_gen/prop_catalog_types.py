@@ -3,6 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
+
+
+class ChromaKeyColor(StrEnum):
+    """Background chroma-key color used when fetching and alpha-matting battlemap sprites."""
+
+    MAGENTA = "magenta"
+    GREEN = "green"
+
+
+class AspectRatio(StrEnum):
+    """Canonical Gemini image generation aspect ratios used by battlemap prop and token sprites."""
+
+    SQUARE = "1:1"
+    LANDSCAPE_16_9 = "16:9"
+    PORTRAIT_9_16 = "9:16"
+    LANDSCAPE_3_2 = "3:2"
+    PORTRAIT_2_3 = "2:3"
 
 PROP_STYLE_PREAMBLE = (
     "Strictly 90-degree orthographic top-down bird's-eye view looking straight down at "
@@ -27,28 +45,29 @@ PROP_GREEN_CHROMA_PREAMBLE = (
 )
 
 
-def prop_prompt(body: str, *, key_color: str = "magenta") -> str:
+def prop_prompt(body: str, *, key_color: ChromaKeyColor | str = ChromaKeyColor.MAGENTA) -> str:
     """Wrap a prop body prompt with the standard 90-degree top-down chroma-key preamble."""
-    preamble = PROP_GREEN_CHROMA_PREAMBLE if key_color == "green" else PROP_STYLE_PREAMBLE
+    preamble = (
+        PROP_GREEN_CHROMA_PREAMBLE
+        if key_color == ChromaKeyColor.GREEN
+        else PROP_STYLE_PREAMBLE
+    )
     return f"{preamble} {body}"
 
 
-@dataclass(frozen=True)
-class PropSpriteSpec:
-    """One top-down architectural/prop sprite baked to transparent WebP (with 3 visual variants)."""
+@dataclass(frozen=True, kw_only=True)
+class BaseSpriteSpec:
+    """Shared metadata and variant prompt helpers for baked top-down WebP sprites."""
 
     id: str
-    prop_kind_code: str
     filename: str
     label: str
-    base_w_cells: int
-    base_h_cells: int
     target_w_px: int
     target_h_px: int
-    aspect_ratio: str
+    aspect_ratio: AspectRatio | str
     prompt: str
-    variant_directives: tuple[str, str, str]
-    key_color: str = "magenta"
+    variant_directives: tuple[str, str, str] = ("", "", "")
+    key_color: ChromaKeyColor | str = ChromaKeyColor.MAGENTA
     pad_frac: float = 0.03
 
     def variant_filename(self, idx: int) -> str:
@@ -58,6 +77,16 @@ class PropSpriteSpec:
         return self.id if idx == 0 else f"{self.id}_v{idx}"
 
     def prompt_for_variant(self, idx: int) -> str:
-        if idx <= 0:
+        if idx <= 0 or not self.variant_directives[idx].strip():
             return self.prompt
         return f"{self.prompt} Variant detail: {self.variant_directives[idx]}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class PropSpriteSpec(BaseSpriteSpec):
+    """One top-down architectural/prop sprite baked to transparent WebP (with 3 visual variants)."""
+
+    prop_kind_code: str
+    base_w_cells: int
+    base_h_cells: int
+    variant_directives: tuple[str, str, str]

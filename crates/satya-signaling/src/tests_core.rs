@@ -435,7 +435,9 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         .await
         .unwrap();
     assert_eq!(gm_verify_res.status(), StatusCode::OK);
-    let gm_verify_bytes = to_bytes(gm_verify_res.into_body(), usize::MAX).await.unwrap();
+    let gm_verify_bytes = to_bytes(gm_verify_res.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let gm_verify_str = String::from_utf8(gm_verify_bytes.to_vec()).unwrap();
     assert!(!gm_verify_str.contains("ephemeral-secret-key-xyz999"));
     let gm_verify_json: serde_json::Value = serde_json::from_str(&gm_verify_str).unwrap();

@@ -3,6 +3,35 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
+
+from satya_ml.texture_gen.prop_catalog_types import AspectRatio, BaseSpriteSpec
+
+
+class TokenStance(StrEnum):
+    """Canonical top-down Style C figure stance slugs."""
+
+    STANDING = "standing"
+    CROUCHED = "crouched"
+    PRONE = "prone"
+    WALKING_HOLSTERED = "walking_holstered"
+    TACTICAL_ADVANCE = "tactical_advance"
+    SPRINTING = "sprinting"
+
+
+class TokenBatch(StrEnum):
+    """Canonical batch selectors accepted by `select_token_sprite_specs` and `token_cli`."""
+
+    PILOT = "pilot"
+    CIVILIANS = "civilians"
+    SECURITY = "security"
+    DRONES = "drones"
+    ANDROIDS = "androids"
+    MOVE_CIVILIANS = "move_civilians"
+    MOVE_SECURITY = "move_security"
+    MOVE_ANDROIDS = "move_androids"
+    MOVEMENT = "movement"
+    ALL = "all"
 
 TOKEN_STYLE_C_PREAMBLE = (
     "Strictly 90-degree orthographic top-down bird's-eye view looking straight down from "
@@ -23,126 +52,20 @@ def token_prompt(body: str) -> str:
     return f"{TOKEN_STYLE_C_PREAMBLE} {body}"
 
 
-@dataclass(frozen=True)
-class TokenSpriteSpec:
+@dataclass(frozen=True, kw_only=True)
+class TokenSpriteSpec(BaseSpriteSpec):
     """One top-down Style C character/drone/android sprite baked to transparent WebP."""
 
-    id: str
     preset: str
-    stance: str
-    batch: str
-    filename: str
-    label: str
-    target_w_px: int
-    target_h_px: int
-    aspect_ratio: str
-    prompt: str
-    variant_directives: tuple[str, str, str] = ("", "", "")
-    key_color: str = "magenta"
+    stance: TokenStance | str
+    batch: TokenBatch | str
     pad_frac: float = 0.05
-
-    def variant_filename(self, idx: int) -> str:
-        return self.filename if idx == 0 else f"{self.id}_v{idx}.webp"
-
-    def variant_raw_stem(self, idx: int) -> str:
-        return self.id if idx == 0 else f"{self.id}_v{idx}"
-
-    def prompt_for_variant(self, idx: int) -> str:
-        if idx <= 0 or not self.variant_directives[idx].strip():
-            return self.prompt
-        return f"{self.prompt} Variant detail: {self.variant_directives[idx]}"
 
 
 PILOT_TOKEN_IDS: tuple[str, ...] = (
     "civilian_handgun_standing",
     "soldier_rifle_prone",
     "drone_quad_standing",
-)
-
-BATCH_CIVILIANS_IDS: tuple[str, ...] = (
-    "civilian_unarmed_standing",
-    "civilian_unarmed_crouched",
-    "civilian_unarmed_prone",
-    "civilian_handgun_standing",
-    "civilian_handgun_crouched",
-    "civilian_handgun_prone",
-    "civilian_rifle_standing",
-    "civilian_rifle_crouched",
-    "civilian_rifle_prone",
-    "civilian_knife_standing",
-    "civilian_knife_crouched",
-)
-
-BATCH_SECURITY_IDS: tuple[str, ...] = (
-    "security_handgun_standing",
-    "security_handgun_crouched",
-    "security_handgun_prone",
-    "soldier_rifle_standing",
-    "soldier_rifle_crouched",
-    "soldier_rifle_prone",
-    "sniper_rifle_standing",
-    "sniper_rifle_crouched",
-    "sniper_rifle_prone",
-)
-
-BATCH_DRONES_IDS: tuple[str, ...] = (
-    "drone_quad_standing",
-    "drone_aero_standing",
-)
-
-BATCH_ANDROIDS_IDS: tuple[str, ...] = (
-    "android_domestic_standing",
-    "android_domestic_crouched",
-    "android_industrial_standing",
-    "android_industrial_crouched",
-    "android_security_standing",
-    "android_security_crouched",
-    "android_security_prone",
-)
-
-BATCH_MOVE_CIVILIANS_IDS: tuple[str, ...] = (
-    "civilian_unarmed_walking_holstered",
-    "civilian_unarmed_tactical_advance",
-    "civilian_unarmed_sprinting",
-    "civilian_handgun_walking_holstered",
-    "civilian_handgun_tactical_advance",
-    "civilian_handgun_sprinting",
-    "civilian_rifle_walking_holstered",
-    "civilian_rifle_tactical_advance",
-    "civilian_rifle_sprinting",
-    "civilian_knife_walking_holstered",
-    "civilian_knife_tactical_advance",
-    "civilian_knife_sprinting",
-)
-
-BATCH_MOVE_SECURITY_IDS: tuple[str, ...] = (
-    "security_handgun_walking_holstered",
-    "security_handgun_tactical_advance",
-    "security_handgun_sprinting",
-    "soldier_rifle_walking_holstered",
-    "soldier_rifle_tactical_advance",
-    "soldier_rifle_sprinting",
-    "sniper_rifle_walking_holstered",
-    "sniper_rifle_tactical_advance",
-    "sniper_rifle_sprinting",
-)
-
-BATCH_MOVE_ANDROIDS_IDS: tuple[str, ...] = (
-    "android_domestic_walking_holstered",
-    "android_domestic_tactical_advance",
-    "android_domestic_sprinting",
-    "android_industrial_walking_holstered",
-    "android_industrial_tactical_advance",
-    "android_industrial_sprinting",
-    "android_security_walking_holstered",
-    "android_security_tactical_advance",
-    "android_security_sprinting",
-)
-
-BATCH_MOVEMENT_IDS: tuple[str, ...] = (
-    *BATCH_MOVE_CIVILIANS_IDS,
-    *BATCH_MOVE_SECURITY_IDS,
-    *BATCH_MOVE_ANDROIDS_IDS,
 )
 
 
@@ -213,7 +136,7 @@ _ARCHETYPE_VARIANTS: dict[str, tuple[str, str, str]] = {
 def _square_stance_spec(
     *,
     preset: str,
-    stance: str,
+    stance: TokenStance,
     stance_label: str,
     batch: str,
     label: str,
@@ -229,7 +152,7 @@ def _square_stance_spec(
         label=f"{label} ({stance_label})",
         target_w_px=512,
         target_h_px=512,
-        aspect_ratio="1:1",
+        aspect_ratio=AspectRatio.SQUARE,
         prompt=token_prompt(body),
         variant_directives=_ARCHETYPE_VARIANTS[preset],
         pad_frac=0.05,
@@ -238,20 +161,30 @@ def _square_stance_spec(
 
 def _standing_spec(*, preset: str, batch: str, label: str, body: str) -> TokenSpriteSpec:
     return _square_stance_spec(
-        preset=preset, stance="standing", stance_label="Standing", batch=batch, label=label, body=body
+        preset=preset,
+        stance=TokenStance.STANDING,
+        stance_label="Standing",
+        batch=batch,
+        label=label,
+        body=body,
     )
 
 
 def _kneeling_spec(*, preset: str, batch: str, label: str, body: str) -> TokenSpriteSpec:
     return _square_stance_spec(
-        preset=preset, stance="crouched", stance_label="Kneeling", batch=batch, label=label, body=body
+        preset=preset,
+        stance=TokenStance.CROUCHED,
+        stance_label="Kneeling",
+        batch=batch,
+        label=label,
+        body=body,
     )
 
 
 def _walking_holstered_spec(*, preset: str, batch: str, label: str, body: str) -> TokenSpriteSpec:
     return _square_stance_spec(
         preset=preset,
-        stance="walking_holstered",
+        stance=TokenStance.WALKING_HOLSTERED,
         stance_label="Walking (Holstered)",
         batch=batch,
         label=label,
@@ -262,7 +195,7 @@ def _walking_holstered_spec(*, preset: str, batch: str, label: str, body: str) -
 def _tactical_advance_spec(*, preset: str, batch: str, label: str, body: str) -> TokenSpriteSpec:
     return _square_stance_spec(
         preset=preset,
-        stance="tactical_advance",
+        stance=TokenStance.TACTICAL_ADVANCE,
         stance_label="Tactical / Bounding",
         batch=batch,
         label=label,
@@ -273,7 +206,7 @@ def _tactical_advance_spec(*, preset: str, batch: str, label: str, body: str) ->
 def _sprinting_spec(*, preset: str, batch: str, label: str, body: str) -> TokenSpriteSpec:
     return _square_stance_spec(
         preset=preset,
-        stance="sprinting",
+        stance=TokenStance.SPRINTING,
         stance_label="Sprinting",
         batch=batch,
         label=label,
@@ -292,13 +225,13 @@ def _prone_spec(
     return TokenSpriteSpec(
         id=slug,
         preset=preset,
-        stance="prone",
+        stance=TokenStance.PRONE,
         batch=batch,
         filename=f"{slug}.webp",
         label=f"{label} (Prone)",
         target_w_px=384,
         target_h_px=576,
-        aspect_ratio="2:3",
+        aspect_ratio=AspectRatio.PORTRAIT_2_3,
         prompt=token_prompt(body),
         variant_directives=_ARCHETYPE_VARIANTS[preset],
         pad_frac=0.04,
@@ -910,6 +843,23 @@ TOKEN_SPRITE_CATALOG: tuple[TokenSpriteSpec, ...] = (
     ),
 )
 
+def _batch_ids(batch: str) -> tuple[str, ...]:
+    return tuple(s.id for s in TOKEN_SPRITE_CATALOG if s.batch == batch)
+
+
+BATCH_CIVILIANS_IDS: tuple[str, ...] = _batch_ids("civilians")
+BATCH_SECURITY_IDS: tuple[str, ...] = _batch_ids("security")
+BATCH_DRONES_IDS: tuple[str, ...] = _batch_ids("drones")
+BATCH_ANDROIDS_IDS: tuple[str, ...] = _batch_ids("androids")
+BATCH_MOVE_CIVILIANS_IDS: tuple[str, ...] = _batch_ids("move_civilians")
+BATCH_MOVE_SECURITY_IDS: tuple[str, ...] = _batch_ids("move_security")
+BATCH_MOVE_ANDROIDS_IDS: tuple[str, ...] = _batch_ids("move_androids")
+BATCH_MOVEMENT_IDS: tuple[str, ...] = (
+    *BATCH_MOVE_CIVILIANS_IDS,
+    *BATCH_MOVE_SECURITY_IDS,
+    *BATCH_MOVE_ANDROIDS_IDS,
+)
+
 _TOKEN_BY_ID: dict[str, TokenSpriteSpec] = {s.id: s for s in TOKEN_SPRITE_CATALOG}
 
 
@@ -923,26 +873,30 @@ def get_token_sprite_spec(sprite_id: str) -> TokenSpriteSpec:
 
 def select_token_sprite_specs(
     *,
-    batch: str | None = None,
+    batch: TokenBatch | str | None = None,
     only: str | None = None,
 ) -> list[TokenSpriteSpec]:
     """Select token sprite specs by `--only` CSV or `--batch` name."""
     if only:
         ids = [item.strip() for item in only.split(",") if item.strip()]
         return [get_token_sprite_spec(i) for i in ids]
-    batches: dict[str, tuple[str, ...]] = {
-        "pilot": PILOT_TOKEN_IDS,
-        "civilians": BATCH_CIVILIANS_IDS,
-        "security": BATCH_SECURITY_IDS,
-        "drones": BATCH_DRONES_IDS,
-        "androids": BATCH_ANDROIDS_IDS,
-        "move_civilians": BATCH_MOVE_CIVILIANS_IDS,
-        "move_security": BATCH_MOVE_SECURITY_IDS,
-        "move_androids": BATCH_MOVE_ANDROIDS_IDS,
-        "movement": BATCH_MOVEMENT_IDS,
+    batches: dict[TokenBatch, tuple[str, ...]] = {
+        TokenBatch.PILOT: PILOT_TOKEN_IDS,
+        TokenBatch.CIVILIANS: BATCH_CIVILIANS_IDS,
+        TokenBatch.SECURITY: BATCH_SECURITY_IDS,
+        TokenBatch.DRONES: BATCH_DRONES_IDS,
+        TokenBatch.ANDROIDS: BATCH_ANDROIDS_IDS,
+        TokenBatch.MOVE_CIVILIANS: BATCH_MOVE_CIVILIANS_IDS,
+        TokenBatch.MOVE_SECURITY: BATCH_MOVE_SECURITY_IDS,
+        TokenBatch.MOVE_ANDROIDS: BATCH_MOVE_ANDROIDS_IDS,
+        TokenBatch.MOVEMENT: BATCH_MOVEMENT_IDS,
     }
-    if batch is None or batch == "all":
+    if batch is None:
         return list(TOKEN_SPRITE_CATALOG)
-    if batch not in batches:
-        raise ValueError(f"Unknown token sprite batch: {batch!r}")
-    return [get_token_sprite_spec(i) for i in batches[batch]]
+    try:
+        key = TokenBatch(batch.strip().lower()) if isinstance(batch, str) else batch
+    except ValueError as exc:
+        raise ValueError(f"Unknown token sprite batch: {batch!r}") from exc
+    if key == TokenBatch.ALL:
+        return list(TOKEN_SPRITE_CATALOG)
+    return [get_token_sprite_spec(i) for i in batches[key]]

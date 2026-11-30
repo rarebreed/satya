@@ -179,13 +179,9 @@ impl CarrySlotKind {
             | Self::JacketOrShirtPocket
             | Self::ChestRigMagOrAdminPouch
             | Self::BandolierOrAmmoCarrier => 5,
-            Self::HolsterShoulderRig | Self::TrouserFrontPocket | Self::PlateCarrierMollePouch => {
-                6
-            }
+            Self::HolsterShoulderRig | Self::TrouserFrontPocket | Self::PlateCarrierMollePouch => 6,
             Self::HolsterIwbHipSmallOfBack => 7,
-            Self::BackScabbardOrSling | Self::CargoPantPocket | Self::PackExternalQuickPocket => {
-                8
-            }
+            Self::BackScabbardOrSling | Self::CargoPantPocket | Self::PackExternalQuickPocket => 8,
             Self::HolsterAnkleCuff => 12,
             Self::HiddenStashOrBootPocket | Self::PackQuickAdminPocket => 14,
             Self::PackMainCompartment => 22,
@@ -259,9 +255,7 @@ impl CarrySlotKind {
             Self::HolsterIwbHipSmallOfBack | Self::JacketOrShirtPocket => 3,
             Self::HolsterIwbAppendix | Self::HolsterShoulderRig | Self::TrouserFrontPocket => 4,
             Self::PackQuickAdminPocket => 5,
-            Self::HolsterAnkleCuff | Self::HiddenStashOrBootPocket | Self::PackMainCompartment => {
-                6
-            }
+            Self::HolsterAnkleCuff | Self::HiddenStashOrBootPocket | Self::PackMainCompartment => 6,
             Self::PackDeepBuried => 8,
         }
     }
@@ -483,83 +477,259 @@ macro_rules! lbe {
 /// Canonical 16-entry catalog of holsters, ammo carriers, armor plate rigs, and backpacks.
 pub const LOAD_BEARING_CATALOG: [LoadBearingRigSpec; 16] = [
     lbe!(
-        DropLegThighHolsterRig, HolsterOrSling, 0.38, 2.5, 1.0, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 4, true, -4, 185, Class1LicensedCivilian,
+        DropLegThighHolsterRig,
+        HolsterOrSling,
+        0.38,
+        2.5,
+        1.0,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        4,
+        true,
+        -4,
+        185,
+        Class1LicensedCivilian,
         "Active-retention thigh platform; blazing 3-tick (0.75s) draw, impossible to conceal."
     ),
     lbe!(
-        ConcealedIwbKydexHolster, HolsterOrSling, 0.14, 1.5, 0.5, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 6, false, 4, 95, Class1LicensedCivilian,
+        ConcealedIwbKydexHolster,
+        HolsterOrSling,
+        0.14,
+        1.5,
+        0.5,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        6,
+        false,
+        4,
+        95,
+        Class1LicensedCivilian,
         "Slim Kydex inside-waistband holster; +4 Spot Δ_ext concealment under shirt/jacket."
     ),
     lbe!(
-        UnderarmShoulderHolsterRig, HolsterOrSling, 0.42, 2.2, 1.2, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 6, false, 4, 210, Class1LicensedCivilian,
+        UnderarmShoulderHolsterRig,
+        HolsterOrSling,
+        0.42,
+        2.2,
+        1.2,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        6,
+        false,
+        4,
+        210,
+        Class1LicensedCivilian,
         "Leather/nylon shoulder rig with twin mag counter-balance; fast seated/vehicle draw."
     ),
     lbe!(
-        QuickAdjustTwoPointSling, HolsterOrSling, 0.22, 14.0, 0.4, BalancedWebbingOrRucksack,
-        [0, 0, 0, 0], 0, 2, true, -4, 85, Class1LicensedCivilian,
+        QuickAdjustTwoPointSling,
+        HolsterOrSling,
+        0.22,
+        14.0,
+        0.4,
+        BalancedWebbingOrRucksack,
+        [0, 0, 0, 0],
+        0,
+        2,
+        true,
+        -4,
+        85,
+        Class1LicensedCivilian,
         "Cam-lock padded 2-point rifle sling; keeps long gun retained during transitions/climbing."
     ),
     lbe!(
-        TacticalWarBeltMolle, AmmoCarrierOrBelt, 0.65, 8.0, 4.0, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 3, true, -3, 240, Class1LicensedCivilian,
+        TacticalWarBeltMolle,
+        AmmoCarrierOrBelt,
+        0.65,
+        8.0,
+        4.0,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        3,
+        true,
+        -3,
+        240,
+        Class1LicensedCivilian,
         "Stiffened Tegris inner/outer battle belt; holds holster, IFAK, dump pouch, and 3 mags."
     ),
     lbe!(
-        MicroChestRigAmmoCarrier, AmmoCarrierOrBelt, 0.78, 10.0, 6.0, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 4, true, -4, 290, Class1LicensedCivilian,
+        MicroChestRigAmmoCarrier,
+        AmmoCarrierOrBelt,
+        0.78,
+        10.0,
+        6.0,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        4,
+        true,
+        -4,
+        290,
+        Class1LicensedCivilian,
         "Low-bulk chest rig: 4x rifle/SMG mags, 2x pistol/tool pouches, radio wing, admin GP."
     ),
     lbe!(
-        HeavyPlceWebbingAmmoHarness, AmmoCarrierOrBelt, 1.45, 18.0, 14.0, BalancedWebbingOrRucksack,
-        [0, 0, 0, 0], 0, 6, true, -4, 340, Class1LicensedCivilian,
+        HeavyPlceWebbingAmmoHarness,
+        AmmoCarrierOrBelt,
+        1.45,
+        18.0,
+        14.0,
+        BalancedWebbingOrRucksack,
+        [0, 0, 0, 0],
+        0,
+        6,
+        true,
+        -4,
+        340,
+        Class1LicensedCivilian,
         "H-harness patrol webbing distributing heavy ammo belts & canteens across hips."
     ),
     lbe!(
-        ShotgunBandolierAndAmmoBelt, AmmoCarrierOrBelt, 0.48, 5.0, 2.5, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 3, true, -4, 75, Class1LicensedCivilian,
+        ShotgunBandolierAndAmmoBelt,
+        AmmoCarrierOrBelt,
+        0.48,
+        5.0,
+        2.5,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        3,
+        true,
+        -4,
+        75,
+        Class1LicensedCivilian,
         "25-loop elastic 12-gauge shell & 40mm grenade carrier for rapid single-shell top-offs."
     ),
     lbe!(
-        LowProfileSlickPlateCarrierRig, ArmorPlateRig, 0.95, 12.0, 5.0, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 1, 6, false, 2, 320, Class2LawEnforcementParamilitary,
+        LowProfileSlickPlateCarrierRig,
+        ArmorPlateRig,
+        0.95,
+        12.0,
+        5.0,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        1,
+        6,
+        false,
+        2,
+        320,
+        Class2LawEnforcementParamilitary,
         "Concealable under heavy coat; elastic cummerbund holds 3 mags + radio + Level III/IV plates."
     ),
     lbe!(
-        ModularMolleArmorPlateRig, ArmorPlateRig, 1.65, 22.0, 10.0, TailoredArmorOrDutyBelt,
-        [0, 0, 0, 0], 0, 4, true, -4, 580, Class2LawEnforcementParamilitary,
+        ModularMolleArmorPlateRig,
+        ArmorPlateRig,
+        1.65,
+        22.0,
+        10.0,
+        TailoredArmorOrDutyBelt,
+        [0, 0, 0, 0],
+        0,
+        4,
+        true,
+        -4,
+        580,
+        Class2LawEnforcementParamilitary,
         "Laser-cut MOLLE overt plate rig with quick-release shoulder/cummerbund tubes (4t jettison)."
     ),
     lbe!(
-        SlingCrossbodyPack12L, BackpackOrBag, 0.75, 8.0, 12.0, SlungOrAsymmetricPack,
-        [6, 10, 14, 20], 0, 3, false, 2, 165, Class1LicensedCivilian,
+        SlingCrossbodyPack12L,
+        BackpackOrBag,
+        0.75,
+        8.0,
+        12.0,
+        SlungOrAsymmetricPack,
+        [6, 10, 14, 20],
+        0,
+        3,
+        false,
+        2,
+        165,
+        Class1LicensedCivilian,
         "Rotates chest-forward for fast 14-tick main access; asymmetric 1.3x ergonomic factor."
     ),
     lbe!(
-        UrbanCommuterDaypack20L, BackpackOrBag, 1.05, 14.0, 20.0, BalancedWebbingOrRucksack,
-        [8, 14, 20, 28], 0, 6, false, 3, 210, Class1LicensedCivilian,
+        UrbanCommuterDaypack20L,
+        BackpackOrBag,
+        1.05,
+        14.0,
+        20.0,
+        BalancedWebbingOrRucksack,
+        [8, 14, 20, 28],
+        0,
+        6,
+        false,
+        3,
+        210,
+        Class1LicensedCivilian,
         "Civilian blend gray-man pack with padded Faraday RF-shielded cyber-deck/tablet sleeve."
     ),
     lbe!(
-        ClamshellAssaultPack28L, BackpackOrBag, 1.55, 22.0, 28.0, BalancedWebbingOrRucksack,
-        [6, 12, 18, 24], 0, 4, true, -3, 360, Class1LicensedCivilian,
+        ClamshellAssaultPack28L,
+        BackpackOrBag,
+        1.55,
+        22.0,
+        28.0,
+        BalancedWebbingOrRucksack,
+        [6, 12, 18, 24],
+        0,
+        4,
+        true,
+        -3,
+        360,
+        Class1LicensedCivilian,
         "180-deg clamshell zip opens flat (18t main vs 30t top-load); quick-release sternum/shoulder buckles."
     ),
     lbe!(
-        TopLoadingRucksack55L, BackpackOrBag, 2.40, 38.0, 55.0, BalancedWebbingOrRucksack,
-        [10, 16, 30, 44], 0, 4, true, -4, 490, Class1LicensedCivilian,
+        TopLoadingRucksack55L,
+        BackpackOrBag,
+        2.40,
+        38.0,
+        55.0,
+        BalancedWebbingOrRucksack,
+        [10, 16, 30, 44],
+        0,
+        4,
+        true,
+        -4,
+        490,
+        Class1LicensedCivilian,
         "Internal aluminum stay + padded hip belt (1.0x up to 38kg); deep buried gear takes 44t (11s)."
     ),
     lbe!(
-        DuffleGrabBag45L, BackpackOrBag, 1.25, 30.0, 45.0, SlungOrAsymmetricPack,
-        [8, 14, 22, 32], 0, 2, false, 1, 140, Class1LicensedCivilian,
+        DuffleGrabBag45L,
+        BackpackOrBag,
+        1.25,
+        30.0,
+        45.0,
+        SlungOrAsymmetricPack,
+        [8, 14, 22, 32],
+        0,
+        2,
+        false,
+        1,
+        140,
+        Class1LicensedCivilian,
         "Single-strap vehicle grab bag; drops in 2 ticks, but 1.3x asymmetric carry drag."
     ),
     lbe!(
-        HardShellPelicanCase35L, BackpackOrBag, 4.20, 25.0, 35.0, CarriedInHandsOrBody,
-        [12, 20, 28, 36], 0, 2, true, -2, 420, Class1LicensedCivilian,
+        HardShellPelicanCase35L,
+        BackpackOrBag,
+        4.20,
+        25.0,
+        35.0,
+        CarriedInHandsOrBody,
+        [12, 20, 28, 36],
+        0,
+        2,
+        true,
+        -2,
+        420,
+        Class1LicensedCivilian,
         "Crushproof IP67 + EMP-gasketed hard case for precision rifles/drones; 1.5x hand-carry drag."
     ),
 ];
@@ -687,12 +857,12 @@ pub fn evaluate_item_carry_access(
 
     let container_overt = container.is_some_and(|r| r.spec().is_overt_impossible_to_conceal);
     let too_long_for_conceal = !slot.is_pack_slot() && item_length_cm > 32.0;
-    let is_overt =
-        slot.is_overt_impossible_to_conceal() || container_overt || too_long_for_conceal;
+    let is_overt = slot.is_overt_impossible_to_conceal() || container_overt || too_long_for_conceal;
 
     let mut spot_delta_ext = if let Some(rig_id) = container {
         if slot.is_pack_slot() {
-            slot.base_spot_delta_ext().max(rig_id.spec().concealment_spot_delta_ext)
+            slot.base_spot_delta_ext()
+                .max(rig_id.spec().concealment_spot_delta_ext)
         } else {
             slot.base_spot_delta_ext() + (rig_id.spec().concealment_spot_delta_ext / 2)
         }
@@ -810,8 +980,12 @@ pub fn evaluate_loadout_summary(
     for item in items {
         let qty = f64::from(item.quantity.max(1));
         let total_mass = item.unit_mass_kg.max(0.0) * qty;
-        let assess =
-            evaluate_item_carry_access(item.slot, item.container, item.length_cm, item.unit_mass_kg);
+        let assess = evaluate_item_carry_access(
+            item.slot,
+            item.container,
+            item.length_cm,
+            item.unit_mass_kg,
+        );
         let load = CarriedLoadItem {
             mass_kg: total_mass,
             carry_method: assess.ergonomic_method,
@@ -1536,7 +1710,11 @@ pub fn resolve_field_gear_item(id: &str) -> Option<FieldGearItem> {
                 tool_mod: 0,
                 notes: format!(
                     "Blast {} · Frag {:.0}m (Pen {}/Imp {}) · Breach PR {}",
-                    o.peak_blast_trauma, o.frag_radius_m, o.frag_pen, o.frag_raw_impact, o.breach_pr
+                    o.peak_blast_trauma,
+                    o.frag_radius_m,
+                    o.frag_pen,
+                    o.frag_raw_impact,
+                    o.breach_pr
                 ),
             });
     }

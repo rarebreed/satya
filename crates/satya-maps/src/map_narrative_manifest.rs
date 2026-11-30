@@ -216,16 +216,17 @@ fn prop_semantic_zone(kind: PropKind) -> Option<(&'static str, &'static str)> {
         | PropKind::Printer3dStation
         | PropKind::ServerRack
         | PropKind::FumeHood => Some(("lab_workshop", "Laboratory / Technical Bay")),
-        PropKind::CryoComputeCluster
-        | PropKind::BioServerVat
-        | PropKind::AirGappedTerminal => Some(("lab_workshop", "Cryo-Compute / Air-Gapped Vault")),
+        PropKind::CryoComputeCluster | PropKind::BioServerVat | PropKind::AirGappedTerminal => {
+            Some(("lab_workshop", "Cryo-Compute / Air-Gapped Vault"))
+        }
         PropKind::BiometricTurnstile
         | PropKind::SecurityCameraMast
         | PropKind::DroneDockPad
         | PropKind::CommandConsole
-        | PropKind::EvaSuitLocker => {
-            Some(("security_checkpoint", "Security Checkpoint / Sensor Perimeter"))
-        }
+        | PropKind::EvaSuitLocker => Some((
+            "security_checkpoint",
+            "Security Checkpoint / Sensor Perimeter",
+        )),
         PropKind::HvTransformer
         | PropKind::DieselGenerator
         | PropKind::BatteryBankWall
@@ -338,9 +339,10 @@ fn prop_semantic_zone(kind: PropKind) -> Option<(&'static str, &'static str)> {
         PropKind::CreekWater | PropKind::DrainageDitch => {
             Some(("waterway_channel", "Waterway / Drainage Cut"))
         }
-        PropKind::StonePath | PropKind::AsphaltDrive | PropKind::GravelPath | PropKind::DirtPath => {
-            Some(("road_walkway", "Roadway / Pedestrian Path"))
-        }
+        PropKind::StonePath
+        | PropKind::AsphaltDrive
+        | PropKind::GravelPath
+        | PropKind::DirtPath => Some(("road_walkway", "Roadway / Pedestrian Path")),
         PropKind::FireExtinguisher => Some(("office_ops", "Safety & Utility Fixture")),
         PropKind::IndoorTrashCan | PropKind::BathroomTrashCan => {
             Some(("utility_service", "Indoor Waste Receptacle"))
@@ -508,12 +510,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
         &'a [satya_schema::MapSurfaceFeature],
     );
     let floor_slices: Vec<FloorSlice<'_>> = if map.floors.is_empty() {
-        vec![(
-            map.active_floor,
-            &map.wall_edges,
-            &map.props,
-            &map.surfaces,
-        )]
+        vec![(map.active_floor, &map.wall_edges, &map.props, &map.surfaces)]
     } else {
         map.floors
             .iter()
@@ -582,18 +579,16 @@ pub fn extract_sector_narrative_manifest_for_floor(
                 });
             let n = surf.points_cm.len() as f32;
             let key = format!("surf_{}", surf.kind.as_str().to_ascii_lowercase());
-            let entry = grouped
-                .entry((fl_idx, key))
-                .or_insert_with(|| Acc {
-                    category: "Terrain Surface".to_string(),
-                    label: surface_semantic_label(surf.kind).to_string(),
-                    floor_index: fl_idx,
-                    sum_x: 0.0,
-                    sum_y: 0.0,
-                    count: 0,
-                    cover_props: 0,
-                    concealment_props: 0,
-                });
+            let entry = grouped.entry((fl_idx, key)).or_insert_with(|| Acc {
+                category: "Terrain Surface".to_string(),
+                label: surface_semantic_label(surf.kind).to_string(),
+                floor_index: fl_idx,
+                sum_x: 0.0,
+                sum_y: 0.0,
+                count: 0,
+                cover_props: 0,
+                concealment_props: 0,
+            });
             entry.sum_x += sx / n;
             entry.sum_y += sy / n;
             entry.count += 1;
@@ -675,15 +670,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
     for &(fl_idx, edges, props, surfaces) in &floor_slices {
         for (label, ax, ay) in candidate_anchors {
             if let Some(anchor) = find_clear_anchor_near_slice(
-                width_m,
-                height_m,
-                edges,
-                props,
-                surfaces,
-                ax,
-                ay,
-                fl_idx,
-                label,
+                width_m, height_m, edges, props, surfaces, ax, ay, fl_idx, label,
             ) {
                 walkable_anchors.push(anchor);
             }

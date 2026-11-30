@@ -295,9 +295,7 @@ pub const fn effective_obstruction(p: &MapPropPlacement) -> PropObstruction {
 #[must_use]
 pub const fn is_non_blocking_prop(p: &MapPropPlacement) -> bool {
     let spec = prop_spec(p.kind);
-    p.decorative
-        || spec.floor_layer
-        || matches!(spec.obstruction, PropObstruction::FloorLayer)
+    p.decorative || spec.floor_layer || matches!(spec.obstruction, PropObstruction::FloorLayer)
 }
 
 /// Effective movement cost multiplier for `p` (`1.0` whenever `p.decorative` is `true`).

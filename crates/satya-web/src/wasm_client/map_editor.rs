@@ -11,19 +11,17 @@
 //!   `replace_floor_geometry` when connected to a session.
 
 use crate::wasm_client::dom::{
-    fetch_json, input_checked, input_value, select_value, set_button_disabled, set_class,
-    set_display, set_input_checked, set_input_value, set_select_value, set_text,
+    input_checked, input_value, select_value, set_button_disabled, set_class, set_display,
+    set_input_checked, set_input_value, set_select_value, set_text,
 };
 use crate::wasm_client::map_2d_art_overlay::sync_battlemap_svg_host;
 use crate::wasm_client::map_2d_camera::local_user_can_author_map;
 use crate::wasm_client::map_3d::{
-    apply_incoming_map_update, mark_map_wgpu_dirty, refresh_map_dom_and_wgpu, with_map_ui,
-    with_map_ui_mut,
+    mark_map_wgpu_dirty, refresh_map_dom_and_wgpu, with_map_ui, with_map_ui_mut,
 };
 use crate::wasm_client::map_edge_edit::{
     EDGE_PICK_TOLERANCE_CELLS, apply_edge_kind, nearest_edge_at,
 };
-use crate::wasm_client::state::with_state;
 use satya_maps::map_dressing::{make_prop_at_cm, rotated_aabb_half_extents_cm};
 use satya_maps::map_surface_geom::surface_contains_point_m;
 use satya_maps::tactical_map_geom::prop_contains_point;
@@ -299,26 +297,68 @@ impl EditorHistory {
     }
 }
 
-/// Full interactive state for the 2D & 3D Battlemap Editor Mode.
-#[derive(Debug, Clone)]
-pub struct MapEditorState {
-    pub active: bool,
-    pub tool: EditorTool,
-    pub selection: EditorSelection,
-    pub snap_half_m: bool,
-    pub prop_kind: PropKind,
-    pub prop_rotation_deg: i32,
-    pub prop_decorative: bool,
-    pub prop_tint_rgb: Option<[u8; 3]>,
-    pub wall_mode: WallBrushMode,
-    pub wall_material: MaterialClass,
-    pub wall_drag_start: Option<(i32, i32)>,
-    pub wall_drag_cur: Option<(i32, i32)>,
+/// Configured brush state for placing objects (`EditorTool::AddProp`).
+#[derive(Debug, Clone, Copy)]
+pub struct PropBrushConfig {
+    pub kind: PropKind,
+    pub rotation_deg: i32,
+    pub decorative: bool,
+    pub tint_rgb: Option<[u8; 3]>,
+}
+
+impl Default for PropBrushConfig {
+    fn default() -> Self {
+        Self {
+            kind: PropKind::Sofa,
+            rotation_deg: 0,
+            decorative: false,
+            tint_rgb: None,
+        }
+    }
+}
+
+/// Configured brush state for painting walls/doors/windows (`EditorTool::PaintWall`).
+#[derive(Debug, Clone, Copy)]
+pub struct WallBrushConfig {
+    pub mode: WallBrushMode,
+    pub material: MaterialClass,
+}
+
+impl Default for WallBrushConfig {
+    fn default() -> Self {
+        Self {
+            mode: WallBrushMode::Wall,
+            material: MaterialClass::Drywall,
+        }
+    }
+}
+
+/// Configured brush state for painting floor/ground zones (`EditorTool::PaintSurface`).
+#[derive(Debug, Clone, Copy)]
+pub struct SurfaceBrushConfig {
+    pub kind: SurfaceFeatureKind,
+    pub shape: SurfaceBrushShape,
+    pub width_cm: i32,
+    pub tint_rgb: Option<[u8; 3]>,
+}
+
+impl Default for SurfaceBrushConfig {
+    fn default() -> Self {
+        Self {
+            kind: SurfaceFeatureKind::ClinicalVinylFloor,
+            shape: SurfaceBrushShape::Rect,
+            width_cm: 180,
+            tint_rgb: None,
+        }
+    }
+}
+
+/// Transient pointer-drag and multi-click surface draft state inside [`MapEditorState`].
+#[derive(Debug, Clone, Default)]
+pub struct EditorDragDraft {
+    pub wall_start: Option<(i32, i32)>,
+    pub wall_cur: Option<(i32, i32)>,
     pub wall_down_pt_m: Option<(f32, f32)>,
-    pub surface_kind: SurfaceFeatureKind,
-    pub surface_shape: SurfaceBrushShape,
-    pub surface_width_cm: i32,
-    pub surface_tint_rgb: Option<[u8; 3]>,
     pub surface_rect_start_cm: Option<(i32, i32)>,
     pub surface_rect_cur_cm: Option<(i32, i32)>,
     pub surface_draft_pts_cm: Vec<MapPointCm>,
@@ -326,39 +366,20 @@ pub struct MapEditorState {
     pub drag_offset_cm: (i32, i32),
     pub drag_undo_pushed: bool,
     pub drag_changed: bool,
-    pub history: EditorHistory,
 }
 
-impl Default for MapEditorState {
-    fn default() -> Self {
-        Self {
-            active: false,
-            tool: EditorTool::SelectMove,
-            selection: EditorSelection::None,
-            snap_half_m: false,
-            prop_kind: PropKind::Sofa,
-            prop_rotation_deg: 0,
-            prop_decorative: false,
-            prop_tint_rgb: None,
-            wall_mode: WallBrushMode::Wall,
-            wall_material: MaterialClass::Drywall,
-            wall_drag_start: None,
-            wall_drag_cur: None,
-            wall_down_pt_m: None,
-            surface_kind: SurfaceFeatureKind::ClinicalVinylFloor,
-            surface_shape: SurfaceBrushShape::Rect,
-            surface_width_cm: 180,
-            surface_tint_rgb: None,
-            surface_rect_start_cm: None,
-            surface_rect_cur_cm: None,
-            surface_draft_pts_cm: Vec::new(),
-            dragging_prop_idx: None,
-            drag_offset_cm: (0, 0),
-            drag_undo_pushed: false,
-            drag_changed: false,
-            history: EditorHistory::default(),
-        }
-    }
+/// Full interactive state for the 2D & 3D Battlemap Editor Mode.
+#[derive(Debug, Clone, Default)]
+pub struct MapEditorState {
+    pub active: bool,
+    pub tool: EditorTool,
+    pub selection: EditorSelection,
+    pub snap_half_m: bool,
+    pub prop: PropBrushConfig,
+    pub wall: WallBrushConfig,
+    pub surface: SurfaceBrushConfig,
+    pub draft: EditorDragDraft,
+    pub history: EditorHistory,
 }
 
 fn clamp_prop_center_cm(
@@ -528,17 +549,51 @@ pub fn pick_prop_or_surface_at(map: &GmMapUpdateRequest, wx_m: f32, wy_m: f32) -
     }
 }
 
+/// Non-tint brush input values read from the Map Editor toolbar controls.
+pub struct EditorBrushControlsInput<'a> {
+    pub snap_half_m: bool,
+    pub prop_raw: &'a str,
+    pub prop_rot_raw: &'a str,
+    pub prop_decorative: bool,
+    pub wall_kind_raw: &'a str,
+    pub wall_material_raw: &'a str,
+    pub surface_kind_raw: &'a str,
+    pub surface_shape_raw: &'a str,
+    pub surface_width_raw: &'a str,
+}
+
 impl MapEditorState {
+    /// Applies non-tint brush control values without mutating `prop.tint_rgb` or `surface.tint_rgb`.
+    pub fn apply_brush_controls(&mut self, input: EditorBrushControlsInput<'_>) {
+        self.snap_half_m = input.snap_half_m;
+        if let Some(pk) = PropKind::from_code_str(input.prop_raw) {
+            self.prop.kind = pk;
+        }
+        if let Ok(deg) = input.prop_rot_raw.trim().parse::<i32>() {
+            self.prop.rotation_deg = deg.rem_euclid(360);
+        }
+        self.prop.decorative = input.prop_decorative;
+        self.wall.mode = WallBrushMode::parse_code(input.wall_kind_raw);
+        if let Some(mat) = MaterialClass::from_code_str(input.wall_material_raw) {
+            self.wall.material = mat;
+        }
+        if let Some(sk) = SurfaceFeatureKind::from_code_str(input.surface_kind_raw) {
+            self.surface.kind = sk;
+        }
+        let next_shape = SurfaceBrushShape::parse_code(input.surface_shape_raw);
+        if self.surface.shape != next_shape {
+            self.surface.shape = next_shape;
+            self.draft.surface_draft_pts_cm.clear();
+            self.draft.surface_rect_start_cm = None;
+            self.draft.surface_rect_cur_cm = None;
+        }
+        if let Ok(w_cm) = input.surface_width_raw.trim().parse::<i32>() {
+            self.surface.width_cm = w_cm.clamp(40, 1200);
+        }
+    }
+
     pub fn clear_transient_drafts(&mut self) {
-        self.wall_drag_start = None;
-        self.wall_drag_cur = None;
-        self.wall_down_pt_m = None;
-        self.surface_rect_start_cm = None;
-        self.surface_rect_cur_cm = None;
-        self.surface_draft_pts_cm.clear();
-        self.dragging_prop_idx = None;
-        self.drag_undo_pushed = false;
-        self.drag_changed = false;
+        self.draft = EditorDragDraft::default();
     }
 
     pub fn validate_selection(&mut self, map: &GmMapUpdateRequest) {
@@ -567,9 +622,9 @@ impl MapEditorState {
         let wy = wy_m.clamp(0.0, bh_m);
         match self.tool {
             EditorTool::SelectMove => {
-                self.dragging_prop_idx = None;
-                self.drag_undo_pushed = false;
-                self.drag_changed = false;
+                self.draft.dragging_prop_idx = None;
+                self.draft.drag_undo_pushed = false;
+                self.draft.drag_changed = false;
                 let picked = pick_prop_or_surface_at(map, wx, wy);
                 self.selection = picked;
                 if let EditorSelection::Prop(idx) = picked
@@ -578,8 +633,8 @@ impl MapEditorState {
                     let (pcx, pcy) = p.center_cm();
                     let click_x = (wx * 100.0).round() as i32;
                     let click_y = (wy * 100.0).round() as i32;
-                    self.dragging_prop_idx = Some(idx);
-                    self.drag_offset_cm = (pcx - click_x, pcy - click_y);
+                    self.draft.dragging_prop_idx = Some(idx);
+                    self.draft.drag_offset_cm = (pcx - click_x, pcy - click_y);
                 }
                 EditorPointerOutcome {
                     needs_redraw: true,
@@ -601,15 +656,15 @@ impl MapEditorState {
                         (cx_cm as u32).wrapping_mul(17) ^ (cy_cm as u32).wrapping_mul(53),
                     );
                 let mut prop = make_prop_at_cm(
-                    self.prop_kind,
+                    self.prop.kind,
                     cx_cm,
                     cy_cm,
-                    self.prop_rotation_deg,
+                    self.prop.rotation_deg,
                     None,
                     seed,
                 );
-                prop.tint_rgb = self.prop_tint_rgb;
-                prop.decorative = self.prop_decorative;
+                prop.tint_rgb = self.prop.tint_rgb;
+                prop.decorative = self.prop.decorative;
                 map.props.push(prop);
                 self.selection = EditorSelection::Prop(map.props.len() - 1);
                 map.sync_active_floor_snapshot();
@@ -621,20 +676,20 @@ impl MapEditorState {
             }
             EditorTool::PaintWall => {
                 let v = nearest_lattice_vertex(map, wx, wy);
-                self.wall_drag_start = Some(v);
-                self.wall_drag_cur = Some(v);
-                self.wall_down_pt_m = Some((wx, wy));
+                self.draft.wall_start = Some(v);
+                self.draft.wall_cur = Some(v);
+                self.draft.wall_down_pt_m = Some((wx, wy));
                 EditorPointerOutcome {
                     needs_redraw: true,
                     needs_server_sync: false,
                     needs_dom_sync: false,
                 }
             }
-            EditorTool::PaintSurface => match self.surface_shape {
+            EditorTool::PaintSurface => match self.surface.shape {
                 SurfaceBrushShape::Rect => {
                     let pt = snap_point_cm(map, wx, wy, self.snap_half_m);
-                    self.surface_rect_start_cm = Some(pt);
-                    self.surface_rect_cur_cm = Some(pt);
+                    self.draft.surface_rect_start_cm = Some(pt);
+                    self.draft.surface_rect_cur_cm = Some(pt);
                     EditorPointerOutcome {
                         needs_redraw: true,
                         needs_server_sync: false,
@@ -643,8 +698,8 @@ impl MapEditorState {
                 }
                 SurfaceBrushShape::Polygon => {
                     let (px_cm, py_cm) = snap_point_cm(map, wx, wy, self.snap_half_m);
-                    if self.surface_draft_pts_cm.len() >= 3 {
-                        let f = self.surface_draft_pts_cm[0];
+                    if self.draft.surface_draft_pts_cm.len() >= 3 {
+                        let f = self.draft.surface_draft_pts_cm[0];
                         let dist = (((px_cm - f.x_cm) as f32) / 100.0)
                             .hypot(((py_cm - f.y_cm) as f32) / 100.0);
                         if dist <= 0.48 && self.finish_draft_surface(map) {
@@ -655,7 +710,8 @@ impl MapEditorState {
                             };
                         }
                     }
-                    self.surface_draft_pts_cm
+                    self.draft
+                        .surface_draft_pts_cm
                         .push(MapPointCm::new(px_cm, py_cm));
                     EditorPointerOutcome {
                         needs_redraw: true,
@@ -665,7 +721,8 @@ impl MapEditorState {
                 }
                 SurfaceBrushShape::Ribbon => {
                     let (px_cm, py_cm) = snap_point_cm(map, wx, wy, self.snap_half_m);
-                    self.surface_draft_pts_cm
+                    self.draft
+                        .surface_draft_pts_cm
                         .push(MapPointCm::new(px_cm, py_cm));
                     EditorPointerOutcome {
                         needs_redraw: true,
@@ -733,42 +790,42 @@ impl MapEditorState {
         let wy = wy_m.clamp(0.0, bh_m);
 
         if self.tool == EditorTool::SelectMove
-            && let Some(idx) = self.dragging_prop_idx
+            && let Some(idx) = self.draft.dragging_prop_idx
             && idx < map.props.len()
         {
-            let target_x = (wx * 100.0).round() as i32 + self.drag_offset_cm.0;
-            let target_y = (wy * 100.0).round() as i32 + self.drag_offset_cm.1;
+            let target_x = (wx * 100.0).round() as i32 + self.draft.drag_offset_cm.0;
+            let target_y = (wy * 100.0).round() as i32 + self.draft.drag_offset_cm.1;
             let (nx_cm, ny_cm) = clamp_prop_center_cm(map, target_x, target_y, self.snap_half_m);
             let (old_x, old_y) = map.props[idx].center_cm();
             if (nx_cm - old_x).abs() >= 3 || (ny_cm - old_y).abs() >= 3 {
-                if !self.drag_undo_pushed {
+                if !self.draft.drag_undo_pushed {
                     self.history.push_undo(snapshot_active_floor(map));
-                    self.drag_undo_pushed = true;
+                    self.draft.drag_undo_pushed = true;
                 }
                 let mut prop = map.props[idx];
                 move_prop_center_cm(map, &mut prop, nx_cm, ny_cm);
                 map.props[idx] = prop;
-                self.drag_changed = true;
+                self.draft.drag_changed = true;
                 map.sync_active_floor_snapshot();
                 return true;
             }
             return false;
         }
-        if self.tool == EditorTool::PaintWall && self.wall_drag_start.is_some() {
+        if self.tool == EditorTool::PaintWall && self.draft.wall_start.is_some() {
             let v = nearest_lattice_vertex(map, wx, wy);
-            if self.wall_drag_cur != Some(v) {
-                self.wall_drag_cur = Some(v);
+            if self.draft.wall_cur != Some(v) {
+                self.draft.wall_cur = Some(v);
                 return true;
             }
             return false;
         }
         if self.tool == EditorTool::PaintSurface
-            && self.surface_shape == SurfaceBrushShape::Rect
-            && self.surface_rect_start_cm.is_some()
+            && self.surface.shape == SurfaceBrushShape::Rect
+            && self.draft.surface_rect_start_cm.is_some()
         {
             let cur = snap_point_cm(map, wx, wy, self.snap_half_m);
-            if self.surface_rect_cur_cm != Some(cur) {
-                self.surface_rect_cur_cm = Some(cur);
+            if self.draft.surface_rect_cur_cm != Some(cur) {
+                self.draft.surface_rect_cur_cm = Some(cur);
                 return true;
             }
         }
@@ -785,9 +842,9 @@ impl MapEditorState {
         let wx = wx_m.clamp(0.0, bw_m);
         let wy = wy_m.clamp(0.0, bh_m);
 
-        if self.tool == EditorTool::SelectMove && self.dragging_prop_idx.take().is_some() {
-            let changed = std::mem::take(&mut self.drag_changed);
-            self.drag_undo_pushed = false;
+        if self.tool == EditorTool::SelectMove && self.draft.dragging_prop_idx.take().is_some() {
+            let changed = std::mem::take(&mut self.draft.drag_changed);
+            self.draft.drag_undo_pushed = false;
             return EditorPointerOutcome {
                 needs_redraw: changed,
                 needs_server_sync: changed,
@@ -795,13 +852,14 @@ impl MapEditorState {
             };
         }
         if self.tool == EditorTool::PaintWall
-            && let Some(start) = self.wall_drag_start.take()
+            && let Some(start) = self.draft.wall_start.take()
         {
             let end = self
-                .wall_drag_cur
+                .draft
+                .wall_cur
                 .take()
                 .unwrap_or_else(|| nearest_lattice_vertex(map, wx, wy));
-            let down_pt = self.wall_down_pt_m.take().unwrap_or((wx, wy));
+            let down_pt = self.draft.wall_down_pt_m.take().unwrap_or((wx, wy));
             let mut refs = rasterize_wall_stroke_edges(map, start, end);
             if refs.is_empty() {
                 let cell_m = map.cell_size_m().max(0.25);
@@ -823,7 +881,7 @@ impl MapEditorState {
                 };
             }
             self.history.push_undo(snapshot_active_floor(map));
-            let target_kind = self.wall_mode.to_edge_kind();
+            let target_kind = self.wall.mode.to_edge_kind();
             for r in refs {
                 if let Some(k) = target_kind {
                     if let Some(slot) = map
@@ -832,14 +890,14 @@ impl MapEditorState {
                         .find(|e| e.x == r.x && e.y == r.y && e.side == r.side)
                     {
                         slot.kind = k;
-                        slot.material = self.wall_material;
+                        slot.material = self.wall.material;
                     } else {
                         map.wall_edges.push(MapWallEdge {
                             x: r.x,
                             y: r.y,
                             side: r.side,
                             kind: k,
-                            material: self.wall_material,
+                            material: self.wall.material,
                         });
                     }
                 } else {
@@ -854,10 +912,11 @@ impl MapEditorState {
             };
         }
         if self.tool == EditorTool::PaintSurface
-            && self.surface_shape == SurfaceBrushShape::Rect
-            && let Some(p0) = self.surface_rect_start_cm.take()
+            && self.surface.shape == SurfaceBrushShape::Rect
+            && let Some(p0) = self.draft.surface_rect_start_cm.take()
         {
             let p1 = self
+                .draft
                 .surface_rect_cur_cm
                 .take()
                 .unwrap_or_else(|| snap_point_cm(map, wx, wy, self.snap_half_m));
@@ -872,7 +931,7 @@ impl MapEditorState {
             }
             self.history.push_undo(snapshot_active_floor(map));
             map.surfaces.push(MapSurfaceFeature {
-                kind: self.surface_kind,
+                kind: self.surface.kind,
                 shape: SurfaceShapeKind::Polygon,
                 points_cm: vec![
                     MapPointCm::new(x0, y0),
@@ -884,7 +943,7 @@ impl MapEditorState {
                 border_style_cm: 0,
                 variant_seed: (map.seed.unwrap_or(42) as u32)
                     .wrapping_add((map.surfaces.len() as u32).wrapping_mul(19)),
-                tint_rgb: self.surface_tint_rgb,
+                tint_rgb: self.surface.tint_rgb,
             });
             self.selection = EditorSelection::Surface(map.surfaces.len() - 1);
             map.sync_active_floor_snapshot();
@@ -898,32 +957,32 @@ impl MapEditorState {
     }
 
     pub fn finish_draft_surface(&mut self, map: &mut GmMapUpdateRequest) -> bool {
-        let min_pts = match self.surface_shape {
+        let min_pts = match self.surface.shape {
             SurfaceBrushShape::Ribbon => 2,
             SurfaceBrushShape::Polygon => 3,
             SurfaceBrushShape::Rect => return false,
         };
-        if self.surface_draft_pts_cm.len() < min_pts {
+        if self.draft.surface_draft_pts_cm.len() < min_pts {
             return false;
         }
-        let pts = std::mem::take(&mut self.surface_draft_pts_cm);
+        let pts = std::mem::take(&mut self.draft.surface_draft_pts_cm);
         self.history.push_undo(snapshot_active_floor(map));
-        let (shape, width_cm) = match self.surface_shape {
+        let (shape, width_cm) = match self.surface.shape {
             SurfaceBrushShape::Ribbon => (
                 SurfaceShapeKind::RibbonSpline,
-                self.surface_width_cm.clamp(40, 1200),
+                self.surface.width_cm.clamp(40, 1200),
             ),
             _ => (SurfaceShapeKind::Polygon, 0),
         };
         map.surfaces.push(MapSurfaceFeature {
-            kind: self.surface_kind,
+            kind: self.surface.kind,
             shape,
             points_cm: pts,
             width_cm,
             border_style_cm: 0,
             variant_seed: (map.seed.unwrap_or(42) as u32)
                 .wrapping_add((map.surfaces.len() as u32).wrapping_mul(29)),
-            tint_rgb: self.surface_tint_rgb,
+            tint_rgb: self.surface.tint_rgb,
         });
         self.selection = EditorSelection::Surface(map.surfaces.len() - 1);
         map.sync_active_floor_snapshot();
@@ -1136,14 +1195,7 @@ pub fn reset_editor_selection_and_drafts(clear_history: bool) {
 }
 
 fn sync_active_floor_to_server() {
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
-        return;
-    };
     if !local_user_can_author_map() {
-        return;
-    }
-    if crate::wasm_client::map_3d::is_map_draft_mode() {
         return;
     }
     let (preset, floor_snap) = with_map_ui(|ui| {
@@ -1155,23 +1207,11 @@ fn sync_active_floor_to_server() {
             snapshot_active_floor(&ui.map),
         )
     });
-    let req = GenerateSessionMapRequest {
+    crate::wasm_client::map_3d::post_session_map_edit(GenerateSessionMapRequest {
         preset,
         populate_roster_tokens: false,
         replace_floor_geometry: Some(floor_snap),
         ..Default::default()
-    };
-    wasm_bindgen_futures::spawn_local(async move {
-        if let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
-            apply_incoming_map_update(&updated);
-        }
     });
 }
 
@@ -1272,7 +1312,7 @@ pub fn handle_editor_keydown(ev: &web_sys::KeyboardEvent) -> bool {
                 satya_editor_rotate_selected(delta);
             } else {
                 with_editor_mut(|ed| {
-                    ed.prop_rotation_deg = (ed.prop_rotation_deg + delta).rem_euclid(360);
+                    ed.prop.rotation_deg = (ed.prop.rotation_deg + delta).rem_euclid(360);
                 });
                 sync_map_editor_dom();
                 sync_battlemap_svg_host();
@@ -1284,7 +1324,7 @@ pub fn handle_editor_keydown(ev: &web_sys::KeyboardEvent) -> bool {
             true
         }
         "Enter" => {
-            if with_editor(|ed| !ed.surface_draft_pts_cm.is_empty()) {
+            if with_editor(|ed| !ed.draft.surface_draft_pts_cm.is_empty()) {
                 satya_finish_editor_surface();
                 return true;
             }
@@ -1292,9 +1332,9 @@ pub fn handle_editor_keydown(ev: &web_sys::KeyboardEvent) -> bool {
         }
         "Escape" => {
             let cleared = with_editor_mut(|ed| {
-                let had_draft = !ed.surface_draft_pts_cm.is_empty()
-                    || ed.wall_drag_start.is_some()
-                    || ed.surface_rect_start_cm.is_some();
+                let had_draft = !ed.draft.surface_draft_pts_cm.is_empty()
+                    || ed.draft.wall_start.is_some()
+                    || ed.draft.surface_rect_start_cm.is_some();
                 ed.clear_transient_drafts();
                 let had_sel = ed.selection != EditorSelection::None;
                 ed.selection = EditorSelection::None;
@@ -1312,6 +1352,26 @@ pub fn handle_editor_keydown(ev: &web_sys::KeyboardEvent) -> bool {
     }
 }
 
+struct EditorDomSnapshot {
+    active: bool,
+    tool: EditorTool,
+    snap: bool,
+    can_undo: bool,
+    can_redo: bool,
+    prop: PropBrushConfig,
+    wall: WallBrushConfig,
+    surface: SurfaceBrushConfig,
+    draft_len: usize,
+    sel: EditorSelection,
+    sel_label: String,
+    sel_rot: i32,
+    sel_dec: bool,
+    sel_tint_hex: String,
+    sel_surf_kind: SurfaceFeatureKind,
+    ground_ov: String,
+    ground_tint_hex: String,
+}
+
 /// Synchronizes `#btn-map-editor-toggle`, `#map-editor-toolbar`, tool sub-panels, and `#map-editor-inspector`.
 pub fn sync_map_editor_dom() {
     let can_author = local_user_can_author_map();
@@ -1323,30 +1383,7 @@ pub fn sync_map_editor_dom() {
         if can_author { "inline-flex" } else { "none" },
     );
 
-    let (
-        active,
-        tool,
-        snap,
-        can_undo,
-        can_redo,
-        prop_kind,
-        prop_rot,
-        prop_dec,
-        wall_mode,
-        wall_mat,
-        surf_kind,
-        surf_shape,
-        surf_w,
-        draft_len,
-        sel,
-        sel_label,
-        sel_rot,
-        sel_dec,
-        sel_tint_hex,
-        sel_surf_kind,
-        ground_ov,
-        ground_tint_hex,
-    ) = with_map_ui(|ui| {
+    let dom = with_map_ui(|ui| {
         with_editor_mut(|ed| {
             ed.validate_selection(&ui.map);
             let (sel_label, sel_rot, sel_dec, sel_tint_hex, sel_surf_kind) = match ed.selection {
@@ -1397,39 +1434,35 @@ pub fn sync_map_editor_dom() {
                     SurfaceFeatureKind::LawnGrassZone,
                 ),
             };
-            (
-                ed.active && can_author,
-                ed.tool,
-                ed.snap_half_m,
-                ed.history.can_undo(),
-                ed.history.can_redo(),
-                ed.prop_kind,
-                ed.prop_rotation_deg,
-                ed.prop_decorative,
-                ed.wall_mode,
-                ed.wall_material,
-                ed.surface_kind,
-                ed.surface_shape,
-                ed.surface_width_cm,
-                ed.surface_draft_pts_cm.len(),
-                ed.selection,
+            EditorDomSnapshot {
+                active: ed.active && can_author,
+                tool: ed.tool,
+                snap: ed.snap_half_m,
+                can_undo: ed.history.can_undo(),
+                can_redo: ed.history.can_redo(),
+                prop: ed.prop,
+                wall: ed.wall,
+                surface: ed.surface,
+                draft_len: ed.draft.surface_draft_pts_cm.len(),
+                sel: ed.selection,
                 sel_label,
                 sel_rot,
                 sel_dec,
                 sel_tint_hex,
                 sel_surf_kind,
-                ui.map.ground_floor_override.clone().unwrap_or_default(),
-                ui.map
+                ground_ov: ui.map.ground_floor_override.clone().unwrap_or_default(),
+                ground_tint_hex: ui
+                    .map
                     .ground_tint_rgb
                     .map(format_rgb_hex)
                     .unwrap_or_else(|| "#6b7280".to_string()),
-            )
+            }
         })
     });
 
     set_text(
         "btn-map-editor-toggle",
-        if active {
+        if dom.active {
             "Editor: ON [E]"
         } else {
             "Editor [E]"
@@ -1437,14 +1470,17 @@ pub fn sync_map_editor_dom() {
     );
     set_class(
         "btn-map-editor-toggle",
-        if active {
+        if dom.active {
             "btn btn-sm btn-accent"
         } else {
             "btn btn-sm btn-secondary"
         },
     );
-    set_display("map-editor-toolbar", if active { "flex" } else { "none" });
-    if !active {
+    set_display(
+        "map-editor-toolbar",
+        if dom.active { "flex" } else { "none" },
+    );
+    if !dom.active {
         return;
     }
 
@@ -1458,7 +1494,7 @@ pub fn sync_map_editor_dom() {
     ] {
         set_class(
             id,
-            if tool == t {
+            if dom.tool == t {
                 "btn btn-sm btn-accent"
             } else {
                 "btn btn-sm btn-secondary"
@@ -1468,7 +1504,7 @@ pub fn sync_map_editor_dom() {
 
     set_display(
         "map-editor-panel-prop",
-        if tool == EditorTool::AddProp {
+        if dom.tool == EditorTool::AddProp {
             "flex"
         } else {
             "none"
@@ -1476,7 +1512,7 @@ pub fn sync_map_editor_dom() {
     );
     set_display(
         "map-editor-panel-wall",
-        if tool == EditorTool::PaintWall {
+        if dom.tool == EditorTool::PaintWall {
             "flex"
         } else {
             "none"
@@ -1484,7 +1520,7 @@ pub fn sync_map_editor_dom() {
     );
     set_display(
         "map-editor-panel-surface",
-        if tool == EditorTool::PaintSurface {
+        if dom.tool == EditorTool::PaintSurface {
             "flex"
         } else {
             "none"
@@ -1492,33 +1528,37 @@ pub fn sync_map_editor_dom() {
     );
     set_display(
         "map-editor-panel-ground",
-        if tool == EditorTool::GroundStyle {
+        if dom.tool == EditorTool::GroundStyle {
             "flex"
         } else {
             "none"
         },
     );
 
-    set_input_checked("map-editor-snap-chk", snap);
-    set_button_disabled("btn-editor-undo", !can_undo);
-    set_button_disabled("btn-editor-redo", !can_redo);
+    set_input_checked("map-editor-snap-chk", dom.snap);
+    set_button_disabled("btn-editor-undo", !dom.can_undo);
+    set_button_disabled("btn-editor-redo", !dom.can_redo);
 
-    set_select_value("map-editor-prop-select", prop_kind.as_str());
-    set_input_value("map-editor-prop-rot", &prop_rot.to_string());
-    set_input_checked("map-editor-prop-decorative", prop_dec);
+    set_select_value("map-editor-prop-select", dom.prop.kind.as_str());
+    set_input_value("map-editor-prop-rot", &dom.prop.rotation_deg.to_string());
+    set_input_checked("map-editor-prop-decorative", dom.prop.decorative);
 
-    set_select_value("map-editor-wall-kind", wall_mode.as_str());
-    set_select_value("map-editor-wall-mat", wall_mat.as_str());
+    set_select_value("map-editor-wall-kind", dom.wall.mode.as_str());
+    set_select_value("map-editor-wall-mat", dom.wall.material.as_str());
 
-    set_select_value("map-editor-surface-kind", surf_kind.as_str());
-    set_select_value("map-editor-surface-shape", surf_shape.as_str());
-    set_input_value("map-editor-surface-width", &surf_w.to_string());
+    set_select_value("map-editor-surface-kind", dom.surface.kind.as_str());
+    set_select_value("map-editor-surface-shape", dom.surface.shape.as_str());
+    set_input_value(
+        "map-editor-surface-width",
+        &dom.surface.width_cm.to_string(),
+    );
 
-    set_select_value("map-editor-ground-override", &ground_ov);
-    set_input_value("map-editor-ground-tint", &ground_tint_hex);
+    set_select_value("map-editor-ground-override", &dom.ground_ov);
+    set_input_value("map-editor-ground-tint", &dom.ground_tint_hex);
 
-    let show_draft_btns =
-        tool == EditorTool::PaintSurface && surf_shape != SurfaceBrushShape::Rect && draft_len > 0;
+    let show_draft_btns = dom.tool == EditorTool::PaintSurface
+        && dom.surface.shape != SurfaceBrushShape::Rect
+        && dom.draft_len > 0;
     set_display(
         "btn-editor-surface-finish",
         if show_draft_btns {
@@ -1536,21 +1576,21 @@ pub fn sync_map_editor_dom() {
         },
     );
 
-    let hint = match tool {
+    let hint = match dom.tool {
         EditorTool::SelectMove => "Click prop/zone to select · Drag prop to move · Right-drag pan",
         EditorTool::AddProp => "Click map to place object · [R]/[Shift+R] rotate",
         EditorTool::PaintWall => "Drag across grid to draw wall/door/window line",
-        EditorTool::PaintSurface => match surf_shape {
+        EditorTool::PaintSurface => match dom.surface.shape {
             SurfaceBrushShape::Rect => "Drag rectangle to paint ground/floor zone",
             SurfaceBrushShape::Polygon => {
-                if draft_len == 0 {
+                if dom.draft_len == 0 {
                     "Click polygon corners · Click start or press Enter to finish"
                 } else {
                     "Polygon draft active · Click start or Finish to commit"
                 }
             }
             SurfaceBrushShape::Ribbon => {
-                if draft_len == 0 {
+                if dom.draft_len == 0 {
                     "Click path control points · Press Enter or Finish to commit"
                 } else {
                     "Path draft active · Add points then Finish"
@@ -1562,14 +1602,14 @@ pub fn sync_map_editor_dom() {
     };
     set_text("map-editor-status-pill", hint);
 
-    let has_sel = sel != EditorSelection::None && !sel_label.is_empty();
+    let has_sel = dom.sel != EditorSelection::None && !dom.sel_label.is_empty();
     set_display(
         "map-editor-inspector",
         if has_sel { "flex" } else { "none" },
     );
     if has_sel {
-        set_text("map-editor-sel-label", &sel_label);
-        let is_prop = matches!(sel, EditorSelection::Prop(_));
+        set_text("map-editor-sel-label", &dom.sel_label);
+        let is_prop = matches!(dom.sel, EditorSelection::Prop(_));
         set_display(
             "map-editor-sel-prop-controls",
             if is_prop { "inline-flex" } else { "none" },
@@ -1579,12 +1619,12 @@ pub fn sync_map_editor_dom() {
             if is_prop { "none" } else { "inline-flex" },
         );
         if is_prop {
-            set_input_value("map-editor-sel-rot", &sel_rot.to_string());
-            set_input_checked("map-editor-sel-decorative", sel_dec);
+            set_input_value("map-editor-sel-rot", &dom.sel_rot.to_string());
+            set_input_checked("map-editor-sel-decorative", dom.sel_dec);
         } else {
-            set_select_value("map-editor-sel-surface-kind", sel_surf_kind.as_str());
+            set_select_value("map-editor-sel-surface-kind", dom.sel_surf_kind.as_str());
         }
-        set_input_value("map-editor-sel-tint", &sel_tint_hex);
+        set_input_value("map-editor-sel-tint", &dom.sel_tint_hex);
     }
 }
 
@@ -1657,77 +1697,84 @@ pub fn satya_editor_redo() {
     }
 }
 
-/// Reads all Editor brush & tool settings from DOM inputs into [`MapEditorState`].
+/// Reads non-tint Editor brush & tool settings from DOM inputs into [`MapEditorState`].
+/// Tint pickers are handled separately by [`satya_set_editor_brush_tint`] so changing a prop or
+/// rotation never forces an unwanted `#RRGGBB` tint (which disables painted WebP sprites).
 #[wasm_bindgen]
 pub fn satya_update_editor_brush_controls() {
     let snap = input_checked("map-editor-snap-chk");
     let prop_raw = select_value("map-editor-prop-select");
     let prop_rot_raw = input_value("map-editor-prop-rot");
     let prop_dec = input_checked("map-editor-prop-decorative");
-    let prop_tint_raw = input_value("map-editor-prop-tint");
     let wall_k_raw = select_value("map-editor-wall-kind");
     let wall_m_raw = select_value("map-editor-wall-mat");
     let surf_k_raw = select_value("map-editor-surface-kind");
     let surf_s_raw = select_value("map-editor-surface-shape");
     let surf_w_raw = input_value("map-editor-surface-width");
-    let surf_tint_raw = input_value("map-editor-surface-tint");
 
     with_editor_mut(|ed| {
-        ed.snap_half_m = snap;
-        if let Some(pk) = PropKind::from_code_str(&prop_raw) {
-            ed.prop_kind = pk;
-        }
-        if let Ok(deg) = prop_rot_raw.trim().parse::<i32>() {
-            ed.prop_rotation_deg = deg.rem_euclid(360);
-        }
-        ed.prop_decorative = prop_dec;
-        if let Some(rgb) = parse_hex_rgb(&prop_tint_raw) {
-            ed.prop_tint_rgb = Some(rgb);
-        }
-        ed.wall_mode = WallBrushMode::parse_code(&wall_k_raw);
-        if let Some(mat) = MaterialClass::from_code_str(&wall_m_raw) {
-            ed.wall_material = mat;
-        }
-        if let Some(sk) = SurfaceFeatureKind::from_code_str(&surf_k_raw) {
-            ed.surface_kind = sk;
-        }
-        let next_shape = SurfaceBrushShape::parse_code(&surf_s_raw);
-        if ed.surface_shape != next_shape {
-            ed.surface_shape = next_shape;
-            ed.surface_draft_pts_cm.clear();
-            ed.surface_rect_start_cm = None;
-            ed.surface_rect_cur_cm = None;
-        }
-        if let Ok(w_cm) = surf_w_raw.trim().parse::<i32>() {
-            ed.surface_width_cm = w_cm.clamp(40, 1200);
-        }
-        if let Some(rgb) = parse_hex_rgb(&surf_tint_raw) {
-            ed.surface_tint_rgb = Some(rgb);
-        }
+        ed.apply_brush_controls(EditorBrushControlsInput {
+            snap_half_m: snap,
+            prop_raw: &prop_raw,
+            prop_rot_raw: &prop_rot_raw,
+            prop_decorative: prop_dec,
+            wall_kind_raw: &wall_k_raw,
+            wall_material_raw: &wall_m_raw,
+            surface_kind_raw: &surf_k_raw,
+            surface_shape_raw: &surf_s_raw,
+            surface_width_raw: &surf_w_raw,
+        });
     });
     sync_map_editor_dom();
     sync_battlemap_svg_host();
+}
+
+/// Applies an explicit prop or surface brush color-picker tint (`"prop"` or `"surface"`).
+#[wasm_bindgen]
+pub fn satya_set_editor_brush_tint(target: String) {
+    let is_surface = target.trim().eq_ignore_ascii_case("surface");
+    let tint_raw = if is_surface {
+        input_value("map-editor-surface-tint")
+    } else {
+        input_value("map-editor-prop-tint")
+    };
+    if let Some(rgb) = parse_hex_rgb(&tint_raw) {
+        with_editor_mut(|ed| {
+            if is_surface {
+                ed.surface.tint_rgb = Some(rgb);
+            } else {
+                ed.prop.tint_rgb = Some(rgb);
+            }
+        });
+        sync_map_editor_dom();
+        sync_battlemap_svg_host();
+    }
 }
 
 /// Clears custom prop and surface brush tints back to untinted default material colors.
 #[wasm_bindgen]
 pub fn satya_clear_editor_brush_tint() {
     with_editor_mut(|ed| {
-        ed.prop_tint_rgb = None;
-        ed.surface_tint_rgb = None;
+        ed.prop.tint_rgb = None;
+        ed.surface.tint_rgb = None;
     });
     sync_map_editor_dom();
+    sync_battlemap_svg_host();
 }
 
-/// Commits the in-progress polygon or ribbon surface draft onto the active floor.
-#[wasm_bindgen]
-pub fn satya_finish_editor_surface() {
-    let ok = with_map_ui_mut(|ui| with_editor_mut(|ed| ed.finish_draft_surface(&mut ui.map)));
+fn run_editor_mutation(f: impl FnOnce(&mut MapEditorState, &mut GmMapUpdateRequest) -> bool) {
+    let ok = with_map_ui_mut(|ui| with_editor_mut(|ed| f(ed, &mut ui.map)));
     commit_outcome_and_refresh(EditorPointerOutcome {
         needs_redraw: ok,
         needs_server_sync: ok,
         needs_dom_sync: true,
     });
+}
+
+/// Commits the in-progress polygon or ribbon surface draft onto the active floor.
+#[wasm_bindgen]
+pub fn satya_finish_editor_surface() {
+    run_editor_mutation(|ed, map| ed.finish_draft_surface(map));
 }
 
 /// Cancels any active wall drag or surface draft without mutating map geometry.
@@ -1742,147 +1789,80 @@ pub fn satya_cancel_editor_draft() {
 #[wasm_bindgen]
 pub fn satya_apply_editor_ground_style() {
     let ov_raw = select_value("map-editor-ground-override");
-    let tint_raw = input_value("map-editor-ground-tint");
-    let tint = parse_hex_rgb(&tint_raw);
-    let ok = with_map_ui_mut(|ui| {
-        with_editor_mut(|ed| ed.set_ground_style(&mut ui.map, Some(ov_raw), tint))
-    });
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    let tint = parse_hex_rgb(&input_value("map-editor-ground-tint"));
+    run_editor_mutation(|ed, map| ed.set_ground_style(map, Some(ov_raw), tint));
 }
 
 /// Clears base ground override & tint back to the sector theme default.
 #[wasm_bindgen]
 pub fn satya_clear_editor_ground_style() {
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.set_ground_style(&mut ui.map, None, None)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_ground_style(map, None, None));
 }
 
 /// Rotates the currently selected object by `delta_deg` (`-15` or `+15`).
 #[wasm_bindgen]
 pub fn satya_editor_rotate_selected(delta_deg: i32) {
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.rotate_selected_prop(&mut ui.map, delta_deg)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.rotate_selected_prop(map, delta_deg));
 }
 
 /// Sets the selected object's exact angle `0..359°` from `#map-editor-sel-rot`.
 #[wasm_bindgen]
 pub fn satya_editor_set_selected_rot() {
-    let raw = input_value("map-editor-sel-rot");
-    let Ok(deg) = raw.trim().parse::<i32>() else {
+    let Ok(deg) = input_value("map-editor-sel-rot").trim().parse::<i32>() else {
         return;
     };
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.set_selected_prop_rotation(&mut ui.map, deg)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_selected_prop_rotation(map, deg));
 }
 
 /// Stretches/shrinks the selected object's local width span by `delta_cm`.
 #[wasm_bindgen]
 pub fn satya_editor_stretch_selected(delta_cm: i32) {
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.stretch_selected_prop(&mut ui.map, delta_cm)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.stretch_selected_prop(map, delta_cm));
 }
 
 /// Applies `#map-editor-sel-tint` onto the selected object or ground zone.
 #[wasm_bindgen]
 pub fn satya_editor_set_selected_tint() {
-    let hex = input_value("map-editor-sel-tint");
-    let Some(rgb) = parse_hex_rgb(&hex) else {
+    let Some(rgb) = parse_hex_rgb(&input_value("map-editor-sel-tint")) else {
         return;
     };
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.set_selected_tint(&mut ui.map, Some(rgb))));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_selected_tint(map, Some(rgb)));
 }
 
 /// Removes any color tint from the currently selected object or ground zone.
 #[wasm_bindgen]
 pub fn satya_editor_clear_selected_tint() {
-    let ok = with_map_ui_mut(|ui| with_editor_mut(|ed| ed.set_selected_tint(&mut ui.map, None)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_selected_tint(map, None));
 }
 
 /// Toggles `Visual Only (decorative)` on the selected object from `#map-editor-sel-decorative`.
 #[wasm_bindgen]
 pub fn satya_editor_toggle_selected_decorative() {
     let dec = input_checked("map-editor-sel-decorative");
-    let ok = with_map_ui_mut(|ui| {
-        with_editor_mut(|ed| ed.set_selected_prop_decorative(&mut ui.map, dec))
-    });
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_selected_prop_decorative(map, dec));
 }
 
 /// Changes the [`SurfaceFeatureKind`] texture of the currently selected ground zone.
 #[wasm_bindgen]
 pub fn satya_editor_set_selected_surface_kind() {
-    let raw = select_value("map-editor-sel-surface-kind");
-    let Some(kind) = SurfaceFeatureKind::from_code_str(&raw) else {
+    let Some(kind) =
+        SurfaceFeatureKind::from_code_str(&select_value("map-editor-sel-surface-kind"))
+    else {
         return;
     };
-    let ok =
-        with_map_ui_mut(|ui| with_editor_mut(|ed| ed.set_selected_surface_kind(&mut ui.map, kind)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.set_selected_surface_kind(map, kind));
 }
 
 /// Duplicates the currently selected object offset `(+0.6m, +0.6m)`.
 #[wasm_bindgen]
 pub fn satya_editor_duplicate_selected() {
-    let ok = with_map_ui_mut(|ui| with_editor_mut(|ed| ed.duplicate_selected(&mut ui.map)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.duplicate_selected(map));
 }
 
 /// Deletes the currently selected object or ground zone (`Delete` / `Backspace`).
 #[wasm_bindgen]
 pub fn satya_editor_delete_selected() {
-    let ok = with_map_ui_mut(|ui| with_editor_mut(|ed| ed.delete_selected(&mut ui.map)));
-    commit_outcome_and_refresh(EditorPointerOutcome {
-        needs_redraw: ok,
-        needs_server_sync: ok,
-        needs_dom_sync: true,
-    });
+    run_editor_mutation(|ed, map| ed.delete_selected(map));
 }
 
 #[cfg(test)]
@@ -1901,15 +1881,18 @@ mod tests {
         let mut ed = MapEditorState {
             active: true,
             tool: EditorTool::AddProp,
-            prop_kind: PropKind::Desk,
-            prop_rotation_deg: 0,
+            prop: PropBrushConfig {
+                kind: PropKind::Desk,
+                rotation_deg: 0,
+                ..Default::default()
+            },
             ..Default::default()
         };
         let out = ed.on_pointer_down(&mut map, 5.0, 5.0);
         assert!(out.needs_server_sync);
-        ed.prop_kind = PropKind::DeskClutter;
-        ed.prop_decorative = true;
-        ed.prop_tint_rgb = Some([200, 100, 50]);
+        ed.prop.kind = PropKind::DeskClutter;
+        ed.prop.decorative = true;
+        ed.prop.tint_rgb = Some([200, 100, 50]);
         ed.on_pointer_down(&mut map, 5.0, 5.0);
         assert_eq!(map.props.len(), 2);
         assert_eq!(
@@ -1942,8 +1925,8 @@ mod tests {
 
         // 4. Wall stroke & erase
         ed.tool = EditorTool::PaintWall;
-        ed.wall_mode = WallBrushMode::Wall;
-        ed.wall_material = MaterialClass::Brick;
+        ed.wall.mode = WallBrushMode::Wall;
+        ed.wall.material = MaterialClass::Brick;
         ed.on_pointer_down(&mut map, 2.0, 2.0);
         ed.on_pointer_move(&mut map, 5.0, 2.0);
         assert!(ed.on_pointer_up(&mut map, 5.0, 2.0).needs_server_sync);
@@ -1956,8 +1939,8 @@ mod tests {
 
         // 5. Rect, Polygon & Ribbon surface creation + Ground override
         ed.tool = EditorTool::PaintSurface;
-        ed.surface_shape = SurfaceBrushShape::Rect;
-        ed.surface_kind = SurfaceFeatureKind::TerrazzoFloor;
+        ed.surface.shape = SurfaceBrushShape::Rect;
+        ed.surface.kind = SurfaceFeatureKind::TerrazzoFloor;
         ed.on_pointer_down(&mut map, 10.0, 4.0);
         ed.on_pointer_move(&mut map, 14.0, 8.0);
         assert!(ed.on_pointer_up(&mut map, 14.0, 8.0).needs_server_sync);
@@ -1966,9 +1949,9 @@ mod tests {
             EditorSelection::Surface(0)
         );
 
-        ed.surface_shape = SurfaceBrushShape::Ribbon;
-        ed.surface_kind = SurfaceFeatureKind::BrickPaverWalk;
-        ed.surface_width_cm = 160;
+        ed.surface.shape = SurfaceBrushShape::Ribbon;
+        ed.surface.kind = SurfaceFeatureKind::BrickPaverWalk;
+        ed.surface.width_cm = 160;
         ed.on_pointer_down(&mut map, 1.0, 10.0);
         ed.on_pointer_down(&mut map, 8.0, 10.0);
         assert!(ed.finish_draft_surface(&mut map));
@@ -1994,5 +1977,29 @@ mod tests {
         assert_eq!(map.ground_tint_rgb, Some([33, 200, 100]));
         assert!(ed.history.redo(&mut map));
         assert_eq!(map.ground_tint_rgb, Some([34, 200, 100]));
+    }
+
+    #[test]
+    fn brush_control_updates_preserve_untinted_defaults() {
+        let mut ed = MapEditorState::default();
+        assert_eq!(ed.prop.tint_rgb, None);
+        assert_eq!(ed.surface.tint_rgb, None);
+
+        ed.apply_brush_controls(EditorBrushControlsInput {
+            snap_half_m: true,
+            prop_raw: "BAR_COUNTER",
+            prop_rot_raw: "90",
+            prop_decorative: true,
+            wall_kind_raw: "door_closed",
+            wall_material_raw: "STEEL_DOOR",
+            surface_kind_raw: "TERRAZZO_FLOOR",
+            surface_shape_raw: "polygon",
+            surface_width_raw: "240",
+        });
+
+        assert_eq!(ed.prop.kind, PropKind::BarCounter);
+        assert_eq!(ed.prop.rotation_deg, 90);
+        assert_eq!(ed.prop.tint_rgb, None);
+        assert_eq!(ed.surface.tint_rgb, None);
     }
 }

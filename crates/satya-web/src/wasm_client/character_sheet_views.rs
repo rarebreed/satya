@@ -285,9 +285,9 @@ pub fn format_all_characteristics_and_aptitudes_html(sheet: &CharacterSheetState
     .join("");
 
     format!(
-        r#"<section class="char-sheet-section" aria-label="All 30 Characteristics, 9 Domain Aptitudes &amp; 10 Derived Metrics">
+        r#"<section class="char-sheet-section" aria-label="All 35 Characteristics, 9 Domain Aptitudes &amp; 10 Derived Metrics">
             <div class="char-section-header">
-                <h3>1. Complete 30-Characteristic Profile, 9 Domain Aptitudes &amp; 10 Derived Telemetry Metrics</h3>
+                <h3>1. Complete 35-Characteristic Profile, 9 Domain Aptitudes &amp; 10 Derived Telemetry Metrics</h3>
                 <span class="pill pill-iggy">HGT {hgt:.2} m (Scale {hgt_scale}) · MAS {mas:.1} kg (Scale {mas_scale} · BMI {bmi:.1})</span>
             </div>
             <div class="char-sheet-grid">{derived_html}</div>
@@ -389,8 +389,18 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
         .collect::<Vec<_>>()
         .join("");
 
+    let total_skill_count = CANONICAL_SKILL_TREES
+        .iter()
+        .filter(|spec| spec.skill_type != SkillType::Tal)
+        .count();
+    let total_talent_count = CANONICAL_SKILL_TREES
+        .iter()
+        .filter(|spec| spec.skill_type == SkillType::Tal)
+        .count();
     let skill_rows_final = if skill_rows.is_empty() {
-        r#"<tr><td colspan="6" class="stat-note">No trained skills match the selected tree filter. Switch to "Show All 73 Skills" or use the Character Wizard tab to allocate skills.</td></tr>"#.to_string()
+        format!(
+            r#"<tr><td colspan="6" class="stat-note">No trained skills match the selected tree filter. Switch to "All {total_skill_count} Skills" or use the Character Wizard tab to allocate skills.</td></tr>"#
+        )
     } else {
         skill_rows
     };
@@ -439,7 +449,7 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
                         <span>Display</span>
                         <select id="char-sheet-skill-mode" onchange="window.satyaCharSheetSetSkillFilter(document.getElementById('char-sheet-tree-filter').value, this.value === 'TRAINED')">
                             <option value="TRAINED"{trained_sel}>Trained Skills Only (N &gt;= 1)</option>
-                            <option value="ALL"{all_sel}>All 73 Skills (Include N = 0)</option>
+                            <option value="ALL"{all_sel}>All {total_skill_count} Skills (Include N = 0)</option>
                         </select>
                     </label>
                 </div>
@@ -469,7 +479,7 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>Universal Innate Talents (`TAL` · 16 Canonical Childhood Foundations)</span>
+                    <span>Universal Innate Talents (`TAL` · {total_talent_count} Canonical Childhood Foundations)</span>
                     <span class="pill pill-iggy">Default N=1 (Native Speech N=2)</span>
                 </div>
                 <div class="char-table-scroll">
@@ -588,7 +598,7 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
         ("ALL", "All Sections"),
         ("VAULT", "Vault & .satyachar"),
         ("STATUS", "Status & Hit Locations"),
-        ("STATS", "32 Characteristics & Aptitudes"),
+        ("STATS", "35 Characteristics & Aptitudes"),
         ("SKILLS", "Skills & Talents Tables"),
         ("EQUIPMENT", "Weapons, Armor & Gear"),
         ("NOTES", "Notes & Lifepath"),

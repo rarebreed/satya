@@ -2489,8 +2489,7 @@ fn test_loadout_carry_holsters_packs_2035_firearms_and_expanded_gear() {
     let fiveseven = lookup_firearm_preset("fn_fiveseven_mk3_57").expect("Five-seveN Mk3 exists");
     assert_eq!(fiveseven.ammo.caliber_id, AmmoCaliberId::Fn57x28);
 
-    let stiletto =
-        lookup_firearm_preset("stiletto_f48_dart_pistol").expect("Stiletto F48 exists");
+    let stiletto = lookup_firearm_preset("stiletto_f48_dart_pistol").expect("Stiletto F48 exists");
     assert_eq!(stiletto.category(), FirearmCategory::ServiceTacticalPistol);
     assert!(firearm_preset_is_2035("stiletto_f48_dart_pistol"));
     let ngsw = lookup_firearm_preset("voss_m32_ngsw_68ct").expect("6.8mm CT carbine exists");
@@ -2508,7 +2507,10 @@ fn test_loadout_carry_holsters_packs_2035_firearms_and_expanded_gear() {
 
     let kestrel_pocket =
         lookup_firearm_preset("kestrel_c65_caseless_micro").expect("6.5mm caseless micro exists");
-    assert_eq!(kestrel_pocket.category(), FirearmCategory::PocketBackupPistol);
+    assert_eq!(
+        kestrel_pocket.category(),
+        FirearmCategory::PocketBackupPistol
+    );
     let spectre_pdw =
         lookup_firearm_preset("spectre_f48_flechette_pdw").expect("4.8mm flechette pdw exists");
     assert_eq!(spectre_pdw.category(), FirearmCategory::PdwSmg);

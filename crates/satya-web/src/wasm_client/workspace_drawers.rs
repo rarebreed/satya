@@ -36,6 +36,16 @@ pub enum FloatingPaneKind {
 }
 
 impl FloatingPaneKind {
+    /// Zero-based index into [`WorkspaceLayoutState::panes`] (`Chat = 0`, `Ttrpg = 1`, `Webcam = 2`).
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Chat => 0,
+            Self::Ttrpg => 1,
+            Self::Webcam => 2,
+        }
+    }
+
     /// Parses a JS callback pane slug (`"chat"`, `"ttrpg"`, or `"webcam"`).
     #[must_use]
     pub fn from_slug(slug: &str) -> Option<Self> {
@@ -339,11 +349,14 @@ fn sync_pane_card_and_header(
 
 fn sync_floating_z_indices() {
     let (chat_vis, ttrpg_vis, cam_vis, order) = with_state(|st| {
+        let chat = st.layout.pane(FloatingPaneKind::Chat);
+        let ttrpg = st.layout.pane(FloatingPaneKind::Ttrpg);
+        let cam = st.layout.pane(FloatingPaneKind::Webcam);
         (
-            st.chat_floating && !st.chat_collapsed,
-            st.session_mode != SessionMode::Meeting && st.ttrpg_floating && !st.ttrpg_collapsed,
-            st.webcam_floating && !st.webcam_collapsed,
-            st.floating_z_order,
+            chat.floating && !chat.collapsed,
+            st.session_mode != SessionMode::Meeting && ttrpg.floating && !ttrpg.collapsed,
+            cam.floating && !cam.collapsed,
+            st.layout.floating_z_order,
         )
     });
     for (kind, active) in [
@@ -364,78 +377,63 @@ fn sync_floating_z_indices() {
 
 /// Triggers a stage/viewport refresh on whichever notebook tab is active after workspace column resizing/collapsing.
 pub(crate) fn refresh_active_notebook_stage_on_layout_change() {
-    let tab = with_state(|st| st.active_notebook_tab.clone());
-    match tab.as_str() {
-        "maps" => {
+    let tab = with_state(|st| st.active_notebook_tab);
+    match tab {
+        crate::wasm_client::notebook::NotebookTab::Maps => {
             crate::wasm_client::map_3d::refresh_map_wgpu_if_active();
             crate::wasm_client::map_2d_camera::sync_map_camera_and_edge_controls_dom();
         }
-        "dice" => crate::wasm_client::dice_3d::sync_dice_camera_from_dom_and_render(),
-        "model" => crate::wasm_client::model_3d_wgpu::sync_3d_model_viewer_from_dom(),
+        crate::wasm_client::notebook::NotebookTab::Dice => {
+            crate::wasm_client::dice_3d::sync_dice_camera_from_dom_and_render()
+        }
+        crate::wasm_client::notebook::NotebookTab::Model => {
+            crate::wasm_client::model_3d_wgpu::sync_3d_model_viewer_from_dom()
+        }
         _ => {}
     }
 }
 
 /// Reconciles DOM classes, ARIA attributes, rail tabs, floating overlays, and grid layout across all workspace panes.
 pub(crate) fn sync_workspace_drawers_dom() {
-    let snap = with_state(|st| {
+    let (chat, ttrpg, webcam, ttrpg_hidden_by_mode, z_order) = with_state(|st| {
         (
-            st.chat_floating,
-            st.chat_collapsed,
-            st.chat_float_pos_px,
-            st.ttrpg_floating,
-            st.ttrpg_collapsed,
-            st.ttrpg_float_pos_px,
-            st.webcam_floating,
-            st.webcam_collapsed,
-            st.webcam_float_pos_px,
+            *st.layout.pane(FloatingPaneKind::Chat),
+            *st.layout.pane(FloatingPaneKind::Ttrpg),
+            *st.layout.pane(FloatingPaneKind::Webcam),
             st.session_mode == SessionMode::Meeting,
-            st.floating_z_order,
+            st.layout.floating_z_order,
         )
     });
-    let (
-        chat_floating,
-        chat_collapsed,
-        chat_pos,
-        ttrpg_floating,
-        ttrpg_collapsed,
-        ttrpg_pos,
-        webcam_floating,
-        webcam_collapsed,
-        webcam_pos,
-        ttrpg_hidden_by_mode,
-        z_order,
-    ) = snap;
 
     let layout = compute_workspace_layout_classes(
-        chat_floating,
-        chat_collapsed,
-        ttrpg_floating,
-        ttrpg_collapsed,
-        webcam_floating,
-        webcam_collapsed,
+        chat.floating,
+        chat.collapsed,
+        ttrpg.floating,
+        ttrpg.collapsed,
+        webcam.floating,
+        webcam.collapsed,
         ttrpg_hidden_by_mode,
     );
 
     sync_pane_card_and_header(
         spec_for_pane(FloatingPaneKind::Chat),
-        chat_collapsed,
-        chat_floating,
-        chat_pos,
+        chat.collapsed,
+        chat.floating,
+        chat.float_pos_px,
         z_index_for_pane(&z_order, FloatingPaneKind::Chat),
     );
     sync_pane_card_and_header(
         spec_for_pane(FloatingPaneKind::Ttrpg),
-        ttrpg_collapsed || ttrpg_hidden_by_mode,
-        ttrpg_floating && !ttrpg_hidden_by_mode,
-        ttrpg_pos,
+        ttrpg.collapsed || ttrpg_hidden_by_mode,
+        ttrpg.floating && !ttrpg_hidden_by_mode,
+        ttrpg.float_pos_px,
         z_index_for_pane(&z_order, FloatingPaneKind::Ttrpg),
     );
     sync_pane_card_and_header(
         spec_for_pane(FloatingPaneKind::Webcam),
-        webcam_collapsed,
-        webcam_floating,
-        webcam_pos,
+        webcam.collapsed,
+        webcam.floating,
+        webcam.float_pos_px,
         z_index_for_pane(&z_order, FloatingPaneKind::Webcam),
     );
 
@@ -467,12 +465,12 @@ pub(crate) fn sync_workspace_drawers_dom() {
     }
 
     for (kind, rail_collapsed, floating) in [
-        (FloatingPaneKind::Webcam, webcam_collapsed, webcam_floating),
-        (FloatingPaneKind::Chat, chat_collapsed, chat_floating),
+        (FloatingPaneKind::Webcam, webcam.collapsed, webcam.floating),
+        (FloatingPaneKind::Chat, chat.collapsed, chat.floating),
         (
             FloatingPaneKind::Ttrpg,
-            ttrpg_collapsed && !ttrpg_hidden_by_mode,
-            ttrpg_floating && !ttrpg_hidden_by_mode,
+            ttrpg.collapsed && !ttrpg_hidden_by_mode,
+            ttrpg.floating && !ttrpg_hidden_by_mode,
         ),
     ] {
         let spec = spec_for_pane(kind);
@@ -491,23 +489,12 @@ pub(crate) fn sync_workspace_drawers_dom() {
 
 fn toggle_pane_drawer(kind: FloatingPaneKind) {
     with_state_mut(|st| {
-        st.active_pane_drag = None;
-        let (collapsed, floating) = match kind {
-            FloatingPaneKind::Chat => {
-                st.chat_collapsed = !st.chat_collapsed;
-                (st.chat_collapsed, st.chat_floating)
-            }
-            FloatingPaneKind::Ttrpg => {
-                st.ttrpg_collapsed = !st.ttrpg_collapsed;
-                (st.ttrpg_collapsed, st.ttrpg_floating)
-            }
-            FloatingPaneKind::Webcam => {
-                st.webcam_collapsed = !st.webcam_collapsed;
-                (st.webcam_collapsed, st.webcam_floating)
-            }
-        };
+        st.layout.active_pane_drag = None;
+        let pane = st.layout.pane_mut(kind);
+        pane.collapsed = !pane.collapsed;
+        let (collapsed, floating) = (pane.collapsed, pane.floating);
         if !collapsed && floating {
-            bring_floating_pane_to_front(&mut st.floating_z_order, kind);
+            bring_floating_pane_to_front(&mut st.layout.floating_z_order, kind);
         }
     });
     sync_workspace_drawers_dom();
@@ -515,35 +502,16 @@ fn toggle_pane_drawer(kind: FloatingPaneKind) {
 
 fn toggle_pane_float(kind: FloatingPaneKind) {
     with_state_mut(|st| {
-        st.active_pane_drag = None;
-        let now_floating = match kind {
-            FloatingPaneKind::Chat => {
-                st.chat_floating = !st.chat_floating;
-                st.chat_collapsed = false;
-                if !st.chat_floating {
-                    st.chat_float_pos_px = None;
-                }
-                st.chat_floating
-            }
-            FloatingPaneKind::Ttrpg => {
-                st.ttrpg_floating = !st.ttrpg_floating;
-                st.ttrpg_collapsed = false;
-                if !st.ttrpg_floating {
-                    st.ttrpg_float_pos_px = None;
-                }
-                st.ttrpg_floating
-            }
-            FloatingPaneKind::Webcam => {
-                st.webcam_floating = !st.webcam_floating;
-                st.webcam_collapsed = false;
-                if !st.webcam_floating {
-                    st.webcam_float_pos_px = None;
-                }
-                st.webcam_floating
-            }
-        };
+        st.layout.active_pane_drag = None;
+        let pane = st.layout.pane_mut(kind);
+        pane.floating = !pane.floating;
+        pane.collapsed = false;
+        if !pane.floating {
+            pane.float_pos_px = None;
+        }
+        let now_floating = pane.floating;
         if now_floating {
-            bring_floating_pane_to_front(&mut st.floating_z_order, kind);
+            bring_floating_pane_to_front(&mut st.layout.floating_z_order, kind);
         }
     });
     sync_workspace_drawers_dom();
@@ -589,8 +557,8 @@ pub fn satya_toggle_ttrpg_float() {
 #[wasm_bindgen]
 pub fn satya_toggle_webcam_columns() {
     let cols = with_state_mut(|st| {
-        st.webcam_columns = if st.webcam_columns == 1 { 2 } else { 1 };
-        st.webcam_columns
+        st.layout.webcam_columns = if st.layout.webcam_columns == 1 { 2 } else { 1 };
+        st.layout.webcam_columns
     });
 
     set_class(
@@ -608,12 +576,11 @@ pub fn satya_toggle_webcam_columns() {
 }
 
 fn is_pane_floating_and_visible(kind: FloatingPaneKind) -> bool {
-    with_state(|st| match kind {
-        FloatingPaneKind::Chat => st.chat_floating && !st.chat_collapsed,
-        FloatingPaneKind::Ttrpg => {
-            st.session_mode != SessionMode::Meeting && st.ttrpg_floating && !st.ttrpg_collapsed
-        }
-        FloatingPaneKind::Webcam => st.webcam_floating && !st.webcam_collapsed,
+    with_state(|st| {
+        let pane = st.layout.pane(kind);
+        pane.floating
+            && !pane.collapsed
+            && (kind != FloatingPaneKind::Ttrpg || st.session_mode != SessionMode::Meeting)
     })
 }
 
@@ -668,13 +635,9 @@ fn move_floating_pane_clamped(
     apply_floating_card_xy(card, new_left, new_top);
     with_state_mut(|st| {
         if bring_to_front {
-            bring_floating_pane_to_front(&mut st.floating_z_order, kind);
+            bring_floating_pane_to_front(&mut st.layout.floating_z_order, kind);
         }
-        match kind {
-            FloatingPaneKind::Chat => st.chat_float_pos_px = Some((new_left, new_top)),
-            FloatingPaneKind::Ttrpg => st.ttrpg_float_pos_px = Some((new_left, new_top)),
-            FloatingPaneKind::Webcam => st.webcam_float_pos_px = Some((new_left, new_top)),
-        }
+        st.layout.pane_mut(kind).float_pos_px = Some((new_left, new_top));
     });
 }
 
@@ -702,8 +665,8 @@ fn start_floating_pane_drag(kind: FloatingPaneKind, ev: web_sys::Event) {
         header.set_class_name(&format!("{} is-dragging", spec.drag_header_base_class));
     }
     with_state_mut(|st| {
-        bring_floating_pane_to_front(&mut st.floating_z_order, kind);
-        st.active_pane_drag = Some((kind, client_x - rect.left(), client_y - rect.top()));
+        bring_floating_pane_to_front(&mut st.layout.floating_z_order, kind);
+        st.layout.active_pane_drag = Some((kind, client_x - rect.left(), client_y - rect.top()));
     });
     sync_floating_z_indices();
 }
@@ -781,7 +744,7 @@ fn apply_column_split_pct(pct: f64) {
 pub fn satya_start_column_resize(ev: web_sys::Event) {
     ev.prevent_default();
     with_state_mut(|st| {
-        st.column_resizing = true;
+        st.layout.column_resizing = true;
     });
     if let Some(splitter) = get_element("workspace-col-splitter") {
         splitter.set_class_name("workspace-col-splitter is-dragging");
@@ -792,7 +755,7 @@ pub fn satya_start_column_resize(ev: web_sys::Event) {
 #[wasm_bindgen]
 pub fn satya_reset_column_resize() {
     with_state_mut(|st| {
-        st.column_resizing = false;
+        st.layout.column_resizing = false;
     });
     local_storage_set(STORAGE_KEY_NOTEBOOK_WIDTH_PCT, "");
     if let Some(ws) = get_element("workspace-panel").and_then(|e| e.dyn_into::<HtmlElement>().ok())
@@ -807,7 +770,7 @@ pub fn satya_reset_column_resize() {
 }
 
 pub(crate) fn handle_column_resize_move(ev: &web_sys::Event) {
-    if !with_state(|st| st.column_resizing) {
+    if !with_state(|st| st.layout.column_resizing) {
         return;
     }
     let Some((client_x, _)) = extract_pointer_xy(ev) else {
@@ -850,7 +813,9 @@ pub fn compute_center_row_split_pct(
     let max_chat_px = col_height_px - splitter_h - CENTER_TTRPG_MIN_PX;
     let desired_chat_px = client_y_px - col_top_px - (splitter_h * 0.5);
     let clamped_chat_px = desired_chat_px.clamp(CENTER_CHAT_MIN_PX, max_chat_px);
-    Some(((clamped_chat_px / col_height_px) * 100.0).clamp(CENTER_CHAT_MIN_PCT, CENTER_CHAT_MAX_PCT))
+    Some(
+        ((clamped_chat_px / col_height_px) * 100.0).clamp(CENTER_CHAT_MIN_PCT, CENTER_CHAT_MAX_PCT),
+    )
 }
 
 /// Steps the Session Chat height percentage by `delta_pct` within `20.0..=82.0`.
@@ -861,7 +826,11 @@ pub fn step_center_row_split_pct(current_pct: f64, delta_pct: f64) -> f64 {
     } else {
         CENTER_CHAT_DEFAULT_PCT
     };
-    let delta = if delta_pct.is_finite() { delta_pct } else { 0.0 };
+    let delta = if delta_pct.is_finite() {
+        delta_pct
+    } else {
+        0.0
+    };
     (base + delta).clamp(CENTER_CHAT_MIN_PCT, CENTER_CHAT_MAX_PCT)
 }
 
@@ -888,7 +857,7 @@ fn apply_center_row_split_pct(pct: f64) {
         let _ = splitter.set_attribute("aria-valuenow", &format!("{clamped:.0}"));
     }
     with_state_mut(|st| {
-        st.center_chat_height_pct = Some(clamped);
+        st.layout.center_chat_height_pct = Some(clamped);
     });
 }
 
@@ -902,7 +871,7 @@ pub fn satya_start_center_row_resize(ev: web_sys::Event) {
     }
     ev.prevent_default();
     with_state_mut(|st| {
-        st.center_row_resizing = true;
+        st.layout.center_row_resizing = true;
     });
     if let Some(splitter) = get_element("center-row-splitter") {
         splitter.set_class_name("center-row-splitter is-dragging");
@@ -913,8 +882,8 @@ pub fn satya_start_center_row_resize(ev: web_sys::Event) {
 #[wasm_bindgen]
 pub fn satya_reset_center_row_resize() {
     with_state_mut(|st| {
-        st.center_row_resizing = false;
-        st.center_chat_height_pct = None;
+        st.layout.center_row_resizing = false;
+        st.layout.center_chat_height_pct = None;
     });
     local_storage_set(STORAGE_KEY_CENTER_CHAT_HEIGHT_PCT, "");
     if let Some(center_col) =
@@ -934,11 +903,19 @@ pub fn satya_center_row_splitter_keydown(ev: KeyboardEvent) {
     let step = if ev.shift_key() { 8.0 } else { 3.0 };
     let next_pct = match ev.key().as_str() {
         "ArrowUp" => {
-            let cur = with_state(|st| st.center_chat_height_pct.unwrap_or(CENTER_CHAT_DEFAULT_PCT));
+            let cur = with_state(|st| {
+                st.layout
+                    .center_chat_height_pct
+                    .unwrap_or(CENTER_CHAT_DEFAULT_PCT)
+            });
             step_center_row_split_pct(cur, -step)
         }
         "ArrowDown" => {
-            let cur = with_state(|st| st.center_chat_height_pct.unwrap_or(CENTER_CHAT_DEFAULT_PCT));
+            let cur = with_state(|st| {
+                st.layout
+                    .center_chat_height_pct
+                    .unwrap_or(CENTER_CHAT_DEFAULT_PCT)
+            });
             step_center_row_split_pct(cur, step)
         }
         "Home" => CENTER_CHAT_MIN_PCT,
@@ -952,11 +929,14 @@ pub fn satya_center_row_splitter_keydown(ev: KeyboardEvent) {
     };
     ev.prevent_default();
     apply_center_row_split_pct(next_pct);
-    local_storage_set(STORAGE_KEY_CENTER_CHAT_HEIGHT_PCT, &format!("{next_pct:.1}"));
+    local_storage_set(
+        STORAGE_KEY_CENTER_CHAT_HEIGHT_PCT,
+        &format!("{next_pct:.1}"),
+    );
 }
 
 pub(crate) fn handle_center_row_resize_move(ev: &web_sys::Event) {
-    if !with_state(|st| st.center_row_resizing) {
+    if !with_state(|st| st.layout.center_row_resizing) {
         return;
     }
     let Some((_, client_y)) = extract_pointer_xy(ev) else {
@@ -980,7 +960,7 @@ pub(crate) fn handle_center_row_resize_move(ev: &web_sys::Event) {
 }
 
 pub(crate) fn handle_floating_pane_drag_move(ev: &web_sys::Event) {
-    let Some((kind, off_x, off_y)) = with_state(|st| st.active_pane_drag) else {
+    let Some((kind, off_x, off_y)) = with_state(|st| st.layout.active_pane_drag) else {
         return;
     };
     if !is_pane_floating_and_visible(kind) {
@@ -998,11 +978,11 @@ pub(crate) fn handle_floating_pane_drag_move(ev: &web_sys::Event) {
 
 pub(crate) fn end_workspace_pointer_interactions() {
     let (drag_kind, was_col_resizing, was_row_resizing) = with_state_mut(|st| {
-        let dragged = st.active_pane_drag.take().map(|(k, _, _)| k);
-        let col_resizing = st.column_resizing;
-        let row_resizing = st.center_row_resizing;
-        st.column_resizing = false;
-        st.center_row_resizing = false;
+        let dragged = st.layout.active_pane_drag.take().map(|(k, _, _)| k);
+        let col_resizing = st.layout.column_resizing;
+        let row_resizing = st.layout.center_row_resizing;
+        st.layout.column_resizing = false;
+        st.layout.center_row_resizing = false;
         (dragged, col_resizing, row_resizing)
     });
     if let Some(kind) = drag_kind {
@@ -1170,7 +1150,10 @@ mod tests {
 
         // Dragging above top clamps to CENTER_CHAT_MIN_PX (220px) / 900 = 24.444...%
         let top_clamped = compute_center_row_split_pct(-20.0, 100.0, 900.0, 10.0).unwrap();
-        assert!((top_clamped - (220.0 / 900.0 * 100.0)).abs() < 0.05, "got {top_clamped}");
+        assert!(
+            (top_clamped - (220.0 / 900.0 * 100.0)).abs() < 0.05,
+            "got {top_clamped}"
+        );
 
         // Dragging below bottom clamps to (900 - 10 - 140) = 750px -> 83.33% -> clamped to 82.0%
         let bot_clamped = compute_center_row_split_pct(1500.0, 100.0, 900.0, 10.0).unwrap();

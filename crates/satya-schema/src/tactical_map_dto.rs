@@ -14,6 +14,25 @@ use crate::events::MessageVisibility;
 use crate::protocol_map_ai::GmMapUpdateRequest;
 use serde::{Deserialize, Serialize};
 
+/// Minimum tactical sector/map grid dimension (`8` meters).
+pub const MAP_MIN_DIM: i32 = 8;
+/// Maximum tactical battlemap width (`240` meters).
+pub const MAP_MAX_WIDTH: i32 = 240;
+/// Maximum tactical battlemap height (`180` meters).
+pub const MAP_MAX_HEIGHT: i32 = 180;
+
+/// Validates tactical battlemap dimensions against `MAP_MIN_DIM..=MAP_MAX_WIDTH` x `MAP_MIN_DIM..=MAP_MAX_HEIGHT`.
+pub fn validate_map_dimensions(width: i32, height: i32) -> Result<(), String> {
+    if !(MAP_MIN_DIM..=MAP_MAX_WIDTH).contains(&width)
+        || !(MAP_MIN_DIM..=MAP_MAX_HEIGHT).contains(&height)
+    {
+        return Err(format!(
+            "Map dimensions {width}x{height} out of valid bounds ({MAP_MIN_DIM}..={MAP_MAX_WIDTH} x {MAP_MIN_DIM}..={MAP_MAX_HEIGHT})"
+        ));
+    }
+    Ok(())
+}
+
 /// Default metric tactical grid cell scale in centimeters (`100 cm = 1.00 m`).
 pub const fn default_cell_size_cm() -> i32 {
     100
@@ -1023,7 +1042,9 @@ mod tests {
 
     #[test]
     fn saved_map_bundle_summary_and_load_map_roundtrip() {
-        use crate::tactical_map_dressing_dto::{EdgeSide, MapWallEdge, MaterialClass, WallEdgeKind};
+        use crate::tactical_map_dressing_dto::{
+            EdgeSide, MapWallEdge, MaterialClass, WallEdgeKind,
+        };
         use crate::tactical_map_floors_dto::MapFloorLevel;
 
         let mut map = GmMapUpdateRequest {
@@ -1099,7 +1120,10 @@ mod tests {
             map: map.clone(),
         };
         let bundle_bytes = serde_json::to_vec(&bundle).unwrap();
-        assert_eq!(SavedMapBundle::parse_json_bytes(&bundle_bytes).unwrap(), map);
+        assert_eq!(
+            SavedMapBundle::parse_json_bytes(&bundle_bytes).unwrap(),
+            map
+        );
 
         let raw_bytes = serde_json::to_vec(&map).unwrap();
         assert_eq!(SavedMapBundle::parse_json_bytes(&raw_bytes).unwrap(), map);
@@ -1125,8 +1149,14 @@ mod tests {
             TOKEN_FIGURE_PRESETS.iter().map(|m| m.preset).collect();
         assert_eq!(slugs.len(), 12);
 
-        assert_eq!(TokenStanceKind::from_stance_str("idle"), TokenStanceKind::Standing);
-        assert_eq!(TokenStanceKind::from_stance_str("aimed"), TokenStanceKind::Standing);
+        assert_eq!(
+            TokenStanceKind::from_stance_str("idle"),
+            TokenStanceKind::Standing
+        );
+        assert_eq!(
+            TokenStanceKind::from_stance_str("aimed"),
+            TokenStanceKind::Standing
+        );
         assert_eq!(
             TokenStanceKind::from_stance_str("walking_holstered"),
             TokenStanceKind::WalkingHolstered
@@ -1139,9 +1169,18 @@ mod tests {
             TokenStanceKind::from_stance_str("sprint"),
             TokenStanceKind::Sprinting
         );
-        assert_eq!(TokenStanceKind::from_stance_str("kneeling"), TokenStanceKind::Kneeling);
-        assert_eq!(TokenStanceKind::from_stance_str("crouched"), TokenStanceKind::Kneeling);
-        assert_eq!(TokenStanceKind::from_stance_str("PRONE"), TokenStanceKind::Prone);
+        assert_eq!(
+            TokenStanceKind::from_stance_str("kneeling"),
+            TokenStanceKind::Kneeling
+        );
+        assert_eq!(
+            TokenStanceKind::from_stance_str("crouched"),
+            TokenStanceKind::Kneeling
+        );
+        assert_eq!(
+            TokenStanceKind::from_stance_str("PRONE"),
+            TokenStanceKind::Prone
+        );
         assert_eq!(TokenStanceKind::Kneeling.as_wire_str(), "crouched");
         assert_eq!(TokenStanceKind::WalkingHolstered.short_badge(), Some("WK"));
         assert_eq!(TokenStanceKind::TacticalAdvance.short_badge(), Some("TA"));
@@ -1156,15 +1195,45 @@ mod tests {
             10
         );
 
-        assert_eq!(infer_token_model_preset_str("Dr. Bandajara", false), "civilian_knife");
-        assert_eq!(infer_token_model_preset_str("DAISE Sniper", false), "sniper_rifle");
-        assert_eq!(infer_token_model_preset_str("Echo-9 Quadruped", false), "drone_quad");
-        assert_eq!(infer_token_model_preset_str("Aero Recon UAV", false), "drone_aero");
-        assert_eq!(infer_token_model_preset_str("Domestic Android", false), "android_domestic");
-        assert_eq!(infer_token_model_preset_str("Industrial Atlas Bot", false), "android_industrial");
-        assert_eq!(infer_token_model_preset_str("Security Android", false), "android_security");
-        assert_eq!(infer_token_model_preset_str("Security Guard", false), "security_handgun");
-        assert_eq!(infer_token_model_preset_str("DAISE Trooper", true), "soldier_rifle");
-        assert_eq!(infer_token_model_preset_str("Clinic Nurse", false), "civilian_unarmed");
+        assert_eq!(
+            infer_token_model_preset_str("Dr. Bandajara", false),
+            "civilian_knife"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("DAISE Sniper", false),
+            "sniper_rifle"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Echo-9 Quadruped", false),
+            "drone_quad"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Aero Recon UAV", false),
+            "drone_aero"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Domestic Android", false),
+            "android_domestic"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Industrial Atlas Bot", false),
+            "android_industrial"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Security Android", false),
+            "android_security"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Security Guard", false),
+            "security_handgun"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("DAISE Trooper", true),
+            "soldier_rifle"
+        );
+        assert_eq!(
+            infer_token_model_preset_str("Clinic Nurse", false),
+            "civilian_unarmed"
+        );
     }
 }

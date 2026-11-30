@@ -11,19 +11,15 @@ use crate::wasm_client::dom::{
 use crate::wasm_client::notebook::{render_combat_tracker, sync_google_auth_status_from_server};
 use crate::wasm_client::options::{
     default_model_for_provider, is_ai_gm_mode, parse_session_mode, parse_session_role,
-    sync_chat_options_for_mode, sync_role_options_for_mode,
+    sync_role_options_for_mode,
 };
 use crate::wasm_client::session_persistence::{
     ACTIVE_SESSION_STORAGE_KEY, AUTH_TOKEN_STORAGE_KEY, PersistedActiveSessionRef,
     replay_session_history_snapshot, satya_refresh_saved_sessions,
 };
-use crate::wasm_client::state::{
-    CampaignSelectionKey, LobbyScope, SessionSelectionKey, with_state, with_state_mut,
-};
+use crate::wasm_client::state::{with_state, with_state_mut};
 use crate::wasm_client::telemetry::satya_refresh_metrics;
-use crate::wasm_client::webrtc::{
-    connect_signaling_websocket, send_ws_packet, teardown_prosody_monitor,
-};
+use crate::wasm_client::webrtc::{connect_signaling_websocket, send_ws_packet};
 use satya_schema::{
     AccountRecoveryRequest, AccountRecoveryResponse, AccountRole, AiGmProviderConfig,
     AuthSuccessResponse, ClientWsPacket, CreateSessionRequest, LeaveSessionRequest, LoginRequest,
@@ -34,7 +30,6 @@ use satya_schema::{
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::HtmlVideoElement;
 
 /// Populates the login form inputs and default session mode/role for a preset demo account.
 #[wasm_bindgen]
@@ -59,7 +54,6 @@ pub fn satya_fill_demo(username: String, password: String, display_name: String)
         );
         set_display("ttrpg-drawer", "flex");
         set_display("tabletop-canvas-card", "flex");
-        sync_chat_options_for_mode(SessionMode::Ttrpg);
     } else if username.starts_with("host_") {
         set_select_value("session-mode-select", "MEETING");
         sync_role_options_for_mode("MEETING", Some("HOST"));
@@ -67,7 +61,6 @@ pub fn satya_fill_demo(username: String, password: String, display_name: String)
         set_display("ai-gm-config-fields", "none");
         set_display("ttrpg-drawer", "none");
         set_display("tabletop-canvas-card", "none");
-        sync_chat_options_for_mode(SessionMode::Meeting);
     } else {
         let cur_mode = select_value("session-mode-select");
         let target_mode = if cur_mode == "MEETING" {
@@ -76,7 +69,6 @@ pub fn satya_fill_demo(username: String, password: String, display_name: String)
             set_display("ai-gm-config-fields", "none");
             set_display("ttrpg-drawer", "flex");
             set_display("tabletop-canvas-card", "flex");
-            sync_chat_options_for_mode(SessionMode::Ttrpg);
             "TTRPG".to_string()
         } else {
             cur_mode
@@ -95,35 +87,30 @@ pub fn satya_mode_changed() {
         set_display("ai-gm-config-fields", "none");
         set_display("ttrpg-drawer", "none");
         set_display("tabletop-canvas-card", "none");
-        sync_chat_options_for_mode(SessionMode::Meeting);
     } else if mode == "TTRPG_AI_GM" {
         sync_role_options_for_mode("TTRPG_AI_GM", Some("PLAYER"));
         set_input_checked("enable-ai-gm", true);
         set_display("ai-gm-config-fields", "grid");
         set_display("ttrpg-drawer", "flex");
         set_display("tabletop-canvas-card", "flex");
-        sync_chat_options_for_mode(SessionMode::Ttrpg);
     } else if mode == "TTRPG_SOLO_AI_GM" {
         sync_role_options_for_mode("TTRPG_SOLO_AI_GM", Some("SOLO_GM"));
         set_input_checked("enable-ai-gm", true);
         set_display("ai-gm-config-fields", "grid");
         set_display("ttrpg-drawer", "flex");
         set_display("tabletop-canvas-card", "flex");
-        sync_chat_options_for_mode(SessionMode::Ttrpg);
     } else if mode == "TTRPG_GM_AI" {
         sync_role_options_for_mode("TTRPG_GM_AI", Some("GM"));
         set_input_checked("enable-ai-gm", true);
         set_display("ai-gm-config-fields", "grid");
         set_display("ttrpg-drawer", "flex");
         set_display("tabletop-canvas-card", "flex");
-        sync_chat_options_for_mode(SessionMode::Ttrpg);
     } else {
         sync_role_options_for_mode("TTRPG", Some("GM"));
         set_input_checked("enable-ai-gm", false);
         set_display("ai-gm-config-fields", "none");
         set_display("ttrpg-drawer", "flex");
         set_display("tabletop-canvas-card", "flex");
-        sync_chat_options_for_mode(SessionMode::Ttrpg);
     }
 }
 
@@ -420,13 +407,7 @@ pub(crate) fn apply_auth_success(data: AuthSuccessResponse) {
     with_state_mut(|st| {
         st.auth_token = Some(data.auth_token.clone());
         st.user = Some(data);
-        st.lobby_scope = LobbyScope::Mine;
-        st.lobby_step = crate::wasm_client::state::LobbyStep::ChooseCampaign;
-        st.selected_directory_user_id = None;
-        st.selected_campaign_key = CampaignSelectionKey::None;
-        st.selected_session_key = SessionSelectionKey::None;
-        st.requests_tray_open = false;
-        st.show_join_password_box = false;
+        st.lobby.reset_selection();
     });
     crate::wasm_client::menu::open_session_modal();
     sync_google_auth_status_from_server();
@@ -636,9 +617,9 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
         st.self_participant = Some(data.self_participant);
         st.roster = data.roster;
         st.selected_recipients.clear();
-        st.ws_reconnect_suppressed = false;
-        st.ws_reconnect_attempts = 0;
-        st.ws_reconnect_scheduled = false;
+        st.ws_conn.reconnect_suppressed = false;
+        st.ws_conn.reconnect_attempts = 0;
+        st.ws_conn.reconnect_scheduled = false;
         st.combat_combatants.clear();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = initial_can_see_secrets;
@@ -652,7 +633,6 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
     set_text("btn-solo-spoiler-shield", "Spoiler Shield: OFF");
     set_class("btn-solo-spoiler-shield", "btn btn-sm btn-secondary");
     sync_gm_context_button_visibility(is_gm);
-    sync_chat_options_for_mode(session_mode);
     crate::wasm_client::menu::satya_close_session_pane();
     set_display("hamburger-menu-dropdown", "none");
     crate::wasm_client::workspace_drawers::sync_workspace_drawers_dom();
@@ -765,31 +745,16 @@ pub fn satya_toggle_solo_spoiler_shield() {
 /// Closes all active WebRTC peer connections, DataChannels, local media tracks, prosody timers,
 /// and signaling WebSockets, resetting the client's active session state and UI controls.
 pub fn cleanup_client_session_state() {
-    teardown_prosody_monitor();
-    let remote_ids: Vec<String> = with_state_mut(|st| {
-        let ids: Vec<String> = st.peers.keys().cloned().collect();
-        for (_, peer) in st.peers.drain() {
-            if let Some(dc) = peer.dc {
-                dc.close();
-            }
-            peer.pc.close();
-        }
-        if let Some(stream) = st.local_stream.take() {
-            let tracks = stream.get_tracks();
-            for i in 0..tracks.length() {
-                if let Ok(track) = tracks.get(i).dyn_into::<web_sys::MediaStreamTrack>() {
-                    track.stop();
-                }
-            }
-        }
-        if let Some(ws) = st.ws.take() {
+    crate::wasm_client::webrtc::teardown_active_media_and_peers();
+    with_state_mut(|st| {
+        if let Some(ws) = st.ws_conn.ws.take() {
             ws.set_onclose(None);
             ws.set_onerror(None);
             let _ = ws.close();
         }
-        st.ws_reconnect_suppressed = true;
-        st.ws_reconnect_attempts = 0;
-        st.ws_reconnect_scheduled = false;
+        st.ws_conn.reconnect_suppressed = true;
+        st.ws_conn.reconnect_attempts = 0;
+        st.ws_conn.reconnect_scheduled = false;
         st.combat_combatants.clear();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = false;
@@ -801,7 +766,7 @@ pub fn cleanup_client_session_state() {
         st.campaign_pack_name = "awakened".to_string();
         st.campaign_npcs.clear();
         st.campaign_lore_catalog.clear();
-        st.reader_source_mode = "RULES".to_string();
+        st.reader_source_mode = crate::wasm_client::notebook::ReaderSourceMode::Rules;
         st.last_omnisearch_hits.clear();
         st.archivist_modal_item_id = None;
         st.selected_npc_id = None;
@@ -810,22 +775,10 @@ pub fn cleanup_client_session_state() {
         st.self_participant = None;
         st.roster.clear();
         st.selected_recipients.clear();
-        ids
     });
 
     crate::wasm_client::map_vault::reset_map_vault_client_cache();
 
-    for uid in remote_ids {
-        if let Some(tile) = get_element(&format!("video-tile-{uid}")) {
-            tile.remove();
-        }
-    }
-
-    if let Some(video) =
-        get_element("local-video").and_then(|e| e.dyn_into::<HtmlVideoElement>().ok())
-    {
-        video.set_src_object(None);
-    }
     set_text("local-participant-label", "Local Preview");
     set_display("btn-solo-spoiler-shield", "none");
     set_display("gm-archivist-modal", "none");
@@ -841,13 +794,13 @@ pub fn cleanup_client_session_state() {
 pub fn satya_leave_session() {
     spawn_local(async move {
         let (session_id, auth_token, peer_ids, audio_muted, video_muted) = with_state_mut(|st| {
-            st.ws_reconnect_suppressed = true;
+            st.ws_conn.reconnect_suppressed = true;
             (
                 st.session_id.clone(),
                 st.auth_token.clone(),
-                st.peers.keys().cloned().collect::<Vec<_>>(),
-                st.audio_muted,
-                st.video_muted,
+                st.media.peers.keys().cloned().collect::<Vec<_>>(),
+                st.media.audio_muted,
+                st.media.video_muted,
             )
         });
 
@@ -893,8 +846,8 @@ pub fn satya_leave_session() {
         crate::wasm_client::campaigns_directory::satya_refresh_my_campaigns();
         crate::wasm_client::campaigns_directory::refresh_account_quotas();
         with_state_mut(|st| {
-            st.lobby_step = crate::wasm_client::state::LobbyStep::ChooseCampaign;
-            st.show_join_password_box = false;
+            st.lobby.step = crate::wasm_client::state::LobbyStep::ChooseCampaign;
+            st.lobby.show_join_password_box = false;
         });
         crate::wasm_client::menu::open_session_modal();
         set_feedback(
@@ -916,7 +869,7 @@ pub fn satya_logout() {
     spawn_local(async move {
         let (auth_token, username, active_sid, peer_ids, audio_muted, video_muted) =
             with_state_mut(|st| {
-                st.ws_reconnect_suppressed = true;
+                st.ws_conn.reconnect_suppressed = true;
                 (
                     st.auth_token.clone(),
                     st.user
@@ -924,9 +877,9 @@ pub fn satya_logout() {
                         .map(|u| u.username.clone())
                         .unwrap_or_else(|| "user".to_string()),
                     st.session_id.clone(),
-                    st.peers.keys().cloned().collect::<Vec<_>>(),
-                    st.audio_muted,
-                    st.video_muted,
+                    st.media.peers.keys().cloned().collect::<Vec<_>>(),
+                    st.media.audio_muted,
+                    st.media.video_muted,
                 )
             });
 
@@ -959,20 +912,11 @@ pub fn satya_logout() {
         with_state_mut(|st| {
             st.auth_token = None;
             st.user = None;
-            st.google_access_token = None;
-            st.google_linked = false;
+            st.google.access_token = None;
+            st.google.linked = false;
             st.my_campaigns.clear();
             st.saved_sessions.clear();
-            st.lobby_scope = LobbyScope::Mine;
-            st.lobby_step = crate::wasm_client::state::LobbyStep::ChooseCampaign;
-            st.selected_directory_user_id = None;
-            st.selected_campaign_key = CampaignSelectionKey::None;
-            st.selected_session_key = SessionSelectionKey::None;
-            st.requests_tray_open = false;
-            st.show_join_password_box = false;
-            st.directory_results = None;
-            st.incoming_join_requests.clear();
-            st.my_join_requests.clear();
+            st.lobby = crate::wasm_client::state::LobbyUiState::default();
             st.quota_usage = None;
             st.notifications_popover_open = false;
         });
@@ -1020,7 +964,9 @@ pub fn satya_logout() {
         if let Some(wrap) = get_element("topic-metrics-table") {
             wrap.set_inner_html("");
         }
-        if with_state(|st| st.active_notebook_tab == "iggy") {
+        if with_state(|st| {
+            st.active_notebook_tab == crate::wasm_client::notebook::NotebookTab::Iggy
+        }) {
             crate::wasm_client::notebook::satya_select_notebook_tab("maps".to_string());
         }
 

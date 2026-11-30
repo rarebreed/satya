@@ -433,10 +433,8 @@ impl GranularFirearmSpec {
         if matches!(
             self.ammo.caliber_id,
             AmmoCaliberId::Nato762x51 | AmmoCaliberId::Creedmoor65
-        ) || (matches!(
-            self.ammo.caliber_id,
-            AmmoCaliberId::PolymerTelescoped68x43
-        ) && self.overall_length_cm >= 90.0)
+        ) || (matches!(self.ammo.caliber_id, AmmoCaliberId::PolymerTelescoped68x43)
+            && self.overall_length_cm >= 90.0)
         {
             return FirearmCategory::BattleRifleDmr;
         }

@@ -135,7 +135,9 @@ pub fn value_to_bound_py<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<
             } else if let Some(f) = n.as_f64() {
                 Ok(f.into_pyobject(py)?.into_any())
             } else {
-                Err(to_py_err("Non-finite numeric value cannot convert to Python"))
+                Err(to_py_err(
+                    "Non-finite numeric value cannot convert to Python",
+                ))
             }
         }
         Value::String(s) => Ok(PyString::new(py, s).into_any()),
@@ -194,7 +196,9 @@ pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
         return Ok(Value::String(obj.extract::<String>()?));
     }
     if obj.is_instance_of::<PyBytes>() || obj.is_instance_of::<PyByteArray>() {
-        return Err(to_py_err("Raw bytes are not supported in structured FFI values"));
+        return Err(to_py_err(
+            "Raw bytes are not supported in structured FFI values",
+        ));
     }
     if let Ok(dict) = obj.cast::<PyDict>() {
         let mut map = Map::new();

@@ -111,6 +111,52 @@ pub(crate) fn input_value(id: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Reads trimmed text from `id`, returning `None` when empty or whitespace-only.
+pub(crate) fn input_non_empty(id: &str) -> Option<String> {
+    let raw = input_value(id);
+    let trimmed = raw.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// Returns current browser UTC epoch time in microseconds (`0` on host unit-test targets).
+pub(crate) fn now_utc_us() -> i64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        (js_sys::Date::now() * 1000.0) as i64
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        0
+    }
+}
+
+/// Builds a `ws://` or `wss://` URL matching the current browser `window.location()`.
+pub(crate) fn ws_url(path_and_query: &str) -> Option<String> {
+    let win = window()?;
+    let loc = win.location();
+    let proto = if loc.protocol().unwrap_or_default() == "https:" {
+        "wss:"
+    } else {
+        "ws:"
+    };
+    let host = loc.host().unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    Some(format!("{proto}//{host}{path_and_query}"))
+}
+
+/// Renders HTML `<option>` tags from `(value, label)` pairs, marking `selected`.
+pub(crate) fn format_select_options_html(options: &[(&str, &str)], selected: &str) -> String {
+    let mut out = String::with_capacity(options.len() * 48);
+    for (val, label) in options {
+        let sel = if *val == selected { " selected" } else { "" };
+        out.push_str(&format!(
+            r#"<option value="{}"{sel}>{}</option>"#,
+            escape_html(val),
+            escape_html(label)
+        ));
+    }
+    out
+}
+
 pub(crate) fn set_input_value(id: &str, val: &str) {
     let Some(el) = get_element(id) else {
         return;
@@ -405,12 +451,12 @@ pub(crate) fn trigger_browser_download_bytes(suggested_name: &str, bytes: &[u8])
     false
 }
 
-async fn fetch_raw_text(
+async fn send_fetch_request(
     method: &str,
     url: &str,
     auth_token: Option<&str>,
     json_body: Option<&str>,
-) -> Result<String, String> {
+) -> Result<Response, String> {
     let win = window().ok_or_else(|| "No browser Window available".to_string())?;
     let opts = RequestInit::new();
     opts.set_method(method);
@@ -433,27 +479,41 @@ async fn fetch_raw_text(
     let resp_val = JsFuture::from(win.fetch_with_request(&request))
         .await
         .map_err(|_| "Network fetch failed".to_string())?;
-    let resp: Response = resp_val
-        .dyn_into()
-        .map_err(|_| "Invalid Response cast".to_string())?;
+    resp_val
+        .dyn_into::<Response>()
+        .map_err(|_| "Invalid Response cast".to_string())
+}
 
+async fn read_response_text(resp: &Response) -> Result<String, String> {
     let text_promise = resp
         .text()
         .map_err(|_| "Failed to read response text".to_string())?;
     let text_val = JsFuture::from(text_promise)
         .await
         .map_err(|_| "Failed awaiting response text".to_string())?;
-    let text = text_val.as_string().unwrap_or_default();
+    Ok(text_val.as_string().unwrap_or_default())
+}
 
-    if !resp.ok() {
-        if let Ok(err_val) = serde_json::from_str::<serde_json::Value>(&text)
-            && let Some(msg) = err_val.get("error").and_then(|v| v.as_str())
-        {
-            return Err(msg.to_string());
-        }
-        return Err(format!("HTTP {}: {}", resp.status(), text));
+fn format_http_error(status: u16, text: &str) -> String {
+    if let Ok(err_val) = serde_json::from_str::<serde_json::Value>(text)
+        && let Some(msg) = err_val.get("error").and_then(|v| v.as_str())
+    {
+        return msg.to_string();
     }
+    format!("HTTP {status}: {text}")
+}
 
+async fn fetch_raw_text(
+    method: &str,
+    url: &str,
+    auth_token: Option<&str>,
+    json_body: Option<&str>,
+) -> Result<String, String> {
+    let resp = send_fetch_request(method, url, auth_token, json_body).await?;
+    let text = read_response_text(&resp).await?;
+    if !resp.ok() {
+        return Err(format_http_error(resp.status(), &text));
+    }
     Ok(text)
 }
 
@@ -484,41 +544,11 @@ pub(crate) async fn fetch_bytes(
     url: &str,
     auth_token: Option<&str>,
 ) -> Result<Vec<u8>, String> {
-    let win = window().ok_or_else(|| "No browser Window available".to_string())?;
-    let opts = RequestInit::new();
-    opts.set_method(method);
-
-    let headers = Headers::new().map_err(|_| "Failed to construct Headers".to_string())?;
-    if let Some(tok) = auth_token {
-        let _ = headers.set("Authorization", &format!("Bearer {tok}"));
-    }
-    opts.set_headers(&headers);
-
-    let request =
-        Request::new_with_str_and_init(url, &opts).map_err(|_| "Invalid Request".to_string())?;
-    let resp_val = JsFuture::from(win.fetch_with_request(&request))
-        .await
-        .map_err(|_| "Network fetch failed".to_string())?;
-    let resp: Response = resp_val
-        .dyn_into()
-        .map_err(|_| "Invalid Response cast".to_string())?;
-
+    let resp = send_fetch_request(method, url, auth_token, None).await?;
     if !resp.ok() {
-        let text_val = JsFuture::from(
-            resp.text()
-                .map_err(|_| "Failed to read error response".to_string())?,
-        )
-        .await
-        .map_err(|_| "Failed awaiting error response".to_string())?;
-        let text = text_val.as_string().unwrap_or_default();
-        if let Ok(err_val) = serde_json::from_str::<serde_json::Value>(&text)
-            && let Some(msg) = err_val.get("error").and_then(|v| v.as_str())
-        {
-            return Err(msg.to_string());
-        }
-        return Err(format!("HTTP {}: {}", resp.status(), text));
+        let text = read_response_text(&resp).await?;
+        return Err(format_http_error(resp.status(), &text));
     }
-
     let buf_promise = resp
         .array_buffer()
         .map_err(|_| "Failed to read binary response".to_string())?;

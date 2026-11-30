@@ -281,8 +281,7 @@ pub fn vehicle_point_is_engine_bay(p: &MapPropPlacement, wx_m: f32, wy_m: f32) -
     if !matches!(
         p.kind,
         PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
-    )
-        || !prop_contains_point(p, wx_m, wy_m, false)
+    ) || !prop_contains_point(p, wx_m, wy_m, false)
     {
         return false;
     }
@@ -784,13 +783,10 @@ fn prop_slices_wall_segment(p: &MapPropPlacement, a: (f32, f32), b: (f32, f32)) 
 /// Returns `true` if `prop` slices across any structural wall or closed door segment.
 #[must_use]
 pub fn prop_crosses_wall_edge(prop: &MapPropPlacement, edges: &[MapWallEdge]) -> bool {
-    edges
-        .iter()
-        .filter(|e| e.kind.blocks_movement())
-        .any(|e| {
-            let (a, b) = edge_endpoints_m(e);
-            prop_slices_wall_segment(prop, a, b)
-        })
+    edges.iter().filter(|e| e.kind.blocks_movement()).any(|e| {
+        let (a, b) = edge_endpoints_m(e);
+        prop_slices_wall_segment(prop, a, b)
+    })
 }
 
 fn normalize_and_validate_prop(

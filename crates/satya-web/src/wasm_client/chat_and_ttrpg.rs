@@ -12,7 +12,7 @@ use crate::wasm_client::dom::{
 };
 use crate::wasm_client::notebook::render_wgpu_dice_roll;
 use crate::wasm_client::options::parse_channel_context;
-use crate::wasm_client::state::{with_state, with_state_mut};
+use crate::wasm_client::state::{SatyaWasmState, with_state, with_state_mut};
 use crate::wasm_client::webrtc::send_ws_packet;
 use satya_schema::{
     ChannelContext, ChatMessageEvent, ClientWsPacket, MessageVisibility, ParticipantKind,
@@ -21,11 +21,6 @@ use satya_schema::{
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, HtmlElement, HtmlInputElement, KeyboardEvent};
-
-/// Legacy no-op handler retained for compatibility; recipient selection is now managed via
-/// [`satya_select_broadcast`] and [`satya_toggle_recipient`].
-#[wasm_bindgen]
-pub fn satya_visibility_changed() {}
 
 /// Selects `BROADCAST` in the vertical chat recipient list and deselects all individual users.
 #[wasm_bindgen]
@@ -272,13 +267,7 @@ pub fn satya_send_chat() {
             msg_body
         }
         Ok(Some(crate::chat_cmd::ChatCommand::Roll { expr_raw, pipeline })) => {
-            if with_state(|st| {
-                st.session_id.is_some()
-                    && st
-                        .self_participant
-                        .as_ref()
-                        .is_some_and(|p| p.role == satya_schema::SessionRole::Observer)
-            }) {
+            if with_state(SatyaWasmState::is_active_observer) {
                 append_system_notice(
                     "Observers are in read-only spectator mode and cannot roll dice into active play.",
                 );
@@ -291,7 +280,7 @@ pub fn satya_send_chat() {
                     return;
                 }
             };
-            let has_ws = with_state(|st| st.ws.is_some());
+            let has_ws = with_state(|st| st.ws_conn.ws.is_some());
             if !has_ws {
                 append_system_notice(&outcome.summary);
                 set_input_value("chat-input", "");

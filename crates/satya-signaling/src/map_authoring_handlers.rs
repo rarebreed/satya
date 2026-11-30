@@ -147,9 +147,7 @@ pub async fn session_generate_or_edit_map_handler(
     let human_player_count = ctx
         .roster
         .iter()
-        .filter(|p| {
-            p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Player
-        })
+        .filter(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Player)
         .count();
     let is_session_host = state.auth.is_session_host(&session_id, &user.user_id).await;
     let caller_is_gm_or_solo = caller_part.role.is_human_gm_or_co_gm()

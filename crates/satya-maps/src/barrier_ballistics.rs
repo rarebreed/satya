@@ -15,7 +15,9 @@
 //!   perforated by full-power `7.62×51mm NATO` (`Pen 7`) and `6.5mm Creedmoor` (`Pen 8`)**. `ReinforcedConcrete`
 //!   (`9 PR`) and `ArmorSteel` (`10 PR`) require anti-materiel calibres (`.338 Lapua` AP / `.50 BMG`).
 
-use satya_schema::{CoverGrade, EdgeSide, GmMapUpdateRequest, MaterialClass, PropKind, WallEdgeKind};
+use satya_schema::{
+    CoverGrade, EdgeSide, GmMapUpdateRequest, MaterialClass, PropKind, WallEdgeKind,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::map_dressing::PropObstruction;
@@ -271,7 +273,11 @@ pub fn evaluate_ballistic_shot(query: BallisticShotQuery<'_>) -> BallisticShotEv
     let initial_impact = bal.raw_ballistic_impact + bonus_margin;
 
     let barriers = if los.cover_grade == CoverGrade::HighCover {
-        let peek_origin = los.ray_points_m.first().copied().unwrap_or(query.attacker_m);
+        let peek_origin = los
+            .ray_points_m
+            .first()
+            .copied()
+            .unwrap_or(query.attacker_m);
         collect_ray_barriers(query.scene, peek_origin, query.target_m)
     } else {
         collect_ray_barriers(query.scene, query.attacker_m, query.target_m)

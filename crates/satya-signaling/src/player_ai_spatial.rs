@@ -144,7 +144,9 @@ pub async fn player_ai_move_map_token_handler(
         .find(|t| t.entity_id == req.entity_id)
         .map(|t| map.token_pos_cm(t));
     let target_floor = req.to_floor.unwrap_or(current_floor);
-    let (final_x_cm, final_y_cm) = match if target_floor == map.active_floor && target_floor == current_floor {
+    let (final_x_cm, final_y_cm) = match if target_floor == map.active_floor
+        && target_floor == current_floor
+    {
         resolve_token_destination_cm(&map, &req.entity_id, req_x_cm, req_y_cm)
     } else {
         let mut floor_view = map.clone();
@@ -157,7 +159,11 @@ pub async fn player_ai_move_map_token_handler(
             )
         {
             let f_cell = floor_view.cell_size_cm.max(25);
-            if let Some(tok) = floor_view.tokens.iter_mut().find(|t| t.entity_id == req.entity_id) {
+            if let Some(tok) = floor_view
+                .tokens
+                .iter_mut()
+                .find(|t| t.entity_id == req.entity_id)
+            {
                 tok.x = (px_cm / f_cell).clamp(0, (floor_view.grid_width - 1).max(0));
                 tok.y = (py_cm / f_cell).clamp(0, (floor_view.grid_height - 1).max(0));
             }
@@ -412,7 +418,9 @@ pub async fn player_ai_session_door_handler(
     let Some(tok) = tok_opt else {
         return (
             StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Token for '{uid}' is not placed on the tactical map") })),
+            Json(
+                json!({ "error": format!("Token for '{uid}' is not placed on the tactical map") }),
+            ),
         )
             .into_response();
     };
@@ -556,6 +564,7 @@ pub async fn player_ai_public_lookup_handler(
                     section_anchor: Some(satya_rules_book::slugify_heading(&r.section_heading)),
                     can_delete: false,
                     is_campaign_default: true,
+                    ..Default::default()
                 });
             }
         }

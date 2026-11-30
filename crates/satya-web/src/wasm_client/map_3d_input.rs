@@ -27,41 +27,17 @@ pub fn satya_click_map_cell(gx: i32, gy: i32) {
 }
 
 fn local_user_is_observer_in_session() -> bool {
-    with_state(|st| {
-        st.session_id.is_some()
-            && st
-                .self_participant
-                .as_ref()
-                .is_some_and(|p| p.role == satya_schema::SessionRole::Observer)
-    })
+    with_state(crate::wasm_client::state::SatyaWasmState::is_active_observer)
 }
 
 fn post_set_active_floor_if_in_session(floor_idx: i32) {
-    if !crate::wasm_client::map_2d_camera::local_user_can_author_map()
-        || crate::wasm_client::map_3d::is_map_draft_mode()
-    {
+    if !crate::wasm_client::map_2d_camera::local_user_can_author_map() {
         return;
     }
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
-        return;
-    };
-    let req = GenerateSessionMapRequest {
+    crate::wasm_client::map_3d::post_session_map_edit(GenerateSessionMapRequest {
         set_active_floor: Some(floor_idx),
         populate_roster_tokens: false,
         ..Default::default()
-    };
-    wasm_bindgen_futures::spawn_local(async move {
-        if let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
-            apply_incoming_map_update(&updated);
-        }
     });
 }
 
@@ -176,9 +152,7 @@ pub fn satya_move_token_to_floor(floor_idx: i32) {
     if let Some(req) = move_req {
         mark_map_wgpu_dirty();
         refresh_map_dom_and_wgpu();
-        let (auth_token, session_id) =
-            with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-        if let (Some(token), Some(sid)) = (auth_token, session_id) {
+        if let Some((token, sid)) = crate::wasm_client::map_3d::session_map_auth() {
             let floor_req = GenerateSessionMapRequest {
                 set_active_floor: Some(floor_idx),
                 populate_roster_tokens: false,
@@ -193,11 +167,8 @@ pub fn satya_move_token_to_floor(floor_idx: i32) {
                 )
                 .await;
                 if can_switch_server_floor
-                    && let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-                        "POST",
-                        &format!("/api/sessions/{sid}/map"),
-                        Some(&token),
-                        Some(&floor_req),
+                    && let Ok(updated) = crate::wasm_client::map_3d::request_session_map_post(
+                        &sid, &token, &floor_req,
                     )
                     .await
                 {
@@ -361,7 +332,7 @@ pub fn continue_session_map_in_direction(dir: satya_schema::MapContinuationDir) 
     }
 
     crate::wasm_client::map_2d_camera::sync_map_camera_and_edge_controls_dom();
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
+    let Some((token, sid)) = crate::wasm_client::map_3d::session_map_auth() else {
         return;
     };
     let req = GenerateSessionMapRequest {
@@ -371,14 +342,7 @@ pub fn continue_session_map_in_direction(dir: satya_schema::MapContinuationDir) 
         ..Default::default()
     };
     wasm_bindgen_futures::spawn_local(async move {
-        match fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
+        match crate::wasm_client::map_3d::request_session_map_post(&sid, &token, &req).await {
             Ok(updated) => apply_incoming_map_update(&updated),
             Err(_) => {
                 with_map_ui_mut(|ui| {
@@ -398,14 +362,7 @@ pub(crate) fn post_generate_map_if_in_session(
     grid_height: i32,
     scale: MapScalePreset,
 ) {
-    if crate::wasm_client::map_3d::is_map_draft_mode() {
-        return;
-    }
-    let (auth_token, session_id) = with_state(|st| (st.auth_token.clone(), st.session_id.clone()));
-    let (Some(token), Some(sid)) = (auth_token, session_id) else {
-        return;
-    };
-    let req = GenerateSessionMapRequest {
+    crate::wasm_client::map_3d::post_session_map_edit(GenerateSessionMapRequest {
         preset: preset_code.to_string(),
         title: None,
         grid_width,
@@ -415,18 +372,6 @@ pub(crate) fn post_generate_map_if_in_session(
         seed: Some(seed),
         populate_roster_tokens: true,
         ..Default::default()
-    };
-    wasm_bindgen_futures::spawn_local(async move {
-        if let Ok(updated) = fetch_json::<_, GmMapUpdateRequest>(
-            "POST",
-            &format!("/api/sessions/{sid}/map"),
-            Some(&token),
-            Some(&req),
-        )
-        .await
-        {
-            apply_incoming_map_update(&updated);
-        }
     });
 }
 
@@ -471,7 +416,8 @@ pub fn satya_update_map_tactical_controls() {
             ui.gait = parse_movement_gait_code(&gait_str);
         }
         if !mode_str.is_empty() {
-            ui.interaction_mode = mode_str;
+            ui.interaction_mode =
+                crate::wasm_client::map_3d::MapInteractionMode::from_slug(&mode_str);
         }
         ui.tick_budget = ticks;
         ui.recompute_overlays();
@@ -599,7 +545,9 @@ pub fn handle_map_grid_cell_clicked(gx: i32, gy: i32) {
 
 /// Handles point-and-click at metric `(x_m, y_m)` across `move_or_select`, `measure_los`, and `edit_terrain`.
 pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
-    let is_edit = with_map_ui(|ui| ui.interaction_mode == "edit_terrain");
+    let is_edit = with_map_ui(|ui| {
+        ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
+    });
     if is_edit {
         crate::wasm_client::map_edge_edit::satya_click_map_point(x_m, y_m);
         return;
@@ -631,7 +579,7 @@ pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
                 .clamp(0.0, (ui.map.grid_height - 1) as f32) as i32,
         );
 
-        if ui.interaction_mode == "measure_los" {
+        if ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::MeasureLos {
             ui.hovered_point_m = Some((x_m, y_m));
             ui.hovered_cell = Some(cell);
             ui.hover_inspection =

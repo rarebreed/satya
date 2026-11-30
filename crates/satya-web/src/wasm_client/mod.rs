@@ -39,37 +39,15 @@ pub mod dom_tooltip;
 pub mod e2e_hooks;
 pub mod equipment_builder;
 pub mod equipment_builder_views;
-pub mod glb_model;
-pub mod glb_png;
 pub mod gm_docs;
 pub mod gm_docs_google;
 pub mod gm_memories_and_director;
 pub mod gm_omnisearch;
 pub mod map_2d_art;
-pub mod map_2d_art_furniture;
 pub mod map_2d_art_overlay;
-pub mod map_2d_art_props;
-pub mod map_2d_art_props_awakened;
-pub mod map_2d_art_props_facility;
-pub mod map_2d_art_props_home;
-pub mod map_2d_art_props_lab_urban;
-pub mod map_2d_art_props_packs;
-pub mod map_2d_art_sprites;
-pub mod map_2d_art_surfaces;
-pub mod map_2d_art_textures;
-pub mod map_2d_art_walls;
 pub mod map_2d_camera;
-pub mod map_2d_token_sprites;
-pub mod map_2d_tokens;
 pub mod map_3d;
-pub mod map_3d_diorama_mesh;
-pub mod map_3d_dressing_geom;
 pub mod map_3d_input;
-pub mod map_3d_props_awakened;
-pub mod map_3d_props_extra;
-pub mod map_3d_props_lab_urban;
-pub mod map_3d_props_packs;
-pub mod map_3d_surfaces_geom;
 pub mod map_3d_wgpu;
 pub mod map_edge_edit;
 pub mod map_editor;
@@ -102,7 +80,6 @@ pub use dice_3d::*;
 pub use dom::*;
 pub use dom_tooltip::*;
 pub use equipment_builder::*;
-pub use glb_model::*;
 pub use map_3d::*;
 pub use map_hover_inspect::*;
 pub use menu::*;
@@ -110,6 +87,8 @@ pub use model_3d_wgpu::*;
 pub use notebook::*;
 pub use npcs::*;
 pub use options::*;
+pub use satya_3d_assets::glb_model;
+pub use satya_3d_assets::glb_model::*;
 pub use session_persistence::*;
 pub use state::*;
 pub use telemetry::*;
@@ -118,7 +97,7 @@ pub use webrtc::*;
 pub use wizard::*;
 
 use crate::wasm_client::dom::{select_value, set_display, window};
-use crate::wasm_client::options::{sync_chat_options_for_mode, sync_role_options_for_mode};
+use crate::wasm_client::options::sync_role_options_for_mode;
 use crate::wasm_client::workspace_drawers::{
     end_workspace_pointer_interactions, handle_center_row_resize_move, handle_column_resize_move,
     handle_floating_pane_drag_move,
@@ -228,7 +207,6 @@ macro_rules! for_all_window_callbacks {
             "satyaFlushBatches" => satya_flush_batches(),
 
             // Targeted Session Chat & TTRPG Task Resolution
-            "satyaVisibilityChanged" => satya_visibility_changed(),
             "satyaChatKeydown" => satya_chat_keydown(KeyboardEvent),
             "satyaSendChat" => satya_send_chat(),
             "satyaRollTask" => satya_roll_task(),
@@ -237,7 +215,6 @@ macro_rules! for_all_window_callbacks {
             "satyaToggleRecipient" => satya_toggle_recipient(String),
             "satyaSelectChatContext" => satya_select_chat_context(String),
             "satyaUpdateCascadePreview" => satya_update_cascade_preview(),
-            "satyaUpdateCascadeOdds" => satya_update_cascade_odds(),
             "satyaToggleTtrpgOddsGraph" => satya_toggle_ttrpg_odds_graph(),
             "satyaFilterTtrpgSkillDropdown" => satya_filter_ttrpg_skill_dropdown(),
             "satyaOpenTtrpgSkillDropdown" => satya_open_ttrpg_skill_dropdown(),
@@ -306,6 +283,7 @@ macro_rules! for_all_window_callbacks {
             "satyaEditorUndo" => satya_editor_undo(),
             "satyaEditorRedo" => satya_editor_redo(),
             "satyaUpdateEditorBrushControls" => satya_update_editor_brush_controls(),
+            "satyaSetEditorBrushTint" => satya_set_editor_brush_tint(String),
             "satyaClearEditorBrushTint" => satya_clear_editor_brush_tint(),
             "satyaFinishEditorSurface" => satya_finish_editor_surface(),
             "satyaCancelEditorDraft" => satya_cancel_editor_draft(),
@@ -465,10 +443,7 @@ pub fn start_satya_wasm_client() {
     restore_saved_column_split();
     restore_saved_center_row_split();
     let mode_raw = select_value("session-mode-select");
-    let mode = parse_session_mode(&mode_raw);
     sync_role_options_for_mode(&mode_raw, None);
-    sync_chat_options_for_mode(mode);
-    satya_visibility_changed();
     set_display("admin-inspector-card", "none");
     refresh_map_dom_and_wgpu();
     if !apply_reset_token_from_url_if_present() {

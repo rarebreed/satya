@@ -9,6 +9,8 @@ from typing import Any, Protocol
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from satya_ml.texture_gen.prop_catalog_types import ChromaKeyColor
+
 
 class SpriteSpecLike(Protocol):
     """Minimal structural contract shared by prop and token sprite specs."""
@@ -23,7 +25,7 @@ class SpriteSpecLike(Protocol):
     def target_h_px(self) -> int: ...
 
     @property
-    def key_color(self) -> str: ...
+    def key_color(self) -> ChromaKeyColor | str: ...
 
     @property
     def pad_frac(self) -> float: ...
@@ -43,8 +45,8 @@ def estimate_border_key_rgb(rgb: np.ndarray, border_px: int = 8) -> np.ndarray:
     return np.median(samples, axis=0).astype(np.float32)
 
 
-def _key_dominance(rgb_f: np.ndarray, key_color: str) -> np.ndarray:
-    if key_color == "green":
+def _key_dominance(rgb_f: np.ndarray, key_color: ChromaKeyColor | str) -> np.ndarray:
+    if key_color == ChromaKeyColor.GREEN:
         return rgb_f[..., 1] - np.maximum(rgb_f[..., 0], rgb_f[..., 2])
     # Default magenta (#FF00FF): high red & blue, low green.
     return np.minimum(rgb_f[..., 0], rgb_f[..., 2]) - rgb_f[..., 1]
@@ -88,7 +90,7 @@ def _erode_mask(mask: np.ndarray, radius: int) -> np.ndarray:
 def extract_chroma_alpha(
     rgb: np.ndarray,
     *,
-    key_color: str = "magenta",
+    key_color: ChromaKeyColor | str = ChromaKeyColor.MAGENTA,
     lo_dist: float = 52.0,
     hi_dist: float = 128.0,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -137,7 +139,7 @@ def despill_edges(
     alpha: np.ndarray,
     bg_rgb: np.ndarray,
     *,
-    key_color: str = "magenta",
+    key_color: ChromaKeyColor | str = ChromaKeyColor.MAGENTA,
 ) -> np.ndarray:
     """Remove chroma-key fringe from semi-transparent and 2px boundary pixels."""
     rgb_f = rgb.astype(np.float32).copy()
@@ -157,7 +159,7 @@ def despill_edges(
         r = rgb_f[..., 0]
         g = rgb_f[..., 1]
         b = rgb_f[..., 2]
-        if key_color == "green":
+        if key_color == ChromaKeyColor.GREEN:
             spill = edge_halo & (g > np.maximum(r, b) + 10.0)
             rgb_f[..., 1] = np.where(spill, np.maximum(r, b) + 4.0, g)
         else:
@@ -297,7 +299,7 @@ def matte_prop_sprite(raw_rgb: np.ndarray, spec: SpriteSpecLike) -> np.ndarray:
 
 
 def verify_sprite_alpha_quality(
-    rgba: np.ndarray, *, key_color: str = "magenta"
+    rgba: np.ndarray, *, key_color: ChromaKeyColor | str = ChromaKeyColor.MAGENTA
 ) -> dict[str, float]:
     """Compute alpha cutout & spill metrics to catch bad masks or leftover fringes."""
     alpha = rgba[..., 3]
@@ -328,6 +330,44 @@ def _default_contact_label(spec: Any) -> str:
     return str(getattr(spec, "id", "sprite"))
 
 
+_CONTACT_STRIP_COLORS: tuple[tuple[int, int, int], ...] = (
+    (214, 224, 228),
+    (216, 212, 203),
+    (58, 65, 74),
+)
+
+
+def _draw_contact_sheet_cell(
+    sheet: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    *,
+    x0: int,
+    y0: int,
+    box_w: int,
+    box_h: int,
+    rgba: np.ndarray,
+    caption: str,
+    margin: int,
+    text_offset_y: int,
+) -> None:
+    """Draws one 3-strip backdrop cell, pasted RGBA sprite, border, and caption onto a sheet."""
+    for s_idx, col in enumerate(_CONTACT_STRIP_COLORS):
+        sx0 = x0 + (box_w * s_idx) // 3
+        sx1 = x0 + (box_w * (s_idx + 1)) // 3
+        draw.rectangle([sx0, y0, sx1, y0 + box_h], fill=col)
+
+    sh, sw = rgba.shape[:2]
+    scale = min((box_w - margin) / float(sw), (box_h - margin) / float(sh))
+    dw = max(1, int(round(sw * scale)))
+    dh = max(1, int(round(sh * scale)))
+    sprite_img = Image.fromarray(rgba, mode="RGBA").resize((dw, dh), Image.Resampling.LANCZOS)
+    px = x0 + (box_w - dw) // 2
+    py = y0 + (box_h - dh) // 2
+    sheet.paste(sprite_img, (px, py), sprite_img)
+    draw.rectangle([x0, y0, x0 + box_w, y0 + box_h], outline=(90, 98, 110), width=1)
+    draw.text((x0 + 4, y0 + box_h + text_offset_y), caption, fill=(232, 236, 242))
+
+
 def render_prop_contact_sheet[S: SpriteSpecLike](
     sprites: Sequence[tuple[S, np.ndarray]],
     *,
@@ -343,7 +383,6 @@ def render_prop_contact_sheet[S: SpriteSpecLike](
     sheet = Image.new("RGB", (cols * tile_w + pad, rows * tile_h + pad), (30, 34, 40))
     draw = ImageDraw.Draw(sheet)
 
-    strip_colors = [(214, 224, 228), (216, 212, 203), (58, 65, 74)]
     for idx, (spec, rgba) in enumerate(sprites):
         r = idx // cols
         c = idx % cols
@@ -351,26 +390,18 @@ def render_prop_contact_sheet[S: SpriteSpecLike](
         y0 = pad + r * tile_h
         box_w = tile_w - pad
         box_h = tile_h - pad - label_h
-
-        for s_idx, col in enumerate(strip_colors):
-            sx0 = x0 + (box_w * s_idx) // 3
-            sx1 = x0 + (box_w * (s_idx + 1)) // 3
-            draw.rectangle([sx0, y0, sx1, y0 + box_h], fill=col)
-
-        sh, sw = rgba.shape[:2]
-        scale = min((box_w - 20) / float(sw), (box_h - 20) / float(sh))
-        dw = max(1, int(round(sw * scale)))
-        dh = max(1, int(round(sh * scale)))
-        sprite_img = Image.fromarray(rgba, mode="RGBA").resize((dw, dh), Image.Resampling.LANCZOS)
-        px = x0 + (box_w - dw) // 2
-        py = y0 + (box_h - dh) // 2
-        sheet.paste(sprite_img, (px, py), sprite_img)
-        draw.rectangle([x0, y0, x0 + box_w, y0 + box_h], outline=(90, 98, 110), width=1)
         caption = label_fn(spec) if label_fn is not None else _default_contact_label(spec)
-        draw.text(
-            (x0 + 4, y0 + box_h + 6),
-            caption,
-            fill=(232, 236, 242),
+        _draw_contact_sheet_cell(
+            sheet,
+            draw,
+            x0=x0,
+            y0=y0,
+            box_w=box_w,
+            box_h=box_h,
+            rgba=rgba,
+            caption=caption,
+            margin=20,
+            text_offset_y=6,
         )
 
     return np.asarray(sheet, dtype=np.uint8)
@@ -390,7 +421,6 @@ def render_prop_variants_contact_sheet[S: SpriteSpecLike](
     sheet = Image.new("RGB", (cols * tile_w + pad, num_rows * tile_h + pad), (28, 32, 38))
     draw = ImageDraw.Draw(sheet)
 
-    strip_colors = [(214, 224, 228), (216, 212, 203), (58, 65, 74)]
     for prop_idx, (spec, variants) in enumerate(rows):
         r = prop_idx // props_per_row
         group_c = (prop_idx % props_per_row) * variants_per_prop
@@ -400,26 +430,17 @@ def render_prop_variants_contact_sheet[S: SpriteSpecLike](
             y0 = pad + r * tile_h
             box_w = tile_w - pad
             box_h = tile_h - pad - label_h
-            for s_idx, col in enumerate(strip_colors):
-                sx0 = x0 + (box_w * s_idx) // 3
-                sx1 = x0 + (box_w * (s_idx + 1)) // 3
-                draw.rectangle([sx0, y0, sx1, y0 + box_h], fill=col)
-
-            sh, sw = rgba.shape[:2]
-            scale = min((box_w - 18) / float(sw), (box_h - 18) / float(sh))
-            dw = max(1, int(round(sw * scale)))
-            dh = max(1, int(round(sh * scale)))
-            sprite_img = Image.fromarray(rgba, mode="RGBA").resize(
-                (dw, dh), Image.Resampling.LANCZOS
-            )
-            px = x0 + (box_w - dw) // 2
-            py = y0 + (box_h - dh) // 2
-            sheet.paste(sprite_img, (px, py), sprite_img)
-            draw.rectangle([x0, y0, x0 + box_w, y0 + box_h], outline=(90, 98, 110), width=1)
-            draw.text(
-                (x0 + 4, y0 + box_h + 5),
-                f"{spec.id} v{v_idx}",
-                fill=(232, 236, 242),
+            _draw_contact_sheet_cell(
+                sheet,
+                draw,
+                x0=x0,
+                y0=y0,
+                box_w=box_w,
+                box_h=box_h,
+                rgba=rgba,
+                caption=f"{spec.id} v{v_idx}",
+                margin=18,
+                text_offset_y=5,
             )
 
     return np.asarray(sheet, dtype=np.uint8)

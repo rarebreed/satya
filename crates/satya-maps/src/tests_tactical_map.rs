@@ -1857,14 +1857,8 @@ fn wave2_ballistics_floor_props_corner_peek_and_window_materials() {
         );
     }
 
-    let mut req = build_procedural_map_request(
-        "inspect-grille",
-        SectorPreset::OfficeFloor,
-        None,
-        12,
-        10,
-        1,
-    );
+    let mut req =
+        build_procedural_map_request("inspect-grille", SectorPreset::OfficeFloor, None, 12, 10, 1);
     req.wall_edges.clear();
     req.props.clear();
     req.wall_edges.push(MapWallEdge {
@@ -1887,14 +1881,17 @@ fn wave2_zoning_hospital_park_reach_and_whisper_redaction() {
 
     // 1. ProjectsHighDensity, compact Hospital, and WoodedPark layout checks.
     for seed in 1_i64..=8 {
-        let proj =
-            generate_procedural_sector(SectorPreset::ProjectsHighDensity, 24, 18, seed);
+        let proj = generate_procedural_sector(SectorPreset::ProjectsHighDensity, 24, 18, seed);
         assert!(
             all_walkable_areas_connected(24, 18, &proj.wall_edges, &proj.props),
             "ProjectsHighDensity seed={seed} disconnected"
         );
         let hosp = generate_procedural_sector(SectorPreset::Hospital, 14, 16, seed);
-        for p in hosp.props.iter().filter(|p| p.kind == PropKind::ElevatorCar) {
+        for p in hosp
+            .props
+            .iter()
+            .filter(|p| p.kind == PropKind::ElevatorCar)
+        {
             assert!(
                 !crate::tactical_map_geom::prop_crosses_wall_edge(p, &hosp.wall_edges),
                 "Compact Hospital seed={seed} ElevatorCar crosses wall: {p:?}"
@@ -1980,7 +1977,11 @@ fn test_all_presets_never_panic_at_small_sector_dimensions() {
                 "{preset:?} at ({w}, {h}) produced an empty sector"
             );
             if preset == SectorPreset::Hospital && (w, h) == (16, 12) {
-                assert_eq!(sec.floors.len(), 2, "Hospital 16x12 should stay multi-floor");
+                assert_eq!(
+                    sec.floors.len(),
+                    2,
+                    "Hospital 16x12 should stay multi-floor"
+                );
             }
         }
     }
@@ -1989,7 +1990,9 @@ fn test_all_presets_never_panic_at_small_sector_dimensions() {
 #[test]
 fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
     use crate::barrier_ballistics::evaluate_spatial_blast_and_breach;
-    use crate::tactical_map_inspect::{evaluate_surveillance_detection_at_point, inspect_map_point};
+    use crate::tactical_map_inspect::{
+        evaluate_surveillance_detection_at_point, inspect_map_point,
+    };
     use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
     use satya_schema::{
         GmMapUpdateRequest, MapSurveillanceNode, MessageVisibility, TokenPlacement,
@@ -2257,11 +2260,15 @@ fn community_clinic_annex_is_richly_furnished_and_valid() {
                 !prop_crosses_wall_edge(p, &req.wall_edges),
                 "1F {w}x{h} prop crosses wall edge: {p:?}"
             );
-            if !matches!(p.kind, PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck) {
+            if !matches!(
+                p.kind,
+                PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
+            ) {
                 let fp = p.footprint_m();
                 if let Some(top) = topmost_surface_at_m(&req.surfaces, fp.cx_m, fp.cy_m) {
                     assert_ne!(
-                        top.kind, SurfaceFeatureKind::AsphaltRoad,
+                        top.kind,
+                        SurfaceFeatureKind::AsphaltRoad,
                         "Non-vehicle prop {p:?} placed on AsphaltRoad"
                     );
                 }
@@ -2381,7 +2388,10 @@ fn corporate_bunker_and_safehouse_are_richly_furnished_and_valid() {
                 && top.kind == SurfaceFeatureKind::AsphaltRoad
             {
                 assert!(
-                    matches!(p.kind, PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck),
+                    matches!(
+                        p.kind,
+                        PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
+                    ),
                     "CorporateServerBunker {w}x{h} placed non-vehicle {:?} on AsphaltRoad",
                     p.kind
                 );
@@ -2446,7 +2456,10 @@ fn corporate_bunker_and_safehouse_are_richly_furnished_and_valid() {
                 && top.kind == SurfaceFeatureKind::AsphaltRoad
             {
                 assert!(
-                    matches!(p.kind, PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck),
+                    matches!(
+                        p.kind,
+                        PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
+                    ),
                     "SatyangSafehouse {w}x{h} placed non-vehicle {:?} on AsphaltRoad",
                     p.kind
                 );
@@ -2628,7 +2641,11 @@ fn enriched_sectors_use_new_prop_packs_and_are_valid() {
         (
             SectorPreset::OfficeFloor,
             18,
-            &[PropKind::ConferenceTable, PropKind::CopyMachine, PropKind::VendingMachine],
+            &[
+                PropKind::ConferenceTable,
+                PropKind::CopyMachine,
+                PropKind::VendingMachine,
+            ],
         ),
         (
             SectorPreset::DockingBay,
@@ -2690,7 +2707,10 @@ fn enriched_sectors_use_new_prop_packs_and_are_valid() {
                     assert!(
                         matches!(
                             p.kind,
-                            PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck | PropKind::JerseyBarrier
+                            PropKind::Car
+                                | PropKind::UtilityVan
+                                | PropKind::PickupTruck
+                                | PropKind::JerseyBarrier
                         ),
                         "{preset:?} ({w}x{h}) placed non-vehicle {:?} on AsphaltRoad",
                         p.kind
@@ -2821,7 +2841,10 @@ fn restroom_suites_restaurants_farmstead_plant_and_pillars_generate_cleanly() {
 
     // 2. Three Restaurant Presets + Floor Stacks.
     let fast = generate_procedural_sector(SectorPreset::FastFoodRestaurant, 28, 22, 11);
-    assert!(fast.floors.is_empty(), "FastFoodRestaurant must remain single-story 1F");
+    assert!(
+        fast.floors.is_empty(),
+        "FastFoodRestaurant must remain single-story 1F"
+    );
     for req in [
         PropKind::FastFoodCounter,
         PropKind::SodaFountain,
@@ -2836,12 +2859,25 @@ fn restroom_suites_restaurants_farmstead_plant_and_pillars_generate_cleanly() {
     }
 
     let bistro = generate_procedural_sector(SectorPreset::BistroDiner, 28, 22, 17);
-    assert_eq!(bistro.floors.len(), 2, "BistroDiner 28x22 should generate 2F mezzanine loft");
+    assert_eq!(
+        bistro.floors.len(),
+        2,
+        "BistroDiner 28x22 should generate 2F mezzanine loft"
+    );
     assert!(bistro.props.iter().any(|p| p.kind == PropKind::HostStand));
     assert!(bistro.props.iter().any(|p| p.kind == PropKind::BarCounter));
-    assert!(bistro.wall_edges.iter().any(|e| e.kind == WallEdgeKind::LowWallStone));
+    assert!(
+        bistro
+            .wall_edges
+            .iter()
+            .any(|e| e.kind == WallEdgeKind::LowWallStone)
+    );
 
-    assert_eq!(fine_large.floors.len(), 2, "FineDiningRestaurant 48x36 should generate 2F private dining");
+    assert_eq!(
+        fine_large.floors.len(),
+        2,
+        "FineDiningRestaurant 48x36 should generate 2F private dining"
+    );
     assert!(
         fine_large
             .props
@@ -2849,7 +2885,12 @@ fn restroom_suites_restaurants_farmstead_plant_and_pillars_generate_cleanly() {
             .any(|p| p.kind == PropKind::StructuralPillar),
         "FineDiningRestaurant should place StructuralPillar columns"
     );
-    assert!(fine_large.props.iter().any(|p| p.kind == PropKind::BuffetCounter));
+    assert!(
+        fine_large
+            .props
+            .iter()
+            .any(|p| p.kind == PropKind::BuffetCounter)
+    );
 
     // 3. CornerBar contiguous long BarCounter (1 multi-cell counter per bar run).
     let bar = generate_procedural_sector(SectorPreset::CornerBar, 24, 18, 42);
@@ -2926,11 +2967,18 @@ fn restroom_suites_restaurants_farmstead_plant_and_pillars_generate_cleanly() {
             .iter()
             .filter(|p| matches!(
                 p.kind,
-                PropKind::CommercialPrepTable | PropKind::KitchenCounter | PropKind::DeepFryerStation
+                PropKind::CommercialPrepTable
+                    | PropKind::KitchenCounter
+                    | PropKind::DeepFryerStation
             ))
             .count()
             >= 4,
         "FastFoodRestaurant kitchen should contain prep tables, counters & fryers"
     );
-    assert!(plant.wall_edges.iter().any(|e| e.kind == WallEdgeKind::FenceWire));
+    assert!(
+        plant
+            .wall_edges
+            .iter()
+            .any(|e| e.kind == WallEdgeKind::FenceWire)
+    );
 }

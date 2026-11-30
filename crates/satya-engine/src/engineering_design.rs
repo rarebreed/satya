@@ -277,17 +277,31 @@ define_coded_enum! {
     }
 }
 
-/// Completed fabrication outcome tier governing Masterwork bonuses vs. Prototype Quirks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum BuildOutcomeQuality {
-    /// Zero Floor Breaches and at least one `Extraordinary` interval on `CommercialCncMachineShop+` (`+1 Q_mfg`).
-    MasterworkExtraordinary,
-    /// Clean completion with zero lingering Floor Breaches.
-    #[default]
-    CleanStandard,
-    /// Completed via `PartialSuccess`, `GrazingTie`, or rushed past a Floor Breach (`+Quirk`).
-    RushedOrBreached,
+define_coded_enum! {
+    /// Completed fabrication outcome tier governing Masterwork bonuses vs. Prototype Quirks.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "snake_case")]
+    pub enum BuildOutcomeQuality [count = 3] {
+        /// Zero Floor Breaches and at least one `Extraordinary` interval on `CommercialCncMachineShop+` (`+1 Q_mfg`).
+        MasterworkExtraordinary => {
+            code: "masterwork_extraordinary",
+            label: "Masterwork Extraordinary (+1)",
+            aliases: ["masterwork"],
+        },
+        /// Clean completion with zero lingering Floor Breaches.
+        #[default]
+        CleanStandard => {
+            code: "clean_standard",
+            label: "Clean Standard",
+            aliases: ["clean"],
+        },
+        /// Completed via `PartialSuccess`, `GrazingTie`, or rushed past a Floor Breach (`+Quirk`).
+        RushedOrBreached => {
+            code: "rushed_or_breached",
+            label: "Rushed / Floor Breach (+Quirk)",
+            aliases: ["rushed"],
+        },
+    }
 }
 
 // ============================================================================
@@ -1832,7 +1846,9 @@ pub fn evaluate_weapon_with_accessories(
             WeaponMountSlot::Stock => defaults.allows_stock,
         };
         if !slot_allowed
-            || (s.requires_long_rail && !defaults.allows_long_rail_thermal && s.slot == WeaponMountSlot::TopOptic)
+            || (s.requires_long_rail
+                && !defaults.allows_long_rail_thermal
+                && s.slot == WeaponMountSlot::TopOptic)
             || (s.requires_underbarrel_ordnance && !defaults.allows_underbarrel_ordnance)
         {
             mount_warnings.push(format!(
@@ -1845,7 +1861,9 @@ pub fn evaluate_weapon_with_accessories(
         accessory_mass_kg += s.mass_kg;
         if matches!(
             s.slot,
-            WeaponMountSlot::InlineThermal | WeaponMountSlot::SideRail | WeaponMountSlot::Underbarrel
+            WeaponMountSlot::InlineThermal
+                | WeaponMountSlot::SideRail
+                | WeaponMountSlot::Underbarrel
         ) {
             front_mounted_mass_kg += s.mass_kg;
         }
@@ -1880,7 +1898,8 @@ pub fn evaluate_weapon_with_accessories(
     let combined_aim_delta_tool = (best_top_aim + extra_aim_bonus.max(-2)).clamp(-6, 4);
     let combined_cqb_snap_delta_tool = (best_cqb_snap + cqb_penalties).clamp(-4, 6);
     let effective_recoil_r = (base.ballistics.base_recoil_r - recoil_reduction).max(1);
-    let total_loaded_mass_kg = ((base.spec.loaded_weight_kg + accessory_mass_kg) * 100.0).round() / 100.0;
+    let total_loaded_mass_kg =
+        ((base.spec.loaded_weight_kg + accessory_mass_kg) * 100.0).round() / 100.0;
 
     CustomFirearmWithAccessoriesResult {
         total_cost_usd: base.estimated_cost_usd + acc_cost,
@@ -1980,7 +1999,17 @@ pub struct AntiTankWeaponEval {
 /// Evaluates a man-portable anti-tank / recoilless weapon blueprint.
 #[must_use]
 pub fn evaluate_anti_tank_weapon_design(bp: &AntiTankWeaponBlueprint) -> AntiTankWeaponEval {
-    let (base_mass_kg, oal_cm, base_range_m, min_arming_m, backblast_m, soft_launch, reload_ticks, base_cost, base_access): (
+    let (
+        base_mass_kg,
+        oal_cm,
+        base_range_m,
+        min_arming_m,
+        backblast_m,
+        soft_launch,
+        reload_ticks,
+        base_cost,
+        base_access,
+    ): (
         f64,
         f64,
         f64,
@@ -1991,36 +2020,98 @@ pub fn evaluate_anti_tank_weapon_design(bp: &AntiTankWeaponBlueprint) -> AntiTan
         i32,
         BlackMarketRestrictionClass,
     ) = match bp.launcher {
-            AntiTankLauncherClass::DisposableRecoilless66To84mm => {
-                (6.7, 102.0, 300.0, 10.0, 20.0, false, 0, 2_200, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
-            }
-            AntiTankLauncherClass::ReloadableRecoilless84mm => {
-                (10.2, 106.0, 500.0, 15.0, 30.0, false, 24, 18_500, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
-            }
-            AntiTankLauncherClass::ShoulderFiredRocketRpg => {
-                (7.0, 95.0, 350.0, 10.0, 20.0, false, 20, 3_400, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto)
-            }
-            AntiTankLauncherClass::SoftLaunchTopAttackAtgm => {
-                (22.3, 120.0, 2_500.0, 65.0, 4.0, true, 32, 95_000, BlackMarketRestrictionClass::Class4StrategicStateSecret)
-            }
+        AntiTankLauncherClass::DisposableRecoilless66To84mm => (
+            6.7,
+            102.0,
+            300.0,
+            10.0,
+            20.0,
+            false,
+            0,
+            2_200,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        ),
+        AntiTankLauncherClass::ReloadableRecoilless84mm => (
+            10.2,
+            106.0,
+            500.0,
+            15.0,
+            30.0,
+            false,
+            24,
+            18_500,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        ),
+        AntiTankLauncherClass::ShoulderFiredRocketRpg => (
+            7.0,
+            95.0,
+            350.0,
+            10.0,
+            20.0,
+            false,
+            20,
+            3_400,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        ),
+        AntiTankLauncherClass::SoftLaunchTopAttackAtgm => (
+            22.3,
+            120.0,
+            2_500.0,
+            65.0,
+            4.0,
+            true,
+            32,
+            95_000,
+            BlackMarketRestrictionClass::Class4StrategicStateSecret,
+        ),
+    };
+
+    let (mut pr_pen, mut rha_mm, blast_trauma, frag_radius_m, warhead_kg, warhead_cost) =
+        match bp.warhead {
+            AntiTankWarheadKind::SingleHeat => (18, 420, 12, 5.0, 1.8, 900),
+            AntiTankWarheadKind::TandemHeatEraDefeat => (24, 780, 14, 6.0, 2.6, 2_800),
+            AntiTankWarheadKind::HedpAntiStructure => (12, 180, 16, 10.0, 2.2, 1_100),
+            AntiTankWarheadKind::ThermobaricConfined => (6, 40, 22, 14.0, 2.4, 1_600),
+            AntiTankWarheadKind::SmokeIllum => (1, 0, 0, 18.0, 1.9, 600),
         };
 
-    let (mut pr_pen, mut rha_mm, blast_trauma, frag_radius_m, warhead_kg, warhead_cost) = match bp.warhead {
-        AntiTankWarheadKind::SingleHeat => (18, 420, 12, 5.0, 1.8, 900),
-        AntiTankWarheadKind::TandemHeatEraDefeat => (24, 780, 14, 6.0, 2.6, 2_800),
-        AntiTankWarheadKind::HedpAntiStructure => (12, 180, 16, 10.0, 2.2, 1_100),
-        AntiTankWarheadKind::ThermobaricConfined => (6, 40, 22, 14.0, 2.4, 1_600),
-        AntiTankWarheadKind::SmokeIllum => (1, 0, 0, 18.0, 1.9, 600),
-    };
-
     let (guid_aim, guid_range_mult, guid_kg, guid_cost, guid_access) = match bp.guidance {
-        AntiTankGuidanceKind::IronOrOpticalStadiametric => (0, 1.0, 0.2, 0, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto),
-        AntiTankGuidanceKind::LaserRangefinderBallistic => (-2, 1.4, 1.1, 4_200, BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto),
-        AntiTankGuidanceKind::CommandLineOfSight => (-3, 1.6, 1.8, 12_000, BlackMarketRestrictionClass::Class4StrategicStateSecret),
-        AntiTankGuidanceKind::ImagingIrFireAndForget => (-4, 1.8, 2.4, 38_000, BlackMarketRestrictionClass::Class4StrategicStateSecret),
+        AntiTankGuidanceKind::IronOrOpticalStadiametric => (
+            0,
+            1.0,
+            0.2,
+            0,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        ),
+        AntiTankGuidanceKind::LaserRangefinderBallistic => (
+            -2,
+            1.4,
+            1.1,
+            4_200,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
+        ),
+        AntiTankGuidanceKind::CommandLineOfSight => (
+            -3,
+            1.6,
+            1.8,
+            12_000,
+            BlackMarketRestrictionClass::Class4StrategicStateSecret,
+        ),
+        AntiTankGuidanceKind::ImagingIrFireAndForget => (
+            -4,
+            1.8,
+            2.4,
+            38_000,
+            BlackMarketRestrictionClass::Class4StrategicStateSecret,
+        ),
     };
 
-    if bp.guidance == AntiTankGuidanceKind::ImagingIrFireAndForget && matches!(bp.warhead, AntiTankWarheadKind::SingleHeat | AntiTankWarheadKind::TandemHeatEraDefeat) {
+    if bp.guidance == AntiTankGuidanceKind::ImagingIrFireAndForget
+        && matches!(
+            bp.warhead,
+            AntiTankWarheadKind::SingleHeat | AntiTankWarheadKind::TandemHeatEraDefeat
+        )
+    {
         // Top-attack trajectory strikes thin turret roof armor
         pr_pen += 4;
         rha_mm += 120;
@@ -2029,7 +2120,10 @@ pub fn evaluate_anti_tank_weapon_design(bp: &AntiTankWeaponBlueprint) -> AntiTan
     let mut quirks = Vec::new();
     let mut aim_delta_tool_mod = guid_aim;
     if bp.workshop < WorkshopFacilityTier::CommercialCncMachineShop
-        && matches!(bp.guidance, AntiTankGuidanceKind::CommandLineOfSight | AntiTankGuidanceKind::ImagingIrFireAndForget)
+        && matches!(
+            bp.guidance,
+            AntiTankGuidanceKind::CommandLineOfSight | AntiTankGuidanceKind::ImagingIrFireAndForget
+        )
     {
         quirks.push(PrototypeQuirkId::ProprietaryPartsOnly);
         aim_delta_tool_mod += 2;
@@ -2044,7 +2138,9 @@ pub fn evaluate_anti_tank_weapon_design(bp: &AntiTankWeaponBlueprint) -> AntiTan
 
     let comp = bp.complexity.spec();
     let total_mass_kg = ((base_mass_kg + warhead_kg + guid_kg) * 100.0).round() / 100.0;
-    let estimated_cost_usd = (((base_cost + warhead_cost + guid_cost) as f64) * comp.parts_cost_multiplier).round() as i32;
+    let estimated_cost_usd = (((base_cost + warhead_cost + guid_cost) as f64)
+        * comp.parts_cost_multiplier)
+        .round() as i32;
 
     AntiTankWeaponEval {
         armor_pen_pr: pr_pen,

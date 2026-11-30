@@ -14,13 +14,13 @@ use argon2::{
     },
 };
 use chrono::Utc;
-pub use satya_schema::{AccountRole, AuthSuccessResponse};
 use satya_schema::{
     AccountQuotaUsage, AiGmOperatingMode, AiGmProviderConfig, CharacterSheetRecord,
     CombatTrackerState, GmContextResponse, GmDocumentRecord, GmMapUpdateRequest,
     GmMemoryNoteRecord, GoogleAuthStatusResponse, Participant, ParticipantKind, SessionMode,
     SessionRole,
 };
+pub use satya_schema::{AccountRole, AuthSuccessResponse};
 use satya_storage::{AuthConfig, QuotaConfig};
 use serde::{Deserialize, Serialize};
 use sqlx::{
@@ -586,9 +586,24 @@ impl AuthAndSessionManager {
 
         if existing_count == 0 && should_seed_demo_accounts(auth_config) {
             let defaults = [
-                ("u-demo-gm-sean", "gm_sean", "Sean (GM)", "gm_sean@satya.local"),
-                ("u-demo-sara", "sara_valkyrie", "Sara (Valkyrie)", "sara@satya.local"),
-                ("u-demo-marcus", "marcus_recon", "Marcus (Recon)", "marcus@satya.local"),
+                (
+                    "u-demo-gm-sean",
+                    "gm_sean",
+                    "Sean (GM)",
+                    "gm_sean@satya.local",
+                ),
+                (
+                    "u-demo-sara",
+                    "sara_valkyrie",
+                    "Sara (Valkyrie)",
+                    "sara@satya.local",
+                ),
+                (
+                    "u-demo-marcus",
+                    "marcus_recon",
+                    "Marcus (Recon)",
+                    "marcus@satya.local",
+                ),
                 (
                     "u-demo-host-elena",
                     "host_elena",
@@ -858,13 +873,11 @@ impl AuthAndSessionManager {
     ) -> anyhow::Result<AuthSuccessResponse> {
         let uname = crate::security::validate_and_normalize_username(username)
             .map_err(|e| anyhow::anyhow!(e))?;
-        crate::security::validate_account_password(password)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        crate::security::validate_account_password(password).map_err(|e| anyhow::anyhow!(e))?;
         let clean_display_name = if display_name.trim().is_empty() {
             uname.clone()
         } else {
-            crate::security::validate_display_name(display_name)
-                .map_err(|e| anyhow::anyhow!(e))?
+            crate::security::validate_display_name(display_name).map_err(|e| anyhow::anyhow!(e))?
         };
         let clean_email = Self::normalize_and_validate_email(email)?;
 
@@ -875,13 +888,12 @@ impl AuthAndSessionManager {
             }
         }
         if let Some(ref em) = clean_email {
-            let exists: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE",
-            )
-            .bind(em)
-            .fetch_one(&self.db_pool)
-            .await
-            .unwrap_or(0);
+            let exists: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE")
+                    .bind(em)
+                    .fetch_one(&self.db_pool)
+                    .await
+                    .unwrap_or(0);
             if exists > 0 {
                 anyhow::bail!("Email '{em}' is already registered");
             }
@@ -953,9 +965,9 @@ impl AuthAndSessionManager {
         email: Option<&str>,
     ) -> anyhow::Result<UserAccount> {
         let clean_dname = match display_name.map(str::trim).filter(|s| !s.is_empty()) {
-            Some(d) => Some(
-                crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?,
-            ),
+            Some(d) => {
+                Some(crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?)
+            }
             None => None,
         };
         let next_email_opt = match email {
@@ -1055,11 +1067,9 @@ impl AuthAndSessionManager {
         };
 
         let Some(account) = account_opt else {
-            let _ = Self::verify_secret_async(
-                password.to_string(),
-                dummy_argon2_hash().to_string(),
-            )
-            .await;
+            let _ =
+                Self::verify_secret_async(password.to_string(), dummy_argon2_hash().to_string())
+                    .await;
             anyhow::bail!("Invalid username or password");
         };
 
@@ -1136,8 +1146,8 @@ impl AuthAndSessionManager {
         if recent_attempts.len() >= email_limit {
             let oldest_us = recent_attempts[0];
             let expires_window_us = oldest_us.saturating_add(window_us);
-            let retry_after_secs = ((expires_window_us.saturating_sub(now_us) + 999_999) / 1_000_000)
-                .max(1) as u64;
+            let retry_after_secs =
+                ((expires_window_us.saturating_sub(now_us) + 999_999) / 1_000_000).max(1) as u64;
             return Ok(PasswordResetRequestOutcome::EmailRateLimited {
                 account,
                 email_sha256,
@@ -1198,8 +1208,7 @@ impl AuthAndSessionManager {
         new_password: &str,
     ) -> anyhow::Result<(UserAccount, Vec<SessionDisconnectSummary>)> {
         // Validate password strength before touching/consuming the reset token.
-        crate::security::validate_account_password(new_password)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        crate::security::validate_account_password(new_password).map_err(|e| anyhow::anyhow!(e))?;
 
         let trimmed_tok = raw_token.trim();
         if trimmed_tok.is_empty() || trimmed_tok.len() > 256 {
@@ -1237,11 +1246,12 @@ impl AuthAndSessionManager {
         if res.rows_affected() != 1 {
             anyhow::bail!("Invalid or expired password reset token");
         }
-        let _ =
-            sqlx::query("DELETE FROM password_reset_tokens WHERE user_id = ?1 AND used_at_us IS NULL")
-                .bind(&user_id)
-                .execute(&self.db_pool)
-                .await;
+        let _ = sqlx::query(
+            "DELETE FROM password_reset_tokens WHERE user_id = ?1 AND used_at_us IS NULL",
+        )
+        .bind(&user_id)
+        .execute(&self.db_pool)
+        .await;
 
         let updated = {
             let mut guard = self.users_by_username.write().await;
@@ -1407,13 +1417,12 @@ impl AuthAndSessionManager {
             );
         }
         let per_camp_limit = self.quotas.max_sessions_per_campaign.saturating_mul(mult);
-        let camp_used: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1",
-        )
-        .bind(params.campaign_id)
-        .fetch_one(&self.db_pool)
-        .await
-        .unwrap_or(0);
+        let camp_used: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1")
+                .bind(params.campaign_id)
+                .fetch_one(&self.db_pool)
+                .await
+                .unwrap_or(0);
         if (camp_used.max(0) as usize) >= per_camp_limit {
             anyhow::bail!(
                 "Quota exceeded: campaign '{}' reached the limit of {per_camp_limit} sessions",
@@ -1522,9 +1531,9 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(d) => Some(
-                crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?,
-            ),
+            Some(d) => {
+                Some(crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?)
+            }
             None => None,
         };
         let clean_title = match params
@@ -1663,30 +1672,35 @@ impl AuthAndSessionManager {
             }
         }
 
-        let (password_hash, saved_active_map, created_at_us) =
-            if let Some((saved_host, saved_pw_hash, saved_map, saved_created_at)) = existing_meta {
-                let password_ok = Self::verify_secret_async(
-                    params.session_password.to_string(),
-                    saved_pw_hash.clone(),
-                )
-                .await;
-                let saved_role = self.load_saved_participant_role(sid, &user.user_id).await;
-                let role_ok = !params.role.is_human_gm_or_co_gm()
-                    || saved_role.is_some_and(SessionRole::is_human_gm_or_co_gm)
-                    || (params.role == SessionRole::SoloGm && params.enable_ai_gm);
-                if saved_host != user.user_id || !password_ok || !role_ok {
-                    anyhow::bail!(
-                        "Session '{sid}' already exists; use /api/sessions/join or /api/sessions/resume"
-                    );
-                }
-                (saved_pw_hash, saved_map, saved_created_at)
-            } else {
-                (
-                    Self::hash_secret_async(params.session_password.to_string()).await?,
-                    None,
-                    Utc::now().timestamp_micros(),
-                )
-            };
+        let (password_hash, saved_active_map, created_at_us) = if let Some((
+            saved_host,
+            saved_pw_hash,
+            saved_map,
+            saved_created_at,
+        )) = existing_meta
+        {
+            let password_ok = Self::verify_secret_async(
+                params.session_password.to_string(),
+                saved_pw_hash.clone(),
+            )
+            .await;
+            let saved_role = self.load_saved_participant_role(sid, &user.user_id).await;
+            let role_ok = !params.role.is_human_gm_or_co_gm()
+                || saved_role.is_some_and(SessionRole::is_human_gm_or_co_gm)
+                || (params.role == SessionRole::SoloGm && params.enable_ai_gm);
+            if saved_host != user.user_id || !password_ok || !role_ok {
+                anyhow::bail!(
+                    "Session '{sid}' already exists; use /api/sessions/join or /api/sessions/resume"
+                );
+            }
+            (saved_pw_hash, saved_map, saved_created_at)
+        } else {
+            (
+                Self::hash_secret_async(params.session_password.to_string()).await?,
+                None,
+                Utc::now().timestamp_micros(),
+            )
+        };
 
         let mut self_participant = Participant::human(
             &user.user_id,
@@ -1837,9 +1851,9 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(d) => Some(
-                crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?,
-            ),
+            Some(d) => {
+                Some(crate::security::validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?)
+            }
             None => None,
         };
         let sid = session_id.trim();
@@ -1882,7 +1896,8 @@ impl AuthAndSessionManager {
             let status: String = row.try_get("status")?;
             let expires_at_us: i64 = row.try_get("expires_at_us")?;
             let approved_role_str: String = row.try_get("requested_role")?;
-            let approved_role = crate::session_persistence::session_role_from_db(&approved_role_str);
+            let approved_role =
+                crate::session_persistence::session_role_from_db(&approved_role_str);
 
             if status != "APPROVED" {
                 anyhow::bail!("Approval token has already been {status}");
@@ -2189,9 +2204,7 @@ impl AuthAndSessionManager {
             .map(|p| p.user_id.clone());
         let solo_co_gm_uid = roster
             .iter()
-            .find(|p| {
-                p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm
-            })
+            .find(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm)
             .map(|p| p.user_id.clone());
         let (operating_mode, human_gm_user_id) = if let Some(uid) = pure_human_gm_uid {
             (AiGmOperatingMode::CoPilot, Some(uid))
@@ -2565,12 +2578,11 @@ impl AuthAndSessionManager {
             .write()
             .await
             .retain(|_, entry| entry.expires_at_us > now_us);
-        let _ = sqlx::query(
-            "DELETE FROM auth_tokens WHERE expires_at_us > 0 AND expires_at_us <= ?1",
-        )
-        .bind(now_us)
-        .execute(&self.db_pool)
-        .await;
+        let _ =
+            sqlx::query("DELETE FROM auth_tokens WHERE expires_at_us > 0 AND expires_at_us <= ?1")
+                .bind(now_us)
+                .execute(&self.db_pool)
+                .await;
         self.join_tokens
             .write()
             .await

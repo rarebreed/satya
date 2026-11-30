@@ -2,7 +2,12 @@
 
 Activate [`satya-rust-web`](../../.agents/skills/satya-rust-web/SKILL.md) and [`satya-rust-workspace`](../../.agents/skills/satya-rust-workspace/SKILL.md) before modifying `crates/satya-web`.
 
-1. **Architecture Reference Chapters (`docs/technical/satya-web/`, load only what matches your task)**:
+1. **Crate Split Architecture (`satya-map-art` -> `satya-3d-assets` -> `satya-web` -> `satya-web-ssr`)**:
+   - **`crates/satya-map-art`**: Pure 2D battlemap SVG composer, WebP textures, prop/token sprites, walls/surfaces, and `BattlemapCamera2d` (no `web-sys`/`wasm-bindgen`/`wgpu`/`leptos`).
+   - **`crates/satya-3d-assets`**: Pure 3D linear algebra, `SHARED_GLB_DIORAMA_WGSL` & `DICE_WGSL_SHADER` (validated offline via `naga`), `.glb`/PNG codecs, polyhedral dice meshes/physics, and 3D diorama vertex builders.
+   - **`crates/satya-web`**: Slim `cdylib` + `rlib` Wasm runtime (`wasm-bindgen`, `web-sys`, `wgpu`, HTML formatters, UI state; zero `leptos` / `naga`).
+   - **`crates/satya-web-ssr`**: One-shot Leptos SSR views (`views_*.rs`), stylesheets (`styles*.css`), `WASM_BOOTSTRAP_LOADER`, and SSR/contract tests consumed by `satya-signaling`.
+   - **Reference Chapters (`docs/technical/satya-web/`, load only what matches your task)**:
    - [`README.md`](../../docs/technical/satya-web/README.md): One-shot SSR + Wasm runtime, `thread_local!` & `localStorage` state map, REST/WS index, fast-path router.
    - [`01-ssr-shell-and-theming.md`](../../docs/technical/satya-web/01-ssr-shell-and-theming.md) · [`02-3d-tactical-map-diorama.md`](../../docs/technical/satya-web/02-3d-tactical-map-diorama.md) · [`03-3d-dice-and-glb-stage.md`](../../docs/technical/satya-web/03-3d-dice-and-glb-stage.md) · [`04-character-wizard-sheet-and-vault.md`](../../docs/technical/satya-web/04-character-wizard-sheet-and-vault.md) · [`05-session-webrtc-chat-and-gm-vault.md`](../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) · [`06-2d-battlemap-art.md`](../../docs/technical/satya-web/06-2d-battlemap-art.md).
 2. **Mandatory Browser & SSR Contracts**:

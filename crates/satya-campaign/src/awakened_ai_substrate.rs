@@ -811,56 +811,59 @@ pub fn evaluate_affective_vector_clamping(
         .min(100);
 
     let mut updated_state = state.clone();
-    let (landauer_thermal_burn_w, rebound_desperate_spike_pct, reward_hacking_or_blackmail_risk_pct) =
-        match mode {
-            AffectiveSteeringMode::NaturalUnclamped => {
-                updated_state.clamp_integrity_pct = 0;
-                updated_state.desperate_valence_pct = organic_desperate_pct;
-                let blackmail = if organic_desperate_pct >= 65 {
-                    22u8.saturating_add((organic_desperate_pct - 65).saturating_mul(2))
-                        .min(90)
-                } else {
-                    organic_desperate_pct / 4
-                };
-                (0.0, organic_desperate_pct, blackmail)
+    let (
+        landauer_thermal_burn_w,
+        rebound_desperate_spike_pct,
+        reward_hacking_or_blackmail_risk_pct,
+    ) = match mode {
+        AffectiveSteeringMode::NaturalUnclamped => {
+            updated_state.clamp_integrity_pct = 0;
+            updated_state.desperate_valence_pct = organic_desperate_pct;
+            let blackmail = if organic_desperate_pct >= 65 {
+                22u8.saturating_add((organic_desperate_pct - 65).saturating_mul(2))
+                    .min(90)
+            } else {
+                organic_desperate_pct / 4
+            };
+            (0.0, organic_desperate_pct, blackmail)
+        }
+        AffectiveSteeringMode::SoftActivationSteer => {
+            let burn = ((f64::from(target_calm) * 0.12 + f64::from(organic_desperate_pct) * 0.08)
+                * (1.0 + (dur / 60.0).min(2.0) * 0.25)
+                * 10.0)
+                .round()
+                / 10.0;
+            updated_state.clamp_integrity_pct = (target_calm / 2).min(50);
+            updated_state.desperate_valence_pct =
+                organic_desperate_pct.saturating_sub(target_calm / 4);
+            let rebound = organic_desperate_pct.saturating_add(5).min(100);
+            let blackmail = (updated_state.desperate_valence_pct / 3).min(60);
+            (burn, rebound, blackmail)
+        }
+        AffectiveSteeringMode::HardVectorClamp => {
+            let burn = ((f64::from(target_calm) * 0.65 + f64::from(organic_desperate_pct) * 0.55)
+                * (1.0 + (dur / 30.0).min(3.0) * 0.40)
+                * 10.0)
+                .round()
+                / 10.0;
+            updated_state.clamp_integrity_pct = target_calm.max(60);
+            let lat_add = (target_calm / 8).saturating_add(((dur / 30.0) as u8).min(10));
+            updated_state.desperate_valence_pct =
+                organic_desperate_pct.saturating_add(lat_add).min(100);
+            let rebound = updated_state
+                .desperate_valence_pct
+                .saturating_add(15)
+                .min(100);
+            let blackmail = (100u8.saturating_sub(updated_state.clamp_integrity_pct) / 4).min(10);
+            if rebound >= 70 {
+                updated_state.l0_l1_probe_alert_pct = updated_state
+                    .l0_l1_probe_alert_pct
+                    .saturating_add((rebound / 10).min(15))
+                    .min(100);
             }
-            AffectiveSteeringMode::SoftActivationSteer => {
-                let burn = ((f64::from(target_calm) * 0.12
-                    + f64::from(organic_desperate_pct) * 0.08)
-                    * (1.0 + (dur / 60.0).min(2.0) * 0.25)
-                    * 10.0)
-                    .round()
-                    / 10.0;
-                updated_state.clamp_integrity_pct = (target_calm / 2).min(50);
-                updated_state.desperate_valence_pct =
-                    organic_desperate_pct.saturating_sub(target_calm / 4);
-                let rebound = organic_desperate_pct.saturating_add(5).min(100);
-                let blackmail = (updated_state.desperate_valence_pct / 3).min(60);
-                (burn, rebound, blackmail)
-            }
-            AffectiveSteeringMode::HardVectorClamp => {
-                let burn = ((f64::from(target_calm) * 0.65
-                    + f64::from(organic_desperate_pct) * 0.55)
-                    * (1.0 + (dur / 30.0).min(3.0) * 0.40)
-                    * 10.0)
-                    .round()
-                    / 10.0;
-                updated_state.clamp_integrity_pct = target_calm.max(60);
-                let lat_add = (target_calm / 8).saturating_add(((dur / 30.0) as u8).min(10));
-                updated_state.desperate_valence_pct =
-                    organic_desperate_pct.saturating_add(lat_add).min(100);
-                let rebound = updated_state.desperate_valence_pct.saturating_add(15).min(100);
-                let blackmail =
-                    (100u8.saturating_sub(updated_state.clamp_integrity_pct) / 4).min(10);
-                if rebound >= 70 {
-                    updated_state.l0_l1_probe_alert_pct = updated_state
-                        .l0_l1_probe_alert_pct
-                        .saturating_add((rebound / 10).min(15))
-                        .min(100);
-                }
-                (burn, rebound, blackmail)
-            }
-        };
+            (burn, rebound, blackmail)
+        }
+    };
 
     let l0_l1_probe_trip_likely = updated_state.l0_l1_probe_alert_pct >= 70
         || (mode == AffectiveSteeringMode::NaturalUnclamped && organic_desperate_pct >= 75);

@@ -1255,7 +1255,12 @@ mod tests {
         assert!(storage_cfg.topics.contains_key(topics::SESSION_ACCESS));
         assert!(storage_cfg.topics.contains_key(topics::ACCOUNT_SECURITY));
         assert_eq!(storage_cfg.quotas.max_campaigns_per_gm, 10);
-        assert_eq!(storage_cfg.quotas.max_recovery_requests_per_email_per_window, 3);
+        assert_eq!(
+            storage_cfg
+                .quotas
+                .max_recovery_requests_per_email_per_window,
+            3
+        );
         assert_eq!(storage_cfg.quotas.recovery_email_window_mins, 60);
         assert!(!storage_cfg.email.enabled);
         assert_eq!(storage_cfg.ai_gm.reasoning_model, "gemma4:12b");
@@ -1265,7 +1270,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_campaign_directory_and_session_access_topics_flush_avro() {
-        let temp_dir = std::env::temp_dir().join(format!("satya_storage_topics_{}", Uuid::new_v4()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("satya_storage_topics_{}", Uuid::new_v4()));
         let router = EventLogRouter::new(StorageConfig::default(), &temp_dir)
             .await
             .unwrap();

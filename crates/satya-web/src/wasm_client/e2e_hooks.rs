@@ -71,8 +71,8 @@ pub fn build_e2e_client_snapshot(st: &SatyaWasmState) -> E2eClientSnapshot {
             .user
             .as_ref()
             .map(|u| u.account_role.as_db_str().to_string()),
-        lobby_step: format!("{:?}", st.lobby_step),
-        lobby_scope: format!("{:?}", st.lobby_scope),
+        lobby_step: format!("{:?}", st.lobby.step),
+        lobby_scope: format!("{:?}", st.lobby.scope),
         saved_session_ids: st
             .saved_sessions
             .iter()
@@ -89,11 +89,11 @@ pub fn build_e2e_client_snapshot(st: &SatyaWasmState) -> E2eClientSnapshot {
             .self_participant
             .as_ref()
             .map(|p| format!("{:?}", p.role)),
-        ws_ready_state: st.ws.as_ref().map(web_sys::WebSocket::ready_state),
-        ws_reconnect_attempts: st.ws_reconnect_attempts,
+        ws_ready_state: st.ws_conn.ws.as_ref().map(web_sys::WebSocket::ready_state),
+        ws_reconnect_attempts: st.ws_conn.reconnect_attempts,
         roster_user_ids: st.roster.iter().map(|p| p.user_id.clone()).collect(),
-        webrtc_peer_ids: st.peers.keys().cloned().collect(),
-        active_notebook_tab: st.active_notebook_tab.clone(),
+        webrtc_peer_ids: st.media.peers.keys().cloned().collect(),
+        active_notebook_tab: st.active_notebook_tab.slug().to_string(),
         combat_round: st.combat_round,
         combat_tick: st.combat_tick,
         gm_doc_ids: st.gm_documents.iter().map(|d| d.doc_id.clone()).collect(),
@@ -133,11 +133,11 @@ mod tests {
         let mut st = SatyaWasmState::default();
         st.auth_token = Some("satya_tok_secret_auth_123".to_string());
         st.join_token = Some("join_secret_token_456".to_string());
-        st.google_access_token = Some("ya29.secret_google_oauth_789".to_string());
+        st.google.access_token = Some("ya29.secret_google_oauth_789".to_string());
         st.session_id = Some("daise-awakened-v1".to_string());
         st.session_mode = SessionMode::Ttrpg;
-        st.lobby_step = LobbyStep::TakeAction;
-        st.lobby_scope = LobbyScope::Mine;
+        st.lobby.step = LobbyStep::TakeAction;
+        st.lobby.scope = LobbyScope::Mine;
         st.self_participant = Some(Participant::human(
             "u-gm-1",
             "gm_sean",

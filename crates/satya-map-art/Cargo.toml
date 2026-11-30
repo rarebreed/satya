@@ -1,0 +1,10 @@
+[package]
+name = "satya-map-art"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+satya-schema = { path = "../satya-schema" }
+satya-maps = { path = "../satya-maps" }

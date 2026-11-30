@@ -147,8 +147,8 @@ pub fn register_character_digest_functions(m: &Bound<'_, PyModule>) -> PyResult<
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
 
     #[test]

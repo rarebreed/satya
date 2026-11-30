@@ -425,7 +425,13 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
         let cy1 = bldg_y1;
         if cx1 - cx0 >= 3 && cy1 - cy0 >= 3 {
             for x in cx0..cx1 {
-                b.put_edge(x, cy0, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+                b.put_edge(
+                    x,
+                    cy0,
+                    EdgeSide::North,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
                 let kind = if x == cx0 + 1 {
                     WallEdgeKind::DoorOpen
                 } else {
@@ -434,8 +440,20 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 b.put_edge(x, cy1, EdgeSide::North, kind, MaterialClass::SheetSteel);
             }
             for y in cy0..cy1 {
-                b.put_edge(cx0, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
-                b.put_edge(cx1, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+                b.put_edge(
+                    cx0,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
+                b.put_edge(
+                    cx1,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
             }
             let _ = b.try_place_cm(
                 PropKind::GardenShed,
@@ -471,7 +489,9 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
     } else {
         bx1
     };
-    let gx1 = (pasture_x0 as f32 - 0.3).max(gx0 + 2.5).min(bx1 as f32 - 0.4);
+    let gx1 = (pasture_x0 as f32 - 0.3)
+        .max(gx0 + 2.5)
+        .min(bx1 as f32 - 0.4);
     let gy0 = bldg_y1 as f32 + 0.35;
     let gy1 = (lane_y - 1.15).max(gy0 + 1.2);
     if gx1 - gx0 >= 2.5 && gy1 - gy0 >= 1.1 {
@@ -514,8 +534,20 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
     if bx1 - pasture_x0 >= 6 && py1 - py0 >= 5 {
         let gate_y = py0 + (py1 - py0) / 2;
         for x in pasture_x0..bx1 {
-            b.put_edge(x, py0, EdgeSide::North, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
-            b.put_edge(x, py1, EdgeSide::North, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+            b.put_edge(
+                x,
+                py0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
+            b.put_edge(
+                x,
+                py1,
+                EdgeSide::North,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
         }
         for y in py0..py1 {
             let west_kind = if (y - gate_y).abs() <= 1 {
@@ -523,16 +555,63 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
             } else {
                 WallEdgeKind::FenceWood
             };
-            b.put_edge(pasture_x0, y, EdgeSide::West, west_kind, MaterialClass::SolidWood);
-            b.put_edge(bx1, y, EdgeSide::West, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+            b.put_edge(
+                pasture_x0,
+                y,
+                EdgeSide::West,
+                west_kind,
+                MaterialClass::SolidWood,
+            );
+            b.put_edge(
+                bx1,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWood,
+                MaterialClass::SolidWood,
+            );
         }
         let pcx = (pasture_x0 + bx1) as f32 * 0.5;
         let pcy = (py0 + py1) as f32 * 0.5;
-        let _ = b.try_place_cm(PropKind::Cow, OutdoorBuilder::cm(pcx - 1.2), OutdoorBuilder::cm(pcy - 1.0), 42, None, true);
-        let _ = b.try_place_cm(PropKind::Horse, OutdoorBuilder::cm(pcx + 1.5), OutdoorBuilder::cm(pcy - 0.8), 210, None, true);
-        let _ = b.try_place_cm(PropKind::Goat, OutdoorBuilder::cm(pcx - 0.4), OutdoorBuilder::cm(pcy + 1.2), 130, None, true);
-        let _ = b.try_place_cm(PropKind::LivestockTrough, OutdoorBuilder::cm(pasture_x0 as f32 + 1.8), OutdoorBuilder::cm(py1 as f32 - 0.8), 0, None, true);
-        let _ = b.try_place_cm(PropKind::HayBaleStack, OutdoorBuilder::cm(bx1 as f32 - 1.4), OutdoorBuilder::cm(py0 as f32 + 1.2), 10, None, true);
+        let _ = b.try_place_cm(
+            PropKind::Cow,
+            OutdoorBuilder::cm(pcx - 1.2),
+            OutdoorBuilder::cm(pcy - 1.0),
+            42,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::Horse,
+            OutdoorBuilder::cm(pcx + 1.5),
+            OutdoorBuilder::cm(pcy - 0.8),
+            210,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::Goat,
+            OutdoorBuilder::cm(pcx - 0.4),
+            OutdoorBuilder::cm(pcy + 1.2),
+            130,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::LivestockTrough,
+            OutdoorBuilder::cm(pasture_x0 as f32 + 1.8),
+            OutdoorBuilder::cm(py1 as f32 - 0.8),
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::HayBaleStack,
+            OutdoorBuilder::cm(bx1 as f32 - 1.4),
+            OutdoorBuilder::cm(py0 as f32 + 1.2),
+            10,
+            None,
+            true,
+        );
     }
 
     // Low stone terrace border along farmhouse front yard (placed before CropRow so crop rows never cross it).
@@ -541,7 +620,13 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
         let skip_x = farm_lot.x0 + farm_lot.w() / 2;
         for x in bx0..(farm_lot.x1 - 1) {
             if (x - skip_x).abs() > 1 {
-                b.put_edge(x, sw_y, EdgeSide::North, WallEdgeKind::LowWallStone, MaterialClass::ConcreteBlock);
+                b.put_edge(
+                    x,
+                    sw_y,
+                    EdgeSide::North,
+                    WallEdgeKind::LowWallStone,
+                    MaterialClass::ConcreteBlock,
+                );
             }
         }
     }
@@ -608,16 +693,61 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 } else {
                     WallEdgeKind::FenceWood
                 };
-                b.put_edge(x, south_y0, EdgeSide::North, nkind, MaterialClass::SolidWood);
-                b.put_edge(x, south_y1, EdgeSide::North, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+                b.put_edge(
+                    x,
+                    south_y0,
+                    EdgeSide::North,
+                    nkind,
+                    MaterialClass::SolidWood,
+                );
+                b.put_edge(
+                    x,
+                    south_y1,
+                    EdgeSide::North,
+                    WallEdgeKind::FenceWood,
+                    MaterialClass::SolidWood,
+                );
             }
             for y in south_y0..south_y1 {
-                b.put_edge(pig_x0, y, EdgeSide::West, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
-                b.put_edge(pig_x1, y, EdgeSide::West, WallEdgeKind::FenceWood, MaterialClass::SolidWood);
+                b.put_edge(
+                    pig_x0,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWood,
+                    MaterialClass::SolidWood,
+                );
+                b.put_edge(
+                    pig_x1,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWood,
+                    MaterialClass::SolidWood,
+                );
             }
-            let _ = b.try_place_cm(PropKind::Pig, OutdoorBuilder::cm(pig_x0 as f32 + 2.0), OutdoorBuilder::cm(south_y0 as f32 + 1.5), 25, None, true);
-            let _ = b.try_place_cm(PropKind::Pig, OutdoorBuilder::cm(pig_x1 as f32 - 2.0), OutdoorBuilder::cm(south_y1 as f32 - 1.5), 195, None, true);
-            let _ = b.try_place_cm(PropKind::LivestockTrough, OutdoorBuilder::cm((pig_x0 + pig_x1) as f32 * 0.5), OutdoorBuilder::cm(south_y0 as f32 + 1.2), 0, None, true);
+            let _ = b.try_place_cm(
+                PropKind::Pig,
+                OutdoorBuilder::cm(pig_x0 as f32 + 2.0),
+                OutdoorBuilder::cm(south_y0 as f32 + 1.5),
+                25,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::Pig,
+                OutdoorBuilder::cm(pig_x1 as f32 - 2.0),
+                OutdoorBuilder::cm(south_y1 as f32 - 1.5),
+                195,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::LivestockTrough,
+                OutdoorBuilder::cm((pig_x0 + pig_x1) as f32 * 0.5),
+                OutdoorBuilder::cm(south_y0 as f32 + 1.2),
+                0,
+                None,
+                true,
+            );
         }
 
         let coop_x0 = (bx1 - 9).max(w / 2 + 2);
@@ -629,16 +759,61 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 } else {
                     WallEdgeKind::FenceWire
                 };
-                b.put_edge(x, south_y0, EdgeSide::North, nkind, MaterialClass::SheetSteel);
-                b.put_edge(x, south_y1, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+                b.put_edge(
+                    x,
+                    south_y0,
+                    EdgeSide::North,
+                    nkind,
+                    MaterialClass::SheetSteel,
+                );
+                b.put_edge(
+                    x,
+                    south_y1,
+                    EdgeSide::North,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
             }
             for y in south_y0..south_y1 {
-                b.put_edge(coop_x0, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
-                b.put_edge(coop_x1, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+                b.put_edge(
+                    coop_x0,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
+                b.put_edge(
+                    coop_x1,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::FenceWire,
+                    MaterialClass::SheetSteel,
+                );
             }
-            let _ = b.try_place_cm(PropKind::Goat, OutdoorBuilder::cm(coop_x0 as f32 + 2.2), OutdoorBuilder::cm(south_y0 as f32 + 1.8), 60, None, true);
-            let _ = b.try_place_cm(PropKind::Chicken, OutdoorBuilder::cm(coop_x1 as f32 - 2.2), OutdoorBuilder::cm(south_y0 as f32 + 1.5), 140, None, true);
-            let _ = b.try_place_cm(PropKind::Chicken, OutdoorBuilder::cm(coop_x1 as f32 - 3.0), OutdoorBuilder::cm(south_y1 as f32 - 1.2), 300, None, true);
+            let _ = b.try_place_cm(
+                PropKind::Goat,
+                OutdoorBuilder::cm(coop_x0 as f32 + 2.2),
+                OutdoorBuilder::cm(south_y0 as f32 + 1.8),
+                60,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::Chicken,
+                OutdoorBuilder::cm(coop_x1 as f32 - 2.2),
+                OutdoorBuilder::cm(south_y0 as f32 + 1.5),
+                140,
+                None,
+                true,
+            );
+            let _ = b.try_place_cm(
+                PropKind::Chicken,
+                OutdoorBuilder::cm(coop_x1 as f32 - 3.0),
+                OutdoorBuilder::cm(south_y1 as f32 - 1.2),
+                300,
+                None,
+                true,
+            );
         }
     }
 
@@ -689,12 +864,54 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
         true,
     );
     // Compact-map fallback animal/silo placements so even small farms get livestock & silo.
-    let _ = b.try_place_cm(PropKind::Silo, OutdoorBuilder::cm(bx1 as f32 - 1.2), OutdoorBuilder::cm(bldg_y0 as f32 + 1.5), 0, None, true);
-    let _ = b.try_place_cm(PropKind::Cow, OutdoorBuilder::cm(w as f32 - 2.2), OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)), 45, None, true);
-    let _ = b.try_place_cm(PropKind::Horse, OutdoorBuilder::cm(2.4), OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)), 25, None, true);
-    let _ = b.try_place_cm(PropKind::Pig, OutdoorBuilder::cm(w as f32 * 0.5 - 1.8), OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)), 18, None, true);
-    let _ = b.try_place_cm(PropKind::Chicken, OutdoorBuilder::cm(w as f32 * 0.5 + 1.2), OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)), 200, None, true);
-    let _ = b.try_place_cm(PropKind::Goat, OutdoorBuilder::cm(w as f32 * 0.5 + 2.5), OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)), 110, None, true);
+    let _ = b.try_place_cm(
+        PropKind::Silo,
+        OutdoorBuilder::cm(bx1 as f32 - 1.2),
+        OutdoorBuilder::cm(bldg_y0 as f32 + 1.5),
+        0,
+        None,
+        true,
+    );
+    let _ = b.try_place_cm(
+        PropKind::Cow,
+        OutdoorBuilder::cm(w as f32 - 2.2),
+        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
+        45,
+        None,
+        true,
+    );
+    let _ = b.try_place_cm(
+        PropKind::Horse,
+        OutdoorBuilder::cm(2.4),
+        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
+        25,
+        None,
+        true,
+    );
+    let _ = b.try_place_cm(
+        PropKind::Pig,
+        OutdoorBuilder::cm(w as f32 * 0.5 - 1.8),
+        OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)),
+        18,
+        None,
+        true,
+    );
+    let _ = b.try_place_cm(
+        PropKind::Chicken,
+        OutdoorBuilder::cm(w as f32 * 0.5 + 1.2),
+        OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)),
+        200,
+        None,
+        true,
+    );
+    let _ = b.try_place_cm(
+        PropKind::Goat,
+        OutdoorBuilder::cm(w as f32 * 0.5 + 2.5),
+        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
+        110,
+        None,
+        true,
+    );
     let _ = b.try_place_cm(
         PropKind::HayBaleStack,
         OutdoorBuilder::cm(w as f32 - 2.5),
@@ -863,8 +1080,14 @@ fn generate_botanical_garden(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
     if cons_lot.w() >= 12 && cons_lot.h() >= 9 {
         for &(ix, iy) in &[
-            (cx0 as f32 + cons_lot.w() as f32 * 0.25, cy0 as f32 + cons_lot.h() as f32 * 0.5),
-            (cx0 as f32 + cons_lot.w() as f32 * 0.75, cy0 as f32 + cons_lot.h() as f32 * 0.5),
+            (
+                cx0 as f32 + cons_lot.w() as f32 * 0.25,
+                cy0 as f32 + cons_lot.h() as f32 * 0.5,
+            ),
+            (
+                cx0 as f32 + cons_lot.w() as f32 * 0.75,
+                cy0 as f32 + cons_lot.h() as f32 * 0.5,
+            ),
         ] {
             let _ = b.try_place_cm(
                 PropKind::ConservatorySpecimenIsland,
@@ -1197,14 +1420,59 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
             b.put_edge(x, brk_lot.y1, EdgeSide::North, k, MaterialClass::Drywall);
         }
         for y in brk_lot.y0..brk_lot.y1 {
-            b.put_edge(brk_lot.x1, y, EdgeSide::West, WallEdgeKind::Wall, MaterialClass::Drywall);
+            b.put_edge(
+                brk_lot.x1,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::Wall,
+                MaterialClass::Drywall,
+            );
         }
-        b.surfaces.push(brk_lot.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 201));
-        let _ = b.try_place_cm(PropKind::VendingMachine, OutdoorBuilder::cm(brk_lot.x0 as f32 + 0.6), OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.6), 0, None, true);
-        let _ = b.try_place_cm(PropKind::SnackVendingMachine, OutdoorBuilder::cm(brk_lot.x0 as f32 + 1.8), OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.6), 0, None, true);
-        let _ = b.try_place_cm(PropKind::Fridge, OutdoorBuilder::cm(brk_lot.x1 as f32 - 0.5), OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.5), 0, None, true);
-        let _ = b.try_place_cm(PropKind::WaterCooler, OutdoorBuilder::cm(brk_lot.x1 as f32 - 0.5), OutdoorBuilder::cm(brk_lot.y1 as f32 - 0.5), 90, None, true);
-        let _ = b.try_place_cm(PropKind::RoundTable, OutdoorBuilder::cm((brk_lot.x0 + brk_lot.x1) as f32 * 0.5), OutdoorBuilder::cm((brk_lot.y0 + brk_lot.y1) as f32 * 0.5 + 0.3), 0, None, true);
+        b.surfaces.push(brk_lot.polygon_feature(
+            SurfaceFeatureKind::LinoleumCheckFloor,
+            0,
+            s + 201,
+        ));
+        let _ = b.try_place_cm(
+            PropKind::VendingMachine,
+            OutdoorBuilder::cm(brk_lot.x0 as f32 + 0.6),
+            OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.6),
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::SnackVendingMachine,
+            OutdoorBuilder::cm(brk_lot.x0 as f32 + 1.8),
+            OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.6),
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::Fridge,
+            OutdoorBuilder::cm(brk_lot.x1 as f32 - 0.5),
+            OutdoorBuilder::cm(brk_lot.y0 as f32 + 0.5),
+            0,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::WaterCooler,
+            OutdoorBuilder::cm(brk_lot.x1 as f32 - 0.5),
+            OutdoorBuilder::cm(brk_lot.y1 as f32 - 0.5),
+            90,
+            None,
+            true,
+        );
+        let _ = b.try_place_cm(
+            PropKind::RoundTable,
+            OutdoorBuilder::cm((brk_lot.x0 + brk_lot.x1) as f32 * 0.5),
+            OutdoorBuilder::cm((brk_lot.y0 + brk_lot.y1) as f32 * 0.5 + 0.3),
+            0,
+            None,
+            true,
+        );
         support_end_x = brk_x1;
 
         // Public Men's & Women's Restrooms adjacent to Breakroom along North wall.
@@ -1514,14 +1782,38 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
     // Wire security fence framing northern side yards while keeping West/East spawn pads & South truck apron open.
     if w >= 24 && lot.x0 >= 3 {
         for y in 0..(h / 2 - 2).max(1) {
-            b.put_edge(0, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
-            b.put_edge(w, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            b.put_edge(
+                0,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
+            b.put_edge(
+                w,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
         for x in 0..lot.x0 {
-            b.put_edge(x, 0, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            b.put_edge(
+                x,
+                0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
         for x in lot.x1..w {
-            b.put_edge(x, 0, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            b.put_edge(
+                x,
+                0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
     }
 

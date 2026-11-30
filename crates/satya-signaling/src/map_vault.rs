@@ -12,14 +12,12 @@ use axum::{
     response::IntoResponse,
 };
 use chrono::Utc;
-use satya_maps::map_continuation::{MAX_STITCHED_MAP_H, MAX_STITCHED_MAP_W};
-use satya_maps::tactical_map::MIN_SECTOR_DIM;
 use satya_maps::tactical_map_geom::migrate_legacy_tiles_to_vector;
 use satya_schema::{
-    EdgeSide, GmMapUpdateRequest, MapSurfaceFeature, MapWallEdge, Participant,
-    SAVED_MAP_FORMAT_VERSION, SaveMapRequest, SaveMapResponse, SavedMapBundle, SavedMapEvent,
-    SavedMapEventType, SavedMapListResponse, SavedMapRecordResponse, SavedMapSummary,
-    SessionMode, SessionRole, SurfaceShapeKind, sanitize_portrait_url, subjects,
+    GmMapUpdateRequest, Participant, SAVED_MAP_FORMAT_VERSION, SaveMapRequest, SaveMapResponse,
+    SavedMapBundle, SavedMapEvent, SavedMapEventType, SavedMapListResponse, SavedMapRecordResponse,
+    SavedMapSummary, SessionMode, SessionRole, sanitize_portrait_url, subjects,
+    validate_map_dimensions,
 };
 use serde_json::json;
 use sqlx::Row;
@@ -67,41 +65,13 @@ fn sanitize_slug(raw: &str) -> String {
     }
 }
 
-fn edge_in_bounds(w: i32, h: i32, e: &MapWallEdge) -> bool {
-    match e.side {
-        EdgeSide::North => (0..w).contains(&e.x) && (0..=h).contains(&e.y),
-        EdgeSide::West => (0..=w).contains(&e.x) && (0..h).contains(&e.y),
-    }
-}
-
-fn validate_surface_pts(sf: &MapSurfaceFeature) -> Result<(), String> {
-    let min_pts = match sf.shape {
-        SurfaceShapeKind::Polygon | SurfaceShapeKind::OrganicClosed => 3,
-        SurfaceShapeKind::RibbonSpline => 2,
-    };
-    if sf.points_cm.len() < min_pts {
-        return Err(format!(
-            "Surface feature '{}' requires at least {min_pts} control points",
-            sf.kind.label()
-        ));
-    }
-    Ok(())
-}
-
 /// Validates and sanitizes a full [`GmMapUpdateRequest`] before persisting to `saved_maps`
 /// or loading into an active session.
 ///
 /// Intentionally preserves empty `wall_edges`/`props`/`surfaces` when `tiles` is empty so
 /// user-authored blank or cleared maps are never overwritten by procedural generation.
 pub(crate) fn sanitize_and_validate_map(map: &mut GmMapUpdateRequest) -> Result<(), String> {
-    if !(MIN_SECTOR_DIM..=MAX_STITCHED_MAP_W).contains(&map.grid_width)
-        || !(MIN_SECTOR_DIM..=MAX_STITCHED_MAP_H).contains(&map.grid_height)
-    {
-        return Err(format!(
-            "Map dimensions {}x{} out of valid bounds ({MIN_SECTOR_DIM}..={MAX_STITCHED_MAP_W} x {MIN_SECTOR_DIM}..={MAX_STITCHED_MAP_H})",
-            map.grid_width, map.grid_height
-        ));
-    }
+    validate_map_dimensions(map.grid_width, map.grid_height)?;
     map.cell_size_cm = if map.cell_size_cm <= 0 {
         100
     } else {
@@ -142,21 +112,24 @@ pub(crate) fn sanitize_and_validate_map(map: &mut GmMapUpdateRequest) -> Result<
     }
 
     for edge in &map.wall_edges {
-        if !edge_in_bounds(map.grid_width, map.grid_height, edge) {
+        if !edge.in_bounds(map.grid_width, map.grid_height) {
             return Err("Wall edge out of grid bounds".to_string());
         }
     }
     for sf in &map.surfaces {
-        validate_surface_pts(sf)?;
+        sf.validate_points()?;
     }
     for fl in &map.floors {
         for edge in &fl.wall_edges {
-            if !edge_in_bounds(map.grid_width, map.grid_height, edge) {
-                return Err(format!("Wall edge on floor '{}' out of grid bounds", fl.label));
+            if !edge.in_bounds(map.grid_width, map.grid_height) {
+                return Err(format!(
+                    "Wall edge on floor '{}' out of grid bounds",
+                    fl.label
+                ));
             }
         }
         for sf in &fl.surfaces {
-            validate_surface_pts(sf)?;
+            sf.validate_points()?;
         }
     }
 

@@ -94,7 +94,9 @@ pub const fn surface_acoustic_kind(kind: SurfaceFeatureKind) -> AcousticSurfaceK
         | SurfaceFeatureKind::ClinicalVinylFloor
         | SurfaceFeatureKind::LinoleumCheckFloor
         | SurfaceFeatureKind::TerrazzoFloor
-        | SurfaceFeatureKind::AntiStaticCleanroomFloor => AcousticSurfaceKind::ConcreteAsphaltOrTile,
+        | SurfaceFeatureKind::AntiStaticCleanroomFloor => {
+            AcousticSurfaceKind::ConcreteAsphaltOrTile
+        }
     }
 }
 

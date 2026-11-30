@@ -140,15 +140,15 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             post(create_campaign_session_request_handler),
         )
         .route("/api/directory/search", get(search_gm_directory_handler))
-        .route(
-            "/api/sessions/:session_id",
-            delete(delete_session_handler),
-        )
+        .route("/api/sessions/:session_id", delete(delete_session_handler))
         .route(
             "/api/sessions/:session_id/join-requests",
             post(create_join_request_handler),
         )
-        .route("/api/join-requests/mine", get(list_my_join_requests_handler))
+        .route(
+            "/api/join-requests/mine",
+            get(list_my_join_requests_handler),
+        )
         .route(
             "/api/join-requests/incoming",
             get(list_incoming_join_requests_handler),
@@ -239,10 +239,7 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             "/api/maps/:map_id",
             get(get_saved_map_handler).delete(delete_saved_map_handler),
         )
-        .route(
-            "/api/maps/:map_id/export",
-            get(export_saved_map_handler),
-        )
+        .route("/api/maps/:map_id/export", get(export_saved_map_handler))
         .route(
             "/api/sessions/:session_id/lookup",
             get(gm_omnisearch_lookup_handler),
@@ -478,7 +475,12 @@ mod router_assets_tests {
         ] {
             let icon_res = app
                 .clone()
-                .oneshot(Request::builder().uri(icon_uri).body(Body::empty()).unwrap())
+                .oneshot(
+                    Request::builder()
+                        .uri(icon_uri)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
                 .await
                 .unwrap();
             assert_eq!(icon_res.status(), StatusCode::OK, "icon {icon_uri}");

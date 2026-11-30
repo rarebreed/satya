@@ -1,17 +1,17 @@
 //! Pure Rust enum parsers, dropdown `<select>` option tables, and AI GM provider model defaults.
 
-use crate::wasm_client::chat_and_ttrpg::satya_visibility_changed;
-use crate::wasm_client::dom::get_element;
+use crate::wasm_client::dom::{format_select_options_html, get_element};
 use satya_schema::{ChannelContext, CombatStance, MessageVisibility, SessionMode, SessionRole};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlSelectElement;
 
 /// Parses a `<select>` option string (`"TTRPG"`, `"TTRPG_GM"`, `"TTRPG_GM_AI"`, `"TTRPG_AI_GM"`, or `"MEETING"`) into a [`SessionMode`].
 pub fn parse_session_mode(raw: &str) -> SessionMode {
-    match raw {
-        "MEETING" => SessionMode::Meeting,
-        _ => SessionMode::Ttrpg,
+    let trimmed = raw.trim();
+    if trimmed.to_ascii_uppercase().starts_with("TTRPG_") {
+        return SessionMode::Ttrpg;
     }
+    SessionMode::from_code_str(trimmed).unwrap_or(SessionMode::Ttrpg)
 }
 
 /// Returns `true` when the selected business mode option enables the AI GM
@@ -22,37 +22,17 @@ pub fn is_ai_gm_mode(raw: &str) -> bool {
 
 /// Parses a `<select>` option string into a [`SessionRole`].
 pub fn parse_session_role(raw: &str) -> SessionRole {
-    match raw {
-        "GM" => SessionRole::Gm,
-        "SOLO_GM" => SessionRole::SoloGm,
-        "AI_GM" => SessionRole::AiGm,
-        "HOST" => SessionRole::Host,
-        "PARTICIPANT" => SessionRole::Participant,
-        "OBSERVER" => SessionRole::Observer,
-        _ => SessionRole::Player,
-    }
+    SessionRole::from_code_str(raw).unwrap_or(SessionRole::Player)
 }
 
 /// Parses a `<select>` option string into a [`MessageVisibility`].
 pub fn parse_visibility(raw: &str) -> MessageVisibility {
-    match raw {
-        "PRIVATE" => MessageVisibility::Private,
-        "GM_ONLY" => MessageVisibility::GmOnly,
-        "HOST_ONLY" => MessageVisibility::HostOnly,
-        _ => MessageVisibility::Public,
-    }
+    MessageVisibility::from_code_str(raw).unwrap_or(MessageVisibility::Public)
 }
 
 /// Parses a `<select>` option string into a [`ChannelContext`].
 pub fn parse_channel_context(raw: &str) -> ChannelContext {
-    match raw {
-        "OUT_OF_CHARACTER" => ChannelContext::OutOfCharacter,
-        "GM_NARRATION" => ChannelContext::GmNarration,
-        "MEETING_PUBLIC" => ChannelContext::MeetingPublic,
-        "MEETING_BACKCHANNEL" => ChannelContext::MeetingBackchannel,
-        "SYSTEM_NOTICE" => ChannelContext::SystemNotice,
-        _ => ChannelContext::InCharacter,
-    }
+    ChannelContext::from_code_str(raw).unwrap_or(ChannelContext::InCharacter)
 }
 
 /// Parses a `<select>` option string into an optional Satya TTRPG [`CombatStance`].
@@ -62,14 +42,8 @@ pub fn parse_channel_context(raw: &str) -> ChannelContext {
 /// [`satya_engine::CombatTechniqueId`] technique codes (`"grab"`, `"punch"`, `"parry"`,
 /// `"feint"`, `"thrust"`, `"swing"`, `"snap_shot"`, `"deliberate_aimed_shot"`, etc.).
 pub fn parse_combat_stance(raw: &str) -> Option<CombatStance> {
-    match raw {
-        "POWER" => return Some(CombatStance::Power),
-        "MANEUVER" => return Some(CombatStance::Maneuver),
-        "STABILITY" => return Some(CombatStance::Stability),
-        "RANGED_AIMED" => return Some(CombatStance::RangedAimed),
-        "RANGED_SNAP" => return Some(CombatStance::RangedSnap),
-        "" => return None,
-        _ => {}
+    if let Some(stance) = CombatStance::from_code_str(raw) {
+        return Some(stance);
     }
     let tech_id = satya_engine::CombatTechniqueId::from_code_str(raw)?;
     let spec = satya_engine::get_combat_technique_spec(tech_id);
@@ -89,14 +63,54 @@ pub fn parse_combat_stance(raw: &str) -> Option<CombatStance> {
     }
 }
 
+/// Supported AI Game Master / autonomous player model providers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum AiProvider {
+    GoogleGenAi,
+    OpenAi,
+    Anthropic,
+    #[default]
+    Ollama,
+}
+
+impl AiProvider {
+    /// Parses a provider slug (`"google_genai"`, `"openai"`, `"anthropic"`, `"ollama"`).
+    #[must_use]
+    pub fn from_slug(provider: &str) -> Self {
+        match provider.trim().to_ascii_lowercase().as_str() {
+            "google_genai" | "google" | "gemini" => Self::GoogleGenAi,
+            "openai" => Self::OpenAi,
+            "anthropic" | "claude" => Self::Anthropic,
+            _ => Self::Ollama,
+        }
+    }
+
+    /// Canonical wire slug for this provider.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::GoogleGenAi => "google_genai",
+            Self::OpenAi => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Ollama => "ollama",
+        }
+    }
+
+    /// Default recommended model identifier for this provider.
+    #[must_use]
+    pub const fn default_model(self) -> &'static str {
+        match self {
+            Self::GoogleGenAi => "gemini-4-hydrogen",
+            Self::OpenAi => "gpt-4o",
+            Self::Anthropic => "claude-3-7-sonnet-latest",
+            Self::Ollama => "gemma4:12b",
+        }
+    }
+}
+
 /// Returns the default recommended model identifier for the given AI GM provider (`ollama`, `google_genai`, `openai`, `anthropic`).
 pub fn default_model_for_provider(provider: &str) -> &'static str {
-    match provider {
-        "google_genai" => "gemini-4-hydrogen",
-        "openai" => "gpt-4o",
-        "anthropic" => "claude-3-7-sonnet-latest",
-        _ => "gemma4:12b",
-    }
+    AiProvider::from_slug(provider).default_model()
 }
 
 /// Static slice of `(value, label)` pairs used to populate `<select>` dropdown elements.
@@ -164,43 +178,99 @@ pub const APPEARANCE_FONT_SIZE_OPTIONS: SelectOptionSlice = &[
     ("xl", "Extra Large (120% · 19.2px)"),
 ];
 
-/// Validates `raw` against `options`, returning the matching canonical key or `options[0].0`.
-fn normalize_from_options(raw: &str, options: SelectOptionSlice) -> &'static str {
+/// Declarative descriptor for a single persisted UI appearance dimension (`theme`, `style`, `density`, `corners`, `font`, `font_size`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct AppearanceFieldSpec {
+    pub storage_key: &'static str,
+    pub data_attr: &'static str,
+    pub select_id: &'static str,
+    pub default_value: &'static str,
+    pub options: SelectOptionSlice,
+}
+
+/// Canonical table of the 6 persisted UI appearance dimensions rendered in the Hamburger Menu.
+pub(crate) const APPEARANCE_FIELD_SPECS: &[AppearanceFieldSpec] = &[
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.theme",
+        data_attr: "data-theme",
+        select_id: "menu-theme-select",
+        default_value: "obsidian",
+        options: APPEARANCE_THEME_OPTIONS,
+    },
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.style",
+        data_attr: "data-style",
+        select_id: "menu-style-select",
+        default_value: "default",
+        options: APPEARANCE_STYLE_OPTIONS,
+    },
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.density",
+        data_attr: "data-density",
+        select_id: "menu-density-select",
+        default_value: "default",
+        options: APPEARANCE_DENSITY_OPTIONS,
+    },
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.corners",
+        data_attr: "data-corners",
+        select_id: "menu-corners-select",
+        default_value: "default",
+        options: APPEARANCE_CORNERS_OPTIONS,
+    },
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.font",
+        data_attr: "data-font",
+        select_id: "menu-font-select",
+        default_value: "sans",
+        options: APPEARANCE_FONT_OPTIONS,
+    },
+    AppearanceFieldSpec {
+        storage_key: "satya.appearance.font_size",
+        data_attr: "data-font-size",
+        select_id: "menu-font-size-select",
+        default_value: "default",
+        options: APPEARANCE_FONT_SIZE_OPTIONS,
+    },
+];
+
+/// Validates `raw` against `spec.options`, returning the matching canonical key or `spec.default_value`.
+pub(crate) fn normalize_appearance_value(spec: &AppearanceFieldSpec, raw: &str) -> &'static str {
     let trimmed = raw.trim();
-    options
+    spec.options
         .iter()
         .find_map(|(k, _)| (*k == trimmed).then_some(*k))
-        .unwrap_or(options[0].0)
+        .unwrap_or(spec.default_value)
 }
 
 /// Normalizes a theme identifier to one of [`APPEARANCE_THEME_OPTIONS`] (defaulting to `"obsidian"`).
 pub fn normalize_theme_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_THEME_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[0], raw)
 }
 
 /// Normalizes a structural panel style identifier to one of [`APPEARANCE_STYLE_OPTIONS`] (defaulting to `"default"`).
 pub fn normalize_style_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_STYLE_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[1], raw)
 }
 
 /// Normalizes a UI density identifier to one of [`APPEARANCE_DENSITY_OPTIONS`] (defaulting to `"default"`).
 pub fn normalize_density_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_DENSITY_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[2], raw)
 }
 
 /// Normalizes a corner radius identifier to one of [`APPEARANCE_CORNERS_OPTIONS`] (defaulting to `"default"`).
 pub fn normalize_corners_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_CORNERS_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[3], raw)
 }
 
 /// Normalizes a font family identifier to one of [`APPEARANCE_FONT_OPTIONS`] (defaulting to `"sans"`).
 pub fn normalize_font_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_FONT_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[4], raw)
 }
 
 /// Normalizes a font size identifier to one of [`APPEARANCE_FONT_SIZE_OPTIONS`] (defaulting to `"default"`).
 pub fn normalize_font_size_id(raw: &str) -> &'static str {
-    normalize_from_options(raw, APPEARANCE_FONT_SIZE_OPTIONS)
+    normalize_appearance_value(&APPEARANCE_FIELD_SPECS[5], raw)
 }
 
 /// Returns the valid `(value, label)` option pairs for `#session-role-select`
@@ -242,53 +312,16 @@ pub(crate) fn sync_role_options_for_mode(mode_raw: &str, default_role: Option<&s
         get_element("session-role-select").and_then(|el| el.dyn_into::<HtmlSelectElement>().ok())
     {
         let prev = role_sel.value();
-        let html: String = opts
-            .iter()
-            .map(|(val, label)| format!(r#"<option value="{val}">{label}</option>"#))
-            .collect();
-        role_sel.set_inner_html(&html);
-        if let Some(def) = default_role
+        let selected = if let Some(def) = default_role
             && opts.iter().any(|(val, _)| *val == def)
         {
-            role_sel.set_value(def);
+            def
         } else if opts.iter().any(|(val, _)| *val == prev) {
-            role_sel.set_value(&prev);
+            &prev
         } else {
-            role_sel.set_value(opts[0].0);
-        }
+            opts[0].0
+        };
+        role_sel.set_inner_html(&format_select_options_html(opts, selected));
+        role_sel.set_value(selected);
     }
-}
-
-/// Returns the valid `(value, label)` option pairs for `(visibility_options, context_options)`
-/// scoped to a given [`SessionMode`].
-pub fn chat_options_for_mode(mode: SessionMode) -> (SelectOptionSlice, SelectOptionSlice) {
-    match mode {
-        SessionMode::Ttrpg => (
-            &[
-                ("PUBLIC", "PUBLIC (Broadcast to All)"),
-                ("PRIVATE", "PRIVATE (Selected Recipients Only)"),
-                ("GM_ONLY", "GM_ONLY (Secret to GM / AI-GM)"),
-            ],
-            &[
-                ("IN_CHARACTER", "IN_CHARACTER"),
-                ("OUT_OF_CHARACTER", "OUT_OF_CHARACTER"),
-                ("GM_NARRATION", "GM_NARRATION"),
-            ],
-        ),
-        SessionMode::Meeting => (
-            &[
-                ("PUBLIC", "PUBLIC (Broadcast to All)"),
-                ("PRIVATE", "PRIVATE (Selected Recipients Only)"),
-                ("HOST_ONLY", "HOST_ONLY (Meeting Host Only)"),
-            ],
-            &[
-                ("MEETING_PUBLIC", "MEETING_PUBLIC"),
-                ("MEETING_BACKCHANNEL", "MEETING_BACKCHANNEL"),
-            ],
-        ),
-    }
-}
-
-pub(crate) fn sync_chat_options_for_mode(_mode: SessionMode) {
-    satya_visibility_changed();
 }

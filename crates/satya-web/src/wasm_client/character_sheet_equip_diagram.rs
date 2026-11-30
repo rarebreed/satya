@@ -6,14 +6,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::wasm_client::character_sheet::{
-    CarryPlacementState, CharacterSheetState, lookup_firearm_preset,
-};
+use crate::wasm_client::character_sheet::{CarryItemKey, CarryPlacementState, CharacterSheetState};
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
     ArmorProfileId, CarrySlotKind, CodedEnum, ContainerLoadSummary, DroneControlLinkMode,
-    LoadBearingCategory, LoadBearingRigId, MeleeWeaponId, evaluate_item_carry_access,
-    lookup_field_gear_carry_defaults,
+    ItemCarryAssessment, LoadBearingCategory, LoadBearingRigId, MeleeWeaponId,
+    evaluate_item_carry_access, lookup_field_gear_carry_defaults,
 };
 
 /// Canonical body-zone order for UI chips, inspector summaries, and diagram lookup.
@@ -79,11 +77,7 @@ pub struct EquipDiagramItem {
     pub total_mass_kg: f64,
     pub slot: CarrySlotKind,
     pub container: Option<LoadBearingRigId>,
-    pub access_ticks: i32,
-    pub access_seconds: f64,
-    pub is_overt: bool,
-    pub concealment_label: &'static str,
-    pub spot_delta_ext: i32,
+    pub assess: ItemCarryAssessment,
 }
 
 /// One load-bearing rig, holster, sling, or belt mounted on a body zone.
@@ -463,11 +457,7 @@ pub fn build_equip_diagram_model(sheet: &CharacterSheetState) -> EquipLoadoutDia
     for &rig in &sheet.load_bearing_rigs {
         let spec = rig.spec();
         if spec.category == LoadBearingCategory::BackpackOrBag {
-            let cs = summary
-                .containers
-                .iter()
-                .find(|c| c.rig_id == rig)
-                .cloned();
+            let cs = summary.containers.iter().find(|c| c.rig_id == rig).cloned();
             let total_mass = cs.as_ref().map_or(spec.empty_mass_kg, |c| c.total_mass_kg);
             let overloaded = cs.as_ref().is_some_and(|c| c.overloaded);
             containers.push(EquipHotspotSummary {
@@ -516,192 +506,59 @@ pub fn build_equip_diagram_model(sheet: &CharacterSheetState) -> EquipLoadoutDia
     };
 
     let mut push_item = |target_key: String, item: EquipDiagramItem| {
+        let overt = item.assess.is_overt_impossible_to_conceal;
         if let Some(c) = containers.iter_mut().find(|c| c.key == target_key) {
-            c.has_overt |= item.is_overt;
+            c.has_overt |= overt;
             c.items.push(item);
         } else if target_key == "pack:UNASSIGNED" {
             unassigned_pack.total_mass_kg += item.total_mass_kg;
-            unassigned_pack.has_overt |= item.is_overt;
+            unassigned_pack.has_overt |= overt;
             unassigned_pack.items.push(item);
         } else if let Some(z) = body_zones.get_mut(&target_key) {
             z.total_mass_kg += item.total_mass_kg;
-            z.has_overt |= item.is_overt;
+            z.has_overt |= overt;
             z.items.push(item);
         }
     };
 
-    for r_id in &sheet.equipped_ranged_ids {
-        if let Some(spec) = lookup_firearm_preset(r_id) {
-            let placement = resolve_ranged_placement(sheet, r_id, spec.overall_length_cm);
-            let qty = placement.quantity.max(1);
-            let total_mass_kg = spec.loaded_weight_kg * f64::from(qty);
-            let assess = evaluate_item_carry_access(
-                placement.slot,
-                placement.container,
-                spec.overall_length_cm,
-                spec.loaded_weight_kg,
-            );
-            let target = resolve_item_hotspot_key(
-                placement.slot,
-                placement.container,
-                "chest",
-                first_pack,
-            );
-            push_item(
-                target,
-                EquipDiagramItem {
-                    item_key: format!("ranged:{r_id}"),
-                    name: spec.name.to_string(),
-                    category: "Firearm",
-                    subtitle: format!("{} · {:.0}cm", spec.ammo.name, spec.overall_length_cm),
-                    quantity: qty,
-                    total_mass_kg,
-                    slot: placement.slot,
-                    container: placement.container,
-                    access_ticks: assess.access_ticks,
-                    access_seconds: assess.access_seconds,
-                    is_overt: assess.is_overt_impossible_to_conceal,
-                    concealment_label: assess.concealment_label,
-                    spot_delta_ext: assess.spot_delta_ext,
-                },
-            );
-        }
-    }
-
-    for &mw_id in &sheet.equipped_melee {
-        let mass_kg = mw_id.mass_kg();
-        if mass_kg <= 0.01 {
+    for entry in sheet.iter_carried_items() {
+        if matches!(entry.item_key, CarryItemKey::Melee(_)) && entry.unit_mass_kg <= 0.01 {
             continue;
         }
-        let spec = mw_id.spec();
-        let placement = resolve_melee_placement(sheet, mw_id);
-        let qty = placement.quantity.max(1);
-        let total_mass_kg = mass_kg * f64::from(qty);
-        let len_cm = if mass_kg > 1.0 { 75.0 } else { 24.0 };
+        let p = sheet.carry_placements.get(&entry.key);
+        let slot = p.map(|x| x.slot).unwrap_or(entry.default_slot);
+        let container = if p.is_some() {
+            p.and_then(|x| x.container)
+        } else {
+            entry.default_container
+        };
+        let qty = if entry.fixed_quantity_one {
+            1
+        } else {
+            p.map_or(1, |x| x.quantity.max(1))
+        };
+        let total_mass_kg = entry.unit_mass_kg * f64::from(qty);
         let assess =
-            evaluate_item_carry_access(placement.slot, placement.container, len_cm, mass_kg);
-        let target =
-            resolve_item_hotspot_key(placement.slot, placement.container, "waist", first_pack);
+            evaluate_item_carry_access(slot, container, entry.length_cm, entry.unit_mass_kg);
+        let worn_hint = match entry.item_key {
+            CarryItemKey::Ranged(_) => "chest",
+            CarryItemKey::Melee(_) | CarryItemKey::Custom(_) => "waist",
+            CarryItemKey::Armor(a_id) => worn_armor_body_zone_key(a_id),
+            CarryItemKey::Gear(g_id) => worn_gear_body_zone_key(g_id, &entry.name),
+        };
+        let target = resolve_item_hotspot_key(slot, container, worn_hint, first_pack);
         push_item(
             target,
             EquipDiagramItem {
-                item_key: format!("melee:{}", mw_id as usize),
-                name: spec.name.to_string(),
-                category: "Melee",
-                subtitle: format!("Reach {}-{} · {}t", spec.min_reach, spec.max_reach, spec.base_tc),
+                item_key: entry.key,
+                name: entry.name,
+                category: entry.category_label,
+                subtitle: entry.subtitle,
                 quantity: qty,
                 total_mass_kg,
-                slot: placement.slot,
-                container: placement.container,
-                access_ticks: assess.access_ticks,
-                access_seconds: assess.access_seconds,
-                is_overt: assess.is_overt_impossible_to_conceal,
-                concealment_label: assess.concealment_label,
-                spot_delta_ext: assess.spot_delta_ext,
-            },
-        );
-    }
-
-    for &ar_id in &sheet.equipped_armor {
-        let spec = ar_id.spec();
-        let placement = resolve_armor_placement(sheet, ar_id);
-        let assess = evaluate_item_carry_access(
-            placement.slot,
-            placement.container,
-            45.0,
-            spec.weight_kg,
-        );
-        let worn_hint = worn_armor_body_zone_key(ar_id);
-        let target =
-            resolve_item_hotspot_key(placement.slot, placement.container, worn_hint, first_pack);
-        push_item(
-            target,
-            EquipDiagramItem {
-                item_key: format!("armor:{}", ar_id as usize),
-                name: spec.name.to_string(),
-                category: "Armor",
-                subtitle: format!(
-                    "PR {} / BTD {} · {}",
-                    spec.pr_ballistic, spec.blunt_trauma_dampening_btd, spec.encumbered_zones
-                ),
-                quantity: 1,
-                total_mass_kg: spec.weight_kg,
-                slot: placement.slot,
-                container: placement.container,
-                access_ticks: assess.access_ticks,
-                access_seconds: assess.access_seconds,
-                is_overt: assess.is_overt_impossible_to_conceal,
-                concealment_label: assess.concealment_label,
-                spot_delta_ext: assess.spot_delta_ext,
-            },
-        );
-    }
-
-    for g in &sheet.field_gear {
-        let (def_len, _, placement) = resolve_gear_placement(sheet, &g.id);
-        let qty = placement.quantity.max(1);
-        let total_mass_kg = g.mass_kg * f64::from(qty);
-        let assess =
-            evaluate_item_carry_access(placement.slot, placement.container, def_len, g.mass_kg);
-        let worn_hint = worn_gear_body_zone_key(&g.id, &g.name);
-        let target =
-            resolve_item_hotspot_key(placement.slot, placement.container, worn_hint, first_pack);
-        push_item(
-            target,
-            EquipDiagramItem {
-                item_key: format!("gear:{}", g.id),
-                name: g.name.clone(),
-                category: "Gear",
-                subtitle: if g.tool_mod != 0 {
-                    format!("{} · {:+} Δ_tool", g.category, g.tool_mod)
-                } else {
-                    g.category.clone()
-                },
-                quantity: qty,
-                total_mass_kg,
-                slot: placement.slot,
-                container: placement.container,
-                access_ticks: assess.access_ticks,
-                access_seconds: assess.access_seconds,
-                is_overt: assess.is_overt_impossible_to_conceal,
-                concealment_label: assess.concealment_label,
-                spot_delta_ext: assess.spot_delta_ext,
-            },
-        );
-    }
-
-    for c_item in &sheet.custom_items {
-        let placement = resolve_custom_placement(sheet, &c_item.id);
-        let qty = placement.quantity.max(1);
-        let total_mass_kg = c_item.unit_mass_kg * f64::from(qty);
-        let assess = evaluate_item_carry_access(
-            placement.slot,
-            placement.container,
-            c_item.length_cm,
-            c_item.unit_mass_kg,
-        );
-        let target =
-            resolve_item_hotspot_key(placement.slot, placement.container, "waist", first_pack);
-        push_item(
-            target,
-            EquipDiagramItem {
-                item_key: format!("custom:{}", c_item.id),
-                name: c_item.name.clone(),
-                category: "Custom",
-                subtitle: if c_item.notes.is_empty() {
-                    "Custom Carried Item".to_string()
-                } else {
-                    c_item.notes.clone()
-                },
-                quantity: qty,
-                total_mass_kg,
-                slot: placement.slot,
-                container: placement.container,
-                access_ticks: assess.access_ticks,
-                access_seconds: assess.access_seconds,
-                is_overt: assess.is_overt_impossible_to_conceal,
-                concealment_label: assess.concealment_label,
-                spot_delta_ext: assess.spot_delta_ext,
+                slot,
+                container,
+                assess,
             },
         );
     }
@@ -712,8 +569,9 @@ pub fn build_equip_diagram_model(sheet: &CharacterSheetState) -> EquipLoadoutDia
 
     for z in body_zones.values_mut() {
         z.items.sort_by(|a, b| {
-            a.access_ticks
-                .cmp(&b.access_ticks)
+            a.assess
+                .access_ticks
+                .cmp(&b.assess.access_ticks)
                 .then_with(|| b.total_mass_kg.total_cmp(&a.total_mass_kg))
                 .then_with(|| a.name.cmp(&b.name))
         });
@@ -733,7 +591,10 @@ pub fn build_equip_diagram_model(sheet: &CharacterSheetState) -> EquipLoadoutDia
     }
 }
 
-fn hotspot_colors(h: Option<&EquipHotspotSummary>, is_selected: bool) -> (&'static str, &'static str) {
+fn hotspot_colors(
+    h: Option<&EquipHotspotSummary>,
+    is_selected: bool,
+) -> (&'static str, &'static str) {
     let Some(h) = h else {
         return ("rgba(15, 23, 42, 0.72)", "#334155");
     };
@@ -792,11 +653,7 @@ fn badge_count_mass(h: Option<&EquipHotspotSummary>) -> String {
     }
 }
 
-fn render_primary_back_pack_svg(
-    out: &mut String,
-    h: &EquipHotspotSummary,
-    is_selected: bool,
-) {
+fn render_primary_back_pack_svg(out: &mut String, h: &EquipHotspotSummary, is_selected: bool) {
     let (fill, stroke) = hotspot_colors(Some(h), is_selected);
     let cls = zone_group_class(is_selected);
     let ev = hotspot_events(&h.key);
@@ -1267,7 +1124,13 @@ fn format_worn_rigs_block(h: &EquipHotspotSummary) -> String {
     let names: Vec<String> = h
         .worn_rigs
         .iter()
-        .map(|r| format!("{} ({:.2} kg)", escape_html(r.rig_id.label()), r.empty_mass_kg))
+        .map(|r| {
+            format!(
+                "{} ({:.2} kg)",
+                escape_html(r.rig_id.label()),
+                r.empty_mass_kg
+            )
+        })
         .collect();
     format!(
         r#"<div class="char-equip-tip-meta"><strong>Rigs / Mounts:</strong> {}</div>"#,
@@ -1295,9 +1158,7 @@ fn format_hotspot_items_html(h: &EquipHotspotSummary, max_items: Option<usize>) 
         if h.is_container {
             let comp = compartment_heading(item.slot);
             if last_comp != Some(comp) {
-                rows.push_str(&format!(
-                    r#"<div class="char-equip-tip-comp">{comp}</div>"#
-                ));
+                rows.push_str(&format!(r#"<div class="char-equip-tip-comp">{comp}</div>"#));
                 last_comp = Some(comp);
             }
         }
@@ -1315,12 +1176,12 @@ fn format_hotspot_items_html(h: &EquipHotspotSummary, max_items: Option<usize>) 
                 escape_html(short_slot_label(item.slot))
             )
         };
-        let sig_pill = if item.is_overt {
+        let sig_pill = if item.assess.is_overt_impossible_to_conceal {
             r#"<span class="pill pill-overt">Overt</span>"#.to_string()
         } else {
             format!(
                 r#"<span class="pill pill-concealed">Spot {:+}</span>"#,
-                item.spot_delta_ext
+                item.assess.spot_delta_ext
             )
         };
         rows.push_str(&format!(
@@ -1335,8 +1196,8 @@ fn format_hotspot_items_html(h: &EquipHotspotSummary, max_items: Option<usize>) 
                 </div>
             </div>"#,
             name = escape_html(&item.name),
-            ticks = item.access_ticks,
-            secs = item.access_seconds,
+            ticks = item.assess.access_ticks,
+            secs = item.assess.access_seconds,
             mass = item.total_mass_kg,
         ));
         shown += 1;
@@ -1349,7 +1210,10 @@ fn format_hotspot_items_html(h: &EquipHotspotSummary, max_items: Option<usize>) 
         ));
     }
 
-    (format!(r#"<div class="char-equip-tip-list">{rows}</div>"#), shown)
+    (
+        format!(r#"<div class="char-equip-tip-list">{rows}</div>"#),
+        shown,
+    )
 }
 
 /// Formats the floating pop-up hover card HTML and estimated height (`px`) for a body zone or container key.
@@ -1490,7 +1354,12 @@ pub fn format_equipment_zone_inspector_html(
                 .filter(|cs| cs.max_load_kg > 0.0)
                 .map(|cs| format!(" / {:.0}kg max", cs.max_load_kg))
                 .unwrap_or_default();
-            let preview: Vec<String> = c.items.iter().take(3).map(|i| escape_html(&i.name)).collect();
+            let preview: Vec<String> = c
+                .items
+                .iter()
+                .take(3)
+                .map(|i| escape_html(&i.name))
+                .collect();
             let preview_str = if preview.is_empty() {
                 "Empty container".to_string()
             } else if c.items.len() > 3 {
@@ -1516,8 +1385,12 @@ pub fn format_equipment_zone_inspector_html(
                 && h.is_occupied()
             {
                 let key_js = escape_js_single_quoted_attr(key);
-                let preview: Vec<String> =
-                    h.items.iter().take(3).map(|i| escape_html(&i.name)).collect();
+                let preview: Vec<String> = h
+                    .items
+                    .iter()
+                    .take(3)
+                    .map(|i| escape_html(&i.name))
+                    .collect();
                 let preview_str = if preview.is_empty() {
                     h.worn_rigs
                         .iter()
@@ -1760,6 +1633,8 @@ mod tests {
         let ranged_table_slice = &filtered_html[ranged_table_start..ranged_table_end];
         assert!(ranged_table_slice.contains("SIG P320"));
         assert!(!ranged_table_slice.contains("HK416"));
-        assert!(filtered_html.contains("No items in this category stored at the selected location."));
+        assert!(
+            filtered_html.contains("No items in this category stored at the selected location.")
+        );
     }
 }

@@ -397,7 +397,8 @@ async fn test_character_vault_export_import_anticheat_and_assets_emit_iggy_event
     assert!(satyachar_bytes.len() > 15);
 
     // 3. Import signed `.satyachar` bundle (`CHARACTER_IMPORTED` event)
-    let b64_bundle = satya_web::wasm_client::encode_base64_bytes(&satyachar_bytes);
+    let b64_bundle =
+        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &satyachar_bytes);
     let import_res = app
         .clone()
         .oneshot(
@@ -428,7 +429,10 @@ async fn test_character_vault_export_import_anticheat_and_assets_emit_iggy_event
     );
 
     // 4. Upload a multimodal asset (`CHARACTER_ASSET_UPLOADED` event) and fetch it
-    let fake_glb_b64 = satya_web::wasm_client::encode_base64_bytes(b"glTF\x02\x00\x00\x00");
+    let fake_glb_b64 = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        b"glTF\x02\x00\x00\x00",
+    );
     let asset_res = app
         .clone()
         .oneshot(
@@ -2014,7 +2018,11 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         .authenticate_user("marcus_recon", "satya-truth-2026")
         .await
         .unwrap();
-    let gm_user = state.auth.verify_auth_token(&gm_auth.auth_token).await.unwrap();
+    let gm_user = state
+        .auth
+        .verify_auth_token(&gm_auth.auth_token)
+        .await
+        .unwrap();
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
@@ -2298,7 +2306,10 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
                     "/api/sessions/nonexistent-sid-999/memories/{}",
                     created_mem.memory_id
                 ))
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2313,7 +2324,10 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             Request::builder()
                 .method("GET")
                 .uri("/api/sessions/w2-gm-vault/npcs")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2327,7 +2341,10 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             Request::builder()
                 .method("GET")
                 .uri("/api/sessions/w2-gm-vault/world-ledger")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2351,13 +2368,20 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         zone_label: None,
         visibility: MessageVisibility::GmOnly,
     });
-    let filtered_ct = AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, None, false);
+    let filtered_ct =
+        AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, None, false);
     assert!(filtered_ct.combatants.is_empty());
 
     // C3: Importing over existing session by non-GM fails.
     let (_, _, _, mut marcus_part) = state
         .auth
-        .join_session(&marcus_user, "w2-gm-vault", "gm-pass", SessionRole::Player, None)
+        .join_session(
+            &marcus_user,
+            "w2-gm-vault",
+            "gm-pass",
+            SessionRole::Player,
+            None,
+        )
         .await
         .unwrap();
     let _ = &mut marcus_part;
@@ -2372,7 +2396,10 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/import")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
                     serde_json::to_vec(&ImportSessionSnapshotRequest {
@@ -2441,7 +2468,10 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         .unwrap();
     assert_eq!(roll_resp.status(), StatusCode::OK);
     assert!(gm_rx.try_recv().is_ok());
-    assert!(pl_rx.try_recv().is_err(), "GM_ONLY roll leaked to player socket");
+    assert!(
+        pl_rx.try_recv().is_err(),
+        "GM_ONLY roll leaked to player socket"
+    );
 
     // H2: Stale conn_id unregister does not drop active newer tab.
     assert!(
@@ -2449,7 +2479,11 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             .unregister_ws_socket("w2-gm-vault", &marcus_user.user_id, 999)
             .await
     );
-    assert!(state.has_active_ws_socket("w2-gm-vault", &marcus_user.user_id).await);
+    assert!(
+        state
+            .has_active_ws_socket("w2-gm-vault", &marcus_user.user_id)
+            .await
+    );
 
     // Silence unused imports warning if SessionHistorySnapshot isn't matched explicitly.
     let _snap_check: Option<SessionHistorySnapshot> = None;
@@ -2464,8 +2498,7 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir =
-        std::env::temp_dir().join(format!("satya_ai_gm_npc_sync_{}", Uuid::now_v7()));
+    let temp_dir = std::env::temp_dir().join(format!("satya_ai_gm_npc_sync_{}", Uuid::now_v7()));
     let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
         .await
         .unwrap();
@@ -2538,13 +2571,9 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
         .unwrap();
     assert_eq!(gen_res.status(), StatusCode::OK);
     let gen_bytes = to_bytes(gen_res.into_body(), 128 * 1024).await.unwrap();
-    let gen_resp: satya_schema::GenerateNpcResponse =
-        serde_json::from_slice(&gen_bytes).unwrap();
+    let gen_resp: satya_schema::GenerateNpcResponse = serde_json::from_slice(&gen_bytes).unwrap();
     assert_eq!(gen_resp.npc.character_name, "Cliff Reed");
-    assert_eq!(
-        gen_resp.npc.faction_id.as_deref(),
-        Some("GOVERNMENT_DAISE")
-    );
+    assert_eq!(gen_resp.npc.faction_id.as_deref(), Some("GOVERNMENT_DAISE"));
 
     // 2. WebSocket broadcast notifies connected Notebook clients without leaking secrets
     let ws_raw = pl_rx
@@ -2565,7 +2594,10 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
             Request::builder()
                 .method("GET")
                 .uri("/api/sessions/ai-gm-npc-sync/npcs")
-                .header("Authorization", format!("Bearer {}", player_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", player_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -2573,8 +2605,7 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
         .unwrap();
     assert_eq!(list_res.status(), StatusCode::OK);
     let list_bytes = to_bytes(list_res.into_body(), 128 * 1024).await.unwrap();
-    let list_resp: satya_schema::SessionNpcsResponse =
-        serde_json::from_slice(&list_bytes).unwrap();
+    let list_resp: satya_schema::SessionNpcsResponse = serde_json::from_slice(&list_bytes).unwrap();
     assert!(!list_resp.viewer_can_see_gm_secrets);
     assert_eq!(list_resp.npcs.len(), 1);
     assert_eq!(list_resp.npcs[0].character_name, "Cliff Reed");
@@ -2665,7 +2696,10 @@ async fn test_solo_gm_session_rules_and_resume_upgrade() {
         .get_session_gm_context("solo-cogm-test")
         .await
         .unwrap();
-    assert_eq!(ctx.operating_mode, satya_schema::AiGmOperatingMode::SoloCoGm);
+    assert_eq!(
+        ctx.operating_mode,
+        satya_schema::AiGmOperatingMode::SoloCoGm
+    );
 
     // Upgrade from solo Player AI-GM session to SoloGm on resume
     state
@@ -3193,13 +3227,9 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
         .unwrap(),
     )
     .unwrap();
-    assert!(
-        player_cat
-            .chapters
-            .iter()
-            .any(|c| c.relative_path.ends_with("major_and_minor_characters.md")
-                && c.visibility == "PUBLIC")
-    );
+    assert!(player_cat.chapters.iter().any(|c| {
+        c.relative_path.ends_with("major_and_minor_characters.md") && c.visibility == "PUBLIC"
+    }));
     assert!(
         !player_cat
             .chapters
@@ -3220,9 +3250,12 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
         .await
         .unwrap();
     assert_eq!(pub_chap_res.status(), StatusCode::OK);
-    let pub_doc: satya_schema::CampaignLoreChapterDocument =
-        serde_json::from_slice(&to_bytes(pub_chap_res.into_body(), 256 * 1024).await.unwrap())
-            .unwrap();
+    let pub_doc: satya_schema::CampaignLoreChapterDocument = serde_json::from_slice(
+        &to_bytes(pub_chap_res.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
     assert!(pub_doc.rendered_html.contains("Dr. Budi Bandajara"));
     assert!(pub_doc.rendered_html.contains("Alex Wen"));
 
@@ -3534,13 +3567,7 @@ async fn test_owner_and_member_resume_without_password_or_with_stale_password() 
     // 7. Owner calls join_session with empty or wrong password -> succeeds for owner's existing GM role
     state
         .auth
-        .join_session(
-            &gm_re_user,
-            "owner-resume-room",
-            "",
-            SessionRole::Gm,
-            None,
-        )
+        .join_session(&gm_re_user, "owner-resume-room", "", SessionRole::Gm, None)
         .await
         .expect("Owner must join own session with empty password");
     state
@@ -3613,7 +3640,6 @@ async fn test_owner_and_member_resume_without_password_or_with_stale_password() 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
-
 #[tokio::test]
 async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
     use axum::body::{Body, to_bytes};
@@ -3634,10 +3660,7 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             .to_string_lossy()
             .to_string();
     }
-    cfg.auth.database_url = temp_dir
-        .join("wave1_sec.db")
-        .to_string_lossy()
-        .to_string();
+    cfg.auth.database_url = temp_dir.join("wave1_sec.db").to_string_lossy().to_string();
     cfg.quotas.max_total_sessions_per_gm = 2;
 
     let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
@@ -3659,7 +3682,11 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
         .await
         .unwrap();
 
-    let gm_user = state.auth.verify_auth_token(&gm_auth.auth_token).await.unwrap();
+    let gm_user = state
+        .auth
+        .verify_auth_token(&gm_auth.auth_token)
+        .await
+        .unwrap();
     let _sara_gm = state
         .auth
         .set_user_account_role("sara_valkyrie", AccountRole::Gm)
@@ -3767,7 +3794,10 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             Request::builder()
                 .method("GET")
                 .uri(&asset_uri)
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -3881,7 +3911,10 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/import")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
                 .body(Body::from(
                     serde_json::to_vec(&ImportSessionSnapshotRequest {
@@ -4019,17 +4052,21 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/leave")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
-                .body(Body::from(json!({ "session_id": "w1-gm-orig" }).to_string()))
+                .body(Body::from(
+                    json!({ "session_id": "w1-gm-orig" }).to_string(),
+                ))
                 .unwrap(),
         )
         .await
         .unwrap();
     assert_eq!(leave_res.status(), StatusCode::OK);
     let leave_json: serde_json::Value =
-        serde_json::from_slice(&to_bytes(leave_res.into_body(), 16 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(leave_res.into_body(), 16 * 1024).await.unwrap()).unwrap();
     assert_eq!(leave_json["remaining_roster"].as_array().unwrap().len(), 0);
 
     // 4. Duplicate pending join request -> 409; concurrent decide vs cancel -> exactly one 200 and one 409
@@ -4039,9 +4076,14 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/w1-gm-orig/join-requests")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
-                .body(Body::from(json!({ "requested_role": "PLAYER" }).to_string()))
+                .body(Body::from(
+                    json!({ "requested_role": "PLAYER" }).to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -4057,9 +4099,14 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
             Request::builder()
                 .method("POST")
                 .uri("/api/sessions/w1-gm-orig/join-requests")
-                .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+                .header(
+                    "Authorization",
+                    format!("Bearer {}", marcus_auth.auth_token),
+                )
                 .header("Content-Type", "application/json")
-                .body(Body::from(json!({ "requested_role": "PLAYER" }).to_string()))
+                .body(Body::from(
+                    json!({ "requested_role": "PLAYER" }).to_string(),
+                ))
                 .unwrap(),
         )
         .await
@@ -4079,7 +4126,10 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
         Request::builder()
             .method("DELETE")
             .uri(format!("/api/join-requests/{req_id}"))
-            .header("Authorization", format!("Bearer {}", marcus_auth.auth_token))
+            .header(
+                "Authorization",
+                format!("Bearer {}", marcus_auth.auth_token),
+            )
             .body(Body::empty())
             .unwrap(),
     );

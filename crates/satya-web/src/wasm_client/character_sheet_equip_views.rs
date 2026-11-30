@@ -6,7 +6,7 @@
 //! tables and equipment loadout tables remain modular and host-testable.
 
 use crate::wasm_client::character_sheet::{
-    CANONICAL_FIREARM_PRESETS, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
+    CANONICAL_FIREARM_PRESETS, CarryItemKey, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
     LOAD_BEARING_CATALOG, lookup_firearm_preset,
 };
 pub use crate::wasm_client::character_sheet_equip_diagram::*;
@@ -122,6 +122,105 @@ fn enc_tier_label(tier_num: u8) -> &'static str {
         3 => "Heavy / March Load",
         _ => "Overloaded / Staggering",
     }
+}
+
+struct GearCustomRowView<'a> {
+    item_key: CarryItemKey<'a>,
+    name: &'a str,
+    notes: &'a str,
+    link_mode: Option<satya_engine::DroneControlLinkMode>,
+    category: &'a str,
+    unit_mass_kg: f64,
+    length_cm: f64,
+    tool_mod: i32,
+    remove_action: &'static str,
+    remove_arg: &'a str,
+}
+
+fn format_gear_or_custom_row_html(
+    sheet: &CharacterSheetState,
+    placement: &crate::wasm_client::character_sheet::CarryPlacementState,
+    worn_zone_hint: &'static str,
+    first_pack: Option<LoadBearingRigId>,
+    active_zone: Option<&str>,
+    filter_active: bool,
+    row: GearCustomRowView<'_>,
+) -> Option<String> {
+    let row_zone = resolve_item_hotspot_key(
+        placement.slot,
+        placement.container,
+        worn_zone_hint,
+        first_pack,
+    );
+    if filter_active && active_zone != Some(row_zone.as_str()) {
+        return None;
+    }
+    let row_cls = if active_zone == Some(row_zone.as_str()) {
+        r#" class="char-row-selected""#
+    } else {
+        ""
+    };
+    let key = row.item_key.format_key();
+    let key_js = escape_js_single_quoted_attr(&key);
+    let arg_js = escape_js_single_quoted_attr(row.remove_arg);
+    let qty = placement.quantity.max(1);
+    let total_mass = row.unit_mass_kg * f64::from(qty);
+    let assess = evaluate_item_carry_access(
+        placement.slot,
+        placement.container,
+        row.length_cm,
+        row.unit_mass_kg,
+    );
+    let carry_cell = format_carry_controls_cell(
+        &key,
+        placement.slot,
+        placement.container,
+        &sheet.load_bearing_rigs,
+    );
+    let access_cell = format_access_conceal_cell(
+        placement.slot,
+        placement.container,
+        row.length_cm,
+        row.unit_mass_kg,
+    );
+    let link_badge = row
+        .link_mode
+        .map(|m| {
+            format!(
+                r#"<span class="pill pill-active">{}</span> "#,
+                escape_html(m.label())
+            )
+        })
+        .unwrap_or_default();
+    Some(format!(
+        r#"<tr{row_cls}>
+            <td>
+                <strong>{name}</strong>
+                <div class="stat-note">{link_badge}{notes}</div>
+            </td>
+            <td><span class="wiz-char-code">{cat}</span></td>
+            <td>
+                <div class="char-qty-ctrl">
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '-1')">-</button>
+                    <span class="mono"><strong>{qty}</strong></span>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '1')">+</button>
+                </div>
+            </td>
+            <td>{carry_cell}</td>
+            <td>{access_cell}</td>
+            <td class="mono"><strong>{total_mass:.2} kg</strong> <span class="stat-note">({erg:.1}x)</span></td>
+            <td class="mono">{mod_val:+} Δ_tool</td>
+            <td>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('{act}', '{arg_js}')">Remove</button>
+            </td>
+        </tr>"#,
+        name = escape_html(row.name),
+        notes = escape_html(row.notes),
+        cat = escape_html(row.category),
+        erg = assess.ergonomic_method.ergonomic_factor(),
+        mod_val = row.tool_mod,
+        act = row.remove_action,
+    ))
 }
 
 /// Formats the Equipment Loadout section: Load-Bearing Rigs/Packs, Ranged Firearms (with live Ballistics),
@@ -455,7 +554,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             let access_cell = format_access_conceal_cell(
                 placement.slot,
                 placement.container,
-                if mass_kg > 1.0 { 75.0 } else { 24.0 },
+                crate::wasm_client::character_sheet::default_melee_length_cm(mass_kg),
                 mass_kg,
             );
             let total_reach =
@@ -492,12 +591,11 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         })
         .collect::<Vec<_>>()
         .join("");
-    let melee_rows =
-        if melee_rows.is_empty() && filter_active && !sheet.equipped_melee.is_empty() {
-            empty_filter_row(7)
-        } else {
-            melee_rows
-        };
+    let melee_rows = if melee_rows.is_empty() && filter_active && !sheet.equipped_melee.is_empty() {
+        empty_filter_row(7)
+    } else {
+        melee_rows
+    };
 
     let melee_options: String = MELEE_WEAPON_CATALOG
         .iter()
@@ -574,12 +672,11 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         })
         .collect::<Vec<_>>()
         .join("");
-    let armor_rows =
-        if armor_rows.is_empty() && filter_active && !sheet.equipped_armor.is_empty() {
-            empty_filter_row(7)
-        } else {
-            armor_rows
-        };
+    let armor_rows = if armor_rows.is_empty() && filter_active && !sheet.equipped_armor.is_empty() {
+        empty_filter_row(7)
+    } else {
+        armor_rows
+    };
 
     let armor_options: String = ARMOR_CATALOG
         .iter()
@@ -602,131 +699,54 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .filter_map(|g| {
             let (def_len, link_mode, placement) = resolve_gear_placement(sheet, &g.id);
             let worn_hint = worn_gear_body_zone_key(&g.id, &g.name);
-            let row_zone = resolve_item_hotspot_key(
-                placement.slot,
-                placement.container,
+            format_gear_or_custom_row_html(
+                sheet,
+                &placement,
                 worn_hint,
                 first_pack,
-            );
-            if filter_active && active_zone != Some(row_zone.as_str()) {
-                return None;
-            }
-            let row_cls = row_class_attr(&row_zone);
-            let id_js = escape_js_single_quoted_attr(&g.id);
-            let key = format!("gear:{}", g.id);
-            let key_js = escape_js_single_quoted_attr(&key);
-            let qty = placement.quantity.max(1);
-            let total_mass = g.mass_kg * f64::from(qty);
-            let assess = evaluate_item_carry_access(
-                placement.slot,
-                placement.container,
-                def_len,
-                g.mass_kg,
-            );
-            let carry_cell = format_carry_controls_cell(
-                &key,
-                placement.slot,
-                placement.container,
-                &sheet.load_bearing_rigs,
-            );
-            let access_cell = format_access_conceal_cell(
-                placement.slot,
-                placement.container,
-                def_len,
-                g.mass_kg,
-            );
-            let link_badge = link_mode
-                .map(|m| format!(r#"<span class="pill pill-active">{}</span> "#, escape_html(m.label())))
-                .unwrap_or_default();
-            Some(format!(
-                r#"<tr{row_cls}>
-                    <td>
-                        <strong>{name}</strong>
-                        <div class="stat-note">{link_badge}{notes}</div>
-                    </td>
-                    <td><span class="wiz-char-code">{cat}</span></td>
-                    <td>
-                        <div class="char-qty-ctrl">
-                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '-1')">-</button>
-                            <span class="mono"><strong>{qty}</strong></span>
-                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '1')">+</button>
-                        </div>
-                    </td>
-                    <td>{carry_cell}</td>
-                    <td>{access_cell}</td>
-                    <td class="mono"><strong>{total_mass:.2} kg</strong> <span class="stat-note">({erg:.1}x)</span></td>
-                    <td class="mono">{mod_val:+} Δ_tool</td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_gear', '{id_js}')">Remove</button>
-                    </td>
-                </tr>"#,
-                name = escape_html(&g.name),
-                cat = escape_html(&g.category),
-                erg = assess.ergonomic_method.ergonomic_factor(),
-                mod_val = g.tool_mod,
-                notes = escape_html(&g.notes),
-            ))
+                active_zone,
+                filter_active,
+                GearCustomRowView {
+                    item_key: CarryItemKey::Gear(&g.id),
+                    name: &g.name,
+                    notes: &g.notes,
+                    link_mode,
+                    category: &g.category,
+                    unit_mass_kg: g.mass_kg,
+                    length_cm: def_len,
+                    tool_mod: g.tool_mod,
+                    remove_action: "remove_gear",
+                    remove_arg: &g.id,
+                },
+            )
         })
         .collect::<Vec<_>>()
         .join("");
 
     for c_item in &sheet.custom_items {
         let placement = resolve_custom_placement(sheet, &c_item.id);
-        let row_zone =
-            resolve_item_hotspot_key(placement.slot, placement.container, "waist", first_pack);
-        if filter_active && active_zone != Some(row_zone.as_str()) {
-            continue;
+        if let Some(html) = format_gear_or_custom_row_html(
+            sheet,
+            &placement,
+            "waist",
+            first_pack,
+            active_zone,
+            filter_active,
+            GearCustomRowView {
+                item_key: CarryItemKey::Custom(&c_item.id),
+                name: &c_item.name,
+                notes: &c_item.notes,
+                link_mode: None,
+                category: "Custom",
+                unit_mass_kg: c_item.unit_mass_kg,
+                length_cm: c_item.length_cm,
+                tool_mod: 0,
+                remove_action: "remove_custom",
+                remove_arg: &c_item.id,
+            },
+        ) {
+            gear_rows.push_str(&html);
         }
-        let row_cls = row_class_attr(&row_zone);
-        let id_js = escape_js_single_quoted_attr(&c_item.id);
-        let key = format!("custom:{}", c_item.id);
-        let key_js = escape_js_single_quoted_attr(&key);
-        let qty = placement.quantity.max(1);
-        let total_mass = c_item.unit_mass_kg * f64::from(qty);
-        let assess = evaluate_item_carry_access(
-            placement.slot,
-            placement.container,
-            c_item.length_cm,
-            c_item.unit_mass_kg,
-        );
-        let carry_cell = format_carry_controls_cell(
-            &key,
-            placement.slot,
-            placement.container,
-            &sheet.load_bearing_rigs,
-        );
-        let access_cell = format_access_conceal_cell(
-            placement.slot,
-            placement.container,
-            c_item.length_cm,
-            c_item.unit_mass_kg,
-        );
-        gear_rows.push_str(&format!(
-            r#"<tr{row_cls}>
-                <td>
-                    <strong>{name}</strong>
-                    <div class="stat-note">{notes}</div>
-                </td>
-                <td><span class="wiz-char-code">Custom</span></td>
-                <td>
-                    <div class="char-qty-ctrl">
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '-1')">-</button>
-                        <span class="mono"><strong>{qty}</strong></span>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateCarry('{key_js}', 'qty_delta', '1')">+</button>
-                    </div>
-                </td>
-                <td>{carry_cell}</td>
-                <td>{access_cell}</td>
-                <td class="mono"><strong>{total_mass:.2} kg</strong> <span class="stat-note">({erg:.1}x)</span></td>
-                <td class="mono">0 Δ_tool</td>
-                <td>
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_custom', '{id_js}')">Remove</button>
-                </td>
-            </tr>"#,
-            name = escape_html(&c_item.name),
-            notes = escape_html(&c_item.notes),
-            erg = assess.ergonomic_method.ergonomic_factor(),
-        ));
     }
     if gear_rows.is_empty()
         && filter_active

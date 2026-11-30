@@ -790,7 +790,12 @@ pub(crate) fn build_derelict_corridor(b: &mut SectorBuilder) {
     let clear_ring = w >= 14 && h >= 12;
     let scale = (w * h / 120).clamp(1, 5) as usize;
     b.scatter_in(PropKind::HullDebris, spine, (2 * scale).min(5), clear_ring);
-    b.scatter_in(PropKind::SciFiCargoPod, whole, (2 * scale).min(6), clear_ring);
+    b.scatter_in(
+        PropKind::SciFiCargoPod,
+        whole,
+        (2 * scale).min(6),
+        clear_ring,
+    );
     b.scatter_in(PropKind::DrumCluster, whole, 3 * scale, clear_ring);
     b.scatter_in(PropKind::WoodCrate, whole, 2 * scale, clear_ring);
 }
@@ -925,7 +930,12 @@ pub(crate) fn build_orbital_airlock(b: &mut SectorBuilder) {
         y1: (h - if clear_ring { 3 } else { 1 }).max(4),
     };
     let scale = (w * h / 120).clamp(1, 5) as usize;
-    b.scatter_in(PropKind::SciFiCargoPod, cargo_bounds, (2 * scale).min(5), clear_ring);
+    b.scatter_in(
+        PropKind::SciFiCargoPod,
+        cargo_bounds,
+        (2 * scale).min(5),
+        clear_ring,
+    );
     b.scatter_in(PropKind::HullDebris, cargo_bounds, scale.min(2), clear_ring);
     b.scatter_in(PropKind::WoodCrate, cargo_bounds, 3 * scale, clear_ring);
     b.scatter_in(PropKind::DrumCluster, cargo_bounds, 2 * scale, clear_ring);

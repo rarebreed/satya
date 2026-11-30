@@ -9,6 +9,9 @@ members = [
     "crates/satya-storage",
     "crates/satya-signaling",
     "crates/satya-web",
+    "crates/satya-map-art",
+    "crates/satya-3d-assets",
+    "crates/satya-web-ssr",
     "crates/satya-py",
 ]
 
@@ -59,6 +62,7 @@ wgpu = { version = "24.0", default-features = false, features = ["webgpu", "wgsl
 web-sys = { version = "0.3", features = [
     "AnalyserNode",
     "AudioContext",
+    "CssStyleDeclaration",
     "Document",
     "DomRect",
     "Element",
@@ -67,10 +71,12 @@ web-sys = { version = "0.3", features = [
     "Headers",
     "HtmlButtonElement",
     "HtmlCanvasElement",
+    "HtmlCollection",
     "HtmlElement",
     "HtmlInputElement",
     "HtmlMediaElement",
     "HtmlSelectElement",
+    "HtmlTextAreaElement",
     "HtmlVideoElement",
     "KeyboardEvent",
     "Location",

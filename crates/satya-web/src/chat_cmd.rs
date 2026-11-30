@@ -256,17 +256,6 @@ fn parse_msg_command(rest: &str) -> Result<ChatCommand, String> {
         return Err("Usage: /msg requires a message body after the @recipient(s).".to_string());
     }
 
-    if targets.len() == 1
-        && matches!(
-            targets[0].to_ascii_lowercase().as_str(),
-            "broadcast" | "all" | "public"
-        )
-    {
-        return Ok(ChatCommand::MsgBroadcast {
-            body: remainder.to_string(),
-        });
-    }
-
     // If @broadcast was mixed with other targets, treat @broadcast as broadcasting to all
     if targets.iter().any(|t| {
         matches!(

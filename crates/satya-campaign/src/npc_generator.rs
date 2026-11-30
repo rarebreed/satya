@@ -120,9 +120,7 @@ impl NpcTemplateKind {
                 CareerTermTrack::MilitaryArmy,
                 Some(CareerSpecialty::MilCombatArms),
             ),
-            Self::SyndicateEnforcer => {
-                (CareerTermTrack::OrganizedCrimeCartelSyndicate, None)
-            }
+            Self::SyndicateEnforcer => (CareerTermTrack::OrganizedCrimeCartelSyndicate, None),
             Self::StemEngineer => (
                 CareerTermTrack::UniversityUndergraduate,
                 Some(CareerSpecialty::StemEngineeringHardScience),
@@ -830,43 +828,57 @@ pub fn generate_npc_from_prompt_with_pack(
 
     let num_terms = params.career_terms.clamp(1, satya_engine::MAX_CAREER_TERMS);
     let lower_prompt = params.prompt.to_ascii_lowercase();
-    let (default_track, default_spec) = if lower_prompt.contains("space force") || lower_prompt.contains("orbital") {
+    let (default_track, default_spec) = if lower_prompt.contains("space force")
+        || lower_prompt.contains("orbital")
+    {
         (
             CareerTermTrack::MilitarySpaceForce,
-            Some(if lower_prompt.contains("special") || lower_prompt.contains("sof") {
-                CareerSpecialty::MilSpecialOperations
-            } else {
-                CareerSpecialty::MilOrbitalOperations
-            }),
+            Some(
+                if lower_prompt.contains("special") || lower_prompt.contains("sof") {
+                    CareerSpecialty::MilSpecialOperations
+                } else {
+                    CareerSpecialty::MilOrbitalOperations
+                },
+            ),
         )
-    } else if lower_prompt.contains("corpsman") || lower_prompt.contains("8404") || lower_prompt.contains("sarc") {
+    } else if lower_prompt.contains("corpsman")
+        || lower_prompt.contains("8404")
+        || lower_prompt.contains("sarc")
+    {
         (
             CareerTermTrack::MilitaryNavy,
             Some(CareerSpecialty::MilMedicalCorps),
         )
-    } else if lower_prompt.contains("navy") || lower_prompt.contains("submarine") || lower_prompt.contains("nuclear") {
+    } else if lower_prompt.contains("navy")
+        || lower_prompt.contains("submarine")
+        || lower_prompt.contains("nuclear")
+    {
         (
             CareerTermTrack::MilitaryNavy,
-            Some(if lower_prompt.contains("nuclear") || lower_prompt.contains("reactor") {
-                CareerSpecialty::MilNavyNuclearPower
-            } else if lower_prompt.contains("submarine") || lower_prompt.contains("sonar") {
-                CareerSpecialty::MilNavySubmarine
-            } else if lower_prompt.contains("diver") || lower_prompt.contains("eod") {
-                CareerSpecialty::MilEodDivingCbrn
-            } else if lower_prompt.contains("seal") || lower_prompt.contains("special") {
-                CareerSpecialty::MilSpecialOperations
-            } else {
-                CareerSpecialty::MilNavySurfaceLine
-            }),
+            Some(
+                if lower_prompt.contains("nuclear") || lower_prompt.contains("reactor") {
+                    CareerSpecialty::MilNavyNuclearPower
+                } else if lower_prompt.contains("submarine") || lower_prompt.contains("sonar") {
+                    CareerSpecialty::MilNavySubmarine
+                } else if lower_prompt.contains("diver") || lower_prompt.contains("eod") {
+                    CareerSpecialty::MilEodDivingCbrn
+                } else if lower_prompt.contains("seal") || lower_prompt.contains("special") {
+                    CareerSpecialty::MilSpecialOperations
+                } else {
+                    CareerSpecialty::MilNavySurfaceLine
+                },
+            ),
         )
     } else if lower_prompt.contains("air force") || lower_prompt.contains("fighter pilot") {
         (
             CareerTermTrack::MilitaryAirForce,
-            Some(if lower_prompt.contains("para") || lower_prompt.contains("special") {
-                CareerSpecialty::MilSpecialOperations
-            } else {
-                CareerSpecialty::MilAviation
-            }),
+            Some(
+                if lower_prompt.contains("para") || lower_prompt.contains("special") {
+                    CareerSpecialty::MilSpecialOperations
+                } else {
+                    CareerSpecialty::MilAviation
+                },
+            ),
         )
     } else if lower_prompt.contains("coast guard") {
         (
@@ -876,13 +888,15 @@ pub fn generate_npc_from_prompt_with_pack(
     } else if lower_prompt.contains("marine") {
         (
             CareerTermTrack::MilitaryMarines,
-            Some(if lower_prompt.contains("raider") || lower_prompt.contains("special") {
-                CareerSpecialty::MilSpecialOperations
-            } else if lower_prompt.contains("mechanic") || lower_prompt.contains("armorer") {
-                CareerSpecialty::MilMechanicsOrdnance
-            } else {
-                CareerSpecialty::MilCombatArms
-            }),
+            Some(
+                if lower_prompt.contains("raider") || lower_prompt.contains("special") {
+                    CareerSpecialty::MilSpecialOperations
+                } else if lower_prompt.contains("mechanic") || lower_prompt.contains("armorer") {
+                    CareerSpecialty::MilMechanicsOrdnance
+                } else {
+                    CareerSpecialty::MilCombatArms
+                },
+            ),
         )
     } else if lower_prompt.contains("motor pool")
         || lower_prompt.contains("91b")
@@ -893,7 +907,10 @@ pub fn generate_npc_from_prompt_with_pack(
             CareerTermTrack::MilitaryArmy,
             Some(CareerSpecialty::MilMechanicsOrdnance),
         )
-    } else if lower_prompt.contains("humint") || lower_prompt.contains("psyops") || lower_prompt.contains("35m") {
+    } else if lower_prompt.contains("humint")
+        || lower_prompt.contains("psyops")
+        || lower_prompt.contains("35m")
+    {
         (
             CareerTermTrack::MilitaryArmy,
             Some(CareerSpecialty::MilHumintCiPsyops),
@@ -908,12 +925,18 @@ pub fn generate_npc_from_prompt_with_pack(
             CareerTermTrack::MilitaryArmy,
             Some(CareerSpecialty::MilJagLegal),
         )
-    } else if lower_prompt.contains("lawyer") || lower_prompt.contains("attorney") || lower_prompt.contains("judge") {
+    } else if lower_prompt.contains("lawyer")
+        || lower_prompt.contains("attorney")
+        || lower_prompt.contains("judge")
+    {
         (
             CareerTermTrack::MedicalAndLawProfessional,
             Some(CareerSpecialty::LawSchoolJdClerkship),
         )
-    } else if lower_prompt.contains("agronom") || lower_prompt.contains("agricult") || lower_prompt.contains("forestry") {
+    } else if lower_prompt.contains("agronom")
+        || lower_prompt.contains("agricult")
+        || lower_prompt.contains("forestry")
+    {
         (
             CareerTermTrack::UniversityUndergraduate,
             Some(CareerSpecialty::AgricultureForestryVetSci),
@@ -1383,7 +1406,10 @@ mod tests {
             owner_user_id: "ai_gm_service".to_string(),
         });
         assert_eq!(res.character.character_name, "Cliff Reed");
-        assert_eq!(res.character.faction_id.as_deref(), Some("GOVERNMENT_DAISE"));
+        assert_eq!(
+            res.character.faction_id.as_deref(),
+            Some("GOVERNMENT_DAISE")
+        );
         assert!(verify_character_sheet_legality(&res.character).is_legal);
     }
 }

@@ -21,9 +21,14 @@ from satya_ml.texture_gen.prop_catalog import (
     BATCH_12_INDOOR_TRASH_IDS,
     PILOT_CLINIC_PROP_IDS,
     PROP_SPRITE_CATALOG,
+    PropBatch,
     PropSpriteSpec,
     get_prop_sprite_spec,
     select_prop_sprite_specs,
+)
+from satya_ml.texture_gen.prop_catalog_types import (
+    AspectRatio,
+    ChromaKeyColor,
 )
 from satya_ml.texture_gen.prop_matting import (
     crop_and_fit_rgba,
@@ -55,12 +60,15 @@ from satya_ml.texture_gen.token_catalog import (
     BATCH_SECURITY_IDS,
     PILOT_TOKEN_IDS,
     TOKEN_SPRITE_CATALOG,
+    TokenBatch,
     TokenSpriteSpec,
+    TokenStance,
     get_token_sprite_spec,
     select_token_sprite_specs,
 )
 
 __all__ = [
+    "AspectRatio",
     "BATCH_2_CLINIC_PROP_IDS",
     "BATCH_3_LIVING_BEDROOM_IDS",
     "BATCH_4_KITCHEN_BATH_BAR_IDS",
@@ -81,14 +89,18 @@ __all__ = [
     "BATCH_MOVE_SECURITY_IDS",
     "BATCH_SECURITY_IDS",
     "BATTLEMAP_2D_TEXTURE_CATALOG",
+    "ChromaKeyColor",
     "PILOT_4_IDS",
     "PILOT_CLINIC_PROP_IDS",
     "PILOT_TOKEN_IDS",
     "PROP_SPRITE_CATALOG",
+    "PropBatch",
     "PropSpriteSpec",
     "TOKEN_SPRITE_CATALOG",
     "TextureSpec",
+    "TokenBatch",
     "TokenSpriteSpec",
+    "TokenStance",
     "blend_center_cross_heal",
     "crop_and_fit_rgba",
     "delight_albedo",

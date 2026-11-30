@@ -15,9 +15,7 @@ use axum::{
     response::IntoResponse,
 };
 use chrono::Utc;
-use satya_campaign::{
-    NpcGenerationParams, NpcTemplateKind, generate_npc_from_prompt_with_pack,
-};
+use satya_campaign::{NpcGenerationParams, NpcTemplateKind, generate_npc_from_prompt_with_pack};
 use satya_engine::{CharacteristicCode, PrerequisiteMode, lookup_skill_node};
 use satya_maps::SectorPreset;
 use satya_rules_book::{extract_markdown_headings, render_rules_markdown_to_html, slugify_heading};
@@ -615,7 +613,10 @@ pub fn materialize_starter_npc_entry(
     ch.callsign_or_role = npc.callsign_or_role.clone();
     ch.age_years = npc.age_years;
     ch.faction_id = npc.faction_id.clone();
-    ch.fatigue_level = entry.get("fatigue").and_then(|v| v.as_integer()).unwrap_or(0) as i32;
+    ch.fatigue_level = entry
+        .get("fatigue")
+        .and_then(|v| v.as_integer())
+        .unwrap_or(0) as i32;
     ch.wound_shock_index = entry
         .get("wound_shock")
         .and_then(|v| v.as_integer())
@@ -787,6 +788,7 @@ pub async fn append_omnisearch_lore_and_npc_hits(
                             section_anchor: Some(slugify_heading(heading)),
                             can_delete: false,
                             is_campaign_default: true,
+                            ..Default::default()
                         });
                     }
                 }
@@ -872,6 +874,7 @@ pub async fn append_omnisearch_lore_and_npc_hits(
                     section_anchor: None,
                     can_delete: is_db && access.can_manage,
                     is_campaign_default: !is_db,
+                    is_unloaded_campaign_npc: !is_db,
                 });
             }
         }
@@ -926,6 +929,7 @@ pub async fn append_omnisearch_lore_and_npc_hits(
                     section_anchor: None,
                     can_delete: false,
                     is_campaign_default: true,
+                    ..Default::default()
                 });
             }
         }
@@ -971,6 +975,7 @@ pub async fn append_omnisearch_lore_and_npc_hits(
                 section_anchor: None,
                 can_delete: false,
                 is_campaign_default: true,
+                ..Default::default()
             });
         }
     }
@@ -1238,7 +1243,9 @@ fn read_allowed_lore_chapter(
 }
 
 /// Lists `PUBLIC` campaign lore chapters (`GET /api/campaign/lore`).
-pub async fn list_public_lore_handler(State(state): State<Arc<SignalingAppState>>) -> impl IntoResponse {
+pub async fn list_public_lore_handler(
+    State(state): State<Arc<SignalingAppState>>,
+) -> impl IntoResponse {
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let root = workspace_root();
     (

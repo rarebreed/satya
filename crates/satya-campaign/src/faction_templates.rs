@@ -5,7 +5,9 @@
 use serde::{Deserialize, Serialize};
 
 use satya_engine::define_coded_enum;
-use satya_engine::lifepath_catalog::{CareerSpecialty, CareerTermTrack, HighSchoolTrack, Stage4Path};
+use satya_engine::lifepath_catalog::{
+    CareerSpecialty, CareerTermTrack, HighSchoolTrack, Stage4Path,
+};
 use satya_engine::lifepath_hobbies_events::PersonalHobbyId;
 use satya_engine::psyche_social::PsycheProfile;
 
@@ -824,9 +826,24 @@ pub fn infer_faction_archetype_from_prompt(prompt: &str) -> Option<FactionArchet
             },
         );
     }
-    if has_any(&["plutonomy", "citadel", "oligarch", "reit", "patron", "billionaire", "philanthrop"]) {
+    if has_any(&[
+        "plutonomy",
+        "citadel",
+        "oligarch",
+        "reit",
+        "patron",
+        "billionaire",
+        "philanthrop",
+    ]) {
         return Some(
-            if has_any(&["patron", "conscience", "enlightened", "philanthrop", "satyang", "blue lotus"]) {
+            if has_any(&[
+                "patron",
+                "conscience",
+                "enlightened",
+                "philanthrop",
+                "satyang",
+                "blue lotus",
+            ]) {
                 FactionArchetypeId::PlutonomyConsciencePatron
             } else {
                 FactionArchetypeId::PlutonomyCitadelOligarch

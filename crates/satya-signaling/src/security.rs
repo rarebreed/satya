@@ -91,9 +91,7 @@ pub fn validate_session_slug(raw: &str) -> Result<String, String> {
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
     {
-        return Err(
-            "session_id may only contain ASCII letters, digits, '_' and '-'".to_string(),
-        );
+        return Err("session_id may only contain ASCII letters, digits, '_' and '-'".to_string());
     }
     Ok(trimmed.to_string())
 }
@@ -167,9 +165,7 @@ fn is_disallowed_ip(ip: IpAddr) -> bool {
                 || v4.octets()[0] == 169 && v4.octets()[1] == 254
         }
         IpAddr::V6(v6) => {
-            v6.is_unspecified()
-                || v6.is_multicast()
-                || (v6.segments()[0] & 0xffc0) == 0xfe80
+            v6.is_unspecified() || v6.is_multicast() || (v6.segments()[0] & 0xffc0) == 0xfe80
         }
     }
 }
@@ -302,7 +298,10 @@ pub fn verify_ws_origin(headers: &HeaderMap) -> Result<(), (StatusCode, &'static
     };
     let origin_clean = raw_origin.trim().trim_end_matches('/');
     if origin_clean.eq_ignore_ascii_case("null") {
-        return Err((StatusCode::FORBIDDEN, "WebSocket Origin 'null' is forbidden"));
+        return Err((
+            StatusCode::FORBIDDEN,
+            "WebSocket Origin 'null' is forbidden",
+        ));
     }
 
     if let Ok(allowed_env) = std::env::var("SATYA_ALLOWED_ORIGINS") {
@@ -328,7 +327,10 @@ pub fn verify_ws_origin(headers: &HeaderMap) -> Result<(), (StatusCode, &'static
     if !host_auth.is_empty() && origin_auth == host_auth {
         Ok(())
     } else {
-        Err((StatusCode::FORBIDDEN, "Cross-origin WebSocket upgrade rejected"))
+        Err((
+            StatusCode::FORBIDDEN,
+            "Cross-origin WebSocket upgrade rejected",
+        ))
     }
 }
 
@@ -415,7 +417,10 @@ pub async fn get_data_map_asset_handler(
     headers: HeaderMap,
     Path(rel_path): Path<String>,
 ) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()) else {
+    let Some(auth_hdr) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+    else {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({ "error": "Missing Authorization header" })),

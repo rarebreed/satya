@@ -16,10 +16,10 @@ use crate::wasm_client::notebook::{
 };
 use crate::wasm_client::state::{PeerEntry, with_state, with_state_mut};
 use crate::wasm_client::telemetry::satya_refresh_metrics;
-use js_sys::{Array, Float32Array, Function, Reflect};
+use js_sys::{Array, Function, Reflect};
 use satya_schema::{
-    ClientWsPacket, InteractionTurnType, Participant, ParticipantKind, ResumeSessionRequest,
-    ServerWsPacket, SessionEnterResponse, WebRtcEventKind,
+    ClientWsPacket, InteractionTurnType, IssueWsTicketRequest, Participant, ParticipantKind,
+    ResumeSessionRequest, ServerWsPacket, SessionEnterResponse, WebRtcEventKind, WsTicketResponse,
 };
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
@@ -32,17 +32,6 @@ use web_sys::{
     RtcSessionDescriptionInit, RtcTrackEvent, WebSocket,
 };
 
-#[derive(serde::Serialize)]
-struct WsSessionTicketReq {
-    kind: &'static str,
-    join_token: String,
-}
-
-#[derive(serde::Deserialize)]
-struct WsSessionTicketResp {
-    ticket: String,
-}
-
 fn stop_media_stream_tracks(stream: &MediaStream) {
     let tracks = stream.get_tracks();
     for i in 0..tracks.length() {
@@ -52,20 +41,14 @@ fn stop_media_stream_tracks(stream: &MediaStream) {
     }
 }
 
-fn teardown_active_media_and_peers() {
+pub(crate) fn teardown_active_media_and_peers() {
     teardown_prosody_monitor();
     let peer_ids: Vec<String> = with_state_mut(|st| {
-        let ids: Vec<String> = st.peers.keys().cloned().collect();
-        for (_, peer) in st.peers.drain() {
-            if let Some(dc) = peer.dc {
-                dc.close();
-            }
-            peer.pc.set_onicecandidate(None);
-            peer.pc.set_ontrack(None);
-            peer.pc.set_ondatachannel(None);
-            peer.pc.close();
+        let ids: Vec<String> = st.media.peers.keys().cloned().collect();
+        for (_, peer) in st.media.peers.drain() {
+            peer.close();
         }
-        if let Some(stream) = st.local_stream.take() {
+        if let Some(stream) = st.media.local_stream.take() {
             stop_media_stream_tracks(&stream);
         }
         ids
@@ -94,7 +77,7 @@ pub(crate) fn connect_signaling_websocket() {
     };
 
     with_state_mut(|st| {
-        if let Some(old_ws) = st.ws.take() {
+        if let Some(old_ws) = st.ws_conn.ws.take() {
             old_ws.set_onclose(None);
             old_ws.set_onerror(None);
             let _ = old_ws.close();
@@ -102,14 +85,11 @@ pub(crate) fn connect_signaling_websocket() {
     });
 
     spawn_local(async move {
-        let Ok(ticket_resp) = fetch_json::<_, WsSessionTicketResp>(
+        let Ok(ticket_resp) = fetch_json::<_, WsTicketResponse>(
             "POST",
             "/api/ws/ticket",
             Some(&auth_tok),
-            Some(&WsSessionTicketReq {
-                kind: "session",
-                join_token: join_tok.clone(),
-            }),
+            Some(&IssueWsTicketRequest::session(join_tok.clone())),
         )
         .await
         else {
@@ -118,24 +98,18 @@ pub(crate) fn connect_signaling_websocket() {
         };
 
         let still_active = with_state(|st| {
-            !st.ws_reconnect_suppressed
+            !st.ws_conn.reconnect_suppressed
                 && st.session_id.as_deref() == Some(session_id.as_str())
                 && st.join_token.as_deref() == Some(join_tok.as_str())
         });
         if !still_active {
             return;
         }
-        let Some(win) = window() else {
+        let Some(url) =
+            crate::wasm_client::dom::ws_url(&format!("/ws/session?ticket={}", ticket_resp.ticket))
+        else {
             return;
         };
-        let loc = win.location();
-        let proto = if loc.protocol().unwrap_or_default() == "https:" {
-            "wss:"
-        } else {
-            "ws:"
-        };
-        let host = loc.host().unwrap_or_else(|_| "127.0.0.1:3000".to_string());
-        let url = format!("{proto}//{host}/ws/session?ticket={}", ticket_resp.ticket);
         let Ok(ws) = WebSocket::new(&url) else {
             schedule_ws_reconnect_with_backoff();
             return;
@@ -144,9 +118,9 @@ pub(crate) fn connect_signaling_websocket() {
         let sid_clone = session_id.clone();
         let onopen = Closure::<dyn FnMut()>::new(move || {
             with_state_mut(|st| {
-                st.ws_reconnect_attempts = 0;
-                st.ws_reconnect_scheduled = false;
-                st.ws_reconnect_suppressed = false;
+                st.ws_conn.reconnect_attempts = 0;
+                st.ws_conn.reconnect_scheduled = false;
+                st.ws_conn.reconnect_suppressed = false;
             });
             append_system_notice(&format!(
                 "Connected to WebRTC Signaling & Apache Iggy Event Hub for '{sid_clone}' (Rust/Wasm client)."
@@ -168,7 +142,7 @@ pub(crate) fn connect_signaling_websocket() {
 
         let onclose = Closure::<dyn FnMut()>::new(move || {
             with_state_mut(|st| {
-                st.ws = None;
+                st.ws_conn.ws = None;
             });
             schedule_ws_reconnect_with_backoff();
         });
@@ -183,9 +157,9 @@ pub(crate) fn connect_signaling_websocket() {
 
         with_state_mut(|st| {
             if st.session_id.as_deref() == Some(session_id.as_str())
-                && !st.ws_reconnect_suppressed
+                && !st.ws_conn.reconnect_suppressed
             {
-                st.ws = Some(ws);
+                st.ws_conn.ws = Some(ws);
             } else {
                 let _ = ws.close();
             }
@@ -198,19 +172,19 @@ fn schedule_ws_reconnect_with_backoff() {
         return;
     };
     let (delay_ms, exhausted) = with_state_mut(|st| {
-        if st.ws_reconnect_suppressed
-            || st.ws_reconnect_scheduled
+        if st.ws_conn.reconnect_suppressed
+            || st.ws_conn.reconnect_scheduled
             || st.auth_token.is_none()
             || st.session_id.is_none()
         {
             return (None, false);
         }
-        if st.ws_reconnect_attempts >= 10 {
+        if st.ws_conn.reconnect_attempts >= 10 {
             return (None, true);
         }
-        st.ws_reconnect_attempts += 1;
-        st.ws_reconnect_scheduled = true;
-        let exp = st.ws_reconnect_attempts.saturating_sub(1).min(4);
+        st.ws_conn.reconnect_attempts += 1;
+        st.ws_conn.reconnect_scheduled = true;
+        let exp = st.ws_conn.reconnect_attempts.saturating_sub(1).min(4);
         (Some((1000i32 << exp).min(15_000)), false)
     });
     if exhausted {
@@ -223,11 +197,11 @@ fn schedule_ws_reconnect_with_backoff() {
     let cb = Closure::once_into_js(move || {
         spawn_local(async move {
             let resume_ctx = with_state_mut(|st| {
-                st.ws_reconnect_scheduled = false;
-                if st.ws_reconnect_suppressed {
+                st.ws_conn.reconnect_scheduled = false;
+                if st.ws_conn.reconnect_suppressed {
                     return None;
                 }
-                if let Some(ws) = &st.ws
+                if let Some(ws) = &st.ws_conn.ws
                     && ws.ready_state() == WebSocket::OPEN
                 {
                     return None;
@@ -258,7 +232,7 @@ fn schedule_ws_reconnect_with_backoff() {
             {
                 Ok(enter_data) => {
                     let suppressed = with_state_mut(|st| {
-                        if st.ws_reconnect_suppressed {
+                        if st.ws_conn.reconnect_suppressed {
                             return true;
                         }
                         st.join_token = Some(enter_data.join_token);
@@ -300,11 +274,8 @@ fn handle_server_packet(pkt: ServerWsPacket) {
         } => {
             let uid = participant.user_id.clone();
             with_state_mut(|st| {
-                if let Some(peer) = st.peers.remove(&uid) {
-                    if let Some(dc) = peer.dc {
-                        dc.close();
-                    }
-                    peer.pc.close();
+                if let Some(peer) = st.media.peers.remove(&uid) {
+                    peer.close();
                 }
             });
             if let Some(tile) = get_element(&format!("video-tile-{uid}")) {
@@ -386,7 +357,7 @@ pub fn send_ws_packet(pkt: &ClientWsPacket) {
         return;
     };
     with_state(|st| {
-        if let Some(ws) = &st.ws
+        if let Some(ws) = &st.ws_conn.ws
             && ws.ready_state() == WebSocket::OPEN
         {
             let _ = ws.send_with_str(&json_str);
@@ -448,7 +419,7 @@ pub fn satya_start_camera() {
                     }
                     start_audio_prosody_monitor(&stream);
                     with_state_mut(|st| {
-                        if let Some(prev) = st.local_stream.replace(stream) {
+                        if let Some(prev) = st.media.local_stream.replace(stream) {
                             stop_media_stream_tracks(&prev);
                         }
                     });
@@ -464,74 +435,75 @@ pub fn satya_start_camera() {
     });
 }
 
-/// Toggles the local microphone audio track mute state and emits a `TRACK_MUTE_CHANGE` WebRTC telemetry event.
-#[wasm_bindgen]
-pub fn satya_toggle_audio() {
+fn toggle_local_media_track(is_audio: bool) {
     let (audio_muted, video_muted) = with_state_mut(|st| {
-        st.audio_muted = !st.audio_muted;
-        if let Some(stream) = &st.local_stream {
-            let tracks = stream.get_audio_tracks();
+        if is_audio {
+            st.media.audio_muted = !st.media.audio_muted;
+        } else {
+            st.media.video_muted = !st.media.video_muted;
+        }
+        if let Some(stream) = &st.media.local_stream {
+            let (tracks, enabled) = if is_audio {
+                (stream.get_audio_tracks(), !st.media.audio_muted)
+            } else {
+                (stream.get_video_tracks(), !st.media.video_muted)
+            };
             for i in 0..tracks.length() {
                 if let Ok(t) = tracks.get(i).dyn_into::<web_sys::MediaStreamTrack>() {
-                    t.set_enabled(!st.audio_muted);
+                    t.set_enabled(enabled);
                 }
             }
         }
-        (st.audio_muted, st.video_muted)
+        (st.media.audio_muted, st.media.video_muted)
     });
 
-    set_text(
-        "btn-mute-audio",
-        if audio_muted {
-            "Unmute Mic"
-        } else {
-            "Mute Mic"
-        },
-    );
+    if is_audio {
+        set_text(
+            "btn-mute-audio",
+            if audio_muted {
+                "Unmute Mic"
+            } else {
+                "Mute Mic"
+            },
+        );
+    } else {
+        set_text(
+            "btn-mute-video",
+            if video_muted {
+                "Unmute Video"
+            } else {
+                "Mute Video"
+            },
+        );
+    }
     send_ws_packet(&ClientWsPacket::WebrtcTelemetry {
         target_user_id: None,
         event_kind: WebRtcEventKind::TrackMuteChange,
         audio_muted,
         video_muted,
     });
+}
+
+/// Toggles the local microphone audio track mute state and emits a `TRACK_MUTE_CHANGE` WebRTC telemetry event.
+#[wasm_bindgen]
+pub fn satya_toggle_audio() {
+    toggle_local_media_track(true);
 }
 
 /// Toggles the local camera video track mute state and emits a `TRACK_MUTE_CHANGE` WebRTC telemetry event.
 #[wasm_bindgen]
 pub fn satya_toggle_video() {
-    let (audio_muted, video_muted) = with_state_mut(|st| {
-        st.video_muted = !st.video_muted;
-        if let Some(stream) = &st.local_stream {
-            let tracks = stream.get_video_tracks();
-            for i in 0..tracks.length() {
-                if let Ok(t) = tracks.get(i).dyn_into::<web_sys::MediaStreamTrack>() {
-                    t.set_enabled(!st.video_muted);
-                }
-            }
-        }
-        (st.audio_muted, st.video_muted)
-    });
-
-    set_text(
-        "btn-mute-video",
-        if video_muted {
-            "Unmute Video"
-        } else {
-            "Mute Video"
-        },
-    );
-    send_ws_packet(&ClientWsPacket::WebrtcTelemetry {
-        target_user_id: None,
-        event_kind: WebRtcEventKind::TrackMuteChange,
-        audio_muted,
-        video_muted,
-    });
+    toggle_local_media_track(false);
 }
 
 /// Stops any active `250ms` prosody `setInterval` timer and closes any active WebAudio `AudioContext`.
 pub(crate) fn teardown_prosody_monitor() {
-    let (interval_id, audio_ctx) =
-        with_state_mut(|st| (st.prosody_interval_id.take(), st.prosody_audio_ctx.take()));
+    let (interval_id, audio_ctx) = with_state_mut(|st| {
+        (
+            st.media.prosody_interval_id.take(),
+            st.media.prosody_audio_ctx.take(),
+        )
+    });
     if let Some(id) = interval_id
         && let Some(win) = window()
     {
@@ -570,17 +542,15 @@ fn start_audio_prosody_monitor(stream: &MediaStream) {
         .ok();
     tick.forget();
     with_state_mut(|st| {
-        st.prosody_audio_ctx = Some(ctx);
-        st.prosody_interval_id = interval_id;
+        st.media.prosody_audio_ctx = Some(ctx);
+        st.media.prosody_interval_id = interval_id;
     });
 }
 
 fn sample_analyser_rms(analyser: &AnalyserNode) {
     let len = analyser.fft_size();
-    let buf = Float32Array::new_with_length(len);
     let mut vec_buf = vec![0.0f32; len as usize];
     analyser.get_float_time_domain_data(&mut vec_buf);
-    buf.copy_from(&vec_buf);
 
     let sum_sq: f32 = vec_buf.iter().map(|v| v * v).sum();
     let rms = (sum_sq / (vec_buf.len().max(1) as f32)).sqrt();
@@ -644,14 +614,8 @@ pub fn should_initiate_peer_connection(
 
 fn close_peer_connection(remote_user_id: &str) {
     with_state_mut(|st| {
-        if let Some(old) = st.peers.remove(remote_user_id) {
-            if let Some(dc) = old.dc {
-                dc.close();
-            }
-            old.pc.set_onicecandidate(None);
-            old.pc.set_ontrack(None);
-            old.pc.set_ondatachannel(None);
-            old.pc.close();
+        if let Some(old) = st.media.peers.remove(remote_user_id) {
+            old.close();
         }
     });
 }
@@ -680,7 +644,9 @@ fn ensure_peer_connection(
     remote_display_name: &str,
     is_initiator: bool,
 ) -> Option<RtcPeerConnection> {
-    if let Some(existing) = with_state(|st| st.peers.get(remote_user_id).map(|e| e.pc.clone())) {
+    if let Some(existing) =
+        with_state(|st| st.media.peers.get(remote_user_id).map(|e| e.pc.clone()))
+    {
         return Some(existing);
     }
 
@@ -698,7 +664,7 @@ fn ensure_peer_connection(
     let pc = RtcPeerConnection::new_with_configuration(&config).ok()?;
 
     with_state(|st| {
-        if let Some(stream) = &st.local_stream {
+        if let Some(stream) = &st.media.local_stream {
             let tracks = stream.get_tracks();
             for i in 0..tracks.length() {
                 if let Ok(track) = tracks.get(i).dyn_into::<web_sys::MediaStreamTrack>() {
@@ -829,7 +795,7 @@ fn ensure_peer_connection(
     }
 
     with_state_mut(|st| {
-        st.peers.insert(
+        st.media.peers.insert(
             remote_user_id.to_string(),
             PeerEntry {
                 pc: pc.clone(),
@@ -847,7 +813,8 @@ fn ensure_peer_connection(
 fn setup_data_channel(dc: &RtcDataChannel, remote_user_id: &str) {
     let uid = remote_user_id.to_string();
     let onopen = Closure::<dyn FnMut()>::new(move || {
-        let (audio_muted, video_muted) = with_state(|st| (st.audio_muted, st.video_muted));
+        let (audio_muted, video_muted) =
+            with_state(|st| (st.media.audio_muted, st.media.video_muted));
         send_ws_packet(&ClientWsPacket::WebrtcTelemetry {
             target_user_id: Some(uid.clone()),
             event_kind: WebRtcEventKind::DataChannelOpen,
@@ -861,7 +828,7 @@ fn setup_data_channel(dc: &RtcDataChannel, remote_user_id: &str) {
 
 async fn flush_pending_ice_candidates(remote_user_id: &str, pc: &RtcPeerConnection) {
     let pending = with_state_mut(|st| {
-        if let Some(entry) = st.peers.get_mut(remote_user_id) {
+        if let Some(entry) = st.media.peers.get_mut(remote_user_id) {
             entry.remote_desc_set = true;
             std::mem::take(&mut entry.pending_ice_candidates)
         } else {
@@ -891,9 +858,9 @@ async fn handle_webrtc_signal(
         if remote_uid.is_empty() || is_self {
             return false;
         }
-        st.roster
-            .iter()
-            .any(|p| p.user_id == remote_uid && matches!(p.participant_kind, ParticipantKind::Human))
+        st.roster.iter().any(|p| {
+            p.user_id == remote_uid && matches!(p.participant_kind, ParticipantKind::Human)
+        })
     });
     if !is_valid_peer {
         return;
@@ -907,9 +874,9 @@ async fn handle_webrtc_signal(
         WebRtcEventKind::SignalingOffer => {
             let now_ms = js_sys::Date::now();
             let throttled = with_state(|st| {
-                st.peers
-                    .get(&remote_uid)
-                    .is_some_and(|e| e.last_offer_at_ms > 0.0 && (now_ms - e.last_offer_at_ms) < 1000.0)
+                st.media.peers.get(&remote_uid).is_some_and(|e| {
+                    e.last_offer_at_ms > 0.0 && (now_ms - e.last_offer_at_ms) < 1000.0
+                })
             });
             if throttled {
                 return;
@@ -921,7 +888,7 @@ async fn handle_webrtc_signal(
                 return;
             };
             with_state_mut(|st| {
-                if let Some(entry) = st.peers.get_mut(&remote_uid) {
+                if let Some(entry) = st.media.peers.get_mut(&remote_uid) {
                     entry.last_offer_at_ms = now_ms;
                 }
             });
@@ -982,7 +949,7 @@ async fn handle_webrtc_signal(
         }
         WebRtcEventKind::IceCandidate => {
             let (pc_opt, should_add_now) = with_state_mut(|st| {
-                if let Some(entry) = st.peers.get_mut(&remote_uid) {
+                if let Some(entry) = st.media.peers.get_mut(&remote_uid) {
                     if entry.remote_desc_set {
                         (Some(entry.pc.clone()), true)
                     } else {

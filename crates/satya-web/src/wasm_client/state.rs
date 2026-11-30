@@ -13,7 +13,9 @@
 //! 4. **WebGPU Canvas Controllers (`wasm32` only)**: `MAP_CTRL` (`map_3d_wgpu.rs`), `DICE_CONTROLLER`
 //!    (`dice_3d_wgpu.rs`), and `MODEL_CTRL` (`model_3d_wgpu.rs`).
 
+use crate::wasm_client::notebook::{NotebookTab, ReaderSourceMode};
 use crate::wasm_client::workspace_drawers::FloatingPaneKind;
+use satya_engine::{CombatTechniqueId, Triad};
 use satya_schema::{
     AccountQuotaUsage, AuthSuccessResponse, CampaignLoreChapterSummary, CampaignSummary,
     ChannelContext, DirectorySearchResponse, GmDocumentRecord, GmLookupHit, GmMemoryNoteRecord,
@@ -89,16 +91,10 @@ pub const SECONDS_PER_TICK: f64 = 0.25;
 /// shared between `#ttrpg-drawer` (`Task Resolution & Action Pool`) and `#notebook-pane-combat` (`Combat Tracker`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedCombatActionState {
-    /// Canonical `CombatTechniqueId::as_str()` code when a combat technique is selected; `None` for Non-Combat.
-    pub technique_code: Option<String>,
-    /// Human-readable technique name when a combat technique is selected; `None` for Non-Combat.
-    pub technique_name: Option<String>,
-    /// Planned Tempo Pool (`T`) allocation.
-    pub tempo: i32,
-    /// Planned Control Pool (`C`) allocation.
-    pub control: i32,
-    /// Planned Force Pool (`F`) allocation.
-    pub force: i32,
+    /// Selected [`CombatTechniqueId`] when a combat technique is active; `None` for Non-Combat.
+    pub technique: Option<CombatTechniqueId>,
+    /// Planned Tactical Triad (`Tempo` / `Control` / `Force`) allocation.
+    pub triad: Triad,
     /// Character's effective Tactical Pool (`P_eff`) for the active parameters.
     pub p_eff: i32,
     /// Effective Count-Up Tick cost (`effective_tc`) when a combat technique is active.
@@ -109,14 +105,25 @@ pub struct PlannedCombatActionState {
     pub archetype_label: Option<String>,
 }
 
+impl PlannedCombatActionState {
+    /// Canonical `CombatTechniqueId::as_str()` code when a combat technique is active.
+    #[must_use]
+    pub fn technique_code(&self) -> Option<&'static str> {
+        self.technique.map(CombatTechniqueId::as_str)
+    }
+
+    /// Human-readable technique name when a combat technique is active.
+    #[must_use]
+    pub fn technique_name(&self) -> Option<&'static str> {
+        self.technique.map(|t| t.spec().name)
+    }
+}
+
 impl Default for PlannedCombatActionState {
     fn default() -> Self {
         Self {
-            technique_code: None,
-            technique_name: None,
-            tempo: 7,
-            control: 7,
-            force: 7,
+            technique: None,
+            triad: Triad::new(7, 7, 7),
             p_eff: 0,
             effective_tc: None,
             valid: true,
@@ -139,6 +146,161 @@ pub struct PeerEntry {
     pub last_offer_at_ms: f64,
 }
 
+impl PeerEntry {
+    /// Detaches event handlers and closes the underlying DataChannel and `RTCPeerConnection`.
+    pub fn close(self) {
+        if let Some(dc) = self.dc {
+            dc.close();
+        }
+        self.pc.set_onicecandidate(None);
+        self.pc.set_ontrack(None);
+        self.pc.set_ondatachannel(None);
+        self.pc.close();
+    }
+}
+
+/// Dock/float/collapse state for one collapsible workspace pane (`Chat`, `Ttrpg`, or `Webcam`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WorkspacePaneState {
+    /// Whether this pane is currently detached as a floating overlay frame.
+    pub floating: bool,
+    /// Whether this pane is collapsed to `#right-drawer-rails`.
+    pub collapsed: bool,
+    /// Saved viewport-clamped `(left_px, top_px)` position while floating.
+    pub float_pos_px: Option<(f64, f64)>,
+}
+
+/// Workspace drawer, floating overlay, z-order, and splitter-resize layout state.
+#[derive(Debug, Clone, Copy)]
+pub struct WorkspaceLayoutState {
+    /// Per-pane state indexed by [`FloatingPaneKind::index`] (`[Chat, Ttrpg, Webcam]`).
+    pub panes: [WorkspacePaneState; 3],
+    /// Number of vertical columns in `#video-grid` (`1` or `2` — capped at most 2 columns).
+    pub webcam_columns: u8,
+    /// Active pointer drag `(pane, offset_x_px, offset_y_px)` while dragging a floating pane header.
+    pub active_pane_drag: Option<(FloatingPaneKind, f64, f64)>,
+    /// Stacking z-order of floating workspace panes (`index 2` = topmost, rendered at `z-index: 97`).
+    pub floating_z_order: [FloatingPaneKind; 3],
+    /// Whether the user is currently dragging `#workspace-col-splitter` to resize `#notebook-column` vs `#center-column`.
+    pub column_resizing: bool,
+    /// Whether the user is currently dragging `#center-row-splitter` to resize `#chat-card` vs `#ttrpg-drawer`.
+    pub center_row_resizing: bool,
+    /// Active custom Session Chat height percentage (`20.0..=82.0`) when set via `#center-row-splitter`.
+    pub center_chat_height_pct: Option<f64>,
+}
+
+impl Default for WorkspaceLayoutState {
+    fn default() -> Self {
+        Self {
+            panes: [WorkspacePaneState::default(); 3],
+            webcam_columns: 1,
+            active_pane_drag: None,
+            floating_z_order: [
+                FloatingPaneKind::Chat,
+                FloatingPaneKind::Ttrpg,
+                FloatingPaneKind::Webcam,
+            ],
+            column_resizing: false,
+            center_row_resizing: false,
+            center_chat_height_pct: None,
+        }
+    }
+}
+
+impl WorkspaceLayoutState {
+    /// Returns shared state for `kind`.
+    #[must_use]
+    pub const fn pane(&self, kind: FloatingPaneKind) -> &WorkspacePaneState {
+        &self.panes[kind.index()]
+    }
+
+    /// Returns mutable state for `kind`.
+    pub const fn pane_mut(&mut self, kind: FloatingPaneKind) -> &mut WorkspacePaneState {
+        &mut self.panes[kind.index()]
+    }
+}
+
+/// Active local camera/mic, WebRTC peer mesh, and prosody audio monitor handles.
+#[derive(Default)]
+pub struct WebRtcMediaState {
+    /// Local camera/microphone `MediaStream` captured via `getUserMedia`.
+    pub local_stream: Option<MediaStream>,
+    /// Whether the local microphone track is currently muted.
+    pub audio_muted: bool,
+    /// Whether the local camera video track is currently muted.
+    pub video_muted: bool,
+    /// Active WebRTC peer connections keyed by remote `user_id`.
+    pub peers: HashMap<String, PeerEntry>,
+    /// Active browser `AudioContext` driving the `250ms` WebAudio RMS prosody sampler.
+    pub prosody_audio_ctx: Option<AudioContext>,
+    /// Active `window.setInterval` handle (`i32`) for the `250ms` prosody sampler.
+    pub prosody_interval_id: Option<i32>,
+}
+
+/// Active session signaling `WebSocket` and automatic reconnect backoff state.
+#[derive(Default)]
+pub struct WsConnectionState {
+    /// Active browser `WebSocket` connection to `/ws/session`.
+    pub ws: Option<WebSocket>,
+    /// Number of consecutive automatic WebSocket reconnect attempts for the active session.
+    pub reconnect_attempts: u32,
+    /// Set to `true` on explicit leave/logout to suppress automatic WebSocket reconnection.
+    pub reconnect_suppressed: bool,
+    /// Prevents scheduling duplicate overlapping WebSocket reconnect timers.
+    pub reconnect_scheduled: bool,
+}
+
+/// Browser-side Google OAuth (`drive.file`) & Picker credentials.
+#[derive(Debug, Clone, Default)]
+pub struct GoogleDriveAuthState {
+    /// Whether the current user has linked a Google account (`drive.file` scope).
+    pub linked: bool,
+    /// Ephemeral browser-side Google OAuth 2.0 `drive.file` access token.
+    pub access_token: Option<String>,
+    /// Optional Google Cloud OAuth 2.0 Web Client ID loaded from `/api/auth/google/status` or user input.
+    pub oauth_client_id: Option<String>,
+    /// Optional Google Cloud Picker API Key loaded from `/api/auth/google/status` or user input.
+    pub picker_api_key: Option<String>,
+}
+
+/// Progressive-disclosure Campaign & Session lobby selection, directory search, and join requests.
+#[derive(Debug, Clone, Default)]
+pub struct LobbyUiState {
+    /// Active lobby scope toggle (`Mine` vs `Search`).
+    pub scope: LobbyScope,
+    /// Current progressive-disclosure wizard step (`ChooseCampaign` -> `ChooseSession` -> `TakeAction`).
+    pub step: LobbyStep,
+    /// Selected user ID when viewing directory search results.
+    pub selected_directory_user_id: Option<String>,
+    /// Active campaign-column selection in the lobby.
+    pub selected_campaign_key: CampaignSelectionKey,
+    /// Active session-column selection in the lobby.
+    pub selected_session_key: SessionSelectionKey,
+    /// Whether the collapsible Requests tray in the lobby is currently open.
+    pub requests_tray_open: bool,
+    /// Whether the optional invite-password input is expanded in Row 2 (`Request to Join` view).
+    pub show_join_password_box: bool,
+    /// Most recent GM directory search response (`GET /api/directory/search`).
+    pub directory_results: Option<DirectorySearchResponse>,
+    /// Incoming join requests awaiting this GM's decision (`GET /api/join-requests/incoming`).
+    pub incoming_join_requests: Vec<JoinRequestRecord>,
+    /// Outbound join requests submitted by this user (`GET /api/join-requests/mine`).
+    pub my_join_requests: Vec<JoinRequestRecord>,
+}
+
+impl LobbyUiState {
+    /// Resets transient lobby navigation selections back to step 1 while preserving loaded lists.
+    pub fn reset_selection(&mut self) {
+        self.scope = LobbyScope::Mine;
+        self.step = LobbyStep::ChooseCampaign;
+        self.selected_directory_user_id = None;
+        self.selected_campaign_key = CampaignSelectionKey::None;
+        self.selected_session_key = SessionSelectionKey::None;
+        self.requests_tray_open = false;
+        self.show_join_password_box = false;
+    }
+}
+
 /// Client-side state managed in Rust/Wasm across the session lifecycle.
 pub struct SatyaWasmState {
     /// Active bearer authentication token (`satya_tok_<uuid>`) if logged in.
@@ -155,16 +317,10 @@ pub struct SatyaWasmState {
     pub self_participant: Option<Participant>,
     /// Current session participant roster synchronized via `ROSTER_SYNC`.
     pub roster: Vec<Participant>,
-    /// Active browser `WebSocket` connection to `/ws/session`.
-    pub ws: Option<WebSocket>,
-    /// Local camera/microphone `MediaStream` captured via `getUserMedia`.
-    pub local_stream: Option<MediaStream>,
-    /// Whether the local microphone track is currently muted.
-    pub audio_muted: bool,
-    /// Whether the local camera video track is currently muted.
-    pub video_muted: bool,
-    /// Active WebRTC peer connections keyed by remote `user_id`.
-    pub peers: HashMap<String, PeerEntry>,
+    /// Active session signaling `WebSocket` and reconnect state.
+    pub ws_conn: WsConnectionState,
+    /// Local media stream, WebRTC peer mesh, and prosody audio monitor handles.
+    pub media: WebRtcMediaState,
     /// Timestamp (`Date::now()`) when the user started typing the current chat message.
     pub typing_started_at_ms: Option<f64>,
     /// Peak WebAudio RMS energy observed during the current speaking turn window.
@@ -173,72 +329,28 @@ pub struct SatyaWasmState {
     pub rms_sum: f32,
     /// Number of WebAudio RMS energy samples collected during the current window.
     pub rms_samples: u32,
-    /// Active browser `AudioContext` driving the `250ms` WebAudio RMS prosody sampler.
-    pub prosody_audio_ctx: Option<AudioContext>,
-    /// Active `window.setInterval` handle (`i32`) for the `250ms` prosody sampler.
-    pub prosody_interval_id: Option<i32>,
     /// Up/Down arrow history buffer for the Session Chat input box (`#chat-input`).
     pub chat_history: crate::chat_cmd::ChatInputHistory,
     /// Selected private recipient `user_id`s in the vertical chat user list (empty = `BROADCAST` selected).
     pub selected_recipients: Vec<String>,
     /// Currently selected mutually exclusive [`ChannelContext`] toggle in the chat input bar.
     pub active_channel_context: ChannelContext,
-    /// Currently active tab slug in the 10-tab Left Tabletop Notebook (`"maps"`, `"dice"`, `"model"`, `"character"`, `"wizard"`, `"npcs"`, `"combat"`, `"rules"`, `"docs"`, `"iggy"`).
-    pub active_notebook_tab: String,
-    /// Whether the Web Cams pane (`#webrtc-card`) is currently detached as a floating frame.
-    pub webcam_floating: bool,
-    /// Whether the Session Chat pane (`#chat-card`) is currently detached as a floating frame.
-    pub chat_floating: bool,
-    /// Whether the Satya TTRPG Task Resolution pane (`#ttrpg-drawer`) is currently detached as a floating frame.
-    pub ttrpg_floating: bool,
-    /// Whether the Web Cams column/drawer (`#webrtc-dock-column` / `#webrtc-card`) is collapsed to the right-edge rail.
-    pub webcam_collapsed: bool,
-    /// Whether the Session Chat drawer (`#chat-card`) in `#center-column` is collapsed.
-    pub chat_collapsed: bool,
-    /// Whether the Satya TTRPG Task Resolution drawer (`#ttrpg-drawer`) in `#center-column` is collapsed.
-    pub ttrpg_collapsed: bool,
-    /// Number of vertical columns in `#video-grid` (`1` or `2` — capped at most 2 columns).
-    pub webcam_columns: u8,
-    /// Active pointer drag `(pane, offset_x_px, offset_y_px)` while dragging a floating pane header.
-    pub active_pane_drag: Option<(FloatingPaneKind, f64, f64)>,
-    /// Saved viewport-clamped `(left_px, top_px)` position while Session Chat is floating.
-    pub chat_float_pos_px: Option<(f64, f64)>,
-    /// Saved viewport-clamped `(left_px, top_px)` position while Task Resolution is floating.
-    pub ttrpg_float_pos_px: Option<(f64, f64)>,
-    /// Saved viewport-clamped `(left_px, top_px)` position while Web Cams is floating.
-    pub webcam_float_pos_px: Option<(f64, f64)>,
-    /// Stacking z-order of floating workspace panes (`index 2` = topmost, rendered at `z-index: 97`).
-    pub floating_z_order: [FloatingPaneKind; 3],
-    /// Whether the user is currently dragging `#workspace-col-splitter` to resize `#notebook-column` vs `#center-column`.
-    pub column_resizing: bool,
-    /// Whether the user is currently dragging `#center-row-splitter` to resize `#chat-card` vs `#ttrpg-drawer`.
-    pub center_row_resizing: bool,
-    /// Active custom Session Chat height percentage (`20.0..=82.0`) when set via `#center-row-splitter`.
-    pub center_chat_height_pct: Option<f64>,
+    /// Currently active tab in the 11-tab Left Tabletop Notebook.
+    pub active_notebook_tab: NotebookTab,
+    /// Docked/floating/collapsed pane states, z-order, and splitter layout metrics.
+    pub layout: WorkspaceLayoutState,
     /// Current Satya combat round counter in the Combat Tracker tab.
     pub combat_round: u32,
     /// Current Satya Action-Count (Tick) clock in the Combat Tracker tab.
     pub combat_tick: u32,
     /// Authoritative server `CombatantTickEntry` rows received for the active session.
     pub combat_combatants: Vec<satya_schema::CombatantTickEntry>,
-    /// Number of consecutive automatic WebSocket reconnect attempts for the active session.
-    pub ws_reconnect_attempts: u32,
-    /// Set to `true` on explicit leave/logout to suppress automatic WebSocket reconnection.
-    pub ws_reconnect_suppressed: bool,
-    /// Prevents scheduling duplicate overlapping WebSocket reconnect timers.
-    pub ws_reconnect_scheduled: bool,
     /// Local UI mirror of whether autonomous AI Player rallies are currently paused.
     pub ai_rally_paused: bool,
     /// Local UI mirror of the per-round autonomous AI rally limit (`1..=10`).
     pub ai_rally_max_rounds: u32,
-    /// Whether the current user has linked a Google account (`drive.file` scope).
-    pub google_linked: bool,
-    /// Ephemeral browser-side Google OAuth 2.0 `drive.file` access token (if authenticated via Google Identity Services).
-    pub google_access_token: Option<String>,
-    /// Optional Google Cloud OAuth 2.0 Web Client ID loaded from `/api/auth/google/status` or user input.
-    pub google_oauth_client_id: Option<String>,
-    /// Optional Google Cloud Picker API Key loaded from `/api/auth/google/status` or user input.
-    pub google_picker_api_key: Option<String>,
+    /// Browser-side Google OAuth & Picker state.
+    pub google: GoogleDriveAuthState,
     /// Cached `GM_ONLY` documents visible to the current user in the active session.
     pub gm_documents: Vec<GmDocumentRecord>,
     /// Cached persistent and session-scoped GM memory notes for the active session/campaign.
@@ -269,8 +381,8 @@ pub struct SatyaWasmState {
     pub campaign_npcs: Vec<SessionNpcEntry>,
     /// Campaign lore chapter catalog currently available to this viewer.
     pub campaign_lore_catalog: Vec<CampaignLoreChapterSummary>,
-    /// Active source mode in the unified `Rules & Lore` reader (`"RULES"` or `"CAMPAIGN_LORE"`).
-    pub reader_source_mode: String,
+    /// Active source mode in the unified `Rules & Lore` reader (`Rules` or `CampaignLore`).
+    pub reader_source_mode: ReaderSourceMode,
     /// Cached hits from the most recent GM Archivist omnisearch query.
     pub last_omnisearch_hits: Vec<GmLookupHit>,
     /// Item ID currently displayed inside `#gm-archivist-modal`, if open.
@@ -279,26 +391,8 @@ pub struct SatyaWasmState {
     pub my_campaigns: Vec<CampaignSummary>,
     /// Saved sessions in which the caller has participated or hosted (`GET /api/sessions/saved`).
     pub saved_sessions: Vec<SavedSessionSummary>,
-    /// Active lobby scope toggle (`Mine` vs `Search`).
-    pub lobby_scope: LobbyScope,
-    /// Current progressive-disclosure wizard step (`ChooseCampaign` -> `ChooseSession` -> `TakeAction`).
-    pub lobby_step: LobbyStep,
-    /// Selected user ID when viewing directory search results.
-    pub selected_directory_user_id: Option<String>,
-    /// Active campaign-column selection in the lobby.
-    pub selected_campaign_key: CampaignSelectionKey,
-    /// Active session-column selection in the lobby.
-    pub selected_session_key: SessionSelectionKey,
-    /// Whether the collapsible Requests tray in the lobby is currently open.
-    pub requests_tray_open: bool,
-    /// Whether the optional invite-password input is expanded in Row 2 (`Request to Join` view).
-    pub show_join_password_box: bool,
-    /// Most recent GM directory search response (`GET /api/directory/search`).
-    pub directory_results: Option<DirectorySearchResponse>,
-    /// Incoming join requests awaiting this GM's decision (`GET /api/join-requests/incoming`).
-    pub incoming_join_requests: Vec<JoinRequestRecord>,
-    /// Outbound join requests submitted by this user (`GET /api/join-requests/mine`).
-    pub my_join_requests: Vec<JoinRequestRecord>,
+    /// Progressive-disclosure lobby navigation, directory search, and join request state.
+    pub lobby: LobbyUiState,
     /// Per-user quota usage and limits (`GET /api/auth/quotas`).
     pub quota_usage: Option<AccountQuotaUsage>,
     /// Account-level notification WebSocket (`/ws/notifications`).
@@ -307,6 +401,18 @@ pub struct SatyaWasmState {
     pub notifications_popover_open: bool,
     /// Opt-in `Settings -> Advanced` toggle controlling visibility of the deployment-admin Apache Iggy notebook tab.
     pub show_iggy_tab: bool,
+}
+
+impl SatyaWasmState {
+    /// Returns `true` when connected to an active session as a read-only `Observer`.
+    #[must_use]
+    pub fn is_active_observer(&self) -> bool {
+        self.session_id.is_some()
+            && self
+                .self_participant
+                .as_ref()
+                .is_some_and(|p| p.role == satya_schema::SessionRole::Observer)
+    }
 }
 
 impl Default for SatyaWasmState {
@@ -319,52 +425,23 @@ impl Default for SatyaWasmState {
             join_token: None,
             self_participant: None,
             roster: Vec::new(),
-            ws: None,
-            local_stream: None,
-            audio_muted: false,
-            video_muted: false,
-            peers: HashMap::new(),
+            ws_conn: WsConnectionState::default(),
+            media: WebRtcMediaState::default(),
             typing_started_at_ms: None,
             rms_peak: 0.0,
             rms_sum: 0.0,
             rms_samples: 0,
-            prosody_audio_ctx: None,
-            prosody_interval_id: None,
             chat_history: crate::chat_cmd::ChatInputHistory::new(),
             selected_recipients: Vec::new(),
             active_channel_context: ChannelContext::InCharacter,
-            active_notebook_tab: "maps".to_string(),
-            webcam_floating: false,
-            chat_floating: false,
-            ttrpg_floating: false,
-            webcam_collapsed: false,
-            chat_collapsed: false,
-            ttrpg_collapsed: false,
-            webcam_columns: 1,
-            active_pane_drag: None,
-            chat_float_pos_px: None,
-            ttrpg_float_pos_px: None,
-            webcam_float_pos_px: None,
-            floating_z_order: [
-                FloatingPaneKind::Chat,
-                FloatingPaneKind::Ttrpg,
-                FloatingPaneKind::Webcam,
-            ],
-            column_resizing: false,
-            center_row_resizing: false,
-            center_chat_height_pct: None,
+            active_notebook_tab: NotebookTab::Maps,
+            layout: WorkspaceLayoutState::default(),
             combat_round: 1,
             combat_tick: 0,
             combat_combatants: Vec::new(),
-            ws_reconnect_attempts: 0,
-            ws_reconnect_suppressed: false,
-            ws_reconnect_scheduled: false,
             ai_rally_paused: false,
             ai_rally_max_rounds: 5,
-            google_linked: false,
-            google_access_token: None,
-            google_oauth_client_id: None,
-            google_picker_api_key: None,
+            google: GoogleDriveAuthState::default(),
             gm_documents: Vec::new(),
             gm_memories: Vec::new(),
             gm_omnisearch_active: false,
@@ -372,7 +449,8 @@ impl Default for SatyaWasmState {
             selected_npc_id: None,
             viewer_can_see_gm_secrets: false,
             wizard: crate::wasm_client::wizard::CharacterWizardState::default(),
-            equipment_builder: crate::wasm_client::equipment_builder::EquipmentBuilderState::default(),
+            equipment_builder:
+                crate::wasm_client::equipment_builder::EquipmentBuilderState::default(),
             character_sheet: crate::wasm_client::character_sheet::CharacterSheetState::default(),
             ttrpg_odds_table_expanded: false,
             planned_combat_action: PlannedCombatActionState::default(),
@@ -380,21 +458,12 @@ impl Default for SatyaWasmState {
             campaign_pack_name: "awakened".to_string(),
             campaign_npcs: Vec::new(),
             campaign_lore_catalog: Vec::new(),
-            reader_source_mode: "RULES".to_string(),
+            reader_source_mode: ReaderSourceMode::Rules,
             last_omnisearch_hits: Vec::new(),
             archivist_modal_item_id: None,
             my_campaigns: Vec::new(),
             saved_sessions: Vec::new(),
-            lobby_scope: LobbyScope::Mine,
-            lobby_step: LobbyStep::ChooseCampaign,
-            selected_directory_user_id: None,
-            selected_campaign_key: CampaignSelectionKey::None,
-            selected_session_key: SessionSelectionKey::None,
-            requests_tray_open: false,
-            show_join_password_box: false,
-            directory_results: None,
-            incoming_join_requests: Vec::new(),
-            my_join_requests: Vec::new(),
+            lobby: LobbyUiState::default(),
             quota_usage: None,
             notifications_ws: None,
             notifications_popover_open: false,

@@ -60,36 +60,36 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
     );
     let tree_opts: String = std::iter::once(("ALL", all_trees_label.as_str()))
         .chain(SkillTreeId::ALL.iter().map(|t| (t.short_code(), t.title())))
-    .map(|(code, title)| {
-        let sel = if st.skill_tree_filter.eq_ignore_ascii_case(code) {
-            " selected"
-        } else {
-            ""
-        };
-        format!(
-            r#"<option value="{code}"{sel}>{title}</option>"#,
-            title = escape_html(title)
-        )
-    })
-    .collect::<Vec<_>>()
-    .join("");
+        .map(|(code, title)| {
+            let sel = if st.skill_tree_filter.eq_ignore_ascii_case(code) {
+                " selected"
+            } else {
+                ""
+            };
+            format!(
+                r#"<option value="{code}"{sel}>{title}</option>"#,
+                title = escape_html(title)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("");
 
-    let view_opts: String = [
-        ("ALL", "Show All Skills (Trained, Unlockable & Locked)"),
-        ("TRAINED", "Show Trained Skills Only (N >= 1)"),
-        ("UNLOCKABLE", "Show Skills Ready to Advance (+1 Valid Now)"),
-    ]
-    .iter()
-    .map(|&(code, label)| {
-        let sel = if st.skill_view_mode.eq_ignore_ascii_case(code) {
-            " selected"
-        } else {
-            ""
-        };
-        format!(r#"<option value="{code}"{sel}>{label}</option>"#)
-    })
-    .collect::<Vec<_>>()
-    .join("");
+    let view_opts: String = crate::wasm_client::wizard::WizardSkillViewMode::ALL
+        .into_iter()
+        .map(|mode| {
+            let sel = if st.skill_view_mode == mode {
+                " selected"
+            } else {
+                ""
+            };
+            format!(
+                r#"<option value="{}"{sel}>{}</option>"#,
+                mode.code(),
+                mode.label()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("");
 
     let selected_tree_filter = SkillTreeId::from_code(&st.skill_tree_filter);
     let hobbies = st.lifepath.collected_hobbies();
@@ -129,13 +129,16 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
                         next_validation.is_valid && within_term_cap && sp_affordable;
                     let can_reduce = cur_n > floor_n;
 
-                    if st.skill_view_mode.eq_ignore_ascii_case("TRAINED") && cur_n == 0 {
-                        return None;
-                    }
-                    if st.skill_view_mode.eq_ignore_ascii_case("UNLOCKABLE")
-                        && !(next_validation.is_valid && within_term_cap)
-                    {
-                        return None;
+                    match st.skill_view_mode {
+                        crate::wasm_client::wizard::WizardSkillViewMode::Trained if cur_n == 0 => {
+                            return None;
+                        }
+                        crate::wasm_client::wizard::WizardSkillViewMode::Unlockable
+                            if !(next_validation.is_valid && within_term_cap) =>
+                        {
+                            return None;
+                        }
+                        _ => {}
                     }
 
                     let ctrl_str = match spec.secondary_char {
@@ -632,8 +635,8 @@ pub fn format_character_wizard_html(st: &CharacterWizardState) -> String {
                 "Physical Characteristics (6 Scores)",
                 "Speed (SPD), Force (FOR), Dexterity (DEX), Kinesthesia (KIN), Health (HLT), Fitness (FIT)",
                 &CharacteristicCode::PHYSICAL_SCALED,
-                st.physical_pool.as_ref(),
-                &st.physical_slots,
+                st.physical.pool.as_ref(),
+                &st.physical.slots,
                 &st.characteristics,
                 st.roll_method,
             );
@@ -643,8 +646,8 @@ pub fn format_character_wizard_html(st: &CharacterWizardState) -> String {
                 "Mental Characteristics (6 Scores)",
                 "Memory (MEM), Analysis (ANA), Insight (INS), Creativity (CRE), Discipline (DIS), Focus (FOC)",
                 &CharacteristicCode::MENTAL_ALL,
-                st.mental_pool.as_ref(),
-                &st.mental_slots,
+                st.mental.pool.as_ref(),
+                &st.mental.slots,
                 &st.characteristics,
                 st.roll_method,
             );
@@ -653,8 +656,8 @@ pub fn format_character_wizard_html(st: &CharacterWizardState) -> String {
                 "Sensory Characteristics (6 Scores)",
                 "Sight (SIG), Hearing (HEA), Tactile (TAC), Olfaction (OLF), Taste (TAS), Intuition (ITU)",
                 &CharacteristicCode::SENSORY_ALL,
-                st.sensory_pool.as_ref(),
-                &st.sensory_slots,
+                st.sensory.pool.as_ref(),
+                &st.sensory.slots,
                 &st.characteristics,
                 st.roll_method,
             );
@@ -663,8 +666,8 @@ pub fn format_character_wizard_html(st: &CharacterWizardState) -> String {
                 "Social Characteristics (6 Scores)",
                 "Comeliness (COM), Presence (PRE), Eloquence (ELO), Social Savvy (SAV), Bearing (BEA), Warmth (WRM)",
                 &CharacteristicCode::SOCIAL_ALL,
-                st.social_pool.as_ref(),
-                &st.social_slots,
+                st.social.pool.as_ref(),
+                &st.social.slots,
                 &st.characteristics,
                 st.roll_method,
             );

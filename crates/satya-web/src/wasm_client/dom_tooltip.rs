@@ -71,6 +71,33 @@ impl StickyHoldToggle {
     }
 }
 
+/// Updates only the clamped `(left, top)` coordinates of an already-visible floating tooltip.
+pub fn reposition_floating_tooltip_dom(
+    tooltip_id: &str,
+    container_id: &str,
+    client_x_px: f64,
+    client_y_px: f64,
+    spec: TooltipClampSpec,
+) {
+    if client_x_px > 0.0
+        && client_y_px > 0.0
+        && let Some(container) = get_element(container_id)
+        && let Some(tip) =
+            get_element(tooltip_id).and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+    {
+        let rect = container.get_bounding_client_rect();
+        let (rx, ry) = clamp_tooltip_within_rect(
+            client_x_px - rect.left(),
+            client_y_px - rect.top(),
+            rect.width(),
+            rect.height(),
+            spec,
+        );
+        let _ = tip.style().set_property("left", &format!("{rx:.0}px"));
+        let _ = tip.style().set_property("top", &format!("{ry:.0}px"));
+    }
+}
+
 /// Updates visibility, HTML body, and clamped container-relative `(left, top)` of a floating tooltip element.
 ///
 /// When `client_x_px <= 0.0` or `client_y_px <= 0.0` (e.g., toggled via hotkey), preserves previous coordinates.
@@ -89,23 +116,7 @@ pub fn sync_floating_tooltip_dom(
     }
     set_html(tooltip_id, inner_html);
     set_display(tooltip_id, "block");
-    if client_x_px > 0.0
-        && client_y_px > 0.0
-        && let Some(container) = get_element(container_id)
-        && let Some(tip) =
-            get_element(tooltip_id).and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
-    {
-        let rect = container.get_bounding_client_rect();
-        let (rx, ry) = clamp_tooltip_within_rect(
-            client_x_px - rect.left(),
-            client_y_px - rect.top(),
-            rect.width(),
-            rect.height(),
-            spec,
-        );
-        let _ = tip.style().set_property("left", &format!("{rx:.0}px"));
-        let _ = tip.style().set_property("top", &format!("{ry:.0}px"));
-    }
+    reposition_floating_tooltip_dom(tooltip_id, container_id, client_x_px, client_y_px, spec);
 }
 
 /// Returns `true` when `ev`'s target is an editable form control (`input`, `textarea`, `select`, `contenteditable`).

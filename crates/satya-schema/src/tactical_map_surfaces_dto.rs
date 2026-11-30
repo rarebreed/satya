@@ -272,6 +272,21 @@ pub struct MapSurfaceFeature {
 }
 
 impl MapSurfaceFeature {
+    /// Validates that this vector surface carries the minimum control points required by its shape.
+    pub fn validate_points(&self) -> Result<(), String> {
+        let min_pts = match self.shape {
+            SurfaceShapeKind::Polygon | SurfaceShapeKind::OrganicClosed => 3,
+            SurfaceShapeKind::RibbonSpline => 2,
+        };
+        if self.points_cm.len() < min_pts {
+            return Err(format!(
+                "Surface feature '{}' requires at least {min_pts} control points",
+                self.kind.label()
+            ));
+        }
+        Ok(())
+    }
+
     /// Returns a copy whose control points are shifted by `(dx_cm, dy_cm)`.
     #[must_use]
     pub fn translated(&self, dx_cm: i32, dy_cm: i32) -> Self {

@@ -187,13 +187,10 @@ pub fn format_npc_card_html(npc: &SessionNpcEntry, can_see_gm_secrets: bool) -> 
     } else {
         String::new()
     };
-    let cond_cls = if npc.apparent_condition.contains("Critically") {
-        "pill pill-danger"
-    } else if npc.apparent_condition.contains("Fatigued") {
-        "pill pill-iggy"
-    } else {
-        "pill pill-active"
-    };
+    let cond_cls = crate::wasm_client::combat_tracker::ApparentConditionTier::from_label(
+        &npc.apparent_condition,
+    )
+    .npc_pill_class();
 
     let mut html = format!(
         r#"<div class="gm-doc-card">
@@ -1096,11 +1093,7 @@ mod tests {
             apparent_condition: "cautious".to_string(),
             ..Default::default()
         };
-        let html = format_campaign_npc_catalog_html(
-            &[bandajara.clone(), alex],
-            &[bandajara],
-            true,
-        );
+        let html = format_campaign_npc_catalog_html(&[bandajara.clone(), alex], &[bandajara], true);
         assert!(html.contains("Dr. Bandajara"));
         assert!(html.contains("In Session"));
         assert!(html.contains("window.satyaSelectStarterNpcPreview('dr_bandajara')"));

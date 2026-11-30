@@ -11,11 +11,11 @@ use satya_schema::{
     CombatTrackerState, CombatantTickEntry, FactionClockRecord, GenerateNpcRequest, GmChatRequest,
     GmMapUpdateRequest, GmMemoryNoteRecord, GmRollRequest, GmSessionLogEntry,
     GmTrajectoryReportRequest, McpToolInvocationRecord, MessageVisibility, MoveMapTokenRequest,
-    Participant, PiiFieldDescriptor, PlayerAiChatRequest, PlayerAiDoorRequest,
-    PlayerAiRollRequest, RegisteredSchema, SchemaRegistry, SessionMode, SessionNpcEntry,
-    SessionRole, SessionWorldLedger, StepAiPlayerRequest, TokenPlacement, TokenVisualSpec,
-    UpdateAiRallyRequest, UpdateCombatTrackerRequest, UpdateSessionNpcRequest,
-    UpdateWorldLedgerRequest, UpsertGmMemoryRequest,
+    Participant, PiiFieldDescriptor, PlayerAiChatRequest, PlayerAiDoorRequest, PlayerAiRollRequest,
+    RegisteredSchema, SchemaRegistry, SessionMode, SessionNpcEntry, SessionRole,
+    SessionWorldLedger, StepAiPlayerRequest, TokenPlacement, TokenVisualSpec, UpdateAiRallyRequest,
+    UpdateCombatTrackerRequest, UpdateSessionNpcRequest, UpdateWorldLedgerRequest,
+    UpsertGmMemoryRequest,
 };
 use serde_json::{Map, Value, json};
 
@@ -43,7 +43,10 @@ fn find_avro_record_fields_in_value(
 ) -> Option<Vec<String>> {
     match node {
         Value::Object(obj) => {
-            let local_ns = obj.get("namespace").and_then(Value::as_str).or(inherited_ns);
+            let local_ns = obj
+                .get("namespace")
+                .and_then(Value::as_str)
+                .or(inherited_ns);
             if let Some(ty) = obj.get("type") {
                 if ty.as_str() == Some("record") {
                     let rec_name = obj.get("name").and_then(Value::as_str).unwrap_or("");
@@ -57,9 +60,7 @@ fn find_avro_record_fields_in_value(
                         None => true,
                         Some(want) => want == rec_name || want == full_name,
                     };
-                    if matches
-                        && let Some(fields) = obj.get("fields").and_then(Value::as_array)
-                    {
+                    if matches && let Some(fields) = obj.get("fields").and_then(Value::as_array) {
                         return Some(
                             fields
                                 .iter()
@@ -268,13 +269,15 @@ pub(crate) fn parse_flexible_character_record(
         }
     }
     if let Some(sha) = raw.get("content_sha256").and_then(Value::as_str) {
-        base_obj.insert(
-            "content_sha256".to_string(),
-            Value::String(sha.to_string()),
-        );
+        base_obj.insert("content_sha256".to_string(), Value::String(sha.to_string()));
     }
 
-    for key in ["mental_trauma", "social_wound", "notes", "server_signature_hex"] {
+    for key in [
+        "mental_trauma",
+        "social_wound",
+        "notes",
+        "server_signature_hex",
+    ] {
         if let Some(v) = raw.get(key) {
             if v.is_null() {
                 base_obj.insert(key.to_string(), Value::Null);
@@ -387,9 +390,7 @@ pub(crate) fn parse_flexible_character_record(
             base_obj.insert(key.to_string(), json!(i));
         }
     }
-    if let Some(v) = raw
-        .get("fatigue_level")
-        .or_else(|| raw.get("fatigue_tier"))
+    if let Some(v) = raw.get("fatigue_level").or_else(|| raw.get("fatigue_tier"))
         && let Some(i) = json_number_as_i64(v)
     {
         base_obj.insert("fatigue_level".to_string(), json!(i as i32));
@@ -806,8 +807,8 @@ pub fn register_schema_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
 
     #[test]
@@ -881,12 +882,8 @@ mod tests {
             assert!(fields.contains(&"debt_tier".to_string()));
 
             let def_char = schema_default_record(py, "CharacterSheetRecord").unwrap();
-            let val_char = validate_schema_dto(
-                py,
-                "CharacterSheetRecord",
-                def_char.bind(py).clone(),
-            )
-            .unwrap();
+            let val_char =
+                validate_schema_dto(py, "CharacterSheetRecord", def_char.bind(py).clone()).unwrap();
             assert_eq!(
                 py_to_value(val_char.bind(py)).unwrap()["morale_state"],
                 "STEADY"

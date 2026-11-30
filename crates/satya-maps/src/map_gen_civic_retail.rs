@@ -563,8 +563,16 @@ fn furnish_patient_room(
 fn hospital_corridor_bounds(lot: LotBox) -> (i32, i32, i32, i32, i32, i32) {
     let bw = lot.w();
     let bh = lot.h();
-    let v_pad = if bh >= 8 { 3 } else { 2.min((bh - 1).max(0) / 2) };
-    let corr_h = if bh >= 13 { 3 } else { 2.min((bh - 2 * v_pad).max(1)) };
+    let v_pad = if bh >= 8 {
+        3
+    } else {
+        2.min((bh - 1).max(0) / 2)
+    };
+    let corr_h = if bh >= 13 {
+        3
+    } else {
+        2.min((bh - 2 * v_pad).max(1))
+    };
     let mid_lo = lot.y0 + v_pad;
     let mid_hi = (lot.y1 - v_pad - 1).max(mid_lo);
     let mid_y = (lot.y0 + bh / 2).clamp(mid_lo, mid_hi);
@@ -576,7 +584,11 @@ fn hospital_corridor_bounds(lot: LotBox) -> (i32, i32, i32, i32, i32, i32) {
         .max(corr_y0 + 1)
         .min(lot.y1);
     let wing_pad = if bw >= 12 { 4 } else { (bw / 3).max(1) };
-    let tx_span = if bw >= 12 { 4 } else { (bw - 2 * wing_pad).max(1) };
+    let tx_span = if bw >= 12 {
+        4
+    } else {
+        (bw - 2 * wing_pad).max(1)
+    };
     let tx0_lo = lot.x0 + wing_pad;
     let tx0_hi = (lot.x1 - wing_pad - tx_span).max(tx0_lo);
     let tx0 = (lot.x0 + bw / 2 - tx_span / 2).clamp(tx0_lo, tx0_hi);
@@ -609,7 +621,8 @@ fn bay_touches_exterior_door(bay: LotBox, lot: LotBox, edges: &[MapWallEdge]) ->
                 && e.x >= bay.x0
                 && e.x < bay.x1)
                 || (e.side == EdgeSide::West
-                    && ((bay.x0 == lot.x0 && e.x == lot.x0) || (bay.x1 == lot.x1 && e.x == lot.x1))
+                    && ((bay.x0 == lot.x0 && e.x == lot.x0)
+                        || (bay.x1 == lot.x1 && e.x == lot.x1))
                     && e.y >= bay.y0
                     && e.y < bay.y1))
     })
@@ -1915,19 +1928,78 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
     );
     let _ = place_indoor_checked(&f2_edges, &mut f2_props, full_lot, planter_2f);
     for (ci, extra_2f) in [
-        make_prop(PropKind::EspressoCounter, (w / 4).max(2), conc_y0 + 1, 0, Some(2), floor_seed + 10),
-        make_prop(PropKind::PatioUmbrellaTable, (w / 4 + 4).min(cx0 - 2), conc_y0 + 2, 0, None, floor_seed + 11),
-        make_prop(PropKind::PatioUmbrellaTable, (3 * w / 4 - 2).min(w - 4), conc_y0 + 2, 0, None, floor_seed + 12),
-        make_prop(PropKind::AtmKiosk, cx0, conc_y0 + 3, 0, None, floor_seed + 13),
-        make_prop(PropKind::VendingMachine, cx1 - 1, conc_y1 - 1, 0, None, floor_seed + 14),
-        make_prop(PropKind::SnackVendingMachine, (cx1 - 2).max(cx0), conc_y1 - 1, 0, None, floor_seed + 17),
-        make_prop(PropKind::ParkBench, (w * 3 / 5).min(w - 4), conc_y0, 0, None, floor_seed + 15),
-        make_prop(PropKind::TrashCan, (w * 3 / 5 + 2).min(w - 2), conc_y0, 0, None, floor_seed + 16),
+        make_prop(
+            PropKind::EspressoCounter,
+            (w / 4).max(2),
+            conc_y0 + 1,
+            0,
+            Some(2),
+            floor_seed + 10,
+        ),
+        make_prop(
+            PropKind::PatioUmbrellaTable,
+            (w / 4 + 4).min(cx0 - 2),
+            conc_y0 + 2,
+            0,
+            None,
+            floor_seed + 11,
+        ),
+        make_prop(
+            PropKind::PatioUmbrellaTable,
+            (3 * w / 4 - 2).min(w - 4),
+            conc_y0 + 2,
+            0,
+            None,
+            floor_seed + 12,
+        ),
+        make_prop(
+            PropKind::AtmKiosk,
+            cx0,
+            conc_y0 + 3,
+            0,
+            None,
+            floor_seed + 13,
+        ),
+        make_prop(
+            PropKind::VendingMachine,
+            cx1 - 1,
+            conc_y1 - 1,
+            0,
+            None,
+            floor_seed + 14,
+        ),
+        make_prop(
+            PropKind::SnackVendingMachine,
+            (cx1 - 2).max(cx0),
+            conc_y1 - 1,
+            0,
+            None,
+            floor_seed + 17,
+        ),
+        make_prop(
+            PropKind::ParkBench,
+            (w * 3 / 5).min(w - 4),
+            conc_y0,
+            0,
+            None,
+            floor_seed + 15,
+        ),
+        make_prop(
+            PropKind::TrashCan,
+            (w * 3 / 5 + 2).min(w - 2),
+            conc_y0,
+            0,
+            None,
+            floor_seed + 16,
+        ),
     ]
     .into_iter()
     .enumerate()
     {
-        let _ = (ci, place_indoor_checked(&f2_edges, &mut f2_props, full_lot, extra_2f));
+        let _ = (
+            ci,
+            place_indoor_checked(&f2_edges, &mut f2_props, full_lot, extra_2f),
+        );
     }
     crate::map_room_furnish::place_structural_pillar_grid(
         cx0,

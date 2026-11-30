@@ -440,17 +440,105 @@ pub enum ServerWsPacket {
     },
 }
 
-/// Source format of a `GM_ONLY` document submitted to the session Game Master.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum GmDocumentSource {
-    /// Plain-text, Markdown, or CSV file (`<= 32 KB`) uploaded directly.
-    #[default]
-    DirectTextUpload,
-    /// Google Docs document imported via the single-file `drive.file` Picker/API.
-    GoogleDoc,
-    /// Google Sheets spreadsheet imported as a tabular CSV/Markdown snapshot via `drive.file`.
-    GoogleSheet,
+crate::define_wire_enum! {
+    /// Source format of a `GM_ONLY` document submitted to the session Game Master.
+    #[derive(Default)]
+    pub enum GmDocumentSource [count = 3] {
+        /// Plain-text, Markdown, or CSV file (`<= 32 KB`) uploaded directly.
+        #[default]
+        DirectTextUpload => ("DIRECT_TEXT_UPLOAD", "Text/Markdown", aliases: ["TEXT", "DIRECT_TEXT"]),
+        /// Google Docs document imported via the single-file `drive.file` Picker/API.
+        GoogleDoc => ("GOOGLE_DOC", "Google Doc (drive.file)"),
+        /// Google Sheets spreadsheet imported as a tabular CSV/Markdown snapshot via `drive.file`.
+        GoogleSheet => ("GOOGLE_SHEET", "Google Sheet (drive.file)"),
+    }
+}
+
+/// Returns `true` when `id` names a built-in read-only campaign default resource
+/// (`"default_*"` or `"campaign_default_*"`).
+#[must_use]
+pub fn is_campaign_default_id(id: &str) -> bool {
+    id.starts_with("default_") || id.starts_with("campaign_default_")
+}
+
+/// Target WebSocket stream requested from `POST /api/ws/ticket`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WsTicketKind {
+    /// Account-level notifications WebSocket (`/ws/notifications`).
+    Notifications,
+    /// Active tabletop or meeting room WebSocket (`/ws/session`).
+    Session,
+}
+
+impl WsTicketKind {
+    /// Wire code string (`"notifications"` or `"session"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Notifications => "notifications",
+            Self::Session => "session",
+        }
+    }
+
+    /// Case-insensitive parser for a WebSocket ticket stream kind.
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Option<Self> {
+        let trimmed = raw.trim();
+        if trimmed.eq_ignore_ascii_case("notifications") {
+            Some(Self::Notifications)
+        } else if trimmed.eq_ignore_ascii_case("session") {
+            Some(Self::Session)
+        } else {
+            None
+        }
+    }
+}
+
+/// Request body for `POST /api/ws/ticket` to obtain a single-use, short-lived WebSocket ticket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueWsTicketRequest {
+    /// Target stream kind: `"notifications"` or `"session"`.
+    pub kind: String,
+    /// Session join token (`join_*`) required when `kind == "session"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub join_token: Option<String>,
+}
+
+impl IssueWsTicketRequest {
+    /// Builds a request for an account-level `/ws/notifications` ticket.
+    #[must_use]
+    pub fn notifications() -> Self {
+        Self {
+            kind: WsTicketKind::Notifications.as_str().to_string(),
+            join_token: None,
+        }
+    }
+
+    /// Builds a request for a session-room `/ws/session` ticket.
+    #[must_use]
+    pub fn session(join_token: impl Into<String>) -> Self {
+        Self {
+            kind: WsTicketKind::Session.as_str().to_string(),
+            join_token: Some(join_token.into()),
+        }
+    }
+
+    /// Parses `self.kind` into [`WsTicketKind`], returning `None` for unsupported values.
+    #[must_use]
+    pub fn parsed_kind(&self) -> Option<WsTicketKind> {
+        WsTicketKind::from_code_str(&self.kind)
+    }
+}
+
+/// Response body returned by `POST /api/ws/ticket`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WsTicketResponse {
+    /// Single-use, short-lived WebSocket ticket (`wst_<uuid>`).
+    pub ticket: String,
+    /// Ticket validity window in seconds (`30`).
+    #[serde(default)]
+    pub expires_in_secs: i64,
 }
 
 /// Sanitized, text-only `GM_ONLY` document snapshot stored in the session vault for the Human GM and AI GM.
@@ -752,6 +840,9 @@ pub struct GmLookupHit {
     /// `true` for built-in Rules Book chapters, Campaign Lore chapters, clocks, and unloaded Starter NPCs.
     #[serde(default)]
     pub is_campaign_default: bool,
+    /// `true` when this `SessionNpc` hit represents a campaign starter NPC not yet materialized in DB.
+    #[serde(default)]
+    pub is_unloaded_campaign_npc: bool,
 }
 
 /// Metadata summary for a single Campaign Lore Markdown chapter.
@@ -857,4 +948,260 @@ pub struct GmChatRequest {
 
 fn default_gm_channel_context() -> ChannelContext {
     ChannelContext::GmNarration
+}
+
+/// Pacing mode for the AI GM Scenario Director (`flow_mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioFlowMode {
+    /// Overarching plot milestones (`planned_beats`) adapted organically without railroading.
+    ScenarioDriven,
+    /// Blends non-railroaded plot milestones with weighted emergent dials.
+    #[default]
+    Hybrid,
+    /// Pure emergent sandbox driven strictly by weighted probability dials.
+    FreeForm,
+}
+
+impl ScenarioFlowMode {
+    /// Wire slug (`"scenario_driven"`, `"hybrid"`, or `"free_form"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ScenarioDriven => "scenario_driven",
+            Self::Hybrid => "hybrid",
+            Self::FreeForm => "free_form",
+        }
+    }
+
+    /// Parses a wire/select slug into [`ScenarioFlowMode`], defaulting unknown inputs to [`Self::Hybrid`].
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "scenario_driven" => Self::ScenarioDriven,
+            "free_form" => Self::FreeForm,
+            _ => Self::Hybrid,
+        }
+    }
+}
+
+/// Built-in probability weight presets applied in the Scenario Director designer UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioPreset {
+    #[default]
+    Balanced,
+    CombatHeavy,
+    IntrigueDrama,
+    InvestigationHeist,
+}
+
+impl ScenarioPreset {
+    /// Parses a UI preset slug (`"balanced"`, `"combat_heavy"`, `"intrigue_drama"`, `"investigation_heist"`).
+    #[must_use]
+    pub fn from_slug(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "combat_heavy" => Self::CombatHeavy,
+            "intrigue_drama" => Self::IntrigueDrama,
+            "investigation_heist" => Self::InvestigationHeist,
+            _ => Self::Balanced,
+        }
+    }
+}
+
+/// Canonical 12 Scenario Director emergent event dial identifiers shared across Rust UI and Python `scenario_director.py`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioDialId {
+    CombatEncounter,
+    MysteriousStranger,
+    NewNpcArrives,
+    DramaticRevelation,
+    ThoughtProvokingDiscussion,
+    DiscoveryOrClue,
+    EnvironmentalHazard,
+    TickingClockEscalation,
+    HeistOrInfiltrationComplication,
+    MoralOrFactionDilemma,
+    ResourceOrGearWindfall,
+    DowntimeCampfireMoment,
+}
+
+impl ScenarioDialId {
+    /// All 12 canonical Scenario Director event dials in UI display order.
+    pub const ALL: [Self; 12] = [
+        Self::CombatEncounter,
+        Self::MysteriousStranger,
+        Self::NewNpcArrives,
+        Self::DramaticRevelation,
+        Self::ThoughtProvokingDiscussion,
+        Self::DiscoveryOrClue,
+        Self::EnvironmentalHazard,
+        Self::TickingClockEscalation,
+        Self::HeistOrInfiltrationComplication,
+        Self::MoralOrFactionDilemma,
+        Self::ResourceOrGearWindfall,
+        Self::DowntimeCampfireMoment,
+    ];
+
+    /// Canonical snake_case slug matching `SCENARIO_DIRECTOR_TASKS` in `src/satya_ml/ai_gm/scenario_director.py`.
+    #[must_use]
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::CombatEncounter => "combat_encounter",
+            Self::MysteriousStranger => "mysterious_stranger",
+            Self::NewNpcArrives => "new_npc_arrives",
+            Self::DramaticRevelation => "dramatic_revelation",
+            Self::ThoughtProvokingDiscussion => "thought_provoking_discussion",
+            Self::DiscoveryOrClue => "discovery_or_clue",
+            Self::EnvironmentalHazard => "environmental_hazard",
+            Self::TickingClockEscalation => "ticking_clock_escalation",
+            Self::HeistOrInfiltrationComplication => "heist_or_infiltration_complication",
+            Self::MoralOrFactionDilemma => "moral_or_faction_dilemma",
+            Self::ResourceOrGearWindfall => "resource_or_gear_windfall",
+            Self::DowntimeCampfireMoment => "downtime_campfire_moment",
+        }
+    }
+
+    /// Short UI card label for this Scenario Director dial.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::CombatEncounter => "Combat & Ambush",
+            Self::MysteriousStranger => "Mysterious Stranger",
+            Self::NewNpcArrives => "New NPC Arrives",
+            Self::DramaticRevelation => "Dramatic Revelation",
+            Self::ThoughtProvokingDiscussion => "Thought-Provoking Discussion",
+            Self::DiscoveryOrClue => "Discovery or Clue",
+            Self::EnvironmentalHazard => "Environmental Hazard",
+            Self::TickingClockEscalation => "Ticking Clock Escalation",
+            Self::HeistOrInfiltrationComplication => "Heist / Stealth Complication",
+            Self::MoralOrFactionDilemma => "Moral / Faction Dilemma",
+            Self::ResourceOrGearWindfall => "Resource / Gear Windfall",
+            Self::DowntimeCampfireMoment => "Downtime / Campfire Beat",
+        }
+    }
+
+    /// Thematic pillar hint displayed on the dial card subtitle.
+    #[must_use]
+    pub const fn pillar_hint(self) -> &'static str {
+        match self {
+            Self::CombatEncounter => "Tactical / Action",
+            Self::MysteriousStranger => "Intrigue / Espionage",
+            Self::NewNpcArrives => "Social / Dynamic Scene",
+            Self::DramaticRevelation => "Drama / Plot Twist",
+            Self::ThoughtProvokingDiscussion => "Philosophy / 7 Psyche Traits",
+            Self::DiscoveryOrClue => "Investigation / Lore",
+            Self::EnvironmentalHazard => "Survival / Exploration",
+            Self::TickingClockEscalation => "Pacing / Tension",
+            Self::HeistOrInfiltrationComplication => "Infiltration / Improv",
+            Self::MoralOrFactionDilemma => "Politics / Factions",
+            Self::ResourceOrGearWindfall => "Loot / Opportunity",
+            Self::DowntimeCampfireMoment => "Character Bonding",
+        }
+    }
+
+    /// Default balanced relative probability weight (`0..=100`).
+    #[must_use]
+    pub const fn default_weight(self) -> u32 {
+        match self {
+            Self::CombatEncounter => 20,
+            Self::MysteriousStranger | Self::NewNpcArrives | Self::DramaticRevelation => 15,
+            Self::ThoughtProvokingDiscussion
+            | Self::DiscoveryOrClue
+            | Self::EnvironmentalHazard
+            | Self::TickingClockEscalation
+            | Self::HeistOrInfiltrationComplication
+            | Self::MoralOrFactionDilemma => 10,
+            Self::ResourceOrGearWindfall | Self::DowntimeCampfireMoment => 5,
+        }
+    }
+
+    /// Relative probability weight (`0..=100`) under a [`ScenarioPreset`].
+    #[must_use]
+    pub const fn preset_weight(self, preset: ScenarioPreset) -> u32 {
+        match preset {
+            ScenarioPreset::Balanced => self.default_weight(),
+            ScenarioPreset::CombatHeavy => match self {
+                Self::CombatEncounter => 50,
+                Self::TickingClockEscalation => 20,
+                Self::EnvironmentalHazard | Self::HeistOrInfiltrationComplication => 15,
+                Self::ResourceOrGearWindfall => 10,
+                Self::ThoughtProvokingDiscussion | Self::DowntimeCampfireMoment => 0,
+                _ => 5,
+            },
+            ScenarioPreset::IntrigueDrama => match self {
+                Self::DramaticRevelation => 35,
+                Self::MysteriousStranger => 30,
+                Self::MoralOrFactionDilemma => 25,
+                Self::NewNpcArrives | Self::ThoughtProvokingDiscussion => 20,
+                Self::CombatEncounter => 5,
+                _ => 10,
+            },
+            ScenarioPreset::InvestigationHeist => match self {
+                Self::DiscoveryOrClue | Self::HeistOrInfiltrationComplication => 35,
+                Self::MysteriousStranger => 25,
+                Self::TickingClockEscalation => 20,
+                Self::ThoughtProvokingDiscussion => 0,
+                _ => 10,
+            },
+        }
+    }
+
+    /// Parses a snake_case dial slug into [`ScenarioDialId`].
+    #[must_use]
+    pub fn from_slug(raw: &str) -> Option<Self> {
+        let norm = raw.trim().to_ascii_lowercase();
+        Self::ALL.into_iter().find(|d| d.slug() == norm)
+    }
+}
+
+fn default_scenario_beat_prob() -> f64 {
+    0.35
+}
+
+fn default_scenario_beat_interval() -> u32 {
+    3
+}
+
+/// JSON configuration persisted in `mem-scenario-director` and read by `src/satya_ml/ai_gm/scenario_director.py`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScenarioDirectorConfig {
+    #[serde(default)]
+    pub flow_mode: ScenarioFlowMode,
+    #[serde(default)]
+    pub campaign_premise: String,
+    #[serde(default)]
+    pub planned_beats: Vec<String>,
+    #[serde(default)]
+    pub player_desires: Vec<String>,
+    #[serde(default = "default_scenario_beat_prob")]
+    pub beat_probability_per_turn: f64,
+    #[serde(default = "default_scenario_beat_interval")]
+    pub beat_interval_turns: u32,
+    #[serde(default)]
+    pub event_weights: std::collections::BTreeMap<String, f64>,
+}
+
+impl Default for ScenarioDirectorConfig {
+    fn default() -> Self {
+        let mut event_weights = std::collections::BTreeMap::new();
+        let mut player_desires = Vec::new();
+        for dial in ScenarioDialId::ALL {
+            let w = f64::from(dial.default_weight());
+            event_weights.insert(dial.slug().to_string(), w);
+            if w > 0.0 {
+                player_desires.push(dial.slug().to_string());
+            }
+        }
+        Self {
+            flow_mode: ScenarioFlowMode::Hybrid,
+            campaign_premise: String::new(),
+            planned_beats: Vec::new(),
+            player_desires,
+            beat_probability_per_turn: default_scenario_beat_prob(),
+            beat_interval_turns: default_scenario_beat_interval(),
+            event_weights,
+        }
+    }
 }

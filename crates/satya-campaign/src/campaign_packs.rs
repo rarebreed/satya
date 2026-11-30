@@ -334,7 +334,11 @@ mod pack_tests {
         assert!(awakened_docs[0].char_count < 22_000);
         assert!(awakened_docs[0].sanitized_content.contains("St. Jude"));
         assert!(awakened_docs[0].sanitized_content.contains("Satyang"));
-        assert!(awakened_docs[0].sanitized_content.contains("Altered Carbon"));
+        assert!(
+            awakened_docs[0]
+                .sanitized_content
+                .contains("Altered Carbon")
+        );
         assert!(awakened_docs[0].sanitized_content.contains("Dual-Psyche"));
 
         let space_docs = build_campaign_default_gm_docs("space_opera");

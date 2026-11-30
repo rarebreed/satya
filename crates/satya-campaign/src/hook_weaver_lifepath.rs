@@ -491,7 +491,9 @@ fn faction_pair_tension_prompt(
     name_a: &str,
     name_b: &str,
 ) -> (&'static str, String) {
-    use AwakenedFactionId::{BigTech, GovernmentDaise, HumanitasPrima, Plutonomy, RogueAi, Satyang};
+    use AwakenedFactionId::{
+        BigTech, GovernmentDaise, HumanitasPrima, Plutonomy, RogueAi, Satyang,
+    };
     match (fa, fb) {
         (Satyang, GovernmentDaise) | (GovernmentDaise, Satyang) => (
             "Sanctuary Mercy vs. Federal Containment Warrant",

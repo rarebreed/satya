@@ -359,16 +359,24 @@ pub struct PortableComputeDesignEval {
 /// Evaluates a [`PortableComputeBlueprint`] enforcing form-factor thermal, RAM, storage,
 /// and physical port ceilings.
 #[must_use]
-pub fn evaluate_portable_compute_design(bp: &PortableComputeBlueprint) -> PortableComputeDesignEval {
+pub fn evaluate_portable_compute_design(
+    bp: &PortableComputeBlueprint,
+) -> PortableComputeDesignEval {
     let ff = bp.form_factor.spec();
     let comp = bp.complexity.spec();
     let mut warnings = Vec::new();
     let mut quirks = Vec::new();
 
-    let (acc_tops_mult, acc_w, acc_kg, acc_hack_bonus, acc_cost, acc_access) = match bp.accelerator {
-        ComputeAcceleratorTier::StandardSoc => {
-            (1.0, 0.0, 0.0, 0, 0, BlackMarketRestrictionClass::Class1LicensedCivilian)
-        }
+    let (acc_tops_mult, acc_w, acc_kg, acc_hack_bonus, acc_cost, acc_access) = match bp.accelerator
+    {
+        ComputeAcceleratorTier::StandardSoc => (
+            1.0,
+            0.0,
+            0.0,
+            0,
+            0,
+            BlackMarketRestrictionClass::Class1LicensedCivilian,
+        ),
         ComputeAcceleratorTier::CrossbarEdgeNpu => (
             2.4,
             12.0,
@@ -448,23 +456,28 @@ pub fn evaluate_portable_compute_design(bp: &PortableComputeBlueprint) -> Portab
     let aux_wh = bp.aux_battery_wh.clamp(0.0, 1_500.0);
     let aux_bat_kg = aux_wh / 420.0;
     let total_battery_wh = ((ff.base_battery_wh + aux_wh) * 10.0).round() / 10.0;
-    let runtime_idle_min = ((total_battery_wh / idle_power_w.max(0.5)) * 60.0 * 10.0).round() / 10.0;
+    let runtime_idle_min =
+        ((total_battery_wh / idle_power_w.max(0.5)) * 60.0 * 10.0).round() / 10.0;
     let runtime_peak_min =
         ((total_battery_wh / peak_load_power_w.max(0.5)) * 60.0 * 10.0).round() / 10.0;
 
-    let effective_tops = (ff.base_tops * acc_tops_mult * if thermally_throttled { 0.75 } else { 1.0 }).round();
+    let effective_tops =
+        (ff.base_tops * acc_tops_mult * if thermally_throttled { 0.75 } else { 1.0 }).round();
     let effective_ram_gb = ff.max_ram_gb;
 
     let mut compatible_local_ai_models = Vec::new();
     for ai in canonical_ai_architecture_catalog() {
-        if ai.vram_gb_req <= effective_ram_gb && f64::from(ai.power_draw_w) <= ff.thermal_cap_w * 1.25 {
+        if ai.vram_gb_req <= effective_ram_gb
+            && f64::from(ai.power_draw_w) <= ff.thermal_cap_w * 1.25
+        {
             compatible_local_ai_models.push(ai.name.to_string());
         }
     }
 
     let opsec_delta_tool =
         -i32::from(bp.hardware_killswitches) - i32::from(bp.crypto_zeroize_deadman);
-    let intrusion_delta_tool = (best_iface_hack + acc_hack_bonus + if air_gap_scada_ready { -1 } else { 0 }).clamp(-4, 0);
+    let intrusion_delta_tool =
+        (best_iface_hack + acc_hack_bonus + if air_gap_scada_ready { -1 } else { 0 }).clamp(-4, 0);
 
     if bp.build_outcome == BuildOutcomeQuality::RushedOrBreached {
         quirks.push(PrototypeQuirkId::ThermalDriftBarrel);
@@ -475,14 +488,14 @@ pub fn evaluate_portable_compute_design(bp: &PortableComputeBlueprint) -> Portab
 
     let emp_mass = if bp.emp_faraday_chassis { 0.25 } else { 0.0 };
     let emp_cost = if bp.emp_faraday_chassis { 900 } else { 0 };
-    let opsec_cost =
-        (if bp.hardware_killswitches { 280 } else { 0 }) + if bp.crypto_zeroize_deadman { 420 } else { 0 };
+    let opsec_cost = (if bp.hardware_killswitches { 280 } else { 0 })
+        + if bp.crypto_zeroize_deadman { 420 } else { 0 };
     let storage_cost = effective_storage_tb * 95;
     let aux_bat_cost = (aux_wh * 4.5).round() as i32;
 
-    let total_mass_kg = ((ff.base_mass_kg + acc_kg + iface_mass_kg + aux_bat_kg + emp_mass) * 100.0)
-        .round()
-        / 100.0;
+    let total_mass_kg =
+        ((ff.base_mass_kg + acc_kg + iface_mass_kg + aux_bat_kg + emp_mass) * 100.0).round()
+            / 100.0;
     let estimated_cost_usd = (((ff.base_cost_usd + acc_cost + storage_cost + aux_bat_cost) as f64)
         * (1.0 + 0.15 * (comp.parts_cost_multiplier - 1.0)))
         .round() as i32

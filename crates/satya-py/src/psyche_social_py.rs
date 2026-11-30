@@ -94,7 +94,10 @@ fn normalize_vector_code_and_hints(raw: &str) -> (String, bool, bool) {
     (snake.trim_matches('_').to_string(), audit_hint, triage_hint)
 }
 
-fn map_vector_code(raw: &str, flags: Option<&Map<String, Value>>) -> PyResult<SocialArgumentVector> {
+fn map_vector_code(
+    raw: &str,
+    flags: Option<&Map<String, Value>>,
+) -> PyResult<SocialArgumentVector> {
     let (norm, audit_hint, triage_hint) = normalize_vector_code_and_hints(raw);
     let flag = |key: &str| -> bool {
         flags
@@ -289,7 +292,10 @@ pub fn resolve_cognitive_dissonance(
     dis_check_successes: i32,
 ) -> PyResult<PyJsonDict> {
     let state: SocialComposureState = from_py_object(&composure_state, "composure_state")?;
-    let path_norm = resolution_path.trim().to_ascii_lowercase().replace('-', "_");
+    let path_norm = resolution_path
+        .trim()
+        .to_ascii_lowercase()
+        .replace('-', "_");
     let path = match path_norm.as_str() {
         "conversion_defection" | "conversion" | "defection" => {
             DissonanceResolutionPath::ConversionDefection {
@@ -313,7 +319,10 @@ pub fn resolve_cognitive_dissonance(
             )));
         }
     };
-    to_py_object(py, &satya_engine::resolve_cognitive_dissonance(&state, dis, path))
+    to_py_object(
+        py,
+        &satya_engine::resolve_cognitive_dissonance(&state, dis, path),
+    )
 }
 
 /// Evaluates whether a character triggers a Conviction Surge under severe internal strain.
@@ -386,8 +395,7 @@ pub fn seed_or_update_world_ledger(
     pack_id: Option<&str>,
     campaign_tag: Option<&str>,
 ) -> PyResult<PyJsonDict> {
-    let parsed_update =
-        opt_from_py_object::<UpdateWorldLedgerRequest>(update_req, "update_req")?;
+    let parsed_update = opt_from_py_object::<UpdateWorldLedgerRequest>(update_req, "update_req")?;
     let mut ledger = opt_from_py_object::<SessionWorldLedger>(current_ledger, "current_ledger")?
         .unwrap_or_else(|| {
             let eff_pack = pack_id
@@ -595,16 +603,18 @@ fn normalize_lifepath_config_for_py(mut lp_val: Value) -> PyResult<LifepathBuild
         for entry in raw_terms.iter() {
             match entry {
                 Value::String(code) => {
-                    let (track, legacy_spec) =
-                        CareerTermTrack::from_legacy_code_with_specialty(code).ok_or_else(|| {
-                            to_py_err(format!("Unknown CareerTermTrack '{code}'"))
-                        })?;
+                    let (track, legacy_spec) = CareerTermTrack::from_legacy_code_with_specialty(
+                        code,
+                    )
+                    .ok_or_else(|| to_py_err(format!("Unknown CareerTermTrack '{code}'")))?;
                     let resolved_spec = legacy_spec.or_else(|| track.default_specialty());
                     let term = CareerTermConfig {
                         track,
                         specialty: resolved_spec,
                         duration_years: Some(
-                            track.term_duration_policy_for(resolved_spec).default_years(),
+                            track
+                                .term_duration_policy_for(resolved_spec)
+                                .default_years(),
                         ),
                         ..CareerTermConfig::default()
                     };
@@ -615,11 +625,10 @@ fn normalize_lifepath_config_for_py(mut lp_val: Value) -> PyResult<LifepathBuild
                 Value::Object(map) => {
                     let mut term_obj = map.clone();
                     if let Some(Value::String(trk_str)) = term_obj.get("track").cloned() {
-                        let (trk, legacy_spec) =
-                            CareerTermTrack::from_legacy_code_with_specialty(&trk_str)
-                                .ok_or_else(|| {
-                                    to_py_err(format!("Unknown CareerTermTrack '{trk_str}'"))
-                                })?;
+                        let (trk, legacy_spec) = CareerTermTrack::from_legacy_code_with_specialty(
+                            &trk_str,
+                        )
+                        .ok_or_else(|| to_py_err(format!("Unknown CareerTermTrack '{trk_str}'")))?;
                         term_obj.insert(
                             "track".to_string(),
                             serde_json::to_value(trk).map_err(|e| {
@@ -648,8 +657,7 @@ fn normalize_lifepath_config_for_py(mut lp_val: Value) -> PyResult<LifepathBuild
                         );
                     }
                     if let Some(Value::String(spec_str)) = term_obj.get("specialty").cloned() {
-                        let spec: CareerSpecialty =
-                            parse_coded_enum(&spec_str, "CareerSpecialty")?;
+                        let spec: CareerSpecialty = parse_coded_enum(&spec_str, "CareerSpecialty")?;
                         term_obj.insert(
                             "specialty".to_string(),
                             serde_json::to_value(spec).map_err(|e| {
@@ -781,8 +789,8 @@ pub fn register_psyche_social_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::py_bridge::py_to_value;
+    use super::*;
     use pyo3::types::PyString;
 
     #[test]
@@ -833,8 +841,7 @@ mod tests {
             )
             .unwrap();
             assert_eq!(
-                py_to_value(ex_9axis.bind(py)).unwrap()["argument_eval"]
-                    ["triggers_dual_psyche_wedge"],
+                py_to_value(ex_9axis.bind(py)).unwrap()["argument_eval"]["triggers_dual_psyche_wedge"],
                 true
             );
 
@@ -868,7 +875,12 @@ mod tests {
             .unwrap();
             let ledger_val = py_to_value(ledger.bind(py)).unwrap();
             assert_eq!(ledger_val["ledger"]["operational_heat"], 4);
-            assert!(!ledger_val["triggered_events"].as_array().unwrap().is_empty());
+            assert!(
+                !ledger_val["triggered_events"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
         });
     }
 
@@ -916,7 +928,10 @@ mod tests {
                 Some(py_s("[[5, 5]]")),
             )
             .unwrap();
-            assert_eq!(py_to_value(betray_low.bind(py)).unwrap()["susceptible"], false);
+            assert_eq!(
+                py_to_value(betray_low.bind(py)).unwrap()["susceptible"],
+                false
+            );
 
             let mercy_trig = evaluate_emotional_trigger(
                 py,

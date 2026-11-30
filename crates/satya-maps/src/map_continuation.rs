@@ -251,10 +251,24 @@ pub(crate) fn mirror_prop_axis(
     let len_cm = prop_spec(p.kind).stretchable.then_some(sw_cm.max(sh_cm));
     let mut out = if horizontal_flip {
         let rot = (360 - p.rotation_deg).rem_euclid(360);
-        make_prop_at_cm(p.kind, cw * cell_cm - cx_cm, cy_cm, rot, len_cm, p.variant_seed)
+        make_prop_at_cm(
+            p.kind,
+            cw * cell_cm - cx_cm,
+            cy_cm,
+            rot,
+            len_cm,
+            p.variant_seed,
+        )
     } else {
         let rot = (180 - p.rotation_deg).rem_euclid(360);
-        make_prop_at_cm(p.kind, cx_cm, ch * cell_cm - cy_cm, rot, len_cm, p.variant_seed)
+        make_prop_at_cm(
+            p.kind,
+            cx_cm,
+            ch * cell_cm - cy_cm,
+            rot,
+            len_cm,
+            p.variant_seed,
+        )
     };
     out.span_w_cm = p.span_w_cm;
     out.span_h_cm = p.span_h_cm;

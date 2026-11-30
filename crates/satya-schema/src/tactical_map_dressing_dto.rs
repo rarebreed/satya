@@ -337,6 +337,21 @@ pub struct MapWallEdge {
     pub material: MaterialClass,
 }
 
+impl MapWallEdge {
+    /// Returns `true` when this cell-boundary edge lies within `(grid_width, grid_height)`.
+    #[must_use]
+    pub const fn in_bounds(&self, grid_width: i32, grid_height: i32) -> bool {
+        match self.side {
+            EdgeSide::North => {
+                self.x >= 0 && self.x < grid_width && self.y >= 0 && self.y <= grid_height
+            }
+            EdgeSide::West => {
+                self.x >= 0 && self.x <= grid_width && self.y >= 0 && self.y < grid_height
+            }
+        }
+    }
+}
+
 /// Address of a single cell-boundary edge (`(x, y)` + owned `side`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct MapEdgeRef {
@@ -621,10 +636,25 @@ mod tests {
         assert_eq!(legacy.material, MaterialClass::Drywall);
         assert!(WallEdgeKind::Window.blocks_movement() && !WallEdgeKind::Window.blocks_sight());
         assert!(!WallEdgeKind::DoorOpen.blocks_movement());
-        assert!(WallEdgeKind::FenceWood.blocks_movement() && WallEdgeKind::FenceWood.provides_half_cover() && !WallEdgeKind::FenceWood.blocks_sight());
-        assert!(WallEdgeKind::FenceWire.blocks_movement() && !WallEdgeKind::FenceWire.provides_half_cover() && !WallEdgeKind::FenceWire.blocks_sight());
-        assert!(WallEdgeKind::LowWallStone.blocks_movement() && WallEdgeKind::LowWallStone.provides_half_cover() && !WallEdgeKind::LowWallStone.blocks_sight());
-        assert!(WallEdgeKind::StallPartition.blocks_movement() && WallEdgeKind::StallPartition.blocks_sight());
+        assert!(
+            WallEdgeKind::FenceWood.blocks_movement()
+                && WallEdgeKind::FenceWood.provides_half_cover()
+                && !WallEdgeKind::FenceWood.blocks_sight()
+        );
+        assert!(
+            WallEdgeKind::FenceWire.blocks_movement()
+                && !WallEdgeKind::FenceWire.provides_half_cover()
+                && !WallEdgeKind::FenceWire.blocks_sight()
+        );
+        assert!(
+            WallEdgeKind::LowWallStone.blocks_movement()
+                && WallEdgeKind::LowWallStone.provides_half_cover()
+                && !WallEdgeKind::LowWallStone.blocks_sight()
+        );
+        assert!(
+            WallEdgeKind::StallPartition.blocks_movement()
+                && WallEdgeKind::StallPartition.blocks_sight()
+        );
         for k in PropKind::ALL {
             assert_eq!(
                 serde_json::to_string(&k).unwrap(),

@@ -227,9 +227,9 @@ pub(crate) fn align_chunk_ribbons(
     }
     let horizontal_seam = matches!(dir, MapContinuationDir::North | MapContinuationDir::South);
     let entry_side = dir.opposite();
-    let allow_mirror =
-        (preset.outdoor_style().is_some() || preset == SectorPreset::UrbanCrossroads)
-            && !road_oriented;
+    let allow_mirror = (preset.outdoor_style().is_some()
+        || preset == SectorPreset::UrbanCrossroads)
+        && !road_oriented;
 
     if allow_mirror
         && let Some(primary) = ribbons.first()
@@ -429,12 +429,8 @@ pub(crate) fn stitch_continued_floors(
         {
             for e in &src.wall_edges {
                 let is_outer_seam_edge = match dir {
-                    MapContinuationDir::East => {
-                        e.side == satya_schema::EdgeSide::West && e.x == 0
-                    }
-                    MapContinuationDir::West => {
-                        e.side == satya_schema::EdgeSide::West && e.x == cw
-                    }
+                    MapContinuationDir::East => e.side == satya_schema::EdgeSide::West && e.x == 0,
+                    MapContinuationDir::West => e.side == satya_schema::EdgeSide::West && e.x == cw,
                     MapContinuationDir::South => {
                         e.side == satya_schema::EdgeSide::North && e.y == 0
                     }

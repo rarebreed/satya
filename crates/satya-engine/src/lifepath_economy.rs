@@ -372,7 +372,10 @@ impl CareerTermConfig {
     #[must_use]
     pub fn effective_duration_years(&self) -> u8 {
         self.track
-            .term_duration_policy_for_grade(self.resolved_service_grade(), self.resolved_specialty())
+            .term_duration_policy_for_grade(
+                self.resolved_service_grade(),
+                self.resolved_specialty(),
+            )
             .clamp_years(self.duration_years)
     }
 }
@@ -1067,7 +1070,8 @@ pub fn compute_lifepath_baseline_from_config(
         debt = debt.add_steps(entry.debt_added as i8);
 
         let (c_mental_or_career, apt_career) =
-            term.track.eval_controllers_for(resolved_spec, chars, aptitudes);
+            term.track
+                .eval_controllers_for(resolved_spec, chars, aptitudes);
         let t_eval = evaluate_educational_advancement_with_override(
             chars.dis,
             c_mental_or_career,
@@ -1126,9 +1130,9 @@ pub fn compute_lifepath_baseline_from_config(
             debt = debt.add_steps(-1);
         }
 
-        let target_inst =
-            (i32::from(ep.target_institutional_status) + i32::from(t_eval.successes >= 2))
-                .clamp(1, 10);
+        let target_inst = (i32::from(ep.target_institutional_status)
+            + i32::from(t_eval.successes >= 2))
+        .clamp(1, 10);
         if inst_status < target_inst && t_eval.successes >= 1 {
             inst_status += 1;
         } else if inst_status > target_inst && ep.target_institutional_status <= 3 {
@@ -1199,7 +1203,8 @@ pub fn compute_lifepath_baseline_from_config(
             elective_skill_budget += outcome.experience_sp_grant;
             career_skill_budget += outcome.formal_sp_grant;
             wealth = (wealth + i32::from(outcome.sqm_delta)).clamp(1, 10);
-            inst_status = (inst_status + i32::from(outcome.institutional_status_delta)).clamp(1, 10);
+            inst_status =
+                (inst_status + i32::from(outcome.institutional_status_delta)).clamp(1, 10);
             street_cred = (street_cred + i32::from(outcome.street_cred_delta)).clamp(0, 5);
             debt = debt.add_steps(outcome.debt_delta);
             heat_acc = (heat_acc + i32::from(outcome.heat_delta)).clamp(0, 10);
