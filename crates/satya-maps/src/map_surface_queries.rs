@@ -8,10 +8,74 @@ use satya_schema::tactical_map_surfaces_dto::{
     MapSurfaceFeature, SurfaceFeatureKind, SurfaceShapeKind,
 };
 
+#[cfg(test)]
+use crate::map_surface_geom::sample_open_catmull_rom_m;
 use crate::map_surface_geom::{
-    local_ribbon_half_width_m, ribbon_edge_roughness_spec, sample_open_catmull_rom_m,
-    sampled_closed_ring_m, visit_open_catmull_rom_segments,
+    SampledArcTable, build_sampled_arc_table, local_ribbon_half_width_m,
+    ribbon_edge_roughness_spec, sampled_closed_ring_m, visit_open_catmull_rom_segments,
 };
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Aabb2d {
+    pub(crate) min_x: f32,
+    pub(crate) min_y: f32,
+    pub(crate) max_x: f32,
+    pub(crate) max_y: f32,
+}
+
+impl Aabb2d {
+    const EMPTY: Self = Self {
+        min_x: 0.0,
+        min_y: 0.0,
+        max_x: -1.0,
+        max_y: -1.0,
+    };
+
+    fn from_pts(pts: impl IntoIterator<Item = (f32, f32)>, pad: f32) -> Self {
+        let (mut min_x, mut min_y, mut max_x, mut max_y) = (
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        );
+        for (x, y) in pts {
+            min_x = min_x.min(x - pad);
+            min_y = min_y.min(y - pad);
+            max_x = max_x.max(x + pad);
+            max_y = max_y.max(y + pad);
+        }
+        Self {
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+        }
+    }
+
+    #[inline]
+    fn contains(self, px: f32, py: f32) -> bool {
+        px >= self.min_x && px <= self.max_x && py >= self.min_y && py <= self.max_y
+    }
+}
+
+#[inline]
+fn check_rough_ribbon_hit(
+    kind: SurfaceFeatureKind,
+    variant_seed: u32,
+    half_w: f32,
+    rough_rel: f32,
+    best_dist: f32,
+    best_arc: f32,
+    best_left: bool,
+) -> bool {
+    if rough_rel <= 0.0 {
+        best_dist <= half_w
+    } else {
+        let local_hw =
+            local_ribbon_half_width_m(half_w, kind, variant_seed, best_left, best_arc, 1.0);
+        best_dist <= local_hw
+    }
+}
 
 /// Computes minimum Euclidean distance in meters from `(px, py)` to a 2D polyline.
 #[must_use]
@@ -62,26 +126,20 @@ pub fn surface_contains_point_m(surface: &MapSurfaceFeature, px_m: f32, py_m: f3
     if surface.points_cm.is_empty() {
         return false;
     }
-    let (mut min_x_cm, mut min_y_cm, mut max_x_cm, mut max_y_cm) =
-        (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
-    for pt in &surface.points_cm {
-        min_x_cm = min_x_cm.min(pt.x_cm);
-        min_y_cm = min_y_cm.min(pt.y_cm);
-        max_x_cm = max_x_cm.max(pt.x_cm);
-        max_y_cm = max_y_cm.max(pt.y_cm);
-    }
-    let half_w = (surface.width_cm.max(10) as f32) / 200.0;
-    let (rough_rel, rough_max_amp) = ribbon_edge_roughness_spec(surface.kind);
+    let half_w = (surface.width_cm.max(20) as f32 / 100.0) * 0.5;
+    let (_, rough_rel) = ribbon_edge_roughness_spec(surface.kind);
+    let rough_max_amp = if rough_rel > 0.0 {
+        half_w * rough_rel * 1.35
+    } else {
+        0.0
+    };
     let quick_pad_m = match surface.shape {
         SurfaceShapeKind::RibbonSpline => half_w + rough_max_amp + 1.5,
         SurfaceShapeKind::OrganicClosed => 1.5,
         SurfaceShapeKind::Polygon => 0.1,
     };
-    if px_m < min_x_cm as f32 / 100.0 - quick_pad_m
-        || px_m > max_x_cm as f32 / 100.0 + quick_pad_m
-        || py_m < min_y_cm as f32 / 100.0 - quick_pad_m
-        || py_m > max_y_cm as f32 / 100.0 + quick_pad_m
-    {
+    let quick_box = Aabb2d::from_pts(surface.points_cm.iter().map(|pt| pt.to_m()), quick_pad_m);
+    if !quick_box.contains(px_m, py_m) {
         return false;
     }
 
@@ -110,38 +168,22 @@ pub fn surface_contains_point_m(surface: &MapSurfaceFeature, px_m: f32, py_m: f3
                     arc_m += seg_len;
                 }
             });
-            if rough_rel <= 0.0 {
-                best_dist <= half_w
-            } else {
-                let local_hw = local_ribbon_half_width_m(
-                    half_w,
-                    surface.kind,
-                    surface.variant_seed,
-                    best_left,
-                    best_arc,
-                    1.0,
-                );
-                best_dist <= local_hw
-            }
+            check_rough_ribbon_hit(
+                surface.kind,
+                surface.variant_seed,
+                half_w,
+                rough_rel,
+                best_dist,
+                best_arc,
+                best_left,
+            )
         }
         SurfaceShapeKind::OrganicClosed | SurfaceShapeKind::Polygon => {
             let ring = sampled_closed_ring_m(surface);
             if ring.len() < 3 {
                 return false;
             }
-            let (mut min_x, mut min_y, mut max_x, mut max_y) = (
-                f32::INFINITY,
-                f32::INFINITY,
-                f32::NEG_INFINITY,
-                f32::NEG_INFINITY,
-            );
-            for &(x, y) in &ring {
-                min_x = min_x.min(x);
-                min_y = min_y.min(y);
-                max_x = max_x.max(x);
-                max_y = max_y.max(y);
-            }
-            if px_m < min_x || px_m > max_x || py_m < min_y || py_m > max_y {
+            if !Aabb2d::from_pts(ring.iter().copied(), 0.0).contains(px_m, py_m) {
                 return false;
             }
             point_in_ring_m(px_m, py_m, &ring)
@@ -210,8 +252,7 @@ pub(crate) enum PreSampledSurfaceShape {
     Empty,
     Ring(Vec<(f32, f32)>),
     Ribbon {
-        cl: Vec<(f32, f32)>,
-        cum_arc: Vec<f32>,
+        arc: SampledArcTable,
         half_w: f32,
         rough_rel: f32,
         variant_seed: u32,
@@ -221,10 +262,7 @@ pub(crate) enum PreSampledSurfaceShape {
 pub(crate) struct PreSampledSurfaceEntry {
     pub(crate) kind: SurfaceFeatureKind,
     pub(crate) prio: u8,
-    pub(crate) min_x: f32,
-    pub(crate) min_y: f32,
-    pub(crate) max_x: f32,
-    pub(crate) max_y: f32,
+    pub(crate) aabb: Aabb2d,
     pub(crate) shape: PreSampledSurfaceShape,
 }
 
@@ -235,49 +273,30 @@ impl PreSampledSurfaceEntry {
             return Self {
                 kind: s.kind,
                 prio,
-                min_x: 0.0,
-                min_y: 0.0,
-                max_x: -1.0,
-                max_y: -1.0,
+                aabb: Aabb2d::EMPTY,
                 shape: PreSampledSurfaceShape::Empty,
             };
         }
         match s.shape {
             SurfaceShapeKind::RibbonSpline => {
-                let raw: Vec<(f32, f32)> = s.points_cm.iter().map(|p| p.to_m()).collect();
                 let subdivs = if s.points_cm.len() >= 8 { 4 } else { 6 };
-                let cl = sample_open_catmull_rom_m(&raw, subdivs);
+                let Some(arc) = build_sampled_arc_table(s, subdivs) else {
+                    return Self {
+                        kind: s.kind,
+                        prio,
+                        aabb: Aabb2d::EMPTY,
+                        shape: PreSampledSurfaceShape::Empty,
+                    };
+                };
                 let half_w = (s.width_cm.max(10) as f32) / 200.0;
                 let (rough_rel, rough_max_amp) = ribbon_edge_roughness_spec(s.kind);
-                let pad = half_w + rough_max_amp;
-                let (mut min_x, mut min_y, mut max_x, mut max_y) = (
-                    f32::INFINITY,
-                    f32::INFINITY,
-                    f32::NEG_INFINITY,
-                    f32::NEG_INFINITY,
-                );
-                for &(x, y) in &cl {
-                    min_x = min_x.min(x - pad);
-                    min_y = min_y.min(y - pad);
-                    max_x = max_x.max(x + pad);
-                    max_y = max_y.max(y + pad);
-                }
-                let mut cum_arc = Vec::with_capacity(cl.len());
-                cum_arc.push(0.0_f32);
-                for w in cl.windows(2) {
-                    let seg = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
-                    cum_arc.push(cum_arc[cum_arc.len() - 1] + seg);
-                }
+                let aabb = Aabb2d::from_pts(arc.pts.iter().copied(), half_w + rough_max_amp);
                 Self {
                     kind: s.kind,
                     prio,
-                    min_x,
-                    min_y,
-                    max_x,
-                    max_y,
+                    aabb,
                     shape: PreSampledSurfaceShape::Ribbon {
-                        cl,
-                        cum_arc,
+                        arc,
                         half_w,
                         rough_rel,
                         variant_seed: s.variant_seed,
@@ -290,32 +309,15 @@ impl PreSampledSurfaceEntry {
                     return Self {
                         kind: s.kind,
                         prio,
-                        min_x: 0.0,
-                        min_y: 0.0,
-                        max_x: -1.0,
-                        max_y: -1.0,
+                        aabb: Aabb2d::EMPTY,
                         shape: PreSampledSurfaceShape::Empty,
                     };
                 }
-                let (mut min_x, mut min_y, mut max_x, mut max_y) = (
-                    f32::INFINITY,
-                    f32::INFINITY,
-                    f32::NEG_INFINITY,
-                    f32::NEG_INFINITY,
-                );
-                for &(x, y) in &ring {
-                    min_x = min_x.min(x);
-                    min_y = min_y.min(y);
-                    max_x = max_x.max(x);
-                    max_y = max_y.max(y);
-                }
+                let aabb = Aabb2d::from_pts(ring.iter().copied(), 0.0);
                 Self {
                     kind: s.kind,
                     prio,
-                    min_x,
-                    min_y,
-                    max_x,
-                    max_y,
+                    aabb,
                     shape: PreSampledSurfaceShape::Ring(ring),
                 }
             }
@@ -324,19 +326,19 @@ impl PreSampledSurfaceEntry {
 
     #[inline]
     fn contains(&self, px_m: f32, py_m: f32) -> bool {
-        if px_m < self.min_x || px_m > self.max_x || py_m < self.min_y || py_m > self.max_y {
+        if !self.aabb.contains(px_m, py_m) {
             return false;
         }
         match &self.shape {
             PreSampledSurfaceShape::Empty => false,
             PreSampledSurfaceShape::Ring(ring) => point_in_ring_m(px_m, py_m, ring),
             PreSampledSurfaceShape::Ribbon {
-                cl,
-                cum_arc,
+                arc,
                 half_w,
                 rough_rel,
                 variant_seed,
             } => {
+                let cl = &arc.pts;
                 if *rough_rel <= 0.0 {
                     return distance_point_to_polyline_m(px_m, py_m, cl) <= *half_w;
                 }
@@ -354,22 +356,22 @@ impl PreSampledSurfaceEntry {
                         crate::tactical_map_geom::distance_point_to_segment(px_m, py_m, a, b);
                     if d < best_dist {
                         best_dist = d;
-                        let seg_len = cum_arc[i + 1] - cum_arc[i];
-                        best_arc = cum_arc[i] + t * seg_len;
+                        let seg_len = arc.cum_m[i + 1] - arc.cum_m[i];
+                        best_arc = arc.cum_m[i] + t * seg_len;
                         let qx = a.0 + (b.0 - a.0) * t;
                         let qy = a.1 + (b.1 - a.1) * t;
                         best_left = (b.0 - a.0) * (py_m - qy) - (b.1 - a.1) * (px_m - qx) >= 0.0;
                     }
                 }
-                let local_hw = local_ribbon_half_width_m(
-                    *half_w,
+                check_rough_ribbon_hit(
                     self.kind,
                     *variant_seed,
-                    best_left,
+                    *half_w,
+                    *rough_rel,
+                    best_dist,
                     best_arc,
-                    1.0,
-                );
-                best_dist <= local_hw
+                    best_left,
+                )
             }
         }
     }
@@ -426,13 +428,13 @@ pub fn prune_occluded_surfaces(surfaces: &mut Vec<MapSurfaceFeature>, w: i32, h:
     let grid = PreparedSurfaceGrid::new(surfaces);
     let mut keep = vec![false; surfaces.len()];
     for (idx, entry) in grid.entries.iter().enumerate() {
-        if entry.max_x < entry.min_x || entry.max_y < entry.min_y {
+        if entry.aabb.max_x < entry.aabb.min_x || entry.aabb.max_y < entry.aabb.min_y {
             continue;
         }
-        let gx_min = ((entry.min_x * 4.0).floor() as i32).clamp(1, max_gx);
-        let gx_max = ((entry.max_x * 4.0).ceil() as i32).clamp(gx_min, max_gx);
-        let gy_min = ((entry.min_y * 4.0).floor() as i32).clamp(1, max_gy);
-        let gy_max = ((entry.max_y * 4.0).ceil() as i32).clamp(gy_min, max_gy);
+        let gx_min = ((entry.aabb.min_x * 4.0).floor() as i32).clamp(1, max_gx);
+        let gx_max = ((entry.aabb.max_x * 4.0).ceil() as i32).clamp(gx_min, max_gx);
+        let gy_min = ((entry.aabb.min_y * 4.0).floor() as i32).clamp(1, max_gy);
+        let gy_max = ((entry.aabb.max_y * 4.0).ceil() as i32).clamp(gy_min, max_gy);
 
         let mut exposed = false;
         for gy in gy_min..=gy_max {
@@ -710,13 +712,7 @@ mod tests {
                                     p.kind
                                 );
                             }
-                            if matches!(
-                                p.kind,
-                                PropKind::Car
-                                    | PropKind::UtilityVan
-                                    | PropKind::PickupTruck
-                                    | PropKind::JerseyBarrier
-                            ) {
+                            if p.kind.is_road_vehicle() || p.kind == PropKind::JerseyBarrier {
                                 assert!(
                                     !top_kind
                                         .is_some_and(SurfaceFeatureKind::is_built_floor_or_deck),

@@ -1,4 +1,4 @@
-//! # Tactical Sector Narrative Manifest & Passive Sensory Whispers (`satya-engine`)
+//! # Tactical Sector Narrative Manifest & Passive Sensory Whispers (`satya-maps`)
 //!
 //! Translates raw procedural vector battlemaps (`GmMapUpdateRequest`: thin walls, `360°` props,
 //! continuous ground surfaces, `floors`, and stitched `world_sectors`) into:
@@ -17,11 +17,11 @@ use satya_schema::{
     PropKind, SurfaceFeatureKind,
 };
 
-use crate::map_dressing::{PropObstruction, effective_obstruction};
-use crate::map_surface_geom::topmost_surface_at_m;
+pub use crate::map_dressing::{NarrativeZoneCategory, NarrativeZoneKind};
+use crate::map_dressing::{PropObstruction, effective_obstruction, prop_spec};
 use crate::map_world_graph::{bootstrap_world_sectors_if_empty, preview_continuation_tooltip};
 use crate::tactical_map::{TacticalSceneView, evaluate_los_continuous};
-use crate::tactical_map_geom::{TOKEN_RADIUS_M, circle_collides_obstacles, prop_contains_point};
+use crate::tactical_map_geom::{find_clear_walkable_point, round_cm_m};
 
 // ============================================================================
 // §1 Sector Narrative Manifest DTOs
@@ -30,8 +30,8 @@ use crate::tactical_map_geom::{TOKEN_RADIUS_M, circle_collides_obstacles, prop_c
 /// High-level functional cluster distilled from vector surfaces and placed props.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NarrativeZoneSummary {
-    pub zone_id: String,
-    pub category: String,
+    pub zone_id: NarrativeZoneKind,
+    pub category: NarrativeZoneCategory,
     pub label: String,
     pub floor_index: i32,
     pub center_m: (f32, f32),
@@ -43,7 +43,7 @@ pub struct NarrativeZoneSummary {
 /// Cardinal boundary summary connecting the current sector to neighboring districts/sectors.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CardinalExitSummary {
-    pub direction: String,
+    pub direction: MapContinuationDir,
     pub preview_label: String,
     pub has_road: bool,
     pub has_water: bool,
@@ -92,15 +92,16 @@ pub struct SectorNarrativeManifest {
 // §2 Passive Sensory Pin & Whisper DTOs
 // ============================================================================
 
-/// Sensory modality evaluated during passive token movement checks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum SpatialSensoryChannel {
-    #[default]
-    Sight,
-    Hearing,
-    Olfaction,
-    Intuition,
+satya_schema::define_wire_enum! {
+    /// Sensory modality evaluated during passive token movement checks.
+    #[derive(Default)]
+    pub enum SpatialSensoryChannel [count = 4] {
+        #[default]
+        Sight => ("SIGHT", "Sight (SIG)", aliases: ["SIG", "VISION", "VISUAL", "OPTICAL"]),
+        Hearing => ("HEARING", "Hearing (HEA)", aliases: ["HEA", "AUDIO", "SOUND", "AUDITORY"]),
+        Olfaction => ("OLFACTION", "Olfaction (OLF)", aliases: ["OLF", "SMELL", "SCENT", "OLFACTORY"]),
+        Intuition => ("INTUITION", "Intuition (ITU)", aliases: ["ITU", "INSTINCT", "GUT", "HUNCH", "TACTILE", "TEMPERATURE", "VIBRATION"]),
+    }
 }
 
 impl SpatialSensoryChannel {
@@ -116,12 +117,7 @@ impl SpatialSensoryChannel {
 
     #[must_use]
     pub fn parse_loose(raw: &str) -> Self {
-        match raw.trim().to_ascii_uppercase().as_str() {
-            "HEARING" | "HEA" | "AUDIO" | "SOUND" => Self::Hearing,
-            "OLFACTION" | "OLF" | "SMELL" | "SCENT" => Self::Olfaction,
-            "INTUITION" | "ITU" | "GUT" | "HUNCH" => Self::Intuition,
-            _ => Self::Sight,
-        }
+        Self::from_code_str(raw).unwrap_or(Self::Sight)
     }
 }
 
@@ -147,6 +143,8 @@ pub struct SpatialSensoryPin {
     pub difficulty_tn: i32,
     #[serde(default = "default_pin_range_m")]
     pub max_range_m: f32,
+    #[serde(default)]
+    pub requires_los: bool,
     pub whisper_text: String,
     #[serde(default)]
     pub revealed_to: Vec<String>,
@@ -172,203 +170,17 @@ pub struct PassivePerceptionWhisper {
 // §3 Sector Narrative Manifest Extraction
 // ============================================================================
 
-fn prop_semantic_zone(kind: PropKind) -> Option<(&'static str, &'static str)> {
-    match kind {
-        PropKind::HospitalBed
-        | PropKind::SurgicalTable
-        | PropKind::ImagingScanner
-        | PropKind::PrivacyCurtain
-        | PropKind::Cot
-        | PropKind::Gurney
-        | PropKind::MedicalCounter
-        | PropKind::TelemetryMonitor
-        | PropKind::BiohazardBin
-        | PropKind::LinenCart => Some(("clinical_medical", "Clinical / Triage Bay")),
-        PropKind::DisplayRack
-        | PropKind::CheckoutCounter
-        | PropKind::MallKiosk
-        | PropKind::RefrigeratedDisplayCase
-        | PropKind::ClothingRack
-        | PropKind::PharmacyCounter
-        | PropKind::VendingMachine
-        | PropKind::SnackVendingMachine
-        | PropKind::AtmKiosk => Some(("retail_concourse", "Retail Concourse / Counter")),
-        PropKind::ConveyorBelt
-        | PropKind::IndustrialPress
-        | PropKind::PalletRack
-        | PropKind::Forklift
-        | PropKind::ShippingContainer
-        | PropKind::AirCompressor
-        | PropKind::CncMill
-        | PropKind::WoodCrate
-        | PropKind::DrumCluster
-        | PropKind::SteelShelving
-        | PropKind::ElevatedCatwalk
-        | PropKind::StructuralPillar
-        | PropKind::RoboticAssemblyArm
-        | PropKind::ToolChestWorkbench
-        | PropKind::CargoPallet
-        | PropKind::SciFiCargoPod
-        | PropKind::HullDebris => Some(("industrial_logistics", "Industrial / Logistics Floor")),
-        PropKind::LabBench
-        | PropKind::SolderingStation
-        | PropKind::TestBench
-        | PropKind::Printer3dStation
-        | PropKind::ServerRack
-        | PropKind::FumeHood => Some(("lab_workshop", "Laboratory / Technical Bay")),
-        PropKind::CryoComputeCluster | PropKind::BioServerVat | PropKind::AirGappedTerminal => {
-            Some(("lab_workshop", "Cryo-Compute / Air-Gapped Vault"))
-        }
-        PropKind::BiometricTurnstile
-        | PropKind::SecurityCameraMast
-        | PropKind::DroneDockPad
-        | PropKind::CommandConsole
-        | PropKind::EvaSuitLocker => Some((
-            "security_checkpoint",
-            "Security Checkpoint / Sensor Perimeter",
-        )),
-        PropKind::HvTransformer
-        | PropKind::DieselGenerator
-        | PropKind::BatteryBankWall
-        | PropKind::ElectricalSwitchgear => {
-            Some(("power_substation", "High-Voltage Substation / Microgrid"))
-        }
-        PropKind::WaterPurifierKiosk => {
-            Some(("utility_service", "Public Utility / Relief Station"))
-        }
-        PropKind::Desk
-        | PropKind::DeskL
-        | PropKind::DeskT
-        | PropKind::Bookshelf
-        | PropKind::DeskClutter
-        | PropKind::FilingCabinet
-        | PropKind::WaterCooler
-        | PropKind::ConferenceTable
-        | PropKind::CopyMachine => Some(("office_ops", "Command / Office Suite")),
-        PropKind::BarCounter
-        | PropKind::BackBarShelf
-        | PropKind::BarStool
-        | PropKind::Booth
-        | PropKind::PoolTable
-        | PropKind::Jukebox
-        | PropKind::EspressoCounter
-        | PropKind::CommercialPrepTable
-        | PropKind::CommercialGrillHood
-        | PropKind::PatioUmbrellaTable
-        | PropKind::BuffetCounter
-        | PropKind::FastFoodCounter
-        | PropKind::SodaFountain
-        | PropKind::HostStand
-        | PropKind::DeepFryerStation => Some(("hospitality_lounge", "Bar / Hospitality Lounge")),
-        PropKind::Sofa
-        | PropKind::Loveseat
-        | PropKind::Armchair
-        | PropKind::CoffeeTable
-        | PropKind::Rug
-        | PropKind::RoundTable
-        | PropKind::ReclinerChair
-        | PropKind::Bed
-        | PropKind::SingleBed
-        | PropKind::DiningTable
-        | PropKind::KitchenCounter
-        | PropKind::Stove
-        | PropKind::Fridge
-        | PropKind::Nightstand
-        | PropKind::Dresser
-        | PropKind::Wardrobe
-        | PropKind::BathroomSink
-        | PropKind::Toilet
-        | PropKind::Urinal
-        | PropKind::ChangingTable
-        | PropKind::Bathtub
-        | PropKind::ShowerStall
-        | PropKind::SpaBath
-        | PropKind::LinenCloset
-        | PropKind::WasherDryer
-        | PropKind::TvStand
-        | PropKind::Stereo
-        | PropKind::RunnerRug
-        | PropKind::RoundRug
-        | PropKind::DeskLamp
-        | PropKind::StandingLamp
-        | PropKind::FloorClothes
-        | PropKind::FloorToys => Some(("residential_quarters", "Living Quarters / Unit")),
-        PropKind::Car
-        | PropKind::UtilityVan
-        | PropKind::PickupTruck
-        | PropKind::Tractor
-        | PropKind::JerseyBarrier
-        | PropKind::DriveThruMenuBoard
-        | PropKind::StreetDebris
-        | PropKind::AwningCanopy
-        | PropKind::StreetLamp
-        | PropKind::BusShelter => Some(("vehicle_perimeter", "Curbside / Vehicle Perimeter")),
-        PropKind::CropRow
-        | PropKind::HayBaleStack
-        | PropKind::LivestockTrough
-        | PropKind::Horse
-        | PropKind::Cow
-        | PropKind::Pig
-        | PropKind::Chicken
-        | PropKind::Goat
-        | PropKind::Dog
-        | PropKind::Silo
-        | PropKind::Wheelbarrow
-        | PropKind::ConservatorySpecimenIsland
-        | PropKind::Planter
-        | PropKind::PlanterTable
-        | PropKind::LargeTree
-        | PropKind::MediumTree
-        | PropKind::Hedge
-        | PropKind::Bush
-        | PropKind::Boulder
-        | PropKind::FallenLog
-        | PropKind::ParkBench
-        | PropKind::PicnicTable
-        | PropKind::SmallFountain
-        | PropKind::MediumFountain
-        | PropKind::LargeFountain
-        | PropKind::Gazebo
-        | PropKind::BbqGrill
-        | PropKind::GardenShed
-        | PropKind::GardenBed
-        | PropKind::GardenEdging
-        | PropKind::MulchBed
-        | PropKind::HotTub
-        | PropKind::BrownstoneStoop => Some(("exterior_grounds", "Exterior / Greenbelt Grounds")),
-        PropKind::CreekWater | PropKind::DrainageDitch => {
-            Some(("waterway_channel", "Waterway / Drainage Cut"))
-        }
-        PropKind::StonePath
-        | PropKind::AsphaltDrive
-        | PropKind::GravelPath
-        | PropKind::DirtPath => Some(("road_walkway", "Roadway / Pedestrian Path")),
-        PropKind::FireExtinguisher => Some(("office_ops", "Safety & Utility Fixture")),
-        PropKind::IndoorTrashCan | PropKind::BathroomTrashCan => {
-            Some(("utility_service", "Indoor Waste Receptacle"))
-        }
-        PropKind::TrashCan | PropKind::GarbagePile | PropKind::Dumpster | PropKind::AcUnit => {
-            Some(("utility_service", "Service / Utility Yard"))
-        }
-        PropKind::Stairwell | PropKind::ElevatorCar | PropKind::ServiceElevator => {
-            Some(("vertical_stairwell", "Stairwell / Vertical Access"))
-        }
-        PropKind::NurseStation => Some(("nurse_station", "Nursing Station / Triage Hub")),
-        PropKind::HazardSpill => Some(("hazard_spill", "Hazardous Spill Zone")),
-    }
-}
-
-fn surface_semantic_label(kind: SurfaceFeatureKind) -> &'static str {
+fn surface_semantic_zone(kind: SurfaceFeatureKind) -> NarrativeZoneKind {
     match kind {
         SurfaceFeatureKind::AsphaltRoad
         | SurfaceFeatureKind::GravelRoad
-        | SurfaceFeatureKind::FloodedAsphalt => "Roadway Corridor",
+        | SurfaceFeatureKind::FloodedAsphalt => NarrativeZoneKind::RoadwayCorridor,
         SurfaceFeatureKind::ConcreteWalk
         | SurfaceFeatureKind::StoneWalk
-        | SurfaceFeatureKind::BrickPaverWalk => "Pedestrian Plaza / Walk",
-        SurfaceFeatureKind::SubstationGrating => "Utility Substation Yard",
-        SurfaceFeatureKind::WoodDeck => "Timber Deck / Porch",
-        SurfaceFeatureKind::PoolWater => "Swimming Pool Basin",
+        | SurfaceFeatureKind::BrickPaverWalk => NarrativeZoneKind::PedestrianPlazaWalk,
+        SurfaceFeatureKind::SubstationGrating => NarrativeZoneKind::UtilitySubstationYard,
+        SurfaceFeatureKind::WoodDeck => NarrativeZoneKind::TimberDeckPorch,
+        SurfaceFeatureKind::PoolWater => NarrativeZoneKind::SwimmingPoolBasin,
         SurfaceFeatureKind::InteriorFloor
         | SurfaceFeatureKind::CeramicTileFloor
         | SurfaceFeatureKind::MarbleFloor
@@ -379,81 +191,34 @@ fn surface_semantic_label(kind: SurfaceFeatureKind) -> &'static str {
         | SurfaceFeatureKind::TerrazzoFloor
         | SurfaceFeatureKind::SteelPlateFloor
         | SurfaceFeatureKind::FaradayCopperFloor
-        | SurfaceFeatureKind::AntiStaticCleanroomFloor => "Building Interior Wing",
-        SurfaceFeatureKind::BridgeDeck => "Bridge / Overpass Span",
+        | SurfaceFeatureKind::AntiStaticCleanroomFloor => NarrativeZoneKind::BuildingInteriorWing,
+        SurfaceFeatureKind::BridgeDeck => NarrativeZoneKind::BridgeOverpassSpan,
         SurfaceFeatureKind::CreekChannel | SurfaceFeatureKind::DrainageDitch => {
-            "Waterway / Drainage Cut"
+            NarrativeZoneKind::WaterwayChannel
         }
-        SurfaceFeatureKind::DefensiveTrench => "Excavated Trench / Earthwork",
-        SurfaceFeatureKind::DirtTrail => "Unpaved Dirt Trail",
+        SurfaceFeatureKind::DefensiveTrench => NarrativeZoneKind::ExcavatedTrench,
+        SurfaceFeatureKind::DirtTrail => NarrativeZoneKind::DirtTrailPath,
         SurfaceFeatureKind::LawnGrassZone
         | SurfaceFeatureKind::GardenBedZone
-        | SurfaceFeatureKind::MulchZone => "Landscaped Grounds",
+        | SurfaceFeatureKind::MulchZone => NarrativeZoneKind::LandscapedGrounds,
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn find_clear_anchor_near_slice(
-    w_m: f32,
-    h_m: f32,
-    wall_edges: &[satya_schema::MapWallEdge],
-    props: &[satya_schema::MapPropPlacement],
-    surfaces: &[satya_schema::MapSurfaceFeature],
-    target_x_m: f32,
-    target_y_m: f32,
+fn build_walkable_anchor(
+    scene: &TacticalSceneView<'_>,
+    target_m: (f32, f32),
     floor_index: i32,
     label: &str,
 ) -> Option<WalkableAnchorPoint> {
-    let max_r: i32 = 6;
-    for ring in 0_i32..=max_r {
-        for dy in -ring..=ring {
-            for dx in -ring..=ring {
-                if dx.abs() != ring && dy.abs() != ring {
-                    continue;
-                }
-                let x = (target_x_m + dx as f32).clamp(1.0, (w_m - 1.0).max(1.0));
-                let y = (target_y_m + dy as f32).clamp(1.0, (h_m - 1.0).max(1.0));
-                let x_m = (x * 100.0).round() / 100.0;
-                let y_m = (y * 100.0).round() / 100.0;
-                let in_water_or_hazard = matches!(
-                    topmost_surface_at_m(surfaces, x_m, y_m).map(|s| s.kind),
-                    Some(
-                        SurfaceFeatureKind::PoolWater
-                            | SurfaceFeatureKind::CreekChannel
-                            | SurfaceFeatureKind::DrainageDitch
-                    )
-                ) || props.iter().any(|p| {
-                    !p.decorative
-                        && matches!(
-                            p.kind,
-                            PropKind::HazardSpill | PropKind::CreekWater | PropKind::DrainageDitch
-                        )
-                        && prop_contains_point(p, x_m, y_m, false)
-                });
-                if !in_water_or_hazard
-                    && !circle_collides_obstacles(
-                        w_m,
-                        h_m,
-                        wall_edges,
-                        props,
-                        x_m,
-                        y_m,
-                        TOKEN_RADIUS_M,
-                    )
-                {
-                    return Some(WalkableAnchorPoint {
-                        label: label.to_string(),
-                        floor_index,
-                        x_m,
-                        y_m,
-                        x_cm: (x_m * 100.0).round() as i32,
-                        y_cm: (y_m * 100.0).round() as i32,
-                    });
-                }
-            }
-        }
-    }
-    None
+    let (x_m, y_m) = find_clear_walkable_point(scene, target_m, 6, &[])?;
+    Some(WalkableAnchorPoint {
+        label: label.to_string(),
+        floor_index,
+        x_m,
+        y_m,
+        x_cm: (x_m * 100.0).round() as i32,
+        y_cm: (y_m * 100.0).round() as i32,
+    })
 }
 
 /// Distill an entire procedural vector [`GmMapUpdateRequest`] into semantic zones, exits, floors, and anchors.
@@ -492,8 +257,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
     };
 
     struct Acc {
-        category: String,
-        label: String,
+        category: NarrativeZoneCategory,
         floor_index: i32,
         sum_x: f32,
         sum_y: f32,
@@ -501,63 +265,55 @@ pub fn extract_sector_narrative_manifest_for_floor(
         cover_props: usize,
         concealment_props: usize,
     }
-    let mut grouped: BTreeMap<(i32, String), Acc> = BTreeMap::new();
+    let mut grouped: BTreeMap<(i32, NarrativeZoneKind), Acc> = BTreeMap::new();
+    fn record_zone(
+        grouped: &mut BTreeMap<(i32, NarrativeZoneKind), Acc>,
+        fl_idx: i32,
+        zone: NarrativeZoneKind,
+        category: NarrativeZoneCategory,
+        x: f32,
+        y: f32,
+    ) -> &mut Acc {
+        let entry = grouped.entry((fl_idx, zone)).or_insert(Acc {
+            category,
+            floor_index: fl_idx,
+            sum_x: 0.0,
+            sum_y: 0.0,
+            count: 0,
+            cover_props: 0,
+            concealment_props: 0,
+        });
+        entry.sum_x += x;
+        entry.sum_y += y;
+        entry.count += 1;
+        entry
+    }
 
-    type FloorSlice<'a> = (
-        i32,
-        &'a [satya_schema::MapWallEdge],
-        &'a [satya_schema::MapPropPlacement],
-        &'a [satya_schema::MapSurfaceFeature],
-    );
-    let floor_slices: Vec<FloorSlice<'_>> = if map.floors.is_empty() {
-        vec![(map.active_floor, &map.wall_edges, &map.props, &map.surfaces)]
+    let floor_views: Vec<(i32, TacticalSceneView<'_>)> = if map.floors.is_empty() {
+        vec![(map.active_floor, TacticalSceneView::from_map(map))]
     } else {
         map.floors
             .iter()
             .filter(|f| target_floor_index.is_none_or(|tf| tf == f.floor_index))
-            .map(|f| {
-                if f.floor_index == map.active_floor {
-                    (
-                        f.floor_index,
-                        map.wall_edges.as_slice(),
-                        map.props.as_slice(),
-                        map.surfaces.as_slice(),
-                    )
-                } else {
-                    (
-                        f.floor_index,
-                        f.wall_edges.as_slice(),
-                        f.props.as_slice(),
-                        f.surfaces.as_slice(),
-                    )
-                }
+            .filter_map(|f| {
+                TacticalSceneView::from_map_floor(map, f.floor_index).map(|v| (f.floor_index, v))
             })
             .collect()
     };
 
-    for &(fl_idx, _edges, props, surfaces) in &floor_slices {
-        for p in props {
-            let Some((zone_key, zone_label)) = prop_semantic_zone(p.kind) else {
-                continue;
-            };
+    for &(fl_idx, ref scene) in &floor_views {
+        for p in scene.props {
+            let zone = prop_spec(p.kind).narrative_zone;
             let fp = p.footprint_m();
-            let obs = effective_obstruction(p);
-            let entry = grouped
-                .entry((fl_idx, format!("prop_{zone_key}")))
-                .or_insert_with(|| Acc {
-                    category: "Interior / Prop Cluster".to_string(),
-                    label: zone_label.to_string(),
-                    floor_index: fl_idx,
-                    sum_x: 0.0,
-                    sum_y: 0.0,
-                    count: 0,
-                    cover_props: 0,
-                    concealment_props: 0,
-                });
-            entry.sum_x += fp.cx_m;
-            entry.sum_y += fp.cy_m;
-            entry.count += 1;
-            match obs {
+            let entry = record_zone(
+                &mut grouped,
+                fl_idx,
+                zone,
+                NarrativeZoneCategory::InteriorPropCluster,
+                fp.cx_m,
+                fp.cy_m,
+            );
+            match effective_obstruction(p) {
                 PropObstruction::HalfCover | PropObstruction::FullObstacle => {
                     entry.cover_props += 1
                 }
@@ -566,7 +322,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
             }
         }
 
-        for surf in surfaces {
+        for surf in scene.surfaces {
             if surf.points_cm.is_empty() {
                 continue;
             }
@@ -578,20 +334,15 @@ pub fn extract_sector_narrative_manifest_for_floor(
                     (ax + mx, ay + my)
                 });
             let n = surf.points_cm.len() as f32;
-            let key = format!("surf_{}", surf.kind.as_str().to_ascii_lowercase());
-            let entry = grouped.entry((fl_idx, key)).or_insert_with(|| Acc {
-                category: "Terrain Surface".to_string(),
-                label: surface_semantic_label(surf.kind).to_string(),
-                floor_index: fl_idx,
-                sum_x: 0.0,
-                sum_y: 0.0,
-                count: 0,
-                cover_props: 0,
-                concealment_props: 0,
-            });
-            entry.sum_x += sx / n;
-            entry.sum_y += sy / n;
-            entry.count += 1;
+            let zone = surface_semantic_zone(surf.kind);
+            record_zone(
+                &mut grouped,
+                fl_idx,
+                zone,
+                NarrativeZoneCategory::TerrainSurface,
+                sx / n,
+                sy / n,
+            );
         }
     }
 
@@ -600,11 +351,11 @@ pub fn extract_sector_narrative_manifest_for_floor(
         .map(|((_, zone_id), acc)| NarrativeZoneSummary {
             zone_id,
             category: acc.category,
-            label: acc.label,
+            label: zone_id.label().to_string(),
             floor_index: acc.floor_index,
             center_m: (
-                ((acc.sum_x / acc.count as f32) * 100.0).round() / 100.0,
-                ((acc.sum_y / acc.count as f32) * 100.0).round() / 100.0,
+                round_cm_m(acc.sum_x / acc.count as f32),
+                round_cm_m(acc.sum_y / acc.count as f32),
             ),
             feature_count: acc.count,
             cover_prop_count: acc.cover_props,
@@ -649,7 +400,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
                 max_walled = max_walled.max(edge.walled_pct);
             }
             CardinalExitSummary {
-                direction: dir.as_str().to_string(),
+                direction: dir,
                 preview_label: preview_continuation_tooltip(map, dir),
                 has_road,
                 has_water,
@@ -667,11 +418,9 @@ pub fn extract_sector_narrative_manifest_for_floor(
         ("south_flank", width_m * 0.5, (height_m - 2.5).max(2.0)),
     ];
     let mut walkable_anchors = Vec::new();
-    for &(fl_idx, edges, props, surfaces) in &floor_slices {
+    for &(fl_idx, ref scene) in &floor_views {
         for (label, ax, ay) in candidate_anchors {
-            if let Some(anchor) = find_clear_anchor_near_slice(
-                width_m, height_m, edges, props, surfaces, ax, ay, fl_idx, label,
-            ) {
+            if let Some(anchor) = build_walkable_anchor(scene, (ax, ay), fl_idx, label) {
                 walkable_anchors.push(anchor);
             }
         }
@@ -685,7 +434,7 @@ pub fn extract_sector_narrative_manifest_for_floor(
     let floor_names: Vec<String> = floors.iter().map(|f| f.label.clone()).collect();
     let exit_names: Vec<String> = cardinal_exits
         .iter()
-        .map(|e| format!("{}: {}", e.direction, e.preview_label))
+        .map(|e| format!("{}: {}", e.direction.as_str(), e.preview_label))
         .collect();
     let preset = map
         .theme_preset
@@ -766,7 +515,7 @@ fn evaluate_single_pin(
     if los.distance_m > pin.max_range_m {
         return None;
     }
-    if pin.channel == SpatialSensoryChannel::Sight && !los.has_los {
+    if (pin.requires_los || pin.channel == SpatialSensoryChannel::Sight) && !los.has_los {
         return None;
     }
     let dist_penalty = ((los.distance_m - 4.0).max(0.0) / 4.0).floor() as i32;
@@ -818,6 +567,7 @@ fn synthesize_environment_pins(
                 channel: SpatialSensoryChannel::Olfaction,
                 difficulty_tn: 10,
                 max_range_m: 9.0,
+                requires_los: false,
                 whisper_text:
                     "Sharp chemical / plasma residue hangs in the air near a nearby hazard spill."
                         .to_string(),
@@ -836,6 +586,7 @@ fn synthesize_environment_pins(
                 channel: SpatialSensoryChannel::Hearing,
                 difficulty_tn: 13,
                 max_range_m: 7.5,
+                requires_los: false,
                 whisper_text: format!(
                     "Faint shifting weight and gear rustle near ({tx:.1}m, {ty:.1}m) betray an unseen presence."
                 ),
@@ -906,6 +657,7 @@ pub fn evaluate_passive_movement_perceptions(
             channel: SpatialSensoryChannel::Sight,
             difficulty_tn: 12,
             max_range_m: 14.0,
+            requires_los: true,
             whisper_text: format!(
                 "Movement catches your eye at ({:.1}m, {:.1}m): an unseen figure is repositioning nearby.",
                 moved_pos.0, moved_pos.1
@@ -945,19 +697,17 @@ pub fn evaluate_passive_movement_perceptions(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tactical_map::{SectorPreset, build_procedural_map_request_with_options};
+    use crate::tactical_map::{SectorPreset, build_procedural_map_request};
 
     #[test]
     fn test_extract_sector_narrative_manifest_hospital_has_floors_zones_exits_and_anchors() {
-        let map = build_procedural_map_request_with_options(
+        let map = build_procedural_map_request(
             "map-hosp",
             SectorPreset::Hospital,
             Some("St. Jude Regional Medical"),
             36,
             26,
             77,
-            None,
-            None,
         );
         let manifest = extract_sector_narrative_manifest(&map);
         assert_eq!(manifest.cardinal_exits.len(), 4);
@@ -969,15 +719,13 @@ mod tests {
 
     #[test]
     fn test_passive_movement_perception_triggers_for_observant_pc_near_pin() {
-        let mut map = build_procedural_map_request_with_options(
+        let mut map = build_procedural_map_request(
             "map-pin",
             SectorPreset::MedLabSector,
             None,
             24,
             18,
             15,
-            None,
-            None,
         );
         let manifest = extract_sector_narrative_manifest(&map);
         let anchor = &manifest.walkable_anchors[0];
@@ -1001,6 +749,7 @@ mod tests {
             channel: SpatialSensoryChannel::Sight,
             difficulty_tn: 13,
             max_range_m: 8.0,
+            requires_los: true,
             whisper_text: "Micro-hairline fracture and wiped reagent swab under the trolley."
                 .to_string(),
             revealed_to: Vec::new(),
@@ -1018,15 +767,13 @@ mod tests {
     fn test_walkable_anchors_avoid_pool_water_and_label_brick_paver_walk() {
         use satya_schema::{MapPointCm, MapSurfaceFeature, SurfaceFeatureKind, SurfaceShapeKind};
 
-        let mut map = build_procedural_map_request_with_options(
+        let mut map = build_procedural_map_request(
             "map-pool-walk",
             SectorPreset::Warehouse,
             None,
             16,
             14,
             21,
-            None,
-            None,
         );
         map.wall_edges.clear();
         map.props.clear();
@@ -1062,21 +809,12 @@ mod tests {
         ];
 
         assert_eq!(
-            surface_semantic_label(SurfaceFeatureKind::BrickPaverWalk),
+            surface_semantic_zone(SurfaceFeatureKind::BrickPaverWalk).label(),
             "Pedestrian Plaza / Walk"
         );
-        let center_anchor = find_clear_anchor_near_slice(
-            map.grid_width as f32,
-            map.grid_height as f32,
-            &map.wall_edges,
-            &map.props,
-            &map.surfaces,
-            8.0,
-            7.0,
-            0,
-            "poolside",
-        )
-        .expect("should find clear dry anchor outside PoolWater");
+        let scene = TacticalSceneView::from_map(&map);
+        let center_anchor = build_walkable_anchor(&scene, (8.0, 7.0), 0, "poolside")
+            .expect("should find clear dry anchor outside PoolWater");
         let top = crate::map_surface_geom::topmost_surface_at_m(
             &map.surfaces,
             center_anchor.x_m,

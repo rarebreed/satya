@@ -1335,9 +1335,10 @@ def build_ai_gm_graph(
                             )
                             map_w = int(active_map.get("grid_width", 16) or 16) if isinstance(active_map, dict) else 16
                             map_h = int(active_map.get("grid_height", 12) or 12) if isinstance(active_map, dict) else 12
-                            if chosen_zone.get("center_x_m") is not None and chosen_zone.get("center_y_m") is not None:
-                                spawn_gx = max(1, min(map_w - 2, int(round(float(chosen_zone["center_x_m"])))))
-                                spawn_gy = max(1, min(map_h - 2, int(round(float(chosen_zone["center_y_m"])))))
+                            center = chosen_zone.get("center_m")
+                            if isinstance(center, (list, tuple)) and len(center) == 2:
+                                spawn_gx = max(1, min(map_w - 2, int(round(float(center[0])))))
+                                spawn_gy = max(1, min(map_h - 2, int(round(float(center[1])))))
                     tracker = advance_combat_tracker.invoke(
                         {
                             "tick_delta": 0,

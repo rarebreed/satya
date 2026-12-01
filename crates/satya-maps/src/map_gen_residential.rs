@@ -8,100 +8,16 @@
 use std::collections::VecDeque;
 
 #[cfg(test)]
-use satya_schema::PropKind;
-use satya_schema::{
-    EconomicTier, MapFloorLevel, MapPointCm, MapPropPlacement, MapSurfaceFeature, MapWallEdge,
-    SurfaceFeatureKind, SurfaceShapeKind,
-};
+use satya_schema::{PropKind, SurfaceFeatureKind};
+use satya_schema::{EconomicTier, MapFloorLevel, MapPropPlacement, MapWallEdge};
 
-use crate::map_dressing::{PropObstruction, effective_obstruction};
-use crate::map_home_floorplan::{HomeGenConfig, build_blueprint_floor, plan_home_blueprint};
-use crate::map_interior_gen::Room;
+pub use crate::map_gen_common::{CardinalEntry, FloorContent, LotBox};
+use crate::map_gen_common::{floor_level_from_content, trim_obstacles_until_connected};
+use crate::map_home_floorplan::{
+    BlueprintFloorSpec, HomeGenConfig, build_blueprint_floor, plan_home_blueprint,
+};
 use crate::tactical_map_geom::TOKEN_RADIUS_M;
 use crate::tactical_map_spatial::{SpatialObstacleIndex, SpatialWallFilter};
-
-/// Integer cell bounding box `[x0, x1) × [y0, y1)` for a composable building lot or bay.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LotBox {
-    pub x0: i32,
-    pub y0: i32,
-    pub x1: i32,
-    pub y1: i32,
-}
-
-impl LotBox {
-    #[must_use]
-    pub const fn new(x0: i32, y0: i32, x1: i32, y1: i32) -> Self {
-        Self { x0, y0, x1, y1 }
-    }
-
-    #[must_use]
-    pub const fn w(self) -> i32 {
-        let d = self.x1 - self.x0;
-        if d > 0 { d } else { 0 }
-    }
-
-    #[must_use]
-    pub const fn h(self) -> i32 {
-        let d = self.y1 - self.y0;
-        if d > 0 { d } else { 0 }
-    }
-
-    #[must_use]
-    pub const fn area(self) -> i32 {
-        self.w() * self.h()
-    }
-
-    #[must_use]
-    pub(crate) const fn as_room(self) -> Room {
-        Room {
-            x0: self.x0,
-            y0: self.y0,
-            x1: self.x1,
-            y1: self.y1,
-        }
-    }
-
-    #[must_use]
-    pub fn polygon_feature(
-        self,
-        kind: SurfaceFeatureKind,
-        corner_cm: i32,
-        seed: u32,
-    ) -> MapSurfaceFeature {
-        MapSurfaceFeature {
-            kind,
-            shape: SurfaceShapeKind::Polygon,
-            points_cm: vec![
-                MapPointCm::new(self.x0 * 100, self.y0 * 100),
-                MapPointCm::new(self.x1 * 100, self.y0 * 100),
-                MapPointCm::new(self.x1 * 100, self.y1 * 100),
-                MapPointCm::new(self.x0 * 100, self.y1 * 100),
-            ],
-            width_cm: 0,
-            border_style_cm: corner_cm,
-            variant_seed: seed,
-            tint_rgb: None,
-        }
-    }
-}
-
-/// Cardinal side of a [`LotBox`] facing the primary street, breezeway, or approach.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CardinalEntry {
-    North,
-    South,
-    West,
-    East,
-}
-
-/// Geometry generated for a single vertical floor level before site wrapping.
-#[derive(Debug, Clone, Default)]
-pub struct FloorContent {
-    pub wall_edges: Vec<MapWallEdge>,
-    pub props: Vec<MapPropPlacement>,
-    pub surfaces: Vec<MapSurfaceFeature>,
-}
 
 /// Vertical shaft record keeping `B1`, `1F`, and `2F` stairs identically registered in `(x, y)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,35 +49,29 @@ impl GeneratedHome {
         if let Some(b1) = self.basement
             && has_cellar
         {
-            levels.push(MapFloorLevel {
-                floor_index: -1,
-                label: "B1 · Cellar & Vault".to_string(),
-                elevation_cm: -320,
-                wall_edges: b1.wall_edges,
-                props: b1.props,
-                surfaces: b1.surfaces,
-                ..Default::default()
-            });
+            levels.push(floor_level_from_content(
+                -1,
+                "B1 · Cellar & Vault",
+                -320,
+                b1,
+                None,
+            ));
         }
-        levels.push(MapFloorLevel {
-            floor_index: 0,
-            label: "1F · Ground".to_string(),
-            elevation_cm: 0,
-            wall_edges: ground_merged.wall_edges,
-            props: ground_merged.props,
-            surfaces: ground_merged.surfaces,
-            ..Default::default()
-        });
+        levels.push(floor_level_from_content(
+            0,
+            "1F · Ground",
+            0,
+            ground_merged,
+            None,
+        ));
         if let Some(f2) = self.upper {
-            levels.push(MapFloorLevel {
-                floor_index: 1,
-                label: "2F · Upper Level".to_string(),
-                elevation_cm: 340,
-                wall_edges: f2.wall_edges,
-                props: f2.props,
-                surfaces: f2.surfaces,
-                ..Default::default()
-            });
+            levels.push(floor_level_from_content(
+                1,
+                "2F · Upper Level",
+                340,
+                f2,
+                None,
+            ));
         }
         levels.sort_by_key(|f| f.floor_index);
         levels
@@ -280,162 +190,101 @@ pub(crate) fn trim_floor_props_to_connected(
     edges: &[MapWallEdge],
     props: &mut Vec<MapPropPlacement>,
 ) {
-    let mut guard = 0;
-    while !floor_lot_connected(board_w, board_h, lot, edges, props) && guard < 40 {
-        guard += 1;
-        match props
-            .iter()
-            .rposition(|p| effective_obstruction(p) == PropObstruction::FullObstacle)
-            .or_else(|| {
-                props
-                    .iter()
-                    .rposition(|p| effective_obstruction(p) == PropObstruction::HalfCover)
-            }) {
-            Some(i) => {
-                props.remove(i);
-            }
-            None => break,
-        }
-    }
+    let mut dummy_surfaces = Vec::new();
+    trim_obstacles_until_connected(board_w, board_h, edges, props, &mut dummy_surfaces, Some(lot));
 }
 
-/// Composes a furnished residential structure scaled to `tier` inside `lot`, emitting ground floor
-/// `1F` plus optional aligned upper floor (`2F`) and cellar (`B1`) levels.
-#[allow(clippy::too_many_arguments)]
+/// Request parameters for generating a primary residence or annex wing inside a board lot.
+#[derive(Debug, Clone, Copy)]
+pub struct HomeLotRequest<'a> {
+    pub board_w: i32,
+    pub board_h: i32,
+    pub lot: LotBox,
+    pub tier: EconomicTier,
+    pub entry_side: CardinalEntry,
+    pub allow_upper_floor: bool,
+    pub allow_basement: bool,
+    pub rear_door: bool,
+    pub spawn_pads_m: &'a [(f32, f32)],
+    pub seed: u64,
+}
+
+/// Composes a furnished residential structure scaled to `tier` inside `req.lot`, emitting ground
+/// floor `1F` plus optional aligned upper floor (`2F`) and cellar (`B1`) levels.
 #[must_use]
-pub fn generate_home_in_lot(
-    board_w: i32,
-    board_h: i32,
-    lot: LotBox,
-    tier: EconomicTier,
-    entry_side: CardinalEntry,
-    allow_upper_floor: bool,
-    allow_basement: bool,
-    rear_door: bool,
-    spawn_pads_m: &[(f32, f32)],
-    seed: u64,
-) -> GeneratedHome {
-    generate_home_in_lot_with_config(
-        board_w,
-        board_h,
-        lot,
-        tier,
-        entry_side,
-        allow_upper_floor,
-        allow_basement,
-        rear_door,
-        spawn_pads_m,
-        HomeGenConfig::PRIMARY,
-        seed,
-    )
+pub fn generate_home_in_lot(req: &HomeLotRequest<'_>) -> GeneratedHome {
+    generate_home_in_lot_with_config(req, HomeGenConfig::PRIMARY)
 }
 
 /// Generates an attached estate guest or pavilion wing sharing the main residence's
 /// estate grounds while omitting duplicate kitchens, laundry rooms, and garages.
-#[allow(clippy::too_many_arguments)]
 #[must_use]
-pub fn generate_annex_wing_in_lot(
-    board_w: i32,
-    board_h: i32,
-    lot: LotBox,
-    tier: EconomicTier,
-    entry_side: CardinalEntry,
-    allow_upper_floor: bool,
-    allow_basement: bool,
-    rear_door: bool,
-    spawn_pads_m: &[(f32, f32)],
-    seed: u64,
-) -> GeneratedHome {
-    generate_home_in_lot_with_config(
-        board_w,
-        board_h,
-        lot,
-        tier,
-        entry_side,
-        allow_upper_floor,
-        allow_basement,
-        rear_door,
-        spawn_pads_m,
-        HomeGenConfig::ANNEX,
-        seed,
-    )
+pub fn generate_annex_wing_in_lot(req: &HomeLotRequest<'_>) -> GeneratedHome {
+    generate_home_in_lot_with_config(req, HomeGenConfig::ANNEX)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn generate_home_in_lot_with_config(
-    board_w: i32,
-    board_h: i32,
-    lot: LotBox,
-    tier: EconomicTier,
-    entry_side: CardinalEntry,
-    allow_upper_floor: bool,
-    allow_basement: bool,
-    rear_door: bool,
-    spawn_pads_m: &[(f32, f32)],
-    cfg: HomeGenConfig,
-    seed: u64,
-) -> GeneratedHome {
+fn generate_home_in_lot_with_config(req: &HomeLotRequest<'_>, cfg: HomeGenConfig) -> GeneratedHome {
     let bp = plan_home_blueprint(
-        lot,
-        tier,
-        entry_side,
-        allow_upper_floor,
-        allow_basement,
+        req.lot,
+        req.tier,
+        req.entry_side,
+        req.allow_upper_floor,
+        req.allow_basement,
         cfg,
-        seed,
+        req.seed,
     );
-    let ground = build_blueprint_floor(
-        board_w,
-        board_h,
-        &bp,
-        tier,
-        entry_side,
-        0,
-        rear_door,
-        spawn_pads_m,
+    let ground = build_blueprint_floor(&BlueprintFloorSpec {
+        board_w: req.board_w,
+        board_h: req.board_h,
+        bp: &bp,
+        tier: req.tier,
+        entry_side: req.entry_side,
+        floor_idx: 0,
+        rear_door: req.rear_door,
+        extra_reserves: req.spawn_pads_m,
         cfg,
-        seed,
-    );
-    let upper = if allow_upper_floor
+        seed: req.seed,
+    });
+    let upper = if req.allow_upper_floor
         && bp.stair.is_some()
         && bp.main_wing.w() >= 5
         && bp.main_wing.h() >= 4
     {
-        Some(build_blueprint_floor(
-            board_w,
-            board_h,
-            &bp,
-            tier,
-            entry_side,
-            1,
-            false,
-            &[],
+        Some(build_blueprint_floor(&BlueprintFloorSpec {
+            board_w: req.board_w,
+            board_h: req.board_h,
+            bp: &bp,
+            tier: req.tier,
+            entry_side: req.entry_side,
+            floor_idx: 1,
+            rear_door: false,
+            extra_reserves: &[],
             cfg,
-            seed.wrapping_add(101),
-        ))
+            seed: req.seed.wrapping_add(101),
+        }))
     } else {
         None
     };
     let basement =
-        if allow_basement && bp.stair.is_some() && bp.main_wing.w() >= 6 && bp.main_wing.h() >= 5 {
-            Some(build_blueprint_floor(
-                board_w,
-                board_h,
-                &bp,
-                tier,
-                entry_side,
-                -1,
-                false,
-                &[],
+        if req.allow_basement && bp.stair.is_some() && bp.main_wing.w() >= 6 && bp.main_wing.h() >= 5 {
+            Some(build_blueprint_floor(&BlueprintFloorSpec {
+                board_w: req.board_w,
+                board_h: req.board_h,
+                bp: &bp,
+                tier: req.tier,
+                entry_side: req.entry_side,
+                floor_idx: -1,
+                rear_door: false,
+                extra_reserves: &[],
                 cfg,
-                seed.wrapping_add(202),
-            ))
+                seed: req.seed.wrapping_add(202),
+            }))
         } else {
             None
         };
 
     GeneratedHome {
-        lot,
+        lot: req.lot,
         basement,
         ground,
         upper,
@@ -475,18 +324,18 @@ mod tests {
         for tier in EconomicTier::ALL {
             for seed in [42_u64, 77, 108] {
                 let allow_b1 = tier == EconomicTier::LuxuryMansion;
-                let home = generate_home_in_lot(
-                    28,
-                    22,
+                let home = generate_home_in_lot(&HomeLotRequest {
+                    board_w: 28,
+                    board_h: 22,
                     lot,
                     tier,
-                    CardinalEntry::South,
-                    true,
-                    allow_b1,
-                    true,
-                    &[],
+                    entry_side: CardinalEntry::South,
+                    allow_upper_floor: true,
+                    allow_basement: allow_b1,
+                    rear_door: true,
+                    spawn_pads_m: &[],
                     seed,
-                );
+                });
                 assert!(!home.ground.wall_edges.is_empty(), "{tier:?} missing edges");
                 assert!(!home.ground.props.is_empty(), "{tier:?} missing props");
                 assert_wings_connected(28, 22, &home.ground, &format!("{tier:?}/{seed} 1F"));

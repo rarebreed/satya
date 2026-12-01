@@ -11,6 +11,9 @@ use satya_schema::{
 use serde::{Deserialize, Serialize};
 
 use crate::map_dressing::{PropObstruction, make_prop_at_cm, prop_spec};
+pub(crate) use crate::map_gen_common::{
+    CardinalEntry as Side, LotBox as Room, MapRng as Rng, upsert_wall_edge,
+};
 use crate::map_gen_residential::{CardinalEntry, LotBox};
 use crate::map_pool_spa_gen::{SpaStyle, spa_variant_seed};
 pub(crate) use crate::map_room_furnish::{Furnisher, Role, emit_room_floor_surface};
@@ -29,71 +32,6 @@ pub enum InteriorStyle {
     Office,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-    pub(crate) fn range(&mut self, lo: i32, hi_excl: i32) -> i32 {
-        if hi_excl <= lo {
-            lo
-        } else {
-            lo + (self.next() % (hi_excl - lo) as u64) as i32
-        }
-    }
-    pub(crate) fn chance(&mut self, num: u64, den: u64) -> bool {
-        self.next() % den < num
-    }
-}
-
-/// Half-open cell rectangle `[x0, x1) × [y0, y1)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Room {
-    pub(crate) x0: i32,
-    pub(crate) y0: i32,
-    pub(crate) x1: i32,
-    pub(crate) y1: i32,
-}
-
-impl Room {
-    pub(crate) const fn w(self) -> i32 {
-        self.x1 - self.x0
-    }
-    pub(crate) const fn h(self) -> i32 {
-        self.y1 - self.y0
-    }
-    pub(crate) const fn area(self) -> i32 {
-        self.w() * self.h()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Side {
-    North,
-    East,
-    South,
-    West,
-}
-
-impl Side {
-    pub(crate) const ALL: [Self; 4] = [Self::North, Self::East, Self::South, Self::West];
-    /// Rotation that puts a prop's back against this wall.
-    pub(crate) const fn rot(self) -> i32 {
-        match self {
-            Self::North => 0,
-            Self::East => 90,
-            Self::South => 180,
-            Self::West => 270,
-        }
-    }
-}
-
 pub(crate) struct Shell {
     pub(crate) w: i32,
     pub(crate) h: i32,
@@ -110,21 +48,19 @@ impl Shell {
         kind: WallEdgeKind,
         material: MaterialClass,
     ) {
-        let e = MapWallEdge {
-            x,
-            y,
-            side,
-            kind,
-            material,
-        };
-        match self
-            .edges
-            .iter_mut()
-            .find(|o| o.x == x && o.y == y && o.side == side)
-        {
-            Some(o) => *o = e,
-            None => self.edges.push(e),
-        }
+        upsert_wall_edge(
+            &mut self.edges,
+            None,
+            self.w,
+            self.h,
+            MapWallEdge {
+                x,
+                y,
+                side,
+                kind,
+                material,
+            },
+        );
     }
 
     pub(crate) fn door_kind(&mut self) -> WallEdgeKind {
@@ -591,11 +527,13 @@ pub fn generate_furnished_interior(
                 CardinalEntry::South
             };
             crate::map_restroom_gen::build_public_restroom_suite_in_lot(
-                LotBox::new(r.x0, r.y0, r.x1, r.y1),
-                entry_side,
-                w >= 28 && h >= 20,
-                wall_mat,
-                furn.rng.next(),
+                &crate::map_restroom_gen::PublicRestroomRequest {
+                    bay: LotBox::new(r.x0, r.y0, r.x1, r.y1),
+                    entry_side,
+                    include_family_if_large: w >= 28 && h >= 20,
+                    wall_mat,
+                    seed: furn.rng.next(),
+                },
                 &mut shell.edges,
                 &mut furn.props,
                 &mut surfaces,

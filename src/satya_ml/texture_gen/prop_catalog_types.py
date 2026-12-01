@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
+from satya_py.enums import PropKind
+
 
 class ChromaKeyColor(StrEnum):
     """Background chroma-key color used when fetching and alpha-matting battlemap sprites."""
@@ -86,7 +88,7 @@ class BaseSpriteSpec:
 class PropSpriteSpec(BaseSpriteSpec):
     """One top-down architectural/prop sprite baked to transparent WebP (with 3 visual variants)."""
 
-    prop_kind_code: str
+    prop_kind_code: PropKind | str
     base_w_cells: int
     base_h_cells: int
     variant_directives: tuple[str, str, str]

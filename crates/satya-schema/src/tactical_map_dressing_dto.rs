@@ -85,6 +85,32 @@ impl WallEdgeKind {
     pub const fn provides_half_cover(self) -> bool {
         matches!(self, Self::Window | Self::FenceWood | Self::LowWallStone)
     }
+
+    /// Default physical [`MaterialClass`] when an edge record omits explicit material.
+    #[must_use]
+    pub const fn default_material(self) -> MaterialClass {
+        match self {
+            Self::Window => MaterialClass::Glass,
+            Self::FenceWood => MaterialClass::SolidWood,
+            Self::FenceWire | Self::StallPartition => MaterialClass::SheetSteel,
+            Self::LowWallStone => MaterialClass::ConcreteBlock,
+            Self::Wall | Self::DoorClosed | Self::DoorOpen => MaterialClass::Drywall,
+        }
+    }
+
+    /// Nominal vertical structural height in meters for hover/inspection summaries.
+    #[must_use]
+    pub const fn nominal_height_m(self) -> f32 {
+        match self {
+            Self::Wall => 2.70,
+            Self::DoorClosed | Self::DoorOpen => 2.15,
+            Self::Window => 1.80,
+            Self::FenceWood => 1.45,
+            Self::FenceWire => 2.10,
+            Self::LowWallStone => 1.15,
+            Self::StallPartition => 2.00,
+        }
+    }
 }
 
 define_wire_enum! {
@@ -103,6 +129,7 @@ define_wire_enum! {
         #[default]
         Drywall => ("DRYWALL", "Drywall / stud partition"),
         Brick => ("BRICK", "Brick masonry"),
+        #[serde(alias = "CONCRETE")]
         ConcreteBlock => ("CONCRETE_BLOCK", "Concrete block (CMU)", aliases: ["CONCRETE"]),
         ReinforcedConcrete => ("REINFORCED_CONCRETE", "Reinforced concrete"),
         Glass => ("GLASS", "Glass"),
@@ -323,6 +350,18 @@ impl PropKind {
             self,
             Self::LargeTree | Self::MediumTree | Self::Gazebo | Self::AwningCanopy
         )
+    }
+
+    /// Whether this prop is a motorized road vehicle with an armored front engine bay.
+    #[must_use]
+    pub const fn is_road_vehicle(self) -> bool {
+        matches!(self, Self::Car | Self::UtilityVan | Self::PickupTruck)
+    }
+
+    /// Whether this prop is a standing live tree with distinct solid trunk and overhead canopy.
+    #[must_use]
+    pub const fn is_tree(self) -> bool {
+        matches!(self, Self::LargeTree | Self::MediumTree)
     }
 }
 

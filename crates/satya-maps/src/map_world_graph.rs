@@ -233,20 +233,34 @@ pub fn compute_sector_boundary_profile(
     profile
 }
 
+/// Inputs required by [`build_root_world_sector_cell`] to construct the `(0, 0)` root cell.
+#[derive(Debug, Clone, Copy)]
+pub struct RootSectorInputs<'a> {
+    pub preset: SectorPreset,
+    pub width: i32,
+    pub height: i32,
+    pub seed: i64,
+    pub zoning_opt: Option<ZoningContext>,
+    pub tier_opt: Option<EconomicTier>,
+    pub wall_edges: &'a [MapWallEdge],
+    pub surfaces: &'a [MapSurfaceFeature],
+    pub props: &'a [MapPropPlacement],
+}
+
 /// Constructs the root `(0, 0)` [`WorldSectorCell`] from generated geometry and metadata.
 #[must_use]
-#[allow(clippy::too_many_arguments)]
-pub fn build_root_world_sector_cell(
-    preset: SectorPreset,
-    width: i32,
-    height: i32,
-    seed: i64,
-    zoning_opt: Option<ZoningContext>,
-    tier_opt: Option<EconomicTier>,
-    wall_edges: &[MapWallEdge],
-    surfaces: &[MapSurfaceFeature],
-    props: &[MapPropPlacement],
-) -> WorldSectorCell {
+pub fn build_root_world_sector_cell(inputs: &RootSectorInputs<'_>) -> WorldSectorCell {
+    let &RootSectorInputs {
+        preset,
+        width,
+        height,
+        seed,
+        zoning_opt,
+        tier_opt,
+        wall_edges,
+        surfaces,
+        props,
+    } = inputs;
     let (zoning, economic_tier) = if preset.is_zoned_preset() {
         let (dz, dt) = default_zoning_and_tier(preset);
         (Some(zoning_opt.unwrap_or(dz)), Some(tier_opt.unwrap_or(dt)))
@@ -280,17 +294,17 @@ pub fn bootstrap_world_sectors_if_empty(map: &GmMapUpdateRequest) -> Vec<WorldSe
         .as_deref()
         .and_then(SectorPreset::from_code_str)
         .unwrap_or_default();
-    vec![build_root_world_sector_cell(
+    vec![build_root_world_sector_cell(&RootSectorInputs {
         preset,
-        map.grid_width,
-        map.grid_height,
-        map.seed.unwrap_or(42),
-        None,
-        None,
-        &map.wall_edges,
-        &map.surfaces,
-        &map.props,
-    )]
+        width: map.grid_width,
+        height: map.grid_height,
+        seed: map.seed.unwrap_or(42),
+        zoning_opt: None,
+        tier_opt: None,
+        wall_edges: &map.wall_edges,
+        surfaces: &map.surfaces,
+        props: &map.props,
+    })]
 }
 
 /// Partitions a stitched continuation seam along `dir` into chunks aligned with existing boundary [`WorldSectorCell`]s.

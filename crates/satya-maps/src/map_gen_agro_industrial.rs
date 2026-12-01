@@ -18,8 +18,9 @@ use satya_schema::{
     WallEdgeKind,
 };
 
+use crate::map_gen_common::safe_x_span;
 use crate::map_gen_residential::{
-    CardinalEntry, LotBox, generate_home_in_lot, trim_floor_props_to_connected,
+    CardinalEntry, HomeLotRequest, LotBox, generate_home_in_lot, trim_floor_props_to_connected,
 };
 use crate::map_outdoor_gen::{OutdoorBuilder, RectM};
 use crate::map_outdoor_natural::{
@@ -27,17 +28,6 @@ use crate::map_outdoor_natural::{
 };
 use crate::map_surface_queries::prune_occluded_surfaces;
 use crate::tactical_map::{ProceduralSector, SectorPreset};
-
-fn safe_x_span(w: i32) -> (i32, i32) {
-    let pad = if w >= 16 {
-        4
-    } else if w >= 12 {
-        3
-    } else {
-        2
-    };
-    (pad, (w - pad).max(pad + 4).min(w - 1))
-}
 
 fn enclose_hall(
     b: &mut OutdoorBuilder,
@@ -91,11 +81,10 @@ fn carve_door_band_v(b: &mut OutdoorBuilder, x: i32, y0: i32, y1: i32, mat: Mate
 }
 
 /// Builds an interior glazed office box tucked inside `(ox0..ox1, oy0..oy1)` with a guaranteed doorway.
-fn build_interior_office(b: &mut OutdoorBuilder, office: LotBox, on_west: bool, seed: u32) {
+fn build_interior_office(b: &mut OutdoorBuilder, office: LotBox, on_west: bool, _seed: u32) {
     if on_west {
         for x in office.x0..office.x1 {
-            let is_door = x == office.x0 + office.w() / 2;
-            let (k, m) = if is_door {
+            let (k, m) = if x == office.x0 + office.w() / 2 {
                 (WallEdgeKind::DoorOpen, MaterialClass::SheetSteel)
             } else {
                 (WallEdgeKind::Window, MaterialClass::Glass)
@@ -103,8 +92,7 @@ fn build_interior_office(b: &mut OutdoorBuilder, office: LotBox, on_west: bool, 
             b.put_edge(x, office.y1, EdgeSide::North, k, m);
         }
         for y in office.y0..office.y1 {
-            let is_door = y == office.y0 + 1;
-            let (k, m) = if is_door {
+            let (k, m) = if y == office.y0 + 1 {
                 (WallEdgeKind::DoorOpen, MaterialClass::SheetSteel)
             } else {
                 (WallEdgeKind::Window, MaterialClass::Glass)
@@ -112,52 +100,24 @@ fn build_interior_office(b: &mut OutdoorBuilder, office: LotBox, on_west: bool, 
             b.put_edge(office.x1, y, EdgeSide::West, k, m);
         }
     }
-    let desk_x = OutdoorBuilder::cm(office.x0 as f32 + 1.1);
-    let desk_y = OutdoorBuilder::cm(office.y0 as f32 + 0.7);
-    let _ = b.try_place_cm(PropKind::Desk, desk_x, desk_y, 0, None, true);
-    let _ = b.try_place_cm(
-        PropKind::FilingCabinet,
-        OutdoorBuilder::cm(office.x0 as f32 + 0.55),
-        OutdoorBuilder::cm(office.y1 as f32 - 0.6),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CopyMachine,
-        OutdoorBuilder::cm(office.x1 as f32 - 0.6),
-        OutdoorBuilder::cm(office.y1 as f32 - 0.6),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::WaterCooler,
-        OutdoorBuilder::cm(office.x0 as f32 + 1.6),
-        OutdoorBuilder::cm(office.y1 as f32 - 0.6),
-        0,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::Desk, office.x0 as f32 + 1.1, office.y0 as f32 + 0.7, 0),
+            (PropKind::FilingCabinet, office.x0 as f32 + 0.55, office.y1 as f32 - 0.6, 0),
+            (PropKind::CopyMachine, office.x1 as f32 - 0.6, office.y1 as f32 - 0.6, 0),
+            (PropKind::WaterCooler, office.x0 as f32 + 1.6, office.y1 as f32 - 0.6, 0),
+        ],
         true,
     );
     if office.w() >= 6 {
-        let _ = b.try_place_cm(
-            PropKind::SteelShelving,
-            OutdoorBuilder::cm(office.x1 as f32 - 1.2),
-            OutdoorBuilder::cm(office.y0 as f32 + 0.6),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::VendingMachine,
-            OutdoorBuilder::cm(office.x1 as f32 + 0.6),
-            OutdoorBuilder::cm(office.y0 as f32 + 0.6),
-            0,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::SteelShelving, office.x1 as f32 - 1.2, office.y0 as f32 + 0.6, 0),
+                (PropKind::VendingMachine, office.x1 as f32 + 0.6, office.y0 as f32 + 0.6, 0),
+            ],
             true,
         );
     }
-    let _ = seed;
 }
 
 fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
@@ -251,18 +211,18 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
     } else {
         EconomicTier::LowIncome
     };
-    let home = generate_home_in_lot(
-        w,
-        h,
-        farm_lot,
+    let home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: farm_lot,
         tier,
-        CardinalEntry::South,
-        true,
-        false,
-        true,
-        &b.spawn_pads_m,
-        seed as u64,
-    );
+        entry_side: CardinalEntry::South,
+        allow_upper_floor: true,
+        allow_basement: false,
+        rear_door: true,
+        spawn_pads_m: &b.spawn_pads_m,
+        seed: seed as u64,
+    });
     for e in home.ground.wall_edges {
         b.put_edge(e.x, e.y, e.side, e.kind, e.material);
     }
@@ -348,61 +308,27 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
             );
         }
     }
-    let _ = b.try_place_cm(
-        PropKind::HayBaleStack,
-        OutdoorBuilder::cm(barn_lot.x1 as f32 - 1.5),
-        OutdoorBuilder::cm(barn_lot.y0 as f32 + 1.0),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::LivestockTrough,
-        OutdoorBuilder::cm(barn_lot.x1 as f32 - 2.4),
-        OutdoorBuilder::cm(barn_lot.y0 as f32 + 2.4),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::ToolChestWorkbench,
-        OutdoorBuilder::cm(barn_lot.x1 as f32 - 1.4),
-        OutdoorBuilder::cm((barn_lot.y0 + barn_lot.y1) as f32 * 0.5 + 1.0),
-        90,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::WoodCrate,
-        OutdoorBuilder::cm(barn_lot.x1 as f32 - 0.7),
-        OutdoorBuilder::cm(barn_lot.y0 as f32 + 0.7),
-        18,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::DrumCluster,
-        OutdoorBuilder::cm(barn_lot.x1 as f32 - 0.7),
-        OutdoorBuilder::cm(barn_lot.y1 as f32 - 0.7),
-        32,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::HayBaleStack, barn_lot.x1 as f32 - 1.5, barn_lot.y0 as f32 + 1.0, 0),
+            (PropKind::LivestockTrough, barn_lot.x1 as f32 - 2.4, barn_lot.y0 as f32 + 2.4, 0),
+            (
+                PropKind::ToolChestWorkbench,
+                barn_lot.x1 as f32 - 1.4,
+                (barn_lot.y0 + barn_lot.y1) as f32 * 0.5 + 1.0,
+                90,
+            ),
+            (PropKind::WoodCrate, barn_lot.x1 as f32 - 0.7, barn_lot.y0 as f32 + 0.7, 18),
+            (PropKind::DrumCluster, barn_lot.x1 as f32 - 0.7, barn_lot.y1 as f32 - 0.7, 32),
+        ],
         true,
     );
     if barn_lot.w() >= 8 && barn_lot.h() >= 7 {
-        let _ = b.try_place_cm(
-            PropKind::Tractor,
-            OutdoorBuilder::cm((barn_mid_x + 1).min(barn_lot.x1 - 2) as f32),
-            OutdoorBuilder::cm(barn_lot.y0 as f32 + 2.6),
-            180,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::HayBaleStack,
-            OutdoorBuilder::cm(barn_lot.x1 as f32 - 2.0),
-            OutdoorBuilder::cm(barn_lot.y1 as f32 - 1.2),
-            90,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::Tractor, (barn_mid_x + 1).min(barn_lot.x1 - 2) as f32, barn_lot.y0 as f32 + 2.6, 180),
+                (PropKind::HayBaleStack, barn_lot.x1 as f32 - 2.0, barn_lot.y1 as f32 - 1.2, 90),
+            ],
             true,
         );
     }
@@ -502,28 +428,12 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
             20,
             gseed,
         );
-        let _ = b.try_place_cm(
-            PropKind::Forklift,
-            OutdoorBuilder::cm(gx0 + 1.3),
-            OutdoorBuilder::cm((gy0 + gy1) * 0.5),
-            24,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::Wheelbarrow,
-            OutdoorBuilder::cm(gx0 + 2.5),
-            OutdoorBuilder::cm(gy1 - 0.8),
-            35,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::Tractor,
-            OutdoorBuilder::cm((gx1 - 1.5).max(gx0 + 3.0)),
-            OutdoorBuilder::cm((gy0 + gy1) * 0.5),
-            0,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::Forklift, gx0 + 1.3, (gy0 + gy1) * 0.5, 24),
+                (PropKind::Wheelbarrow, gx0 + 2.5, gy1 - 0.8, 35),
+                (PropKind::Tractor, (gx1 - 1.5).max(gx0 + 3.0), (gy0 + gy1) * 0.5, 0),
+            ],
             true,
         );
     }
@@ -572,44 +482,14 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
         }
         let pcx = (pasture_x0 + bx1) as f32 * 0.5;
         let pcy = (py0 + py1) as f32 * 0.5;
-        let _ = b.try_place_cm(
-            PropKind::Cow,
-            OutdoorBuilder::cm(pcx - 1.2),
-            OutdoorBuilder::cm(pcy - 1.0),
-            42,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::Horse,
-            OutdoorBuilder::cm(pcx + 1.5),
-            OutdoorBuilder::cm(pcy - 0.8),
-            210,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::Goat,
-            OutdoorBuilder::cm(pcx - 0.4),
-            OutdoorBuilder::cm(pcy + 1.2),
-            130,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::LivestockTrough,
-            OutdoorBuilder::cm(pasture_x0 as f32 + 1.8),
-            OutdoorBuilder::cm(py1 as f32 - 0.8),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::HayBaleStack,
-            OutdoorBuilder::cm(bx1 as f32 - 1.4),
-            OutdoorBuilder::cm(py0 as f32 + 1.2),
-            10,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::Cow, pcx - 1.2, pcy - 1.0, 42),
+                (PropKind::Horse, pcx + 1.5, pcy - 0.8, 210),
+                (PropKind::Goat, pcx - 0.4, pcy + 1.2, 130),
+                (PropKind::LivestockTrough, pasture_x0 as f32 + 1.8, py1 as f32 - 0.8, 0),
+                (PropKind::HayBaleStack, bx1 as f32 - 1.4, py0 as f32 + 1.2, 10),
+            ],
             true,
         );
     }
@@ -832,108 +712,25 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
         0.30,
         0,
     );
-    let _ = b.try_place_cm(
-        PropKind::PickupTruck,
-        OutdoorBuilder::cm(w as f32 * 0.50),
-        OutdoorBuilder::cm(lane_y),
-        90,
-        None,
-        true,
-    ) || b.try_place_cm(
-        PropKind::PickupTruck,
-        OutdoorBuilder::cm(w as f32 * 0.25),
-        OutdoorBuilder::cm(lane_y),
-        94,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Dog,
-        OutdoorBuilder::cm(farm_lot.x1 as f32 + 0.9),
-        OutdoorBuilder::cm(farm_lot.y1 as f32 - 0.6),
-        35,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Wheelbarrow,
-        OutdoorBuilder::cm(farm_lot.x0 as f32 - 0.9),
-        OutdoorBuilder::cm(lane_y - 1.2),
-        115,
-        None,
-        true,
-    );
-    // Compact-map fallback animal/silo placements so even small farms get livestock & silo.
-    let _ = b.try_place_cm(
-        PropKind::Silo,
-        OutdoorBuilder::cm(bx1 as f32 - 1.2),
-        OutdoorBuilder::cm(bldg_y0 as f32 + 1.5),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Cow,
-        OutdoorBuilder::cm(w as f32 - 2.2),
-        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
-        45,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Horse,
-        OutdoorBuilder::cm(2.4),
-        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
-        25,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Pig,
-        OutdoorBuilder::cm(w as f32 * 0.5 - 1.8),
-        OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)),
-        18,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Chicken,
-        OutdoorBuilder::cm(w as f32 * 0.5 + 1.2),
-        OutdoorBuilder::cm((lane_y + 1.8).min(ditch_y - 1.2)),
-        200,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Goat,
-        OutdoorBuilder::cm(w as f32 * 0.5 + 2.5),
-        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
-        110,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::HayBaleStack,
-        OutdoorBuilder::cm(w as f32 - 2.5),
-        OutdoorBuilder::cm((lane_y + 2.2).min(ditch_y - 1.2)),
-        15,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::LivestockTrough,
-        OutdoorBuilder::cm(2.4),
-        OutdoorBuilder::cm((lane_y + 2.0).min(ditch_y - 1.2)),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(farm_lot.x1 as f32 + 0.6),
-        OutdoorBuilder::cm(lane_y - 1.2),
-        0,
-        None,
+    let _ = b.try_place_m(PropKind::PickupTruck, (w as f32 * 0.50, lane_y), 90, true)
+        || b.try_place_m(PropKind::PickupTruck, (w as f32 * 0.25, lane_y), 94, true);
+    let yard_y = (lane_y + 2.0).min(ditch_y - 1.2);
+    let mid_yard_y = (lane_y + 1.8).min(ditch_y - 1.2);
+    b.place_batch_m(
+        &[
+            (PropKind::Dog, farm_lot.x1 as f32 + 0.9, farm_lot.y1 as f32 - 0.6, 35),
+            (PropKind::Wheelbarrow, farm_lot.x0 as f32 - 0.9, lane_y - 1.2, 115),
+            // Compact-map fallback animal/silo placements so even small farms get livestock & silo.
+            (PropKind::Silo, bx1 as f32 - 1.2, bldg_y0 as f32 + 1.5, 0),
+            (PropKind::Cow, w as f32 - 2.2, yard_y, 45),
+            (PropKind::Horse, 2.4, yard_y, 25),
+            (PropKind::Pig, w as f32 * 0.5 - 1.8, mid_yard_y, 18),
+            (PropKind::Chicken, w as f32 * 0.5 + 1.2, mid_yard_y, 200),
+            (PropKind::Goat, w as f32 * 0.5 + 2.5, yard_y, 110),
+            (PropKind::HayBaleStack, w as f32 - 2.5, (lane_y + 2.2).min(ditch_y - 1.2), 15),
+            (PropKind::LivestockTrough, 2.4, yard_y, 0),
+            (PropKind::StreetLamp, farm_lot.x1 as f32 + 0.6, lane_y - 1.2, 0),
+        ],
         true,
     );
     b.scatter_trees(
@@ -1079,55 +876,16 @@ fn generate_botanical_garden(w: i32, h: i32, seed: i64) -> ProceduralSector {
         px += 3.2;
     }
     if cons_lot.w() >= 12 && cons_lot.h() >= 9 {
-        for &(ix, iy) in &[
-            (
-                cx0 as f32 + cons_lot.w() as f32 * 0.25,
-                cy0 as f32 + cons_lot.h() as f32 * 0.5,
-            ),
-            (
-                cx0 as f32 + cons_lot.w() as f32 * 0.75,
-                cy0 as f32 + cons_lot.h() as f32 * 0.5,
-            ),
-        ] {
-            let _ = b.try_place_cm(
-                PropKind::ConservatorySpecimenIsland,
-                OutdoorBuilder::cm(ix),
-                OutdoorBuilder::cm(iy),
-                0,
-                None,
-                true,
-            );
-        }
-        let _ = b.try_place_cm(
-            PropKind::PatioUmbrellaTable,
-            OutdoorBuilder::cm(cx0 as f32 + 2.2),
-            OutdoorBuilder::cm(mid_y as f32),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::PatioUmbrellaTable,
-            OutdoorBuilder::cm(cx1 as f32 - 2.2),
-            OutdoorBuilder::cm(mid_y as f32),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::ParkBench,
-            OutdoorBuilder::cm(mid_x as f32 - 2.0),
-            OutdoorBuilder::cm(cy0 as f32 + 2.4),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::ParkBench,
-            OutdoorBuilder::cm(mid_x as f32 + 2.0),
-            OutdoorBuilder::cm(cy1 as f32 - 2.4),
-            180,
-            None,
+        let mid_yf = cy0 as f32 + cons_lot.h() as f32 * 0.5;
+        b.place_batch_m(
+            &[
+                (PropKind::ConservatorySpecimenIsland, cx0 as f32 + cons_lot.w() as f32 * 0.25, mid_yf, 0),
+                (PropKind::ConservatorySpecimenIsland, cx0 as f32 + cons_lot.w() as f32 * 0.75, mid_yf, 0),
+                (PropKind::PatioUmbrellaTable, cx0 as f32 + 2.2, mid_y as f32, 0),
+                (PropKind::PatioUmbrellaTable, cx1 as f32 - 2.2, mid_y as f32, 0),
+                (PropKind::ParkBench, mid_x as f32 - 2.0, cy0 as f32 + 2.4, 0),
+                (PropKind::ParkBench, mid_x as f32 + 2.0, cy1 as f32 - 2.4, 180),
+            ],
             true,
         );
     }
@@ -1484,11 +1242,13 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
             let mut r_props = Vec::new();
             let mut r_surfs = Vec::new();
             crate::map_restroom_gen::build_public_restroom_suite_in_lot(
-                rest_lot,
-                CardinalEntry::South,
-                false,
-                MaterialClass::ReinforcedConcrete,
-                (seed as u64).wrapping_add(777),
+                &crate::map_restroom_gen::PublicRestroomRequest {
+                    bay: rest_lot,
+                    entry_side: CardinalEntry::South,
+                    include_family_if_large: false,
+                    wall_mat: MaterialClass::ReinforcedConcrete,
+                    seed: (seed as u64).wrapping_add(777),
+                },
                 &mut r_edges,
                 &mut r_props,
                 &mut r_surfs,
@@ -1564,46 +1324,21 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
         );
         // Mid-floor workcells flanking the central conveyor line on tall assembly bays.
         for x_frac in [0.36_f32, 0.50, 0.64] {
-            let wx = OutdoorBuilder::cm(lot.x0 as f32 + lot.w() as f32 * x_frac);
-            let _ = b.try_place_cm(
-                PropKind::RoboticAssemblyArm,
-                wx,
-                OutdoorBuilder::cm(mid_lane_y - 2.0),
-                0,
-                None,
-                true,
-            );
-            let _ = b.try_place_cm(
-                PropKind::TestBench,
-                wx,
-                OutdoorBuilder::cm(mid_lane_y + 2.0),
-                180,
-                None,
+            let wx = lot.x0 as f32 + lot.w() as f32 * x_frac;
+            b.place_batch_m(
+                &[
+                    (PropKind::RoboticAssemblyArm, wx, mid_lane_y - 2.0, 0),
+                    (PropKind::TestBench, wx, mid_lane_y + 2.0, 180),
+                ],
                 true,
             );
         }
-        let _ = b.try_place_cm(
-            PropKind::CncMill,
-            OutdoorBuilder::cm(lot.x0 as f32 + 3.0),
-            OutdoorBuilder::cm(mid_lane_y),
-            90,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::ToolChestWorkbench,
-            OutdoorBuilder::cm(lot.x1 as f32 - 2.2),
-            OutdoorBuilder::cm(mid_lane_y - 2.2),
-            90,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::CargoPallet,
-            OutdoorBuilder::cm(lot.x1 as f32 - 2.2),
-            OutdoorBuilder::cm(mid_lane_y + 2.2),
-            0,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::CncMill, lot.x0 as f32 + 3.0, mid_lane_y, 90),
+                (PropKind::ToolChestWorkbench, lot.x1 as f32 - 2.2, mid_lane_y - 2.2, 90),
+                (PropKind::CargoPallet, lot.x1 as f32 - 2.2, mid_lane_y + 2.2, 0),
+            ],
             true,
         );
     }
@@ -1628,150 +1363,51 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
         );
     }
 
-    let _ = b.try_place_cm(
-        PropKind::IndustrialPress,
-        OutdoorBuilder::cm(lot.x0 as f32 + 2.2),
-        OutdoorBuilder::cm(floor_top + 1.8),
-        0,
-        None,
-        true,
-    );
+    let _ = b.try_place_m(PropKind::IndustrialPress, (lot.x0 as f32 + 2.2, floor_top + 1.8), 0, true);
     if lot.w() >= 16 {
-        let _ = b.try_place_cm(
-            PropKind::IndustrialPress,
-            OutdoorBuilder::cm(lot.x1 as f32 - 2.2),
-            OutdoorBuilder::cm(lot.y1 as f32 - 2.6),
-            180,
-            None,
-            true,
-        );
+        let _ = b.try_place_m(PropKind::IndustrialPress, (lot.x1 as f32 - 2.2, lot.y1 as f32 - 2.6), 180, true);
     }
     if lot.w() >= 18 && lot.h() >= 14 {
-        let _ = b.try_place_cm(
-            PropKind::RoboticAssemblyArm,
-            OutdoorBuilder::cm(lot.x0 as f32 + 6.5),
-            OutdoorBuilder::cm(floor_top + 2.4),
-            0,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::RoboticAssemblyArm,
-            OutdoorBuilder::cm(lot.x1 as f32 - 6.5),
-            OutdoorBuilder::cm(floor_top + 2.4),
-            180,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::RoboticAssemblyArm,
-            OutdoorBuilder::cm(lot.x0 as f32 + 6.5),
-            OutdoorBuilder::cm(lot.y1 as f32 - 4.2),
-            90,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::RoboticAssemblyArm,
-            OutdoorBuilder::cm(lot.x1 as f32 - 6.5),
-            OutdoorBuilder::cm(lot.y1 as f32 - 4.2),
-            270,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::RoboticAssemblyArm, lot.x0 as f32 + 6.5, floor_top + 2.4, 0),
+                (PropKind::RoboticAssemblyArm, lot.x1 as f32 - 6.5, floor_top + 2.4, 180),
+                (PropKind::RoboticAssemblyArm, lot.x0 as f32 + 6.5, lot.y1 as f32 - 4.2, 90),
+                (PropKind::RoboticAssemblyArm, lot.x1 as f32 - 6.5, lot.y1 as f32 - 4.2, 270),
+            ],
             true,
         );
         // QA TestBenches & SolderingStations & extra CNC Mills along production aisles!
         for x_off in [0.35_f32, 0.50, 0.65] {
-            let _ = b.try_place_cm(
-                PropKind::TestBench,
-                OutdoorBuilder::cm(lot.x0 as f32 + lot.w() as f32 * x_off),
-                OutdoorBuilder::cm(floor_top + 2.4),
-                0,
-                None,
-                true,
-            );
-            let _ = b.try_place_cm(
-                PropKind::SolderingStation,
-                OutdoorBuilder::cm(lot.x0 as f32 + lot.w() as f32 * x_off),
-                OutdoorBuilder::cm(lot.y1 as f32 - 4.2),
-                180,
-                None,
+            let fx = lot.x0 as f32 + lot.w() as f32 * x_off;
+            b.place_batch_m(
+                &[
+                    (PropKind::TestBench, fx, floor_top + 2.4, 0),
+                    (PropKind::SolderingStation, fx, lot.y1 as f32 - 4.2, 180),
+                ],
                 true,
             );
         }
     }
-    let _ = b.try_place_cm(
-        PropKind::ToolChestWorkbench,
-        OutdoorBuilder::cm(lot.x0 as f32 + 2.0),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.2),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::ElectricalSwitchgear,
-        OutdoorBuilder::cm(lot.x1 as f32 - 5.5),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.1),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CncMill,
-        OutdoorBuilder::cm((lot.x0 + lot.x1) as f32 * 0.5 - 5.5),
-        OutdoorBuilder::cm(lot.y0 as f32 + 1.4),
-        0,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::ToolChestWorkbench, lot.x0 as f32 + 2.0, lot.y1 as f32 - 1.2, 0),
+            (PropKind::ElectricalSwitchgear, lot.x1 as f32 - 5.5, lot.y1 as f32 - 1.1, 0),
+            (PropKind::CncMill, (lot.x0 + lot.x1) as f32 * 0.5 - 5.5, lot.y0 as f32 + 1.4, 0),
+            (PropKind::PalletRack, lot.x1 as f32 - 2.2, lot.y0 as f32 + 0.6, 0),
+            (PropKind::CargoPallet, lot.x1 as f32 - 4.4, lot.y0 as f32 + 0.8, 0),
+            (PropKind::CargoPallet, lot.x0 as f32 + 1.2, lot.y1 as f32 - 3.2, 0),
+            (PropKind::DrumCluster, office.x1 as f32 + 0.8, lot.y0 as f32 + 0.7, 0),
+        ],
         true,
     );
     if lot.w() >= 24 {
-        let _ = b.try_place_cm(
-            PropKind::CncMill,
-            OutdoorBuilder::cm(lot.x1 as f32 - 3.5),
-            OutdoorBuilder::cm(floor_top + 0.8),
-            90,
-            None,
-            true,
-        );
+        let _ = b.try_place_m(PropKind::CncMill, (lot.x1 as f32 - 3.5, floor_top + 0.8), 90, true);
     }
-    let _ = b.try_place_cm(
-        PropKind::PalletRack,
-        OutdoorBuilder::cm(lot.x1 as f32 - 2.2),
-        OutdoorBuilder::cm(lot.y0 as f32 + 0.6),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CargoPallet,
-        OutdoorBuilder::cm(lot.x1 as f32 - 4.4),
-        OutdoorBuilder::cm(lot.y0 as f32 + 0.8),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CargoPallet,
-        OutdoorBuilder::cm(lot.x0 as f32 + 1.2),
-        OutdoorBuilder::cm(lot.y1 as f32 - 3.2),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::DrumCluster,
-        OutdoorBuilder::cm(office.x1 as f32 + 0.8),
-        OutdoorBuilder::cm(lot.y0 as f32 + 0.7),
-        0,
-        None,
-        true,
-    );
 
     // Periodic structural steel/concrete column grid across wide factory bay (`step 7 x 5`).
     crate::map_room_furnish::place_structural_pillar_grid(
-        lot.x0,
-        office.y1,
-        lot.x1,
-        lot.y1,
+        LotBox::new(lot.x0, office.y1, lot.x1, lot.y1),
         7,
         5,
         &b.edges,
@@ -1818,64 +1454,25 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
 
     // Exterior freight ShippingContainers + Forklift + StreetLamp + PickupTruck & UtilityVan on truck apron.
-    let _ = b.try_place_cm(
-        PropKind::ShippingContainer,
-        OutdoorBuilder::cm(1.85),
-        OutdoorBuilder::cm(3.6),
-        90,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CargoPallet,
-        OutdoorBuilder::cm(1.5),
-        OutdoorBuilder::cm(8.0),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Dumpster,
-        OutdoorBuilder::cm(w as f32 - 1.5),
-        OutdoorBuilder::cm(8.5),
-        90,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::ShippingContainer, 1.85, 3.6, 90),
+            (PropKind::CargoPallet, 1.5, 8.0, 0),
+            (PropKind::Dumpster, w as f32 - 1.5, 8.5, 90),
+        ],
         true,
     );
     if h >= 24 {
-        let _ = b.try_place_cm(
-            PropKind::ShippingContainer,
-            OutdoorBuilder::cm(w as f32 - 1.85),
-            OutdoorBuilder::cm(4.2),
-            270,
-            None,
-            true,
-        );
+        let _ = b.try_place_m(PropKind::ShippingContainer, (w as f32 - 1.85, 4.2), 270, true);
     }
     let _ = b.place_vehicle_along_ribbon(PropKind::PickupTruck, road_idx, 0.35, 0.0, 4);
     let _ = b.place_vehicle_along_ribbon(PropKind::UtilityVan, road_idx, 0.72, 0.0, 5);
-    let _ = b.try_place_cm(
-        PropKind::Forklift,
-        OutdoorBuilder::cm(w as f32 * 0.5 + 1.5),
-        OutdoorBuilder::cm(lot.y1 as f32 + 0.65),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(lot.x0 as f32 + 1.0),
-        OutdoorBuilder::cm(lot.y1 as f32 + 0.55),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(lot.x1 as f32 - 1.0),
-        OutdoorBuilder::cm(lot.y1 as f32 + 0.55),
-        0,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::Forklift, w as f32 * 0.5 + 1.5, lot.y1 as f32 + 0.65, 0),
+            (PropKind::StreetLamp, lot.x0 as f32 + 1.0, lot.y1 as f32 + 0.55, 0),
+            (PropKind::StreetLamp, lot.x1 as f32 - 1.0, lot.y1 as f32 + 0.55, 0),
+        ],
         true,
     );
     b.scatter_turf_prop_rot(
@@ -1958,123 +1555,48 @@ fn generate_warehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let conv_cx = OutdoorBuilder::cm(lot.x0 as f32 + 2.5);
     let conv_cy = OutdoorBuilder::cm((lot.y1 as f32 - 1.4).max(office.y1 as f32 + 0.8));
     let _ = b.try_place_cm(PropKind::ConveyorBelt, conv_cx, conv_cy, 0, Some(300), true);
-    let _ = b.try_place_cm(
-        PropKind::ToolChestWorkbench,
-        OutdoorBuilder::cm(lot.x0 as f32 + 1.5),
-        OutdoorBuilder::cm((office.y1 as f32 + 1.2).min(lot.y1 as f32 - 3.0)),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::ElectricalSwitchgear,
-        OutdoorBuilder::cm(lot.x1 as f32 - 5.5),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.1),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::Forklift,
-        OutdoorBuilder::cm((lot.x0 + lot.x1) as f32 * 0.5),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.6),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::WoodCrate,
-        OutdoorBuilder::cm(lot.x0 as f32 + 1.2),
-        OutdoorBuilder::cm(lot.y1 as f32 - 2.6),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CargoPallet,
-        OutdoorBuilder::cm(lot.x0 as f32 + 6.5),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.5),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::CargoPallet,
-        OutdoorBuilder::cm(lot.x1 as f32 - 4.0),
-        OutdoorBuilder::cm(lot.y1 as f32 - 1.5),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::DrumCluster,
-        OutdoorBuilder::cm(lot.x1 as f32 - 1.2),
-        OutdoorBuilder::cm(lot.y0 as f32 + 1.2),
-        0,
-        None,
-        true,
-    );
-
-    // Exterior ShippingContainers in side freight yards + Freight Van + Forklift + StreetLamp on truck apron.
-    let _ = b.try_place_cm(
-        PropKind::ShippingContainer,
-        OutdoorBuilder::cm(1.85),
-        OutdoorBuilder::cm(3.8),
-        90,
-        None,
+    b.place_batch_m(
+        &[
+            (
+                PropKind::ToolChestWorkbench,
+                lot.x0 as f32 + 1.5,
+                (office.y1 as f32 + 1.2).min(lot.y1 as f32 - 3.0),
+                0,
+            ),
+            (PropKind::ElectricalSwitchgear, lot.x1 as f32 - 5.5, lot.y1 as f32 - 1.1, 0),
+            (PropKind::Forklift, (lot.x0 + lot.x1) as f32 * 0.5, lot.y1 as f32 - 1.6, 0),
+            (PropKind::WoodCrate, lot.x0 as f32 + 1.2, lot.y1 as f32 - 2.6, 0),
+            (PropKind::CargoPallet, lot.x0 as f32 + 6.5, lot.y1 as f32 - 1.5, 0),
+            (PropKind::CargoPallet, lot.x1 as f32 - 4.0, lot.y1 as f32 - 1.5, 0),
+            (PropKind::DrumCluster, lot.x1 as f32 - 1.2, lot.y0 as f32 + 1.2, 0),
+            // Exterior ShippingContainers in side freight yards + Freight Van + Forklift + StreetLamp.
+            (PropKind::ShippingContainer, 1.85, 3.8, 90),
+        ],
         true,
     );
     if h >= 24 {
-        let _ = b.try_place_cm(
-            PropKind::ShippingContainer,
-            OutdoorBuilder::cm(1.85),
-            OutdoorBuilder::cm(9.2),
-            270,
-            None,
-            true,
-        );
+        let _ = b.try_place_m(PropKind::ShippingContainer, (1.85, 9.2), 270, true);
     }
     if w >= 28 && h >= 24 {
-        let _ = b.try_place_cm(
-            PropKind::ShippingContainer,
-            OutdoorBuilder::cm(w as f32 - 1.85),
-            OutdoorBuilder::cm(4.2),
-            270,
-            None,
-            true,
-        );
-        let _ = b.try_place_cm(
-            PropKind::Dumpster,
-            OutdoorBuilder::cm(w as f32 - 1.6),
-            OutdoorBuilder::cm(8.6),
-            90,
-            None,
+        b.place_batch_m(
+            &[
+                (PropKind::ShippingContainer, w as f32 - 1.85, 4.2, 270),
+                (PropKind::Dumpster, w as f32 - 1.6, 8.6, 90),
+            ],
             true,
         );
     }
     let _ = b.place_vehicle_along_ribbon(PropKind::UtilityVan, road_idx, 0.72, 0.0, 5);
-    let _ = b.try_place_cm(
-        PropKind::Forklift,
-        OutdoorBuilder::cm(w as f32 * 0.55),
-        OutdoorBuilder::cm(lot.y1 as f32 + 0.65),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(lot.x0 as f32 + 1.2),
-        OutdoorBuilder::cm(lot.y1 as f32 + 0.55),
-        0,
-        None,
+    b.place_batch_m(
+        &[
+            (PropKind::Forklift, w as f32 * 0.55, lot.y1 as f32 + 0.65, 0),
+            (PropKind::StreetLamp, lot.x0 as f32 + 1.2, lot.y1 as f32 + 0.55, 0),
+        ],
         true,
     );
 
     crate::map_room_furnish::place_structural_pillar_grid(
-        lot.x0,
-        lot.y0,
-        lot.x1,
-        lot.y1,
+        lot,
         8,
         6,
         &b.edges,

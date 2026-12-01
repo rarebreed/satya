@@ -45,57 +45,7 @@ const fn max_access_class(
 // §1 2035 Surveillance Nodes & Network Intrusion
 // ============================================================================
 
-define_coded_enum! {
-    /// Canonical 7-entry 2035 Physical & Cyber Surveillance Node Catalog
-    /// (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §1.1).
-    #[repr(usize)]
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum SurveillanceNodeKind [count = 7] {
-        /// Municipal automated license-plate reader & intersection PTZ camera (`+0` $\Delta_{\text{ext}}$).
-        AlprTrafficCamera => {
-            code: "ALPR_TRAFFIC_CAMERA",
-            label: "ALPR Traffic & Intersection PTZ Camera",
-            aliases: ["ALPR", "TRAFFIC_CAM"],
-        },
-        /// Corporate lobby facial, iris & gait recognition gantry (`+4` $\Delta_{\text{ext}}$).
-        BiometricFacialGaitCheckpoint => {
-            code: "BIOMETRIC_GAIT_CHECKPOINT",
-            label: "Biometric Facial & Gait Security Gantry",
-            aliases: ["BIOMETRIC_CHECKPOINT", "GAIT_SCANNER"],
-        },
-        /// Rogue or municipal IMSI/IMEI StingRay cellular interceptor (`+2` $\Delta_{\text{ext}}$, RF sensor).
-        ImsiCellSiteSimulator => {
-            code: "IMSI_STINGRAY",
-            label: "IMSI/BLE Cellular Catcher Node",
-            aliases: ["IMSI_CATCHER", "STINGRAY"],
-        },
-        /// Acoustic gunshot triangulation array across rooftop light poles (`+2` $\Delta_{\text{ext}}$).
-        PassiveAcousticGunshotArray => {
-            code: "ACOUSTIC_GUNSHOT_ARRAY",
-            label: "Passive Acoustic Triangulation Array",
-            aliases: ["SHOTSPOTTER", "ACOUSTIC_ARRAY"],
-        },
-        /// Perimeter LWIR thermal/motion sentry pod (`+4` $\Delta_{\text{ext}}$, thermal optic).
-        ThermalMotionPerimeterTurret => {
-            code: "THERMAL_PERIMETER_NODE",
-            label: "Perimeter LWIR Thermal & Motion Sentry",
-            aliases: ["THERMAL_PERIMETER", "FLIR_SENTRY"],
-        },
-        /// Multi-element RF spectrum direction-finding & emitter hunter (`+4` $\Delta_{\text{ext}}$, RF sensor).
-        RfSpectrumDirectionFinder => {
-            code: "RF_SPECTRUM_DF",
-            label: "RF Spectrum Direction-Finding Sensor Array",
-            aliases: ["RF_DF", "SPECTRUM_ANALYZER"],
-        },
-        /// Air-gapped industrial SCADA / sovereign vault enclave (`+8` $\Delta_{\text{ext}}$, physical tap required).
-        AirGappedScadaEnclave => {
-            code: "AIR_GAPPED_SCADA",
-            label: "Air-Gapped Industrial SCADA / Vault Enclave",
-            aliases: ["AIR_GAP_SCADA", "SCADA_ENCLAVE"],
-        },
-    }
-}
+pub use satya_schema::SurveillanceNodeKind;
 
 /// Security & sensor characteristics for a [`SurveillanceNodeKind`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,7 +140,21 @@ pub const SURVEILLANCE_NODE_CATALOG: [SurveillanceNodeSpec; 7] = [
     ),
 ];
 
-impl_static_catalog!(SurveillanceNodeKind => SurveillanceNodeSpec : SURVEILLANCE_NODE_CATALOG);
+/// Returns the static catalog specification for a [`SurveillanceNodeKind`].
+#[must_use]
+pub const fn surveillance_node_spec(kind: SurveillanceNodeKind) -> &'static SurveillanceNodeSpec {
+    &SURVEILLANCE_NODE_CATALOG[kind as usize]
+}
+
+impl crate::primitives::StaticCatalog for SurveillanceNodeKind {
+    type Spec = SurveillanceNodeSpec;
+    const ALL_IDS: &'static [Self] = &Self::ALL;
+    const CATALOG: &'static [SurveillanceNodeSpec] = &SURVEILLANCE_NODE_CATALOG;
+
+    fn spec(self) -> &'static Self::Spec {
+        surveillance_node_spec(self)
+    }
+}
 
 /// Returns all 7 canonical 2035 Surveillance Node Specifications.
 #[must_use]
@@ -251,7 +215,7 @@ pub fn evaluate_network_or_sensor_intrusion(
     gm_pair: (i32, i32),
     tie_rule: ContestedTieRule,
 ) -> ContestedCheck<NetworkIntrusionEffect> {
-    let spec = node.spec();
+    let spec = surveillance_node_spec(node);
     if spec.air_gapped && !is_physically_tapped {
         let save = TieredSaveEval::evaluate(
             operator_pairs.len().max(1),

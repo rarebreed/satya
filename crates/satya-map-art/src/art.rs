@@ -425,7 +425,7 @@ pub fn battlemap_art_cache_key_for_map(
         }
     }
     for n in &map.surveillance_nodes {
-        for b in n.node_id.bytes().chain(n.node_kind_code.bytes()) {
+        for b in n.node_id.bytes().chain(n.node_kind_code.as_str().bytes()) {
             acc = fnv(acc, u64::from(b));
         }
         for v in [

@@ -211,10 +211,7 @@ pub(crate) fn visit_open_catmull_rom_segments(
 /// The returned ring has distinct first/last vertices (implicitly wraps last -> first).
 #[must_use]
 pub fn sample_closed_catmull_rom_m(pts: &[(f32, f32)], subdivs_per_seg: usize) -> Vec<(f32, f32)> {
-    let mut clean = dedup_consecutive_points(pts);
-    if clean.len() >= 2 && dist_sq(clean[0], clean[clean.len() - 1]) < EPS_LEN_M * EPS_LEN_M {
-        clean.pop();
-    }
+    let clean = dedup_closed_ring(pts);
     if clean.len() < 3 {
         return clean;
     }
@@ -267,10 +264,7 @@ fn centripetal_cr_eval(
 /// Subdivides polygon corners with quadratic Bezier fillets of radius `corner_radius_m`.
 #[must_use]
 pub fn sample_rounded_polygon_m(pts: &[(f32, f32)], corner_radius_m: f32) -> Vec<(f32, f32)> {
-    let mut clean = dedup_consecutive_points(pts);
-    if clean.len() >= 2 && dist_sq(clean[0], clean[clean.len() - 1]) < EPS_LEN_M * EPS_LEN_M {
-        clean.pop();
-    }
+    let clean = dedup_closed_ring(pts);
     if clean.len() < 3 || corner_radius_m <= 0.01 {
         return clean;
     }
@@ -693,19 +687,19 @@ pub fn vehicle_forward_rot_deg(dx: f32, dy: f32) -> i32 {
     ((-dx).atan2(dy).to_degrees().round() as i32).rem_euclid(360)
 }
 
-struct SampledArcTable {
-    pts: Vec<(f32, f32)>,
-    cum_m: Vec<f32>,
-    total_m: f32,
+pub(crate) struct SampledArcTable {
+    pub(crate) pts: Vec<(f32, f32)>,
+    pub(crate) cum_m: Vec<f32>,
+    pub(crate) total_m: f32,
 }
 
-fn build_sampled_arc_table(
+pub(crate) fn build_sampled_arc_table(
     surface: &MapSurfaceFeature,
     subdivs_per_seg: usize,
 ) -> Option<SampledArcTable> {
     let raw: Vec<(f32, f32)> = surface.points_cm.iter().map(|p| p.to_m()).collect();
     let cl = sample_open_catmull_rom_m(&raw, subdivs_per_seg);
-    if cl.len() < 2 {
+    if cl.is_empty() {
         return None;
     }
     let mut cum = Vec::with_capacity(cl.len());
@@ -748,6 +742,9 @@ pub fn ribbon_point_and_tangent_at_fraction(
     frac: f32,
 ) -> Option<((f32, f32), (f32, f32))> {
     let tbl = build_sampled_arc_table(surface, 8)?;
+    if tbl.pts.len() < 2 {
+        return None;
+    }
     if tbl.total_m < EPS_LEN_M {
         return Some((tbl.pts[0], (1.0, 0.0)));
     }
@@ -767,6 +764,9 @@ pub fn ribbon_macro_chord_at_fraction(
     half_window_m: f32,
 ) -> Option<RibbonMacroChord> {
     let tbl = build_sampled_arc_table(surface, 10)?;
+    if tbl.pts.len() < 2 {
+        return None;
+    }
     if tbl.total_m < EPS_LEN_M {
         return Some((tbl.pts[0], (1.0, 0.0), 0.0));
     }
@@ -801,11 +801,16 @@ fn dedup_consecutive_points(pts: &[(f32, f32)]) -> Vec<(f32, f32)> {
     out
 }
 
-fn remove_collinear_and_dups(ring: &[(f32, f32)]) -> Vec<(f32, f32)> {
-    let mut clean = dedup_consecutive_points(ring);
+fn dedup_closed_ring(pts: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let mut clean = dedup_consecutive_points(pts);
     if clean.len() >= 2 && dist_sq(clean[0], clean[clean.len() - 1]) < EPS_LEN_M * EPS_LEN_M {
         clean.pop();
     }
+    clean
+}
+
+fn remove_collinear_and_dups(ring: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let clean = dedup_closed_ring(ring);
     if clean.len() <= 3 {
         return clean;
     }
@@ -848,6 +853,25 @@ fn cap_arc_angles_and_radii(
     (a0, delta, dist_m(center, from), dist_m(center, to))
 }
 
+fn visit_cap_arc(
+    center: (f32, f32),
+    from: (f32, f32),
+    to: (f32, f32),
+    outward: (f32, f32),
+    steps: usize,
+    inclusive_end: bool,
+    mut on_pt: impl FnMut((f32, f32)),
+) {
+    let (a0, delta, r0, r1) = cap_arc_angles_and_radii(center, from, to, outward);
+    let end = if inclusive_end { steps } else { steps.saturating_sub(1) };
+    for s in 1..=end {
+        let frac = s as f32 / steps as f32;
+        let ang = a0 + delta * frac;
+        let r = r0 + (r1 - r0) * frac;
+        on_pt((center.0 + r * ang.cos(), center.1 + r * ang.sin()));
+    }
+}
+
 fn append_semicircle_cap(
     ring: &mut Vec<(f32, f32)>,
     center: (f32, f32),
@@ -856,13 +880,7 @@ fn append_semicircle_cap(
     outward: (f32, f32),
     steps: usize,
 ) {
-    let (a0, delta, r0, r1) = cap_arc_angles_and_radii(center, from, to, outward);
-    for s in 1..steps {
-        let frac = s as f32 / steps as f32;
-        let ang = a0 + delta * frac;
-        let r = r0 + (r1 - r0) * frac;
-        ring.push((center.0 + r * ang.cos(), center.1 + r * ang.sin()));
-    }
+    visit_cap_arc(center, from, to, outward, steps, false, |pt| ring.push(pt));
 }
 
 fn append_cap_fan(
@@ -874,20 +892,16 @@ fn append_cap_fan(
     outward: (f32, f32),
     steps: usize,
 ) {
-    let (a0, delta, r0, r1) = cap_arc_angles_and_radii(center, from, to, outward);
     let c_idx = verts.len() as u32;
     verts.push([center.0, center.1]);
     let mut prev_idx = verts.len() as u32;
     verts.push([from.0, from.1]);
-    for s in 1..=steps {
-        let frac = s as f32 / steps as f32;
-        let ang = a0 + delta * frac;
-        let r = r0 + (r1 - r0) * frac;
+    visit_cap_arc(center, from, to, outward, steps, true, |pt| {
         let cur_idx = verts.len() as u32;
-        verts.push([center.0 + r * ang.cos(), center.1 + r * ang.sin()]);
+        verts.push([pt.0, pt.1]);
         indices.extend_from_slice(&[c_idx, prev_idx, cur_idx]);
         prev_idx = cur_idx;
-    }
+    });
 }
 
 #[inline]

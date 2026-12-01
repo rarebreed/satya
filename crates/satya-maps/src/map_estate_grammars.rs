@@ -1,7 +1,7 @@
 //! Multi-topology procedural site grammars for `GardenEstate` ("Walled Estate & Courtyard").
 //!
 //! Generates architectural residential compounds using [`crate::map_gen_residential::generate_home_in_lot`]
-//! and [`crate::map_gen_zoning::FloorStack`] (`B1`/`1F`/`2F` levels with aligned `Stairwell`s and
+//! and [`crate::map_gen_common::FloorStack`] (`B1`/`1F`/`2F` levels with aligned `Stairwell`s and
 //! wall-flush room furnishings), furnished brick carriage houses, occasional meandering
 //! [`SurfaceFeatureKind::CreekChannel`] streams with perpendicular [`SurfaceFeatureKind::BridgeDeck`]
 //! footbridges, randomized multi-shape [`SurfaceFeatureKind::PoolWater`] terraces, and styled
@@ -13,10 +13,10 @@
 //! - [`EstateTopology::CloisteredPavilionVilla`]: Opposed main villa & guest pavilion flanking a
 //!   pillared cloister courtyard with water garden / pool / creek & perimeter shade orchard.
 
+use crate::map_gen_common::{FloorStack, ellipse_poly_m};
 use crate::map_gen_residential::{
-    CardinalEntry, LotBox, generate_annex_wing_in_lot, generate_home_in_lot,
+    CardinalEntry, HomeLotRequest, LotBox, generate_annex_wing_in_lot, generate_home_in_lot,
 };
-use crate::map_gen_zoning::FloorStack;
 use crate::map_interior_gen::{Furnisher, Room};
 use crate::map_outdoor_gen::{OutdoorBuilder, RectM};
 use crate::map_outdoor_natural::{CurveProfile, CurveSpec, synthesize_natural_curve_m};
@@ -81,20 +81,7 @@ pub(crate) fn build_garden_estate(b: OutdoorBuilder) -> ProceduralSector {
         EstateTopology::LWingCarriageCompound => build_lwing_compound(&mut b, &mut stack),
         EstateTopology::CloisteredPavilionVilla => build_cloistered_villa(&mut b, &mut stack),
     }
-    stack.into_sector(b, w, h)
-}
-
-fn rect_poly(x0: f32, y0: f32, x1: f32, y1: f32) -> [(f32, f32); 4] {
-    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-}
-
-fn ellipse_poly(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32, f32)> {
-    (0..steps)
-        .map(|i| {
-            let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
-            (cx + a.cos() * rx, cy + a.sin() * ry)
-        })
-        .collect()
+    stack.into_sector(b)
 }
 
 fn reserve_door_clearance(b: &mut OutdoorBuilder, x: i32, y: i32, side: EdgeSide) {
@@ -129,26 +116,6 @@ fn put_door(
     };
     b.put_edge(x, y, side, kind, mat);
     reserve_door_clearance(b, x, y, side);
-}
-
-fn place_rot_m(
-    b: &mut OutdoorBuilder,
-    kind: PropKind,
-    x_m: f32,
-    y_m: f32,
-    rot_lo: i32,
-    rot_hi: i32,
-    allow_on_pavement: bool,
-) {
-    let rot = b.rng.range(rot_lo, rot_hi);
-    b.try_place_cm(
-        kind,
-        OutdoorBuilder::cm(x_m),
-        OutdoorBuilder::cm(y_m),
-        rot,
-        None,
-        allow_on_pavement,
-    );
 }
 
 fn build_compound_wall(
@@ -203,7 +170,7 @@ fn build_compound_wall(
 fn build_carriage_house(b: &mut OutdoorBuilder, r: BoxI, bay_on_south: bool) {
     b.add_poly(
         SurfaceFeatureKind::StainedConcreteFloor,
-        &rect_poly(r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32),
+        &r.lot().poly_m(),
         0,
     );
     for x in r.x0..r.x1 {
@@ -282,7 +249,7 @@ fn build_carriage_house(b: &mut OutdoorBuilder, r: BoxI, bay_on_south: bool) {
 }
 
 fn try_add_estate_creek(b: &mut OutdoorBuilder, comp: BoxI, band: RectM, horizontal: bool) -> bool {
-    if band.x1 - band.x0 < 3.4 || band.y1 - band.y0 < 3.4 {
+    if band.x1 - band.x0 < 3.0 || band.y1 - band.y0 < 3.0 {
         return false;
     }
     let (start_m, end_m, max_lat) = if horizontal {
@@ -578,18 +545,18 @@ fn build_compact_estate(mut b: OutdoorBuilder) -> ProceduralSector {
     build_compound_wall(&mut b, comp, w / 2, 2, gate_x, 2);
 
     let pads = b.spawn_pads_m.clone();
-    let home = generate_home_in_lot(
-        w,
-        h,
-        manor.lot(),
-        EconomicTier::UpperMiddleClass,
-        CardinalEntry::South,
-        manor.w() >= 6 && manor.h() >= 5,
-        false,
-        true,
-        &pads,
-        b.rng.next(),
-    );
+    let home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: manor.lot(),
+        tier: EconomicTier::UpperMiddleClass,
+        entry_side: CardinalEntry::South,
+        allow_upper_floor: manor.w() >= 6 && manor.h() >= 5,
+        allow_basement: false,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: b.rng.next(),
+    });
     let mut stack = FloorStack::default();
     stack.absorb_home(&mut b, home, false);
 
@@ -644,13 +611,10 @@ fn build_compact_estate(mut b: OutdoorBuilder) -> ProceduralSector {
     }
 
     b.place_vehicle_along_ribbon(PropKind::Car, street, 0.32, 0.2, 5);
-    place_rot_m(
-        &mut b,
+    let _ = b.try_place_rot_m(
         PropKind::UtilityVan,
-        gate_x as f32 + 1.1,
-        hf - 4.3,
-        78,
-        103,
+        (gate_x as f32 + 1.1, hf - 4.3),
+        (78, 103),
         true,
     );
     dress_estate_grounds(
@@ -659,7 +623,7 @@ fn build_compact_estate(mut b: OutdoorBuilder) -> ProceduralSector {
         &[(wf * 0.28, 2.8, 0), (wf * 0.72, 2.8, 0)],
         4,
     );
-    stack.into_sector(b, w, h)
+    stack.into_sector(b)
 }
 
 /// Topology 0: Street avenue, gate piers, elliptical turnaround around sculptural island, grand manor & carriage house.
@@ -802,7 +766,7 @@ fn build_forecourt_turnaround(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     );
     b.add_poly(
         SurfaceFeatureKind::GardenBedZone,
-        &ellipse_poly(
+        &ellipse_poly_m(
             gx_m,
             island_y,
             (rx - half_loop - 0.25).max(1.2),
@@ -861,18 +825,18 @@ fn build_forecourt_turnaround(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     } else {
         CardinalEntry::South
     };
-    let home = generate_home_in_lot(
-        w,
-        h,
-        manor.lot(),
-        EconomicTier::LuxuryMansion,
-        entry,
-        true,
-        rear_pad >= 5,
-        true,
-        &pads,
-        b.rng.next(),
-    );
+    let home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: manor.lot(),
+        tier: EconomicTier::LuxuryMansion,
+        entry_side: entry,
+        allow_upper_floor: true,
+        allow_basement: rear_pad >= 5,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: b.rng.next(),
+    });
     stack.absorb_home(b, home, true);
 
     build_carriage_house(b, carriage, gate_top);
@@ -970,7 +934,7 @@ fn build_forecourt_turnaround(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
         true,
     );
     b.place_vehicle_along_ribbon(PropKind::Car, street, 0.25, 0.2, 6);
-    place_rot_m(b, PropKind::UtilityVan, gx_m - rx, island_y, 0, 360, true);
+    let _ = b.try_place_rot_m(PropKind::UtilityVan, (gx_m - rx, island_y), (0, 360), true);
     dress_estate_grounds(
         b,
         comp.rect_m(1.0),
@@ -1117,7 +1081,7 @@ fn build_lwing_compound(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     if tx1 - tx0 >= 3.0 && ty1 - ty0 >= 3.0 {
         b.add_poly(
             SurfaceFeatureKind::ConcreteWalk,
-            &rect_poly(tx0, ty0, tx1, ty1),
+            &RectM::new(tx0, ty0, tx1, ty1).poly_m(),
             85,
         );
     }
@@ -1134,18 +1098,18 @@ fn build_lwing_compound(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     build_compound_wall(b, comp, w / 2 - 1, 2, gate_x, 3);
 
     let pads = b.spawn_pads_m.clone();
-    let bar_home = generate_home_in_lot(
-        w,
-        h,
-        bar.lot(),
-        EconomicTier::LuxuryMansion,
-        CardinalEntry::South,
-        true,
-        false,
-        true,
-        &pads,
-        b.rng.next(),
-    );
+    let bar_home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: bar.lot(),
+        tier: EconomicTier::LuxuryMansion,
+        entry_side: CardinalEntry::South,
+        allow_upper_floor: true,
+        allow_basement: false,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: b.rng.next(),
+    });
     stack.absorb_home(b, bar_home, true);
 
     if has_wing {
@@ -1154,18 +1118,18 @@ fn build_lwing_compound(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
         } else {
             CardinalEntry::West
         };
-        let wing_home = generate_annex_wing_in_lot(
-            w,
-            h,
-            wing.lot(),
-            EconomicTier::UpperMiddleClass,
-            wing_entry,
-            false,
-            false,
-            false,
-            &pads,
-            b.rng.next(),
-        );
+        let wing_home = generate_annex_wing_in_lot(&HomeLotRequest {
+            board_w: w,
+            board_h: h,
+            lot: wing.lot(),
+            tier: EconomicTier::UpperMiddleClass,
+            entry_side: wing_entry,
+            allow_upper_floor: false,
+            allow_basement: false,
+            rear_door: false,
+            spawn_pads_m: &pads,
+            seed: b.rng.next(),
+        });
         FloorStack::absorb_ground(b, wing_home.ground);
 
         let seam_door_x = (wing.x0 + wing.x1) / 2;
@@ -1246,13 +1210,10 @@ fn build_lwing_compound(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
         true,
     );
     b.place_vehicle_along_ribbon(PropKind::Car, street, 0.72, 0.2, 8);
-    place_rot_m(
-        b,
+    let _ = b.try_place_rot_m(
         PropKind::Car,
-        (car.x0 + car.x1) as f32 * 0.5,
-        (car.y0 as f32 - 2.2).max(2.5),
-        -25,
-        26,
+        ((car.x0 + car.x1) as f32 * 0.5, (car.y0 as f32 - 2.2).max(2.5)),
+        (-25, 26),
         true,
     );
     dress_estate_grounds(
@@ -1349,32 +1310,32 @@ fn build_cloistered_villa(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     build_compound_wall(b, comp, gate_x, 3, w / 2 - 1, 2);
 
     let pads = b.spawn_pads_m.clone();
-    let west_home = generate_home_in_lot(
-        w,
-        h,
-        west_villa.lot(),
-        EconomicTier::LuxuryMansion,
-        CardinalEntry::East,
-        true,
-        west_villa.x0 - comp.x0 >= 5,
-        true,
-        &pads,
-        b.rng.next(),
-    );
+    let west_home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: west_villa.lot(),
+        tier: EconomicTier::LuxuryMansion,
+        entry_side: CardinalEntry::East,
+        allow_upper_floor: true,
+        allow_basement: west_villa.x0 - comp.x0 >= 5,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: b.rng.next(),
+    });
     stack.absorb_home(b, west_home, true);
 
-    let east_home = generate_annex_wing_in_lot(
-        w,
-        h,
-        east_pav.lot(),
-        EconomicTier::UpperMiddleClass,
-        CardinalEntry::West,
-        true,
-        false,
-        true,
-        &pads,
-        b.rng.next(),
-    );
+    let east_home = generate_annex_wing_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: east_pav.lot(),
+        tier: EconomicTier::UpperMiddleClass,
+        entry_side: CardinalEntry::West,
+        allow_upper_floor: true,
+        allow_basement: false,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: b.rng.next(),
+    });
     stack.absorb_home(b, east_home, false);
 
     let has_pool = b
@@ -1434,12 +1395,12 @@ fn build_cloistered_villa(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
             let basin_ry = ((court.h() as f32) * 0.22).clamp(1.2, 3.2);
             b.add_poly(
                 SurfaceFeatureKind::StoneWalk,
-                &ellipse_poly(mid_x, mid_y, basin_rx + 0.75, basin_ry + 0.75, 18),
+                &ellipse_poly_m(mid_x, mid_y, basin_rx + 0.75, basin_ry + 0.75, 18),
                 45,
             );
             b.add_poly(
                 SurfaceFeatureKind::GardenBedZone,
-                &ellipse_poly(mid_x, mid_y, basin_rx, basin_ry, 18),
+                &ellipse_poly_m(mid_x, mid_y, basin_rx, basin_ry, 18),
                 120,
             );
             let _ = b.try_place_cm(
@@ -1451,8 +1412,14 @@ fn build_cloistered_villa(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
                 true,
             );
         }
+        let creek_band = RectM {
+            x0: south_garden.x0,
+            y0: (west_villa.y1 as f32 + 1.35).max(court.y1 as f32 + 1.0),
+            x1: south_garden.x1,
+            y1: south_garden.y1,
+        };
         if b.rng.chance(1, 2) {
-            let _ = try_add_estate_creek(b, comp, south_garden, true);
+            let _ = try_add_estate_creek(b, comp, creek_band, true);
         }
         let allow_pool = !has_pool && b.rng.chance(1, 2);
         let prefer_spa_only = has_pool || b.rng.chance(1, 2);
@@ -1473,7 +1440,13 @@ fn build_cloistered_villa(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
                 175,
             );
         }
-        let _ = try_add_estate_creek(b, comp, south_garden, true);
+        let creek_band = RectM {
+            x0: south_garden.x0,
+            y0: (west_villa.y1 as f32 + 1.35).max(court.y1 as f32 + 1.0),
+            x1: south_garden.x1,
+            y1: south_garden.y1,
+        };
+        let _ = try_add_estate_creek(b, comp, creek_band, true);
     }
 
     if court.w() >= 6 {

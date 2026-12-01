@@ -765,7 +765,7 @@ mod tests {
         map.surveillance_nodes.push(MapSurveillanceNode {
             node_id: "cam-offline".to_string(),
             label: "Offline Cam".to_string(),
-            node_kind_code: "DOME_CAMERA".to_string(),
+            node_kind_code: satya_schema::SurveillanceNodeKind::AlprTrafficCamera,
             floor_index: map.active_floor,
             x_cm: 650,
             y_cm: 450,

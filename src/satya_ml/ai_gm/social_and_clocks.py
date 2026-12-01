@@ -214,11 +214,21 @@ def _seed_map_jurisdiction(session_id: str) -> tuple[str | None, str | None]:
     if not isinstance(active_map, dict):
         return None, None
     manifest = active_map.get("narrative_manifest")
-    tier = active_map.get("economic_tier") or (
-        manifest.get("economic_tier") if isinstance(manifest, dict) else None
+    world_sectors = active_map.get("world_sectors")
+    root_sector = (
+        world_sectors[0]
+        if isinstance(world_sectors, list) and world_sectors and isinstance(world_sectors[0], dict)
+        else {}
     )
-    zoning = active_map.get("zoning") or (
-        manifest.get("zoning") if isinstance(manifest, dict) else None
+    tier = (
+        active_map.get("economic_tier")
+        or (manifest.get("economic_tier") if isinstance(manifest, dict) else None)
+        or root_sector.get("economic_tier")
+    )
+    zoning = (
+        active_map.get("zoning")
+        or (manifest.get("zoning") if isinstance(manifest, dict) else None)
+        or root_sector.get("zoning")
     )
     return (
         str(tier).strip() if tier else None,

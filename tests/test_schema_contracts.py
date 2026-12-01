@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, get_args
+from typing import Any
 
 from satya_ml.ai_gm.maps import (
     _NON_SOLID_PROP_KINDS,
@@ -316,7 +316,7 @@ def test_outgoing_python_http_dtos_validate_against_rust_satya_schema() -> None:
 
 
 def test_wire_enum_and_prop_catalog_parity() -> None:
-    assert set(get_args(SectorPresetId.__value__)) == set(schema.list_wire_enum_codes("SectorPreset"))
+    assert {p.value for p in SectorPresetId} == set(schema.list_wire_enum_codes("SectorPreset"))
     assert _NON_SOLID_PROP_KINDS == set(schema.list_wire_enum_codes("NonSolidPropKind"))
     assert "DRONE_DOCK_PAD" in _NON_SOLID_PROP_KINDS
 
@@ -335,9 +335,24 @@ def test_wire_enum_and_prop_catalog_parity() -> None:
         "MapContinuationDir",
         "SectorPreset",
         "NonSolidPropKind",
+        "SurveillanceNodeKind",
+        "BarrierPenetrationVerdict",
+        "SpatialSensoryChannel",
+        "MapHoverCategory",
+        "NarrativeZoneKind",
+        "NarrativeZoneCategory",
+        "TokenStanceKind",
     ):
         codes = schema.list_wire_enum_codes(enum_name)
         assert codes and all(isinstance(c, str) and c for c in codes), enum_name
+
+    from satya_ml.texture_gen import PROP_SPRITE_CATALOG
+    from satya_py.enums import PropKind
+
+    valid_prop_kinds = set(PropKind)
+    assert PROP_SPRITE_CATALOG
+    for sprite_spec in PROP_SPRITE_CATALOG:
+        assert sprite_spec.prop_kind_code in valid_prop_kinds, sprite_spec.id
 
 
 def test_native_ffi_accepts_partial_character_dicts_without_python_prenormalization() -> None:

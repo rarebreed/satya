@@ -15,8 +15,8 @@ use crate::map_gen_zoning::generate_zoned_sector;
 use crate::map_interior_gen::{InteriorStyle, generate_furnished_interior};
 use crate::tactical_map::{
     GaitReachQuery, ProceduralSector, SectorPreset, TacticalSceneView,
-    build_procedural_map_request, build_procedural_map_request_with_options,
-    compute_reachable_continuous, evaluate_los_continuous, generate_procedural_sector,
+    build_procedural_map_request, compute_reachable_continuous, evaluate_los_continuous,
+    generate_procedural_sector,
 };
 use crate::tactical_map_geom::{
     TOKEN_RADIUS_M, all_walkable_areas_connected, circle_collides_obstacles, tree_canopy_radius_m,
@@ -629,15 +629,13 @@ fn economic_tier_and_zoning_override_decoupling_works() {
     );
     assert!(mansion_rural.floors.iter().any(|f| f.floor_index == -1));
 
-    let req = build_procedural_map_request_with_options(
+    let req = build_procedural_map_request(
         "zoned-mansion",
         SectorPreset::LuxuryMansion,
         None,
         36,
         26,
         42,
-        None,
-        None,
     );
     assert!(req.has_multiple_floors());
     assert_eq!(req.active_floor, 0);
@@ -1152,7 +1150,7 @@ fn point_in_any_surface(
 
 #[test]
 fn residential_units_have_hallways_wall_sinks_logical_room_caps_and_specialty_rooms() {
-    use crate::map_gen_residential::{CardinalEntry, generate_home_in_lot};
+    use crate::map_gen_residential::{CardinalEntry, HomeLotRequest, generate_home_in_lot};
 
     let tiers = [
         EconomicTier::LowIncome,
@@ -1166,18 +1164,18 @@ fn residential_units_have_hallways_wall_sinks_logical_room_caps_and_specialty_ro
             let (bw, bh) = (lw + 4, lh + 4);
             let lot = LotBox::new(2, 2, 2 + lw, 2 + lh);
             for seed in 1_u64..=16 {
-                let home = generate_home_in_lot(
-                    bw,
-                    bh,
+                let home = generate_home_in_lot(&HomeLotRequest {
+                    board_w: bw,
+                    board_h: bh,
                     lot,
                     tier,
-                    CardinalEntry::South,
-                    true,
-                    true,
-                    true,
-                    &[],
+                    entry_side: CardinalEntry::South,
+                    allow_upper_floor: true,
+                    allow_basement: true,
+                    rear_door: true,
+                    spawn_pads_m: &[],
                     seed,
-                );
+                });
                 let levels: Vec<&crate::map_gen_residential::FloorContent> = home
                     .basement
                     .iter()
@@ -1304,18 +1302,18 @@ fn residential_units_have_hallways_wall_sinks_logical_room_caps_and_specialty_ro
     let mut saw_sunroom = false;
     let lot_big = LotBox::new(2, 2, 24, 17);
     for seed in 1_u64..=24 {
-        let home = generate_home_in_lot(
-            26,
-            19,
-            lot_big,
-            EconomicTier::LuxuryMansion,
-            CardinalEntry::South,
-            true,
-            true,
-            true,
-            &[],
+        let home = generate_home_in_lot(&HomeLotRequest {
+            board_w: 26,
+            board_h: 19,
+            lot: lot_big,
+            tier: EconomicTier::LuxuryMansion,
+            entry_side: CardinalEntry::South,
+            allow_upper_floor: true,
+            allow_basement: true,
+            rear_door: true,
+            spawn_pads_m: &[],
             seed,
-        );
+        });
         if home
             .ground
             .surfaces
@@ -1738,15 +1736,13 @@ fn suburban_neighborhood_varies_house_sizes_aspect_ratios_and_setbacks() {
 
 #[test]
 fn test_map_continuation_preserves_ground_override_tint_and_cell_size() {
-    let mut base = build_procedural_map_request_with_options(
+    let mut base = build_procedural_map_request(
         "cont-ground",
         SectorPreset::SuburbanNeighborhood,
         None,
         20,
         16,
         11,
-        None,
-        None,
     );
     base.ground_floor_override = Some("brick_paver".to_owned());
     base.ground_tint_rgb = Some([210, 195, 180]);
@@ -1999,15 +1995,13 @@ fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
     };
 
     // 1. All 4 Awakened 2035 presets generate cleanly and attach spatial metadata.
-    let bunker_req = build_procedural_map_request_with_options(
+    let bunker_req = build_procedural_map_request(
         "map-bunker",
         SectorPreset::CorporateServerBunker,
         None,
         24,
         18,
         2035,
-        None,
-        None,
     );
     assert!(
         !bunker_req.faraday_zones.is_empty(),
@@ -2025,15 +2019,13 @@ fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
     assert!(bunker_ins.acoustic_surface.is_some());
     assert!(bunker_ins.traction_tier.is_some());
 
-    let clinic_req = build_procedural_map_request_with_options(
+    let clinic_req = build_procedural_map_request(
         "map-clinic-annex",
         SectorPreset::CommunityClinicAnnex,
         None,
         24,
         18,
         2036,
-        None,
-        None,
     );
     assert!(
         clinic_req.floors.iter().any(|f| f.floor_index == -1),
@@ -2051,27 +2043,23 @@ fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
     .unwrap();
     assert!(clinic_ins.in_faraday_zone);
 
-    let safehouse_req = build_procedural_map_request_with_options(
+    let safehouse_req = build_procedural_map_request(
         "map-safehouse",
         SectorPreset::SatyangSafehouse,
         None,
         24,
         18,
         2037,
-        None,
-        None,
     );
     assert!(!safehouse_req.faraday_zones.is_empty());
 
-    let depot_req = build_procedural_map_request_with_options(
+    let depot_req = build_procedural_map_request(
         "map-depot",
         SectorPreset::BrownoutLogisticsDepot,
         None,
         24,
         18,
         2038,
-        None,
-        None,
     );
     assert!(!depot_req.surveillance_nodes.is_empty());
 
@@ -2084,7 +2072,7 @@ fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
         surveillance_nodes: vec![MapSurveillanceNode {
             node_id: "cam-east".to_string(),
             label: "Hallway Cam".to_string(),
-            node_kind_code: "DOME_CAMERA".to_string(),
+            node_kind_code: satya_schema::SurveillanceNodeKind::AlprTrafficCamera,
             floor_index: 0,
             x_cm: 200,
             y_cm: 550,
@@ -2198,15 +2186,13 @@ fn community_clinic_annex_is_richly_furnished_and_valid() {
     use satya_schema::SurfaceFeatureKind;
 
     for (w, h, min_1f, min_b1) in [(36_i32, 26_i32, 40_usize, 20_usize), (24, 18, 20, 12)] {
-        let req = build_procedural_map_request_with_options(
+        let req = build_procedural_map_request(
             "map-clinic-rich",
             SectorPreset::CommunityClinicAnnex,
             None,
             w,
             h,
             2036,
-            None,
-            None,
         );
         assert!(
             req.props.len() >= min_1f,

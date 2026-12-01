@@ -17,7 +17,6 @@ use crate::map_interior_gen::{Rng, Room, Side};
 use crate::tactical_map_edges::WallEdgeIndex;
 
 /// Semantic functional role of an interior room or semi-outdoor zone.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Role {
     Living,
@@ -40,9 +39,6 @@ pub(crate) enum Role {
     BarHall,
     Storage,
     Restroom,
-    RestroomMen,
-    RestroomWomen,
-    RestroomFamily,
     BackKitchen,
     Bullpen,
     ConferenceRoom,
@@ -775,39 +771,18 @@ impl Furnisher {
                 let _ = self.in_corner(P::BathroomTrashCan, r);
                 let _ = self.in_corner(P::Planter, r);
             }
-            Role::Bathroom
-            | Role::MasterBath
-            | Role::Restroom
-            | Role::RestroomMen
-            | Role::RestroomWomen
-            | Role::RestroomFamily => {
+            Role::Bathroom | Role::MasterBath | Role::Restroom => {
                 // Guarantee core sanitary fixtures first so tight layouts never drop toilet or vanity.
                 let _ = self.against_any_wall(P::Toilet, r, None);
-                if matches!(
-                    role,
-                    Role::Restroom | Role::RestroomMen | Role::RestroomWomen
-                ) {
+                if role == Role::Restroom {
                     let _ = self.against_any_wall(P::Toilet, r, None);
-                }
-                if role == Role::RestroomMen {
-                    let _ = self.against_any_wall(P::Urinal, r, None);
-                }
-                if role == Role::RestroomFamily && r.w() >= 3 && r.h() >= 3 {
-                    let _ = self.against_any_wall(P::ChangingTable, r, None);
                 }
                 let _ = self.against_any_wall(
                     P::BathroomSink,
                     r,
-                    if role == Role::MasterBath && r.w() >= 4 {
-                        Some(2)
-                    } else {
-                        None
-                    },
+                    (role == Role::MasterBath && r.w() >= 4).then_some(2),
                 );
-                if !matches!(
-                    role,
-                    Role::Restroom | Role::RestroomMen | Role::RestroomWomen | Role::RestroomFamily
-                ) {
+                if role != Role::Restroom {
                     if role == Role::MasterBath {
                         if r.w() >= 3 && r.h() >= 3 {
                             let kind = if self.rng.chance(1, 2) {
@@ -1072,9 +1047,6 @@ pub(crate) fn emit_room_floor_surface(
         Role::ServerCloset => Some(SurfaceFeatureKind::SteelPlateFloor),
         Role::Bathroom
         | Role::Restroom
-        | Role::RestroomMen
-        | Role::RestroomWomen
-        | Role::RestroomFamily
         | Role::Kitchen
         | Role::BackKitchen
         | Role::Sunroom
@@ -1125,28 +1097,22 @@ pub(crate) fn emit_room_floor_surface(
 
 /// Places a regular structural column grid (`PropKind::StructuralPillar`) inside large spans (`>= 10x8`),
 /// skipping doorways, existing props, and walls so movement aisles stay open.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn place_structural_pillar_grid(
-    x0: i32,
-    y0: i32,
-    x1: i32,
-    y1: i32,
+    lot: crate::map_gen_common::LotBox,
     step_x: i32,
     step_y: i32,
     wall_edges: &[MapWallEdge],
     props: &mut Vec<MapPropPlacement>,
     seed: u32,
 ) {
-    let bw = x1 - x0;
-    let bh = y1 - y0;
-    if bw < 10 || bh < 8 {
+    if lot.w() < 10 || lot.h() < 8 {
         return;
     }
     let sx = step_x.max(4);
     let sy = step_y.max(4);
     let mut idx = 0u32;
-    for py in ((y0 + 3)..(y1 - 2)).step_by(sy as usize) {
-        for px in ((x0 + 3)..(x1 - 2)).step_by(sx as usize) {
+    for py in ((lot.y0 + 3)..(lot.y1 - 2)).step_by(sy as usize) {
+        for px in ((lot.x0 + 3)..(lot.x1 - 2)).step_by(sx as usize) {
             let near_door = wall_edges.iter().any(|e| {
                 e.kind.is_door()
                     && match e.side {

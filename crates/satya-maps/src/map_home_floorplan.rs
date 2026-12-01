@@ -593,39 +593,40 @@ fn slice_strip_segments(
     out
 }
 
-#[allow(clippy::too_many_arguments)]
-fn push_strip_bays(
-    out: &mut Vec<RoomBay>,
-    horizontal_strip: bool,
-    fixed0: i32,
-    fixed1: i32,
-    span0: i32,
-    span1: i32,
+#[derive(Clone, Copy)]
+struct StripCtx {
     wing_id: u8,
     wing: LotBox,
     patio_box: Option<LotBox>,
     entry_side: CardinalEntry,
+}
+
+#[derive(Clone, Copy)]
+struct StripRect {
+    horizontal: bool,
+    fixed0: i32,
+    fixed1: i32,
+    span0: i32,
+    span1: i32,
+}
+
+fn push_strip_bays(
+    out: &mut Vec<RoomBay>,
+    ctx: StripCtx,
+    rect: StripRect,
     compact_budget: &mut i32,
     rng: &mut Rng,
 ) {
+    let StripCtx { wing_id, wing, patio_box, entry_side } = ctx;
+    let StripRect { horizontal, fixed0, fixed1, span0, span1 } = rect;
     let depth = fixed1 - fixed0;
     let segs = slice_strip_segments(span1 - span0, depth, compact_budget, rng);
     let mut cur = span0;
     for (slen, is_compact) in segs {
-        let room = if horizontal_strip {
-            Room {
-                x0: cur,
-                y0: fixed0,
-                x1: cur + slen,
-                y1: fixed1,
-            }
+        let room = if horizontal {
+            Room { x0: cur, y0: fixed0, x1: cur + slen, y1: fixed1 }
         } else {
-            Room {
-                x0: fixed0,
-                y0: cur,
-                x1: fixed1,
-                y1: cur + slen,
-            }
+            Room { x0: fixed0, y0: cur, x1: fixed1, y1: cur + slen }
         };
         cur += slen;
         let touches_entry = match entry_side {
@@ -652,10 +653,8 @@ fn push_strip_bays(
     }
 }
 
-/// Partitions a wing along a continuous `Hall` spine (+ optional `Foyer` or direct social entry),
-/// guaranteeing zero corridor-less pass-through layouts whenever dimensions permit.
-#[allow(clippy::too_many_arguments)]
-fn partition_wing_bays(
+#[derive(Clone, Copy)]
+struct WingPartitionCtx {
     wing: LotBox,
     wing_id: u8,
     seam_with_other: Option<LotBox>,
@@ -664,9 +663,26 @@ fn partition_wing_bays(
     entry_side: CardinalEntry,
     use_foyer: bool,
     floor_idx: i32,
+}
+
+/// Partitions a wing along a continuous `Hall` spine (+ optional `Foyer` or direct social entry),
+/// guaranteeing zero corridor-less pass-through layouts whenever dimensions permit.
+fn partition_wing_bays(
+    ctx: &WingPartitionCtx,
     compact_budget: &mut i32,
     rng: &mut Rng,
 ) -> Vec<RoomBay> {
+    let &WingPartitionCtx {
+        wing,
+        wing_id,
+        seam_with_other,
+        stair,
+        patio_box,
+        entry_side,
+        use_foyer,
+        floor_idx,
+    } = ctx;
+    let strip_ctx = StripCtx { wing_id, wing, patio_box, entry_side };
     let mut bays = Vec::new();
     let is_main = wing_id == 0;
 
@@ -823,15 +839,8 @@ fn partition_wing_bays(
                     if bx0 > cur {
                         push_strip_bays(
                             &mut bays,
-                            true,
-                            sy0,
-                            sy1,
-                            cur,
-                            bx0,
-                            wing_id,
-                            wing,
-                            patio_box,
-                            entry_side,
+                            strip_ctx,
+                            StripRect { horizontal: true, fixed0: sy0, fixed1: sy1, span0: cur, span1: bx0 },
                             compact_budget,
                             rng,
                         );
@@ -857,15 +866,8 @@ fn partition_wing_bays(
                 if wing.x1 > cur {
                     push_strip_bays(
                         &mut bays,
-                        true,
-                        sy0,
-                        sy1,
-                        cur,
-                        wing.x1,
-                        wing_id,
-                        wing,
-                        patio_box,
-                        entry_side,
+                        strip_ctx,
+                        StripRect { horizontal: true, fixed0: sy0, fixed1: sy1, span0: cur, span1: wing.x1 },
                         compact_budget,
                         rng,
                     );
@@ -968,15 +970,8 @@ fn partition_wing_bays(
                     if ey0 > cur {
                         push_strip_bays(
                             &mut bays,
-                            false,
-                            sx0,
-                            sx1,
-                            cur,
-                            ey0,
-                            wing_id,
-                            wing,
-                            patio_box,
-                            entry_side,
+                            strip_ctx,
+                            StripRect { horizontal: false, fixed0: sx0, fixed1: sx1, span0: cur, span1: ey0 },
                             compact_budget,
                             rng,
                         );
@@ -1000,29 +995,20 @@ fn partition_wing_bays(
                     cur = ey1;
                 }
                 // Check seam connector on North/South seam touching this strip if L-shaped.
+                let mut strip_y1 = wing.y1;
                 if let Some(o) = seam_with_other
-                    && (o.y1 == wing.y0 || o.y0 == wing.y1)
                     && cur == wing.y0
                     && wing.y1 - cur >= 6
                 {
                     let hconn = 2;
-                    let conn_r = if o.y1 == wing.y0 {
+                    if o.y1 == wing.y0 {
+                        let conn_r = Room {
+                            x0: sx0,
+                            y0: wing.y0,
+                            x1: sx1,
+                            y1: cur + hconn,
+                        };
                         cur += hconn;
-                        Room {
-                            x0: sx0,
-                            y0: wing.y0,
-                            x1: sx1,
-                            y1: cur,
-                        }
-                    } else {
-                        Room {
-                            x0: sx0,
-                            y0: wing.y0,
-                            x1: sx1,
-                            y1: cur,
-                        }
-                    };
-                    if o.y1 == wing.y0 && conn_r.h() > 0 {
                         bays.push(RoomBay {
                             room: conn_r,
                             wing_id,
@@ -1033,23 +1019,35 @@ fn partition_wing_bays(
                             exterior_touches_entry_or_side: false,
                             on_patio_or_corner: false,
                         });
+                    } else if o.y0 == wing.y1 && wing.y1 - hconn - cur >= 3 {
+                        strip_y1 = wing.y1 - hconn;
                     }
                 }
-                if wing.y1 > cur {
+                if strip_y1 > cur {
                     push_strip_bays(
                         &mut bays,
-                        false,
-                        sx0,
-                        sx1,
-                        cur,
-                        wing.y1,
-                        wing_id,
-                        wing,
-                        patio_box,
-                        entry_side,
+                        strip_ctx,
+                        StripRect { horizontal: false, fixed0: sx0, fixed1: sx1, span0: cur, span1: strip_y1 },
                         compact_budget,
                         rng,
                     );
+                }
+                if strip_y1 < wing.y1 {
+                    bays.push(RoomBay {
+                        room: Room {
+                            x0: sx0,
+                            y0: strip_y1,
+                            x1: sx1,
+                            y1: wing.y1,
+                        },
+                        wing_id,
+                        fixed_role: Some(Role::Hall),
+                        is_entry_center: false,
+                        is_compact: false,
+                        min_depth: 2,
+                        exterior_touches_entry_or_side: false,
+                        on_patio_or_corner: false,
+                    });
                 }
             }
         }
@@ -1092,15 +1090,8 @@ fn partition_wing_bays(
                     });
                     push_strip_bays(
                         &mut bays,
-                        false,
-                        wing.x0 + 2,
-                        wing.x1,
-                        split_y,
-                        wing.y1,
-                        wing_id,
-                        wing,
-                        patio_box,
-                        entry_side,
+                        strip_ctx,
+                        StripRect { horizontal: false, fixed0: wing.x0 + 2, fixed1: wing.x1, span0: split_y, span1: wing.y1 },
                         compact_budget,
                         rng,
                     );
@@ -1141,15 +1132,8 @@ fn partition_wing_bays(
                     });
                     push_strip_bays(
                         &mut bays,
-                        false,
-                        wing.x0 + 2,
-                        wing.x1,
-                        wing.y0,
-                        split_y,
-                        wing_id,
-                        wing,
-                        patio_box,
-                        entry_side,
+                        strip_ctx,
+                        StripRect { horizontal: false, fixed0: wing.x0 + 2, fixed1: wing.x1, span0: wing.y0, span1: split_y },
                         compact_budget,
                         rng,
                     );
@@ -1199,15 +1183,8 @@ fn partition_wing_bays(
                     });
                     push_strip_bays(
                         &mut bays,
-                        false,
-                        rx0,
-                        rx1,
-                        ry0,
-                        wing.y1,
-                        wing_id,
-                        wing,
-                        patio_box,
-                        entry_side,
+                        strip_ctx,
+                        StripRect { horizontal: false, fixed0: rx0, fixed1: rx1, span0: ry0, span1: wing.y1 },
                         compact_budget,
                         rng,
                     );
@@ -1340,11 +1317,7 @@ fn assign_unified_floor_roles(
 
     if floor_idx == -1 {
         let want_laundry = bp.laundry_floor == Some(-1);
-        let has_bath = false;
-        let mut did_laundry = false;
-        let mut did_half_bath = has_bath;
-        let mut idx_pool: Vec<usize> = (0..n).filter(|&i| assigned[i].is_none()).collect();
-        idx_pool.sort_by_key(|&i| bays[i].room.area());
+        let mut did_half_bath = false;
 
         if want_laundry
             && let Some(li) = pick_best_bay(bays, &assigned, |_, b| {
@@ -1352,7 +1325,6 @@ fn assign_unified_floor_roles(
             })
         {
             assign(li, Role::Laundry, &mut assigned);
-            did_laundry = true;
         }
         if !did_half_bath
             && n >= 4
@@ -1362,9 +1334,6 @@ fn assign_unified_floor_roles(
         {
             assign(hi, Role::HalfBath, &mut assigned);
             did_half_bath = true;
-        }
-        if !did_laundry && want_laundry {
-            // Skip if no compact room fit cleanly.
         }
         let _ = did_half_bath;
         let mut rest: Vec<usize> = (0..n).filter(|&i| assigned[i].is_none()).collect();
@@ -1924,9 +1893,8 @@ fn connect_rooms_with_doors(shell: &mut Shell, tagged: &[(Room, Role, u8)], bp: 
 
     borders.sort_by_key(|b| {
         (
-            pair_door_tier(tagged[b.a].1, tagged[b.b].1),
-            u8::from(!b.same_wing),
             b.weight,
+            u8::from(!b.same_wing),
             -(b.end - b.start),
         )
     });
@@ -1934,11 +1902,9 @@ fn connect_rooms_with_doors(shell: &mut Shell, tagged: &[(Room, Role, u8)], bp: 
     let mut carved = vec![false; borders.len()];
     // Connect each wing internally first (Hall/Foyer spine before fallbacks), then bridge across wings.
     for require_same_wing in [true, false] {
-        for tier_limit in [2u8, 99u8] {
+        for tier_limit in [2i32, 99i32] {
             for (bi, bd) in borders.iter().enumerate() {
-                if (require_same_wing && !bd.same_wing)
-                    || pair_door_tier(tagged[bd.a].1, tagged[bd.b].1) > tier_limit
-                {
+                if (require_same_wing && !bd.same_wing) || bd.weight > tier_limit {
                     continue;
                 }
                 let (ra, rb) = (dsu_find(&mut parent, bd.a), dsu_find(&mut parent, bd.b));
@@ -2246,20 +2212,34 @@ fn apply_exterior_specialty_openings(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct BlueprintFloorSpec<'a> {
+    pub(crate) board_w: i32,
+    pub(crate) board_h: i32,
+    pub(crate) bp: &'a HomeBlueprint,
+    pub(crate) tier: EconomicTier,
+    pub(crate) entry_side: CardinalEntry,
+    pub(crate) floor_idx: i32,
+    pub(crate) rear_door: bool,
+    pub(crate) extra_reserves: &'a [(f32, f32)],
+    pub(crate) cfg: HomeGenConfig,
+    pub(crate) seed: u64,
+}
+
 /// Builds one floor (`B1`, `1F`, or `2F`) inside a `HomeBlueprint`.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn build_blueprint_floor(
-    board_w: i32,
-    board_h: i32,
-    bp: &HomeBlueprint,
-    tier: EconomicTier,
-    entry_side: CardinalEntry,
-    floor_idx: i32,
-    rear_door: bool,
-    extra_reserves: &[(f32, f32)],
-    cfg: HomeGenConfig,
-    seed: u64,
-) -> FloorContent {
+pub(crate) fn build_blueprint_floor(spec: &BlueprintFloorSpec<'_>) -> FloorContent {
+    let &BlueprintFloorSpec {
+        board_w,
+        board_h,
+        bp,
+        tier,
+        entry_side,
+        floor_idx,
+        rear_door,
+        extra_reserves,
+        cfg,
+        seed,
+    } = spec;
     let exterior_mat = if floor_idx < 0 {
         MaterialClass::ReinforcedConcrete
     } else {
@@ -2303,27 +2283,31 @@ pub(crate) fn build_blueprint_floor(
     };
 
     let mut bays = partition_wing_bays(
-        bp.main_wing,
-        0,
-        other_wing,
-        bp.stair,
-        bp.patio_box,
-        entry_side,
-        bp.use_foyer,
-        floor_idx,
+        &WingPartitionCtx {
+            wing: bp.main_wing,
+            wing_id: 0,
+            seam_with_other: other_wing,
+            stair: bp.stair,
+            patio_box: bp.patio_box,
+            entry_side,
+            use_foyer: bp.use_foyer,
+            floor_idx,
+        },
         &mut compact_budget,
         &mut shell.rng,
     );
     if let Some(arm) = other_wing {
         bays.extend(partition_wing_bays(
-            arm,
-            1,
-            Some(bp.main_wing),
-            None,
-            bp.patio_box,
-            entry_side,
-            false,
-            floor_idx,
+            &WingPartitionCtx {
+                wing: arm,
+                wing_id: 1,
+                seam_with_other: Some(bp.main_wing),
+                stair: None,
+                patio_box: bp.patio_box,
+                entry_side,
+                use_foyer: false,
+                floor_idx,
+            },
             &mut compact_budget,
             &mut shell.rng,
         ));

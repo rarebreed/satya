@@ -54,6 +54,104 @@ enum LocalShape {
     Circle { cx: f32, cy: f32, r: f32 },
 }
 
+/// Typed rejection reason returned by [`resolve_token_destination_cm`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TokenMoveError {
+    OutOfBounds,
+    OccupiedByOtherToken,
+    BlockedByCoverOrWall,
+    InsufficientClearance,
+    OverlapsAnotherMiniature,
+}
+
+impl TokenMoveError {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OutOfBounds => "Target coordinates are outside tactical map bounds",
+            Self::OccupiedByOtherToken => "Target position is occupied by another miniature",
+            Self::BlockedByCoverOrWall => {
+                "Target destination is blocked by solid cover or structural wall"
+            }
+            Self::InsufficientClearance => "Insufficient miniature clearance at target destination",
+            Self::OverlapsAnotherMiniature => "Target destination overlaps another miniature",
+        }
+    }
+}
+
+impl std::fmt::Display for TokenMoveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::error::Error for TokenMoveError {}
+
+impl serde::Serialize for TokenMoveError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+/// Typed validation error returned by [`place_prop_on_map`] and [`update_prop_on_map_at_index`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PropPlacementError {
+    InvalidDimensions,
+    OutsideBounds,
+    OverlapsMiniature,
+    CrossesWallEdge,
+    IndexOutOfRange,
+}
+
+impl PropPlacementError {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidDimensions => "Map dimensions are invalid for prop placement",
+            Self::OutsideBounds => "Prop footprint extends outside map bounds",
+            Self::OverlapsMiniature => "Prop footprint overlaps an occupied miniature",
+            Self::CrossesWallEdge => "Prop footprint crosses an interior structural wall or closed door",
+            Self::IndexOutOfRange => "Prop index out of range",
+        }
+    }
+}
+
+impl std::fmt::Display for PropPlacementError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::error::Error for PropPlacementError {}
+
+impl serde::Serialize for PropPlacementError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+/// Maximum distance (`0.85m`) at which a shooter braces against adjacent low/window cover without penalty.
+pub const BRACED_COVER_DIST_M: f32 = 0.85;
+
+/// Rounds meters to nearest centimeter (`0.01m`).
+#[inline]
+#[must_use]
+pub fn round_cm_m(v_m: f32) -> f32 {
+    (v_m * 100.0).round() / 100.0
+}
+
+#[inline]
+pub(crate) fn edge_is_braced_skip(kind: WallEdgeKind, hit_dist_m: f32) -> bool {
+    kind.provides_half_cover() && hit_dist_m <= BRACED_COVER_DIST_M
+}
+
+#[inline]
+pub(crate) fn prop_is_braced_skip(obs: PropObstruction, enter_dist_m: f32, t_exit: f32) -> bool {
+    obs != PropObstruction::FullObstacle
+        && enter_dist_m <= BRACED_COVER_DIST_M
+        && t_exit < 0.99
+}
+
 fn vehicle_hood_y_min_local(p: &MapPropPlacement) -> f32 {
     let fp = p.footprint_m();
     let hood_depth = (fp.span_h_m * 0.22).max(0.85).min(fp.span_w_m * 0.65);
@@ -72,105 +170,25 @@ fn prop_collision_shapes(p: &MapPropPlacement) -> [Option<LocalShape>; 2] {
             hy: sy,
         })
     };
+    let circle = |r| [Some(LocalShape::Circle { cx: 0.0, cy: 0.0, r }), None];
     match p.kind {
         PropKind::DeskL => [shape(0.0, -0.5, 1.0, 0.5), shape(-0.5, 0.5, 0.5, 0.5)],
         PropKind::DeskT => [shape(0.0, -0.5, 1.5, 0.5), shape(0.0, 0.5, 0.5, 0.5)],
-        PropKind::LargeTree => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.44,
-            }),
-            None,
-        ],
-        PropKind::MediumTree => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.26,
-            }),
-            None,
-        ],
-        PropKind::Bush | PropKind::Planter | PropKind::DrumCluster => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.46,
-            }),
-            None,
-        ],
-        PropKind::RoundTable | PropKind::SmallFountain => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.46,
-            }),
-            None,
-        ],
-        PropKind::MediumFountain => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.94,
-            }),
-            None,
-        ],
-        PropKind::LargeFountain => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 1.40,
-            }),
-            None,
-        ],
-        PropKind::RoundRug => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: fp.hx_m.min(fp.hy_m) * 0.92,
-            }),
-            None,
-        ],
-        PropKind::TrashCan => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.18, 0.30),
-            }),
-            None,
-        ],
-        PropKind::IndoorTrashCan => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.14, 0.24),
-            }),
-            None,
-        ],
-        PropKind::BathroomTrashCan => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: (fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.10, 0.18),
-            }),
-            None,
-        ],
-        PropKind::DeskLamp => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.30,
-            }),
-            None,
-        ],
-        PropKind::BarStool | PropKind::StandingLamp | PropKind::FireExtinguisher => [
-            Some(LocalShape::Circle {
-                cx: 0.0,
-                cy: 0.0,
-                r: 0.28,
-            }),
-            None,
-        ],
+        PropKind::LargeTree => circle(0.44),
+        PropKind::MediumTree => circle(0.26),
+        PropKind::Bush
+        | PropKind::Planter
+        | PropKind::DrumCluster
+        | PropKind::RoundTable
+        | PropKind::SmallFountain => circle(0.46),
+        PropKind::MediumFountain => circle(0.94),
+        PropKind::LargeFountain => circle(1.40),
+        PropKind::RoundRug => circle(fp.hx_m.min(fp.hy_m) * 0.92),
+        PropKind::TrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.18, 0.30)),
+        PropKind::IndoorTrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.14, 0.24)),
+        PropKind::BathroomTrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.10, 0.18)),
+        PropKind::DeskLamp => circle(0.30),
+        PropKind::BarStool | PropKind::StandingLamp | PropKind::FireExtinguisher => circle(0.28),
         PropKind::StructuralPillar => [shape(0.0, 0.0, 0.45, 0.45), None],
         _ => [shape(0.0, 0.0, fp.hx_m, fp.hy_m), None],
     }
@@ -278,11 +296,7 @@ pub fn prop_intersects_circle(p: &MapPropPlacement, cx_m: f32, cy_m: f32, radius
 /// Whether world point `(wx_m, wy_m)` hits a vehicle's front hood / engine block at any `0..360°` orientation.
 #[must_use]
 pub fn vehicle_point_is_engine_bay(p: &MapPropPlacement, wx_m: f32, wy_m: f32) -> bool {
-    if !matches!(
-        p.kind,
-        PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
-    ) || !prop_contains_point(p, wx_m, wy_m, false)
-    {
+    if !p.kind.is_road_vehicle() || !prop_contains_point(p, wx_m, wy_m, false) {
         return false;
     }
     let (_, ly) = p.footprint_m().world_to_local(wx_m, wy_m);
@@ -387,27 +401,6 @@ pub fn intersect_segment_circle(
     }
 }
 
-/// Intersects world segment `a -> b` with an oriented box centered at `center`, half-extents `(hx, hy)`,
-/// rotated `rotation_deg` clockwise.
-#[must_use]
-pub fn intersect_segment_obb(
-    a: (f32, f32),
-    b: (f32, f32),
-    center: (f32, f32),
-    hx: f32,
-    hy: f32,
-    rotation_deg: i32,
-) -> Option<(f32, f32)> {
-    let rad = (rotation_deg.rem_euclid(360) as f32).to_radians();
-    let (s, c) = rad.sin_cos();
-    let to_local = |(px, py): (f32, f32)| {
-        let dx = px - center.0;
-        let dy = py - center.1;
-        (dx * c + dy * s, -dx * s + dy * c)
-    };
-    intersect_segment_aabb(to_local(a), to_local(b), 0.0, 0.0, hx, hy)
-}
-
 /// Intersects world segment `a -> b` against a thin structural [`MapWallEdge`] (`EDGE_HALF_THICK_M`),
 /// returning the entry parameter `t ∈ [0.0, 1.0]`.
 #[must_use]
@@ -485,10 +478,7 @@ pub fn intersect_segment_prop(
     let (t0, t1) = best_t?;
     let mut is_engine_bay = false;
     let mut material = spec.material;
-    if matches!(
-        p.kind,
-        PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
-    ) {
+    if p.kind.is_road_vehicle() {
         let hood_y = vehicle_hood_y_min_local(p);
         if intersect_segment_aabb(
             la,
@@ -582,35 +572,43 @@ pub fn resolve_token_destination_cm(
     moving_entity_id: &str,
     target_x_cm: i32,
     target_y_cm: i32,
-) -> Result<(i32, i32), &'static str> {
+) -> Result<(i32, i32), TokenMoveError> {
     let (board_w_m, board_h_m) = req.board_size_m();
     let click_x = target_x_cm as f32 / 100.0;
     let click_y = target_y_cm as f32 / 100.0;
     if click_x < 0.0 || click_y < 0.0 || click_x >= board_w_m || click_y >= board_h_m {
-        return Err("Target coordinates are outside tactical map bounds");
+        return Err(TokenMoveError::OutOfBounds);
     }
 
+    let clamp_to_board = |x: f32, y: f32| {
+        (
+            x.clamp(
+                TOKEN_RADIUS_M,
+                (board_w_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
+            ),
+            y.clamp(
+                TOKEN_RADIUS_M,
+                (board_h_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
+            ),
+        )
+    };
+    let overlaps_other_token = |px: f32, py: f32, min_dist: f32| -> bool {
+        req.tokens.iter().any(|tok| {
+            tok.entity_id != moving_entity_id
+                && req.token_floor(&tok.entity_id) == req.active_floor
+                && {
+                    let (tx, ty) = req.token_pos_m(tok);
+                    ((px - tx).powi(2) + (py - ty).powi(2)).sqrt() < min_dist
+                }
+        })
+    };
+
     // Clamp to perimeter keeping full miniature disc inside bounds.
-    let mut x = click_x.clamp(
-        TOKEN_RADIUS_M,
-        (board_w_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
-    );
-    let mut y = click_y.clamp(
-        TOKEN_RADIUS_M,
-        (board_h_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
-    );
+    let (mut x, mut y) = clamp_to_board(click_x, click_y);
 
     // Reject if clicked squarely onto another occupying token (center within 0.58m).
-    for tok in &req.tokens {
-        if tok.entity_id == moving_entity_id || req.token_floor(&tok.entity_id) != req.active_floor
-        {
-            continue;
-        }
-        let (tx, ty) = req.token_pos_m(tok);
-        let d_click = ((click_x - tx).powi(2) + (click_y - ty).powi(2)).sqrt();
-        if d_click < TOKEN_RADIUS_M * 1.95 {
-            return Err("Target position is occupied by another miniature");
-        }
+    if overlaps_other_token(click_x, click_y, TOKEN_RADIUS_M * 1.95) {
+        return Err(TokenMoveError::OccupiedByOtherToken);
     }
 
     // Iterative slide/snap relaxation against edges and blocking props.
@@ -653,19 +651,12 @@ pub fn resolve_token_destination_cm(
                 }
             }
         }
-        x = x.clamp(
-            TOKEN_RADIUS_M,
-            (board_w_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
-        );
-        y = y.clamp(
-            TOKEN_RADIUS_M,
-            (board_h_m - TOKEN_RADIUS_M).max(TOKEN_RADIUS_M),
-        );
+        (x, y) = clamp_to_board(x, y);
     }
 
     let disp = ((x - click_x).powi(2) + (y - click_y).powi(2)).sqrt();
     if disp > COVER_SNAP_MAX_M {
-        return Err("Target destination is blocked by solid cover or structural wall");
+        return Err(TokenMoveError::BlockedByCoverOrWall);
     }
     if circle_collides_obstacles(
         board_w_m,
@@ -676,20 +667,71 @@ pub fn resolve_token_destination_cm(
         y,
         TOKEN_RADIUS_M,
     ) {
-        return Err("Insufficient miniature clearance at target destination");
+        return Err(TokenMoveError::InsufficientClearance);
     }
-    for tok in &req.tokens {
-        if tok.entity_id == moving_entity_id || req.token_floor(&tok.entity_id) != req.active_floor
-        {
-            continue;
-        }
-        let (tx, ty) = req.token_pos_m(tok);
-        if ((x - tx).powi(2) + (y - ty).powi(2)).sqrt() < TOKEN_RADIUS_M * 1.9 {
-            return Err("Target destination overlaps another miniature");
-        }
+    if overlaps_other_token(x, y, TOKEN_RADIUS_M * 1.9) {
+        return Err(TokenMoveError::OverlapsAnotherMiniature);
     }
 
     Ok(((x * 100.0).round() as i32, (y * 100.0).round() as i32))
+}
+
+/// Searches concentric Chebyshev rings around `ideal_m` for the closest dry, hazard-free,
+/// obstacle-free point fitting a miniature disc (`TOKEN_RADIUS_M`).
+#[must_use]
+pub fn find_clear_walkable_point(
+    scene: &crate::tactical_map::TacticalSceneView<'_>,
+    ideal_m: (f32, f32),
+    max_ring: i32,
+    occupied_cells: &[(i32, i32)],
+) -> Option<(f32, f32)> {
+    let w_lim = (scene.width_m - 1.0).max(1.0);
+    let h_lim = (scene.height_m - 1.0).max(1.0);
+    for ring in 0..=max_ring {
+        for dy in -ring..=ring {
+            for dx in -ring..=ring {
+                if dx.abs() != ring && dy.abs() != ring {
+                    continue;
+                }
+                let x_m = round_cm_m((ideal_m.0 + dx as f32).clamp(1.0, w_lim));
+                let y_m = round_cm_m((ideal_m.1 + dy as f32).clamp(1.0, h_lim));
+                let cell = (x_m.floor() as i32, y_m.floor() as i32);
+                if occupied_cells.contains(&cell) {
+                    continue;
+                }
+                let wet_or_hazard = matches!(
+                    crate::map_surface_geom::topmost_surface_at_m(scene.surfaces, x_m, y_m)
+                        .map(|s| s.kind),
+                    Some(
+                        satya_schema::SurfaceFeatureKind::PoolWater
+                            | satya_schema::SurfaceFeatureKind::CreekChannel
+                            | satya_schema::SurfaceFeatureKind::DrainageDitch
+                    )
+                ) || scene.props.iter().any(|p| {
+                    !p.decorative
+                        && matches!(
+                            p.kind,
+                            PropKind::HazardSpill | PropKind::CreekWater | PropKind::DrainageDitch
+                        )
+                        && prop_contains_point(p, x_m, y_m, false)
+                });
+                if !wet_or_hazard
+                    && !circle_collides_obstacles(
+                        scene.width_m,
+                        scene.height_m,
+                        scene.edges,
+                        scene.props,
+                        x_m,
+                        y_m,
+                        TOKEN_RADIUS_M,
+                    )
+                {
+                    return Some((x_m, y_m));
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Returns `true` when two prop OBB footprints overlap in continuous XZ ground coordinates
@@ -794,10 +836,10 @@ fn normalize_and_validate_prop(
     occupied_tokens_m: &[(f32, f32)],
     board_size_m: (f32, f32),
     placement: MapPropPlacement,
-) -> Result<MapPropPlacement, &'static str> {
+) -> Result<MapPropPlacement, PropPlacementError> {
     let (board_w_m, board_h_m) = board_size_m;
     if board_w_m <= 0.0 || board_h_m <= 0.0 {
-        return Err("Map dimensions are invalid for prop placement");
+        return Err(PropPlacementError::InvalidDimensions);
     }
     let spec = prop_spec(placement.kind);
     let rot =
@@ -833,17 +875,17 @@ fn normalize_and_validate_prop(
         || ncx + hw_cm / 100.0 > board_w_m + tol
         || ncy + hh_cm / 100.0 > board_h_m + tol
     {
-        return Err("Prop footprint extends outside map bounds");
+        return Err(PropPlacementError::OutsideBounds);
     }
     if effective_obstruction(&norm).blocks_movement()
         && occupied_tokens_m
             .iter()
             .any(|&(tx, ty)| prop_intersects_circle(&norm, tx, ty, TOKEN_RADIUS_M - 0.02))
     {
-        return Err("Prop footprint overlaps an occupied miniature");
+        return Err(PropPlacementError::OverlapsMiniature);
     }
     if prop_crosses_wall_edge(&norm, edges) {
-        return Err("Prop footprint crosses an interior structural wall or closed door");
+        return Err(PropPlacementError::CrossesWallEdge);
     }
     Ok(norm)
 }
@@ -855,7 +897,7 @@ pub fn place_prop_on_map(
     occupied_tokens_m: &[(f32, f32)],
     board_size_m: (f32, f32),
     placement: MapPropPlacement,
-) -> Result<MapPropPlacement, &'static str> {
+) -> Result<MapPropPlacement, PropPlacementError> {
     let norm = normalize_and_validate_prop(edges, occupied_tokens_m, board_size_m, placement)?;
     let (cx_cm, cy_cm) = norm.center_cm();
     if !is_non_blocking_prop(&norm) {
@@ -888,9 +930,9 @@ pub fn update_prop_on_map_at_index(
     occupied_tokens_m: &[(f32, f32)],
     board_size_m: (f32, f32),
     placement: MapPropPlacement,
-) -> Result<MapPropPlacement, &'static str> {
+) -> Result<MapPropPlacement, PropPlacementError> {
     if idx >= props.len() {
-        return Err("Prop index out of range");
+        return Err(PropPlacementError::IndexOutOfRange);
     }
     let norm = normalize_and_validate_prop(edges, occupied_tokens_m, board_size_m, placement)?;
     props[idx] = norm;

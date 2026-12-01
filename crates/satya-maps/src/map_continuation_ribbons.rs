@@ -209,19 +209,30 @@ fn find_chunk_entry_coord(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct SeamAlignmentCtx<'a> {
+    pub(crate) preset: SectorPreset,
+    pub(crate) ribbons: &'a [RibbonAnchor],
+    pub(crate) cw: i32,
+    pub(crate) ch: i32,
+    pub(crate) cell_cm: i32,
+    pub(crate) dir: MapContinuationDir,
+    pub(crate) road_oriented: bool,
+    pub(crate) mirror_fn: fn(&mut ProceduralSector, i32, i32, i32, bool),
+}
+
 /// Aligns `sec`'s orientation (`mirror_sector`) and splices smooth cross-seam spline bridges or legacy tiles.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn align_chunk_ribbons(
-    sec: &mut ProceduralSector,
-    preset: SectorPreset,
-    ribbons: &[RibbonAnchor],
-    cw: i32,
-    ch: i32,
-    cell_cm: i32,
-    dir: MapContinuationDir,
-    road_oriented: bool,
-    mirror_fn: fn(&mut ProceduralSector, i32, i32, i32, bool),
-) {
+pub(crate) fn align_chunk_ribbons(sec: &mut ProceduralSector, ctx: &SeamAlignmentCtx<'_>) {
+    let &SeamAlignmentCtx {
+        preset,
+        ribbons,
+        cw,
+        ch,
+        cell_cm,
+        dir,
+        road_oriented,
+        mirror_fn,
+    } = ctx;
     if ribbons.is_empty() {
         return;
     }
@@ -340,12 +351,7 @@ pub(crate) fn align_chunk_ribbons(
 
     sec.surfaces.extend(new_bridges);
     if !legacy_additions.is_empty() {
-        let insert_at = sec
-            .props
-            .iter()
-            .position(|p| !prop_spec(p.kind).floor_layer)
-            .unwrap_or(sec.props.len());
-        sec.props.splice(insert_at..insert_at, legacy_additions);
+        crate::map_gen_common::merge_props_layered(&mut sec.props, legacy_additions);
     }
 }
 
@@ -392,20 +398,31 @@ pub(crate) fn mirror_floor_levels(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct FloorStitchSpec<'a> {
+    pub(crate) sec_floors: &'a [MapFloorLevel],
+    pub(crate) x_off: i32,
+    pub(crate) y_off: i32,
+    pub(crate) cw: i32,
+    pub(crate) ch: i32,
+    pub(crate) cell_cm: i32,
+    pub(crate) dir: MapContinuationDir,
+    pub(crate) preset: SectorPreset,
+}
+
 /// Merges non-ground floor levels (`B1`, `2F`, etc.) from a newly continued sector chunk into `base.floors`
 /// and reconciles shared-seam doors/partitions so upper and basement levels connect across chunks.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn stitch_continued_floors(
-    base: &mut GmMapUpdateRequest,
-    sec_floors: &[MapFloorLevel],
-    x_off: i32,
-    y_off: i32,
-    cw: i32,
-    ch: i32,
-    cell_cm: i32,
-    dir: MapContinuationDir,
-    preset: SectorPreset,
-) {
+pub(crate) fn stitch_continued_floors(base: &mut GmMapUpdateRequest, spec: &FloorStitchSpec<'_>) {
+    let &FloorStitchSpec {
+        sec_floors,
+        x_off,
+        y_off,
+        cw,
+        ch,
+        cell_cm,
+        dir,
+        preset,
+    } = spec;
     for src in sec_floors {
         if src.floor_index == 0 {
             continue;
@@ -446,23 +463,11 @@ pub(crate) fn stitch_continued_floors(
                 shifted.y += y_off;
                 upsert_edge(&mut dst.wall_edges, shifted);
             }
-            let mut floor_props = Vec::new();
-            let mut solid_props = Vec::new();
-            for &p in &src.props {
-                let sp = translate_prop(p, x_off, y_off, cell_cm);
-                if prop_spec(sp.kind).floor_layer {
-                    floor_props.push(sp);
-                } else {
-                    solid_props.push(sp);
-                }
-            }
-            let first_solid = dst
+            let shifted_props = src
                 .props
                 .iter()
-                .position(|p| !prop_spec(p.kind).floor_layer)
-                .unwrap_or(dst.props.len());
-            dst.props.splice(first_solid..first_solid, floor_props);
-            dst.props.extend(solid_props);
+                .map(|&p| translate_prop(p, x_off, y_off, cell_cm));
+            crate::map_gen_common::merge_props_layered(&mut dst.props, shifted_props);
             for s in &src.surfaces {
                 dst.surfaces
                     .push(s.translated(x_off * cell_cm, y_off * cell_cm));

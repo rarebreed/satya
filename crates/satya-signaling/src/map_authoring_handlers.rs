@@ -739,12 +739,14 @@ pub async fn session_generate_or_edit_map_handler(
     let mut map = build_procedural_map_request_with_options(
         &format!("map-{}-{}", preset.as_str(), Uuid::now_v7()),
         preset,
-        req.title.as_deref(),
         width,
         height,
         seed,
-        req.economic_tier,
-        req.zoning,
+        satya_maps::tactical_map::SectorGenOptions {
+            title_override: req.title.as_deref(),
+            economic_tier: req.economic_tier,
+            zoning: req.zoning,
+        },
     );
     map.cell_size_cm = req.cell_size_cm.clamp(50, 250);
     let cell_cm = map.cell_size_cm;

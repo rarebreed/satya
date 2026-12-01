@@ -451,6 +451,7 @@ def move_player_map_token(
                 entity_id,
                 req_x_cm,
                 req_y_cm,
+                floor_index=to_floor,
             )
         except Exception as exc:
             return {"error": f"Movement blocked: {exc}"}
@@ -467,6 +468,8 @@ def move_player_map_token(
             tok["grid_y"] = gy
             tok["pos_x_cm"] = final_x_cm
             tok["pos_y_cm"] = final_y_cm
+            if to_floor is not None:
+                tok["floor_index"] = to_floor
             updated = True
             break
     if not updated:
@@ -481,6 +484,7 @@ def move_player_map_token(
                 "grid_y": gy,
                 "pos_x_cm": final_x_cm,
                 "pos_y_cm": final_y_cm,
+                "floor_index": to_floor if to_floor is not None else int(clean_map.get("active_floor", 0) or 0),
                 "visibility": "PUBLIC",
             }
         )

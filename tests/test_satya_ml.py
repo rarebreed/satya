@@ -370,9 +370,9 @@ def test_ai_gm_tools_npc_rules_map_and_byok_config(space_opera_pack: Any) -> Non
         assert f"({target_gx}, {target_gy})" in inspection
         svg_text = svg_file.read_text(encoding="utf-8")
         assert "<svg" in svg_text
-        expected_cx = target_gx * 48 + 24
-        expected_cy = target_gy * 48 + 24
-        assert f'cx="{expected_cx}" cy="{expected_cy}"' in svg_text
+        expected_cx = target_gx * 64 + 32
+        expected_cy = target_gy * 64 + 32
+        assert f"translate({expected_cx} {expected_cy})" in svg_text
     finally:
         svg_file.unlink(missing_ok=True)
 

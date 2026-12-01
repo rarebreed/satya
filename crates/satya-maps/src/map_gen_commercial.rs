@@ -363,18 +363,23 @@ fn partition_sales_and_backroom(
     (sales, back_rooms)
 }
 
-/// Checks whether a candidate interior prop is clear of blocking any adjacent cell against `edges`
-/// and avoids covering front-door ingress lanes.
-fn place_store_prop_checked(
-    furn: &mut Furnisher,
-    kind: PropKind,
-    pos: (i32, i32),
-    rot_deg: i32,
-    len: Option<i32>,
-    room: Room,
-) -> bool {
-    furn.try_place(kind, pos.0, pos.1, rot_deg, len, room)
-        .is_some()
+/// Request parameters for [`generate_store_unit`].
+#[derive(Debug, Clone, Copy)]
+pub struct StoreUnitRequest<'a> {
+    pub board_w: i32,
+    pub board_h: i32,
+    pub bay: LotBox,
+    pub archetype: StoreArchetype,
+    pub front_side: CardinalEntry,
+    pub rear_door: bool,
+    pub extra_reserves: &'a [(f32, f32)],
+    pub seed: u64,
+}
+
+fn push_wall_fixtures(furn: &mut Furnisher, room: Room, fixtures: &[(PropKind, Option<i32>)]) {
+    for &(kind, len) in fixtures {
+        let _ = furn.against_any_wall(kind, room, len);
+    }
 }
 
 /// Places a register / service counter bank inset `1–2m` from the storefront (or rear pharmacy counter).
@@ -387,63 +392,35 @@ fn place_checkout_bank(
     rear_counter: bool,
 ) {
     let bank_side = if rear_counter {
-        match front_side {
-            CardinalEntry::North => CardinalEntry::South,
-            CardinalEntry::South => CardinalEntry::North,
-            CardinalEntry::West => CardinalEntry::East,
-            CardinalEntry::East => CardinalEntry::West,
-        }
+        front_side.opposite()
     } else {
         front_side
     };
     let len = Some(len_cells.clamp(2, 4));
-    match bank_side {
-        CardinalEntry::North | CardinalEntry::South => {
-            let cy = if bank_side == CardinalEntry::North {
-                (sales.y0 + 1).min(sales.y1 - 2)
-            } else {
-                (sales.y1 - 2).max(sales.y0 + 1)
-            };
-            let start_x = sales.x0 + 1;
-            let mut placed = 0usize;
-            let mut cx = start_x;
-            while cx + len_cells < sales.x1 && placed < count {
-                if place_store_prop_checked(
-                    furn,
-                    PropKind::CheckoutCounter,
-                    (cx, cy),
-                    0,
-                    len,
-                    sales,
-                ) {
-                    placed += 1;
-                }
-                cx += len_cells + 2;
-            }
+    let horizontal = matches!(bank_side, CardinalEntry::North | CardinalEntry::South);
+    let (fixed, span_start, span_end, rot) = if horizontal {
+        let cy = if bank_side == CardinalEntry::North {
+            (sales.y0 + 1).min(sales.y1 - 2)
+        } else {
+            (sales.y1 - 2).max(sales.y0 + 1)
+        };
+        (cy, sales.x0 + 1, sales.x1, 0)
+    } else {
+        let cx = if bank_side == CardinalEntry::West {
+            (sales.x0 + 1).min(sales.x1 - 2)
+        } else {
+            (sales.x1 - 2).max(sales.x0 + 1)
+        };
+        (cx, sales.y0 + 1, sales.y1, 90)
+    };
+    let mut placed = 0usize;
+    let mut u = span_start;
+    while u + len_cells < span_end && placed < count {
+        let (px, py) = if horizontal { (u, fixed) } else { (fixed, u) };
+        if furn.try_place(PropKind::CheckoutCounter, px, py, rot, len, sales).is_some() {
+            placed += 1;
         }
-        CardinalEntry::West | CardinalEntry::East => {
-            let cx = if bank_side == CardinalEntry::West {
-                (sales.x0 + 1).min(sales.x1 - 2)
-            } else {
-                (sales.x1 - 2).max(sales.x0 + 1)
-            };
-            let start_y = sales.y0 + 1;
-            let mut placed = 0usize;
-            let mut cy = start_y;
-            while cy + len_cells < sales.y1 && placed < count {
-                if place_store_prop_checked(
-                    furn,
-                    PropKind::CheckoutCounter,
-                    (cx, cy),
-                    90,
-                    len,
-                    sales,
-                ) {
-                    placed += 1;
-                }
-                cy += len_cells + 2;
-            }
-        }
+        u += len_cells + 2;
     }
 }
 
@@ -455,10 +432,7 @@ fn place_display_aisles(
     along_x: bool,
     rack_len: i32,
     row_step: i32,
-    rot_jitter: i32,
-    seed: u64,
 ) {
-    let mut jitter_rng = Rng(seed ^ 0xA151_E501);
     let inner = Room {
         x0: (sales.x0 + 1).min(sales.x1),
         y0: (sales.y0 + 1).min(sales.y1),
@@ -468,55 +442,21 @@ fn place_display_aisles(
     if inner.w() < 2 || inner.h() < 2 {
         return;
     }
-    let rot_base = if along_x { 0 } else { 90 };
-    if along_x {
-        let step_y = row_step.max(2);
-        let mut y = inner.y0 + 1;
-        while y < inner.y1 - 1 {
-            let mut x = inner.x0;
-            while x + rack_len <= inner.x1 {
-                let jitter = if rot_jitter > 0 {
-                    jitter_rng.range(-rot_jitter, rot_jitter + 1)
-                } else {
-                    0
-                };
-                let rot = (rot_base + jitter).rem_euclid(360);
-                let _ = place_store_prop_checked(
-                    furn,
-                    PropKind::DisplayRack,
-                    (x, y),
-                    rot,
-                    Some(rack_len),
-                    sales,
-                );
-                x += rack_len + 1;
-            }
-            y += step_y;
-        }
+    let rot = if along_x { 0 } else { 90 };
+    let (u0, u1, v0, v1) = if along_x {
+        (inner.x0, inner.x1, inner.y0 + 1, inner.y1 - 1)
     } else {
-        let step_x = row_step.max(2);
-        let mut x = inner.x0 + 1;
-        while x < inner.x1 - 1 {
-            let mut y = inner.y0;
-            while y + rack_len <= inner.y1 {
-                let jitter = if rot_jitter > 0 {
-                    jitter_rng.range(-rot_jitter, rot_jitter + 1)
-                } else {
-                    0
-                };
-                let rot = (rot_base + jitter).rem_euclid(360);
-                let _ = place_store_prop_checked(
-                    furn,
-                    PropKind::DisplayRack,
-                    (x, y),
-                    rot,
-                    Some(rack_len),
-                    sales,
-                );
-                y += rack_len + 1;
-            }
-            x += step_x;
+        (inner.y0, inner.y1, inner.x0 + 1, inner.x1 - 1)
+    };
+    let mut v = v0;
+    while v < v1 {
+        let mut u = u0;
+        while u + rack_len <= u1 {
+            let (px, py) = if along_x { (u, v) } else { (v, u) };
+            let _ = furn.try_place(PropKind::DisplayRack, px, py, rot, Some(rack_len), sales);
+            u += rack_len + 1;
         }
+        v += row_step.max(2);
     }
 }
 
@@ -533,18 +473,18 @@ fn place_anchor_pillars(furn: &mut Furnisher, sales: Room) {
 }
 
 /// Composes a furnished commercial retail bay (`StoreArchetype`) inside `bay` on ground floor `1F`.
-#[allow(clippy::too_many_arguments)]
 #[must_use]
-pub fn generate_store_unit(
-    board_w: i32,
-    board_h: i32,
-    bay: LotBox,
-    archetype: StoreArchetype,
-    front_side: CardinalEntry,
-    rear_door: bool,
-    extra_reserves: &[(f32, f32)],
-    seed: u64,
-) -> FloorContent {
+pub fn generate_store_unit(req: &StoreUnitRequest<'_>) -> FloorContent {
+    let &StoreUnitRequest {
+        board_w,
+        board_h,
+        bay,
+        archetype,
+        front_side,
+        rear_door,
+        extra_reserves,
+        seed,
+    } = req;
     let mut shell = Shell {
         w: board_w,
         h: board_h,
@@ -563,10 +503,16 @@ pub fn generate_store_unit(
     // Populate back-of-house rooms first so stockroom shelving & prep counters stay intact.
     for (sub_room, role) in back_rooms {
         if role == Role::BackKitchen && archetype == StoreArchetype::CafeRestaurant {
-            let _ = furn.against_any_wall(PropKind::CommercialPrepTable, sub_room, Some(2));
-            let _ = furn.against_any_wall(PropKind::CommercialGrillHood, sub_room, None);
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sub_room, None);
-            let _ = furn.against_any_wall(PropKind::Fridge, sub_room, None);
+            push_wall_fixtures(
+                &mut furn,
+                sub_room,
+                &[
+                    (PropKind::CommercialPrepTable, Some(2)),
+                    (PropKind::CommercialGrillHood, None),
+                    (PropKind::RefrigeratedDisplayCase, None),
+                    (PropKind::Fridge, None),
+                ],
+            );
             let _ = furn.in_corner(PropKind::IndoorTrashCan, sub_room);
             let _ = furn.in_corner(PropKind::FireExtinguisher, sub_room);
         } else {
@@ -583,67 +529,98 @@ pub fn generate_store_unit(
     match archetype {
         StoreArchetype::Grocery => {
             place_checkout_bank(&mut furn, sales, front_side, 2, 2, false);
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::SteelShelving, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::VendingMachine, sales, None);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[
+                    (PropKind::RefrigeratedDisplayCase, Some(3)),
+                    (PropKind::RefrigeratedDisplayCase, Some(2)),
+                    (PropKind::SteelShelving, Some(3)),
+                    (PropKind::VendingMachine, None),
+                ],
+            );
             let len = if (along_x && sales.w() >= 10) || (!along_x && sales.h() >= 10) {
                 3
             } else {
                 2
             };
-            place_display_aisles(&mut furn, sales, along_x, len, 2, 0, seed);
+            place_display_aisles(&mut furn, sales, along_x, len, 2);
         }
         StoreArchetype::ApparelBoutique => {
             place_checkout_bank(&mut furn, sales, front_side, 1, 2, false);
-            let _ = furn.against_any_wall(PropKind::ClothingRack, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::ClothingRack, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::Armchair, sales, None);
-            place_display_aisles(&mut furn, sales, along_x, 2, 3, 0, seed);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[
+                    (PropKind::ClothingRack, Some(3)),
+                    (PropKind::ClothingRack, Some(2)),
+                    (PropKind::Armchair, None),
+                ],
+            );
+            place_display_aisles(&mut furn, sales, along_x, 2, 3);
         }
         StoreArchetype::CafeRestaurant => {
             place_checkout_bank(&mut furn, sales, front_side, 1, 2, true);
-            let _ = furn.against_any_wall(PropKind::EspressoCounter, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::BuffetCounter, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::Booth, sales, None);
-            let _ = furn.against_any_wall(PropKind::Booth, sales, None);
-            furn.scatter(
-                PropKind::RoundTable,
+            push_wall_fixtures(
+                &mut furn,
                 sales,
-                (sales.area() / 16).clamp(2, 6) as usize,
-                0,
+                &[
+                    (PropKind::EspressoCounter, Some(3)),
+                    (PropKind::BuffetCounter, Some(2)),
+                    (PropKind::RefrigeratedDisplayCase, Some(2)),
+                    (PropKind::Booth, None),
+                    (PropKind::Booth, None),
+                ],
             );
+            furn.scatter(PropKind::RoundTable, sales, (sales.area() / 16).clamp(2, 6) as usize, 0);
             let _ = furn.against_any_wall(PropKind::Planter, sales, None);
         }
         StoreArchetype::Pharmacy => {
             place_checkout_bank(&mut furn, sales, front_side, 1, 3, true);
-            let _ = furn.against_any_wall(PropKind::PharmacyCounter, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(2));
-            place_display_aisles(&mut furn, sales, along_x, 2, 2, 0, seed);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[
+                    (PropKind::PharmacyCounter, Some(3)),
+                    (PropKind::RefrigeratedDisplayCase, Some(2)),
+                ],
+            );
+            place_display_aisles(&mut furn, sales, along_x, 2, 2);
             let _ = furn.against_any_wall(PropKind::SteelShelving, sales, Some(2));
         }
         StoreArchetype::Electronics => {
             place_checkout_bank(&mut furn, sales, front_side, 1, 2, true);
-            place_display_aisles(&mut furn, sales, !along_x, 2, 3, 0, seed);
-            let _ = furn.against_any_wall(PropKind::SteelShelving, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::VendingMachine, sales, None);
+            place_display_aisles(&mut furn, sales, !along_x, 2, 3);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[(PropKind::SteelShelving, Some(2)), (PropKind::VendingMachine, None)],
+            );
         }
         StoreArchetype::ConvenienceBodega => {
             place_checkout_bank(&mut furn, sales, front_side, 1, 2, false);
-            let _ = furn.against_any_wall(PropKind::RefrigeratedDisplayCase, sales, Some(2));
-            let _ = furn.against_any_wall(PropKind::VendingMachine, sales, None);
-            place_display_aisles(&mut furn, sales, along_x, 2, 2, 0, seed);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[(PropKind::RefrigeratedDisplayCase, Some(2)), (PropKind::VendingMachine, None)],
+            );
+            place_display_aisles(&mut furn, sales, along_x, 2, 2);
         }
         StoreArchetype::DepartmentAnchor => {
             place_anchor_pillars(&mut furn, sales);
             place_checkout_bank(&mut furn, sales, front_side, 3, 2, false);
-            let _ = furn.against_any_wall(PropKind::ClothingRack, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::ClothingRack, sales, Some(3));
-            let _ = furn.against_any_wall(PropKind::AtmKiosk, sales, None);
-            let _ = furn.against_any_wall(PropKind::VendingMachine, sales, None);
-            let _ = furn.against_any_wall(PropKind::SteelShelving, sales, Some(4));
-            place_display_aisles(&mut furn, sales, along_x, 3, 3, 0, seed);
+            push_wall_fixtures(
+                &mut furn,
+                sales,
+                &[
+                    (PropKind::ClothingRack, Some(3)),
+                    (PropKind::ClothingRack, Some(3)),
+                    (PropKind::AtmKiosk, None),
+                    (PropKind::VendingMachine, None),
+                    (PropKind::SteelShelving, Some(4)),
+                ],
+            );
+            place_display_aisles(&mut furn, sales, along_x, 3, 3);
         }
     }
 
@@ -691,16 +668,16 @@ mod tests {
         ];
         for (idx, &arch) in StoreArchetype::ALL.iter().enumerate() {
             let entry = entries[idx % entries.len()];
-            let compact = generate_store_unit(
-                14,
-                10,
-                LotBox::new(2, 1, 12, 9),
-                arch,
-                entry,
-                true,
-                &[],
-                900 + idx as u64,
-            );
+            let compact = generate_store_unit(&StoreUnitRequest {
+                board_w: 14,
+                board_h: 10,
+                bay: LotBox::new(2, 1, 12, 9),
+                archetype: arch,
+                front_side: entry,
+                rear_door: true,
+                extra_reserves: &[],
+                seed: 900 + idx as u64,
+            });
             assert!(
                 compact
                     .surfaces
@@ -733,16 +710,16 @@ mod tests {
                 "{arch:?} compact bay must stay 100% connected"
             );
 
-            let full = generate_store_unit(
-                20,
-                14,
-                LotBox::new(2, 2, 18, 12),
-                arch,
-                entry,
-                false,
-                &[(2.5, 7.5), (17.5, 7.5)],
-                1200 + idx as u64,
-            );
+            let full = generate_store_unit(&StoreUnitRequest {
+                board_w: 20,
+                board_h: 14,
+                bay: LotBox::new(2, 2, 18, 12),
+                archetype: arch,
+                front_side: entry,
+                rear_door: false,
+                extra_reserves: &[(2.5, 7.5), (17.5, 7.5)],
+                seed: 1200 + idx as u64,
+            });
             assert!(
                 floor_lot_connected(
                     20,

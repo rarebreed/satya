@@ -247,42 +247,26 @@ impl Default for TokenVisualSpec {
     }
 }
 
-/// Normalized tactical miniature posture for 2D/3D battlemap token rendering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum TokenStanceKind {
-    #[default]
-    Standing,
-    WalkingHolstered,
-    TacticalAdvance,
-    Sprinting,
-    Kneeling,
-    Prone,
+crate::define_wire_enum! {
+    /// Normalized tactical miniature posture for 2D/3D battlemap token rendering.
+    #[derive(Default)]
+    pub enum TokenStanceKind [count = 6] {
+        #[default]
+        Standing => ("STANDING", "Standing", aliases: ["READY", "IDLE", "AIMED"]),
+        WalkingHolstered => ("WALKING_HOLSTERED", "Walking (Holstered)", aliases: ["WALKING", "WALK", "HOLSTERED"]),
+        TacticalAdvance => ("TACTICAL_ADVANCE", "Tactical / Bounding", aliases: ["TACTICAL", "BOUNDING", "BOUNDING_OVERWATCH", "OVERWATCH", "CAUTIOUS"]),
+        Sprinting => ("SPRINTING", "Sprinting", aliases: ["SPRINT", "RUNNING", "RUN"]),
+        Kneeling => ("KNEELING", "Kneeling", aliases: ["CROUCHED", "CROUCH", "KNEEL"]),
+        Prone => ("PRONE", "Prone"),
+    }
 }
 
 impl TokenStanceKind {
-    /// All canonical tactical token stances in UI dropdown order.
-    pub const ALL: [Self; 6] = [
-        Self::Standing,
-        Self::WalkingHolstered,
-        Self::TacticalAdvance,
-        Self::Sprinting,
-        Self::Kneeling,
-        Self::Prone,
-    ];
-
     /// Parses loose wire strings (`"standing"`, `"walking_holstered"`, `"tactical_advance"`,
     /// `"sprinting"`, `"crouched"`, `"kneeling"`, `"prone"`, etc.).
     #[must_use]
     pub fn from_stance_str(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "prone" => Self::Prone,
-            "crouched" | "kneeling" | "crouch" | "kneel" => Self::Kneeling,
-            "walking_holstered" | "walking" | "walk" | "holstered" => Self::WalkingHolstered,
-            "tactical_advance" | "tactical" | "bounding" | "bounding_overwatch" | "overwatch"
-            | "cautious" => Self::TacticalAdvance,
-            "sprinting" | "sprint" | "running" | "run" => Self::Sprinting,
-            _ => Self::Standing,
-        }
+        Self::from_code_str(raw).unwrap_or(Self::Standing)
     }
 
     /// Canonical wire string persisted on [`TokenVisualSpec::stance_pose`].
@@ -295,19 +279,6 @@ impl TokenStanceKind {
             Self::Sprinting => "sprinting",
             Self::Kneeling => "crouched",
             Self::Prone => "prone",
-        }
-    }
-
-    /// Human-readable UI label.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Standing => "Standing",
-            Self::WalkingHolstered => "Walking (Holstered)",
-            Self::TacticalAdvance => "Tactical / Bounding",
-            Self::Sprinting => "Sprinting",
-            Self::Kneeling => "Kneeling",
-            Self::Prone => "Prone",
         }
     }
 

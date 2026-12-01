@@ -405,3 +405,93 @@ def test_wave6_awakened_props_and_surfaces_bridge() -> None:
         assert flood_pt["acoustic_surface"] == "GRAVEL_OR_DRY_LEAVES"
     finally:
         set_campaign_pack_override(None)
+
+
+def test_phase0_and_phase3_maps_parity_regressions() -> None:
+    import pytest
+    from satya_ml.ai_gm.maps import (
+        _merge_tokens_with_visuals,
+        clear_session_spatial_pins,
+        move_map_token,
+        register_spatial_clue_pin,
+    )
+    from satya_ml.ai_gm.social_and_clocks import _seed_map_jurisdiction
+    from satya_ml.ai_player.motivation_ledger import move_player_map_token
+    from satya_py import maps as py_maps
+
+    assert infer_sector_preset("Neon Bistro Diner") == "bistro_diner"
+    assert infer_sector_preset("Quick Burger Drive-Thru") == "fast_food_restaurant"
+    assert infer_sector_preset("Upscale Steakhouse Banquet") == "fine_dining_restaurant"
+
+    with pytest.raises(ValueError):
+        py_maps.generate_procedural_sector("bad-tier", "hospital", economic_tier="NOT_A_TIER")
+    with pytest.raises(ValueError):
+        py_maps.generate_procedural_sector("bad-zoning", "hospital", zoning="NOT_A_ZONE")
+    with pytest.raises(ValueError):
+        py_maps.generate_procedural_sector("bad-scale", "hospital", scale="NOT_A_SCALE")
+
+    sid = f"p3-reg-{uuid.uuid4().hex[:6]}"
+    uid = "pc-multi-floor"
+    try:
+        hosp = generate_tactical_map.invoke(
+            {
+                "session_id": sid,
+                "theme": "Hospital",
+                "width": 20,
+                "height": 16,
+                "seed": 17,
+                "economic_tier": "LOW_INCOME",
+                "zoning": "DOWNTOWN_COMMERCIAL",
+            }
+        )
+        svg = py_maps.render_tactical_map_svg(hosp)
+        assert svg.startswith("<svg ") and "bm-floor" in svg and svg.endswith("</svg>")
+
+        set_session_map(sid, hosp)
+        tier, zoning = _seed_map_jurisdiction(sid)
+        assert (tier, zoning) == ("LOW_INCOME", "DOWNTOWN_COMMERCIAL")
+
+        clear_session_spatial_pins(sid)
+        pin_res = register_spatial_clue_pin.invoke(
+            {
+                "session_id": sid,
+                "pin_id": "pin-req-los",
+                "channel": "HEARING",
+                "pos_x_m": 4.5,
+                "pos_y_m": 4.5,
+                "radius_m": 6.0,
+                "whisper_text": "Behind-wall acoustic hum.",
+                "requires_los": True,
+            }
+        )
+        assert pin_res["pin"]["requires_los"] is True
+
+        f1_cells = py_maps.find_clear_token_positions_cm(hosp, [(550, 550, 1)])
+        tx_cm, ty_cm = f1_cells[0]
+        set_player_session_context(
+            sid,
+            uid,
+            {"character_sheet": {"character_name": "Kai", "entity_id": uid}, "active_map": hosp},
+        )
+        moved = move_player_map_token.invoke(
+            {
+                "target_x": tx_cm / 100.0,
+                "target_y": ty_cm / 100.0,
+                "to_floor": 1,
+                "session_id": sid,
+                "player_user_id": uid,
+            }
+        )
+        assert "error" not in moved
+        moved_tokens = {t["entity_id"]: t for t in (moved.get("active_map") or {}).get("tokens") or []}
+        assert moved_tokens[uid]["floor_index"] == 1
+
+        move_gm = move_map_token.invoke({"session_id": sid, "token_id": uid, "to_x_cm": tx_cm, "to_y_cm": ty_cm, "to_floor": 1})
+        assert "error" not in move_gm
+        updated = get_session_map(sid)
+        assert updated is not None
+        merged = {t["entity_id"]: t for t in _merge_tokens_with_visuals(updated)}
+        assert merged[uid]["floor_index"] == 1
+    finally:
+        clear_session_spatial_pins(sid)
+        reset_player_session_context()

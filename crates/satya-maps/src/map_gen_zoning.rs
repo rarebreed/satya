@@ -9,25 +9,27 @@
 //! - [`SectorPreset::LuxuryMansion`]
 //! - [`SectorPreset::DowntownCommercial`]
 //!
-//! Emits multi-floor [`MapFloorLevel`] stacks (`B1`, `1F`, `2F`) with vertically registered
-//! [`PropKind::Stairwell`] portals, clear spawn pads, and 100% single-floor reachability.
+//! Emits multi-floor [`satya_schema::MapFloorLevel`] stacks (`B1`, `1F`, `2F`) with vertically
+//! registered [`PropKind::Stairwell`] portals, clear spawn pads, and 100% single-floor reachability.
 
 use satya_schema::{
-    EconomicTier, EdgeSide, MapFloorLevel, MapPropPlacement, MapSurfaceFeature, MapWallEdge,
-    MaterialClass, PropKind, StoreArchetype, SurfaceFeatureKind, WallEdgeKind, ZoningContext,
+    EconomicTier, EdgeSide, MapWallEdge, MaterialClass, PropKind, StoreArchetype,
+    SurfaceFeatureKind, WallEdgeKind, ZoningContext,
 };
 
 use crate::map_dressing::{make_prop, prop_spec};
-use crate::map_gen_commercial::generate_store_unit;
+use crate::map_gen_commercial::{StoreUnitRequest, generate_store_unit};
+use crate::map_gen_common::{
+    FloorDraft, FloorStack, PartitionStyle, PlaceSpec, safe_x_span,
+};
 use crate::map_gen_residential::{
-    CardinalEntry, FloorContent, GeneratedHome, LotBox, generate_home_in_lot,
+    CardinalEntry, FloorContent, HomeLotRequest, LotBox, generate_home_in_lot,
 };
 use crate::map_outdoor_gen::{OutdoorBuilder, RectM};
 use crate::map_outdoor_natural::{
     CurveProfile, CurveSpec, route_trail_across_bridge_m, synthesize_natural_curve_m,
 };
 use crate::map_pool_spa_gen::{OutdoorPoolSpaOpts, try_place_outdoor_pool_or_spa};
-use crate::map_surface_queries::prune_occluded_surfaces;
 use crate::tactical_map::{ProceduralSector, SectorPreset};
 
 /// Returns the canonical `(ZoningContext, EconomicTier)` pair for a zoned [`SectorPreset`].
@@ -57,116 +59,6 @@ pub const fn default_zoning_and_tier(preset: SectorPreset) -> (ZoningContext, Ec
         ),
         _ => (ZoningContext::UrbanResidential, EconomicTier::MiddleClass),
     }
-}
-
-/// Accumulates `B1` cellar and `2F` upper levels across one or more buildings in the sector.
-#[derive(Default)]
-pub(crate) struct FloorStack {
-    pub(crate) b1_edges: Vec<MapWallEdge>,
-    pub(crate) b1_props: Vec<MapPropPlacement>,
-    pub(crate) b1_surfaces: Vec<MapSurfaceFeature>,
-    pub(crate) f2_edges: Vec<MapWallEdge>,
-    pub(crate) f2_props: Vec<MapPropPlacement>,
-    pub(crate) f2_surfaces: Vec<MapSurfaceFeature>,
-}
-
-impl FloorStack {
-    pub(crate) fn absorb_ground(b: &mut OutdoorBuilder, ground: FloorContent) {
-        for e in ground.wall_edges {
-            b.put_edge(e.x, e.y, e.side, e.kind, e.material);
-        }
-        b.props.extend(ground.props);
-        b.surfaces.extend(ground.surfaces);
-    }
-
-    pub(crate) fn absorb_home(
-        &mut self,
-        b: &mut OutdoorBuilder,
-        home: GeneratedHome,
-        allow_basement: bool,
-    ) {
-        Self::absorb_ground(b, home.ground);
-        if allow_basement && let Some(b1) = home.basement {
-            self.b1_edges.extend(b1.wall_edges);
-            self.b1_props.extend(b1.props);
-            self.b1_surfaces.extend(b1.surfaces);
-        }
-        if let Some(f2) = home.upper {
-            self.f2_edges.extend(f2.wall_edges);
-            self.f2_props.extend(f2.props);
-            self.f2_surfaces.extend(f2.surfaces);
-        }
-    }
-
-    pub(crate) fn absorb_upper(&mut self, f2: FloorContent) {
-        self.f2_edges.extend(f2.wall_edges);
-        self.f2_props.extend(f2.props);
-        self.f2_surfaces.extend(f2.surfaces);
-    }
-
-    pub(crate) fn into_sector(mut self, b: OutdoorBuilder, w: i32, h: i32) -> ProceduralSector {
-        let mut sec = b.finalize_connected();
-        let mut floors = Vec::new();
-        if !self.b1_edges.is_empty() {
-            prune_occluded_surfaces(&mut self.b1_surfaces, w, h);
-            floors.push(MapFloorLevel {
-                floor_index: -1,
-                label: "B1 · Cellar & Vault".to_string(),
-                elevation_cm: -320,
-                wall_edges: self.b1_edges,
-                props: self.b1_props,
-                surfaces: self.b1_surfaces,
-                ..Default::default()
-            });
-        }
-        if !self.f2_edges.is_empty() {
-            prune_occluded_surfaces(&mut self.f2_surfaces, w, h);
-            floors.push(MapFloorLevel {
-                floor_index: 0,
-                label: "1F · Ground".to_string(),
-                elevation_cm: 0,
-                wall_edges: sec.wall_edges.clone(),
-                props: sec.props.clone(),
-                surfaces: sec.surfaces.clone(),
-                ..Default::default()
-            });
-            floors.push(MapFloorLevel {
-                floor_index: 1,
-                label: "2F · Upper Level".to_string(),
-                elevation_cm: 340,
-                wall_edges: self.f2_edges,
-                props: self.f2_props,
-                surfaces: self.f2_surfaces,
-                ..Default::default()
-            });
-        } else if !floors.is_empty() {
-            floors.push(MapFloorLevel {
-                floor_index: 0,
-                label: "1F · Ground".to_string(),
-                elevation_cm: 0,
-                wall_edges: sec.wall_edges.clone(),
-                props: sec.props.clone(),
-                surfaces: sec.surfaces.clone(),
-                ..Default::default()
-            });
-        }
-        floors.sort_by_key(|f| f.floor_index);
-        sec.floors = floors;
-        sec.active_floor = 0;
-        sec
-    }
-}
-
-/// Safe building column envelope reserving East/West spawn pads on standard boards.
-fn safe_x_span(w: i32) -> (i32, i32) {
-    let pad = if w >= 16 {
-        4
-    } else if w >= 12 {
-        3
-    } else {
-        2
-    };
-    (pad, (w - pad).max(pad + 4).min(w - 1))
 }
 
 /// Finds the actual exterior door coordinate along `entry` for `lot`.
@@ -365,187 +257,32 @@ fn add_estate_perimeter(b: &mut OutdoorBuilder, comp: LotBox, gate_x: i32, gate_
 }
 
 /// Topology family for `UrbanResidential` and `ProjectsHighDensity` city blocks (`1F` + `2F` + opt `B1`).
-fn place_unit_prop_checked(
-    edges: &[MapWallEdge],
-    props: &mut Vec<MapPropPlacement>,
-    bay: LotBox,
-    cand: MapPropPlacement,
-) -> bool {
-    if cand.x < bay.x0
-        || cand.y < bay.y0
-        || cand.x + cand.w_cells > bay.x1
-        || cand.y + cand.h_cells > bay.y1
-    {
-        return false;
-    }
-    if crate::tactical_map_geom::prop_crosses_wall_edge(&cand, edges) {
-        return false;
-    }
-    let blocks_door = edges.iter().any(|e| {
-        matches!(e.kind, WallEdgeKind::DoorClosed | WallEdgeKind::DoorOpen)
-            && match e.side {
-                EdgeSide::West => cand.covers(e.x - 1, e.y) || cand.covers(e.x, e.y),
-                EdgeSide::North => cand.covers(e.x, e.y - 1) || cand.covers(e.x, e.y),
-            }
-    });
-    if blocks_door && !prop_spec(cand.kind).floor_layer {
-        return false;
-    }
-    if props.iter().any(|e| {
-        (!prop_spec(e.kind).floor_layer || e.kind.is_vertical_portal())
-            && crate::tactical_map_geom::props_overlap_continuous(&cand, e)
-    }) {
-        return false;
-    }
-    props.push(cand);
-    true
-}
-
-fn h_slab_wall(
-    edges: &mut Vec<MapWallEdge>,
-    y: i32,
-    x0: i32,
-    x1: i32,
-    doors: &[i32],
-    wall_mat: MaterialClass,
-) {
-    for x in x0..x1 {
-        let (k, m) = if doors.contains(&x) {
-            (WallEdgeKind::DoorClosed, MaterialClass::SolidWood)
-        } else {
-            (WallEdgeKind::Wall, wall_mat)
-        };
-        if !edges
-            .iter()
-            .any(|e| e.x == x && e.y == y && e.side == EdgeSide::North)
-        {
-            edges.push(MapWallEdge {
-                x,
-                y,
-                side: EdgeSide::North,
-                kind: k,
-                material: m,
-            });
-        }
-    }
-}
-
-fn v_slab_wall(
-    edges: &mut Vec<MapWallEdge>,
-    x: i32,
-    y0: i32,
-    y1: i32,
-    doors: &[i32],
-    wall_mat: MaterialClass,
-) {
-    for y in y0..y1 {
-        let (k, m) = if doors.contains(&y) {
-            (WallEdgeKind::DoorClosed, MaterialClass::SolidWood)
-        } else {
-            (WallEdgeKind::Wall, wall_mat)
-        };
-        if !edges
-            .iter()
-            .any(|e| e.x == x && e.y == y && e.side == EdgeSide::West)
-        {
-            edges.push(MapWallEdge {
-                x,
-                y,
-                side: EdgeSide::West,
-                kind: k,
-                material: m,
-            });
-        }
-    }
-}
-
-fn dress_compact_apartment_unit(
-    bay: LotBox,
-    idx: usize,
-    edges: &[MapWallEdge],
-    props: &mut Vec<MapPropPlacement>,
-    s: u32,
-) {
+fn dress_compact_apartment_unit(draft: &mut FloorDraft<'_>, bay: LotBox, idx: usize, s: u32) {
     let bed_kind = if bay.w() >= 4 && bay.h() >= 4 && idx.is_multiple_of(2) {
         PropKind::Bed
     } else {
         PropKind::SingleBed
     };
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
+    let y_hi = (bay.y0 + 1).min(bay.y1 - 1);
+    let _ = draft.try_place_in_bay(bay, PlaceSpec::at(bed_kind, bay.x0, bay.y0), s + 1);
+    let _ = draft.try_place_in_bay(bay, PlaceSpec::at(PropKind::Toilet, bay.x1 - 1, bay.y0), s + 2);
+    let _ = draft.try_place_in_bay(bay, PlaceSpec::rot(PropKind::BathroomSink, bay.x1 - 1, y_hi, 90), s + 3);
+    let _ = draft.try_place_in_bay(
         bay,
-        make_prop(bed_kind, bay.x0, bay.y0, 0, None, s + 1),
-    );
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
-        bay,
-        make_prop(PropKind::Toilet, bay.x1 - 1, bay.y0, 0, None, s + 2),
-    );
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
-        bay,
-        make_prop(
-            PropKind::BathroomSink,
-            bay.x1 - 1,
-            (bay.y0 + 1).min(bay.y1 - 1),
-            90,
-            None,
-            s + 3,
-        ),
-    );
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
-        bay,
-        make_prop(
-            PropKind::KitchenCounter,
-            bay.x0,
-            bay.y1 - 1,
-            0,
-            Some(bay.w().clamp(1, 2)),
-            s + 4,
-        ),
+        PlaceSpec::len(PropKind::KitchenCounter, bay.x0, bay.y1 - 1, 0, bay.w().clamp(1, 2)),
+        s + 4,
     );
     if bay.w() >= 4 {
-        let _ = place_unit_prop_checked(
-            edges,
-            props,
+        let _ = draft.try_place_in_bay(
             bay,
-            make_prop(
-                PropKind::Sofa,
-                (bay.x0 + 1).min(bay.x1 - 2),
-                bay.y1 - 1,
-                180,
-                None,
-                s + 5,
-            ),
+            PlaceSpec::rot(PropKind::Sofa, (bay.x0 + 1).min(bay.x1 - 2), bay.y1 - 1, 180),
+            s + 5,
         );
     }
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
-        bay,
-        make_prop(PropKind::Desk, bay.x1 - 1, bay.y1 - 1, 90, None, s + 6),
-    );
-    let _ = place_unit_prop_checked(
-        edges,
-        props,
-        bay,
-        make_prop(
-            PropKind::TrashCan,
-            bay.x0,
-            (bay.y0 + 1).min(bay.y1 - 1),
-            0,
-            None,
-            s + 7,
-        ),
-    );
+    let _ = draft.try_place_in_bay(bay, PlaceSpec::rot(PropKind::Desk, bay.x1 - 1, bay.y1 - 1, 90), s + 6);
+    let _ = draft.try_place_in_bay(bay, PlaceSpec::at(PropKind::TrashCan, bay.x0, y_hi), s + 7);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn build_apartment_slab_floor(
     w: i32,
     h: i32,
@@ -555,53 +292,14 @@ fn build_apartment_slab_floor(
 ) -> FloorContent {
     let mut edges = Vec::new();
     let mut props = Vec::new();
+    let mut surfaces = Vec::new();
     let s = (seed as u32).wrapping_add(floor_idx as u32 * 53);
+    let mut draft = FloorDraft::new(&mut edges, &mut props, &mut surfaces, &[], w, h);
 
     // Concrete exterior perimeter with stairwell/courtyard double entries on 1F.
-    for x in slab.x0..slab.x1 {
-        let win = (x - slab.x0) % 3 == 1 && x + 1 < slab.x1;
-        let (k, m) = if win {
-            (WallEdgeKind::Window, MaterialClass::Glass)
-        } else {
-            (WallEdgeKind::Wall, MaterialClass::ConcreteBlock)
-        };
-        edges.push(MapWallEdge {
-            x,
-            y: slab.y0,
-            side: EdgeSide::North,
-            kind: k,
-            material: m,
-        });
-        edges.push(MapWallEdge {
-            x,
-            y: slab.y1,
-            side: EdgeSide::North,
-            kind: k,
-            material: m,
-        });
-    }
-    for y in slab.y0..slab.y1 {
-        let win = (y - slab.y0) % 3 == 1 && y + 1 < slab.y1;
-        let (k, m) = if win {
-            (WallEdgeKind::Window, MaterialClass::Glass)
-        } else {
-            (WallEdgeKind::Wall, MaterialClass::ConcreteBlock)
-        };
-        edges.push(MapWallEdge {
-            x: slab.x0,
-            y,
-            side: EdgeSide::West,
-            kind: k,
-            material: m,
-        });
-        edges.push(MapWallEdge {
-            x: slab.x1,
-            y,
-            side: EdgeSide::West,
-            kind: k,
-            material: m,
-        });
-    }
+    draft.enclose_rect(slab, MaterialClass::ConcreteBlock, 3, None);
+    let drywall_wood = PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
+    let block_wood = PartitionStyle::solid(MaterialClass::ConcreteBlock, false, MaterialClass::SolidWood);
 
     let horiz_corr = slab.w() >= slab.h() && slab.h() >= 6;
     let corr_box = if horiz_corr {
@@ -609,88 +307,32 @@ fn build_apartment_slab_floor(
         let cy0 = (slab.y0 + slab.h() / 2 - 1).clamp(cy0_lo, (slab.y1 - 3).max(cy0_lo));
         let cy1 = (cy0 + 2).min((slab.y1 - 2).max(cy0 + 1)).min(slab.y1);
         if floor_idx == 0 {
-            for e in edges.iter_mut() {
-                if (e.x == slab.x0 || e.x == slab.x1)
-                    && e.side == EdgeSide::West
-                    && (e.y == cy0 || e.y == cy0 + 1)
-                {
-                    e.kind = WallEdgeKind::DoorOpen;
-                    e.material = MaterialClass::Glass;
+            for x in [slab.x0, slab.x1] {
+                for dy in 0..2 {
+                    draft.upsert(x, cy0 + dy, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass);
                 }
             }
         }
         let n_cols = (slab.w() / 4).clamp(2, 4);
-        let mut xs = vec![slab.x0];
-        for i in 1..n_cols {
-            xs.push(slab.x0 + (slab.w() * i) / n_cols);
-        }
-        xs.push(slab.x1);
-        let mut ndoors = Vec::new();
-        let mut sdoors = Vec::new();
-        for win in xs.windows(2) {
-            ndoors.push((win[0] + win[1]) / 2);
-            sdoors.push(((win[0] + win[1]) / 2).clamp(win[0], win[1] - 1));
-        }
-        h_slab_wall(
-            &mut edges,
-            cy0,
-            slab.x0,
-            slab.x1,
-            &ndoors,
-            MaterialClass::Drywall,
-        );
-        h_slab_wall(
-            &mut edges,
-            cy1,
-            slab.x0,
-            slab.x1,
-            &sdoors,
-            MaterialClass::Drywall,
-        );
-        for &dx in xs.iter().skip(1).take(xs.len().saturating_sub(2)) {
-            v_slab_wall(
-                &mut edges,
-                dx,
-                slab.y0,
-                cy0,
-                &[],
-                MaterialClass::ConcreteBlock,
-            );
-            v_slab_wall(
-                &mut edges,
-                dx,
-                cy1,
-                slab.y1,
-                &[],
-                MaterialClass::ConcreteBlock,
-            );
+        let xs: Vec<i32> = (0..=n_cols).map(|i| slab.x0 + (slab.w() * i) / n_cols).collect();
+        let ndoors: Vec<i32> = xs.windows(2).map(|win| (win[0] + win[1]) / 2).collect();
+        let sdoors: Vec<i32> = xs
+            .windows(2)
+            .map(|win| ((win[0] + win[1]) / 2).clamp(win[0], win[1] - 1))
+            .collect();
+        draft.h_partition(cy0, slab.x0, slab.x1, &ndoors, drywall_wood);
+        draft.h_partition(cy1, slab.x0, slab.x1, &sdoors, drywall_wood);
+        for &dx in &xs[1..xs.len().saturating_sub(1)] {
+            draft.v_partition(dx, slab.y0, cy0, &[], block_wood);
+            draft.v_partition(dx, cy1, slab.y1, &[], block_wood);
         }
         let stair_x = slab.x0 + 1;
         let elev_x = (slab.x1 - 3).max(stair_x + 3);
-        props.push(make_prop(PropKind::Stairwell, stair_x, cy0, 90, None, s));
-        props.push(make_prop(
-            PropKind::ElevatorCar,
-            elev_x,
-            cy0,
-            0,
-            None,
-            s + 1,
-        ));
+        draft.props.push(make_prop(PropKind::Stairwell, stair_x, cy0, 90, None, s));
+        draft.props.push(make_prop(PropKind::ElevatorCar, elev_x, cy0, 0, None, s + 1));
         for (i, win) in xs.windows(2).enumerate() {
-            dress_compact_apartment_unit(
-                LotBox::new(win[0], slab.y0, win[1], cy0),
-                i * 2,
-                &edges,
-                &mut props,
-                s + 20 + i as u32 * 13,
-            );
-            dress_compact_apartment_unit(
-                LotBox::new(win[0], cy1, win[1], slab.y1),
-                i * 2 + 1,
-                &edges,
-                &mut props,
-                s + 90 + i as u32 * 13,
-            );
+            dress_compact_apartment_unit(&mut draft, LotBox::new(win[0], slab.y0, win[1], cy0), i * 2, s + 20 + i as u32 * 13);
+            dress_compact_apartment_unit(&mut draft, LotBox::new(win[0], cy1, win[1], slab.y1), i * 2 + 1, s + 90 + i as u32 * 13);
         }
         LotBox::new(slab.x0, cy0, slab.x1, cy1)
     } else {
@@ -698,97 +340,39 @@ fn build_apartment_slab_floor(
         let cx0 = (slab.x0 + slab.w() / 2 - 1).clamp(cx0_lo, (slab.x1 - 4).max(cx0_lo));
         let cx1 = (cx0 + 2).min((slab.x1 - 2).max(cx0 + 1)).min(slab.x1);
         if floor_idx == 0 {
-            for e in edges.iter_mut() {
-                if (e.y == slab.y0 || e.y == slab.y1)
-                    && e.side == EdgeSide::North
-                    && (e.x == cx0 || e.x == cx0 + 1)
-                {
-                    e.kind = WallEdgeKind::DoorOpen;
-                    e.material = MaterialClass::Glass;
+            for y in [slab.y0, slab.y1] {
+                for dx in 0..2 {
+                    draft.upsert(cx0 + dx, y, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
                 }
             }
         }
         let n_rows = (slab.h() / 4).clamp(2, 4);
-        let mut ys = vec![slab.y0];
-        for i in 1..n_rows {
-            ys.push(slab.y0 + (slab.h() * i) / n_rows);
-        }
-        ys.push(slab.y1);
-        let mut wdoors = Vec::new();
-        let mut edoors = Vec::new();
-        for win in ys.windows(2) {
-            wdoors.push((win[0] + win[1]) / 2);
-            edoors.push(((win[0] + win[1]) / 2).clamp(win[0], win[1] - 1));
-        }
-        v_slab_wall(
-            &mut edges,
-            cx0,
-            slab.y0,
-            slab.y1,
-            &wdoors,
-            MaterialClass::Drywall,
-        );
-        v_slab_wall(
-            &mut edges,
-            cx1,
-            slab.y0,
-            slab.y1,
-            &edoors,
-            MaterialClass::Drywall,
-        );
-        for &dy in ys.iter().skip(1).take(ys.len().saturating_sub(2)) {
-            h_slab_wall(
-                &mut edges,
-                dy,
-                slab.x0,
-                cx0,
-                &[],
-                MaterialClass::ConcreteBlock,
-            );
-            h_slab_wall(
-                &mut edges,
-                dy,
-                cx1,
-                slab.x1,
-                &[],
-                MaterialClass::ConcreteBlock,
-            );
+        let ys: Vec<i32> = (0..=n_rows).map(|i| slab.y0 + (slab.h() * i) / n_rows).collect();
+        let wdoors: Vec<i32> = ys.windows(2).map(|win| (win[0] + win[1]) / 2).collect();
+        let edoors: Vec<i32> = ys
+            .windows(2)
+            .map(|win| ((win[0] + win[1]) / 2).clamp(win[0], win[1] - 1))
+            .collect();
+        draft.v_partition(cx0, slab.y0, slab.y1, &wdoors, drywall_wood);
+        draft.v_partition(cx1, slab.y0, slab.y1, &edoors, drywall_wood);
+        for &dy in &ys[1..ys.len().saturating_sub(1)] {
+            draft.h_partition(dy, slab.x0, cx0, &[], block_wood);
+            draft.h_partition(dy, cx1, slab.x1, &[], block_wood);
         }
         let stair_y = slab.y0 + 1;
         let elev_y = (slab.y1 - 3).max(stair_y + 3);
-        props.push(make_prop(PropKind::Stairwell, cx0, stair_y, 0, None, s));
-        props.push(make_prop(
-            PropKind::ElevatorCar,
-            cx0,
-            elev_y,
-            0,
-            None,
-            s + 1,
-        ));
+        draft.props.push(make_prop(PropKind::Stairwell, cx0, stair_y, 0, None, s));
+        draft.props.push(make_prop(PropKind::ElevatorCar, cx0, elev_y, 0, None, s + 1));
         for (i, win) in ys.windows(2).enumerate() {
-            dress_compact_apartment_unit(
-                LotBox::new(slab.x0, win[0], cx0, win[1]),
-                i * 2,
-                &edges,
-                &mut props,
-                s + 20 + i as u32 * 13,
-            );
-            dress_compact_apartment_unit(
-                LotBox::new(cx1, win[0], slab.x1, win[1]),
-                i * 2 + 1,
-                &edges,
-                &mut props,
-                s + 90 + i as u32 * 13,
-            );
+            dress_compact_apartment_unit(&mut draft, LotBox::new(slab.x0, win[0], cx0, win[1]), i * 2, s + 20 + i as u32 * 13);
+            dress_compact_apartment_unit(&mut draft, LotBox::new(cx1, win[0], slab.x1, win[1]), i * 2 + 1, s + 90 + i as u32 * 13);
         }
         LotBox::new(cx0, slab.y0, cx1, slab.y1)
     };
 
+    draft.push_rect_surface(slab, SurfaceFeatureKind::InteriorFloor, 0, s + 200);
+    draft.push_rect_surface(corr_box, SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 201);
     crate::map_gen_residential::trim_floor_props_to_connected(w, h, slab, &edges, &mut props);
-    let surfaces = vec![
-        slab.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 200),
-        corr_box.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 201),
-    ];
     FloorContent {
         wall_edges: edges,
         props,
@@ -985,16 +569,16 @@ fn build_urban_rowhouse_neighborhood(
             let bay = LotBox::new(lx0, lot_y0, lx1, lot_y1);
             let arch =
                 StoreArchetype::ALL[(arch_base + i as usize * 2) % StoreArchetype::ALL.len()];
-            let store = generate_store_unit(
-                w,
-                h,
+            let store = generate_store_unit(&StoreUnitRequest {
+                board_w: w,
+                board_h: h,
                 bay,
-                arch,
-                CardinalEntry::South,
-                true,
-                &pads,
-                seed.wrapping_add(i as u64 * 173),
-            );
+                archetype: arch,
+                front_side: CardinalEntry::South,
+                rear_door: true,
+                extra_reserves: &pads,
+                seed: seed.wrapping_add(i as u64 * 173),
+            });
             FloorStack::absorb_ground(b, store);
             add_entry_walk(
                 b,
@@ -1016,18 +600,18 @@ fn build_urban_rowhouse_neighborhood(
             b.props.push(awning);
 
             if bay.w() >= 5 && bay.h() >= 5 {
-                let upstairs = generate_home_in_lot(
-                    w,
-                    h,
-                    bay,
+                let upstairs = generate_home_in_lot(&HomeLotRequest {
+                    board_w: w,
+                    board_h: h,
+                    lot: bay,
                     tier,
-                    CardinalEntry::South,
-                    true,
-                    false,
-                    false,
-                    &[],
-                    seed.wrapping_add(0x2F00 + i as u64 * 89),
-                );
+                    entry_side: CardinalEntry::South,
+                    allow_upper_floor: true,
+                    allow_basement: false,
+                    rear_door: false,
+                    spawn_pads_m: &[],
+                    seed: seed.wrapping_add(0x2F00 + i as u64 * 89),
+                });
                 for st in &upstairs.stair_anchors {
                     place_commercial_stairwell_safe(b, bay, st.x, st.y, st.rot_deg);
                 }
@@ -1063,18 +647,18 @@ fn build_urban_rowhouse_neighborhood(
                 continue;
             }
             let unit_lot = LotBox::new(lx0, lot_y0, lx1, lot_y1);
-            let home = generate_home_in_lot(
-                w,
-                h,
-                unit_lot,
+            let home = generate_home_in_lot(&HomeLotRequest {
+                board_w: w,
+                board_h: h,
+                lot: unit_lot,
                 tier,
-                entry,
-                unit_lot.w() >= 5 && unit_lot.h() >= 5,
-                allow_basement && i == 0,
-                true,
-                &pads,
-                seed.wrapping_add(i as u64 * 97),
-            );
+                entry_side: entry,
+                allow_upper_floor: unit_lot.w() >= 5 && unit_lot.h() >= 5,
+                allow_basement: allow_basement && i == 0,
+                rear_door: true,
+                spawn_pads_m: &pads,
+                seed: seed.wrapping_add(i as u64 * 97),
+            });
             let door_x = find_lot_front_door_coord(&home.ground.wall_edges, unit_lot, entry);
             stack.absorb_home(b, home, allow_basement && i == 0);
             let walk_x =
@@ -1110,7 +694,7 @@ fn build_urban_rowhouse_neighborhood(
         // Convert shared neighbor party seams into solid brick fire-walls with zero interior windows.
         for i in 1..count {
             let party_x = sx0 + i * each_w;
-            for edges in [&mut b.edges, &mut stack.f2_edges, &mut stack.b1_edges] {
+            for edges in [&mut b.edges, &mut stack.f2.wall_edges, &mut stack.b1.wall_edges] {
                 for e in edges.iter_mut() {
                     if e.x == party_x && e.side == EdgeSide::West && e.y >= lot_y0 && e.y < lot_y1 {
                         e.kind = WallEdgeKind::Wall;
@@ -1546,18 +1130,18 @@ fn build_suburban_neighborhood(
             (spec.allow_upper || anchor_idx == Some(idx)) && lot.w() >= 6 && lot.h() >= 5;
         let has_basement = allow_basement && anchor_idx == Some(idx);
         let pads = b.spawn_pads_m.clone();
-        let home = generate_home_in_lot(
-            w,
-            h,
+        let home = generate_home_in_lot(&HomeLotRequest {
+            board_w: w,
+            board_h: h,
             lot,
             tier,
-            entry,
-            allow_upper,
-            has_basement,
-            true,
-            &pads,
-            seed.wrapping_add(idx as u64 * 131),
-        );
+            entry_side: entry,
+            allow_upper_floor: allow_upper,
+            allow_basement: has_basement,
+            rear_door: true,
+            spawn_pads_m: &pads,
+            seed: seed.wrapping_add(idx as u64 * 131),
+        });
         let front_y = if curved_top { lot.y0 } else { lot.y1 };
         let door_x = home
             .ground
@@ -1717,18 +1301,18 @@ fn build_luxury_mansion_site(
         CardinalEntry::North
     };
     let pads = b.spawn_pads_m.clone();
-    let home = generate_home_in_lot(
-        w,
-        h,
-        manor,
+    let home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
+        lot: manor,
         tier,
-        entry,
-        true,
-        true,
-        true,
-        &pads,
-        seed ^ 0x00E5_7A7E,
-    );
+        entry_side: entry,
+        allow_upper_floor: true,
+        allow_basement: true,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: seed ^ 0x00E5_7A7E,
+    });
     let gate_x = find_lot_front_door_coord(&home.ground.wall_edges, manor, entry)
         .unwrap_or((manor.x0 + manor.x1) / 2);
     stack.absorb_home(b, home, true);
@@ -1895,18 +1479,18 @@ fn build_rural_countryside(
         CardinalEntry::South
     };
     let pads = b.spawn_pads_m.clone();
-    let home = generate_home_in_lot(
-        w,
-        h,
+    let home = generate_home_in_lot(&HomeLotRequest {
+        board_w: w,
+        board_h: h,
         lot,
         tier,
-        entry,
-        lot.w() >= 8 && lot.h() >= 6,
-        tier == EconomicTier::LuxuryMansion,
-        true,
-        &pads,
-        seed ^ 0x00A9_41CE,
-    );
+        entry_side: entry,
+        allow_upper_floor: lot.w() >= 8 && lot.h() >= 6,
+        allow_basement: tier == EconomicTier::LuxuryMansion,
+        rear_door: true,
+        spawn_pads_m: &pads,
+        seed: seed ^ 0x00A9_41CE,
+    });
     let entry_m = find_lot_front_door_coord(&home.ground.wall_edges, lot, entry)
         .map_or((lot.x0 + lot.x1) as f32 * 0.5, |c| c as f32 + 0.5);
     let drive_end_y = if variant == 1 {
@@ -2111,32 +1695,32 @@ fn build_downtown_commercial(
         let bay = LotBox::new(bx0, bay_y0, bx1, bay_y1);
         let arch = StoreArchetype::ALL[(arch_base + i as usize * 2) % StoreArchetype::ALL.len()];
         let pads = b.spawn_pads_m.clone();
-        let store = generate_store_unit(
-            w,
-            h,
+        let store = generate_store_unit(&StoreUnitRequest {
+            board_w: w,
+            board_h: h,
             bay,
-            arch,
+            archetype: arch,
             front_side,
-            true,
-            &pads,
-            seed.wrapping_add(i as u64 * 173),
-        );
+            rear_door: true,
+            extra_reserves: &pads,
+            seed: seed.wrapping_add(i as u64 * 173),
+        });
         FloorStack::absorb_ground(b, store);
         add_entry_walk(b, bay, front_side, SurfaceFeatureKind::ConcreteWalk, walk_y);
 
         if i == 0 && bay.w() >= 6 && bay.h() >= 5 {
-            let upstairs = generate_home_in_lot(
-                w,
-                h,
-                bay,
+            let upstairs = generate_home_in_lot(&HomeLotRequest {
+                board_w: w,
+                board_h: h,
+                lot: bay,
                 tier,
-                front_side,
-                true,
-                false,
-                false,
-                &[],
-                seed.wrapping_add(0x2F00 + i as u64),
-            );
+                entry_side: front_side,
+                allow_upper_floor: true,
+                allow_basement: false,
+                rear_door: false,
+                spawn_pads_m: &[],
+                seed: seed.wrapping_add(0x2F00 + i as u64),
+            });
             for st in &upstairs.stair_anchors {
                 place_commercial_stairwell_safe(b, bay, st.x, st.y, st.rot_deg);
             }
@@ -2218,5 +1802,5 @@ pub fn generate_zoned_sector(
         }
     }
 
-    stack.into_sector(b, w, h)
+    stack.into_sector(b)
 }

@@ -12,10 +12,13 @@ use satya_schema::{
     PropKind, SurfaceFeatureKind, SurfaceShapeKind, WallEdgeKind,
 };
 
-use crate::map_dressing::{
-    PropObstruction, make_prop_at_cm, normalize_prop_rotation_deg, prop_spec,
-};
+use crate::map_dressing::{make_prop_at_cm, normalize_prop_rotation_deg, prop_spec};
 use crate::map_estate_grammars::build_garden_estate;
+use crate::map_gen_common::{
+    FloorDraft, cm, default_spawn_pads, poly_surface_m, ribbon_surface_m,
+    trim_obstacles_until_connected, upsert_wall_edge,
+};
+pub(crate) use crate::map_gen_common::{MapRng as Rng, RectM};
 use crate::map_outdoor_natural::{build_roadside_ditch, build_wooded_park, build_woodland_creek};
 use crate::map_surface_geom::{
     along_tangent_rot_deg, point_near_protected_surface_m, ribbon_macro_chord_at_fraction,
@@ -25,8 +28,7 @@ use crate::map_surface_geom::{
 use crate::tactical_map::ProceduralSector;
 use crate::tactical_map_edges::WallEdgeIndex;
 use crate::tactical_map_geom::{
-    TOKEN_RADIUS_M, all_walkable_areas_connected, prop_crosses_wall_edge, prop_intersects_circle,
-    props_overlap_continuous,
+    TOKEN_RADIUS_M, prop_crosses_wall_edge, prop_intersects_circle, props_overlap_continuous,
 };
 
 /// Outdoor procedural style routed from `SectorPreset::outdoor_style()`.
@@ -38,51 +40,18 @@ pub enum OutdoorStyle {
     RoadsideDitch,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
-        let mut x = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        self.0 = x;
-        x ^ (x >> 31)
-    }
-
-    pub(crate) fn range(&mut self, lo: i32, hi_excl: i32) -> i32 {
-        if hi_excl <= lo {
-            return lo;
-        }
-        lo + (self.next() % (hi_excl - lo) as u64) as i32
-    }
-
-    pub(crate) fn chance(&mut self, num: u64, den: u64) -> bool {
-        den > 0 && (self.next() % den) < num
-    }
-
-    pub(crate) fn f32_range(&mut self, lo: f32, hi: f32) -> f32 {
-        let u = (self.next() & 0x00ff_ffff) as f32 / 16_777_215.0;
-        lo + (hi - lo) * u
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct RectM {
-    pub(crate) x0: f32,
-    pub(crate) y0: f32,
-    pub(crate) x1: f32,
-    pub(crate) y1: f32,
+struct RibbonPropOpts {
+    frac: f32,
+    lateral_offset_m: f32,
+    jitter_deg: i32,
+    vehicle_facing: bool,
+    allow_on_pavement: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BridgeCrossingSpec {
     pub(crate) center_m: (f32, f32),
-    #[allow(dead_code)]
-    pub(crate) tangent_dir: (f32, f32),
     pub(crate) span_dir: (f32, f32),
-    #[allow(dead_code)]
-    pub(crate) half_width_m: f32,
     pub(crate) half_span_m: f32,
     pub(crate) abutment_neg_m: (f32, f32),
     pub(crate) abutment_pos_m: (f32, f32),
@@ -165,14 +134,6 @@ pub(crate) struct OutdoorBuilder {
 
 impl OutdoorBuilder {
     pub(crate) fn new(w: i32, h: i32, seed: i64) -> Self {
-        let mid_y = (h / 2) as f32;
-        let sara_y = (h / 2 - 1).max(1) as f32;
-        let spawn_pads_m = vec![
-            (2.5, sara_y + 0.5),
-            (2.5, mid_y + 0.5),
-            ((w - 3) as f32 + 0.5, mid_y + 0.5),
-            ((w - 3) as f32 + 0.5, ((h / 2 + 1).min(h - 2)) as f32 + 0.5),
-        ];
         Self {
             w,
             h,
@@ -181,14 +142,26 @@ impl OutdoorBuilder {
             edge_idx: WallEdgeIndex::from_edges(w, h, &[]),
             props: Vec::new(),
             surfaces: Vec::new(),
-            spawn_pads_m,
+            spawn_pads_m: default_spawn_pads(w, h),
             tree_centers_m: Vec::new(),
         }
     }
 
     #[inline]
     pub(crate) fn cm(v_m: f32) -> i32 {
-        (v_m * 100.0).round() as i32
+        cm(v_m)
+    }
+
+    pub(crate) fn as_floor_draft(&mut self) -> FloorDraft<'_> {
+        FloorDraft {
+            edges: &mut self.edges,
+            edge_idx: Some(&mut self.edge_idx),
+            props: &mut self.props,
+            surfaces: &mut self.surfaces,
+            spawn_pads: &self.spawn_pads_m,
+            w: self.w,
+            h: self.h,
+        }
     }
 
     pub(crate) fn put_edge(
@@ -199,29 +172,19 @@ impl OutdoorBuilder {
         kind: WallEdgeKind,
         material: MaterialClass,
     ) {
-        let valid = match side {
-            EdgeSide::West => x >= 0 && x <= self.w && y >= 0 && y < self.h,
-            EdgeSide::North => x >= 0 && x < self.w && y >= 0 && y <= self.h,
-        };
-        if !valid {
-            return;
-        }
-        let edge = MapWallEdge {
-            x,
-            y,
-            side,
-            kind,
-            material,
-        };
-        self.edge_idx.set(x, y, side, Some(kind));
-        match self
-            .edges
-            .iter_mut()
-            .find(|o| o.x == x && o.y == y && o.side == side)
-        {
-            Some(existing) => *existing = edge,
-            None => self.edges.push(edge),
-        }
+        upsert_wall_edge(
+            &mut self.edges,
+            Some(&mut self.edge_idx),
+            self.w,
+            self.h,
+            MapWallEdge {
+                x,
+                y,
+                side,
+                kind,
+                material,
+            },
+        );
     }
 
     /// Removes any structural edge at `(x, y, side)` (open compound gate or breezeway).
@@ -262,18 +225,8 @@ impl OutdoorBuilder {
         variant_seed: u32,
     ) -> usize {
         let idx = self.surfaces.len();
-        self.surfaces.push(MapSurfaceFeature {
-            kind,
-            shape: SurfaceShapeKind::RibbonSpline,
-            points_cm: ctrl_m
-                .iter()
-                .map(|&(x, y)| MapPointCm::new(Self::cm(x), Self::cm(y)))
-                .collect(),
-            width_cm,
-            border_style_cm: 0,
-            variant_seed,
-            tint_rgb: None,
-        });
+        self.surfaces
+            .push(ribbon_surface_m(kind, ctrl_m, width_cm, variant_seed));
         idx
     }
 
@@ -286,18 +239,8 @@ impl OutdoorBuilder {
         variant_seed: u32,
     ) -> usize {
         let idx = self.surfaces.len();
-        self.surfaces.push(MapSurfaceFeature {
-            kind,
-            shape: SurfaceShapeKind::Polygon,
-            points_cm: pts_m
-                .iter()
-                .map(|&(x, y)| MapPointCm::new(Self::cm(x), Self::cm(y)))
-                .collect(),
-            width_cm: 0,
-            border_style_cm: corner_radius_cm,
-            variant_seed,
-            tint_rgb: None,
-        });
+        self.surfaces
+            .push(poly_surface_m(kind, pts_m, corner_radius_cm, variant_seed));
         idx
     }
 
@@ -423,9 +366,7 @@ impl OutdoorBuilder {
         self.add_polygon_surface(SurfaceFeatureKind::BridgeDeck, &corners, 14, seed);
         Some(BridgeCrossingSpec {
             center_m: cand.center,
-            tangent_dir: (tx, ty),
             span_dir: (sx, sy),
-            half_width_m: hw,
             half_span_m: hs,
             abutment_neg_m: (cx - sx * hs, cy - sy * hs),
             abutment_pos_m: (cx + sx * hs, cy + sy * hs),
@@ -655,6 +596,68 @@ impl OutdoorBuilder {
         }
     }
 
+    pub(crate) fn try_place_m(
+        &mut self,
+        kind: PropKind,
+        pos_m: (f32, f32),
+        rot_deg: i32,
+        allow_on_pavement: bool,
+    ) -> bool {
+        self.try_place_cm(kind, Self::cm(pos_m.0), Self::cm(pos_m.1), rot_deg, None, allow_on_pavement)
+    }
+
+    pub(crate) fn try_place_rot_m(
+        &mut self,
+        kind: PropKind,
+        pos_m: (f32, f32),
+        rot_range: (i32, i32),
+        allow_on_pavement: bool,
+    ) -> bool {
+        let rot = self.rng.range(rot_range.0, rot_range.1);
+        self.try_place_m(kind, pos_m, rot, allow_on_pavement)
+    }
+
+    pub(crate) fn place_batch_m(
+        &mut self,
+        items: &[(PropKind, f32, f32, i32)],
+        allow_on_pavement: bool,
+    ) {
+        for &(kind, x_m, y_m, rot_deg) in items {
+            let _ = self.try_place_m(kind, (x_m, y_m), rot_deg, allow_on_pavement);
+        }
+    }
+
+    pub(crate) fn place_cm_batch(&mut self, items: &[(PropKind, i32, i32, i32)]) {
+        for &(kind, x_cm, y_cm, rot_deg) in items {
+            let _ = self.try_place_cm(kind, x_cm, y_cm, rot_deg, None, true);
+        }
+    }
+
+    fn place_ribbon_prop(
+        &mut self,
+        kind: PropKind,
+        ribbon_idx: usize,
+        opts: RibbonPropOpts,
+    ) -> bool {
+        let Some(surf) = self.surfaces.get(ribbon_idx).cloned() else {
+            return false;
+        };
+        let Some((pos, (tx, ty))) = ribbon_point_and_tangent_at_fraction(&surf, opts.frac) else {
+            return false;
+        };
+        let (nx, ny) = (-ty, tx);
+        let cx_m = pos.0 + nx * opts.lateral_offset_m;
+        let cy_m = pos.1 + ny * opts.lateral_offset_m;
+        let base_rot = if opts.vehicle_facing {
+            vehicle_forward_rot_deg(tx, ty)
+        } else {
+            along_tangent_rot_deg(tx, ty)
+        };
+        let rot =
+            (base_rot + self.rng.range(-opts.jitter_deg, opts.jitter_deg + 1)).rem_euclid(360);
+        self.try_place_m(kind, (cx_m, cy_m), rot, opts.allow_on_pavement)
+    }
+
     /// Places a tangent-aligned vehicle (`Car` or `UtilityVan`) along `ribbon_idx` shoulder/lane.
     pub(crate) fn place_vehicle_along_ribbon(
         &mut self,
@@ -664,18 +667,17 @@ impl OutdoorBuilder {
         lateral_offset_m: f32,
         jitter_deg: i32,
     ) -> bool {
-        let Some(surf) = self.surfaces.get(ribbon_idx).cloned() else {
-            return false;
-        };
-        let Some((pos, (tx, ty))) = ribbon_point_and_tangent_at_fraction(&surf, frac) else {
-            return false;
-        };
-        let (nx, ny) = (-ty, tx);
-        let cx_m = pos.0 + nx * lateral_offset_m;
-        let cy_m = pos.1 + ny * lateral_offset_m;
-        let base_rot = vehicle_forward_rot_deg(tx, ty);
-        let rot = (base_rot + self.rng.range(-jitter_deg, jitter_deg + 1)).rem_euclid(360);
-        self.try_place_cm(kind, Self::cm(cx_m), Self::cm(cy_m), rot, None, true)
+        self.place_ribbon_prop(
+            kind,
+            ribbon_idx,
+            RibbonPropOpts {
+                frac,
+                lateral_offset_m,
+                jitter_deg,
+                vehicle_facing: true,
+                allow_on_pavement: true,
+            },
+        )
     }
 
     /// Places a bench or barrier aligned parallel to `ribbon_idx` tangent + subtle natural offset.
@@ -688,26 +690,19 @@ impl OutdoorBuilder {
         jitter_deg: i32,
         allow_on_pavement: bool,
     ) -> bool {
-        let Some(surf) = self.surfaces.get(ribbon_idx).cloned() else {
-            return false;
-        };
-        let Some((pos, (tx, ty))) = ribbon_point_and_tangent_at_fraction(&surf, frac) else {
-            return false;
-        };
-        let (nx, ny) = (-ty, tx);
-        let cx_m = pos.0 + nx * lateral_offset_m;
-        let cy_m = pos.1 + ny * lateral_offset_m;
-        let base_rot = along_tangent_rot_deg(tx, ty);
-        let rot = (base_rot + self.rng.range(-jitter_deg, jitter_deg + 1)).rem_euclid(360);
-        self.try_place_cm(
+        self.place_ribbon_prop(
             kind,
-            Self::cm(cx_m),
-            Self::cm(cy_m),
-            rot,
-            None,
-            allow_on_pavement,
+            ribbon_idx,
+            RibbonPropOpts {
+                frac,
+                lateral_offset_m,
+                jitter_deg,
+                vehicle_facing: false,
+                allow_on_pavement,
+            },
         )
     }
+
     /// Places a street/plaza prop on pavement or turf while refusing asphalt, water channels, or interiors.
     pub(crate) fn try_place_off_road_cm(
         &mut self,
@@ -733,33 +728,19 @@ impl OutdoorBuilder {
 
     /// Prunes completely occluded surfaces and trims excess blocking props until 100% connected.
     pub(crate) fn finalize_connected(mut self) -> ProceduralSector {
-        crate::map_surface_queries::prune_occluded_surfaces(&mut self.surfaces, self.w, self.h);
-        loop {
-            if all_walkable_areas_connected(self.w, self.h, &self.edges, &self.props) {
-                return ProceduralSector {
-                    wall_edges: self.edges,
-                    props: self.props,
-                    surfaces: self.surfaces,
-                    ..ProceduralSector::default()
-                };
-            }
-            match self
-                .props
-                .iter()
-                .rposition(|p| prop_spec(p.kind).obstruction == PropObstruction::FullObstacle)
-            {
-                Some(i) => {
-                    self.props.remove(i);
-                }
-                None => {
-                    return ProceduralSector {
-                        wall_edges: self.edges,
-                        props: self.props,
-                        surfaces: self.surfaces,
-                        ..ProceduralSector::default()
-                    };
-                }
-            }
+        trim_obstacles_until_connected(
+            self.w,
+            self.h,
+            &self.edges,
+            &mut self.props,
+            &mut self.surfaces,
+            None,
+        );
+        ProceduralSector {
+            wall_edges: self.edges,
+            props: self.props,
+            surfaces: self.surfaces,
+            ..ProceduralSector::default()
         }
     }
 }
@@ -772,14 +753,7 @@ pub fn generate_outdoor_sector(
     height: i32,
     seed: i64,
 ) -> ProceduralSector {
-    let w = width.clamp(
-        crate::tactical_map::MIN_SECTOR_DIM,
-        crate::tactical_map::MAX_SECTOR_DIM,
-    );
-    let h = height.clamp(
-        crate::tactical_map::MIN_SECTOR_DIM,
-        crate::tactical_map::MAX_SECTOR_DIM,
-    );
+    let (w, h) = crate::map_gen_common::clamp_sector_dims(width, height);
     let mut b = OutdoorBuilder::new(w, h, seed);
 
     match style {
@@ -796,6 +770,7 @@ pub fn generate_outdoor_sector(
 mod tests {
     use super::*;
     use crate::map_surface_geom::topmost_surface_at_m;
+    use crate::tactical_map_geom::all_walkable_areas_connected;
 
     #[test]
     fn outdoor_sectors_emit_smooth_surfaces_and_continuous_non45_rotations() {

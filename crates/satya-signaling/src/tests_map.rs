@@ -1529,7 +1529,7 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
             satya_schema::MapSurveillanceNode {
                 node_id: "cam-public".to_string(),
                 label: "Clinic Vestibule Camera".to_string(),
-                node_kind_code: "DOME_CAMERA".to_string(),
+                node_kind_code: satya_schema::SurveillanceNodeKind::AlprTrafficCamera,
                 floor_index: 0,
                 x_cm: 150,
                 y_cm: 150,
@@ -1542,7 +1542,7 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
             satya_schema::MapSurveillanceNode {
                 node_id: "cam-covert-gm".to_string(),
                 label: "COVERT_GM_PINHOLE_77".to_string(),
-                node_kind_code: "COVERT_MIC".to_string(),
+                node_kind_code: satya_schema::SurveillanceNodeKind::PassiveAcousticGunshotArray,
                 floor_index: 0,
                 x_cm: 550,
                 y_cm: 450,

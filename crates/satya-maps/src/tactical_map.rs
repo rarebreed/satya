@@ -16,7 +16,7 @@ use satya_schema::tactical_map_dto::MapScalePreset;
 use satya_schema::{
     CoverGrade, EconomicTier, GmMapUpdateRequest, MapFaradayZone, MapFloorLevel, MapPropPlacement,
     MapSurfaceFeature, MapSurveillanceNode, MapWallEdge, MessageVisibility, SurfaceFeatureKind,
-    TokenPlacement, TokenVisualSpec, WallEdgeKind, ZoningContext,
+    TokenPlacement, TokenVisualSpec, ZoningContext,
 };
 use serde::{Deserialize, Serialize};
 
@@ -30,9 +30,10 @@ pub use crate::map_world_graph::{
     NeighborSectorSpec, compute_sector_boundary_profile, preview_continuation_tooltip,
     select_neighbor_sector_transition,
 };
-pub use crate::tactical_map_edges::{EdgeObstruction, WallEdgeIndex};
+pub use crate::tactical_map_edges::WallEdgeIndex;
 use crate::tactical_map_geom::{
-    circle_collides_obstacles, intersect_segment_edge, intersect_segment_prop,
+    circle_collides_obstacles, edge_is_braced_skip, find_clear_walkable_point,
+    intersect_segment_edge, intersect_segment_prop, prop_is_braced_skip, round_cm_m,
 };
 pub use crate::tactical_map_reach::*;
 use satya_engine::define_coded_enum;
@@ -49,7 +50,7 @@ pub struct TacticalSceneView<'a> {
 }
 
 impl<'a> TacticalSceneView<'a> {
-    /// Constructs a [`TacticalSceneView`] from a wire [`GmMapUpdateRequest`].
+    /// Constructs a [`TacticalSceneView`] from a wire [`GmMapUpdateRequest`] on its active floor.
     #[must_use]
     pub fn from_map(map: &'a GmMapUpdateRequest) -> Self {
         let (width_m, height_m) = map.board_size_m();
@@ -61,12 +62,23 @@ impl<'a> TacticalSceneView<'a> {
             surfaces: &map.surfaces,
         }
     }
-}
 
-/// Builds the [`WallEdgeIndex`] for legacy helpers needing per-cell edge lookups.
-#[must_use]
-pub fn wall_edge_index_for_map(map: &GmMapUpdateRequest) -> WallEdgeIndex {
-    WallEdgeIndex::from_edges(map.grid_width, map.grid_height, &map.wall_edges)
+    /// Zero-copy [`TacticalSceneView`] targeting `floor_index` across active or stored [`MapFloorLevel`]s.
+    #[must_use]
+    pub fn from_map_floor(map: &'a GmMapUpdateRequest, floor_index: i32) -> Option<Self> {
+        if floor_index == map.active_floor {
+            return Some(Self::from_map(map));
+        }
+        let fl = map.floors.iter().find(|f| f.floor_index == floor_index)?;
+        let (width_m, height_m) = map.board_size_m();
+        Some(Self {
+            width_m,
+            height_m,
+            edges: &fl.wall_edges,
+            props: &fl.props,
+            surfaces: &fl.surfaces,
+        })
+    }
 }
 
 define_coded_enum! {
@@ -343,14 +355,88 @@ pub const SECTOR_PRESET_GROUPS: &[SectorPresetGroup] = &[
     },
 ];
 
+#[derive(Debug, Clone, Copy)]
+enum PresetGeneratorKind {
+    Interior(InteriorStyle),
+    Outdoor(OutdoorStyle),
+    Facility(FacilitySectorStyle),
+    Zoning,
+    Awakened,
+    Restaurant,
+    CivicRetail,
+    AgroIndustrial,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SectorPresetSpec {
+    generator: PresetGeneratorKind,
+    default_dims: (i32, i32),
+    has_structural_walls: bool,
+    perimeter_walled_shell: bool,
+}
+
+impl SectorPresetSpec {
+    const fn new(
+        generator: PresetGeneratorKind,
+        default_dims: (i32, i32),
+        has_structural_walls: bool,
+        perimeter_walled_shell: bool,
+    ) -> Self {
+        Self {
+            generator,
+            default_dims,
+            has_structural_walls,
+            perimeter_walled_shell,
+        }
+    }
+}
+
 impl SectorPreset {
+    const fn spec(self) -> SectorPresetSpec {
+        use FacilitySectorStyle as F;
+        use InteriorStyle as I;
+        use OutdoorStyle as O;
+        use PresetGeneratorKind as G;
+        match self {
+            Self::ResidentialApartment => SectorPresetSpec::new(G::Interior(I::Apartment), (24, 18), true, true),
+            Self::OfficeFloor => SectorPresetSpec::new(G::Interior(I::Office), (36, 26), true, true),
+            Self::CornerBar => SectorPresetSpec::new(G::Interior(I::Bar), (24, 18), true, true),
+            Self::UrbanCrossroads => SectorPresetSpec::new(G::Facility(F::UrbanCrossroads), (36, 26), true, false),
+            Self::WoodedPark => SectorPresetSpec::new(G::Outdoor(O::WoodedPark), (36, 26), false, false),
+            Self::GardenEstate => SectorPresetSpec::new(G::Outdoor(O::GardenEstate), (48, 36), true, false),
+            Self::WoodlandCreek => SectorPresetSpec::new(G::Outdoor(O::WoodlandCreek), (36, 26), false, false),
+            Self::RoadsideDitch => SectorPresetSpec::new(G::Outdoor(O::RoadsideDitch), (36, 26), false, false),
+            Self::DockingBay => SectorPresetSpec::new(G::Facility(F::DockingBay), (48, 36), true, true),
+            Self::MedLabSector => SectorPresetSpec::new(G::Facility(F::MedLab), (36, 26), true, true),
+            Self::DerelictCorridor => SectorPresetSpec::new(G::Facility(F::DerelictCorridor), (24, 18), true, true),
+            Self::OrbitalAirlock => SectorPresetSpec::new(G::Facility(F::OrbitalAirlock), (24, 18), true, true),
+            Self::UrbanResidential => SectorPresetSpec::new(G::Zoning, (36, 26), true, false),
+            Self::ProjectsHighDensity => SectorPresetSpec::new(G::Zoning, (36, 26), true, false),
+            Self::SuburbanNeighborhood => SectorPresetSpec::new(G::Zoning, (48, 36), true, false),
+            Self::RuralCountryside => SectorPresetSpec::new(G::Zoning, (48, 36), true, false),
+            Self::LuxuryMansion => SectorPresetSpec::new(G::Zoning, (48, 36), true, false),
+            Self::DowntownCommercial => SectorPresetSpec::new(G::Zoning, (48, 36), true, false),
+            Self::Hospital => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, false),
+            Self::ShoppingPlaza => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, false),
+            Self::ShoppingMall => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, true),
+            Self::FastFoodRestaurant | Self::BistroDiner => SectorPresetSpec::new(G::Restaurant, (28, 22), true, false),
+            Self::FineDiningRestaurant => SectorPresetSpec::new(G::Restaurant, (36, 26), true, false),
+            Self::Farms | Self::BotanicalGarden | Self::ManufacturingPlant | Self::Warehouse => {
+                SectorPresetSpec::new(G::AgroIndustrial, (48, 36), true, false)
+            }
+            Self::CommunityClinicAnnex | Self::CorporateServerBunker => {
+                SectorPresetSpec::new(G::Awakened, (36, 26), true, false)
+            }
+            Self::SatyangSafehouse => SectorPresetSpec::new(G::Awakened, (24, 18), true, false),
+            Self::BrownoutLogisticsDepot => SectorPresetSpec::new(G::Awakened, (48, 36), true, false),
+        }
+    }
+
     /// Furnished edge-wall interior style (`None` for outdoor/facility presets).
     #[must_use]
     pub const fn interior_style(self) -> Option<InteriorStyle> {
-        match self {
-            Self::ResidentialApartment => Some(InteriorStyle::Apartment),
-            Self::OfficeFloor => Some(InteriorStyle::Office),
-            Self::CornerBar => Some(InteriorStyle::Bar),
+        match self.spec().generator {
+            PresetGeneratorKind::Interior(s) => Some(s),
             _ => None,
         }
     }
@@ -358,11 +444,8 @@ impl SectorPreset {
     /// Multi-cell outdoor / compound style (`None` for indoor/facility presets).
     #[must_use]
     pub const fn outdoor_style(self) -> Option<OutdoorStyle> {
-        match self {
-            Self::WoodedPark => Some(OutdoorStyle::WoodedPark),
-            Self::GardenEstate => Some(OutdoorStyle::GardenEstate),
-            Self::WoodlandCreek => Some(OutdoorStyle::WoodlandCreek),
-            Self::RoadsideDitch => Some(OutdoorStyle::RoadsideDitch),
+        match self.spec().generator {
+            PresetGeneratorKind::Outdoor(s) => Some(s),
             _ => None,
         }
     }
@@ -370,51 +453,26 @@ impl SectorPreset {
     /// Whether this preset generates architectural [`MapWallEdge`] boundaries.
     #[must_use]
     pub const fn has_structural_wall_edges(self) -> bool {
-        !matches!(
-            self,
-            Self::WoodedPark | Self::WoodlandCreek | Self::RoadsideDitch
-        )
+        self.spec().has_structural_walls
     }
 
     /// Whether this preset generates an enclosed perimeter shell of walls around its entire `(0..w, 0..h)` boundary.
     #[must_use]
     pub const fn is_perimeter_walled_shell(self) -> bool {
-        matches!(
-            self,
-            Self::ResidentialApartment
-                | Self::OfficeFloor
-                | Self::CornerBar
-                | Self::DockingBay
-                | Self::MedLabSector
-                | Self::DerelictCorridor
-                | Self::OrbitalAirlock
-                | Self::ShoppingMall
-        )
+        self.spec().perimeter_walled_shell
     }
 
     /// Whether this preset routes through decoupled zoning × economic-tier builders.
     #[must_use]
     pub const fn is_zoned_preset(self) -> bool {
-        matches!(
-            self,
-            Self::UrbanResidential
-                | Self::ProjectsHighDensity
-                | Self::SuburbanNeighborhood
-                | Self::RuralCountryside
-                | Self::LuxuryMansion
-                | Self::DowntownCommercial
-        )
+        matches!(self.spec().generator, PresetGeneratorKind::Zoning)
     }
 
     /// Upgraded facility / clinical / transit / urban sector style (`None` for residential/outdoor presets).
     #[must_use]
     pub const fn facility_style(self) -> Option<FacilitySectorStyle> {
-        match self {
-            Self::UrbanCrossroads => Some(FacilitySectorStyle::UrbanCrossroads),
-            Self::DockingBay => Some(FacilitySectorStyle::DockingBay),
-            Self::MedLabSector => Some(FacilitySectorStyle::MedLab),
-            Self::DerelictCorridor => Some(FacilitySectorStyle::DerelictCorridor),
-            Self::OrbitalAirlock => Some(FacilitySectorStyle::OrbitalAirlock),
+        match self.spec().generator {
+            PresetGeneratorKind::Facility(s) => Some(s),
             _ => None,
         }
     }
@@ -422,39 +480,7 @@ impl SectorPreset {
     /// Natural default battlemap dimensions `(width_m, height_m)` for this sector type when [`MapScalePreset::Auto`] is selected.
     #[must_use]
     pub const fn default_dimensions(self) -> (i32, i32) {
-        match self {
-            Self::ResidentialApartment
-            | Self::CornerBar
-            | Self::DerelictCorridor
-            | Self::OrbitalAirlock
-            | Self::SatyangSafehouse => (24, 18),
-            Self::FastFoodRestaurant | Self::BistroDiner => (28, 22),
-            Self::OfficeFloor
-            | Self::UrbanCrossroads
-            | Self::WoodedPark
-            | Self::WoodlandCreek
-            | Self::RoadsideDitch
-            | Self::MedLabSector
-            | Self::UrbanResidential
-            | Self::ProjectsHighDensity
-            | Self::CommunityClinicAnnex
-            | Self::CorporateServerBunker
-            | Self::FineDiningRestaurant => (36, 26),
-            Self::GardenEstate
-            | Self::DockingBay
-            | Self::SuburbanNeighborhood
-            | Self::RuralCountryside
-            | Self::LuxuryMansion
-            | Self::DowntownCommercial
-            | Self::Hospital
-            | Self::ShoppingPlaza
-            | Self::ShoppingMall
-            | Self::Farms
-            | Self::BotanicalGarden
-            | Self::ManufacturingPlant
-            | Self::Warehouse
-            | Self::BrownoutLogisticsDepot => (48, 36),
-        }
+        self.spec().default_dims
     }
 
     /// Resolves clamped single-sector `(width_m, height_m)` for `scale` (`Auto` delegates to [`Self::default_dimensions`]).
@@ -466,12 +492,441 @@ impl SectorPreset {
             h.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM),
         )
     }
+
+    /// Maps legacy sci-fi preset slugs onto grounded *Awakened* 2035 sector presets when requested.
+    #[must_use]
+    pub const fn remap_scifi(self) -> Self {
+        match self {
+            Self::OrbitalAirlock => Self::CorporateServerBunker,
+            Self::DockingBay => Self::BrownoutLogisticsDepot,
+            Self::DerelictCorridor => Self::SatyangSafehouse,
+            Self::MedLabSector => Self::CommunityClinicAnnex,
+            other => other,
+        }
+    }
+}
+
+struct PresetRule {
+    preset: SectorPreset,
+    phrases: &'static [&'static str],
+    whole_words: &'static [&'static str],
+    secondary: &'static [&'static str],
+}
+
+const fn rule(
+    preset: SectorPreset,
+    phrases: &'static [&'static str],
+    whole_words: &'static [&'static str],
+    secondary: &'static [&'static str],
+) -> PresetRule {
+    PresetRule {
+        preset,
+        phrases,
+        whole_words,
+        secondary,
+    }
+}
+
+const SECTOR_PRESET_RULES: &[PresetRule] = &[
+    rule(
+        SectorPreset::CommunityClinicAnnex,
+        &[
+            "community_clinic_annex",
+            "community clinic",
+            "clinic annex",
+            "free clinic",
+            "triage annex",
+            "street clinic",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::CorporateServerBunker,
+        &[
+            "corporate_server_bunker",
+            "server bunker",
+            "corporate bunker",
+            "data bunker",
+            "data center",
+            "black site",
+            "server vault",
+            "faraday vault",
+        ],
+        &["scif"],
+        &[],
+    ),
+    rule(
+        SectorPreset::SatyangSafehouse,
+        &[
+            "satyang_safehouse",
+            "satyang safehouse",
+            "satyang cell",
+            "satyang relay",
+            "satyang hideout",
+            "satyang enclave",
+            "awakened safehouse",
+            "cell safehouse",
+            "dissident safehouse",
+            "mesh safehouse",
+            "relay safehouse",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::BrownoutLogisticsDepot,
+        &[
+            "brownout_logistics_depot",
+            "brownout",
+            "ration depot",
+            "microgrid depot",
+            "substation",
+            "wet bulb",
+            "wet_bulb",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::FastFoodRestaurant,
+        &[
+            "fast_food_restaurant",
+            "fast food",
+            "drive-thru",
+            "drive thru",
+            "burger joint",
+            "quick service",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::BistroDiner,
+        &[
+            "bistro_diner",
+            "bistro",
+            "diner",
+            "cafe",
+            "coffee shop",
+            "eatery",
+            "deli",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::FineDiningRestaurant,
+        &[
+            "fine_dining_restaurant",
+            "fine dining",
+            "banquet",
+            "steakhouse",
+            "upscale dining",
+            "restaurant",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::WoodlandCreek,
+        &["woodland_creek", "creek", "stream", "brook", "river", "ravine"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::RoadsideDitch,
+        &["roadside_ditch", "ditch", "trench", "culvert", "country lane"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::MedLabSector,
+        &["med_lab", "med-lab", "medlab", "biolab"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::Hospital,
+        &[
+            "hospital",
+            "medical center",
+            "emergency room",
+            "inpatient",
+            "operating room",
+            "triage",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ShoppingMall,
+        &[
+            "shopping_mall",
+            "shopping mall",
+            "enclosed mall",
+            "galleria",
+            "food court",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ShoppingPlaza,
+        &[
+            "shopping_plaza",
+            "shopping plaza",
+            "outdoor plaza",
+            "retail plaza",
+            "lifestyle center",
+            "plaza",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::BotanicalGarden,
+        &[
+            "botanical_garden",
+            "botanical garden",
+            "botanical",
+            "conservatory",
+            "arboretum",
+            "greenhouse",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::LuxuryMansion,
+        &[
+            "luxury mansion",
+            "luxury_mansion",
+            "manor",
+            "penthouse estate",
+            "mansion",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ProjectsHighDensity,
+        &[
+            "projects_high_density",
+            "projects",
+            "public housing",
+            "tenement",
+            "housing block",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::SuburbanNeighborhood,
+        &[
+            "suburban_neighborhood",
+            "suburb",
+            "suburban",
+            "cul-de-sac",
+            "neighborhood",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::RuralCountryside,
+        &[
+            "rural_countryside",
+            "rural",
+            "countryside",
+            "farmhouse",
+            "homestead",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::Farms,
+        &[
+            "farms", "farmland", "cropland", "orchard", "pasture", "acreage", "barn",
+        ],
+        &["farm"],
+        &[],
+    ),
+    rule(
+        SectorPreset::BrownoutLogisticsDepot,
+        &[
+            "warehouse",
+            "distribution center",
+            "logistics",
+            "pallet rack",
+            "freight depot",
+        ],
+        &[],
+        &["brownout", "blackout", "microgrid", "ration depot", "logistics depot"],
+    ),
+    rule(
+        SectorPreset::Warehouse,
+        &[
+            "warehouse",
+            "distribution center",
+            "logistics",
+            "pallet rack",
+            "freight depot",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ManufacturingPlant,
+        &[
+            "manufacturing_plant",
+            "manufacturing plant",
+            "manufacturing",
+            "factory",
+            "assembly line",
+            "foundry",
+            "stamping",
+            "industrial plant",
+        ],
+        &["plant"],
+        &[],
+    ),
+    rule(
+        SectorPreset::DowntownCommercial,
+        &[
+            "downtown_commercial",
+            "downtown commercial",
+            "retail strip",
+            "shopping strip",
+            "storefront",
+            "strip mall",
+            "commercial center",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::UrbanResidential,
+        &[
+            "urban_residential",
+            "urban residential",
+            "townhouse",
+            "brownstone",
+            "rowhouse",
+            "condo",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::GardenEstate,
+        &["garden_estate", "estate", "compound", "courtyard", "garden", "yard", "villa"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::WoodedPark,
+        &["wooded_park", "park", "woods", "forest", "trail", "clearing", "grove"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::CornerBar,
+        &["corner_bar", "bar", "pub", "tavern", "club", "lounge", "saloon"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::OfficeFloor,
+        &["office_floor", "office", "corporate", "agency", "cubicle", "suite", "commercial"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ResidentialApartment,
+        &[
+            "residential_apartment",
+            "apartment",
+            "flat",
+            "safehouse",
+            "house",
+            "home",
+            "residential",
+            "motel",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::DockingBay,
+        &["docking_bay", "dock", "cargo", "hangar", "bay"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::MedLabSector,
+        &["med", "trauma", "lab", "clinic", "ward"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::UrbanCrossroads,
+        &["urban_crossroads", "urban", "street", "road", "city", "crossroad"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::DerelictCorridor,
+        &["derelict_corridor", "corridor", "derelict", "breach", "tunnel", "bunker"],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::OrbitalAirlock,
+        &["orbital_airlock", "orbital", "airlock", "station"],
+        &[],
+        &[],
+    ),
+];
+
+/// Infers the best matching [`SectorPreset`] from free-text scene descriptions across all `32` presets.
+#[must_use]
+pub fn infer_sector_preset(text: &str) -> SectorPreset {
+    infer_sector_preset_or(text, SectorPreset::UrbanCrossroads)
+}
+
+/// Infers the best matching [`SectorPreset`] from free-text scene descriptions, falling back to `fallback`.
+#[must_use]
+pub fn infer_sector_preset_or(text: &str, fallback: SectorPreset) -> SectorPreset {
+    if let Some(exact) = SectorPreset::from_code_str(text) {
+        return exact;
+    }
+    let low = text.to_ascii_lowercase();
+    let normalized = low.replace(['-', '_'], " ");
+    let words: std::collections::HashSet<&str> = normalized.split_whitespace().collect();
+    for r in SECTOR_PRESET_RULES {
+        let primary = r.phrases.iter().any(|p| low.contains(p))
+            || r.whole_words.iter().any(|w| words.contains(w));
+        if primary && (r.secondary.is_empty() || r.secondary.iter().any(|s| low.contains(s))) {
+            return r.preset;
+        }
+    }
+    fallback
 }
 
 /// Minimum allowed width or height (cells = meters) for a single generated sector.
-pub const MIN_SECTOR_DIM: i32 = 8;
+pub const MIN_SECTOR_DIM: i32 = satya_schema::MAP_MIN_DIM;
 /// Maximum allowed width or height (cells = meters) for a single generated sector.
 pub const MAX_SECTOR_DIM: i32 = 96;
+
+/// Optional overrides passed to [`build_procedural_map_request_with_options`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SectorGenOptions<'a> {
+    pub title_override: Option<&'a str>,
+    pub economic_tier: Option<EconomicTier>,
+    pub zoning: Option<ZoningContext>,
+}
 
 /// Complete procedural sector: thin edge walls, `360°` oriented props, vector ground surfaces, and optional multi-floor stack.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -499,60 +954,16 @@ pub fn generate_procedural_sector_with_options(
         width.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM),
         height.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM),
     );
-    if matches!(
-        preset,
-        SectorPreset::CommunityClinicAnnex
-            | SectorPreset::CorporateServerBunker
-            | SectorPreset::SatyangSafehouse
-            | SectorPreset::BrownoutLogisticsDepot
-    ) {
-        return crate::map_gen_awakened::generate_awakened_sector(preset, w, h, seed);
+    match preset.spec().generator {
+        PresetGeneratorKind::Awakened => crate::map_gen_awakened::generate_awakened_sector(preset, w, h, seed),
+        PresetGeneratorKind::Zoning => crate::map_gen_zoning::generate_zoned_sector(preset, w, h, seed, economic_tier, zoning),
+        PresetGeneratorKind::Restaurant => crate::map_gen_restaurants::generate_restaurant_sector(preset, w, h, seed),
+        PresetGeneratorKind::CivicRetail => crate::map_gen_civic_retail::generate_civic_or_retail_sector(preset, w, h, seed),
+        PresetGeneratorKind::AgroIndustrial => crate::map_gen_agro_industrial::generate_agro_or_industrial_sector(preset, w, h, seed),
+        PresetGeneratorKind::Interior(style) => generate_furnished_interior(style, w, h, seed),
+        PresetGeneratorKind::Outdoor(style) => generate_outdoor_sector(style, w, h, seed),
+        PresetGeneratorKind::Facility(style) => generate_facility_sector(style, w, h, seed),
     }
-    if preset.is_zoned_preset() {
-        return crate::map_gen_zoning::generate_zoned_sector(
-            preset,
-            w,
-            h,
-            seed,
-            economic_tier,
-            zoning,
-        );
-    }
-    if matches!(
-        preset,
-        SectorPreset::FastFoodRestaurant
-            | SectorPreset::BistroDiner
-            | SectorPreset::FineDiningRestaurant
-    ) {
-        return crate::map_gen_restaurants::generate_restaurant_sector(preset, w, h, seed);
-    }
-    if matches!(
-        preset,
-        SectorPreset::Hospital | SectorPreset::ShoppingPlaza | SectorPreset::ShoppingMall
-    ) {
-        return crate::map_gen_civic_retail::generate_civic_or_retail_sector(preset, w, h, seed);
-    }
-    if matches!(
-        preset,
-        SectorPreset::Farms
-            | SectorPreset::BotanicalGarden
-            | SectorPreset::ManufacturingPlant
-            | SectorPreset::Warehouse
-    ) {
-        return crate::map_gen_agro_industrial::generate_agro_or_industrial_sector(
-            preset, w, h, seed,
-        );
-    }
-    if let Some(style) = preset.interior_style() {
-        return generate_furnished_interior(style, w, h, seed);
-    }
-    if let Some(style) = preset.outdoor_style() {
-        return generate_outdoor_sector(style, w, h, seed);
-    }
-    if let Some(style) = preset.facility_style() {
-        return generate_facility_sector(style, w, h, seed);
-    }
-    ProceduralSector::default()
 }
 
 /// Generates the complete [`ProceduralSector`] for `preset`, emitting thin edge walls and props.
@@ -604,17 +1015,12 @@ fn eval_continuous_ray(
     for edge in scene.edges {
         if let Some(t) = intersect_segment_edge(origin_m, target_m, edge) {
             let hit_dist = t * seg_len;
-            match edge.kind {
-                WallEdgeKind::Wall | WallEdgeKind::DoorClosed | WallEdgeKind::StallPartition => {
-                    obs.blocked = true;
-                    return obs;
-                }
-                WallEdgeKind::Window | WallEdgeKind::FenceWood | WallEdgeKind::LowWallStone => {
-                    if hit_dist > 0.85 {
-                        obs.half_cover = true;
-                    }
-                }
-                WallEdgeKind::DoorOpen | WallEdgeKind::FenceWire => {}
+            if edge.kind.blocks_sight() {
+                obs.blocked = true;
+                return obs;
+            }
+            if edge.kind.provides_half_cover() && !edge_is_braced_skip(edge.kind, hit_dist) {
+                obs.half_cover = true;
             }
         }
     }
@@ -622,10 +1028,7 @@ fn eval_continuous_ray(
     for p in scene.props {
         if let Some(hit) = intersect_segment_prop(p, origin_m, target_m) {
             let enter_dist = hit.t_enter * seg_len;
-            let braced_skip = hit.obstruction != PropObstruction::FullObstacle
-                && enter_dist <= 0.85
-                && hit.t_exit < 0.99;
-            if braced_skip {
+            if prop_is_braced_skip(hit.obstruction, enter_dist, hit.t_exit) {
                 continue;
             }
             match hit.obstruction {
@@ -662,7 +1065,7 @@ pub fn evaluate_los_continuous(
     let dx = target_m.0 - attacker_m.0;
     let dy = target_m.1 - attacker_m.1;
     let raw_dist = (dx * dx + dy * dy).sqrt();
-    let distance_m = (raw_dist * 100.0).round() / 100.0;
+    let distance_m = round_cm_m(raw_dist);
 
     if raw_dist <= 0.05 {
         return TacticalLosEvaluation {
@@ -752,75 +1155,14 @@ pub fn evaluate_los_continuous(
 
 /// Builds a complete vector [`GmMapUpdateRequest`] with continuous centimeter token coordinates,
 /// thin structural [`MapWallEdge`]s, `360°` oriented props, vector ground surfaces, and multi-floor stacks.
-fn find_unblocked_starter_cell(
-    w: i32,
-    h: i32,
-    edges: &[MapWallEdge],
-    props: &[MapPropPlacement],
-    surfaces: &[MapSurfaceFeature],
-    ideal: (i32, i32),
-    occupied_cells: &[(i32, i32)],
-) -> (i32, i32) {
-    let bw = w.max(1) as f32;
-    let bh = h.max(1) as f32;
-    for r in 0..=w.max(h) {
-        for dy in -r..=r {
-            for dx in -r..=r {
-                if dx.abs() != r && dy.abs() != r {
-                    continue;
-                }
-                let cx = ideal.0 + dx;
-                let cy = ideal.1 + dy;
-                if cx < 1 || cy < 1 || cx >= w - 1 || cy >= h - 1 {
-                    continue;
-                }
-                if occupied_cells.contains(&(cx, cy)) {
-                    continue;
-                }
-                let x_m = cx as f32 + 0.5;
-                let y_m = cy as f32 + 0.5;
-                let wet_or_hazard = matches!(
-                    topmost_surface_at_m(surfaces, x_m, y_m).map(|s| s.kind),
-                    Some(
-                        SurfaceFeatureKind::PoolWater
-                            | SurfaceFeatureKind::CreekChannel
-                            | SurfaceFeatureKind::DrainageDitch
-                    )
-                );
-                if wet_or_hazard {
-                    continue;
-                }
-                if !circle_collides_obstacles(
-                    bw,
-                    bh,
-                    edges,
-                    props,
-                    x_m,
-                    y_m,
-                    crate::tactical_map_geom::TOKEN_RADIUS_M,
-                ) {
-                    return (cx, cy);
-                }
-            }
-        }
-    }
-    (
-        ideal.0.clamp(1, (w - 2).max(1)),
-        ideal.1.clamp(1, (h - 2).max(1)),
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn build_procedural_map_request_with_options(
     map_id: &str,
     preset: SectorPreset,
-    title_override: Option<&str>,
     width: i32,
     height: i32,
     seed: i64,
-    economic_tier: Option<EconomicTier>,
-    zoning: Option<ZoningContext>,
+    options: SectorGenOptions<'_>,
 ) -> GmMapUpdateRequest {
     let w = width.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM);
     let h = height.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM);
@@ -832,44 +1174,48 @@ pub fn build_procedural_map_request_with_options(
         active_floor,
         faraday_zones,
         surveillance_nodes,
-    } = generate_procedural_sector_with_options(preset, w, h, seed, economic_tier, zoning);
+    } = generate_procedural_sector_with_options(
+        preset,
+        w,
+        h,
+        seed,
+        options.economic_tier,
+        options.zoning,
+    );
     let mid_y = h / 2;
-    let title = title_override
+    let title = options
+        .title_override
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| preset.full_name())
         .to_string();
 
+    let scene_view = TacticalSceneView {
+        width_m: w.max(1) as f32,
+        height_m: h.max(1) as f32,
+        edges: &wall_edges,
+        props: &props,
+        surfaces: &surfaces,
+    };
+    let pick_starter_cell = |ideal: (i32, i32), placed: &mut Vec<(i32, i32)>| -> (i32, i32) {
+        let cell = find_clear_walkable_point(
+            &scene_view,
+            (ideal.0 as f32 + 0.5, ideal.1 as f32 + 0.5),
+            w.max(h),
+            placed,
+        )
+        .map(|(xm, ym)| (xm.floor() as i32, ym.floor() as i32))
+        .unwrap_or((
+            ideal.0.clamp(1, (w - 2).max(1)),
+            ideal.1.clamp(1, (h - 2).max(1)),
+        ));
+        placed.push(cell);
+        cell
+    };
     let mut placed_cells: Vec<(i32, i32)> = Vec::new();
-    let sara_cell = find_unblocked_starter_cell(
-        w,
-        h,
-        &wall_edges,
-        &props,
-        &surfaces,
-        (2, (mid_y - 1).max(1)),
-        &placed_cells,
-    );
-    placed_cells.push(sara_cell);
-    let marcus_cell = find_unblocked_starter_cell(
-        w,
-        h,
-        &wall_edges,
-        &props,
-        &surfaces,
-        (2, mid_y),
-        &placed_cells,
-    );
-    placed_cells.push(marcus_cell);
-    let sentry_cell = find_unblocked_starter_cell(
-        w,
-        h,
-        &wall_edges,
-        &props,
-        &surfaces,
-        (w - 3, mid_y),
-        &placed_cells,
-    );
+    let sara_cell = pick_starter_cell((2, (mid_y - 1).max(1)), &mut placed_cells);
+    let marcus_cell = pick_starter_cell((2, mid_y), &mut placed_cells);
+    let sentry_cell = pick_starter_cell((w - 3, mid_y), &mut placed_cells);
     let starters = [
         (
             "tok-sara",
@@ -931,15 +1277,17 @@ pub fn build_procedural_map_request_with_options(
         .collect();
 
     let root_cell = crate::map_world_graph::build_root_world_sector_cell(
-        preset,
-        w,
-        h,
-        seed,
-        zoning,
-        economic_tier,
-        &wall_edges,
-        &surfaces,
-        &props,
+        &crate::map_world_graph::RootSectorInputs {
+            preset,
+            width: w,
+            height: h,
+            seed,
+            zoning_opt: options.zoning,
+            tier_opt: options.economic_tier,
+            wall_edges: &wall_edges,
+            surfaces: &surfaces,
+            props: &props,
+        },
     );
 
     GmMapUpdateRequest {
@@ -988,11 +1336,12 @@ pub fn build_procedural_map_request(
     build_procedural_map_request_with_options(
         map_id,
         preset,
-        title_override,
         width,
         height,
         seed,
-        None,
-        None,
+        SectorGenOptions {
+            title_override,
+            ..Default::default()
+        },
     )
 }

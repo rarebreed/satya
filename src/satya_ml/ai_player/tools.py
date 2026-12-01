@@ -497,17 +497,20 @@ def roll_player_d20_action(
     }
 
 
+from satya_py.enums import EdgeSide as _EdgeSide
+
+
 @tool
 def toggle_player_door(
     cell_x: int,
     cell_y: int,
-    side: str = "NORTH",
+    side: str = _EdgeSide.NORTH.value,
     session_id: str = "default",
     player_user_id: str = "ai-player-1",
 ) -> dict[str, Any]:
     """Open or close an unlocked door edge (`NORTH` or `WEST` on grid cell `(cell_x, cell_y)`) within 2.0m of your token."""
     norm_side = side.strip().upper()
-    if norm_side not in {"NORTH", "WEST"}:
+    if norm_side not in set(_EdgeSide):
         return {"error": f"Door side must be 'NORTH' or 'WEST', got '{side}'."}
     payload = {
         "user_id": player_user_id,

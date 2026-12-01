@@ -9,20 +9,24 @@
 //! Sci-fi & clinical bay builders live in [`crate::map_sector_scifi`].
 
 use satya_schema::{
-    EdgeSide, MapPointCm, MapPropPlacement, MapSurfaceFeature, MapWallEdge, MaterialClass,
-    PropKind, SurfaceFeatureKind, SurfaceShapeKind, WallEdgeKind,
+    EdgeSide, MapPropPlacement, MapSurfaceFeature, MapWallEdge, MaterialClass, PropKind,
+    SurfaceFeatureKind, WallEdgeKind,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::map_dressing::{PropObstruction, make_prop, prop_spec};
+use crate::map_dressing::{make_prop, prop_spec};
+pub(crate) use crate::map_gen_common::{
+    CardinalEntry as Side, LotBox as Rect, MapRng as Rng,
+};
+use crate::map_gen_common::{
+    poly_surface_m, ribbon_surface_m, trim_obstacles_until_connected, upsert_wall_edge,
+};
 use crate::map_sector_scifi::{
     build_derelict_corridor, build_docking_bay, build_med_lab, build_orbital_airlock,
 };
 use crate::tactical_map::ProceduralSector;
 use crate::tactical_map_edges::WallEdgeIndex;
-use crate::tactical_map_geom::{
-    all_walkable_areas_connected, prop_crosses_wall_edge, props_overlap_continuous,
-};
+use crate::tactical_map_geom::{prop_crosses_wall_edge, props_overlap_continuous};
 
 /// Upgraded facility / urban layout family corresponding to the five classic sector presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -38,65 +42,6 @@ pub enum FacilitySectorStyle {
 pub(crate) const SURF_BASE: u8 = 0;
 pub(crate) const SURF_CATWALK: u8 = 3;
 pub(crate) const SURF_HAZARD: u8 = 4;
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    pub(crate) fn range(&mut self, lo: i32, hi_excl: i32) -> i32 {
-        if hi_excl <= lo {
-            lo
-        } else {
-            lo + (self.next() % (hi_excl - lo) as u64) as i32
-        }
-    }
-
-    pub(crate) fn chance(&mut self, num: u64, den: u64) -> bool {
-        self.next() % den < num
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Rect {
-    pub(crate) x0: i32,
-    pub(crate) y0: i32,
-    pub(crate) x1: i32,
-    pub(crate) y1: i32,
-}
-
-impl Rect {
-    pub(crate) const fn h(self) -> i32 {
-        self.y1 - self.y0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Side {
-    North,
-    East,
-    South,
-    West,
-}
-
-impl Side {
-    const ALL: [Self; 4] = [Self::North, Self::East, Self::South, Self::West];
-    const fn rot(self) -> i32 {
-        match self {
-            Self::North => 0,
-            Self::East => 90,
-            Self::South => 180,
-            Self::West => 270,
-        }
-    }
-}
 
 pub(crate) struct SectorBuilder {
     pub(crate) w: i32,
@@ -169,20 +114,8 @@ impl SectorBuilder {
         corner_radius_cm: i32,
         variant_seed: u32,
     ) {
-        self.surfaces.push(MapSurfaceFeature {
-            kind,
-            shape: SurfaceShapeKind::Polygon,
-            points_cm: pts_m
-                .iter()
-                .map(|&(x, y)| {
-                    MapPointCm::new((x * 100.0).round() as i32, (y * 100.0).round() as i32)
-                })
-                .collect(),
-            width_cm: 0,
-            border_style_cm: corner_radius_cm,
-            variant_seed,
-            tint_rgb: None,
-        });
+        self.surfaces
+            .push(poly_surface_m(kind, pts_m, corner_radius_cm, variant_seed));
     }
 
     pub(crate) fn add_ribbon_spline(
@@ -192,20 +125,8 @@ impl SectorBuilder {
         width_cm: i32,
         variant_seed: u32,
     ) {
-        self.surfaces.push(MapSurfaceFeature {
-            kind,
-            shape: SurfaceShapeKind::RibbonSpline,
-            points_cm: ctrl_m
-                .iter()
-                .map(|&(x, y)| {
-                    MapPointCm::new((x * 100.0).round() as i32, (y * 100.0).round() as i32)
-                })
-                .collect(),
-            width_cm,
-            border_style_cm: 0,
-            variant_seed,
-            tint_rgb: None,
-        });
+        self.surfaces
+            .push(ribbon_surface_m(kind, ctrl_m, width_cm, variant_seed));
     }
 
     pub(crate) fn add_pillar(&mut self, x: i32, y: i32) {
@@ -224,21 +145,19 @@ impl SectorBuilder {
         kind: WallEdgeKind,
         material: MaterialClass,
     ) {
-        let e = MapWallEdge {
-            x: pos.0,
-            y: pos.1,
-            side,
-            kind,
-            material,
-        };
-        match self
-            .edges
-            .iter_mut()
-            .find(|o| o.x == e.x && o.y == e.y && o.side == e.side)
-        {
-            Some(o) => *o = e,
-            None => self.edges.push(e),
-        }
+        upsert_wall_edge(
+            &mut self.edges,
+            None,
+            self.w,
+            self.h,
+            MapWallEdge {
+                x: pos.0,
+                y: pos.1,
+                side,
+                kind,
+                material,
+            },
+        );
     }
 
     pub(crate) fn perimeter(&mut self, wall_mat: MaterialClass, door_mat: MaterialClass) {
@@ -625,32 +544,12 @@ impl SectorBuilder {
         self.props.retain(|p| {
             prop_spec(p.kind).floor_layer || !pads.iter().any(|&(px, py)| p.covers(px, py))
         });
-        loop {
-            if all_walkable_areas_connected(w, h, &self.edges, &self.props) {
-                return ProceduralSector {
-                    wall_edges: self.edges,
-                    props: self.props,
-                    surfaces: self.surfaces,
-                    ..ProceduralSector::default()
-                };
-            }
-            match self
-                .props
-                .iter()
-                .rposition(|p| prop_spec(p.kind).obstruction == PropObstruction::FullObstacle)
-            {
-                Some(i) => {
-                    self.props.remove(i);
-                }
-                None => {
-                    return ProceduralSector {
-                        wall_edges: self.edges,
-                        props: self.props,
-                        surfaces: self.surfaces,
-                        ..ProceduralSector::default()
-                    };
-                }
-            }
+        trim_obstacles_until_connected(w, h, &self.edges, &mut self.props, &mut self.surfaces, None);
+        ProceduralSector {
+            wall_edges: self.edges,
+            props: self.props,
+            surfaces: self.surfaces,
+            ..ProceduralSector::default()
         }
     }
 }
@@ -663,16 +562,7 @@ pub fn generate_facility_sector(
     height: i32,
     seed: i64,
 ) -> ProceduralSector {
-    let (w, h) = (
-        width.clamp(
-            crate::tactical_map::MIN_SECTOR_DIM,
-            crate::tactical_map::MAX_SECTOR_DIM,
-        ),
-        height.clamp(
-            crate::tactical_map::MIN_SECTOR_DIM,
-            crate::tactical_map::MAX_SECTOR_DIM,
-        ),
-    );
+    let (w, h) = crate::map_gen_common::clamp_sector_dims(width, height);
     let salt = match style {
         FacilitySectorStyle::UrbanCrossroads => 0xC405,
         FacilitySectorStyle::DockingBay => 0xD0C4,
@@ -696,7 +586,10 @@ pub fn generate_facility_sector(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tactical_map_geom::{TOKEN_RADIUS_M, circle_collides_obstacles};
+    use crate::map_dressing::PropObstruction;
+    use crate::tactical_map_geom::{
+        TOKEN_RADIUS_M, all_walkable_areas_connected, circle_collides_obstacles,
+    };
 
     const ALL_STYLES: [FacilitySectorStyle; 5] = [
         FacilitySectorStyle::UrbanCrossroads,

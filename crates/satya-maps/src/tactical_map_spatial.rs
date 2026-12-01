@@ -89,18 +89,8 @@ impl<'a> SpatialObstacleIndex<'a> {
             );
             let hw = hw_cm / 100.0 + 0.08;
             let hh = hh_cm / 100.0 + 0.08;
-            let bx0 = ((fp.cx_m - hw) / SPATIAL_BUCKET_M)
-                .floor()
-                .clamp(0.0, (b_cols - 1) as f32) as usize;
-            let bx1 = ((fp.cx_m + hw) / SPATIAL_BUCKET_M)
-                .floor()
-                .clamp(0.0, (b_cols - 1) as f32) as usize;
-            let by0 = ((fp.cy_m - hh) / SPATIAL_BUCKET_M)
-                .floor()
-                .clamp(0.0, (b_rows - 1) as f32) as usize;
-            let by1 = ((fp.cy_m + hh) / SPATIAL_BUCKET_M)
-                .floor()
-                .clamp(0.0, (b_rows - 1) as f32) as usize;
+            let (bx0, bx1, by0, by1) =
+                bucket_aabb_range(b_cols, b_rows, fp.cx_m - hw, fp.cy_m - hh, fp.cx_m + hw, fp.cy_m + hh);
 
             let p_idx = idx as u32;
             for by in by0..=by1 {
@@ -136,19 +126,14 @@ impl<'a> SpatialObstacleIndex<'a> {
 
     #[inline]
     fn bucket_range(&self, px: f32, py: f32, pad_m: f32) -> (usize, usize, usize, usize) {
-        let bx0 = ((px - pad_m) / SPATIAL_BUCKET_M)
-            .floor()
-            .clamp(0.0, (self.b_cols - 1) as f32) as usize;
-        let bx1 = ((px + pad_m) / SPATIAL_BUCKET_M)
-            .floor()
-            .clamp(0.0, (self.b_cols - 1) as f32) as usize;
-        let by0 = ((py - pad_m) / SPATIAL_BUCKET_M)
-            .floor()
-            .clamp(0.0, (self.b_rows - 1) as f32) as usize;
-        let by1 = ((py + pad_m) / SPATIAL_BUCKET_M)
-            .floor()
-            .clamp(0.0, (self.b_rows - 1) as f32) as usize;
-        (bx0, bx1, by0, by1)
+        bucket_aabb_range(
+            self.b_cols,
+            self.b_rows,
+            px - pad_m,
+            py - pad_m,
+            px + pad_m,
+            py + pad_m,
+        )
     }
 
     fn bucket_any_prop_intersects(
@@ -212,6 +197,44 @@ impl<'a> SpatialObstacleIndex<'a> {
         best
     }
 
+    fn any_edge_in_aabb(
+        &self,
+        min_x: f32,
+        min_y: f32,
+        max_x: f32,
+        max_y: f32,
+        mut pred: impl FnMut(&MapWallEdge) -> bool,
+    ) -> bool {
+        let x0 = (min_x.floor() as i32 - 1).clamp(0, self.width_cells);
+        let x1 = (max_x.ceil() as i32).clamp(0, self.width_cells);
+        let y0 = (min_y.floor() as i32 - 1).clamp(0, self.height_cells);
+        let y1 = (max_y.ceil() as i32).clamp(0, self.height_cells);
+        for ey in y0..=y1 {
+            for ex in x0..=x1 {
+                for (in_range, side) in [
+                    (ex < self.width_cells, EdgeSide::North),
+                    (ey < self.height_cells, EdgeSide::West),
+                ] {
+                    if in_range
+                        && let Some((kind, material)) = self.edge_idx.get_with_material(ex, ey, side)
+                    {
+                        let e = MapWallEdge {
+                            x: ex,
+                            y: ey,
+                            side,
+                            kind,
+                            material,
+                        };
+                        if pred(&e) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+
     /// Checks whether disc `(px, py, radius_m)` leaves board bounds or clips a matching edge wall.
     #[must_use]
     pub fn circle_hits_wall(
@@ -221,54 +244,20 @@ impl<'a> SpatialObstacleIndex<'a> {
         radius_m: f32,
         filter: SpatialWallFilter,
     ) -> bool {
-        if px < radius_m || cy_out(py, radius_m, self.height_m) || px > self.width_m - radius_m {
+        if px < radius_m
+            || py < radius_m
+            || px > self.width_m - radius_m
+            || py > self.height_m - radius_m
+        {
             return true;
         }
         let r_eff = radius_m + EDGE_HALF_THICK_M - 1e-4;
-        let x0 = ((px - r_eff).floor() as i32 - 1).clamp(0, self.width_cells);
-        let x1 = ((px + r_eff).ceil() as i32).clamp(0, self.width_cells);
-        let y0 = ((py - r_eff).floor() as i32 - 1).clamp(0, self.height_cells);
-        let y1 = ((py + r_eff).ceil() as i32).clamp(0, self.height_cells);
-
-        for ey in y0..=y1 {
-            for ex in x0..=x1 {
-                if ex < self.width_cells
-                    && let Some((kind, material)) =
-                        self.edge_idx.get_with_material(ex, ey, EdgeSide::North)
-                    && filter.blocks(kind)
-                {
-                    let e = MapWallEdge {
-                        x: ex,
-                        y: ey,
-                        side: EdgeSide::North,
-                        kind,
-                        material,
-                    };
-                    let (a, b) = edge_endpoints_m(&e);
-                    if distance_point_to_segment(px, py, a, b).0 < r_eff {
-                        return true;
-                    }
-                }
-                if ey < self.height_cells
-                    && let Some((kind, material)) =
-                        self.edge_idx.get_with_material(ex, ey, EdgeSide::West)
-                    && filter.blocks(kind)
-                {
-                    let e = MapWallEdge {
-                        x: ex,
-                        y: ey,
-                        side: EdgeSide::West,
-                        kind,
-                        material,
-                    };
-                    let (a, b) = edge_endpoints_m(&e);
-                    if distance_point_to_segment(px, py, a, b).0 < r_eff {
-                        return true;
-                    }
-                }
+        self.any_edge_in_aabb(px - r_eff, py - r_eff, px + r_eff, py + r_eff, |e| {
+            filter.blocks(e.kind) && {
+                let (a, b) = edge_endpoints_m(e);
+                distance_point_to_segment(px, py, a, b).0 < r_eff
             }
-        }
-        false
+        })
     }
 
     /// Exact `O(1)` edge-wall check between orthogonally adjacent `0.5m` lattice nodes `(cx, cy)` and `(ux, uy)`.
@@ -306,58 +295,38 @@ impl<'a> SpatialObstacleIndex<'a> {
     /// Checks whether movement segment `a -> b` intersects any movement-blocking edge locally.
     #[must_use]
     pub fn segment_hits_movement_wall(&self, a: (f32, f32), b: (f32, f32)) -> bool {
-        let min_x = a.0.min(b.0) - EDGE_HALF_THICK_M;
-        let max_x = a.0.max(b.0) + EDGE_HALF_THICK_M;
-        let min_y = a.1.min(b.1) - EDGE_HALF_THICK_M;
-        let max_y = a.1.max(b.1) + EDGE_HALF_THICK_M;
-        let x0 = (min_x.floor() as i32 - 1).clamp(0, self.width_cells);
-        let x1 = (max_x.ceil() as i32).clamp(0, self.width_cells);
-        let y0 = (min_y.floor() as i32 - 1).clamp(0, self.height_cells);
-        let y1 = (max_y.ceil() as i32).clamp(0, self.height_cells);
-
-        for ey in y0..=y1 {
-            for ex in x0..=x1 {
-                if ex < self.width_cells
-                    && let Some((kind, material)) =
-                        self.edge_idx.get_with_material(ex, ey, EdgeSide::North)
-                    && kind.blocks_movement()
-                {
-                    let e = MapWallEdge {
-                        x: ex,
-                        y: ey,
-                        side: EdgeSide::North,
-                        kind,
-                        material,
-                    };
-                    if intersect_segment_edge(a, b, &e).is_some() {
-                        return true;
-                    }
-                }
-                if ey < self.height_cells
-                    && let Some((kind, material)) =
-                        self.edge_idx.get_with_material(ex, ey, EdgeSide::West)
-                    && kind.blocks_movement()
-                {
-                    let e = MapWallEdge {
-                        x: ex,
-                        y: ey,
-                        side: EdgeSide::West,
-                        kind,
-                        material,
-                    };
-                    if intersect_segment_edge(a, b, &e).is_some() {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
+        self.any_edge_in_aabb(
+            a.0.min(b.0) - EDGE_HALF_THICK_M,
+            a.1.min(b.1) - EDGE_HALF_THICK_M,
+            a.0.max(b.0) + EDGE_HALF_THICK_M,
+            a.1.max(b.1) + EDGE_HALF_THICK_M,
+            |e| e.kind.blocks_movement() && intersect_segment_edge(a, b, e).is_some(),
+        )
     }
 }
 
 #[inline]
-const fn cy_out(py: f32, radius_m: f32, height_m: f32) -> bool {
-    py < radius_m || py > height_m - radius_m
+fn bucket_aabb_range(
+    b_cols: usize,
+    b_rows: usize,
+    min_x: f32,
+    min_y: f32,
+    max_x: f32,
+    max_y: f32,
+) -> (usize, usize, usize, usize) {
+    let bx0 = (min_x / SPATIAL_BUCKET_M)
+        .floor()
+        .clamp(0.0, (b_cols - 1) as f32) as usize;
+    let bx1 = (max_x / SPATIAL_BUCKET_M)
+        .floor()
+        .clamp(0.0, (b_cols - 1) as f32) as usize;
+    let by0 = (min_y / SPATIAL_BUCKET_M)
+        .floor()
+        .clamp(0.0, (b_rows - 1) as f32) as usize;
+    let by1 = (max_y / SPATIAL_BUCKET_M)
+        .floor()
+        .clamp(0.0, (b_rows - 1) as f32) as usize;
+    (bx0, bx1, by0, by1)
 }
 
 #[cfg(test)]

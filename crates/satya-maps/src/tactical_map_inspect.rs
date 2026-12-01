@@ -12,7 +12,7 @@ use satya_engine::action_catalog_stealth::AcousticSurfaceKind;
 use satya_engine::environmental_hazards::SurfaceTractionTier;
 use satya_schema::{
     CoverGrade, EdgeSide, GmMapUpdateRequest, MapPropPlacement, MapWallEdge, MaterialClass,
-    MessageVisibility, PropKind, SurfaceFeatureKind, TacticalTileKind, TokenPlacement,
+    MessageVisibility, PropKind, SurfaceFeatureKind, SurveillanceNodeKind, TacticalTileKind,
     WallEdgeKind,
 };
 
@@ -24,16 +24,17 @@ use crate::tactical_map_geom::{
 };
 use crate::tactical_map_spatial::{SpatialObstacleIndex, SpatialWallFilter};
 
-/// High-level map object class reported by [`inspect_map_point`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum MapHoverCategory {
-    Token,
-    EdgeBarrier,
-    SolidProp,
-    SurfaceProp,
-    #[default]
-    Ground,
+satya_schema::define_wire_enum! {
+    /// High-level map object class reported by [`inspect_map_point`].
+    #[derive(Default)]
+    pub enum MapHoverCategory [count = 5] {
+        Token => ("TOKEN", "Token"),
+        EdgeBarrier => ("EDGE_BARRIER", "Wall / Door Edge"),
+        SolidProp => ("SOLID_PROP", "Solid Object"),
+        SurfaceProp => ("SURFACE_PROP", "Surface Layer"),
+        #[default]
+        Ground => ("GROUND", "Ground / Floor"),
+    }
 }
 
 /// Unified object & ground inspection snapshot for both 2D SVG and 3D WebGPU viewports.
@@ -169,7 +170,7 @@ pub const fn prop_acoustic_override(kind: PropKind) -> Option<AcousticSurfaceKin
 pub struct SurveillanceDetectionHit {
     pub node_id: String,
     pub label: String,
-    pub node_kind_code: String,
+    pub node_kind_code: SurveillanceNodeKind,
     pub distance_m: f32,
     pub has_los: bool,
     pub detected: bool,
@@ -190,25 +191,16 @@ pub fn evaluate_surveillance_detection_at_point(
     if map.surveillance_nodes.is_empty() {
         return Vec::new();
     }
-    let floor_view = if floor_index == map.active_floor {
-        None
-    } else {
-        let mut cloned = map.clone();
-        if cloned.switch_active_floor(floor_index) {
-            Some(cloned)
-        } else {
-            return Vec::new();
-        }
+    let Some(scene) = TacticalSceneView::from_map_floor(map, floor_index) else {
+        return Vec::new();
     };
-    let scene_map = floor_view.as_ref().unwrap_or(map);
-    let scene = TacticalSceneView::from_map(scene_map);
     let mut hits = Vec::new();
 
     for node in &map.surveillance_nodes {
         if node.floor_index != floor_index || !node.powered {
             continue;
         }
-        if blackout_active && node.node_kind_code != "AIR_GAPPED_SCADA" {
+        if blackout_active && node.node_kind_code != SurveillanceNodeKind::AirGappedScadaEnclave {
             continue;
         }
         let nx_m = node.x_cm as f32 / 100.0;
@@ -232,14 +224,14 @@ pub fn evaluate_surveillance_detection_at_point(
             continue;
         }
         let los = evaluate_los_continuous(&scene, (nx_m, ny_m), (x_m, y_m));
-        let is_acoustic = node.node_kind_code == "ACOUSTIC_GUNSHOT_ARRAY";
+        let is_acoustic = node.node_kind_code == SurveillanceNodeKind::PassiveAcousticGunshotArray;
         let detected = is_acoustic || los.has_los;
         if detected {
             hits.push(SurveillanceDetectionHit {
                 node_id: node.node_id.clone(),
                 label: node.label.clone(),
-                node_kind_code: node.node_kind_code.clone(),
-                distance_m: (dist_m * 100.0).round() / 100.0,
+                node_kind_code: node.node_kind_code,
+                distance_m: crate::tactical_map_geom::round_cm_m(dist_m),
                 has_los: los.has_los,
                 detected,
             });
@@ -533,6 +525,23 @@ pub fn inspect_map_point(
         .map(|(ins, prop_kind)| attach_environment_context(req, x_m, y_m, prop_kind, ins))
 }
 
+fn hover_item(
+    category: MapHoverCategory,
+    x_m: f32,
+    y_m: f32,
+    target_ref: String,
+    title: String,
+) -> MapHoverInspection {
+    MapHoverInspection {
+        category,
+        title,
+        world_x_m: x_m,
+        world_y_m: y_m,
+        target_ref,
+        ..Default::default()
+    }
+}
+
 fn inspect_map_point_raw(
     req: &GmMapUpdateRequest,
     theme_name: &str,
@@ -543,193 +552,191 @@ fn inspect_map_point_raw(
     if x_m < 0.0 || y_m < 0.0 || x_m > bw || y_m > bh {
         return None;
     }
+    inspect_token(req, x_m, y_m)
+        .or_else(|| inspect_edge(req, x_m, y_m))
+        .or_else(|| inspect_solid_prop(req, x_m, y_m))
+        .or_else(|| inspect_surface_layer(req, x_m, y_m))
+        .or_else(|| Some((inspect_ground(req, theme_name, x_m, y_m), None)))
+}
 
-    // 1. Living / placed tokens (restricted to active floor).
-    let mut best_tok: Option<(&TokenPlacement, f32)> = None;
-    for tok in &req.tokens {
-        if req.token_floor(&tok.entity_id) != req.active_floor {
-            continue;
-        }
-        let (tx, ty) = req.token_pos_m(tok);
-        let d = ((x_m - tx).powi(2) + (y_m - ty).powi(2)).sqrt();
-        if d <= TOKEN_PICK_RADIUS_M && best_tok.is_none_or(|(_, bd)| d < bd) {
-            best_tok = Some((tok, d));
-        }
-    }
-    if let Some((tok, _)) = best_tok {
-        let vis = req.visual_for(&tok.entity_id);
-        let vis_tag = match tok.visibility {
-            MessageVisibility::Public => "Public",
-            MessageVisibility::GmOnly => "GM Only",
-            _ => "Scoped",
-        };
-        let stance = vis.map_or("ready", |v| v.stance_pose.as_str());
-        let elev_cm = vis.map_or(0, |v| v.elevation_cm);
-        let facing = vis.map(|v| v.facing_deg);
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::Token,
-                title: tok.label.clone(),
-                subtitle: format!("{vis_tag} · {stance} · ({x_m:.2}m, {y_m:.2}m)"),
-                material_label: "Actor".to_owned(),
-                cover_label: "Mobile Miniature".to_owned(),
-                height_cm: 175,
-                elevation_cm: elev_cm,
-                rotation_deg: facing,
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: tok.entity_id.clone(),
-                ..Default::default()
-            },
-            None,
-        ));
-    }
+fn inspect_token(
+    req: &GmMapUpdateRequest,
+    x_m: f32,
+    y_m: f32,
+) -> Option<(MapHoverInspection, Option<PropKind>)> {
+    let tok = req
+        .tokens
+        .iter()
+        .filter(|t| req.token_floor(&t.entity_id) == req.active_floor)
+        .filter_map(|t| {
+            let (tx, ty) = req.token_pos_m(t);
+            let d = (x_m - tx).hypot(y_m - ty);
+            (d <= TOKEN_PICK_RADIUS_M).then_some((t, d))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?
+        .0;
+    let vis = req.visual_for(&tok.entity_id);
+    let vis_tag = match tok.visibility {
+        MessageVisibility::Public => "Public",
+        MessageVisibility::GmOnly => "GM Only",
+        _ => "Scoped",
+    };
+    let stance = vis.map_or("ready", |v| v.stance_pose.as_str());
+    let mut ins = hover_item(
+        MapHoverCategory::Token,
+        x_m,
+        y_m,
+        tok.entity_id.clone(),
+        tok.label.clone(),
+    );
+    ins.subtitle = format!("{vis_tag} · {stance} · ({x_m:.2}m, {y_m:.2}m)");
+    ins.material_label = "Actor".to_owned();
+    ins.cover_label = "Mobile Miniature".to_owned();
+    ins.height_cm = 175;
+    ins.elevation_cm = vis.map_or(0, |v| v.elevation_cm);
+    ins.rotation_deg = vis.map(|v| v.facing_deg);
+    Some((ins, None))
+}
 
-    // 2. Thin edge walls / doors / windows.
-    let mut best_edge: Option<(&MapWallEdge, f32)> = None;
-    for edge in &req.wall_edges {
-        let (a, b) = edge_endpoints_m(edge);
-        let (d, _) = distance_point_to_segment(x_m, y_m, a, b);
-        if d <= EDGE_PICK_HALF_THICK_M && best_edge.is_none_or(|(_, bd)| d < bd) {
-            best_edge = Some((edge, d));
-        }
+fn edge_hover_summary(edge: &MapWallEdge) -> (String, &'static str, i32) {
+    let default_h_cm = (edge.kind.nominal_height_m() * 100.0).round() as i32;
+    match edge.kind {
+        WallEdgeKind::Wall => (
+            format!("{} Wall", edge.material.label()),
+            "Full Cover / Blocks LoS",
+            default_h_cm,
+        ),
+        WallEdgeKind::DoorClosed => (
+            "Closed Door".to_owned(),
+            "Full Cover / Blocks LoS (Interactable)",
+            default_h_cm,
+        ),
+        WallEdgeKind::DoorOpen => ("Open Doorway".to_owned(), "Open Passage", default_h_cm),
+        WallEdgeKind::Window if edge.material == MaterialClass::SheetSteel => (
+            "Iron / Steel Security Grille".to_owned(),
+            "Half Cover / Clear Sightline (Security Grille)",
+            220,
+        ),
+        WallEdgeKind::Window => (
+            "Glazed Window".to_owned(),
+            "Half Cover / Clear Sightline",
+            default_h_cm,
+        ),
+        WallEdgeKind::FenceWood => (
+            "Wooden Fence".to_owned(),
+            "Half Cover / Blocks Movement",
+            default_h_cm,
+        ),
+        WallEdgeKind::FenceWire => (
+            "Wire / Chain-Link Fence".to_owned(),
+            "Blocks Movement / Clear Sightline",
+            default_h_cm,
+        ),
+        WallEdgeKind::LowWallStone => (
+            "Stone / Masonry Low Wall".to_owned(),
+            "Half Cover / Blocks Movement",
+            default_h_cm,
+        ),
+        WallEdgeKind::StallPartition => (
+            "Restroom Stall Partition".to_owned(),
+            "Full Cover / Blocks LoS",
+            default_h_cm,
+        ),
     }
-    if let Some((edge, _)) = best_edge {
-        let (title, cover_label, height_cm) = match edge.kind {
-            WallEdgeKind::Wall => (
-                format!("{} Wall", edge.material.label()),
-                "Full Cover / Blocks LoS".to_owned(),
-                270,
-            ),
-            WallEdgeKind::DoorClosed => (
-                "Closed Door".to_owned(),
-                "Full Cover / Blocks LoS (Interactable)".to_owned(),
-                215,
-            ),
-            WallEdgeKind::DoorOpen => ("Open Doorway".to_owned(), "Open Passage".to_owned(), 215),
-            WallEdgeKind::Window => {
-                if edge.material == MaterialClass::SheetSteel {
-                    (
-                        "Iron / Steel Security Grille".to_owned(),
-                        "Half Cover / Clear Sightline (Security Grille)".to_owned(),
-                        220,
-                    )
-                } else {
-                    (
-                        "Glazed Window".to_owned(),
-                        "Half Cover / Clear Sightline".to_owned(),
-                        180,
-                    )
-                }
-            }
-            WallEdgeKind::FenceWood => (
-                "Wooden Fence".to_owned(),
-                "Half Cover / Blocks Movement".to_owned(),
-                145,
-            ),
-            WallEdgeKind::FenceWire => (
-                "Wire / Chain-Link Fence".to_owned(),
-                "Blocks Movement / Clear Sightline".to_owned(),
-                210,
-            ),
-            WallEdgeKind::LowWallStone => (
-                "Stone / Masonry Low Wall".to_owned(),
-                "Half Cover / Blocks Movement".to_owned(),
-                115,
-            ),
-            WallEdgeKind::StallPartition => (
-                "Restroom Stall Partition".to_owned(),
-                "Full Cover / Blocks LoS".to_owned(),
-                200,
-            ),
-        };
-        let orient_deg = match edge.side {
-            EdgeSide::North => 0,
-            EdgeSide::West => 90,
-        };
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::EdgeBarrier,
-                title,
-                subtitle: "Structural Edge".to_owned(),
-                material_label: edge.material.label().to_owned(),
-                cover_label,
-                height_cm,
-                elevation_cm: 0,
-                rotation_deg: Some(orient_deg),
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: format!("edge:{}:{}:{:?}", edge.x, edge.y, edge.side),
-                ..Default::default()
-            },
-            None,
-        ));
-    }
+}
 
-    // 3. Solid / three-dimensional props (newest on top; vehicle & tree parts broken out).
+fn inspect_edge(
+    req: &GmMapUpdateRequest,
+    x_m: f32,
+    y_m: f32,
+) -> Option<(MapHoverInspection, Option<PropKind>)> {
+    let edge = req
+        .wall_edges
+        .iter()
+        .filter_map(|e| {
+            let (a, b) = edge_endpoints_m(e);
+            let (d, _) = distance_point_to_segment(x_m, y_m, a, b);
+            (d <= EDGE_PICK_HALF_THICK_M).then_some((e, d))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?
+        .0;
+    let (title, cover_label, height_cm) = edge_hover_summary(edge);
+    let orient_deg = match edge.side {
+        EdgeSide::North => 0,
+        EdgeSide::West => 90,
+    };
+    let mut ins = hover_item(
+        MapHoverCategory::EdgeBarrier,
+        x_m,
+        y_m,
+        format!("edge:{}:{}:{:?}", edge.x, edge.y, edge.side),
+        title,
+    );
+    ins.subtitle = "Structural Edge".to_owned();
+    ins.material_label = edge.material.label().to_owned();
+    ins.cover_label = cover_label.to_owned();
+    ins.height_cm = height_cm;
+    ins.rotation_deg = Some(orient_deg);
+    Some((ins, None))
+}
+
+fn inspect_solid_prop(
+    req: &GmMapUpdateRequest,
+    x_m: f32,
+    y_m: f32,
+) -> Option<(MapHoverInspection, Option<PropKind>)> {
     for (idx, p) in req.props.iter().enumerate().rev() {
         let spec = prop_spec(p.kind);
         if spec.floor_layer || !prop_contains_point(p, x_m, y_m, true) {
             continue;
         }
-        if !p.decorative && matches!(p.kind, PropKind::LargeTree | PropKind::MediumTree) {
+        let target_ref = format!("prop:{idx}");
+        if !p.decorative && p.kind.is_tree() {
             let in_trunk = prop_contains_point(p, x_m, y_m, false);
-            return Some((
-                MapHoverInspection {
-                    category: MapHoverCategory::SolidProp,
-                    title: if in_trunk {
-                        format!("{} — Trunk", p.kind.label())
-                    } else {
-                        format!("{} — Canopy", p.kind.label())
-                    },
-                    subtitle: format!("{} · {}°", p.kind.label(), p.rotation_deg),
-                    material_label: if in_trunk {
-                        MaterialClass::LiveWood.label().to_owned()
-                    } else {
-                        MaterialClass::Foliage.label().to_owned()
-                    },
-                    cover_label: if in_trunk {
-                        "Full Cover (Solid Trunk)".to_owned()
-                    } else {
-                        "Overhead Concealment".to_owned()
-                    },
-                    height_cm: spec.height_cm,
-                    elevation_cm: if in_trunk { 0 } else { 210 },
-                    rotation_deg: Some(p.rotation_deg),
-                    world_x_m: x_m,
-                    world_y_m: y_m,
-                    target_ref: format!("prop:{idx}"),
-                    ..Default::default()
-                },
-                Some(p.kind),
-            ));
+            let mut ins = hover_item(
+                MapHoverCategory::SolidProp,
+                x_m,
+                y_m,
+                target_ref,
+                format!(
+                    "{} — {}",
+                    p.kind.label(),
+                    if in_trunk { "Trunk" } else { "Canopy" }
+                ),
+            );
+            ins.subtitle = format!("{} · {}°", p.kind.label(), p.rotation_deg);
+            ins.material_label = if in_trunk {
+                MaterialClass::LiveWood.label()
+            } else {
+                MaterialClass::Foliage.label()
+            }
+            .to_owned();
+            ins.cover_label = if in_trunk {
+                "Full Cover (Solid Trunk)"
+            } else {
+                "Overhead Concealment"
+            }
+            .to_owned();
+            ins.height_cm = spec.height_cm;
+            ins.elevation_cm = if in_trunk { 0 } else { 210 };
+            ins.rotation_deg = Some(p.rotation_deg);
+            return Some((ins, Some(p.kind)));
         }
-        if !p.decorative
-            && matches!(
-                p.kind,
-                PropKind::Car | PropKind::UtilityVan | PropKind::PickupTruck
-            )
-            && vehicle_point_is_engine_bay(p, x_m, y_m)
-        {
-            return Some((
-                MapHoverInspection {
-                    category: MapHoverCategory::SolidProp,
-                    title: format!("{} — Engine Block", p.kind.label()),
-                    subtitle: "Front Hood Hard Cover".to_owned(),
-                    material_label: MaterialClass::ArmorSteel.label().to_owned(),
-                    cover_label: "Half Cover (Engine Armor)".to_owned(),
-                    height_cm: spec.height_cm.min(115),
-                    elevation_cm: 0,
-                    rotation_deg: Some(p.rotation_deg),
-                    world_x_m: x_m,
-                    world_y_m: y_m,
-                    target_ref: format!("prop:{idx}"),
-                    ..Default::default()
-                },
-                Some(p.kind),
-            ));
+        if !p.decorative && p.kind.is_road_vehicle() && vehicle_point_is_engine_bay(p, x_m, y_m) {
+            let mut ins = hover_item(
+                MapHoverCategory::SolidProp,
+                x_m,
+                y_m,
+                target_ref,
+                format!("{} — Engine Block", p.kind.label()),
+            );
+            ins.subtitle = "Front Hood Hard Cover".to_owned();
+            ins.material_label = MaterialClass::ArmorSteel.label().to_owned();
+            ins.cover_label = "Half Cover (Engine Armor)".to_owned();
+            ins.height_cm = spec.height_cm.min(115);
+            ins.rotation_deg = Some(p.rotation_deg);
+            return Some((ins, Some(p.kind)));
         }
-        let mat_label = spec.material.label().to_owned();
         let eff_obs = effective_obstruction(p);
         let cover = if p.decorative {
             "Visual Only (No Cover)"
@@ -740,51 +747,49 @@ fn inspect_map_point_raw(
         } else {
             cover_label_for_grade(eff_obs.cover_grade())
         };
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::SolidProp,
-                title: p.kind.label().to_owned(),
-                subtitle: if p.decorative {
-                    format!("Visual Only · {}°", p.rotation_deg)
-                } else {
-                    format!("Solid Prop · {}°", p.rotation_deg)
-                },
-                material_label: mat_label,
-                cover_label: cover.to_owned(),
-                height_cm: spec.height_cm,
-                elevation_cm: 0,
-                rotation_deg: Some(p.rotation_deg),
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: format!("prop:{idx}"),
-                ..Default::default()
-            },
-            Some(p.kind),
-        ));
+        let mut ins = hover_item(
+            MapHoverCategory::SolidProp,
+            x_m,
+            y_m,
+            target_ref,
+            p.kind.label().to_owned(),
+        );
+        ins.subtitle = if p.decorative {
+            format!("Visual Only · {}°", p.rotation_deg)
+        } else {
+            format!("Solid Prop · {}°", p.rotation_deg)
+        };
+        ins.material_label = spec.material.label().to_owned();
+        ins.cover_label = cover.to_owned();
+        ins.height_cm = spec.height_cm;
+        ins.rotation_deg = Some(p.rotation_deg);
+        return Some((ins, Some(p.kind)));
     }
+    None
+}
 
-    // 4. Elevated bridge decks override underlying ground channels; then floor-layer props; then vector surfaces.
+fn inspect_surface_layer(
+    req: &GmMapUpdateRequest,
+    x_m: f32,
+    y_m: f32,
+) -> Option<(MapHoverInspection, Option<PropKind>)> {
     let top_surf = crate::map_surface_geom::topmost_surface_at_m(&req.surfaces, x_m, y_m);
     if let Some(surf) = top_surf
         && surf.kind == satya_schema::SurfaceFeatureKind::BridgeDeck
     {
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::SurfaceProp,
-                title: surf.kind.label().to_owned(),
-                subtitle: "Elevated Bridge / Overpass (+15 cm)".to_owned(),
-                material_label: surf.kind.material().label().to_owned(),
-                cover_label: "Walkable Surface".to_owned(),
-                height_cm: 15,
-                elevation_cm: 15,
-                rotation_deg: None,
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: "surface:bridge".to_owned(),
-                ..Default::default()
-            },
-            None,
-        ));
+        let mut ins = hover_item(
+            MapHoverCategory::SurfaceProp,
+            x_m,
+            y_m,
+            "surface:bridge".to_owned(),
+            surf.kind.label().to_owned(),
+        );
+        ins.subtitle = "Elevated Bridge / Overpass (+15 cm)".to_owned();
+        ins.material_label = surf.kind.material().label().to_owned();
+        ins.cover_label = "Walkable Surface".to_owned();
+        ins.height_cm = 15;
+        ins.elevation_cm = 15;
+        return Some((ins, None));
     }
 
     for (idx, p) in req.props.iter().enumerate().rev() {
@@ -794,11 +799,7 @@ fn inspect_map_point_raw(
         }
         let (subtitle, cover_label, elevation_cm) = if p.decorative && !p.kind.is_vertical_portal()
         {
-            (
-                "Visual Only Layer".to_owned(),
-                "Visual Only (No Cover)".to_owned(),
-                0,
-            )
+            ("Visual Only Layer".to_owned(), "Visual Only (No Cover)", 0)
         } else if p.kind.is_vertical_portal() {
             (
                 match p.kind {
@@ -813,117 +814,114 @@ fn inspect_map_point_raw(
                     "Stairwell Access"
                 } else {
                     "Elevator Access"
-                }
-                .to_owned(),
+                },
                 0,
             )
         } else if p.kind == PropKind::ElevatedCatwalk {
             (
                 "Elevated Walkway (+15 cm)".to_owned(),
-                "Elevated Surface".to_owned(),
+                "Elevated Surface",
                 15,
             )
         } else if p.kind == PropKind::Gazebo {
             (
                 "Timber Garden Pavilion (Canopy Overhead)".to_owned(),
-                "Walkable Deck + Overhead Cover".to_owned(),
+                "Walkable Deck + Overhead Cover",
                 5,
             )
         } else if spec.move_cost_mult > 1.1 {
             (
                 format!("Difficult Ground ({:.1}x Move Cost)", spec.move_cost_mult),
-                "Hazardous Footing".to_owned(),
+                "Hazardous Footing",
                 0,
             )
         } else {
-            ("Surface Layer".to_owned(), "Walkable Surface".to_owned(), 0)
+            ("Surface Layer".to_owned(), "Walkable Surface", 0)
         };
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::SurfaceProp,
-                title: p.kind.label().to_owned(),
-                subtitle,
-                material_label: spec.material.label().to_owned(),
-                cover_label,
-                height_cm: spec.height_cm,
-                elevation_cm,
-                rotation_deg: Some(p.rotation_deg),
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: format!("prop:{idx}"),
-                ..Default::default()
-            },
-            Some(p.kind),
-        ));
+        let mut ins = hover_item(
+            MapHoverCategory::SurfaceProp,
+            x_m,
+            y_m,
+            format!("prop:{idx}"),
+            p.kind.label().to_owned(),
+        );
+        ins.subtitle = subtitle;
+        ins.material_label = spec.material.label().to_owned();
+        ins.cover_label = cover_label.to_owned();
+        ins.height_cm = spec.height_cm;
+        ins.elevation_cm = elevation_cm;
+        ins.rotation_deg = Some(p.rotation_deg);
+        return Some((ins, Some(p.kind)));
     }
 
-    if let Some(surf) = top_surf {
-        let kind = surf.kind;
-        let cost = kind.move_cost_mult();
-        let (mut subtitle, cover_label, elevation_cm) = match kind {
-            satya_schema::SurfaceFeatureKind::DefensiveTrench => (
-                format!("Excavated Trench ({cost:.1}x Move Cost)"),
-                "Low Cover (Trench)".to_owned(),
-                -40,
-            ),
-            satya_schema::SurfaceFeatureKind::PoolWater => (
-                format!("Swimming Pool ({cost:.1}x Move Cost)"),
-                "Wading / Swimming Water".to_owned(),
-                -20,
-            ),
-            satya_schema::SurfaceFeatureKind::CreekChannel
-            | satya_schema::SurfaceFeatureKind::DrainageDitch => (
-                format!("Difficult Ground ({cost:.1}x Move Cost)"),
-                "Hazardous Footing".to_owned(),
-                -25,
-            ),
-            satya_schema::SurfaceFeatureKind::GardenBedZone => (
-                format!("Planted Soil ({cost:.2}x Move Cost)"),
-                "Soft Ground".to_owned(),
-                8,
-            ),
-            _ => (
-                "Vector Surface Layer".to_owned(),
-                "Walkable Surface".to_owned(),
-                0,
-            ),
-        };
-        if req.world_sectors.len() > 1
-            && let Some(sec) = req.sector_at_m(x_m, y_m)
-            && let Some(sp) = crate::tactical_map::SectorPreset::from_code_str(&sec.preset)
-        {
-            subtitle.push_str(&format!(
-                " · {} ({}, {})",
-                sp.label(),
-                sec.sector_x,
-                sec.sector_y
-            ));
-        }
-        return Some((
-            MapHoverInspection {
-                category: MapHoverCategory::SurfaceProp,
-                title: kind.label().to_owned(),
-                subtitle,
-                material_label: kind.material().label().to_owned(),
-                cover_label,
-                height_cm: 0,
-                elevation_cm,
-                rotation_deg: None,
-                world_x_m: x_m,
-                world_y_m: y_m,
-                target_ref: format!("surface:{}", kind.as_str()),
-                ..Default::default()
-            },
-            None,
+    let surf = top_surf?;
+    let kind = surf.kind;
+    let cost = kind.move_cost_mult();
+    let (mut subtitle, cover_label, elevation_cm) = match kind {
+        satya_schema::SurfaceFeatureKind::DefensiveTrench => (
+            format!("Excavated Trench ({cost:.1}x Move Cost)"),
+            "Low Cover (Trench)",
+            -40,
+        ),
+        satya_schema::SurfaceFeatureKind::PoolWater => (
+            format!("Swimming Pool ({cost:.1}x Move Cost)"),
+            "Wading / Swimming Water",
+            -20,
+        ),
+        satya_schema::SurfaceFeatureKind::CreekChannel
+        | satya_schema::SurfaceFeatureKind::DrainageDitch => (
+            format!("Difficult Ground ({cost:.1}x Move Cost)"),
+            "Hazardous Footing",
+            -25,
+        ),
+        satya_schema::SurfaceFeatureKind::GardenBedZone => (
+            format!("Planted Soil ({cost:.2}x Move Cost)"),
+            "Soft Ground",
+            8,
+        ),
+        _ => ("Vector Surface Layer".to_owned(), "Walkable Surface", 0),
+    };
+    if req.world_sectors.len() > 1
+        && let Some(sec) = req.sector_at_m(x_m, y_m)
+        && let Some(sp) = crate::tactical_map::SectorPreset::from_code_str(&sec.preset)
+    {
+        subtitle.push_str(&format!(
+            " · {} ({}, {})",
+            sp.label(),
+            sec.sector_x,
+            sec.sector_y
         ));
     }
+    let mut ins = hover_item(
+        MapHoverCategory::SurfaceProp,
+        x_m,
+        y_m,
+        format!("surface:{}", kind.as_str()),
+        kind.label().to_owned(),
+    );
+    ins.subtitle = subtitle;
+    ins.material_label = kind.material().label().to_owned();
+    ins.cover_label = cover_label.to_owned();
+    ins.elevation_cm = elevation_cm;
+    Some((ins, None))
+}
 
-    // 5. Bare ground / floor fallback (scoped to local stitched WorldSectorCell when present).
+fn inspect_ground(
+    req: &GmMapUpdateRequest,
+    theme_name: &str,
+    x_m: f32,
+    y_m: f32,
+) -> MapHoverInspection {
     let sector_ctx = (req.world_sectors.len() > 1)
         .then(|| req.sector_at_m(x_m, y_m))
         .flatten();
-    let sector_preset =
-        sector_ctx.and_then(|s| crate::tactical_map::SectorPreset::from_code_str(&s.preset));
+    let sector_preset = sector_ctx
+        .and_then(|s| crate::tactical_map::SectorPreset::from_code_str(&s.preset))
+        .or_else(|| {
+            req.theme_preset
+                .as_deref()
+                .and_then(crate::tactical_map::SectorPreset::from_code_str)
+        });
     let theme_label = sector_preset.map(|p| p.label()).unwrap_or_else(|| {
         if theme_name.trim().is_empty() {
             "Tactical Floor"
@@ -935,17 +933,18 @@ fn inspect_map_point_raw(
         .map(|p| p.is_perimeter_walled_shell())
         .unwrap_or_else(|| theme_is_interior(theme_label));
     let (title, material_label) = if is_interior {
-        (
-            format!("Interior Floor — {theme_label}"),
-            "Finished Flooring".to_owned(),
-        )
+        (format!("Interior Floor — {theme_label}"), "Finished Flooring")
     } else {
-        (
-            format!("Open Ground — {theme_label}"),
-            "Natural / Paved Ground".to_owned(),
-        )
+        (format!("Open Ground — {theme_label}"), "Natural / Paved Ground")
     };
-    let subtitle = if let Some(sec) = sector_ctx {
+    let mut ins = hover_item(
+        MapHoverCategory::Ground,
+        x_m,
+        y_m,
+        "ground".to_owned(),
+        title,
+    );
+    ins.subtitle = if let Some(sec) = sector_ctx {
         format!(
             "Sector ({}, {}) · {} · ({x_m:.2}m, {y_m:.2}m)",
             sec.sector_x, sec.sector_y, theme_label
@@ -953,23 +952,9 @@ fn inspect_map_point_raw(
     } else {
         format!("Clear Terrain · ({x_m:.2}m, {y_m:.2}m)")
     };
-    Some((
-        MapHoverInspection {
-            category: MapHoverCategory::Ground,
-            title,
-            subtitle,
-            material_label,
-            cover_label: "No Cover".to_owned(),
-            height_cm: 0,
-            elevation_cm: 0,
-            rotation_deg: None,
-            world_x_m: x_m,
-            world_y_m: y_m,
-            target_ref: "ground".to_owned(),
-            ..Default::default()
-        },
-        None,
-    ))
+    ins.material_label = material_label.to_owned();
+    ins.cover_label = "No Cover".to_owned();
+    ins
 }
 
 #[cfg(test)]
@@ -977,7 +962,7 @@ mod tests {
     use super::*;
     use crate::map_dressing::make_prop_at_cm;
     use crate::tactical_map_geom::{intersect_segment_prop, resolve_token_destination_cm};
-    use satya_schema::TokenVisualSpec;
+    use satya_schema::{TokenPlacement, TokenVisualSpec};
 
     fn sample_req() -> GmMapUpdateRequest {
         let mut req = GmMapUpdateRequest {

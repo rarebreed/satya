@@ -19,6 +19,7 @@ pyo3.workspace = true
 satya-rules-book = { path = "../satya-rules-book" }
 satya-engine = { path = "../satya-engine" }
 satya-maps = { path = "../satya-maps" }
+satya-map-art = { path = "../satya-map-art" }
 satya-campaign = { path = "../satya-campaign" }
 satya-schema = { path = "../satya-schema" }
 serde.workspace = true

@@ -1,7 +1,6 @@
 //! # Macro-World Zone Classification & Neighbor Transition Matrix (`map_world_transitions`)
 //!
-//! Extracted from [`crate::map_world_graph`] to keep each module focused (`~330` lines):
-//! classifies all 25 [`SectorPreset`]s into [`MacroZoneFamily`] buckets and selects
+//! Classifies all 32 [`SectorPreset`]s into [`MacroZoneFamily`] buckets and selects
 //! realistic road/water-gated neighbor presets (`Hospital`, `ShoppingPlaza`, `ShoppingMall`,
 //! `Farms`, `BotanicalGarden`, `ManufacturingPlant`, `Warehouse`, and legacy zones).
 
@@ -136,6 +135,41 @@ fn plain(preset: SectorPreset, zd: u8, road: Option<MapContinuationDir>) -> Neig
     }
 }
 
+fn pick_weighted<T: Copy>(roll: u32, table: &[(u32, T)], fallback: T) -> T {
+    table
+        .iter()
+        .find(|&&(cutoff, _)| roll < cutoff)
+        .map_or(fallback, |&(_, item)| item)
+}
+
+#[inline]
+fn urban_res(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+    zoned(SectorPreset::UrbanResidential, ZoningContext::UrbanResidential, tier, zd, road)
+}
+
+#[inline]
+fn suburb(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+    zoned(SectorPreset::SuburbanNeighborhood, ZoningContext::SuburbanNeighborhood, tier, zd, road)
+}
+
+#[inline]
+fn rural(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+    zoned(SectorPreset::RuralCountryside, ZoningContext::RuralCountryside, tier, zd, road)
+}
+
+#[inline]
+fn downtown(zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+    zoned(SectorPreset::DowntownCommercial, ZoningContext::DowntownCommercial, EconomicTier::UpperMiddleClass, zd, road)
+}
+
+fn commercial_or_plain(preset: SectorPreset, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+    if preset.is_zoned_preset() {
+        downtown(zd, road)
+    } else {
+        plain(preset, zd, road)
+    }
+}
+
 /// Distance-weighted and road/water-gated neighbor transition selector for stitching `dir` from `source`.
 #[must_use]
 pub fn select_neighbor_sector_transition(
@@ -173,353 +207,146 @@ pub fn select_neighbor_sector_transition(
 
     match family {
         MacroZoneFamily::CommercialCore => {
-            let is_plaza_or_mall = matches!(
-                src_preset,
-                SectorPreset::ShoppingPlaza | SectorPreset::ShoppingMall
-            );
+            let is_plaza_or_mall = matches!(src_preset, SectorPreset::ShoppingPlaza | SectorPreset::ShoppingMall);
             if depth == 0 {
                 if !is_plaza_or_mall && roll < 82 {
                     let next_p = if src_preset == SectorPreset::UrbanCrossroads && sub_roll < 55 {
                         SectorPreset::UrbanCrossroads
-                    } else if roll < 58 {
-                        SectorPreset::DowntownCommercial
-                    } else if roll < 76 {
-                        SectorPreset::UrbanCrossroads
                     } else {
-                        SectorPreset::ShoppingPlaza
+                        pick_weighted(roll, &[(58, SectorPreset::DowntownCommercial), (76, SectorPreset::UrbanCrossroads)], SectorPreset::ShoppingPlaza)
                     };
-                    if next_p.is_zoned_preset() {
-                        zoned(
-                            next_p,
-                            ZoningContext::DowntownCommercial,
-                            EconomicTier::UpperMiddleClass,
-                            1,
-                            road_opp,
-                        )
-                    } else {
-                        plain(next_p, 1, road_opp)
-                    }
+                    commercial_or_plain(next_p, 1, road_opp)
                 } else if is_plaza_or_mall && roll < 55 {
-                    let next_p = if sub_roll < 36 {
-                        SectorPreset::DowntownCommercial
-                    } else if sub_roll < 64 {
-                        SectorPreset::ShoppingPlaza
-                    } else if sub_roll < 86 {
-                        SectorPreset::ShoppingMall
-                    } else {
-                        SectorPreset::Hospital
-                    };
-                    if next_p.is_zoned_preset() {
-                        zoned(
-                            next_p,
-                            ZoningContext::DowntownCommercial,
-                            EconomicTier::UpperMiddleClass,
-                            1,
-                            road_opp,
-                        )
-                    } else {
-                        plain(next_p, 1, road_opp)
-                    }
-                } else if !is_plaza_or_mall && (82..90).contains(&roll) {
-                    plain(SectorPreset::Hospital, 0, road_opp)
-                } else if !is_plaza_or_mall && (90..96).contains(&roll) {
-                    plain(SectorPreset::Warehouse, 0, road_opp)
-                } else if !is_plaza_or_mall && roll >= 96 {
-                    plain(SectorPreset::ShoppingMall, 0, road_opp)
+                    let next_p = pick_weighted(
+                        sub_roll,
+                        &[
+                            (36, SectorPreset::DowntownCommercial),
+                            (64, SectorPreset::ShoppingPlaza),
+                            (86, SectorPreset::ShoppingMall),
+                        ],
+                        SectorPreset::Hospital,
+                    );
+                    commercial_or_plain(next_p, 1, road_opp)
+                } else if !is_plaza_or_mall && roll >= 82 {
+                    let p = pick_weighted(roll, &[(90, SectorPreset::Hospital), (96, SectorPreset::Warehouse)], SectorPreset::ShoppingMall);
+                    plain(p, 0, road_opp)
                 } else if sub_roll < 70 {
-                    zoned(
-                        SectorPreset::UrbanResidential,
-                        ZoningContext::UrbanResidential,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
+                    urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)
                 } else {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
+                    suburb(EconomicTier::UpperMiddleClass, 0, road_opp)
                 }
             } else if depth == 1 {
                 if !is_plaza_or_mall && roll < 45 {
-                    let next_p = if sub_roll < 60 {
-                        SectorPreset::DowntownCommercial
-                    } else {
-                        SectorPreset::UrbanCrossroads
-                    };
-                    if next_p.is_zoned_preset() {
-                        zoned(
-                            next_p,
-                            ZoningContext::DowntownCommercial,
-                            EconomicTier::UpperMiddleClass,
-                            2,
-                            road_opp,
-                        )
-                    } else {
-                        plain(next_p, 2, road_opp)
-                    }
+                    let next_p = if sub_roll < 60 { SectorPreset::DowntownCommercial } else { SectorPreset::UrbanCrossroads };
+                    commercial_or_plain(next_p, 2, road_opp)
                 } else if is_plaza_or_mall && roll < 30 {
                     plain(SectorPreset::ShoppingPlaza, 2, road_opp)
                 } else if roll < 78 {
-                    zoned(
-                        SectorPreset::UrbanResidential,
-                        ZoningContext::UrbanResidential,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
+                    urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)
                 } else {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
+                    suburb(EconomicTier::UpperMiddleClass, 0, road_opp)
                 }
-            } else if roll < 65 {
-                zoned(
-                    SectorPreset::UrbanResidential,
-                    ZoningContext::UrbanResidential,
-                    EconomicTier::UpperMiddleClass,
-                    0,
-                    road_opp,
-                )
-            } else if roll < 92 {
-                zoned(
-                    SectorPreset::SuburbanNeighborhood,
-                    ZoningContext::SuburbanNeighborhood,
-                    EconomicTier::UpperMiddleClass,
-                    0,
-                    road_opp,
-                )
             } else {
-                zoned(
-                    SectorPreset::UrbanResidential,
-                    ZoningContext::UrbanResidential,
-                    EconomicTier::MiddleClass,
-                    0,
-                    road_opp,
+                pick_weighted(
+                    roll,
+                    &[
+                        (65, urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                        (92, suburb(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                    ],
+                    urban_res(EconomicTier::MiddleClass, 0, road_opp),
                 )
             }
         }
 
         MacroZoneFamily::CivicCampus => {
             if src_edge.road_parallel {
-                if roll < 45 {
-                    zoned(
-                        SectorPreset::DowntownCommercial,
-                        ZoningContext::DowntownCommercial,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
-                } else if roll < 80 {
-                    zoned(
-                        SectorPreset::UrbanResidential,
-                        ZoningContext::UrbanResidential,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        road_opp,
-                    )
-                } else {
-                    plain(SectorPreset::UrbanCrossroads, 0, road_opp)
-                }
-            } else if depth == 0 && roll < 35 {
-                plain(SectorPreset::Hospital, 1, None)
-            } else if roll < 68 {
-                zoned(
-                    SectorPreset::UrbanResidential,
-                    ZoningContext::UrbanResidential,
-                    EconomicTier::UpperMiddleClass,
-                    0,
-                    None,
+                pick_weighted(
+                    roll,
+                    &[
+                        (45, downtown(0, road_opp)),
+                        (80, urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                    ],
+                    plain(SectorPreset::UrbanCrossroads, 0, road_opp),
                 )
             } else {
-                plain(SectorPreset::BotanicalGarden, 0, None)
+                let table = [
+                    (35, if depth == 0 { plain(SectorPreset::Hospital, 1, None) } else { urban_res(EconomicTier::UpperMiddleClass, 0, None) }),
+                    (68, urban_res(EconomicTier::UpperMiddleClass, 0, None)),
+                ];
+                pick_weighted(roll, &table, plain(SectorPreset::BotanicalGarden, 0, None))
             }
         }
 
         MacroZoneFamily::IndustrialDistrict => {
             if depth == 0 && roll < 65 {
-                let wh_thresh = if src_preset == SectorPreset::ManufacturingPlant {
-                    60
-                } else {
-                    55
-                };
-                let next_p = if sub_roll < wh_thresh {
-                    SectorPreset::Warehouse
-                } else {
-                    SectorPreset::ManufacturingPlant
-                };
+                let wh_thresh = if src_preset == SectorPreset::ManufacturingPlant { 60 } else { 55 };
+                let next_p = if sub_roll < wh_thresh { SectorPreset::Warehouse } else { SectorPreset::ManufacturingPlant };
                 plain(next_p, 1, road_opp)
-            } else if roll < 42 {
-                zoned(
-                    SectorPreset::ProjectsHighDensity,
-                    ZoningContext::ProjectsHighDensity,
-                    EconomicTier::LowIncome,
-                    0,
-                    road_opp,
-                )
-            } else if roll < 72 {
-                plain(SectorPreset::UrbanCrossroads, 0, road_opp)
             } else {
-                plain(SectorPreset::RoadsideDitch, 0, None)
+                pick_weighted(
+                    roll,
+                    &[
+                        (42, zoned(SectorPreset::ProjectsHighDensity, ZoningContext::ProjectsHighDensity, EconomicTier::LowIncome, 0, road_opp)),
+                        (72, plain(SectorPreset::UrbanCrossroads, 0, road_opp)),
+                    ],
+                    plain(SectorPreset::RoadsideDitch, 0, None),
+                )
             }
         }
 
         MacroZoneFamily::NaturalWoodland => {
             if src_preset == SectorPreset::BotanicalGarden {
                 if src_edge.road_parallel {
-                    if roll < 50 {
-                        zoned(
-                            SectorPreset::UrbanResidential,
-                            ZoningContext::UrbanResidential,
-                            EconomicTier::UpperMiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    } else if roll < 82 {
-                        zoned(
-                            SectorPreset::SuburbanNeighborhood,
-                            ZoningContext::SuburbanNeighborhood,
-                            EconomicTier::UpperMiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    } else {
-                        zoned(
-                            SectorPreset::LuxuryMansion,
-                            ZoningContext::SuburbanNeighborhood,
-                            EconomicTier::LuxuryMansion,
-                            0,
-                            road_opp,
-                        )
-                    }
-                } else if roll < 50 {
-                    plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)
-                } else if roll < 82 {
-                    plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)
+                    pick_weighted(
+                        roll,
+                        &[
+                            (50, urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                            (82, suburb(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                        ],
+                        zoned(SectorPreset::LuxuryMansion, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, 0, road_opp),
+                    )
                 } else {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        EconomicTier::UpperMiddleClass,
-                        0,
-                        None,
+                    pick_weighted(
+                        roll,
+                        &[
+                            (50, plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)),
+                            (82, plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)),
+                        ],
+                        suburb(EconomicTier::UpperMiddleClass, 0, None),
                     )
                 }
             } else if src_edge.road_parallel {
                 if src_preset == SectorPreset::WoodedPark {
-                    if roll < 40 {
-                        let tier = if sub_roll < 55 {
-                            EconomicTier::UpperMiddleClass
-                        } else {
-                            EconomicTier::MiddleClass
-                        };
-                        zoned(
-                            SectorPreset::UrbanResidential,
-                            ZoningContext::UrbanResidential,
-                            tier,
-                            0,
-                            road_opp,
-                        )
-                    } else if roll < 75 {
-                        let tier = if sub_roll < 60 {
-                            EconomicTier::UpperMiddleClass
-                        } else {
-                            EconomicTier::MiddleClass
-                        };
-                        zoned(
-                            SectorPreset::SuburbanNeighborhood,
-                            ZoningContext::SuburbanNeighborhood,
-                            tier,
-                            0,
-                            road_opp,
-                        )
-                    } else {
-                        zoned(
-                            SectorPreset::RuralCountryside,
-                            ZoningContext::RuralCountryside,
-                            EconomicTier::MiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    }
-                } else if roll < 55 {
-                    zoned(
-                        SectorPreset::RuralCountryside,
-                        ZoningContext::RuralCountryside,
-                        EconomicTier::LowIncome,
-                        0,
-                        road_opp,
-                    )
-                } else if roll < 85 {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        EconomicTier::MiddleClass,
-                        0,
-                        road_opp,
-                    )
+                    let t1 = if sub_roll < 55 { EconomicTier::UpperMiddleClass } else { EconomicTier::MiddleClass };
+                    let t2 = if sub_roll < 60 { EconomicTier::UpperMiddleClass } else { EconomicTier::MiddleClass };
+                    pick_weighted(roll, &[(40, urban_res(t1, 0, road_opp)), (75, suburb(t2, 0, road_opp))], rural(EconomicTier::MiddleClass, 0, road_opp))
                 } else {
-                    plain(SectorPreset::WoodedPark, 0, road_opp)
+                    pick_weighted(roll, &[(55, rural(EconomicTier::LowIncome, 0, road_opp)), (85, suburb(EconomicTier::MiddleClass, 0, road_opp))], plain(SectorPreset::WoodedPark, 0, road_opp))
                 }
             } else if src_edge.has_water() {
-                if roll < 55 {
-                    plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)
-                } else if roll < 85 {
-                    zoned(
-                        SectorPreset::RuralCountryside,
-                        ZoningContext::RuralCountryside,
-                        EconomicTier::MiddleClass,
-                        0,
-                        None,
-                    )
-                } else {
-                    plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)
-                }
+                pick_weighted(
+                    roll,
+                    &[(55, plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)), (85, rural(EconomicTier::MiddleClass, 0, None))],
+                    plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
+                )
             } else if !src_edge.crossing_roads_cm.is_empty() {
                 if depth < 2 {
-                    if roll < 45 {
-                        zoned(
-                            SectorPreset::RuralCountryside,
-                            ZoningContext::RuralCountryside,
-                            EconomicTier::MiddleClass,
-                            0,
-                            None,
-                        )
-                    } else if roll < 75 {
-                        plain(SectorPreset::RoadsideDitch, depth.saturating_add(1), None)
-                    } else {
-                        plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)
-                    }
-                } else if roll < 65 {
-                    zoned(
-                        SectorPreset::RuralCountryside,
-                        ZoningContext::RuralCountryside,
-                        EconomicTier::MiddleClass,
-                        0,
-                        None,
+                    pick_weighted(
+                        roll,
+                        &[(45, rural(EconomicTier::MiddleClass, 0, None)), (75, plain(SectorPreset::RoadsideDitch, depth.saturating_add(1), None))],
+                        plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
                     )
+                } else if roll < 65 {
+                    rural(EconomicTier::MiddleClass, 0, None)
                 } else {
                     plain(SectorPreset::RoadsideDitch, 0, None)
                 }
-            } else if roll < 45 {
-                zoned(
-                    SectorPreset::RuralCountryside,
-                    ZoningContext::RuralCountryside,
-                    EconomicTier::LowIncome,
-                    0,
-                    None,
-                )
-            } else if roll < 78 {
-                plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)
             } else {
-                plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)
+                pick_weighted(
+                    roll,
+                    &[(45, rural(EconomicTier::LowIncome, 0, None)), (78, plain(SectorPreset::WoodedPark, depth.saturating_add(1), None))],
+                    plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None),
+                )
             }
         }
 
@@ -527,157 +354,50 @@ pub fn select_neighbor_sector_transition(
             let tier = urban_tier_shift(source.economic_tier, sub_roll);
             if depth < 2 {
                 if src_preset == SectorPreset::ProjectsHighDensity && roll < 55 {
-                    zoned(
-                        SectorPreset::ProjectsHighDensity,
-                        ZoningContext::ProjectsHighDensity,
-                        EconomicTier::LowIncome,
-                        depth + 1,
-                        road_opp,
-                    )
+                    zoned(SectorPreset::ProjectsHighDensity, ZoningContext::ProjectsHighDensity, EconomicTier::LowIncome, depth + 1, road_opp)
                 } else if roll < 50 {
-                    zoned(
-                        SectorPreset::UrbanResidential,
-                        ZoningContext::UrbanResidential,
-                        tier,
-                        depth + 1,
-                        road_opp,
-                    )
+                    urban_res(tier, depth + 1, road_opp)
                 } else if roll < 72 || (orth_has_commercial && roll < 82) {
-                    if sub_roll < 30 {
-                        plain(SectorPreset::ShoppingPlaza, 0, road_opp)
-                    } else {
-                        zoned(
-                            SectorPreset::DowntownCommercial,
-                            ZoningContext::DowntownCommercial,
-                            EconomicTier::UpperMiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    }
+                    if sub_roll < 30 { plain(SectorPreset::ShoppingPlaza, 0, road_opp) } else { downtown(0, road_opp) }
                 } else if roll < 88 {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        tier,
-                        0,
-                        road_opp,
-                    )
+                    suburb(tier, 0, road_opp)
                 } else {
                     plain(SectorPreset::WoodedPark, 0, road_opp)
                 }
-            } else if roll < 45 {
-                zoned(
-                    SectorPreset::SuburbanNeighborhood,
-                    ZoningContext::SuburbanNeighborhood,
-                    tier,
-                    0,
-                    road_opp,
-                )
-            } else if roll < 75 {
-                plain(SectorPreset::WoodedPark, 0, road_opp)
             } else {
-                zoned(
-                    SectorPreset::DowntownCommercial,
-                    ZoningContext::DowntownCommercial,
-                    EconomicTier::UpperMiddleClass,
-                    0,
-                    road_opp,
-                )
+                pick_weighted(roll, &[(45, suburb(tier, 0, road_opp)), (75, plain(SectorPreset::WoodedPark, 0, road_opp))], downtown(0, road_opp))
             }
         }
 
         MacroZoneFamily::SuburbanEstate => {
-            if matches!(
-                src_preset,
-                SectorPreset::LuxuryMansion | SectorPreset::GardenEstate
-            ) {
+            if matches!(src_preset, SectorPreset::LuxuryMansion | SectorPreset::GardenEstate) {
                 if src_edge.road_parallel {
-                    if roll < 60 {
-                        zoned(
-                            SectorPreset::SuburbanNeighborhood,
-                            ZoningContext::SuburbanNeighborhood,
-                            EconomicTier::UpperMiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    } else if roll < 85 {
-                        zoned(
-                            SectorPreset::LuxuryMansion,
-                            ZoningContext::SuburbanNeighborhood,
-                            EconomicTier::LuxuryMansion,
-                            depth.saturating_add(1),
-                            road_opp,
-                        )
-                    } else {
-                        zoned(
-                            SectorPreset::RuralCountryside,
-                            ZoningContext::RuralCountryside,
-                            EconomicTier::UpperMiddleClass,
-                            0,
-                            road_opp,
-                        )
-                    }
-                } else if roll < 45 {
-                    plain(SectorPreset::WoodedPark, 0, None)
-                } else if roll < 75 {
-                    zoned(
-                        SectorPreset::RuralCountryside,
-                        ZoningContext::RuralCountryside,
-                        EconomicTier::MiddleClass,
-                        0,
-                        None,
+                    pick_weighted(
+                        roll,
+                        &[
+                            (60, suburb(EconomicTier::UpperMiddleClass, 0, road_opp)),
+                            (85, zoned(SectorPreset::LuxuryMansion, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, depth.saturating_add(1), road_opp)),
+                        ],
+                        rural(EconomicTier::UpperMiddleClass, 0, road_opp),
                     )
                 } else {
-                    plain(SectorPreset::WoodlandCreek, 0, None)
+                    pick_weighted(roll, &[(45, plain(SectorPreset::WoodedPark, 0, None)), (75, rural(EconomicTier::MiddleClass, 0, None))], plain(SectorPreset::WoodlandCreek, 0, None))
                 }
             } else if depth < 2 {
                 let tier = urban_tier_shift(source.economic_tier, sub_roll);
-                if roll < 55 {
-                    zoned(
-                        SectorPreset::SuburbanNeighborhood,
-                        ZoningContext::SuburbanNeighborhood,
-                        tier,
-                        depth + 1,
-                        road_opp,
-                    )
-                } else if roll < 70 {
-                    let next_p = if sub_roll < 65 {
-                        SectorPreset::LuxuryMansion
-                    } else {
-                        SectorPreset::GardenEstate
-                    };
-                    zoned(
-                        next_p,
-                        ZoningContext::SuburbanNeighborhood,
-                        EconomicTier::LuxuryMansion,
-                        0,
-                        road_opp,
-                    )
-                } else if roll < 76 {
-                    plain(SectorPreset::BotanicalGarden, 0, road_opp)
-                } else if roll < 86 {
-                    plain(SectorPreset::WoodedPark, 0, road_opp)
-                } else {
-                    zoned(
-                        SectorPreset::UrbanResidential,
-                        ZoningContext::UrbanResidential,
-                        tier,
-                        0,
-                        road_opp,
-                    )
-                }
-            } else if roll < 45 {
-                zoned(
-                    SectorPreset::RuralCountryside,
-                    ZoningContext::RuralCountryside,
-                    EconomicTier::MiddleClass,
-                    0,
-                    None,
+                let estate = if sub_roll < 65 { SectorPreset::LuxuryMansion } else { SectorPreset::GardenEstate };
+                pick_weighted(
+                    roll,
+                    &[
+                        (55, suburb(tier, depth + 1, road_opp)),
+                        (70, zoned(estate, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, 0, road_opp)),
+                        (76, plain(SectorPreset::BotanicalGarden, 0, road_opp)),
+                        (86, plain(SectorPreset::WoodedPark, 0, road_opp)),
+                    ],
+                    urban_res(tier, 0, road_opp),
                 )
-            } else if roll < 80 {
-                plain(SectorPreset::WoodedPark, 0, road_opp)
             } else {
-                plain(SectorPreset::RoadsideDitch, 0, None)
+                pick_weighted(roll, &[(45, rural(EconomicTier::MiddleClass, 0, None)), (80, plain(SectorPreset::WoodedPark, 0, road_opp))], plain(SectorPreset::RoadsideDitch, 0, None))
             }
         }
 
@@ -687,49 +407,30 @@ pub fn select_neighbor_sector_transition(
             } else if src_edge.has_any_road() && (45..75).contains(&roll) {
                 plain(SectorPreset::RoadsideDitch, 0, None)
             } else if src_edge.road_parallel && (75..90).contains(&roll) {
-                zoned(
-                    SectorPreset::SuburbanNeighborhood,
-                    ZoningContext::SuburbanNeighborhood,
-                    EconomicTier::MiddleClass,
-                    0,
-                    road_opp,
-                )
-            } else if roll < 40 {
-                plain(SectorPreset::Farms, (depth + 1).min(4), None)
-            } else if roll < 68 {
-                zoned(
-                    SectorPreset::RuralCountryside,
-                    ZoningContext::RuralCountryside,
-                    EconomicTier::LowIncome,
-                    (depth + 1).min(4),
-                    None,
-                )
-            } else if roll < 86 {
-                plain(SectorPreset::WoodedPark, 0, None)
+                suburb(EconomicTier::MiddleClass, 0, road_opp)
             } else {
-                plain(SectorPreset::WoodlandCreek, 0, None)
+                let next_d = (depth + 1).min(4);
+                pick_weighted(
+                    roll,
+                    &[
+                        (40, plain(SectorPreset::Farms, next_d, None)),
+                        (68, rural(EconomicTier::LowIncome, next_d, None)),
+                        (86, plain(SectorPreset::WoodedPark, 0, None)),
+                    ],
+                    plain(SectorPreset::WoodlandCreek, 0, None),
+                )
             }
         }
 
         MacroZoneFamily::IndoorWing => {
             let next_p = if roll < 72 {
                 src_preset
-            } else if src_preset == SectorPreset::ResidentialApartment {
-                if sub_roll < 60 {
-                    SectorPreset::OfficeFloor
-                } else {
-                    SectorPreset::CornerBar
-                }
-            } else if src_preset == SectorPreset::OfficeFloor {
-                if sub_roll < 65 {
-                    SectorPreset::ResidentialApartment
-                } else {
-                    SectorPreset::CornerBar
-                }
-            } else if sub_roll < 55 {
-                SectorPreset::ResidentialApartment
             } else {
-                SectorPreset::OfficeFloor
+                match src_preset {
+                    SectorPreset::ResidentialApartment => if sub_roll < 60 { SectorPreset::OfficeFloor } else { SectorPreset::CornerBar },
+                    SectorPreset::OfficeFloor => if sub_roll < 65 { SectorPreset::ResidentialApartment } else { SectorPreset::CornerBar },
+                    _ => if sub_roll < 55 { SectorPreset::ResidentialApartment } else { SectorPreset::OfficeFloor },
+                }
             };
             plain(next_p, depth.saturating_add(1), None)
         }
@@ -744,8 +445,7 @@ pub fn select_neighbor_sector_transition(
             let next_p = if roll < 65 {
                 src_preset
             } else {
-                let candidates: Vec<SectorPreset> =
-                    wings.into_iter().filter(|&p| p != src_preset).collect();
+                let candidates: Vec<SectorPreset> = wings.into_iter().filter(|&p| p != src_preset).collect();
                 candidates[(sub_roll as usize) % candidates.len()]
             };
             plain(next_p, depth.saturating_add(1), None)

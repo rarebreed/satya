@@ -127,8 +127,8 @@ def test_real_rust_procedural_sector_floors_continuation_and_manifest() -> None:
                 "width": 24,
                 "height": 20,
                 "seed": 77,
-                "economic_tier": "WorkingClass",
-                "zoning": "InstitutionalMedical",
+                "economic_tier": "LOW_INCOME",
+                "zoning": "DOWNTOWN_COMMERCIAL",
             }
         )
         assert m["grid_width"] == 24

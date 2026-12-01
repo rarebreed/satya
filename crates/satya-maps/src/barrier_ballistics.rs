@@ -16,7 +16,7 @@
 //!   (`9 PR`) and `ArmorSteel` (`10 PR`) require anti-materiel calibres (`.338 Lapua` AP / `.50 BMG`).
 
 use satya_schema::{
-    CoverGrade, EdgeSide, GmMapUpdateRequest, MaterialClass, PropKind, WallEdgeKind,
+    CoverGrade, GmMapUpdateRequest, MapWallEdge, MaterialClass, PropKind, WallEdgeKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -51,32 +51,19 @@ pub struct InterceptedBarrier {
     pub blocks_sight: bool,
 }
 
-/// High-level terminal outcome of firing a specific firearm across the barriers on a sightline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum BarrierPenetrationVerdict {
-    /// Open sightline with zero intervening cover or foliage.
-    Unobstructed,
-    /// Visual concealment only (`0 PR` foliage/smoke): `+3 Δ_ext` to hit, full impact on hit.
-    ConcealmentOnly,
-    /// Intervening cover is heavily overmatched (`Pen - ΣPR >= 3`, e.g. `5.56mm` vs. sofa/desk).
-    OvermatchedCover,
-    /// Projectile perforates all intervening barriers with reduced residual penetration and trauma.
-    PenetratesWithLoss,
-    /// At least one intervening barrier arrests the projectile (`Effective Pen <= Barrier PR`).
-    StoppedByBarrier,
-}
-
-impl BarrierPenetrationVerdict {
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Unobstructed => "Clear Trajectory",
-            Self::ConcealmentOnly => "Concealment Only (0 PR)",
-            Self::OvermatchedCover => "Overmatches Cover",
-            Self::PenetratesWithLoss => "Perforates Barrier",
-            Self::StoppedByBarrier => "Stopped by Barrier",
-        }
+satya_schema::define_wire_enum! {
+    /// High-level terminal outcome of firing a specific firearm across the barriers on a sightline.
+    pub enum BarrierPenetrationVerdict [count = 5] {
+        /// Open sightline with zero intervening cover or foliage.
+        Unobstructed => ("UNOBSTRUCTED", "Clear Trajectory"),
+        /// Visual concealment only (`0 PR` foliage/smoke): `+3 Δ_ext` to hit, full impact on hit.
+        ConcealmentOnly => ("CONCEALMENT_ONLY", "Concealment Only (0 PR)"),
+        /// Intervening cover is heavily overmatched (`Pen - ΣPR >= 3`, e.g. `5.56mm` vs. sofa/desk).
+        OvermatchedCover => ("OVERMATCHED_COVER", "Overmatches Cover"),
+        /// Projectile perforates all intervening barriers with reduced residual penetration and trauma.
+        PenetratesWithLoss => ("PENETRATES_WITH_LOSS", "Perforates Barrier"),
+        /// At least one intervening barrier arrests the projectile (`Effective Pen <= Barrier PR`).
+        StoppedByBarrier => ("STOPPED_BY_BARRIER", "Stopped by Barrier"),
     }
 }
 
@@ -211,11 +198,7 @@ pub fn collect_ray_barriers(
         }
         if let Some(t) = intersect_segment_edge(attacker_m, target_m, edge) {
             let dist_m = t * seg_len;
-            if matches!(
-                edge.kind,
-                WallEdgeKind::Window | WallEdgeKind::FenceWood | WallEdgeKind::LowWallStone
-            ) && dist_m <= 0.85
-            {
+            if crate::tactical_map_geom::edge_is_braced_skip(edge.kind, dist_m) {
                 continue;
             }
             ordered.push((
@@ -232,10 +215,7 @@ pub fn collect_ray_barriers(
         }
         if let Some(hit) = intersect_segment_prop(p, attacker_m, target_m) {
             let enter_m = hit.t_enter * seg_len;
-            let braced_skip = hit.obstruction != PropObstruction::FullObstacle
-                && enter_m <= 0.85
-                && hit.t_exit < 0.99;
-            if braced_skip {
+            if crate::tactical_map_geom::prop_is_braced_skip(hit.obstruction, enter_m, hit.t_exit) {
                 continue;
             }
             ordered.push((enter_m, None, prop_barrier_entry(p.kind, hit)));
@@ -415,11 +395,8 @@ pub struct SpatialBlastTokenExposure {
 /// Structural wall/door/window edge evaluated against explosive breaching (`Ch. 18`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpatialBreachedEdge {
-    pub x: i32,
-    pub y: i32,
-    pub side: EdgeSide,
-    pub kind: WallEdgeKind,
-    pub material: MaterialClass,
+    #[serde(flatten)]
+    pub edge: MapWallEdge,
     pub breach: ExplosiveBreachEvaluation,
 }
 
@@ -474,11 +451,11 @@ pub fn evaluate_spatial_blast_and_breach(
     demolitions_net_successes: i32,
     apply_wall_breaches: bool,
 ) -> SpatialBlastAndBreachOutcome {
-    let floor_view = if floor_index == map.active_floor {
-        None
-    } else {
-        let mut cloned = map.clone();
-        if !cloned.switch_active_floor(floor_index) {
+    let spec = ordnance.spec();
+    let max_eval_radius_m = spec.frag_radius_m.max(6.0) + 2.0;
+
+    let (enclosed_room, token_exposures, edge_breaches, breached_keys) = {
+        let Some(scene) = TacticalSceneView::from_map_floor(map, floor_index) else {
             return SpatialBlastAndBreachOutcome {
                 ordnance,
                 floor_index,
@@ -489,89 +466,81 @@ pub fn evaluate_spatial_blast_and_breach(
                 token_exposures: Vec::new(),
                 edge_breaches: Vec::new(),
             };
-        }
-        Some(cloned)
-    };
-    let scene_map = floor_view.as_ref().unwrap_or(map);
-    let scene = TacticalSceneView::from_map(scene_map);
-    let enclosed_room = is_point_in_enclosed_room(&scene, origin_m);
+        };
+        let enclosed_room = is_point_in_enclosed_room(&scene, origin_m);
 
-    let spec = ordnance.spec();
-    let max_eval_radius_m = spec.frag_radius_m.max(6.0) + 2.0;
-
-    let mut token_exposures = Vec::new();
-    for tok in &map.tokens {
-        if map.token_floor(&tok.entity_id) != floor_index {
-            continue;
-        }
-        let (cx, cy) = map.token_pos_cm(tok);
-        let tx_m = cx as f32 / 100.0;
-        let ty_m = cy as f32 / 100.0;
-        let dist_m = f64::from(((tx_m - origin_m.0).powi(2) + (ty_m - origin_m.1).powi(2)).sqrt());
-        if dist_m > max_eval_radius_m {
-            continue;
-        }
-        let barriers = collect_ray_barriers(&scene, origin_m, (tx_m, ty_m));
-        let intervening_barrier_pr: i32 = barriers
-            .iter()
-            .filter(|b| b.barrier_pr > 0)
-            .map(|b| b.barrier_pr)
-            .sum();
-        let is_prone = map
-            .visual_for(&tok.entity_id)
-            .is_some_and(|v| v.stance_pose.eq_ignore_ascii_case("prone"));
-        let rounded_dist = (dist_m * 100.0).round() / 100.0;
-        let exposure = evaluate_blast_and_fragmentation(
-            ordnance,
-            rounded_dist,
-            enclosed_room,
-            is_prone,
-            intervening_barrier_pr,
-        );
-        token_exposures.push(SpatialBlastTokenExposure {
-            entity_id: tok.entity_id.clone(),
-            label: tok.label.clone(),
-            distance_m: rounded_dist,
-            intervening_barrier_pr,
-            is_prone,
-            exposure,
-        });
-    }
-
-    let mut edge_breaches = Vec::new();
-    let mut breached_keys = Vec::new();
-    if spec.breach_pr > 0 {
-        for edge in scene.edges {
-            if !matches!(
-                edge.kind,
-                WallEdgeKind::Wall | WallEdgeKind::DoorClosed | WallEdgeKind::Window
-            ) {
+        let mut token_exposures = Vec::new();
+        for tok in &map.tokens {
+            if map.token_floor(&tok.entity_id) != floor_index {
                 continue;
             }
-            let (a, b) = edge_endpoints_m(edge);
-            let (seg_dist, _) = distance_point_to_segment(origin_m.0, origin_m.1, a, b);
-            if seg_dist <= 1.25 {
-                let breach = evaluate_explosive_breach(
-                    ordnance,
-                    edge.material,
-                    demolitions_net_successes,
-                    4.0,
-                    enclosed_room,
-                );
-                if breach.clean_breach_created {
-                    breached_keys.push((edge.x, edge.y, edge.side));
+            let (cx, cy) = map.token_pos_cm(tok);
+            let tx_m = cx as f32 / 100.0;
+            let ty_m = cy as f32 / 100.0;
+            let dist_m =
+                f64::from(((tx_m - origin_m.0).powi(2) + (ty_m - origin_m.1).powi(2)).sqrt());
+            if dist_m > max_eval_radius_m {
+                continue;
+            }
+            let barriers = collect_ray_barriers(&scene, origin_m, (tx_m, ty_m));
+            let intervening_barrier_pr: i32 = barriers
+                .iter()
+                .filter(|b| b.barrier_pr > 0)
+                .map(|b| b.barrier_pr)
+                .sum();
+            let is_prone = map
+                .visual_for(&tok.entity_id)
+                .is_some_and(|v| v.stance_pose.eq_ignore_ascii_case("prone"));
+            let rounded_dist = (dist_m * 100.0).round() / 100.0;
+            let exposure = evaluate_blast_and_fragmentation(
+                ordnance,
+                rounded_dist,
+                enclosed_room,
+                is_prone,
+                intervening_barrier_pr,
+            );
+            token_exposures.push(SpatialBlastTokenExposure {
+                entity_id: tok.entity_id.clone(),
+                label: tok.label.clone(),
+                distance_m: rounded_dist,
+                intervening_barrier_pr,
+                is_prone,
+                exposure,
+            });
+        }
+
+        let mut edge_breaches = Vec::new();
+        let mut breached_keys = Vec::new();
+        if spec.breach_pr > 0 {
+            for edge in scene.edges {
+                if !matches!(
+                    edge.kind,
+                    WallEdgeKind::Wall | WallEdgeKind::DoorClosed | WallEdgeKind::Window
+                ) {
+                    continue;
                 }
-                edge_breaches.push(SpatialBreachedEdge {
-                    x: edge.x,
-                    y: edge.y,
-                    side: edge.side,
-                    kind: edge.kind,
-                    material: edge.material,
-                    breach,
-                });
+                let (a, b) = edge_endpoints_m(edge);
+                let (seg_dist, _) = distance_point_to_segment(origin_m.0, origin_m.1, a, b);
+                if seg_dist <= 1.25 {
+                    let breach = evaluate_explosive_breach(
+                        ordnance,
+                        edge.material,
+                        demolitions_net_successes,
+                        4.0,
+                        enclosed_room,
+                    );
+                    if breach.clean_breach_created {
+                        breached_keys.push((edge.x, edge.y, edge.side));
+                    }
+                    edge_breaches.push(SpatialBreachedEdge {
+                        edge: *edge,
+                        breach,
+                    });
+                }
             }
         }
-    }
+        (enclosed_room, token_exposures, edge_breaches, breached_keys)
+    };
 
     let breached_edges_count = if apply_wall_breaches && !breached_keys.is_empty() {
         let mut removed = 0usize;

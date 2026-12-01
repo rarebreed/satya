@@ -2947,6 +2947,7 @@ dependencies = [
  "pyo3",
  "satya-campaign",
  "satya-engine",
+ "satya-map-art",
  "satya-maps",
  "satya-rules-book",
  "satya-schema",

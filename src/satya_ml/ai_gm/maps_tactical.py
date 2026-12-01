@@ -7,6 +7,13 @@ from typing import Any
 from satya_ml.ai_gm.tool_spec import satya_gm_tool
 
 from satya_py import maps as _maps
+from satya_py.enums import (
+    CombatMovementGait,
+    EdgeSide,
+    ExplosiveOrdnanceId,
+    MaterialClass,
+    WallEdgeKind,
+)
 
 
 def _gm_maps_mod() -> Any:
@@ -16,19 +23,12 @@ def _gm_maps_mod() -> Any:
 
 
 def _merge_edited_map(cur: dict[str, Any], edited: dict[str, Any], blackout_flag: bool | None = None) -> dict[str, Any]:
-    updated = dict(cur)
-    for key in (
-        "wall_edges",
-        "props",
-        "surfaces",
-        "floors",
-        "active_floor",
-        "ambient_light_delta_ext",
-        "faraday_zones",
-        "surveillance_nodes",
-    ):
-        if key in edited:
-            updated[key] = edited[key]
+    gm_maps = _gm_maps_mod()
+    updated = gm_maps._merge_rust_map_fields(
+        cur,
+        edited,
+        keys=tuple(k for k in gm_maps._MAP_STATE_SYNC_KEYS if k not in {"grid_width", "grid_height", "world_sectors"}),
+    )
     if blackout_flag is not None:
         updated["lighting"] = "darkness" if blackout_flag else "normal"
     return updated
@@ -135,7 +135,7 @@ def compute_token_reachable_zone(
     y_m: float | None = None,
     spd_eff: int = 10,
     hgt_m: float = 1.75,
-    gait_code: str = "COMBAT_GLIDE",
+    gait_code: str = CombatMovementGait.COMBAT_GLIDE_TACTICAL_WALK.value,
     tick_budget: int = 4,
     floor_index: int | None = None,
     session_id: str = "default",
@@ -201,9 +201,9 @@ def edit_tactical_map_feature(
     action: str,
     x: int | None = None,
     y: int | None = None,
-    side: str = "NORTH",
-    edge_kind: str = "WALL",
-    material: str = "DRYWALL",
+    side: str = EdgeSide.NORTH.value,
+    edge_kind: str = WallEdgeKind.WALL.value,
+    material: str = MaterialClass.DRYWALL.value,
     prop_kind: str = "",
     x_m: float | None = None,
     y_m: float | None = None,
@@ -211,7 +211,7 @@ def edit_tactical_map_feature(
     length_cm: int | None = None,
     blackout_active: bool = True,
     ambient_light_delta_ext: int | None = None,
-    ordnance_code: str = "M67_FRAG",
+    ordnance_code: str = ExplosiveOrdnanceId.M67_FRAG.value,
     demolitions_net_successes: int = 0,
     apply_wall_breaches: bool = True,
     floor_index: int | None = None,

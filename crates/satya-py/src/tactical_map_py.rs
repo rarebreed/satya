@@ -6,6 +6,10 @@ use pyo3::prelude::*;
 use satya_engine::ballistics::lookup_firearm_preset;
 use satya_engine::environment_vehicles::CombatMovementGait;
 use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
+use satya_map_art::{
+    BATTLEMAP_CELL_PX, BATTLEMAP_PAD_PX, BattlemapInkStyle, BattlemapTextureMode,
+    TokenRenderInput, escape_html_attr, format_battlemap_art_layer_for_map, push_token_2d_svg,
+};
 use satya_maps::barrier_ballistics::BallisticShotQuery;
 use satya_maps::map_dressing::{PROP_CATALOG, PropObstruction, make_prop_at_cm};
 use satya_maps::map_narrative_manifest::{
@@ -14,20 +18,21 @@ use satya_maps::map_narrative_manifest::{
 use satya_maps::tactical_map::{
     GaitReachQuery, SectorPreset, TacticalLosEvaluation, TacticalSceneView,
     build_procedural_map_request_with_options, compute_reachable_continuous,
-    continue_procedural_map_with_preset, evaluate_los_continuous,
+    continue_procedural_map_with_preset, evaluate_los_continuous, infer_sector_preset_or,
 };
 use satya_maps::tactical_map_geom::{
-    circle_collides_obstacles, place_prop_on_map, remove_prop_at_point,
-    resolve_token_destination_cm,
+    circle_collides_obstacles, find_clear_walkable_point, place_prop_on_map, remove_prop_at_point,
+    resolve_token_destination_cm, round_cm_m,
 };
 use satya_maps::tactical_map_inspect::inspect_map_point;
 use satya_schema::{
-    EconomicTier, EdgeSide, GmMapUpdateRequest, MapContinuationDir, MapScalePreset, MapWallEdge,
-    MaterialClass, PropKind, SessionRole, TokenVisualSpec, WallEdgeKind, ZoningContext,
-    default_floor_badge,
+    CoverGrade, EconomicTier, EdgeSide, GmMapUpdateRequest, MapContinuationDir, MapScalePreset,
+    MapWallEdge, MaterialClass, MessageVisibility, PropKind, SessionRole, TokenVisualSpec,
+    WallEdgeKind, ZoningContext, default_floor_badge,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::fmt::Write as _;
 
 use super::py_bridge::{
     PyEnum, PyJsonDict, PyJsonInput, PyJsonList, PyListInput, normalize_code,
@@ -35,21 +40,6 @@ use super::py_bridge::{
 };
 
 fn normalize_wall_edges_and_props(container: &mut Map<String, Value>) {
-    if let Some(edges_val) = container
-        .get_mut("wall_edges")
-        .and_then(Value::as_array_mut)
-    {
-        for edge_val in edges_val.iter_mut() {
-            if let Some(edge) = edge_val.as_object_mut()
-                && edge.get("material").and_then(Value::as_str) == Some("CONCRETE")
-            {
-                edge.insert(
-                    "material".to_string(),
-                    Value::String("CONCRETE_BLOCK".to_string()),
-                );
-            }
-        }
-    }
     if let Some(props_val) = container.get_mut("props").and_then(Value::as_array_mut) {
         for prop_val in props_val.iter_mut() {
             if let Some(prop) = prop_val.as_object_mut() {
@@ -64,12 +54,6 @@ fn normalize_wall_edges_and_props(container: &mut Map<String, Value>) {
                     } else if let Some(v) = prop.remove(alias) {
                         prop.insert(primary.to_string(), v);
                     }
-                }
-                if prop.get("material").and_then(Value::as_str) == Some("CONCRETE") {
-                    prop.insert(
-                        "material".to_string(),
-                        Value::String("CONCRETE_BLOCK".to_string()),
-                    );
                 }
             }
         }
@@ -375,6 +359,17 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
     Ok(map)
 }
 
+/// PyO3 extractor normalizing Python `dict | str` tactical map payloads into [`GmMapUpdateRequest`].
+pub struct PyFlexibleMap(pub GmMapUpdateRequest);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for PyFlexibleMap {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> Result<Self, Self::Error> {
+        parse_flexible_map_obj(&obj).map(Self)
+    }
+}
+
 fn parse_flexible_map_obj(obj: &Bound<'_, PyAny>) -> PyResult<GmMapUpdateRequest> {
     let val = py_to_json_value(obj, "tactical map")?;
     parse_flexible_map_value(val).map_err(to_py_err)
@@ -402,13 +397,13 @@ fn map_for_floor(
 #[pyfunction]
 #[pyo3(signature = (map_state, x_m, y_m, radius_m=0.30, floor_index=None))]
 pub fn check_tactical_token_collision(
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     x_m: f32,
     y_m: f32,
     radius_m: f32,
     floor_index: Option<i32>,
 ) -> PyResult<bool> {
-    let map = map_for_floor(parse_flexible_map_obj(&map_state)?, floor_index)?;
+    let map = map_for_floor(map_state.0, floor_index)?;
     let (board_w_m, board_h_m) = map.board_size_m();
     Ok(circle_collides_obstacles(
         board_w_m,
@@ -425,18 +420,18 @@ pub fn check_tactical_token_collision(
 #[pyfunction]
 #[pyo3(signature = (map_state, moving_entity_id, target_x_cm, target_y_cm, floor_index=None))]
 pub fn resolve_tactical_token_destination_cm(
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     moving_entity_id: &str,
     target_x_cm: i32,
     target_y_cm: i32,
     floor_index: Option<i32>,
 ) -> PyResult<(i32, i32)> {
-    let raw_map = parse_flexible_map_obj(&map_state)?;
+    let raw_map = map_state.0;
     let target_floor = floor_index
         .or_else(|| (!raw_map.floors.is_empty()).then(|| raw_map.token_floor(moving_entity_id)));
     let map = map_for_floor(raw_map, target_floor)?;
     resolve_token_destination_cm(&map, moving_entity_id, target_x_cm, target_y_cm)
-        .map_err(to_py_err)
+        .map_err(|e| to_py_err(e.as_str()))
 }
 
 #[derive(Serialize)]
@@ -451,14 +446,14 @@ struct TacticalLosEvalDict {
 #[pyo3(signature = (map_state, x1_m, y1_m, x2_m, y2_m, floor_index=None))]
 pub fn evaluate_tactical_los_and_cover(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     x1_m: f32,
     y1_m: f32,
     x2_m: f32,
     y2_m: f32,
     floor_index: Option<i32>,
 ) -> PyResult<PyJsonDict> {
-    let map = map_for_floor(parse_flexible_map_obj(&map_state)?, floor_index)?;
+    let map = map_for_floor(map_state.0, floor_index)?;
     let scene = TacticalSceneView::from_map(&map);
     let eval = evaluate_los_continuous(&scene, (x1_m, y1_m), (x2_m, y2_m));
     let cover_label = eval.cover_grade.label();
@@ -470,13 +465,13 @@ pub fn evaluate_tactical_los_and_cover(
 #[pyo3(signature = (map_state, theme_name, x_m, y_m, floor_index=None))]
 pub fn inspect_tactical_map_point(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     theme_name: &str,
     x_m: f32,
     y_m: f32,
     floor_index: Option<i32>,
 ) -> PyResult<Option<PyJsonDict>> {
-    let map = map_for_floor(parse_flexible_map_obj(&map_state)?, floor_index)?;
+    let map = map_for_floor(map_state.0, floor_index)?;
     let Some(info) = inspect_map_point(&map, theme_name, x_m, y_m) else {
         return Ok(None);
     };
@@ -486,6 +481,7 @@ pub fn inspect_tactical_map_point(
 /// Generates a procedural multi-floor tactical sector returned as a native Python dict.
 #[pyfunction]
 #[pyo3(signature = (map_id, preset_or_theme, title=None, width=None, height=None, seed=42, economic_tier=None, zoning=None, scale=None))]
+#[allow(clippy::too_many_arguments)]
 pub fn generate_procedural_sector(
     py: Python<'_>,
     map_id: &str,
@@ -494,27 +490,27 @@ pub fn generate_procedural_sector(
     width: Option<i32>,
     height: Option<i32>,
     seed: i64,
-    economic_tier: Option<&str>,
-    zoning: Option<&str>,
-    scale: Option<&str>,
+    economic_tier: Option<PyEnum<EconomicTier>>,
+    zoning: Option<PyEnum<ZoningContext>>,
+    scale: Option<PyEnum<MapScalePreset>>,
 ) -> PyResult<PyJsonDict> {
     let preset = SectorPreset::from_code_str(preset_or_theme)
         .ok_or_else(|| to_py_err(format!("Unknown sector preset '{preset_or_theme}'")))?;
-    let tier_opt = economic_tier.and_then(EconomicTier::from_code_str);
-    let zoning_opt = zoning.and_then(ZoningContext::from_code_str);
-    let effective_scale = scale
-        .map(MapScalePreset::parse_loose)
-        .unwrap_or(MapScalePreset::Auto);
+    let tier_opt = economic_tier.map(|PyEnum(v)| v);
+    let zoning_opt = zoning.map(|PyEnum(v)| v);
+    let effective_scale = scale.map_or(MapScalePreset::Auto, |PyEnum(v)| v);
     let (default_w, default_h) = preset.resolve_scale_dimensions(effective_scale);
     let req = build_procedural_map_request_with_options(
         map_id,
         preset,
-        title,
         width.unwrap_or(default_w),
         height.unwrap_or(default_h),
         seed,
-        tier_opt,
-        zoning_opt,
+        satya_maps::tactical_map::SectorGenOptions {
+            title_override: title,
+            economic_tier: tier_opt,
+            zoning: zoning_opt,
+        },
     );
     to_py_object(py, &req)
 }
@@ -524,21 +520,15 @@ pub fn generate_procedural_sector(
 #[pyo3(signature = (map_state, direction, seed=None, preset_override=None))]
 pub fn continue_procedural_map(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     direction: PyEnum<MapContinuationDir>,
     seed: Option<i64>,
-    preset_override: Option<&str>,
+    preset_override: Option<PyEnum<SectorPreset>>,
 ) -> PyResult<PyJsonDict> {
-    let map = parse_flexible_map_obj(&map_state)?;
-    let override_preset = match preset_override.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(raw) => Some(
-            SectorPreset::from_code_str(raw)
-                .ok_or_else(|| to_py_err(format!("Unknown continuation preset '{raw}'")))?,
-        ),
-        None => None,
-    };
-    let outcome = continue_procedural_map_with_preset(&map, direction.0, seed, override_preset)
-        .map_err(to_py_err)?;
+    let override_preset = preset_override.map(|PyEnum(v)| v);
+    let outcome =
+        continue_procedural_map_with_preset(&map_state.0, direction.0, seed, override_preset)
+            .map_err(|e| to_py_err(e.as_str()))?;
     to_py_object(py, &outcome.map)
 }
 
@@ -547,10 +537,10 @@ pub fn continue_procedural_map(
 #[pyo3(signature = (map_state, target_floor_index))]
 pub fn switch_map_floor(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     target_floor_index: i32,
 ) -> PyResult<PyJsonDict> {
-    let mut map = parse_flexible_map_obj(&map_state)?;
+    let mut map = map_state.0;
     if !map.switch_active_floor(target_floor_index) {
         return Err(to_py_err(format!(
             "Floor {target_floor_index} not present on tactical map '{}'",
@@ -565,10 +555,9 @@ pub fn switch_map_floor(
 #[pyo3(signature = (map_state))]
 pub fn extract_narrative_manifest(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
 ) -> PyResult<PyJsonDict> {
-    let map = parse_flexible_map_obj(&map_state)?;
-    to_py_object(py, &extract_sector_narrative_manifest(&map))
+    to_py_object(py, &extract_sector_narrative_manifest(&map_state.0))
 }
 
 /// Evaluates passive movement perceptions (`SIG`/`HEA`/`OLF`/`ITU`) triggered by moving `moved_entity_id`.
@@ -576,19 +565,18 @@ pub fn extract_narrative_manifest(
 #[pyo3(signature = (map_state, moved_entity_id, observers, pins=None))]
 pub fn evaluate_passive_perceptions(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     moved_entity_id: &str,
     observers: PyListInput<'_>,
     pins: Option<PyListInput<'_>>,
 ) -> PyResult<PyJsonList> {
-    let map = parse_flexible_map_obj(&map_state)?;
     let obs_val = py_to_json_value(&observers, "observers")?;
     let parsed_obs = super::schema_py::parse_flexible_character_list(obs_val).map_err(to_py_err)?;
     let parsed_pins: Vec<SpatialSensoryPin> =
         super::py_bridge::opt_from_py_object(pins, "sensory pins")?.unwrap_or_default();
     to_py_object(
         py,
-        &evaluate_passive_movement_perceptions(&map, moved_entity_id, &parsed_obs, &parsed_pins),
+        &evaluate_passive_movement_perceptions(&map_state.0, moved_entity_id, &parsed_obs, &parsed_pins),
     )
 }
 
@@ -624,7 +612,7 @@ fn floor_occupied_tokens_m(
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_ballistic_shot(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     x1_m: f32,
     y1_m: f32,
     x2_m: f32,
@@ -636,7 +624,7 @@ pub fn evaluate_ballistic_shot(
 ) -> PyResult<PyJsonDict> {
     let firearm = lookup_firearm_flexible(firearm_preset_id)
         .ok_or_else(|| to_py_err(format!("Unknown firearm preset '{firearm_preset_id}'")))?;
-    let map = map_for_floor(parse_flexible_map_obj(&map_state)?, floor_index)?;
+    let map = map_for_floor(map_state.0, floor_index)?;
     let scene = TacticalSceneView::from_map(&map);
     to_py_object(
         py,
@@ -657,7 +645,7 @@ pub fn evaluate_ballistic_shot(
 #[allow(clippy::too_many_arguments)]
 pub fn compute_reachable_zone(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     x_m: f32,
     y_m: f32,
     spd_eff: i32,
@@ -668,7 +656,7 @@ pub fn compute_reachable_zone(
     exclude_entity_id: Option<&str>,
 ) -> PyResult<PyJsonDict> {
     let gait = parse_coded_enum::<CombatMovementGait>(gait_code, "movement gait")?;
-    let map = map_for_floor(parse_flexible_map_obj(&map_state)?, floor_index)?;
+    let map = map_for_floor(map_state.0, floor_index)?;
     let scene = TacticalSceneView::from_map(&map);
     let occupied = floor_occupied_tokens_m(&map, exclude_entity_id);
     let budget = tick_budget.max(1);
@@ -711,7 +699,7 @@ pub fn compute_reachable_zone(
 #[pyo3(signature = (map_state, x_m, y_m, ordnance_code="M67_FRAG", demolitions_net_successes=0, apply_wall_breaches=true, floor_index=None))]
 pub fn evaluate_spatial_blast_and_breach(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     x_m: f32,
     y_m: f32,
     ordnance_code: &str,
@@ -720,7 +708,7 @@ pub fn evaluate_spatial_blast_and_breach(
     floor_index: Option<i32>,
 ) -> PyResult<PyJsonDict> {
     let ordnance = parse_coded_enum::<ExplosiveOrdnanceId>(ordnance_code, "explosive ordnance")?;
-    let mut map = parse_flexible_map_obj(&map_state)?;
+    let mut map = map_state.0;
     let target_floor = floor_index.unwrap_or(map.active_floor);
     if !map.floors.is_empty() && !map.has_floor(target_floor) {
         return Err(to_py_err(format!(
@@ -811,7 +799,7 @@ enum MapFeatureEditRequest {
 #[pyo3(signature = (map_state, action, floor_index=None))]
 pub fn edit_map_feature(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
     action: PyJsonInput<'_>,
     floor_index: Option<i32>,
 ) -> PyResult<PyJsonDict> {
@@ -827,7 +815,7 @@ pub fn edit_map_feature(
     let req: MapFeatureEditRequest = serde_json::from_value(act_val)
         .map_err(|e| to_py_err(format!("Invalid map edit action '{action_name}': {e}")))?;
 
-    let raw_map = parse_flexible_map_obj(&map_state)?;
+    let raw_map = map_state.0;
     let orig_floor = raw_map.active_floor;
     let mut map = map_for_floor(raw_map, floor_index)?;
     let edited_floor = map.active_floor;
@@ -864,18 +852,6 @@ pub fn edit_map_feature(
             material,
         } => {
             let side = parse_coded_enum::<EdgeSide>(&side, "edge side")?;
-            let in_bounds = match side {
-                EdgeSide::West => x >= 0 && x <= map.grid_width && y >= 0 && y < map.grid_height,
-                EdgeSide::North => x >= 0 && x < map.grid_width && y >= 0 && y <= map.grid_height,
-            };
-            if !in_bounds {
-                return Err(to_py_err(format!(
-                    "Edge coordinates ({x}, {y}, {}) out of map bounds ({}x{})",
-                    side.as_str(),
-                    map.grid_width,
-                    map.grid_height
-                )));
-            }
             let kind = parse_coded_enum::<WallEdgeKind>(&kind, "wall edge kind")?;
             let mat = parse_coded_enum::<MaterialClass>(
                 &normalize_material_code(&material),
@@ -888,6 +864,14 @@ pub fn edit_map_feature(
                 kind,
                 material: mat,
             };
+            if !new_edge.in_bounds(map.grid_width, map.grid_height) {
+                return Err(to_py_err(format!(
+                    "Edge coordinates ({x}, {y}, {}) out of map bounds ({}x{})",
+                    side.as_str(),
+                    map.grid_width,
+                    map.grid_height
+                )));
+            }
             if let Some(slot) = map
                 .wall_edges
                 .iter_mut()
@@ -943,7 +927,7 @@ pub fn edit_map_feature(
                 board_size_m,
                 placement,
             )
-            .map_err(to_py_err)?;
+            .map_err(|e| to_py_err(e.as_str()))?;
             json!({
                 "placed_kind": placed.kind.as_str(),
                 "x_m": placed.center_m().0,
@@ -1042,10 +1026,216 @@ pub fn infer_token_model_preset(label: &str, is_hidden: bool) -> String {
 #[pyo3(signature = (map_state))]
 pub fn sanitize_tactical_map_for_player(
     py: Python<'_>,
-    map_state: PyJsonInput<'_>,
+    map_state: PyFlexibleMap,
 ) -> PyResult<PyJsonDict> {
-    let map = parse_flexible_map_obj(&map_state)?;
-    to_py_object(py, &map.filtered_for_role(SessionRole::Player))
+    to_py_object(py, &map_state.0.filtered_for_role(SessionRole::Player))
+}
+
+/// Infers the canonical 32-preset [`SectorPreset`] wire slug from free-text scene descriptions.
+#[pyfunction]
+#[pyo3(signature = (text, default_preset=None, remap_scifi=false))]
+pub fn infer_sector_preset(
+    text: &str,
+    default_preset: Option<PyEnum<SectorPreset>>,
+    remap_scifi: bool,
+) -> String {
+    let fallback = default_preset.map_or(SectorPreset::UrbanCrossroads, |PyEnum(p)| p);
+    let preset = infer_sector_preset_or(text, fallback);
+    let resolved = if remap_scifi {
+        preset.remap_scifi()
+    } else {
+        preset
+    };
+    resolved.as_str().to_string()
+}
+
+/// Renders the canonical self-contained 2D SVG battlemap via [`satya_map_art`] with vector art and tokens.
+#[pyfunction]
+#[pyo3(signature = (map_state, style=None, floor_index=None))]
+pub fn render_tactical_map_svg(
+    map_state: PyFlexibleMap,
+    style: Option<&str>,
+    floor_index: Option<i32>,
+) -> PyResult<String> {
+    let map = map_for_floor(map_state.0, floor_index)?;
+    let ink = style
+        .map(BattlemapInkStyle::from_code_str)
+        .unwrap_or_default();
+    let (w, h) = (map.grid_width.max(1), map.grid_height.max(1));
+    let (vw, vh) = (w * BATTLEMAP_CELL_PX, h * BATTLEMAP_CELL_PX);
+    let pad = BATTLEMAP_PAD_PX;
+    let total_w = vw + 2 * pad;
+    let total_h = vh + 2 * pad;
+    let art_layer =
+        format_battlemap_art_layer_for_map(&map, ink, BattlemapTextureMode::ProceduralVector);
+    let mut out = String::with_capacity(art_layer.len() + 2048);
+    let _ = write!(
+        out,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-{pad} -{pad} {total_w} {total_h}" width="{total_w}" height="{total_h}">"#,
+    );
+    out.push_str(&art_layer);
+
+    for (idx, tok) in map.tokens.iter().enumerate() {
+        if tok.visibility == MessageVisibility::GmOnly
+            || map.token_floor(&tok.entity_id) != map.active_floor
+        {
+            continue;
+        }
+        let vis = map.visual_for(&tok.entity_id);
+        let pos_m = map.token_pos_m(tok);
+        let preset = vis.map_or("civilian_knife", |v| v.model_preset.as_str());
+        let stance = vis.map_or("standing", |v| v.stance_pose.as_str());
+        let color = vis.map_or("#38bdf8", |v| v.color_hex.as_str());
+        let facing_deg = vis.map_or(0.0, |v| v.facing_deg as f32);
+        let portrait_url = vis.and_then(|v| v.portrait_url.as_deref());
+        push_token_2d_svg(
+            &mut out,
+            &TokenRenderInput {
+                idx,
+                tok,
+                pos_m,
+                preset,
+                stance_pose: stance,
+                color_hex: color,
+                facing_deg,
+                portrait_url,
+                is_selected: false,
+                cell_px: BATTLEMAP_CELL_PX,
+                texture_mode: BattlemapTextureMode::ProceduralVector,
+            },
+        );
+    }
+
+    let safe_id = escape_html_attr(&map.map_id);
+    let safe_title = escape_html_attr(if map.title.trim().is_empty() {
+        "Tactical Map"
+    } else {
+        map.title.trim()
+    });
+    let _ = write!(
+        out,
+        r##"<text x="12" y="{}" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11">SATYA [{safe_id}] // {safe_title} ({w}m x {h}m)</text></svg>"##,
+        vh - 8,
+    );
+    Ok(out)
+}
+
+/// Resolves a batch of desired `(x_cm, y_cm, floor_index)` spawn positions to dry, non-overlapping points.
+#[pyfunction]
+#[pyo3(signature = (map_state, desired_positions_cm))]
+pub fn find_clear_token_positions_cm(
+    map_state: PyFlexibleMap,
+    desired_positions_cm: Vec<(i32, i32, Option<i32>)>,
+) -> PyResult<Vec<(i32, i32)>> {
+    let map = map_state.0;
+    let max_ring = map.grid_width.max(map.grid_height).max(8);
+    let min_cm = 55;
+    let max_x_cm = (map.grid_width * 100 - 55).max(min_cm + 10);
+    let max_y_cm = (map.grid_height * 100 - 55).max(min_cm + 10);
+    let mut occupied_by_floor: std::collections::BTreeMap<i32, Vec<(i32, i32)>> =
+        std::collections::BTreeMap::new();
+    let mut results = Vec::with_capacity(desired_positions_cm.len());
+
+    for (raw_x_cm, raw_y_cm, floor_opt) in desired_positions_cm {
+        let fl = floor_opt.unwrap_or(map.active_floor);
+        let scene = TacticalSceneView::from_map_floor(&map, fl).ok_or_else(|| {
+            to_py_err(format!("Floor {fl} not present on tactical map '{}'", map.map_id))
+        })?;
+        let px_cm = raw_x_cm.clamp(min_cm, max_x_cm);
+        let py_cm = raw_y_cm.clamp(min_cm, max_y_cm);
+        let (px_m, py_m) = (px_cm as f32 / 100.0, py_cm as f32 / 100.0);
+        let occupied = occupied_by_floor.entry(fl).or_default();
+        let pref_cell = (px_m.floor() as i32, py_m.floor() as i32);
+        let pref_clear = !occupied.contains(&pref_cell)
+            && !circle_collides_obstacles(
+                scene.width_m,
+                scene.height_m,
+                scene.edges,
+                scene.props,
+                px_m,
+                py_m,
+                0.30,
+            );
+        if pref_clear {
+            occupied.push(pref_cell);
+            results.push((px_cm, py_cm));
+        } else if let Some((cx_m, cy_m)) =
+            find_clear_walkable_point(&scene, (px_m, py_m), max_ring, occupied)
+        {
+            occupied.push((cx_m.floor() as i32, cy_m.floor() as i32));
+            results.push(((cx_m * 100.0).round() as i32, (cy_m * 100.0).round() as i32));
+        } else {
+            occupied.push(pref_cell);
+            results.push((px_cm, py_cm));
+        }
+    }
+    Ok(results)
+}
+
+#[derive(Serialize)]
+struct PairLosCoverSummary {
+    i: usize,
+    j: usize,
+    floor_i: i32,
+    floor_j: i32,
+    same_floor: bool,
+    distance_m: f32,
+    cover_grade: CoverGrade,
+    recommended_delta_ext: i32,
+}
+
+/// Evaluates all unordered token pairs `(x_m, y_m, floor_index)` for LoS and cover in a single FFI call.
+#[pyfunction]
+#[pyo3(signature = (map_state, points))]
+pub fn evaluate_token_pairs_los_cover(
+    py: Python<'_>,
+    map_state: PyFlexibleMap,
+    points: Vec<(f32, f32, Option<i32>)>,
+) -> PyResult<PyJsonList> {
+    let map = map_state.0;
+    let n = points.len();
+    let mut out = Vec::with_capacity(n.saturating_mul(n.saturating_sub(1)) / 2);
+    for i in 0..n {
+        let (x1, y1, f1_opt) = points[i];
+        let fi = f1_opt.unwrap_or(map.active_floor);
+        for (j, &(x2, y2, f2_opt)) in points.iter().enumerate().skip(i + 1) {
+            let fj = f2_opt.unwrap_or(map.active_floor);
+            if fi != fj {
+                out.push(PairLosCoverSummary {
+                    i,
+                    j,
+                    floor_i: fi,
+                    floor_j: fj,
+                    same_floor: false,
+                    distance_m: round_cm_m((x1 - x2).hypot(y1 - y2)),
+                    cover_grade: CoverGrade::Clear,
+                    recommended_delta_ext: 0,
+                });
+                continue;
+            }
+            let scene = TacticalSceneView::from_map_floor(&map, fi).ok_or_else(|| {
+                to_py_err(format!("Floor {fi} not present on tactical map '{}'", map.map_id))
+            })?;
+            let ab = evaluate_los_continuous(&scene, (x1, y1), (x2, y2));
+            let ba = evaluate_los_continuous(&scene, (x2, y2), (x1, y1));
+            let worst = if ab.recommended_delta_ext >= ba.recommended_delta_ext {
+                ab
+            } else {
+                ba
+            };
+            out.push(PairLosCoverSummary {
+                i,
+                j,
+                floor_i: fi,
+                floor_j: fj,
+                same_floor: true,
+                distance_m: worst.distance_m,
+                cover_grade: worst.cover_grade,
+                recommended_delta_ext: worst.recommended_delta_ext,
+            });
+        }
+    }
+    to_py_object(py, &out)
 }
 
 /// Registers [`satya_maps`] tactical geometry, procedural generator, and Ballistic/AoE wrappers on `satya_py._native`.
@@ -1066,6 +1256,10 @@ pub fn register_tactical_map_functions(m: &Bound<'_, PyModule>) -> PyResult<()> 
     m.add_function(wrap_pyfunction!(list_non_solid_prop_kinds, m)?)?;
     m.add_function(wrap_pyfunction!(infer_token_model_preset, m)?)?;
     m.add_function(wrap_pyfunction!(sanitize_tactical_map_for_player, m)?)?;
+    m.add_function(wrap_pyfunction!(infer_sector_preset, m)?)?;
+    m.add_function(wrap_pyfunction!(render_tactical_map_svg, m)?)?;
+    m.add_function(wrap_pyfunction!(find_clear_token_positions_cm, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_token_pairs_los_cover, m)?)?;
     Ok(())
 }
 
@@ -1075,6 +1269,10 @@ mod tests {
     use super::*;
     use pyo3::types::PyString;
     use satya_maps::tactical_map_inspect::MapHoverCategory;
+
+    fn flex(obj: &Bound<'_, PyAny>) -> PyFlexibleMap {
+        obj.extract::<PyFlexibleMap>().unwrap()
+    }
 
     fn parse_flexible_map_json(raw: &str) -> Result<GmMapUpdateRequest, String> {
         let val: Value =
@@ -1099,7 +1297,7 @@ mod tests {
                 None,
             )
             .unwrap();
-            let manifest = extract_narrative_manifest(py, sector.bind(py).clone()).unwrap();
+            let manifest = extract_narrative_manifest(py, flex(sector.bind(py))).unwrap();
             let manifest_val = py_to_value(manifest.bind(py)).unwrap();
             assert_eq!(manifest_val["cardinal_exits"].as_array().unwrap().len(), 4);
             assert!(
@@ -1119,12 +1317,12 @@ mod tests {
                 77,
                 None,
                 None,
-                Some("STANDARD"),
+                Some(PyEnum(MapScalePreset::Standard)),
             )
             .unwrap();
             let hosp_val = py_to_value(hosp.bind(py)).unwrap();
             assert!(hosp_val["floors"].as_array().unwrap().len() >= 2);
-            let switched = switch_map_floor(py, hosp.bind(py).clone(), 1).unwrap();
+            let switched = switch_map_floor(py, flex(hosp.bind(py)), 1).unwrap();
             assert_eq!(py_to_value(switched.bind(py)).unwrap()["active_floor"], 1);
 
             let mut parsed = parse_flexible_map_obj(sector.bind(py)).unwrap();
@@ -1135,7 +1333,7 @@ mod tests {
 
             let east = continue_procedural_map(
                 py,
-                sector.bind(py).clone(),
+                flex(sector.bind(py)),
                 PyEnum(MapContinuationDir::East),
                 Some(99),
                 None,
@@ -1169,7 +1367,7 @@ mod tests {
 
             let py_dict_obj = PyString::new(py, &py_dict_json).into_any();
             assert!(
-                check_tactical_token_collision(py_dict_obj.clone(), 0.10, 5.0, 0.30, None).unwrap()
+                check_tactical_token_collision(flex(&py_dict_obj), 0.10, 5.0, 0.30, None).unwrap()
             );
             let mut resolved = None;
             for gy in 2..9 {
@@ -1177,7 +1375,7 @@ mod tests {
                     let cx = gx * 100 + 50;
                     let cy = gy * 100 + 50;
                     if let Ok(pt) = resolve_tactical_token_destination_cm(
-                        py_dict_obj.clone(),
+                        flex(&py_dict_obj),
                         "tok-vance",
                         cx,
                         cy,
@@ -1246,7 +1444,7 @@ mod tests {
             assert_eq!(merged.token_floor("tok-f1"), 1);
 
             let collides_f1 = check_tactical_token_collision(
-                auto_map.bind(py).clone(),
+                flex(auto_map.bind(py)),
                 0.05,
                 0.05,
                 0.30,
@@ -1263,7 +1461,7 @@ mod tests {
                     let cx = gx * 100 + 50;
                     let cy = gy * 100 + 50;
                     if let Ok(pt) = resolve_tactical_token_destination_cm(
-                        auto_map.bind(py).clone(),
+                        flex(auto_map.bind(py)),
                         "tok-f1",
                         cx,
                         cy,
@@ -1281,7 +1479,7 @@ mod tests {
 
             let los_f1 = evaluate_tactical_los_and_cover(
                 py,
-                auto_map.bind(py).clone(),
+                flex(auto_map.bind(py)),
                 2.5,
                 2.5,
                 8.5,
@@ -1298,7 +1496,7 @@ mod tests {
 
             let hover_f1 = inspect_tactical_map_point(
                 py,
-                auto_map.bind(py).clone(),
+                flex(auto_map.bind(py)),
                 "Auto Hospital",
                 2.5,
                 2.5,
@@ -1376,7 +1574,7 @@ mod tests {
 
             let pt = inspect_tactical_map_point(
                 py,
-                bunker.bind(py).clone(),
+                flex(bunker.bind(py)),
                 "Bunker",
                 fz_x,
                 fz_y,
@@ -1419,7 +1617,7 @@ mod tests {
 
             let edge_res = edit_map_feature(
                 py,
-                py_s(&base_map),
+                flex(&py_s(&base_map)),
                 py_s(r#"{"action":"SET_EDGE","x":6,"y":5,"side":"NORTH","kind":"WALL","material":"DRYWALL"}"#),
                 None,
             )
@@ -1428,7 +1626,7 @@ mod tests {
 
             let shot = evaluate_ballistic_shot(
                 py,
-                after_wall.clone(),
+                flex(&after_wall),
                 6.5,
                 4.2,
                 6.5,
@@ -1445,7 +1643,7 @@ mod tests {
 
             let reach = compute_reachable_zone(
                 py,
-                after_wall.clone(),
+                flex(&after_wall),
                 2.5,
                 2.5,
                 11,
@@ -1462,14 +1660,14 @@ mod tests {
 
             let door_set = edit_map_feature(
                 py,
-                after_wall.clone(),
+                flex(&after_wall),
                 py_s(r#"{"action":"SET_EDGE","x":4,"y":5,"side":"NORTH","kind":"DOOR_CLOSED","material":"SOLID_WOOD"}"#),
                 None,
             )
             .unwrap();
             let toggled = edit_map_feature(
                 py,
-                door_set.bind(py).get_item("updated_map").unwrap(),
+                flex(&door_set.bind(py).get_item("updated_map").unwrap()),
                 py_s(r#"{"action":"TOGGLE_DOOR","x":4,"y":5,"side":"NORTH"}"#),
                 None,
             )
@@ -1481,14 +1679,14 @@ mod tests {
 
             let placed = edit_map_feature(
                 py,
-                after_wall.clone(),
+                flex(&after_wall),
                 py_s(r#"{"action":"PLACE_PROP","prop_kind":"WOOD_CRATE","x_m":3.5,"y_m":3.5,"rotation_deg":15}"#),
                 None,
             )
             .unwrap();
             let removed = edit_map_feature(
                 py,
-                placed.bind(py).get_item("updated_map").unwrap(),
+                flex(&placed.bind(py).get_item("updated_map").unwrap()),
                 py_s(r#"{"action":"REMOVE_PROP","x_m":3.5,"y_m":3.5}"#),
                 None,
             )
@@ -1500,7 +1698,7 @@ mod tests {
 
             let blackout = edit_map_feature(
                 py,
-                after_wall.clone(),
+                flex(&after_wall),
                 py_s(r#"{"action":"SET_BLACKOUT","blackout_active":true}"#),
                 None,
             )
@@ -1517,9 +1715,17 @@ mod tests {
                 false
             );
 
-            let blast =
-                evaluate_spatial_blast_and_breach(py, after_wall, 6.5, 4.9, "C4", 2, true, None)
-                    .unwrap();
+            let blast = evaluate_spatial_blast_and_breach(
+                py,
+                flex(&after_wall),
+                6.5,
+                4.9,
+                "C4",
+                2,
+                true,
+                None,
+            )
+            .unwrap();
             assert!(
                 py_to_value(blast.bind(py)).unwrap()["outcome"]["breached_edges_count"]
                     .as_u64()
@@ -1528,6 +1734,35 @@ mod tests {
             );
 
             assert!(!infer_token_model_preset("Security Guard", false).is_empty());
+            assert_eq!(
+                infer_sector_preset("Neon Bistro Diner", None, false),
+                "bistro_diner"
+            );
+            assert_eq!(
+                infer_sector_preset("Orbital Airlock", None, true),
+                "corporate_server_bunker"
+            );
+
+            let svg = render_tactical_map_svg(flex(bunker.bind(py)), None, Some(0)).unwrap();
+            assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
+            assert!(svg.contains("bm-floor"));
+
+            let spawns = find_clear_token_positions_cm(
+                flex(bunker.bind(py)),
+                vec![(350, 450, Some(0)), (350, 450, Some(0))],
+            )
+            .unwrap();
+            assert_eq!(spawns.len(), 2);
+            assert_ne!(spawns[0], spawns[1]);
+
+            let pairs = evaluate_token_pairs_los_cover(
+                py,
+                flex(bunker.bind(py)),
+                vec![(2.5, 4.5, Some(0)), (8.5, 4.5, Some(0)), (2.5, 4.5, Some(1))],
+            )
+            .unwrap();
+            assert_eq!(py_to_value(pairs.bind(py)).unwrap().as_array().unwrap().len(), 3);
+
             let hidden_payload = PyString::new(
                 py,
                 &json!({
@@ -1540,7 +1775,7 @@ mod tests {
                 .to_string(),
             )
             .into_any();
-            let filtered = sanitize_tactical_map_for_player(py, hidden_payload).unwrap();
+            let filtered = sanitize_tactical_map_for_player(py, flex(&hidden_payload)).unwrap();
             let filtered_tokens = py_to_value(filtered.bind(py)).unwrap()["tokens"]
                 .as_array()
                 .unwrap()

@@ -174,12 +174,117 @@ impl MapFaradayZone {
     }
 }
 
+crate::define_wire_enum! {
+    /// Canonical 7-entry 2035 Physical & Cyber Surveillance Node Catalog
+    /// (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §1.1).
+    #[repr(usize)]
+    #[derive(Default, PartialOrd, Ord)]
+    pub enum SurveillanceNodeKind [count = 7] {
+        #[default]
+        #[serde(
+            rename = "ALPR_TRAFFIC_CAMERA",
+            alias = "ALPR",
+            alias = "TRAFFIC_CAM",
+            alias = "DOME_CAMERA",
+            alias = "SECURITY_CAMERA",
+            alias = "CCTV"
+        )]
+        AlprTrafficCamera => (
+            "ALPR_TRAFFIC_CAMERA",
+            "ALPR Traffic & Intersection PTZ Camera",
+            aliases: ["ALPR", "TRAFFIC_CAM", "DOME_CAMERA", "SECURITY_CAMERA", "CCTV"]
+        ),
+        #[serde(
+            rename = "BIOMETRIC_GAIT_CHECKPOINT",
+            alias = "BIOMETRIC_CHECKPOINT",
+            alias = "GAIT_SCANNER",
+            alias = "BIOMETRIC_FACIAL_GAIT_CHECKPOINT"
+        )]
+        BiometricFacialGaitCheckpoint => (
+            "BIOMETRIC_GAIT_CHECKPOINT",
+            "Biometric Facial & Gait Security Gantry",
+            aliases: ["BIOMETRIC_CHECKPOINT", "GAIT_SCANNER", "BIOMETRIC_FACIAL_GAIT_CHECKPOINT"]
+        ),
+        #[serde(
+            rename = "IMSI_STINGRAY",
+            alias = "IMSI_CATCHER",
+            alias = "STINGRAY",
+            alias = "IMSI_CELL_SITE_SIMULATOR"
+        )]
+        ImsiCellSiteSimulator => (
+            "IMSI_STINGRAY",
+            "IMSI/BLE Cellular Catcher Node",
+            aliases: ["IMSI_CATCHER", "STINGRAY", "IMSI_CELL_SITE_SIMULATOR"]
+        ),
+        #[serde(
+            rename = "ACOUSTIC_GUNSHOT_ARRAY",
+            alias = "SHOTSPOTTER",
+            alias = "ACOUSTIC_ARRAY",
+            alias = "COVERT_MIC",
+            alias = "PASSIVE_ACOUSTIC_GUNSHOT_ARRAY"
+        )]
+        PassiveAcousticGunshotArray => (
+            "ACOUSTIC_GUNSHOT_ARRAY",
+            "Passive Acoustic Triangulation Array",
+            aliases: ["SHOTSPOTTER", "ACOUSTIC_ARRAY", "COVERT_MIC", "PASSIVE_ACOUSTIC_GUNSHOT_ARRAY"]
+        ),
+        #[serde(
+            rename = "THERMAL_PERIMETER_NODE",
+            alias = "THERMAL_PERIMETER",
+            alias = "FLIR_SENTRY",
+            alias = "THERMAL_PERIMETER_TURRET",
+            alias = "THERMAL_MOTION_PERIMETER_TURRET"
+        )]
+        ThermalMotionPerimeterTurret => (
+            "THERMAL_PERIMETER_NODE",
+            "Perimeter LWIR Thermal & Motion Sentry",
+            aliases: ["THERMAL_PERIMETER", "FLIR_SENTRY", "THERMAL_PERIMETER_TURRET", "THERMAL_MOTION_PERIMETER_TURRET"]
+        ),
+        #[serde(
+            rename = "RF_SPECTRUM_DF",
+            alias = "RF_DF",
+            alias = "SPECTRUM_ANALYZER",
+            alias = "RF_SPECTRUM_DIRECTION_FINDER"
+        )]
+        RfSpectrumDirectionFinder => (
+            "RF_SPECTRUM_DF",
+            "RF Spectrum Direction-Finding Sensor Array",
+            aliases: ["RF_DF", "SPECTRUM_ANALYZER", "RF_SPECTRUM_DIRECTION_FINDER"]
+        ),
+        #[serde(
+            rename = "AIR_GAPPED_SCADA",
+            alias = "AIR_GAP_SCADA",
+            alias = "SCADA_ENCLAVE",
+            alias = "AIR_GAPPED_SCADA_ENCLAVE"
+        )]
+        AirGappedScadaEnclave => (
+            "AIR_GAPPED_SCADA",
+            "Air-Gapped Industrial SCADA / Vault Enclave",
+            aliases: ["AIR_GAP_SCADA", "SCADA_ENCLAVE", "AIR_GAPPED_SCADA_ENCLAVE"]
+        ),
+    }
+}
+
+impl SurveillanceNodeKind {
+    pub const COUNT: usize = 7;
+
+    #[must_use]
+    pub const fn as_code(self) -> &'static str {
+        self.as_str()
+    }
+
+    #[must_use]
+    pub fn from_code(raw: &str) -> Option<Self> {
+        Self::from_code_str(raw)
+    }
+}
+
 /// Active 2035 surveillance sensor node (`ALPR`, biometric gait checkpoint, acoustic gunshot array, SCADA, turret).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapSurveillanceNode {
     pub node_id: String,
     pub label: String,
-    pub node_kind_code: String,
+    pub node_kind_code: SurveillanceNodeKind,
     #[serde(default)]
     pub floor_index: i32,
     pub x_cm: i32,

@@ -4,7 +4,6 @@
 //! and vector [`MapSurfaceFeature`] difficulty tiers (water channels, ditches, trenches, bridges,
 //! and planted beds) using 16-directional `0.25m` Dijkstra propagation.
 
-use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use satya_schema::SurfaceFeatureKind;
@@ -38,15 +37,18 @@ pub struct ReachableField {
 }
 
 impl ReachableField {
+    #[inline]
+    fn ticks_for_dist_m(&self, dist_m: f32) -> u32 {
+        (f64::from(dist_m) / f64::from(self.m_per_tick))
+            .ceil()
+            .max(1.0) as u32
+    }
+
     /// Ticks required to reach `(x_m, y_m)`, or `None` if outside the movement envelope.
     #[must_use]
     pub fn ticks_at_m(&self, x_m: f32, y_m: f32) -> Option<u32> {
-        let dist_m = self.distance_m_at(x_m, y_m)?;
-        Some(
-            (f64::from(dist_m) / f64::from(self.m_per_tick))
-                .ceil()
-                .max(1.0) as u32,
-        )
+        self.distance_m_at(x_m, y_m)
+            .map(|d| self.ticks_for_dist_m(d))
     }
 
     /// Geodesic travel distance in meters at `(x_m, y_m)`, or `None` if unreachable.
@@ -61,43 +63,35 @@ impl ReachableField {
             return None;
         }
         let c_mm = self.cost_mm[iy * self.cols + ix];
-        if c_mm == i32::MAX {
-            None
-        } else {
-            Some(((c_mm as f32 / 1000.0) * 100.0).round() / 100.0)
-        }
+        (c_mm != i32::MAX).then(|| crate::tactical_map_geom::round_cm_m(c_mm as f32 / 1000.0))
     }
 
     /// Merges horizontally contiguous reachable strips sharing the same tick tier for fast vector drawing.
     #[must_use]
     pub fn merged_row_runs(&self) -> Vec<ReachableStrip> {
         let mut strips = Vec::new();
+        let push_strip = |out: &mut Vec<ReachableStrip>, y_m: f32, x0: f32, x1: f32, ticks: u32| {
+            out.push(ReachableStrip {
+                y_m,
+                x_min_m: x0,
+                x_max_m: x1,
+                step_m: self.step_m,
+                min_ticks: ticks,
+            });
+        };
         for iy in 0..self.rows {
             let y_m = iy as f32 * self.step_m;
             let mut active: Option<(f32, f32, u32)> = None;
             for ix in 0..self.cols {
                 let c_mm = self.cost_mm[iy * self.cols + ix];
-                let ticks = if c_mm == i32::MAX || c_mm == 0 {
-                    None
-                } else {
-                    Some(
-                        ((f64::from(c_mm) / 1000.0) / f64::from(self.m_per_tick))
-                            .ceil()
-                            .max(1.0) as u32,
-                    )
-                };
+                let ticks = (c_mm != i32::MAX && c_mm != 0)
+                    .then(|| self.ticks_for_dist_m(c_mm as f32 / 1000.0));
                 match (active, ticks) {
                     (Some((x0, x1, t_cur)), Some(t)) if t == t_cur => {
                         active = Some((x0, x1 + self.step_m, t_cur));
                     }
                     (Some((x0, x1, t_cur)), next_t) => {
-                        strips.push(ReachableStrip {
-                            y_m,
-                            x_min_m: x0,
-                            x_max_m: x1,
-                            step_m: self.step_m,
-                            min_ticks: t_cur,
-                        });
+                        push_strip(&mut strips, y_m, x0, x1, t_cur);
                         let x_start = ix as f32 * self.step_m;
                         active = next_t.map(|t| (x_start, x_start + self.step_m, t));
                     }
@@ -109,48 +103,18 @@ impl ReachableField {
                 }
             }
             if let Some((x0, x1, t_cur)) = active {
-                strips.push(ReachableStrip {
-                    y_m,
-                    x_min_m: x0,
-                    x_max_m: x1,
-                    step_m: self.step_m,
-                    min_ticks: t_cur,
-                });
+                push_strip(&mut strips, y_m, x0, x1, t_cur);
             }
         }
         strips
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct DijkstraNode {
-    cost_mm: i32,
-    ix: usize,
+    neg_cost_mm: std::cmp::Reverse<i32>,
     iy: usize,
-}
-
-impl PartialEq for DijkstraNode {
-    fn eq(&self, other: &Self) -> bool {
-        self.cost_mm == other.cost_mm && self.ix == other.ix && self.iy == other.iy
-    }
-}
-
-impl Eq for DijkstraNode {}
-
-impl Ord for DijkstraNode {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost_mm
-            .cmp(&self.cost_mm)
-            .then_with(|| self.iy.cmp(&other.iy))
-            .then_with(|| self.ix.cmp(&other.ix))
-    }
-}
-
-impl PartialOrd for DijkstraNode {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
+    ix: usize,
 }
 
 /// Context parameters for computing a character's continuous any-angle reachable movement envelope.
@@ -245,9 +209,9 @@ pub fn compute_reachable_continuous(
 
     let mut heap = BinaryHeap::new();
     heap.push(DijkstraNode {
-        cost_mm: 0,
-        ix: sx,
+        neg_cost_mm: std::cmp::Reverse(0),
         iy: sy,
+        ix: sx,
     });
 
     // 16-directional lattice neighborhood: axial (250mm), diagonal (354mm), knight (559mm).
@@ -270,15 +234,20 @@ pub fn compute_reachable_continuous(
         (-1, -2, 559),
     ];
 
-    while let Some(node) = heap.pop() {
-        let cur_idx = node.iy * cols + node.ix;
-        if node.cost_mm > cost_mm[cur_idx] {
+    while let Some(DijkstraNode {
+        neg_cost_mm: std::cmp::Reverse(cur_cost),
+        iy,
+        ix,
+    }) = heap.pop()
+    {
+        let cur_idx = iy * cols + ix;
+        if cur_cost > cost_mm[cur_idx] {
             continue;
         }
-        let a = node_pos(node.ix, node.iy);
+        let a = node_pos(ix, iy);
         for &(dx, dy, base_mm) in &neighbors {
-            let nx_i = node.ix as isize + dx;
-            let ny_i = node.iy as isize + dy;
+            let nx_i = ix as isize + dx;
+            let ny_i = iy as isize + dy;
             if nx_i < 0 || ny_i < 0 || nx_i >= cols as isize || ny_i >= rows as isize {
                 continue;
             }
@@ -288,14 +257,14 @@ pub fn compute_reachable_continuous(
                 continue;
             }
             if dx.abs() == 2 {
-                let mx = (node.ix as isize + dx / 2) as usize;
-                if !walkable[node.iy * cols + mx] || !walkable[ny * cols + mx] {
+                let mx = (ix as isize + dx / 2) as usize;
+                if !walkable[iy * cols + mx] || !walkable[ny * cols + mx] {
                     continue;
                 }
             }
             if dy.abs() == 2 {
-                let my = (node.iy as isize + dy / 2) as usize;
-                if !walkable[my * cols + node.ix] || !walkable[my * cols + nx] {
+                let my = (iy as isize + dy / 2) as usize;
+                if !walkable[my * cols + ix] || !walkable[my * cols + nx] {
                     continue;
                 }
             }
@@ -304,16 +273,16 @@ pub fn compute_reachable_continuous(
                 continue;
             }
             let step_cost = ((base_mm as f32) * cost_mult[nidx]).round() as i32;
-            let next_cost = node.cost_mm + step_cost;
+            let next_cost = cur_cost + step_cost;
             if next_cost > max_budget_mm {
                 continue;
             }
             if next_cost < cost_mm[nidx] {
                 cost_mm[nidx] = next_cost;
                 heap.push(DijkstraNode {
-                    cost_mm: next_cost,
-                    ix: nx,
+                    neg_cost_mm: std::cmp::Reverse(next_cost),
                     iy: ny,
+                    ix: nx,
                 });
             }
         }

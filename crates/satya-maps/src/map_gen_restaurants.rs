@@ -14,11 +14,13 @@
 //!   [`PropKind::BuffetCounter`], full 3-room restrooms, and periodic structural pillars.
 
 use satya_schema::{
-    EdgeSide, MapFloorLevel, MapPropPlacement, MapSurfaceFeature, MapWallEdge, MaterialClass,
-    PropKind, SurfaceFeatureKind, WallEdgeKind,
+    EdgeSide, MapFloorLevel, MaterialClass, PropKind, SurfaceFeatureKind, WallEdgeKind,
 };
 
-use crate::map_dressing::{make_prop, prop_spec};
+use crate::map_dressing::make_prop;
+use crate::map_gen_common::{
+    FloorDraft, PartitionStyle, PlaceSpec, attach_floor_levels, clamp_sector_dims, cm,
+};
 use crate::map_gen_residential::{
     CardinalEntry, LotBox, floor_lot_connected, trim_floor_props_to_connected,
 };
@@ -28,166 +30,173 @@ use crate::map_room_furnish::place_structural_pillar_grid;
 use crate::map_surface_queries::prune_occluded_surfaces;
 use crate::tactical_map::{ProceduralSector, SectorPreset};
 
-fn upsert_edge(
-    edges: &mut Vec<MapWallEdge>,
-    x: i32,
-    y: i32,
-    side: EdgeSide,
-    kind: WallEdgeKind,
-    material: MaterialClass,
-) {
-    let e = MapWallEdge {
-        x,
-        y,
-        side,
-        kind,
-        material,
+struct BohLayout {
+    split_y: i32,
+    kitchen_x1: i32,
+    kitchen_bay: LotBox,
+    rest_bay: LotBox,
+    dining_bay: LotBox,
+}
+
+fn compute_boh_layout(lot: LotBox, split_pct: i32, force_restroom: bool, rest_min_w: i32) -> BohLayout {
+    let split_y = (lot.y0 + (lot.h() * split_pct) / 100)
+        .clamp(lot.y0 + 2, (lot.y1 - 4).max(lot.y0 + 2));
+    let kx_lo = (lot.x0 + 3).min(lot.x1);
+    let kx_hi = (lot.x1 - rest_min_w).max(kx_lo);
+    let kitchen_x1 = if force_restroom || lot.w() >= 15 {
+        let target = if split_pct == 40 {
+            lot.x1 - 7.min(lot.w() / 2)
+        } else if split_pct == 34 {
+            lot.x0 + (lot.w() * 55) / 100
+        } else {
+            lot.x0 + lot.w() / 2
+        };
+        target.clamp(kx_lo, kx_hi)
+    } else {
+        lot.x1
     };
-    match edges
-        .iter_mut()
-        .find(|o| o.x == x && o.y == y && o.side == side)
-    {
-        Some(slot) => *slot = e,
-        None => edges.push(e),
+    BohLayout {
+        split_y,
+        kitchen_x1,
+        kitchen_bay: LotBox::new(lot.x0, lot.y0, kitchen_x1, split_y),
+        rest_bay: LotBox::new(kitchen_x1, lot.y0, lot.x1, split_y),
+        dining_bay: LotBox::new(lot.x0, split_y, lot.x1, lot.y1),
     }
 }
 
-fn enclose_rect_shell(
-    edges: &mut Vec<MapWallEdge>,
+struct BohSetupSpec<'a> {
+    door_xs: &'a [i32],
+    kitchen_doors: &'a [i32],
+    restroom_family: bool,
+    restroom_seed: u64,
+    kitchen_seed: u32,
+}
+
+fn setup_restaurant_boh(
+    d: &mut FloorDraft<'_>,
     lot: LotBox,
-    wall_mat: MaterialClass,
-    win_step: i32,
+    boh: &BohLayout,
+    spec: &BohSetupSpec<'_>,
 ) {
-    for x in lot.x0..lot.x1 {
-        let win = win_step > 0 && (x - lot.x0) % win_step == 1 && x + 1 < lot.x1;
-        let (k, m) = if win {
-            (WallEdgeKind::Window, MaterialClass::Glass)
-        } else {
-            (WallEdgeKind::Wall, wall_mat)
-        };
-        upsert_edge(edges, x, lot.y0, EdgeSide::North, k, m);
-        upsert_edge(edges, x, lot.y1, EdgeSide::North, k, m);
+    let part = PartitionStyle::solid(MaterialClass::Drywall, true, MaterialClass::SolidWood);
+    let v_part = PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
+    d.enclose_rect(lot, MaterialClass::Brick, 2, None);
+    for &dx in spec.door_xs {
+        d.upsert(dx, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
     }
-    for y in lot.y0..lot.y1 {
-        let win = win_step > 0 && (y - lot.y0) % win_step == 1 && y + 1 < lot.y1;
-        let (k, m) = if win {
-            (WallEdgeKind::Window, MaterialClass::Glass)
-        } else {
-            (WallEdgeKind::Wall, wall_mat)
-        };
-        upsert_edge(edges, lot.x0, y, EdgeSide::West, k, m);
-        upsert_edge(edges, lot.x1, y, EdgeSide::West, k, m);
+    d.h_partition(boh.split_y, lot.x0, boh.kitchen_x1, spec.kitchen_doors, part);
+    if boh.kitchen_x1 < lot.x1 {
+        d.v_partition(boh.kitchen_x1, lot.y0, boh.split_y, &[], v_part);
     }
+    d.push_rect_surface(boh.dining_bay, SurfaceFeatureKind::InteriorFloor, 0, spec.kitchen_seed);
+    if boh.kitchen_x1 < lot.x1 {
+        build_public_restroom_suite_in_lot(
+            &crate::map_restroom_gen::PublicRestroomRequest {
+                bay: boh.rest_bay,
+                entry_side: CardinalEntry::South,
+                include_family_if_large: spec.restroom_family,
+                wall_mat: MaterialClass::Brick,
+                seed: spec.restroom_seed,
+            },
+            d.edges,
+            d.props,
+            d.surfaces,
+        );
+    }
+    furnish_commercial_kitchen(d, boh.kitchen_bay, spec.kitchen_seed + 10);
 }
 
-fn h_partition(
-    edges: &mut Vec<MapWallEdge>,
-    y: i32,
-    x0: i32,
-    x1: i32,
-    doors: &[i32],
-    mat: MaterialClass,
-    glass_partition: bool,
-) {
-    for x in x0..x1 {
-        if doors.contains(&x) {
-            upsert_edge(
-                edges,
-                x,
-                y,
-                EdgeSide::North,
-                WallEdgeKind::DoorOpen,
-                MaterialClass::SolidWood,
-            );
-        } else {
-            let (k, m) = if glass_partition && (x - x0) % 2 == 1 {
-                (WallEdgeKind::Window, MaterialClass::Glass)
-            } else {
-                (WallEdgeKind::Wall, mat)
-            };
-            upsert_edge(edges, x, y, EdgeSide::North, k, m);
-        }
-    }
-}
-
-fn v_partition(
-    edges: &mut Vec<MapWallEdge>,
-    x: i32,
-    y0: i32,
-    y1: i32,
-    doors: &[i32],
-    mat: MaterialClass,
-    glass_partition: bool,
-) {
-    for y in y0..y1 {
-        if doors.contains(&y) {
-            upsert_edge(
-                edges,
-                x,
-                y,
-                EdgeSide::West,
-                WallEdgeKind::DoorClosed,
-                MaterialClass::SolidWood,
-            );
-        } else {
-            let (k, m) = if glass_partition && (y - y0) % 2 == 1 {
-                (WallEdgeKind::Window, MaterialClass::Glass)
-            } else {
-                (WallEdgeKind::Wall, mat)
-            };
-            upsert_edge(edges, x, y, EdgeSide::West, k, m);
-        }
-    }
-}
-
-fn place_checked(
-    edges: &[MapWallEdge],
-    props: &mut Vec<MapPropPlacement>,
+fn place_bar_and_stools(
+    d: &mut FloorDraft<'_>,
     bay: LotBox,
-    cand: MapPropPlacement,
-) -> bool {
-    if cand.x < bay.x0
-        || cand.y < bay.y0
-        || cand.x + cand.w_cells > bay.x1
-        || cand.y + cand.h_cells > bay.y1
-    {
-        return false;
+    x: i32,
+    y: i32,
+    len: i32,
+    stools_y: i32,
+    seed: u32,
+) {
+    if d.try_place_in_bay(bay, PlaceSpec::len(PropKind::BarCounter, x, y, 0, len), seed) {
+        for i in 0..len {
+            let _ = d.try_place_in_bay(
+                bay,
+                PlaceSpec::at(PropKind::BarStool, x + i, stools_y),
+                seed + 10 + i as u32,
+            );
+        }
     }
-    if prop_spec(cand.kind).floor_layer {
-        props.push(cand);
-        return true;
+}
+
+fn place_vending_pair(d: &mut FloorDraft<'_>, bay: LotBox, x: i32, y: i32, step_y: i32, seed: u32) {
+    d.place_bay_batch(
+        bay,
+        seed,
+        &[
+            PlaceSpec::rot(PropKind::VendingMachine, x, y, 90),
+            PlaceSpec::rot(
+                PropKind::SnackVendingMachine,
+                x,
+                (y + step_y).min(bay.y1 - 2),
+                90,
+            ),
+        ],
+    );
+}
+
+fn place_booth_columns(
+    d: &mut FloorDraft<'_>,
+    bay: LotBox,
+    y_start: i32,
+    y_end: i32,
+    east_min_y: Option<i32>,
+    seed: u32,
+) {
+    let mut by = y_start;
+    let mut bi = 0u32;
+    while by + 2 <= y_end {
+        let _ = d.try_place_in_bay(bay, PlaceSpec::at(PropKind::Booth, bay.x0, by), seed + bi);
+        if let Some(min_y) = east_min_y
+            && by > min_y
+        {
+            let _ = d.try_place_in_bay(
+                bay,
+                PlaceSpec::rot(PropKind::Booth, bay.x1 - 2, by, 180),
+                seed + 10 + bi,
+            );
+        }
+        by += 3;
+        bi += 1;
     }
-    let blocks_door = edges.iter().any(|e| {
-        e.kind.is_door()
-            && match e.side {
-                EdgeSide::West => cand.covers(e.x - 1, e.y) || cand.covers(e.x, e.y),
-                EdgeSide::North => cand.covers(e.x, e.y - 1) || cand.covers(e.x, e.y),
-            }
-    });
-    if blocks_door || crate::tactical_map_geom::prop_crosses_wall_edge(&cand, edges) {
-        return false;
+}
+
+fn place_dining_grid(
+    d: &mut FloorDraft<'_>,
+    bay: LotBox,
+    x_range: std::ops::Range<i32>,
+    y_range: std::ops::Range<i32>,
+    step_x: usize,
+    step_y: usize,
+    seed: u32,
+) {
+    for (ri, ty) in y_range.step_by(step_y).enumerate() {
+        for (ci, tx) in x_range.clone().step_by(step_x).enumerate() {
+            let kind = if (ri + ci).is_multiple_of(2) {
+                PropKind::DiningTable
+            } else {
+                PropKind::RoundTable
+            };
+            let _ = d.try_place_in_bay(
+                bay,
+                PlaceSpec::at(kind, tx, ty),
+                seed + (ri * 8 + ci) as u32,
+            );
+        }
     }
-    let overlap = props.iter().any(|p| {
-        !prop_spec(p.kind).floor_layer
-            && crate::tactical_map_geom::props_overlap_continuous(&cand, p)
-    });
-    if overlap {
-        return false;
-    }
-    props.push(cand);
-    true
 }
 
 /// Furnishes a commercial back-of-house kitchen bay (`DeepFryerStation`, `CommercialGrillHood`,
 /// scaled cookline appliances, central stainless prep islands, and perimeter counters).
-fn furnish_commercial_kitchen(
-    bay: LotBox,
-    edges: &[MapWallEdge],
-    props: &mut Vec<MapPropPlacement>,
-    surfaces: &mut Vec<MapSurfaceFeature>,
-    seed: u32,
-) {
-    surfaces.push(bay.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, seed));
+fn furnish_commercial_kitchen(d: &mut FloorDraft<'_>, bay: LotBox, seed: u32) {
+    d.push_rect_surface(bay, SurfaceFeatureKind::LinoleumCheckFloor, 0, seed);
     if bay.w() < 3 || bay.h() < 2 {
         return;
     }
@@ -202,37 +211,20 @@ fn furnish_commercial_kitchen(
             _ => PropKind::RefrigeratedDisplayCase,
         };
         let len = (kind == PropKind::KitchenCounter).then_some(2);
-        let _ = place_checked(
-            edges,
-            props,
+        let _ = d.try_place_in_bay(
             bay,
-            make_prop(kind, kx, bay.y0, 0, len, seed + 1 + ki),
+            PlaceSpec { kind, x: kx, y: bay.y0, rot_deg: 0, length_cells: len },
+            seed + 1 + ki,
         );
         kx += 3;
         ki += 1;
     }
-    if bay.w() >= 6 {
-        let _ = place_checked(
-            edges,
-            props,
-            bay,
-            make_prop(
-                PropKind::RefrigeratedDisplayCase,
-                bay.x1 - 2,
-                bay.y0,
-                0,
-                None,
-                seed + 20,
-            ),
-        );
+    let cold_spec = if bay.w() >= 6 {
+        PlaceSpec::at(PropKind::RefrigeratedDisplayCase, bay.x1 - 2, bay.y0)
     } else {
-        let _ = place_checked(
-            edges,
-            props,
-            bay,
-            make_prop(PropKind::Fridge, bay.x1 - 1, bay.y0, 0, None, seed + 20),
-        );
-    }
+        PlaceSpec::at(PropKind::Fridge, bay.x1 - 1, bay.y0)
+    };
+    let _ = d.try_place_in_bay(bay, cold_spec, seed + 20);
 
     // 2. Interior stainless CommercialPrepTable island rows (maintaining >= 2m aisles).
     if bay.h() >= 3 {
@@ -243,18 +235,10 @@ fn furnish_commercial_kitchen(
             let mut px = bay.x0 + 2;
             while px + 3 <= bay.x1 - 2 {
                 let prep_len = (bay.x1 - 2 - px).clamp(2, 4);
-                let _ = place_checked(
-                    edges,
-                    props,
+                let _ = d.try_place_in_bay(
                     bay,
-                    make_prop(
-                        PropKind::CommercialPrepTable,
-                        px,
-                        py,
-                        0,
-                        Some(prep_len),
-                        seed + 30 + pi,
-                    ),
+                    PlaceSpec::len(PropKind::CommercialPrepTable, px, py, 0, prep_len),
+                    seed + 30 + pi,
                 );
                 px += prep_len + 2;
                 pi += 1;
@@ -268,62 +252,28 @@ fn furnish_commercial_kitchen(
     let mut si = 0u32;
     while sx + 2 <= bay.x1 - 2 {
         let clen = (bay.x1 - 2 - sx).clamp(2, 3);
-        let _ = place_checked(
-            edges,
-            props,
+        let _ = d.try_place_in_bay(
             bay,
-            make_prop(
-                PropKind::KitchenCounter,
-                sx,
-                bay.y1 - 1,
-                180,
-                Some(clen),
-                seed + 50 + si,
-            ),
+            PlaceSpec::len(PropKind::KitchenCounter, sx, bay.y1 - 1, 180, clen),
+            seed + 50 + si,
         );
         sx += clen + 1;
         si += 1;
     }
     if bay.h() >= 5 {
-        let _ = place_checked(
-            edges,
-            props,
+        let _ = d.try_place_in_bay(
             bay,
-            make_prop(
-                PropKind::SteelShelving,
-                bay.x0,
-                bay.y0 + 2,
-                270,
-                None,
-                seed + 60,
-            ),
+            PlaceSpec::rot(PropKind::SteelShelving, bay.x0, bay.y0 + 2, 270),
+            seed + 60,
         );
     }
-    let _ = place_checked(
-        edges,
-        props,
+    d.place_bay_batch(
         bay,
-        make_prop(
-            PropKind::IndoorTrashCan,
-            bay.x0,
-            bay.y1 - 2,
-            0,
-            None,
-            seed + 61,
-        ),
-    );
-    let _ = place_checked(
-        edges,
-        props,
-        bay,
-        make_prop(
-            PropKind::FireExtinguisher,
-            bay.x1 - 1,
-            bay.y1 - 1,
-            0,
-            None,
-            seed + 62,
-        ),
+        seed + 61,
+        &[
+            PlaceSpec::at(PropKind::IndoorTrashCan, bay.x0, bay.y1 - 2),
+            PlaceSpec::at(PropKind::FireExtinguisher, bay.x1 - 1, bay.y1 - 1),
+        ],
     );
 }
 
@@ -364,19 +314,16 @@ fn generate_fast_food_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSector 
         SurfaceFeatureKind::AsphaltRoad,
         &[
             (-0.5, road_y),
-            (
-                w as f32 * 0.5,
-                road_y + ((seed.rem_euclid(5)) as f32 - 2.0) * 0.04,
-            ),
+            (w as f32 * 0.5, road_y + ((seed.rem_euclid(5)) as f32 - 2.0) * 0.04),
             (w as f32 + 0.5, road_y),
         ],
         215,
     );
-    let dt_road = if has_wrap_lane {
+    let dt_road = has_wrap_lane.then(|| {
         let dt_w = (bx0 as f32 - 1.8).max(1.25);
         let dt_n = (by0 as f32 - 1.55).max(1.1);
         let dt_e = (bx1 as f32 + 1.8).min(w as f32 - 1.25);
-        Some(b.add_ribbon(
+        b.add_ribbon(
             SurfaceFeatureKind::AsphaltRoad,
             &[
                 (dt_w, road_y - 0.3),
@@ -386,10 +333,8 @@ fn generate_fast_food_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSector 
                 (dt_e, road_y - 0.3),
             ],
             145,
-        ))
-    } else {
-        None
-    };
+        )
+    });
     let walk_y = by1 as f32 + 0.70;
     b.add_ribbon(
         SurfaceFeatureKind::ConcreteWalk,
@@ -397,265 +342,96 @@ fn generate_fast_food_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSector 
         105,
     );
 
-    // North BOH strip (`by0..split_y`): NW Kitchen, NE Public Restroom Suite (`CardinalEntry::South`), South Dining Hall.
-    let split_lo = by0 + 2;
-    let split_hi = (by1 - 4).max(split_lo);
-    let split_y = (by0 + ((by1 - by0) * 40) / 100).clamp(split_lo, split_hi);
-    let kx_lo = (bx0 + 3).min(bx1);
-    let kx_hi = (bx1 - 4).max(kx_lo);
-    let kitchen_x1 = if lot.w() >= 15 {
-        (bx1 - 7.min(lot.w() / 2)).clamp(kx_lo, kx_hi)
-    } else {
-        bx1
-    };
-    let kitchen_bay = LotBox::new(bx0, by0, kitchen_x1, split_y);
-    let rest_bay = LotBox::new(kitchen_x1, by0, bx1, split_y);
-    let dining_bay = LotBox::new(bx0, split_y, bx1, by1);
-
+    let boh = compute_boh_layout(lot, 40, false, 4);
+    let front_door_x = (bx0 + lot.w() / 2 - 1).clamp(bx0 + 1, (bx1 - 2).max(bx0 + 1));
     let mut edges = Vec::new();
-    enclose_rect_shell(&mut edges, lot, MaterialClass::Brick, 2);
-    let fd_lo = bx0 + 1;
-    let fd_hi = (bx1 - 2).max(fd_lo);
-    let front_door_x = (bx0 + lot.w() / 2 - 1).clamp(fd_lo, fd_hi);
-    for dx in [front_door_x, (front_door_x + 1).min(bx1 - 1)] {
-        upsert_edge(
-            &mut edges,
-            dx,
-            by1,
-            EdgeSide::North,
-            WallEdgeKind::DoorOpen,
-            MaterialClass::Glass,
-        );
-    }
-    let mid_y = (h / 2).clamp(by0 + 1, by1 - 1);
-    upsert_edge(
-        &mut edges,
-        bx0,
-        mid_y,
-        EdgeSide::West,
-        WallEdgeKind::Window,
-        MaterialClass::Glass,
-    );
-
-    // Kitchen front partition + Restroom divider.
-    h_partition(
-        &mut edges,
-        split_y,
-        bx0,
-        kitchen_x1,
-        &[kitchen_bay.x0 + 1],
-        MaterialClass::Drywall,
-        false,
-    );
-    if kitchen_x1 < bx1 {
-        v_partition(
-            &mut edges,
-            kitchen_x1,
-            by0,
-            split_y,
-            &[],
-            MaterialClass::Drywall,
-            false,
-        );
-    }
-
     let mut int_props = Vec::new();
-    // Dining room floor (`InteriorFloor`), kitchen (`LinoleumCheckFloor`), restrooms (`CeramicTileFloor`).
-    b.surfaces
-        .push(dining_bay.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 20));
-    if kitchen_x1 < bx1 {
-        build_public_restroom_suite_in_lot(
-            rest_bay,
-            CardinalEntry::South,
-            w >= 28 && h >= 20,
-            MaterialClass::Brick,
-            (seed as u64).wrapping_add(77),
-            &mut edges,
-            &mut int_props,
-            &mut b.surfaces,
+    let mid_y = (h / 2).clamp(by0 + 1, by1 - 1);
+    let counter_len = (boh.kitchen_x1 - (bx0 + 2)).clamp(3, 8);
+    let counter_x = (bx0 + 2).min((boh.kitchen_x1 - counter_len).max(bx0));
+    {
+        let mut d = FloorDraft::new(&mut edges, &mut int_props, &mut b.surfaces, &[], w, h);
+        setup_restaurant_boh(
+            &mut d,
+            lot,
+            &boh,
+            &BohSetupSpec {
+                door_xs: &[front_door_x, (front_door_x + 1).min(bx1 - 1)],
+                kitchen_doors: &[boh.kitchen_bay.x0 + 1],
+                restroom_family: w >= 28 && h >= 20,
+                restroom_seed: (seed as u64).wrapping_add(77),
+                kitchen_seed: s + 20,
+            },
         );
-    }
-    furnish_commercial_kitchen(kitchen_bay, &edges, &mut int_props, &mut b.surfaces, s + 40);
-
-    // Long FastFoodCounter under kitchen service pass + SodaFountain beside counter + Vending machines + Booths!
-    let counter_len = (kitchen_x1 - (bx0 + 2)).clamp(3, 8);
-    let counter_x = (bx0 + 2).min((kitchen_x1 - counter_len).max(bx0));
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::FastFoodCounter,
-            counter_x,
-            split_y,
-            180,
-            Some(counter_len),
+        d.upsert(bx0, mid_y, EdgeSide::West, WallEdgeKind::Window, MaterialClass::Glass);
+        let _ = d.try_place_in_bay(
+            boh.dining_bay,
+            PlaceSpec::len(PropKind::FastFoodCounter, counter_x, boh.split_y, 180, counter_len),
             s + 60,
-        ),
-    );
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::SodaFountain,
-            (counter_x + counter_len + 1).min(dining_bay.x1 - 2),
-            split_y,
-            0,
-            None,
-            s + 61,
-        ),
-    ) || place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::SodaFountain,
-            dining_bay.x1 - 2,
-            by1 - 1,
-            180,
-            None,
-            s + 61,
-        ),
-    );
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::VendingMachine,
-            dining_bay.x1 - 1,
-            split_y + 2,
-            90,
-            None,
-            s + 62,
-        ),
-    );
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::SnackVendingMachine,
-            dining_bay.x1 - 1,
-            (split_y + 3).min(by1 - 2),
-            90,
-            None,
-            s + 63,
-        ),
-    );
-    // Wall-aligned Booths along West window wall (`rot = 0` puts table end flush to West wall).
-    let mut by = split_y + 1;
-    let mut bi = 0u32;
-    while by + 2 <= by1 {
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(PropKind::Booth, dining_bay.x0, by, 0, None, s + 70 + bi),
         );
-        by += 3;
-        bi += 1;
-    }
-    // Multi-row RoundTables across the dining floor.
-    let mut ty = split_y + 3;
-    let mut ti = 0u32;
-    while ty < by1 - 2 {
-        let mut tx = dining_bay.x0 + 4;
-        while tx < dining_bay.x1 - 2 {
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(PropKind::RoundTable, tx, ty, 0, None, s + 80 + ti),
-            );
-            tx += 4;
-            ti += 1;
+        d.place_bay_first(
+            boh.dining_bay,
+            s + 61,
+            &[
+                PlaceSpec::at(
+                    PropKind::SodaFountain,
+                    (counter_x + counter_len + 1).min(boh.dining_bay.x1 - 2),
+                    boh.split_y,
+                ),
+                PlaceSpec::rot(PropKind::SodaFountain, boh.dining_bay.x1 - 2, by1 - 1, 180),
+            ],
+        );
+        place_vending_pair(&mut d, boh.dining_bay, boh.dining_bay.x1 - 1, boh.split_y + 2, 1, s + 62);
+        place_booth_columns(&mut d, boh.dining_bay, boh.split_y + 1, by1, None, s + 70);
+        let mut ty = boh.split_y + 3;
+        let mut ti = 0u32;
+        while ty < by1 - 2 {
+            let mut tx = boh.dining_bay.x0 + 4;
+            while tx < boh.dining_bay.x1 - 2 {
+                let _ = d.try_place_in_bay(
+                    boh.dining_bay,
+                    PlaceSpec::at(PropKind::RoundTable, tx, ty),
+                    s + 80 + ti,
+                );
+                tx += 4;
+                ti += 1;
+            }
+            ty += 4;
         }
-        ty += 4;
-    }
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::IndoorTrashCan,
-            front_door_x.saturating_sub(1).max(dining_bay.x0),
-            by1 - 1,
-            0,
-            None,
+        let _ = d.try_place_in_bay(
+            boh.dining_bay,
+            PlaceSpec::at(PropKind::IndoorTrashCan, front_door_x.saturating_sub(1).max(boh.dining_bay.x0), by1 - 1),
             s + 89,
-        ),
-    );
+        );
+    }
 
     for e in edges {
         b.put_edge(e.x, e.y, e.side, e.kind, e.material);
     }
     b.props.extend(int_props);
 
-    // Drive-thru menu board, outdoor picnic seating, vehicles, dumpster, lamps & shrubs.
     if has_wrap_lane {
-        let placed_menu = b.try_place_cm(
-            PropKind::DriveThruMenuBoard,
-            OutdoorBuilder::cm(bx0 as f32 + 2.5),
-            OutdoorBuilder::cm(by0 as f32 - 0.65),
-            0,
-            None,
-            true,
-        ) || b.try_place_cm(
-            PropKind::DriveThruMenuBoard,
-            OutdoorBuilder::cm(bx0 as f32 - 0.65),
-            OutdoorBuilder::cm(by0 as f32 + 2.0),
-            270,
-            None,
-            true,
-        );
-        let _ = placed_menu;
-        let _ = b.try_place_cm(
-            PropKind::TrashCan,
-            OutdoorBuilder::cm(bx0 as f32 - 0.65),
-            OutdoorBuilder::cm(by1 as f32 - 1.5),
-            270,
-            None,
-            true,
-        );
+        let _ = b.try_place_cm(PropKind::DriveThruMenuBoard, cm(bx0 as f32 + 2.5), cm(by0 as f32 - 0.65), 0, None, true)
+            || b.try_place_cm(PropKind::DriveThruMenuBoard, cm(bx0 as f32 - 0.65), cm(by0 as f32 + 2.0), 270, None, true);
+        let _ = b.try_place_cm(PropKind::TrashCan, cm(bx0 as f32 - 0.65), cm(by1 as f32 - 1.5), 270, None, true);
         if let Some(dt_idx) = dt_road {
             let _ = b.place_vehicle_along_ribbon(PropKind::Car, dt_idx, 0.24, 0.0, 6);
             let _ = b.place_vehicle_along_ribbon(PropKind::PickupTruck, dt_idx, 0.62, 0.0, 6);
         }
     }
     let _ = b.place_vehicle_along_ribbon(PropKind::PickupTruck, main_road, 0.80, 0.0, 12);
-    let _ = b.try_place_off_road_cm(
-        PropKind::PicnicTable,
-        OutdoorBuilder::cm(bx0 as f32 + 1.5),
-        OutdoorBuilder::cm(walk_y + 0.05),
-        0,
-        None,
-    );
-    let _ = b.try_place_off_road_cm(
-        PropKind::Dumpster,
-        OutdoorBuilder::cm(bx1 as f32 + 1.1),
-        OutdoorBuilder::cm(by0 as f32 + 1.2),
-        90,
-        None,
-    );
-    let _ = b.try_place_off_road_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(bx0 as f32 + 0.6),
-        OutdoorBuilder::cm(walk_y),
-        0,
-        None,
-    );
+    for (kind, xm, ym, rot) in [
+        (PropKind::PicnicTable, bx0 as f32 + 1.5, walk_y + 0.05, 0),
+        (PropKind::Dumpster, bx1 as f32 + 1.1, by0 as f32 + 1.2, 90),
+        (PropKind::StreetLamp, bx0 as f32 + 0.6, walk_y, 0),
+    ] {
+        let _ = b.try_place_off_road_cm(kind, cm(xm), cm(ym), rot, None);
+    }
     b.scatter_turf_prop_rot(
         PropKind::Bush,
         4,
         25,
-        RectM {
-            x0: 0.8,
-            y0: 0.8,
-            x1: w as f32 - 0.8,
-            y1: road_y - 1.2,
-        },
+        RectM { x0: 0.8, y0: 0.8, x1: w as f32 - 0.8, y1: road_y - 1.2 },
     );
     prune_occluded_surfaces(&mut b.surfaces, w, h);
     b.finalize_connected()
@@ -675,11 +451,7 @@ fn generate_bistro_diner(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let road_y = h as f32 - 1.35;
     let road_idx = b.add_ribbon(
         SurfaceFeatureKind::AsphaltRoad,
-        &[
-            (-0.5, road_y),
-            (w as f32 * 0.5, road_y + 0.1),
-            (w as f32 + 0.5, road_y),
-        ],
+        &[(-0.5, road_y), (w as f32 * 0.5, road_y + 0.1), (w as f32 + 0.5, road_y)],
         210,
     );
     let patio_y = by1 as f32 + 1.05;
@@ -688,181 +460,54 @@ fn generate_bistro_diner(w: i32, h: i32, seed: i64) -> ProceduralSector {
         &[(bx0 as f32 + 0.4, patio_y), (bx1 as f32 - 0.4, patio_y)],
         130,
     );
-
-    // Outdoor LowWallStone patio rail guarding sidewalk dining along South terrace.
     let door_cx = bx0 + lot.w() / 2;
-    let wall_y = (by1 + 2).min(h - 2);
-    put_stone_patio_border_h(
-        &mut b,
-        wall_y,
-        bx0,
-        bx1,
-        &[door_cx - 1, door_cx, door_cx + 1],
-    );
+    put_stone_patio_border_h(&mut b, (by1 + 2).min(h - 2), bx0, bx1, &[door_cx - 1, door_cx, door_cx + 1]);
 
-    // 1F zones: North-West Kitchen, North-East Public Restroom Suite, South Dining + Diner Bar Counter.
-    let sy_lo = by0 + 2;
-    let sy_hi = (by1 - 4).max(sy_lo);
-    let split_y = (by0 + (lot.h() * 38) / 100).clamp(sy_lo, sy_hi);
-    let kx_lo = (bx0 + 3).min(bx1);
-    let kx_hi = (bx1 - 4).max(kx_lo);
-    let kitchen_x1 = (bx0 + lot.w() / 2).clamp(kx_lo, kx_hi);
-    let kitchen_bay = LotBox::new(bx0, by0, kitchen_x1, split_y);
-    let rest_bay = LotBox::new(kitchen_x1, by0, bx1, split_y);
-    let dining_bay = LotBox::new(bx0, split_y, bx1, by1);
-
+    let boh = compute_boh_layout(lot, 38, true, 4);
     let mut edges = Vec::new();
-    enclose_rect_shell(&mut edges, lot, MaterialClass::Brick, 2);
-    for dx in [door_cx - 1, door_cx] {
-        upsert_edge(
-            &mut edges,
-            dx,
-            by1,
-            EdgeSide::North,
-            WallEdgeKind::DoorOpen,
-            MaterialClass::Glass,
-        );
-    }
-    h_partition(
-        &mut edges,
-        split_y,
-        bx0,
-        kitchen_x1,
-        &[bx0 + 1],
-        MaterialClass::Drywall,
-        false,
-    );
-    v_partition(
-        &mut edges,
-        kitchen_x1,
-        by0,
-        split_y,
-        &[],
-        MaterialClass::Drywall,
-        false,
-    );
-
     let mut int_props = Vec::new();
-    b.surfaces
-        .push(dining_bay.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 10));
-    furnish_commercial_kitchen(kitchen_bay, &edges, &mut int_props, &mut b.surfaces, s + 20);
-    build_public_restroom_suite_in_lot(
-        rest_bay,
-        CardinalEntry::South,
-        w >= 32 && h >= 22,
-        MaterialClass::Brick,
-        (seed as u64).wrapping_add(199),
-        &mut edges,
-        &mut int_props,
-        &mut b.surfaces,
-    );
-
-    // Stairwell (if 2F loft enabled) placed neatly near South-East dining corner.
     let stair_x = (bx1 - 3).max(bx0 + 4);
-    let stair_y = split_y + 1;
-    if has_upper {
-        int_props.push(make_prop(
-            PropKind::Stairwell,
-            stair_x,
-            stair_y,
-            0,
-            None,
-            s + 30,
-        ));
-    }
-
-    // Long continuous BarCounter (with BarStools in front & EspressoCounter/BackBarShelf behind)
-    let bar_len = ((kitchen_x1 - bx0).max(4) - 1).clamp(3, 6);
+    let stair_y = boh.split_y + 1;
+    let bar_len = ((boh.kitchen_x1 - bx0).max(4) - 1).clamp(3, 6);
     let bar_x = bx0 + 2;
-    let bar_y = split_y + 1;
-    if place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(PropKind::BarCounter, bar_x, bar_y, 0, Some(bar_len), s + 31),
-    ) {
-        for i in 0..bar_len {
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(
-                    PropKind::BarStool,
-                    bar_x + i,
-                    bar_y + 1,
-                    0,
-                    None,
-                    s + 40 + i as u32,
-                ),
-            );
-        }
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(
-                PropKind::EspressoCounter,
-                bar_x,
-                split_y,
-                0,
-                Some(2),
-                s + 48,
-            ),
+    let bar_y = boh.split_y + 1;
+    {
+        let mut d = FloorDraft::new(&mut edges, &mut int_props, &mut b.surfaces, &[], w, h);
+        setup_restaurant_boh(
+            &mut d,
+            lot,
+            &boh,
+            &BohSetupSpec {
+                door_xs: &[door_cx - 1, door_cx],
+                kitchen_doors: &[bx0 + 1],
+                restroom_family: w >= 32 && h >= 22,
+                restroom_seed: (seed as u64).wrapping_add(199),
+                kitchen_seed: s + 10,
+            },
         );
-    }
-
-    // HostStand by entrance + Booth rows along West & East window walls!
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::HostStand,
-            (door_cx - 2).max(bx0 + 1),
-            by1 - 1,
-            180,
-            None,
+        if has_upper {
+            d.props.push(make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, s + 30));
+        }
+        place_bar_and_stools(&mut d, boh.dining_bay, bar_x, bar_y, bar_len, bar_y + 1, s + 31);
+        let _ = d.try_place_in_bay(
+            boh.dining_bay,
+            PlaceSpec::len(PropKind::EspressoCounter, bar_x, boh.split_y, 0, 2),
+            s + 48,
+        );
+        let _ = d.try_place_in_bay(
+            boh.dining_bay,
+            PlaceSpec::rot(PropKind::HostStand, (door_cx - 2).max(bx0 + 1), by1 - 1, 180),
             s + 50,
-        ),
-    );
-    let mut by = split_y + 1;
-    let mut bi = 0u32;
-    while by + 2 <= by1 {
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(PropKind::Booth, bx0, by, 0, None, s + 60 + bi),
         );
-        if !has_upper || by > stair_y + 3 {
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(PropKind::Booth, bx1 - 2, by, 180, None, s + 70 + bi),
-            );
-        }
-        by += 3;
-        bi += 1;
-    }
-    let mut ty = bar_y + 3;
-    let mut ti = 0u32;
-    while ty < by1 - 1 {
-        for tx in ((bx0 + 3)..(bx1 - 3)).step_by(4) {
-            let kind = if (ti + tx as u32).is_multiple_of(2) {
-                PropKind::DiningTable
-            } else {
-                PropKind::RoundTable
-            };
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(kind, tx, ty, 0, None, s + 80 + ti),
-            );
-            ti += 1;
-        }
-        ty += 4;
+        place_booth_columns(
+            &mut d,
+            boh.dining_bay,
+            boh.split_y + 1,
+            by1,
+            Some(if has_upper { stair_y + 3 } else { i32::MIN }),
+            s + 60,
+        );
+        place_dining_grid(&mut d, boh.dining_bay, (bx0 + 3)..(bx1 - 3), (bar_y + 3)..(by1 - 1), 4, 4, s + 80);
     }
 
     for e in edges {
@@ -870,130 +515,51 @@ fn generate_bistro_diner(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
     b.props.extend(int_props);
 
-    // Streetfront patio café tables, planters, lamps, vehicles.
-    for px in [(bx0 as f32 + 2.2), (bx1 as f32 - 2.2)] {
-        let _ = b.try_place_cm(
-            PropKind::PatioUmbrellaTable,
-            OutdoorBuilder::cm(px),
-            OutdoorBuilder::cm(patio_y - 0.1),
-            0,
-            None,
-            true,
-        );
-    }
-    let _ = b.try_place_cm(
-        PropKind::PlanterTable,
-        OutdoorBuilder::cm(door_cx as f32 - 2.0),
-        OutdoorBuilder::cm(patio_y - 0.4),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_off_road_cm(
-        PropKind::StreetLamp,
-        OutdoorBuilder::cm(bx0 as f32 + 0.5),
-        OutdoorBuilder::cm(patio_y + 0.2),
-        0,
-        None,
-    );
+    b.place_cm_batch(&[
+        (PropKind::PatioUmbrellaTable, cm(bx0 as f32 + 2.2), cm(patio_y - 0.1), 0),
+        (PropKind::PatioUmbrellaTable, cm(bx1 as f32 - 2.2), cm(patio_y - 0.1), 0),
+        (PropKind::PlanterTable, cm(door_cx as f32 - 2.0), cm(patio_y - 0.4), 0),
+    ]);
+    let _ = b.try_place_off_road_cm(PropKind::StreetLamp, cm(bx0 as f32 + 0.5), cm(patio_y + 0.2), 0, None);
     let _ = b.place_vehicle_along_ribbon(PropKind::Car, road_idx, 0.25, 0.0, 12);
     let _ = b.place_vehicle_along_ribbon(PropKind::PickupTruck, road_idx, 0.78, 0.0, 12);
     b.scatter_turf_prop_rot(
         PropKind::Bush,
         4,
         25,
-        RectM {
-            x0: 0.8,
-            y0: 0.8,
-            x1: w as f32 - 0.8,
-            y1: road_y - 1.2,
-        },
+        RectM { x0: 0.8, y0: 0.8, x1: w as f32 - 0.8, y1: road_y - 1.2 },
     );
     prune_occluded_surfaces(&mut b.surfaces, w, h);
     let mut sec = b.finalize_connected();
 
     if has_upper {
         let mut f2_edges = Vec::new();
-        enclose_rect_shell(&mut f2_edges, lot, MaterialClass::Brick, 2);
-        let mut f2_props = vec![make_prop(
-            PropKind::Stairwell,
-            stair_x,
-            stair_y,
-            0,
-            None,
-            s + 300,
-        )];
-        let mut f2_surfaces =
-            vec![lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 301)];
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            lot,
-            make_prop(PropKind::EspressoCounter, bx0 + 1, by0, 0, Some(3), s + 302),
-        );
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            lot,
-            make_prop(PropKind::BarCounter, bx0 + 1, by0 + 2, 0, Some(3), s + 303),
-        );
-        for bi in 0..3 {
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
+        let mut f2_props = vec![make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, s + 300)];
+        let mut f2_surfaces = vec![lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 301)];
+        {
+            let mut d = FloorDraft::new(&mut f2_edges, &mut f2_props, &mut f2_surfaces, &[], w, h);
+            d.enclose_rect(lot, MaterialClass::Brick, 2, None);
+            let _ = d.try_place_in_bay(
                 lot,
-                make_prop(
-                    PropKind::BarStool,
-                    bx0 + 1 + bi,
-                    by0 + 3,
-                    0,
-                    None,
-                    s + 310 + bi as u32,
-                ),
+                PlaceSpec::len(PropKind::EspressoCounter, bx0 + 1, by0, 0, 3),
+                s + 302,
             );
-        }
-        let mut wy = by0 + 1;
-        while wy + 2 < by1 {
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                lot,
-                make_prop(PropKind::Booth, bx0, wy, 0, None, s + 320 + wy as u32),
-            );
-            let mut tx = bx0 + 5;
-            let mut col = 0u32;
-            while tx < bx1 - 3 {
-                let kind = if col.is_multiple_of(2) {
-                    PropKind::RoundTable
-                } else {
-                    PropKind::DiningTable
-                };
-                let _ = place_checked(
-                    &f2_edges,
-                    &mut f2_props,
-                    lot,
-                    make_prop(kind, tx, wy, 0, None, s + 340 + wy as u32 + col),
-                );
-                tx += 5;
-                col += 1;
+            place_bar_and_stools(&mut d, lot, bx0 + 1, by0 + 2, 3, by0 + 3, s + 303);
+            let mut wy = by0 + 1;
+            while wy + 2 < by1 {
+                let _ = d.try_place_in_bay(lot, PlaceSpec::at(PropKind::Booth, bx0, wy), s + 320 + wy as u32);
+                wy += 4;
             }
-            wy += 4;
+            place_dining_grid(&mut d, lot, (bx0 + 5)..(bx1 - 3), (by0 + 1)..(by1 - 2), 5, 4, s + 340);
         }
-        place_structural_pillar_grid(bx0, by0, bx1, by1, 6, 5, &f2_edges, &mut f2_props, s + 360);
+        place_structural_pillar_grid(lot, 6, 5, &f2_edges, &mut f2_props, s + 360);
         trim_floor_props_to_connected(w, h, lot, &f2_edges, &mut f2_props);
         prune_occluded_surfaces(&mut f2_surfaces, w, h);
         debug_assert!(floor_lot_connected(w, h, lot, &f2_edges, &f2_props));
-        sec.floors = vec![
-            MapFloorLevel {
-                floor_index: 0,
-                label: "1F · Main Bistro Dining".to_string(),
-                elevation_cm: 0,
-                wall_edges: sec.wall_edges.clone(),
-                props: sec.props.clone(),
-                surfaces: sec.surfaces.clone(),
-                ..Default::default()
-            },
-            MapFloorLevel {
+        attach_floor_levels(
+            &mut sec,
+            "1F · Main Bistro Dining",
+            vec![MapFloorLevel {
                 floor_index: 1,
                 label: "2F · Mezzanine Cafe Loft".to_string(),
                 elevation_cm: 360,
@@ -1001,9 +567,8 @@ fn generate_bistro_diner(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 props: f2_props,
                 surfaces: f2_surfaces,
                 ..Default::default()
-            },
-        ];
-        sec.active_floor = 0;
+            }],
+        );
     }
 
     sec
@@ -1025,10 +590,7 @@ fn generate_fine_dining_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSecto
         SurfaceFeatureKind::AsphaltRoad,
         &[
             (-0.5, road_y),
-            (
-                w as f32 * 0.5,
-                road_y + ((seed.rem_euclid(5)) as f32 - 2.0) * 0.04,
-            ),
+            (w as f32 * 0.5, road_y + ((seed.rem_euclid(5)) as f32 - 2.0) * 0.04),
             (w as f32 + 0.5, road_y),
         ],
         220,
@@ -1040,203 +602,75 @@ fn generate_fine_dining_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSecto
         150,
     );
     let door_cx = bx0 + lot.w() / 2;
-    let patio_wall_y = (by1 + 2).min(h - 2);
-    put_stone_patio_border_h(
-        &mut b,
-        patio_wall_y,
-        bx0,
-        bx1,
-        &[door_cx - 1, door_cx, door_cx + 1],
-    );
+    put_stone_patio_border_h(&mut b, (by1 + 2).min(h - 2), bx0, bx1, &[door_cx - 1, door_cx, door_cx + 1]);
 
-    // BOH North Strip (`by0..split_y`): NW Kitchen, NE Restroom Suite (`Men`+`Women`+`Family`!).
-    let sy_lo = by0 + 2;
-    let sy_hi = (by1 - 4).max(sy_lo);
-    let split_y = (by0 + (lot.h() * 34) / 100).clamp(sy_lo, sy_hi);
-    let kx_lo = (bx0 + 3).min(bx1);
-    let kx_hi = (bx1 - 5).max(kx_lo);
-    let kitchen_x1 = (bx0 + (lot.w() * 55) / 100).clamp(kx_lo, kx_hi);
-    let kitchen_bay = LotBox::new(bx0, by0, kitchen_x1, split_y);
-    let rest_bay = LotBox::new(kitchen_x1, by0, bx1, split_y);
-    let dining_bay = LotBox::new(bx0, split_y, bx1, by1);
-
+    let boh = compute_boh_layout(lot, 34, true, 5);
     let mut edges = Vec::new();
-    enclose_rect_shell(&mut edges, lot, MaterialClass::Brick, 2);
-    for dx in [door_cx - 1, door_cx] {
-        upsert_edge(
-            &mut edges,
-            dx,
-            by1,
-            EdgeSide::North,
-            WallEdgeKind::DoorOpen,
-            MaterialClass::Glass,
-        );
-    }
-    h_partition(
-        &mut edges,
-        split_y,
-        bx0,
-        kitchen_x1,
-        &[bx0 + 1, kitchen_x1 - 2],
-        MaterialClass::Drywall,
-        false,
-    );
-    v_partition(
-        &mut edges,
-        kitchen_x1,
-        by0,
-        split_y,
-        &[],
-        MaterialClass::Drywall,
-        false,
-    );
-
     let mut int_props = Vec::new();
-    b.surfaces
-        .push(dining_bay.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 10));
-    furnish_commercial_kitchen(kitchen_bay, &edges, &mut int_props, &mut b.surfaces, s + 20);
-    build_public_restroom_suite_in_lot(
-        rest_bay,
-        CardinalEntry::South,
-        true,
-        MaterialClass::Brick,
-        (seed as u64).wrapping_add(501),
-        &mut edges,
-        &mut int_props,
-        &mut b.surfaces,
-    );
-
     let stair_x = (bx1 - 3).max(bx0 + 5);
-    let stair_y = split_y + 1;
-    if has_upper {
-        int_props.push(make_prop(
-            PropKind::Stairwell,
-            stair_x,
-            stair_y,
-            0,
-            None,
-            s + 30,
-        ));
-    }
-
-    // Periodic structural column grid across main dining hall!
-    place_structural_pillar_grid(bx0, split_y, bx1, by1, 7, 5, &edges, &mut int_props, s + 40);
-
-    // HostStand by south grand entry + BuffetCounter + Cocktail Bar + GrandPiano!
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(PropKind::HostStand, door_cx - 2, by1 - 1, 180, None, s + 50),
-    );
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::PlanterTable,
-            door_cx + 1,
-            by1 - 2,
-            0,
-            None,
-            s + 51,
-        ),
-    );
+    let stair_y = boh.split_y + 1;
     let bar_len = (lot.w() / 4).clamp(4, 7);
     let bar_x = bx0 + 3;
-    let bar_y = split_y + 2;
-    if place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(PropKind::BarCounter, bar_x, bar_y, 0, Some(bar_len), s + 52),
-    ) {
-        for i in 0..bar_len {
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(
-                    PropKind::BarStool,
-                    bar_x + i,
-                    bar_y + 1,
+    let bar_y = boh.split_y + 2;
+    {
+        let mut d = FloorDraft::new(&mut edges, &mut int_props, &mut b.surfaces, &[], w, h);
+        setup_restaurant_boh(
+            &mut d,
+            lot,
+            &boh,
+            &BohSetupSpec {
+                door_xs: &[door_cx - 1, door_cx],
+                kitchen_doors: &[bx0 + 1, boh.kitchen_x1 - 2],
+                restroom_family: true,
+                restroom_seed: (seed as u64).wrapping_add(501),
+                kitchen_seed: s + 10,
+            },
+        );
+        if has_upper {
+            d.props.push(make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, s + 30));
+        }
+    }
+    place_structural_pillar_grid(LotBox::new(bx0, boh.split_y, bx1, by1), 7, 5, &edges, &mut int_props, s + 40);
+    {
+        let mut dummy_surf = Vec::new();
+        let mut d = FloorDraft::new(&mut edges, &mut int_props, &mut dummy_surf, &[], w, h);
+        d.place_bay_batch(
+            boh.dining_bay,
+            s + 50,
+            &[
+                PlaceSpec::rot(PropKind::HostStand, door_cx - 2, by1 - 1, 180),
+                PlaceSpec::at(PropKind::PlanterTable, door_cx + 1, by1 - 2),
+                PlaceSpec::len(
+                    PropKind::BuffetCounter,
+                    (boh.kitchen_x1 - 6).max(bar_x + bar_len + 1),
+                    boh.split_y,
                     0,
-                    None,
-                    s + 60 + i as u32,
+                    3,
                 ),
+            ],
+        );
+        place_bar_and_stools(&mut d, boh.dining_bay, bar_x, bar_y, bar_len, bar_y + 1, s + 52);
+        let _ = d.try_place_in_bay(
+            boh.dining_bay,
+            PlaceSpec::len(PropKind::BackBarShelf, bar_x, boh.split_y, 0, bar_len.min(4)),
+            s + 70,
+        );
+        if w >= 32 {
+            let _ = d.try_place_in_bay(
+                boh.dining_bay,
+                PlaceSpec::rot(PropKind::Sofa, bx1 - 3, by1 - 3, 270),
+                s + 74,
             );
         }
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(
-                PropKind::BackBarShelf,
-                bar_x,
-                split_y,
-                0,
-                Some(bar_len.min(4)),
-                s + 70,
-            ),
+        place_booth_columns(
+            &mut d,
+            boh.dining_bay,
+            boh.split_y + 1,
+            by1 - 1,
+            Some(if has_upper { stair_y + 3 } else { i32::MIN }),
+            s + 80,
         );
-    }
-    let _ = place_checked(
-        &edges,
-        &mut int_props,
-        dining_bay,
-        make_prop(
-            PropKind::BuffetCounter,
-            (kitchen_x1 - 6).max(bar_x + bar_len + 1),
-            split_y,
-            0,
-            Some(3),
-            s + 72,
-        ),
-    );
-    if w >= 32 {
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(PropKind::Sofa, bx1 - 3, by1 - 3, 270, None, s + 74),
-        );
-    }
-
-    // Perimeter window Booths (`West rot = 0`, `East rot = 180`) + Banquet/Dining tables.
-    let mut by = split_y + 1;
-    let mut bi = 0u32;
-    while by + 2 < by1 {
-        let _ = place_checked(
-            &edges,
-            &mut int_props,
-            dining_bay,
-            make_prop(PropKind::Booth, bx0, by, 0, None, s + 80 + bi),
-        );
-        if by > stair_y + 3 || !has_upper {
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(PropKind::Booth, bx1 - 2, by, 180, None, s + 90 + bi),
-            );
-        }
-        by += 3;
-        bi += 1;
-    }
-    for (ri, ty) in ((split_y + 4)..(by1 - 2)).step_by(3).enumerate() {
-        for (ci, tx) in ((bx0 + 3)..(bx1 - 3)).step_by(4).enumerate() {
-            let kind = if (ri + ci) % 2 == 0 {
-                PropKind::DiningTable
-            } else {
-                PropKind::RoundTable
-            };
-            let _ = place_checked(
-                &edges,
-                &mut int_props,
-                dining_bay,
-                make_prop(kind, tx, ty, 0, None, s + 110 + (ri * 8 + ci) as u32),
-            );
-        }
+        place_dining_grid(&mut d, boh.dining_bay, (bx0 + 3)..(bx1 - 3), (boh.split_y + 4)..(by1 - 2), 4, 3, s + 110);
     }
 
     for e in edges {
@@ -1244,93 +678,33 @@ fn generate_fine_dining_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSecto
     }
     b.props.extend(int_props);
 
-    let _ = b.try_place_cm(
-        PropKind::SmallFountain,
-        OutdoorBuilder::cm(door_cx as f32 + 3.2),
-        OutdoorBuilder::cm(terrace_y - 0.1),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::PatioUmbrellaTable,
-        OutdoorBuilder::cm(bx0 as f32 + 2.2),
-        OutdoorBuilder::cm(terrace_y - 0.1),
-        0,
-        None,
-        true,
-    );
-    let _ = b.try_place_cm(
-        PropKind::PatioUmbrellaTable,
-        OutdoorBuilder::cm(bx1 as f32 - 2.2),
-        OutdoorBuilder::cm(terrace_y - 0.1),
-        0,
-        None,
-        true,
-    );
+    b.place_cm_batch(&[
+        (PropKind::SmallFountain, cm(door_cx as f32 + 3.2), cm(terrace_y - 0.1), 0),
+        (PropKind::PatioUmbrellaTable, cm(bx0 as f32 + 2.2), cm(terrace_y - 0.1), 0),
+        (PropKind::PatioUmbrellaTable, cm(bx1 as f32 - 2.2), cm(terrace_y - 0.1), 0),
+    ]);
     let _ = b.place_vehicle_along_ribbon(PropKind::Car, road_idx, 0.25, 0.0, 12);
     let _ = b.place_vehicle_along_ribbon(PropKind::Car, road_idx, 0.72, 0.0, 12);
     b.scatter_trees(
         PropKind::MediumTree,
         4,
         2.6,
-        RectM {
-            x0: 0.8,
-            y0: 0.8,
-            x1: bx0 as f32 - 0.5,
-            y1: road_y - 1.2,
-        },
+        RectM { x0: 0.8, y0: 0.8, x1: bx0 as f32 - 0.5, y1: road_y - 1.2 },
     );
     b.scatter_turf_prop_rot(
         PropKind::Hedge,
         4,
         0,
-        RectM {
-            x0: bx1 as f32 + 0.4,
-            y0: 1.0,
-            x1: w as f32 - 0.8,
-            y1: road_y - 1.2,
-        },
+        RectM { x0: bx1 as f32 + 0.4, y0: 1.0, x1: w as f32 - 0.8, y1: road_y - 1.2 },
     );
     prune_occluded_surfaces(&mut b.surfaces, w, h);
     let mut sec = b.finalize_connected();
 
-    // 2F Private Dining Rooms & Banquet Hall on very large Fine Dining restaurants (`w >= 32 && h >= 24`).
     if has_upper {
         let mut f2_edges = Vec::new();
-        enclose_rect_shell(&mut f2_edges, lot, MaterialClass::Brick, 2);
-        let vip_w = (lot.w() / 3).clamp(7, 11);
-        let vip_x1 = bx0 + vip_w;
-        let pdr_h = (lot.h() / 2).clamp(5, 10);
-        let pdr_y1 = by0 + pdr_h;
-        // Private VIP Dining West + North-Central Banquet Room separated with glass partitions & doors.
-        v_partition(
-            &mut f2_edges,
-            vip_x1,
-            by0,
-            by1,
-            &[by0 + 2, by1 - 3],
-            MaterialClass::Drywall,
-            true,
-        );
-        h_partition(
-            &mut f2_edges,
-            pdr_y1,
-            vip_x1,
-            stair_x - 1,
-            &[vip_x1 + 2],
-            MaterialClass::Drywall,
-            true,
-        );
-
-        let mut f2_props = vec![make_prop(
-            PropKind::Stairwell,
-            stair_x,
-            stair_y,
-            0,
-            None,
-            s + 500,
-        )];
+        let vip_x1 = bx0 + (lot.w() / 3).clamp(7, 11);
+        let pdr_y1 = by0 + (lot.h() / 2).clamp(5, 10);
+        let mut f2_props = vec![make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, s + 500)];
         let vip_north = LotBox::new(bx0, by0, vip_x1, by1);
         let banquet_top = LotBox::new(vip_x1, by0, stair_x - 1, pdr_y1);
         let mezzanine = LotBox::new(vip_x1, pdr_y1, bx1, by1);
@@ -1338,155 +712,52 @@ fn generate_fine_dining_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSecto
             lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, s + 501),
             banquet_top.polygon_feature(SurfaceFeatureKind::CarpetFloor, 0, s + 502),
         ];
+        {
+            let mut d = FloorDraft::new(&mut f2_edges, &mut f2_props, &mut f2_surfaces, &[], w, h);
+            let glass = PartitionStyle::glass(false, MaterialClass::SolidWood);
+            d.enclose_rect(lot, MaterialClass::Brick, 2, None);
+            d.v_partition(vip_x1, by0, by1, &[by0 + 2, by1 - 3], glass);
+            d.h_partition(pdr_y1, vip_x1, stair_x - 1, &[vip_x1 + 2], glass);
 
-        // VIP Private Dining Room (ConferenceTables, Sideboards, Buffet & Booths).
-        let mut vy = by0 + 2;
-        let mut vi = 0u32;
-        while vy + 2 < by1 {
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                vip_north,
-                make_prop(PropKind::Booth, bx0, vy, 0, None, s + 510 + vi),
-            );
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                vip_north,
-                make_prop(
-                    if vi.is_multiple_of(2) {
-                        PropKind::ConferenceTable
-                    } else {
-                        PropKind::DiningTable
-                    },
-                    bx0 + 3,
-                    vy,
-                    0,
-                    None,
-                    s + 515 + vi,
-                ),
-            );
-            vy += 4;
-            vi += 1;
-        }
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            vip_north,
-            make_prop(PropKind::BuffetCounter, bx0 + 1, by0, 0, Some(2), s + 518),
-        );
-        // Second Private Banquet Dining Room (`banquet_top`).
-        for (bi, tx) in ((vip_x1 + 2)..(stair_x - 3)).step_by(5).enumerate() {
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                banquet_top,
-                make_prop(
-                    PropKind::ConferenceTable,
-                    tx,
-                    by0 + 2,
-                    0,
-                    None,
-                    s + 520 + bi as u32,
-                ),
-            );
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                banquet_top,
-                make_prop(
-                    PropKind::BuffetCounter,
-                    (tx - 1).max(vip_x1 + 1),
-                    by0,
-                    0,
-                    Some(3),
-                    s + 525 + bi as u32,
-                ),
-            );
-        }
-        // Mezzanine Cocktail Bar, Lounge Tables & Vending Pantry (`mezzanine`).
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            mezzanine,
-            make_prop(
-                PropKind::BarCounter,
-                vip_x1 + 1,
-                pdr_y1 + 1,
-                0,
-                Some(4),
-                s + 530,
-            ),
-        );
-        for bi in 0..4 {
-            let _ = place_checked(
-                &f2_edges,
-                &mut f2_props,
-                mezzanine,
-                make_prop(
-                    PropKind::BarStool,
-                    vip_x1 + 1 + bi,
-                    pdr_y1 + 2,
-                    0,
-                    None,
-                    s + 532 + bi as u32,
-                ),
-            );
-        }
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            mezzanine,
-            make_prop(PropKind::VendingMachine, bx1 - 1, pdr_y1, 90, None, s + 540),
-        );
-        let _ = place_checked(
-            &f2_edges,
-            &mut f2_props,
-            mezzanine,
-            make_prop(
-                PropKind::SnackVendingMachine,
-                bx1 - 1,
-                pdr_y1 + 1,
-                90,
-                None,
-                s + 541,
-            ),
-        );
-        let mut my = pdr_y1 + 4;
-        let mut mi = 0u32;
-        while my < by1 - 2 {
-            for mx in ((vip_x1 + 2)..(bx1 - 3)).step_by(5) {
-                let kind = if mi.is_multiple_of(2) {
-                    PropKind::RoundTable
-                } else {
-                    PropKind::DiningTable
-                };
-                let _ = place_checked(
-                    &f2_edges,
-                    &mut f2_props,
-                    mezzanine,
-                    make_prop(kind, mx, my, 0, None, s + 542 + mi),
+            let mut vy = by0 + 2;
+            let mut vi = 0u32;
+            while vy + 2 < by1 {
+                let tbl = if vi.is_multiple_of(2) { PropKind::ConferenceTable } else { PropKind::DiningTable };
+                d.place_bay_batch(
+                    vip_north,
+                    s + 510 + vi,
+                    &[PlaceSpec::at(PropKind::Booth, bx0, vy), PlaceSpec::at(tbl, bx0 + 3, vy)],
                 );
-                mi += 1;
+                vy += 4;
+                vi += 1;
             }
-            my += 4;
+            let _ = d.try_place_in_bay(
+                vip_north,
+                PlaceSpec::len(PropKind::BuffetCounter, bx0 + 1, by0, 0, 2),
+                s + 518,
+            );
+            for (bi, tx) in ((vip_x1 + 2)..(stair_x - 3)).step_by(5).enumerate() {
+                d.place_bay_batch(
+                    banquet_top,
+                    s + 520 + bi as u32,
+                    &[
+                        PlaceSpec::at(PropKind::ConferenceTable, tx, by0 + 2),
+                        PlaceSpec::len(PropKind::BuffetCounter, (tx - 1).max(vip_x1 + 1), by0, 0, 3),
+                    ],
+                );
+            }
+            place_bar_and_stools(&mut d, mezzanine, vip_x1 + 1, pdr_y1 + 1, 4, pdr_y1 + 2, s + 530);
+            place_vending_pair(&mut d, mezzanine, bx1 - 1, pdr_y1, 1, s + 540);
+            place_dining_grid(&mut d, mezzanine, (vip_x1 + 2)..(bx1 - 3), (pdr_y1 + 4)..(by1 - 2), 5, 4, s + 542);
         }
-        place_structural_pillar_grid(bx0, by0, bx1, by1, 7, 5, &f2_edges, &mut f2_props, s + 550);
+        place_structural_pillar_grid(lot, 7, 5, &f2_edges, &mut f2_props, s + 550);
         trim_floor_props_to_connected(w, h, lot, &f2_edges, &mut f2_props);
         prune_occluded_surfaces(&mut f2_surfaces, w, h);
         debug_assert!(floor_lot_connected(w, h, lot, &f2_edges, &f2_props));
-
-        sec.floors = vec![
-            MapFloorLevel {
-                floor_index: 0,
-                label: "1F · Grand Dining Room".to_string(),
-                elevation_cm: 0,
-                wall_edges: sec.wall_edges.clone(),
-                props: sec.props.clone(),
-                surfaces: sec.surfaces.clone(),
-                ..Default::default()
-            },
-            MapFloorLevel {
+        attach_floor_levels(
+            &mut sec,
+            "1F · Grand Dining Room",
+            vec![MapFloorLevel {
                 floor_index: 1,
                 label: "2F · Private Dining & Banquet".to_string(),
                 elevation_cm: 400,
@@ -1494,9 +765,8 @@ fn generate_fine_dining_restaurant(w: i32, h: i32, seed: i64) -> ProceduralSecto
                 props: f2_props,
                 surfaces: f2_surfaces,
                 ..Default::default()
-            },
-        ];
-        sec.active_floor = 0;
+            }],
+        );
     }
 
     sec
@@ -1510,14 +780,7 @@ pub fn generate_restaurant_sector(
     height: i32,
     seed: i64,
 ) -> ProceduralSector {
-    let w = width.clamp(
-        crate::tactical_map::MIN_SECTOR_DIM,
-        crate::tactical_map::MAX_SECTOR_DIM,
-    );
-    let h = height.clamp(
-        crate::tactical_map::MIN_SECTOR_DIM,
-        crate::tactical_map::MAX_SECTOR_DIM,
-    );
+    let (w, h) = clamp_sector_dims(width, height);
     match preset {
         SectorPreset::FastFoodRestaurant => generate_fast_food_restaurant(w, h, seed),
         SectorPreset::BistroDiner => generate_bistro_diner(w, h, seed),

@@ -557,10 +557,11 @@ def test_tactical_map_vector_wall_collision_and_los_cover(space_opera_pack: Any)
         assert cover_eval["recommended_delta_ext"] == 4
 
         svg_text = svg_file.read_text(encoding="utf-8")
-        assert ">COVER</text>" in svg_text
-        expected_cx = round(sub_x_cm * 48 / 100.0)
-        expected_cy = round(sub_y_cm * 48 / 100.0)
-        assert f'cx="{expected_cx}" cy="{expected_cy}"' in svg_text
+        assert "bm-floor" in svg_text
+        assert "Sector 4 Docking Bay" in svg_text
+        expected_cx = round(sub_x_cm * 64 / 100.0)
+        expected_cy = round(sub_y_cm * 64 / 100.0)
+        assert f"translate({expected_cx} {expected_cy})" in svg_text
         assert "rotate(" in svg_text
     finally:
         svg_file.unlink(missing_ok=True)

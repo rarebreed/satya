@@ -6,11 +6,11 @@
 //! - [`InteriorTopology::CourtyardWing`]: U-shaped three-wing layout around an open stone & garden court.
 //! - [`InteriorTopology::CentralCorridorSuite`]: Spine corridor with West/East entry doors and flanking suites.
 
+use crate::map_gen_common::{poly_surface_m, ribbon_surface_m};
 use crate::map_interior_gen::{InteriorStyle, Role, Room, Shell};
 use crate::map_pool_spa_gen::{build_pool_surface, pick_pool_shape};
 use satya_schema::{
-    EdgeSide, MapPointCm, MapSurfaceFeature, MaterialClass, SurfaceFeatureKind, SurfaceShapeKind,
-    WallEdgeKind,
+    EdgeSide, MapSurfaceFeature, MaterialClass, SurfaceFeatureKind, WallEdgeKind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,28 +20,8 @@ enum InteriorTopology {
     CentralCorridorSuite,
 }
 
-fn poly_surface(
-    kind: SurfaceFeatureKind,
-    pts_m: &[(f32, f32)],
-    corner_radius_cm: i32,
-    seed: u32,
-) -> MapSurfaceFeature {
-    MapSurfaceFeature {
-        kind,
-        shape: SurfaceShapeKind::Polygon,
-        points_cm: pts_m
-            .iter()
-            .map(|&(x, y)| MapPointCm::new((x * 100.0).round() as i32, (y * 100.0).round() as i32))
-            .collect(),
-        width_cm: 0,
-        border_style_cm: corner_radius_cm,
-        variant_seed: seed,
-        tint_rgb: None,
-    }
-}
-
 fn rect_floor(r: Room, seed: u32) -> MapSurfaceFeature {
-    poly_surface(
+    poly_surface_m(
         SurfaceFeatureKind::InteriorFloor,
         &[
             (r.x0 as f32, r.y0 as f32),
@@ -52,26 +32,6 @@ fn rect_floor(r: Room, seed: u32) -> MapSurfaceFeature {
         0,
         seed,
     )
-}
-
-fn ribbon_surface(
-    kind: SurfaceFeatureKind,
-    pts_m: &[(f32, f32)],
-    width_cm: i32,
-    seed: u32,
-) -> MapSurfaceFeature {
-    MapSurfaceFeature {
-        kind,
-        shape: SurfaceShapeKind::RibbonSpline,
-        points_cm: pts_m
-            .iter()
-            .map(|&(x, y)| MapPointCm::new((x * 100.0).round() as i32, (y * 100.0).round() as i32))
-            .collect(),
-        width_cm,
-        border_style_cm: 0,
-        variant_seed: seed,
-        tint_rgb: None,
-    }
 }
 
 fn enclose_building_rect(shell: &mut Shell, r: Room, wall_mat: MaterialClass, win_step: i32) {
@@ -932,7 +892,7 @@ fn build_streetfront_setback(
     let s2 = shell.rng.next() as u32;
     let s3 = shell.rng.next() as u32;
     let surfaces = vec![
-        ribbon_surface(
+        ribbon_surface_m(
             SurfaceFeatureKind::AsphaltRoad,
             &[
                 (-0.4, road_y),
@@ -942,7 +902,7 @@ fn build_streetfront_setback(
             240,
             s1,
         ),
-        poly_surface(
+        poly_surface_m(
             SurfaceFeatureKind::ConcreteWalk,
             &[
                 (0.0, sidewalk.y0 as f32),
@@ -1069,25 +1029,25 @@ fn build_courtyard_wing(
     let (gx0, gx1) = (cx0_f + walk_m, (cx1_f - walk_m).max(cx0_f + walk_m + 1.6));
     let (gy0, gy1) = (cy0_f + walk_m, (cy1_f - walk_m).max(cy0_f + walk_m + 1.4));
     let mut surfaces = vec![
-        poly_surface(
+        poly_surface_m(
             SurfaceFeatureKind::StoneWalk,
             &[(cx0_f, cy0_f), (cx1_f, cy0_f), (cx1_f, gy0), (cx0_f, gy0)],
             0,
             s1,
         ),
-        poly_surface(
+        poly_surface_m(
             SurfaceFeatureKind::StoneWalk,
             &[(cx0_f, gy1), (cx1_f, gy1), (cx1_f, cy1_f), (cx0_f, cy1_f)],
             0,
             s1.wrapping_add(1),
         ),
-        poly_surface(
+        poly_surface_m(
             SurfaceFeatureKind::StoneWalk,
             &[(cx0_f, gy0), (gx0, gy0), (gx0, gy1), (cx0_f, gy1)],
             0,
             s1.wrapping_add(2),
         ),
-        poly_surface(
+        poly_surface_m(
             SurfaceFeatureKind::StoneWalk,
             &[(gx1, gy0), (cx1_f, gy0), (cx1_f, gy1), (gx1, gy1)],
             0,
@@ -1105,7 +1065,7 @@ fn build_courtyard_wing(
         99
     };
     if center_roll < 45 {
-        surfaces.push(poly_surface(
+        surfaces.push(poly_surface_m(
             SurfaceFeatureKind::StoneWalk,
             &[
                 (gx0 - 0.15, gy0 - 0.15),
@@ -1125,7 +1085,7 @@ fn build_courtyard_wing(
         let basin = build_pool_surface(shape, pbounds, 8.0, shell.rng.next());
         surfaces.push(basin.pool_surface);
     } else if center_roll < 65 {
-        surfaces.push(poly_surface(
+        surfaces.push(poly_surface_m(
             SurfaceFeatureKind::WoodDeck,
             &[
                 (gx0 - 0.15, gy0 - 0.15),
@@ -1137,7 +1097,7 @@ fn build_courtyard_wing(
             s2,
         ));
     } else {
-        surfaces.push(poly_surface(
+        surfaces.push(poly_surface_m(
             SurfaceFeatureKind::GardenBedZone,
             &[
                 (gx0 - 0.25, gy0 - 0.25),

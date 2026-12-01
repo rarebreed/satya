@@ -205,73 +205,23 @@ pub fn build_pool_surface(
                 .max(1.45)
                 .min((bh - 1.25).max(1.2));
             let corner_cm = rng.range(42, 69);
-            let quad = rng.range(0, 4);
-            let (verts, pk) = match quad {
-                // NE dry notch (+x, -y)
-                0 => {
-                    let xc = -hw + arm_w;
-                    let yc = hh - arm_h;
-                    (
-                        vec![
-                            (-hw, -hh),
-                            (-hw, hh),
-                            (hw, hh),
-                            (hw, yc),
-                            (xc, yc),
-                            (xc, -hh),
-                        ],
-                        ((xc + hw) * 0.5, (-hh + yc) * 0.5),
-                    )
-                }
-                // NW dry notch (-x, -y)
-                1 => {
-                    let xc = hw - arm_w;
-                    let yc = hh - arm_h;
-                    (
-                        vec![
-                            (xc, -hh),
-                            (xc, yc),
-                            (-hw, yc),
-                            (-hw, hh),
-                            (hw, hh),
-                            (hw, -hh),
-                        ],
-                        ((-hw + xc) * 0.5, (-hh + yc) * 0.5),
-                    )
-                }
-                // SE dry notch (+x, +y)
-                2 => {
-                    let xc = -hw + arm_w;
-                    let yc = -hh + arm_h;
-                    (
-                        vec![
-                            (-hw, -hh),
-                            (-hw, hh),
-                            (xc, hh),
-                            (xc, yc),
-                            (hw, yc),
-                            (hw, -hh),
-                        ],
-                        ((xc + hw) * 0.5, (yc + hh) * 0.5),
-                    )
-                }
-                // SW dry notch (-x, +y)
-                _ => {
-                    let xc = hw - arm_w;
-                    let yc = -hh + arm_h;
-                    (
-                        vec![
-                            (-hw, -hh),
-                            (-hw, yc),
-                            (xc, yc),
-                            (xc, hh),
-                            (hw, hh),
-                            (hw, -hh),
-                        ],
-                        ((-hw + xc) * 0.5, (yc + hh) * 0.5),
-                    )
-                }
+            let (fx, fy) = match rng.range(0, 4) {
+                0 => (1.0_f32, 1.0_f32),
+                1 => (-1.0, 1.0),
+                2 => (1.0, -1.0),
+                _ => (-1.0, -1.0),
             };
+            let xc = -hw + arm_w;
+            let yc = hh - arm_h;
+            let mut verts = vec![(-hw, -hh), (-hw, hh), (hw, hh), (hw, yc), (xc, yc), (xc, -hh)];
+            for v in &mut verts {
+                v.0 *= fx;
+                v.1 *= fy;
+            }
+            if (fx < 0.0) ^ (fy < 0.0) {
+                verts.reverse();
+            }
+            let pk = (((xc + hw) * 0.5) * fx, ((-hh + yc) * 0.5) * fy);
             (SurfaceShapeKind::Polygon, corner_cm, verts, Some(pk))
         }
         PoolShape::Kidney => {
@@ -340,10 +290,6 @@ pub fn build_pool_surface(
         pool_surface,
         dry_pocket_m: pocket,
     }
-}
-
-fn rect_poly(x0: f32, y0: f32, x1: f32, y1: f32) -> [(f32, f32); 4] {
-    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 }
 
 fn prop_footprints_avoid_surface(prop: &MapPropPlacement, surf: &MapSurfaceFeature) -> bool {
@@ -767,11 +713,7 @@ fn try_place_outdoor_pool_terrace(
         _ => SurfaceFeatureKind::StoneWalk,
     };
     let corner_cm = b.rng.range(60, 121);
-    b.add_poly(
-        deck_kind,
-        &rect_poly(deck.x0, deck.y0, deck.x1, deck.y1),
-        corner_cm,
-    );
+    b.add_poly(deck_kind, &deck.poly_m(), corner_cm);
 
     let margin = 1.05_f32;
     let pool_bounds = (
@@ -873,11 +815,7 @@ fn try_place_outdoor_spa_vignette(b: &mut OutdoorBuilder, cand_rect: RectM) -> b
         1 => SurfaceFeatureKind::BrickPaverWalk,
         _ => SurfaceFeatureKind::StoneWalk,
     };
-    b.add_poly(
-        pad_kind,
-        &rect_poly(pad.x0, pad.y0, pad.x1, pad.y1),
-        (pad_s * 45.0).round() as i32,
-    );
+    b.add_poly(pad_kind, &pad.poly_m(), (pad_s * 45.0).round() as i32);
 
     let cx = 0.5 * (pad.x0 + pad.x1);
     let cy = 0.5 * (pad.y0 + pad.y1);

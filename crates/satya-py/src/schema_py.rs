@@ -671,6 +671,7 @@ wire_enum_registry! {
         ("ArmorCoverageTier", satya_engine::engineering_design::ArmorCoverageTier),
         ("ArmorMaterialArchitecture", satya_engine::engineering_design::ArmorMaterialArchitecture),
         ("AwakenedFactionId", satya_campaign::AwakenedFactionId),
+        ("BarrierPenetrationVerdict", satya_maps::barrier_ballistics::BarrierPenetrationVerdict),
         ("BlackMarketRestrictionClass", satya_engine::economy_gear::BlackMarketRestrictionClass),
         ("BotchRule", satya_engine::dice_probabilities::BotchRule),
         ("BulletConstructionKind", satya_engine::engineering_design::BulletConstructionKind),
@@ -714,6 +715,7 @@ wire_enum_registry! {
         ("HighSchoolTrack", satya_engine::lifepath_catalog::HighSchoolTrack),
         ("LogLevel", satya_schema::LogLevel),
         ("MapContinuationDir", satya_schema::MapContinuationDir),
+        ("MapHoverCategory", satya_maps::tactical_map_inspect::MapHoverCategory),
         ("MapScalePreset", satya_schema::MapScalePreset),
         ("MarginAggregation", satya_engine::dice_probabilities::MarginAggregation),
         ("MaterialClass", satya_schema::MaterialClass),
@@ -724,6 +726,8 @@ wire_enum_registry! {
         ("MilitaryServiceGrade", satya_engine::lifepath_catalog::MilitaryServiceGrade),
         ("MessageVisibility", satya_schema::MessageVisibility),
         ("MoraleState", satya_engine::combat::MoraleState),
+        ("NarrativeZoneCategory", satya_maps::map_dressing::NarrativeZoneCategory),
+        ("NarrativeZoneKind", satya_maps::map_dressing::NarrativeZoneKind),
         ("NetworkIntrusionPhase", satya_engine::electronic_warfare::NetworkIntrusionPhase),
         ("NonFirearmWeaponId", satya_engine::explosives_and_arsenal::NonFirearmWeaponId),
         ("NpcTemplateKind", satya_campaign::NpcTemplateKind),
@@ -751,6 +755,7 @@ wire_enum_registry! {
         ("SkillType", satya_engine::skills_trees::SkillType),
         ("SocialOriginHookKind", satya_campaign::SocialOriginHookKind),
         ("SocioeconomicClass", satya_engine::economy_gear::SocioeconomicClass),
+        ("SpatialSensoryChannel", satya_maps::map_narrative_manifest::SpatialSensoryChannel),
         ("Stage4Path", satya_engine::lifepath_catalog::Stage4Path),
         ("StoreArchetype", satya_schema::StoreArchetype),
         ("StreetGangArchetype", satya_engine::lifepath_catalog::StreetGangArchetype),
@@ -758,11 +763,12 @@ wire_enum_registry! {
         ("SurfaceFeatureKind", satya_schema::SurfaceFeatureKind),
         ("SurfaceShapeKind", satya_schema::SurfaceShapeKind),
         ("SurfaceTractionTier", satya_engine::environmental_hazards::SurfaceTractionTier),
-        ("SurveillanceNodeKind", satya_engine::electronic_warfare::SurveillanceNodeKind),
+        ("SurveillanceNodeKind", satya_schema::SurveillanceNodeKind),
         ("SyntheticInteriorityProfile", satya_campaign::SyntheticInteriorityProfile),
         ("SyntheticMetabolicMode", satya_engine::robotics_and_ai_design::SyntheticMetabolicMode),
         ("TacticalOpticOrGearId", satya_engine::explosives_and_arsenal::TacticalOpticOrGearId),
         ("TacticalTileKind", satya_schema::TacticalTileKind),
+        ("TokenStanceKind", satya_schema::TokenStanceKind),
         ("ToolDependency", satya_engine::task_resolution::ToolDependency),
         ("TradecraftChannelKind", satya_campaign::TradecraftChannelKind),
         ("VehicleClass", satya_engine::environment_vehicles::VehicleClass),
@@ -898,7 +904,7 @@ mod tests {
             let map_v = py_to_value(norm_map.bind(py)).unwrap();
             assert_eq!(map_v["tokens"][0]["entity_id"], "t1");
 
-            assert_eq!(list_wire_enum_codes("SectorPreset").unwrap().len(), 29);
+            assert_eq!(list_wire_enum_codes("SectorPreset").unwrap().len(), 32);
             let non_solid = list_wire_enum_codes("NonSolidPropKind").unwrap();
             assert!(non_solid.contains(&"DRONE_DOCK_PAD".to_string()));
             assert!(non_solid.contains(&"RUG".to_string()));

@@ -159,14 +159,7 @@ fn edge_slot_at(
 }
 
 pub(crate) fn upsert_edge(edges: &mut Vec<MapWallEdge>, e: MapWallEdge) {
-    if let Some(slot) = edges
-        .iter_mut()
-        .find(|o| o.x == e.x && o.y == e.y && o.side == e.side)
-    {
-        *slot = e;
-    } else {
-        edges.push(e);
-    }
+    crate::map_gen_common::upsert_wall_edge(edges, None, i32::MAX / 2, i32::MAX / 2, e);
 }
 
 fn remove_edge(edges: &mut Vec<MapWallEdge>, x: i32, y: i32, side: EdgeSide) {
@@ -535,12 +528,45 @@ fn ensure_seam_connectivity(
     }
 }
 
+/// Typed rejection reason returned by [`continue_procedural_map`] and [`continue_procedural_map_with_preset`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapContinuationError {
+    MapTooSmall,
+    MaxArenaReached,
+}
+
+impl MapContinuationError {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::MapTooSmall => "Active tactical map is too small to continue procedurally",
+            Self::MaxArenaReached => {
+                "Tactical map has reached the maximum stitched arena size in this direction"
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for MapContinuationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::error::Error for MapContinuationError {}
+
+impl serde::Serialize for MapContinuationError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
 /// Procedurally generates an edge-matched sector strip in `dir` and stitches it seamlessly onto `existing`.
 pub fn continue_procedural_map(
     existing: &GmMapUpdateRequest,
     dir: MapContinuationDir,
     explicit_seed: Option<i64>,
-) -> Result<MapContinuationOutcome, &'static str> {
+) -> Result<MapContinuationOutcome, MapContinuationError> {
     continue_procedural_map_with_preset(existing, dir, explicit_seed, None)
 }
 
@@ -551,14 +577,14 @@ pub fn continue_procedural_map_with_preset(
     dir: MapContinuationDir,
     explicit_seed: Option<i64>,
     preset_override: Option<SectorPreset>,
-) -> Result<MapContinuationOutcome, &'static str> {
+) -> Result<MapContinuationOutcome, MapContinuationError> {
     let old_w = existing.grid_width;
     let old_h = existing.grid_height;
     if old_w < 8 || old_h < 8 {
-        return Err("Active tactical map is too small to continue procedurally");
+        return Err(MapContinuationError::MapTooSmall);
     }
     if !can_continue_map(existing, dir) {
-        return Err("Tactical map has reached the maximum stitched arena size in this direction");
+        return Err(MapContinuationError::MaxArenaReached);
     }
 
     let mut base = existing.clone();
@@ -718,14 +744,16 @@ pub fn continue_procedural_map_with_preset(
         );
         align_chunk_ribbons(
             &mut sec,
-            spec.preset,
-            &slice.ribbons,
-            cw,
-            ch,
-            cell_cm,
-            dir,
-            spec.preferred_road_side.is_some(),
-            mirror_sector,
+            &crate::map_continuation_ribbons::SeamAlignmentCtx {
+                preset: spec.preset,
+                ribbons: &slice.ribbons,
+                cw,
+                ch,
+                cell_cm,
+                dir,
+                road_oriented: spec.preferred_road_side.is_some(),
+                mirror_fn: mirror_sector,
+            },
         );
         reconcile_chunk_entry_seam(
             &mut sec,
@@ -785,26 +813,25 @@ pub fn continue_procedural_map_with_preset(
         }
         crate::map_continuation_ribbons::stitch_continued_floors(
             &mut base,
-            &sec.floors,
-            x_off,
-            y_off,
-            cw,
-            ch,
-            cell_cm,
-            dir,
-            spec.preset,
+            &crate::map_continuation_ribbons::FloorStitchSpec {
+                sec_floors: &sec.floors,
+                x_off,
+                y_off,
+                cw,
+                ch,
+                cell_cm,
+                dir,
+                preset: spec.preset,
+            },
         );
     }
     base.world_sectors = existing_sectors;
 
     // Interleave surface decals underneath existing solid props so rendering Z-order stays crisp.
-    let first_solid = base
-        .props
-        .iter()
-        .position(|p| !prop_spec(p.kind).floor_layer)
-        .unwrap_or(base.props.len());
-    base.props.splice(first_solid..first_solid, new_floor_props);
-    base.props.extend(new_solid_props);
+    crate::map_gen_common::merge_props_layered(
+        &mut base.props,
+        new_floor_props.into_iter().chain(new_solid_props),
+    );
     crate::map_surface_queries::prune_occluded_surfaces(&mut base.surfaces, new_w, new_h);
 
     let seam_coord = match dir {
