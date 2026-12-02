@@ -7,10 +7,11 @@ pub use crate::wasm_client::wizard_views_lifepath_extras::*;
 use crate::wasm_client::wizard_views_stats::WIZ_DICE_ICON_SVG;
 use satya_engine::{
     CANONICAL_SKILL_TREES, CareerEchelonTier, CareerSpecialty, CareerTermConfig, CareerTermTrack,
-    EducationalAdvancementResult, HighSchoolTrack, LifepathBaselineResult, LifepathBuildConfig,
-    MAX_CAREER_TERMS, MilitaryServiceGrade, RuralYouthArchetype, SkillType, SocioeconomicClass,
-    Stage4Path, StreetGangArchetype, TermDurationPolicy, lookup_institutional_status,
-    lookup_skill_node, lookup_street_cred, resolve_socioeconomic_origin,
+    EducationalAdvancementResult, EntryQualificationContext, HighSchoolTrack,
+    LifepathBaselineResult, LifepathBuildConfig, MAX_CAREER_TERMS, MilitaryServiceGrade,
+    RuralYouthArchetype, SkillType, SocioeconomicClass, Stage4Path, StreetGangArchetype,
+    TermDurationPolicy, lookup_institutional_status, lookup_skill_node, lookup_street_cred,
+    resolve_socioeconomic_origin,
 };
 
 fn roll_2d20_pairs_with<F: FnMut(i32) -> i32>(rng: &mut F) -> [(i32, i32); 2] {
@@ -656,14 +657,16 @@ pub fn format_lifepath_step_html(st: &CharacterWizardState) -> String {
             let (native_ok, qual_detail) = term.track.check_entry_qualification_for_grade(
                 resolved_grade,
                 resolved_spec,
-                &st.characteristics,
-                &baseline.baseline_skills,
-                baseline.academic_tree_frozen && !cfg.adult_ged_waiver,
-                prior_military_terms,
-                prior_military_successes,
-                has_undergrad_degree,
-                has_md_degree,
-                has_jd_degree,
+                &EntryQualificationContext {
+                    chars: &st.characteristics,
+                    skills: &baseline.baseline_skills,
+                    academic_tree_frozen: baseline.academic_tree_frozen && !cfg.adult_ged_waiver,
+                    prior_military_terms,
+                    prior_military_successes,
+                    has_undergrad_degree,
+                    has_md_degree,
+                    has_jd_degree,
+                },
             );
             let qual_pill = if native_ok {
                 r#"<span class="pill pill-active">Meets Prerequisites</span>"#

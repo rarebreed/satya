@@ -290,15 +290,17 @@ fn test_chat_events_and_cascade_task_formatters() {
     assert!(c_readout.contains("ttrpg-odds-table"));
 
     let (mech_ev, _) = satya_engine::evaluate_satya_cascade_task(
-        chat_ev.metadata.clone(),
-        dice_actor,
-        vec![],
-        "Trauma Surgery".to_string(),
+        satya_engine::CascadeEventContext {
+            metadata: chat_ev.metadata.clone(),
+            actor: dice_actor,
+            target_participants: vec![],
+            skill_name: "Trauma Surgery".to_string(),
+            combat_stance: Some(CombatStance::Maneuver),
+            fatigue_level: 1,
+            wound_shock_index: 0.0,
+        },
         &params,
         &[(14, 9), (7, 11), (15, 12)],
-        Some(CombatStance::Maneuver),
-        1,
-        0.0,
     );
     let mech_html = wasm_client::format_mechanics_event_html(&mech_ev);
     assert!(mech_html.contains("2d20 Pairs: [(14+9=23), (7+11=18), (15+12=27)]"));

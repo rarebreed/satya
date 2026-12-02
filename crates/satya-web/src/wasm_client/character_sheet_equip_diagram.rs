@@ -9,9 +9,9 @@ use std::collections::BTreeMap;
 use crate::wasm_client::character_sheet::{CarryItemKey, CarryPlacementState, CharacterSheetState};
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
-    ArmorProfileId, CarrySlotKind, CodedEnum, ContainerLoadSummary, DroneControlLinkMode,
-    ItemCarryAssessment, LoadBearingCategory, LoadBearingRigId, MeleeWeaponId,
-    evaluate_item_carry_access, lookup_field_gear_carry_defaults,
+    ArmorProfileId, CarrySlotKind, ContainerLoadSummary, DroneControlLinkMode, ItemCarryAssessment,
+    LoadBearingCategory, LoadBearingRigId, MeleeWeaponId, evaluate_item_carry_access,
+    lookup_field_gear_carry_defaults,
 };
 
 /// Canonical body-zone order for UI chips, inspector summaries, and diagram lookup.

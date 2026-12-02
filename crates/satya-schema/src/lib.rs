@@ -258,7 +258,7 @@ mod tests {
             notes: Some("Private backstory notes".to_string()),
             ..CharacterSheetRecord::default()
         };
-        sheet.skills.insert("rifles".to_string(), 4);
+        sheet.skills.insert(SkillId::from_static("rifles"), 4);
         let ev = CharacterSheetEvent {
             metadata: meta,
             character_event_type: CharacterEventType::CharacterCreated,

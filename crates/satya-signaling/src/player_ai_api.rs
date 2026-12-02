@@ -14,7 +14,7 @@ use axum::{
     response::IntoResponse,
 };
 use rand::Rng;
-use satya_engine::{CascadeTaskParams, evaluate_satya_cascade_task};
+use satya_engine::{CascadeEventContext, CascadeTaskParams, evaluate_satya_cascade_task};
 use satya_schema::{
     AiPlayerConfig, CanvasEventType, ChannelContext, ChatMessageEvent, MessageVisibility,
     Participant, ParticipantKind, PlayerAiChatRequest, PlayerAiRollRequest, ServerWsPacket,
@@ -1116,15 +1116,17 @@ pub async fn player_ai_session_roll_handler(
 
     let params = CascadeTaskParams::new_k20(n_pairs, control_c, int_mod, ext_mod);
     let (mut mech_ev, outcome) = evaluate_satya_cascade_task(
-        meta,
-        actor.clone(),
-        Vec::new(),
-        req.check_category.clone(),
+        CascadeEventContext {
+            metadata: meta,
+            actor: actor.clone(),
+            target_participants: Vec::new(),
+            skill_name: req.check_category.clone(),
+            combat_stance: None,
+            fatigue_level: int_mod.max(0),
+            wound_shock_index: 0.0,
+        },
         &params,
         &rolled_pairs,
-        None,
-        int_mod.max(0),
-        0.0,
     );
     let base_note = format!(
         "cascade(tn_eff={}, signed_margin={:+}, {:?})",

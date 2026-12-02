@@ -22,8 +22,9 @@ use axum::{
 use futures::{SinkExt, StreamExt};
 use rand::Rng;
 use satya_engine::{
-    BotchRule, CarryMode, CascadeTaskParams, ContestedCascadeTaskParams, ContestedTieRule,
-    GmResistanceMode, evaluate_satya_cascade_task, evaluate_satya_contested_cascade_task,
+    BotchRule, CarryMode, CascadeEventContext, CascadeTaskParams, ContestedCascadeTaskParams,
+    ContestedTieRule, GmResistanceMode, evaluate_satya_cascade_task,
+    evaluate_satya_contested_cascade_task,
 };
 use satya_schema::{
     CanvasEventType, ChannelContext, ChatMessageEvent, ClientWsPacket, IceCandidateType,
@@ -733,15 +734,17 @@ async fn handle_ws_client(
                         params.botch_rule = contested_params.player.botch_rule;
                         params.delta_over = contested_params.player.delta_over;
                         let (mut ev, outcome) = evaluate_satya_cascade_task(
-                            meta,
-                            self_participant.clone(),
-                            Vec::new(),
-                            skill_name.clone(),
+                            CascadeEventContext {
+                                metadata: meta,
+                                actor: self_participant.clone(),
+                                target_participants: Vec::new(),
+                                skill_name: skill_name.clone(),
+                                combat_stance,
+                                fatigue_level: fatigue_level.max(0),
+                                wound_shock_index,
+                            },
                             &params,
                             &rolled_pairs,
-                            combat_stance,
-                            fatigue_level.max(0),
-                            wound_shock_index,
                         );
                         let odds = params.exact_odds();
                         let step_summary: Vec<String> = outcome
@@ -782,16 +785,18 @@ async fn handle_ws_client(
                         ev
                     } else {
                         let (mut ev, outcome) = evaluate_satya_contested_cascade_task(
-                            meta,
-                            self_participant.clone(),
-                            Vec::new(),
-                            skill_name.clone(),
+                            CascadeEventContext {
+                                metadata: meta,
+                                actor: self_participant.clone(),
+                                target_participants: Vec::new(),
+                                skill_name: skill_name.clone(),
+                                combat_stance,
+                                fatigue_level: fatigue_level.max(0),
+                                wound_shock_index,
+                            },
                             &contested_params,
                             &rolled_pairs,
                             &gm_pairs,
-                            combat_stance,
-                            fatigue_level.max(0),
-                            wound_shock_index,
                         );
                         let odds = contested_params.exact_contested_odds();
                         let step_summary: Vec<String> = outcome

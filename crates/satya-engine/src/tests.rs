@@ -93,21 +93,27 @@ fn test_median_gated_bimodal() {
 
 #[test]
 fn test_paired_list_watershed_cascade() {
-    let (bell_succ, _) =
-        paired_list_cascade_pmfs(5, 6, 7, 0, 0, CarryMode::MarkovStep, false, false);
+    let (bell_succ, _) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 7, 0, 0, CarryMode::MarkovStep, false, false),
+    );
     assert!(bell_succ[&2] > bell_succ[&0]);
     assert!(bell_succ[&3] > bell_succ[&5]);
 
-    let (u_succ, markov_final_y) =
-        paired_list_cascade_pmfs(5, 6, 7, 4, 4, CarryMode::MarkovStep, false, false);
+    let (u_succ, markov_final_y) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 7, 4, 4, CarryMode::MarkovStep, false, false),
+    );
     assert!(u_succ[&0] > u_succ[&2]);
     assert!(u_succ[&5] > u_succ[&3]);
     assert!(markov_final_y[&3] > markov_final_y[&7]);
     assert!(markov_final_y[&11] > markov_final_y[&7]);
     assert_close(markov_final_y[&3], markov_final_y[&11], 1e-12);
 
-    let (arc_succ, linear_final_y) =
-        paired_list_cascade_pmfs(5, 6, 7, 3, 3, CarryMode::LinearMargin, false, false);
+    let (arc_succ, linear_final_y) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 7, 3, 3, CarryMode::LinearMargin, false, false),
+    );
     assert!(arc_succ[&0] > arc_succ[&2]);
     assert!(arc_succ[&5] > arc_succ[&3]);
     assert!(linear_final_y[&7] > linear_final_y[&4]);
@@ -127,10 +133,14 @@ fn test_multiplicative_and_satya_d20_pools() {
 
 #[test]
 fn test_inverted_feedback_recoil_and_attractor() {
-    let (ind_succ, _) =
-        paired_list_cascade_pmfs(5, 6, 7, 0, 0, CarryMode::MarkovStep, false, false);
-    let (recoil_succ, _) =
-        paired_list_cascade_pmfs(5, 6, 7, 3, 3, CarryMode::MarkovStep, false, true);
+    let (ind_succ, _) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 7, 0, 0, CarryMode::MarkovStep, false, false),
+    );
+    let (recoil_succ, _) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 7, 3, 3, CarryMode::MarkovStep, false, true),
+    );
 
     let ind_stats = compute_stats(&ind_succ);
     let recoil_stats = compute_stats(&recoil_succ);
@@ -139,8 +149,10 @@ fn test_inverted_feedback_recoil_and_attractor() {
     assert!(recoil_succ[&0] < ind_succ[&0]);
     assert!(recoil_succ[&5] < ind_succ[&5]);
 
-    let (_, neg_cum_y) =
-        paired_list_cascade_pmfs(5, 6, 11, 2, 2, CarryMode::CumulativeSnowball, false, true);
+    let (_, neg_cum_y) = paired_list_cascade_pmfs(
+        5,
+        &CascadeRollConfig::simple(6, 11, 2, 2, CarryMode::CumulativeSnowball, false, true),
+    );
     let y_stats = compute_stats(&neg_cum_y);
     assert!(y_stats.mean > 10.0);
 }
@@ -149,15 +161,17 @@ fn test_inverted_feedback_recoil_and_attractor() {
 fn test_signed_margin_degrees_of_failure() {
     let fresh = paired_list_signed_margin_pmfs(
         5,
-        10,
-        10,
-        0,
-        3,
-        CarryMode::CumulativeSnowball,
-        true,
-        false,
-        BotchRule::CeilingBreach,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig {
+            sides: 10,
+            characteristic_c: 10,
+            delta_over: 0,
+            delta_under: 3,
+            mode: CarryMode::CumulativeSnowball,
+            count_under_as_success: true,
+            invert_feedback: false,
+            botch_rule: BotchRule::CeilingBreach,
+            margin_aggregation: MarginAggregation::PiecewiseZeroFloor,
+        },
     );
     assert_close(fresh.prob_botch_failure, 0.0, 1e-12);
     assert_close(
@@ -168,15 +182,17 @@ fn test_signed_margin_degrees_of_failure() {
 
     let fatigued = paired_list_signed_margin_pmfs(
         5,
-        10,
-        10,
-        4,
-        3,
-        CarryMode::CumulativeSnowball,
-        true,
-        false,
-        BotchRule::CeilingBreach,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig {
+            sides: 10,
+            characteristic_c: 10,
+            delta_over: 4,
+            delta_under: 3,
+            mode: CarryMode::CumulativeSnowball,
+            count_under_as_success: true,
+            invert_feedback: false,
+            botch_rule: BotchRule::CeilingBreach,
+            margin_aggregation: MarginAggregation::PiecewiseZeroFloor,
+        },
     );
     assert!(fatigued.prob_botch_failure > 0.15);
     assert!(fatigued.signed_margin_pmf.get(&-1).copied().unwrap_or(0.0) > 0.0);
@@ -189,65 +205,45 @@ fn test_signed_margin_degrees_of_failure() {
 
     let overrun = paired_list_signed_margin_pmfs(
         5,
-        10,
-        7,
-        3,
-        2,
-        CarryMode::MarkovStep,
-        true,
-        false,
-        BotchRule::OverrunK,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig {
+            sides: 10,
+            characteristic_c: 7,
+            delta_over: 3,
+            delta_under: 2,
+            mode: CarryMode::MarkovStep,
+            count_under_as_success: true,
+            invert_feedback: false,
+            botch_rule: BotchRule::OverrunK,
+            margin_aggregation: MarginAggregation::PiecewiseZeroFloor,
+        },
     );
     let ceil_at_7 = paired_list_signed_margin_pmfs(
         5,
-        10,
-        7,
-        3,
-        2,
-        CarryMode::MarkovStep,
-        true,
-        false,
-        BotchRule::CeilingBreach,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig {
+            sides: 10,
+            characteristic_c: 7,
+            delta_over: 3,
+            delta_under: 2,
+            mode: CarryMode::MarkovStep,
+            count_under_as_success: true,
+            invert_feedback: false,
+            botch_rule: BotchRule::CeilingBreach,
+            margin_aggregation: MarginAggregation::PiecewiseZeroFloor,
+        },
     );
     assert!(overrun.prob_botch_failure > ceil_at_7.prob_botch_failure);
 
     let novice_n2 = paired_list_signed_margin_pmfs(
         2,
-        10,
-        8,
-        3,
-        1,
-        CarryMode::MarkovStep,
-        true,
-        false,
-        BotchRule::ClosestMiss,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig::simple(10, 8, 3, 1, CarryMode::MarkovStep, true, false),
     );
     let journeyman_n4 = paired_list_signed_margin_pmfs(
         4,
-        10,
-        8,
-        3,
-        2,
-        CarryMode::MarkovStep,
-        true,
-        false,
-        BotchRule::ClosestMiss,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig::simple(10, 8, 3, 2, CarryMode::MarkovStep, true, false),
     );
     let master_n6 = paired_list_signed_margin_pmfs(
         6,
-        10,
-        8,
-        3,
-        4,
-        CarryMode::MarkovStep,
-        true,
-        false,
-        BotchRule::ClosestMiss,
-        MarginAggregation::PiecewiseZeroFloor,
+        &CascadeRollConfig::simple(10, 8, 3, 4, CarryMode::MarkovStep, true, false),
     );
     assert!(novice_n2.prob_botch_failure > journeyman_n4.prob_botch_failure);
     assert!(journeyman_n4.prob_botch_failure > master_n6.prob_botch_failure);
@@ -284,15 +280,17 @@ fn test_probability_md_k20_calibration_and_game_engine_evaluator() {
         .unwrap();
     let actor = Participant::human("u-sara", "sara_v", "Sara", SessionRole::Player);
     let (event, outcome) = evaluate_satya_cascade_task(
-        meta,
-        actor,
-        vec![],
-        "Airlock Bypass".to_string(),
+        CascadeEventContext {
+            metadata: meta,
+            actor,
+            target_participants: vec![],
+            skill_name: "Airlock Bypass".to_string(),
+            combat_stance: None,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+        },
         &params,
         &[(7, 8), (1, 2), (15, 14)],
-        None,
-        0,
-        0.0,
     );
     assert_eq!(outcome.total_successes, 1);
     assert_eq!(outcome.raw_botches, 1);
@@ -677,29 +675,29 @@ fn test_mateo_vs_sgt_vance_firefight_suppression_walkthrough() {
     );
 
     // Vance scores 2 successes vs 1 GM success (net margin +1 -> holds Steady per §9.1 & §3.4)
-    let vance_morale = evaluate_combat_morale_roll(
-        14,
-        0,
-        0,
-        mateo_ranged.suppression_morale_delta,
-        true,
-        MoraleState::Steady,
-        &[(10, 9), (12, 13)],
-        (8, 14),
-    );
+    let vance_morale = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 14,
+        delta_mot: 0,
+        delta_int: 0,
+        delta_morale: mateo_ranged.suppression_morale_delta,
+        is_veteran_or_sere: true,
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(10, 9), (12, 13)],
+        gm_pair: (8, 14),
+    });
     assert_eq!(vance_morale.new_morale, MoraleState::Steady);
 
     // CleanSuccess with net_signed_margin >= +2 rallies +1 step toward High (§3.4)
-    let vance_rally = evaluate_combat_morale_roll(
-        14,
-        0,
-        0,
-        mateo_ranged.suppression_morale_delta,
-        true,
-        MoraleState::Steady,
-        &[(10, 9), (8, 8)],
-        (8, 7),
-    );
+    let vance_rally = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 14,
+        delta_mot: 0,
+        delta_int: 0,
+        delta_morale: mateo_ranged.suppression_morale_delta,
+        is_veteran_or_sere: true,
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(10, 9), (8, 8)],
+        gm_pair: (8, 7),
+    });
     assert_eq!(vance_rally.new_morale, MoraleState::High);
 
     let vance_ranged = evaluate_ranged_recoil_and_suppression(5, 5, false, false);
@@ -716,16 +714,16 @@ fn test_mateo_vs_sgt_vance_firefight_suppression_walkthrough() {
     );
     assert_eq!(mateo_mot.delta_mot, -2);
 
-    let mateo_morale_roll = evaluate_combat_morale_roll(
-        9,
-        mateo_mot.delta_mot,
-        0,
-        4,
-        false,
-        MoraleState::Steady,
-        &[(4, 4)],
-        (10, 10),
-    );
+    let mateo_morale_roll = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 9,
+        delta_mot: mateo_mot.delta_mot,
+        delta_int: 0,
+        delta_morale: 4,
+        is_veteran_or_sere: false,
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(4, 4)],
+        gm_pair: (10, 10),
+    });
     assert_eq!(mateo_morale_roll.new_morale, MoraleState::Broken);
 
     let mateo_broken_env = compute_tactical_pool(&TacticalPoolParams {

@@ -10,11 +10,11 @@ use axum::{
 };
 use rand::Rng;
 use satya_engine::{
-    ActionTimeFactorParams, CascadeTaskParams, CombatDomain, CombatTechniqueId,
-    ContestedCascadeTaskParams, ContestedTieRule, GmResistanceMode, TacticalPoolEnvelope,
-    TacticalPoolParams, TechniqueTriadEvalParams, TechniqueTriadResolution, Triad,
-    compute_tactical_pool, evaluate_satya_cascade_task, evaluate_satya_contested_cascade_task,
-    evaluate_technique_with_triad,
+    ActionTimeFactorParams, CascadeEventContext, CascadeTaskParams, CombatDomain,
+    CombatTechniqueId, ContestedCascadeTaskParams, ContestedTieRule, GmResistanceMode,
+    TacticalPoolEnvelope, TacticalPoolParams, TechniqueTriadEvalParams, TechniqueTriadResolution,
+    Triad, compute_tactical_pool, evaluate_satya_cascade_task,
+    evaluate_satya_contested_cascade_task, evaluate_technique_with_triad,
 };
 use satya_schema::{
     AiGmOperatingMode, AiGmProviderConfig, AiGmTrajectoryEvent, AiGmTurnTriggerRequest,
@@ -736,15 +736,17 @@ pub async fn gm_session_roll_handler(
         params.botch_rule = contested_params.player.botch_rule;
         params.delta_over = contested_params.player.delta_over;
         let (ev, outcome) = evaluate_satya_cascade_task(
-            meta,
-            actor.clone(),
-            target_participants,
-            req.skill_name.clone(),
+            CascadeEventContext {
+                metadata: meta,
+                actor: actor.clone(),
+                target_participants,
+                skill_name: req.skill_name.clone(),
+                combat_stance: req.combat_stance,
+                fatigue_level: req.fatigue_level.max(0),
+                wound_shock_index: req.wound_shock_index,
+            },
             &params,
             &rolled_pairs,
-            req.combat_stance,
-            req.fatigue_level.max(0),
-            req.wound_shock_index,
         );
         let note = format!(
             "cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}, {:?})",
@@ -757,16 +759,18 @@ pub async fn gm_session_roll_handler(
         (ev, note)
     } else {
         let (ev, outcome) = evaluate_satya_contested_cascade_task(
-            meta,
-            actor.clone(),
-            target_participants,
-            req.skill_name.clone(),
+            CascadeEventContext {
+                metadata: meta,
+                actor: actor.clone(),
+                target_participants,
+                skill_name: req.skill_name.clone(),
+                combat_stance: req.combat_stance,
+                fatigue_level: req.fatigue_level.max(0),
+                wound_shock_index: req.wound_shock_index,
+            },
             &contested_params,
             &rolled_pairs,
             &gm_pairs,
-            req.combat_stance,
-            req.fatigue_level.max(0),
-            req.wound_shock_index,
         );
         let note = format!(
             "contested(kind={}, tn_p={}, tn_gm={}, s_p={}, s_gm={}, net_margin={:+}) | cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+})",

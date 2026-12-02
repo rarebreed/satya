@@ -738,8 +738,10 @@ mod tests {
             ..CharacterSheetRecord::default()
         };
         pc.characteristics.sig = 15;
-        pc.skills
-            .insert("alertness_situational_awareness".to_string(), 3);
+        pc.skills.insert(
+            satya_schema::SkillId::from_static("alertness_situational_awareness"),
+            3,
+        );
 
         let pin = SpatialSensoryPin {
             pin_id: "pin-blood-swab".to_string(),

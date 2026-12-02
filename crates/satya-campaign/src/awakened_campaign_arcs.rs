@@ -8,9 +8,11 @@ use satya_schema::{EconomicTier, ZoningContext};
 use serde::{Deserialize, Serialize};
 
 use crate::faction_templates::{AwakenedFactionId, FactionArchetypeId};
-use satya_engine::contested_cascade::ContestedTieRule;
-use satya_engine::define_coded_enum;
-use satya_engine::primitives::{ContestedCheck, TieredSaveEval};
+use satya_engine_core::contested_cascade::ContestedTieRule;
+use satya_engine_core::define_coded_enum;
+use satya_engine_core::primitives::{
+    ContestedCheck, PlayerCheckInput, TieredSaveEval, TieredSaveInput,
+};
 
 define_coded_enum! {
     /// Campaign progression arc in `docs/campaign/04-chronicle-and-gm/three_arc_chronicle.md`.
@@ -630,16 +632,18 @@ pub fn evaluate_tradecraft_transmission(
         params.player_pairs.clone()
     };
     let gm_pair = params.gm_pair.unwrap_or((11, 11));
-    let eval = TieredSaveEval::evaluate(
-        n_eff,
-        c_eff,
-        0,
-        tool_mod,
-        delta_ext,
-        ContestedTieRule::StrictSignedMargin,
-        &pairs,
+    let eval = TieredSaveEval::run(TieredSaveInput {
+        player: PlayerCheckInput {
+            skill_n: n_eff,
+            control_c: c_eff,
+            internal_mod: 0,
+            known_tool_mod: tool_mod,
+            pairs: &pairs,
+        },
+        hidden_external_difficulty: delta_ext,
+        tie_rule: ContestedTieRule::StrictSignedMargin,
         gm_pair,
-    );
+    });
 
     let (intercepted, clock_delta, summary) = eval.classify_4way(
         |_| (false, 0, format!("Clean {} transfer; zero hostile SIGINT footprint.", channel.label())),

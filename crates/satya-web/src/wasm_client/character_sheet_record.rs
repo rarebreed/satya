@@ -10,10 +10,10 @@ use crate::wasm_client::character_sheet::{
     CharacterSheetState, CustomCarriedItem,
 };
 use satya_engine::{
-    AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, CodedEnum, HemorrhageGrade,
-    HitLocationId, LoadBearingRigId, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition,
-    SkillAccessTier, SocialWoundKind, aptitudes_from_record, aptitudes_to_record,
-    characteristics_from_record, characteristics_to_record, verify_character_sheet_legality,
+    AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, HemorrhageGrade, HitLocationId,
+    LoadBearingRigId, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
+    SocialWoundKind, aptitudes_from_record, aptitudes_to_record, characteristics_from_record,
+    characteristics_to_record, verify_character_sheet_legality,
 };
 use satya_schema::{
     AnatomicalZoneRecord, CarriedEquipmentRecord, CharacterEventType, CharacterSheetEvent,

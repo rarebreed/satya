@@ -63,62 +63,17 @@
 //! - [`walkthroughs`]: Canonical character lifepath builds (Mateo Vance, Dr. Priya Nair, Amara Okafor, Linnea Cho)
 //!   (`docs/ttrpg/03-character/lifepaths_and_economy.md` §2.1–§2.3, `lifepath_events_hobbies_and_factions.md` §4).
 
-pub mod action_catalog_stealth;
-pub mod action_economy;
-pub mod ballistics;
-pub mod character_audit;
 pub mod character_digest;
-pub mod characteristics;
-pub mod combat;
-pub mod combat_techniques;
-pub mod contested_cascade;
-pub mod dice_pools;
-pub mod dice_probabilities;
-pub mod economy_gear;
-pub mod electronic_warfare;
-pub mod engineering_design;
-pub mod environment_vehicles;
-pub mod environmental_hazards;
-pub mod explosives_and_arsenal;
-pub mod health_survival;
-pub mod lifepath_catalog;
-pub mod lifepath_economy;
-pub mod lifepath_hobbies_events;
-pub mod lifepath_specialties;
-pub mod loadout_carry;
-pub mod portable_computing;
-pub mod primitives;
-pub mod psyche_social;
-pub mod ranged_combat;
-pub mod robotics_and_ai_design;
-pub mod skills_catalog;
-pub mod skills_trees;
-pub mod social_combat;
-pub mod status_and_triage;
-pub mod task_resolution;
-pub mod walkthroughs;
 
-pub use action_economy::*;
-pub use character_audit::*;
 pub use character_digest::*;
-pub use characteristics::*;
-pub use combat::*;
-pub use dice_pools::{
-    SARLE_BIMODAL_THRESHOLD, try_median_gated_bimodal_pmf, try_order_statistic_pmf,
+pub use satya_engine_character::*;
+pub use satya_engine_combat::*;
+pub use satya_engine_core::*;
+pub use satya_engine_tech::*;
+// Explicitly disambiguate items defined in `primitives` and re-exported by sub-crates.
+pub use satya_engine_core::primitives::{
+    BlackMarketRestrictionClass, MoraleState, SyntheticMetabolicMode,
 };
-pub use dice_probabilities::*;
-pub use electronic_warfare::*;
-pub use engineering_design::*;
-pub use health_survival::*;
-pub use lifepath_economy::*;
-pub use lifepath_hobbies_events::*;
-pub use portable_computing::*;
-pub use primitives::*;
-pub use psyche_social::*;
-pub use robotics_and_ai_design::*;
-pub use satya_schema::CodedEnum;
-pub use skills_trees::*;
-pub use task_resolution::*;
 
 #[cfg(test)]
 mod tests;

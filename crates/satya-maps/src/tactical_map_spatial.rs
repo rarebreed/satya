@@ -336,7 +336,7 @@ mod tests {
         SectorPreset, TacticalSceneView, compute_reachable_continuous, generate_procedural_sector,
     };
     use crate::tactical_map_geom::all_walkable_areas_connected;
-    use satya_engine::environment_vehicles::CombatMovementGait;
+    use satya_engine_combat::environment_vehicles::CombatMovementGait;
 
     #[test]
     fn spatial_index_matches_bruteforce_collision_on_generated_sectors() {

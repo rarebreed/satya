@@ -1,0 +1,13 @@
+[package]
+name = "satya-engine-tech"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+satya-schema = { path = "../satya-schema" }
+satya-engine-core = { path = "../satya-engine-core" }
+satya-engine-combat = { path = "../satya-engine-combat" }
+serde.workspace = true
+serde_json.workspace = true

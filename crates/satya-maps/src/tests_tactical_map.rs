@@ -21,7 +21,7 @@ use crate::tactical_map::{
 use crate::tactical_map_geom::{
     TOKEN_RADIUS_M, all_walkable_areas_connected, circle_collides_obstacles, tree_canopy_radius_m,
 };
-use satya_engine::environment_vehicles::CombatMovementGait;
+use satya_engine_combat::environment_vehicles::CombatMovementGait;
 
 #[test]
 fn test_procedural_sector_presets_and_continuous_los_cover() {
@@ -1766,7 +1766,7 @@ fn wave2_ballistics_floor_props_corner_peek_and_window_materials() {
     use crate::map_dressing::{is_non_blocking_prop, make_prop_at_cm};
     use crate::tactical_map_geom::props_overlap_continuous;
     use crate::tactical_map_inspect::inspect_map_point;
-    use satya_engine::ballistics::lookup_firearm_preset;
+    use satya_engine_combat::ballistics::lookup_firearm_preset;
 
     // 1. Floor-layer props must be non-blocking for placement and ballistics.
     for kind in [
@@ -1989,7 +1989,7 @@ fn test_wave5_awakened_presets_spatial_bridges_and_blast_breach() {
     use crate::tactical_map_inspect::{
         evaluate_surveillance_detection_at_point, inspect_map_point,
     };
-    use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
+    use satya_engine_combat::explosives_and_arsenal::ExplosiveOrdnanceId;
     use satya_schema::{
         GmMapUpdateRequest, MapSurveillanceNode, MessageVisibility, TokenPlacement,
     };

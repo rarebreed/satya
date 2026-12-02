@@ -4,13 +4,14 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine::contested_cascade::ContestedTieRule;
-use satya_engine::define_coded_enum;
-use satya_engine::primitives::{
-    ConditionImpact, ConditionSource, ContestedCheck, TieredSaveEval, Triad,
+use satya_engine_character::psyche_social::PsycheProfile;
+use satya_engine_core::contested_cascade::ContestedTieRule;
+use satya_engine_core::define_coded_enum;
+use satya_engine_core::primitives::{
+    ConditionImpact, ConditionSource, ContestedCheck, PlayerCheckInput, TieredSaveEval,
+    TieredSaveInput, Triad,
 };
-use satya_engine::psyche_social::PsycheProfile;
-pub use satya_engine::robotics_and_ai_design::SyntheticMetabolicMode;
+pub use satya_engine_core::primitives::SyntheticMetabolicMode;
 
 define_coded_enum! {
     /// GM-hidden interiority ground truth behind outward synthetic composure (`docs/campaign/03-minds-and-factions/ai_minds_and_consciousness.md`, `docs/campaign/05-hard-science-foundations/ai_consciousness_synthesis.md`).
@@ -490,7 +491,18 @@ pub fn evaluate_cage_or_hunter_ai_intervention(
         }
         _ => ContestedTieRule::StrictSignedMargin,
     };
-    let eval = TieredSaveEval::evaluate(n_eff, c_eff, 0, 0, delta_ext, tie_rule, &pairs, gm_pair);
+    let eval = TieredSaveEval::run(TieredSaveInput {
+        player: PlayerCheckInput {
+            skill_n: n_eff,
+            control_c: c_eff,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &pairs,
+        },
+        hidden_external_difficulty: delta_ext,
+        tie_rule,
+        gm_pair,
+    });
 
     let mut next = state.clone();
     let tier_code = eval.classify_4way(|_| 0u8, |_| 1u8, |_| 2u8, |_| 3u8);

@@ -218,7 +218,7 @@ fn test_universal_childhood_talents_and_8_trees() {
 #[test]
 fn test_foundation_ceiling_and_prereq_validation() {
     let mut skills = initialize_universal_talents();
-    skills.insert("pistols_handguns".to_string(), 2);
+    skills.insert(satya_schema::SkillId::from_static("pistols_handguns"), 2);
 
     let chars = CharacterCharacteristics {
         for_stat: 11,
@@ -262,7 +262,7 @@ fn test_foundation_ceiling_and_prereq_validation() {
 #[test]
 fn test_tree_defaulting_and_no_default_block() {
     let mut skills = initialize_universal_talents();
-    skills.insert("pistols_handguns".to_string(), 2);
+    skills.insert(satya_schema::SkillId::from_static("pistols_handguns"), 2);
 
     // Defaulting from Pistols (N=2) to Fully Automatic Weapons (N=0, defaultable=true) -> +4 Delta_ext
     let def = resolve_skill_tree_default("fully_automatic_burst_weapons", &skills);
@@ -377,7 +377,17 @@ fn test_two_component_action_cost_and_reflex_compression() {
     // Effective TC_decide = max(1, 5 - 3 - 1) = 1.
     // Effective TC_act = 1. Total = 2 ticks!
     let params = ActionTimeFactorParams::default();
-    let cost = evaluate_combat_action_cost(5, 1, 16, 4, true, 0, 0, 2, &params);
+    let cost = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 5,
+        base_tc_act: 1,
+        d_cog: 16,
+        skill_level_n: 4,
+        apply_cognitive_offset: true,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &params,
+    });
     assert_eq!(cost.delta_tc_decide, -3);
     assert_eq!(cost.skill_reflex_compression, 1);
     assert_eq!(cost.effective_tc_decide, 1);
@@ -410,7 +420,17 @@ fn test_encumbrance_and_concussed_action_time_factor() {
         status_time_penalty: 0.0,
         is_concussed_or_dazed: false,
     };
-    let strike_cost = evaluate_combat_action_cost(3, 7, 10, 0, false, 0, 0, 2, &compound);
+    let strike_cost = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 3,
+        base_tc_act: 7,
+        d_cog: 10,
+        skill_level_n: 0,
+        apply_cognitive_offset: false,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &compound,
+    });
     assert_eq!(strike_cost.effective_tc_decide, 5);
     assert_eq!(strike_cost.effective_tc_act, 12);
     assert_eq!(strike_cost.effective_total_tc, 17);
@@ -426,7 +446,17 @@ fn test_starting_tick_and_interrupt_spoiling() {
     // Heavy Power Strike (TC = 3 + 11 = 14) declared at Tick 2 -> completes at Tick 16.
     // Snap Shot lands at Tick 9 and causes Wound Shock (+2 delay) -> spoils the Heavy Strike!
     let params = ActionTimeFactorParams::default();
-    let heavy_cost = evaluate_combat_action_cost(3, 11, 10, 2, true, 0, 0, 2, &params);
+    let heavy_cost = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 3,
+        base_tc_act: 11,
+        d_cog: 10,
+        skill_level_n: 2,
+        apply_cognitive_offset: true,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &params,
+    });
     let interrupt = evaluate_action_interrupt(2, &heavy_cost, 9, true, 2);
     assert!(interrupt.action_spoiled);
     assert!(interrupt.struck_during_wind_up);
@@ -1273,28 +1303,28 @@ fn test_acute_environmental_hazards_falling_fire_shock_weather_diving_sepsis() {
     assert!(smoke_mask.is_immune && smoke_mask.delta_int == 0);
 
     // Electrical shock (TieredSaveEval)
-    let taser_fail = evaluate_electrical_shock(
-        ElectricalHazardTier::TaserCewPulsed,
-        false,
-        false,
-        10,
-        10,
-        &[(3, 4)],
-        (16, 15),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let taser_fail = evaluate_electrical_shock(ElectricalShockInput {
+        tier: ElectricalHazardTier::TaserCewPulsed,
+        wet_or_submerged: false,
+        insulated_ppe: false,
+        hlt: 10,
+        dis: 10,
+        player_pairs: &[(3, 4)],
+        gm_pair: (16, 15),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(taser_fail.locks_triad_for_pulse);
     assert_eq!(taser_fail.stun_clock_freeze_ticks, 8);
-    let wet_mains = evaluate_electrical_shock(
-        ElectricalHazardTier::HouseholdMains120To240V,
-        true,
-        false,
-        10,
-        10,
-        &[(12, 12)],
-        (10, 9),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let wet_mains = evaluate_electrical_shock(ElectricalShockInput {
+        tier: ElectricalHazardTier::HouseholdMains120To240V,
+        wet_or_submerged: true,
+        insulated_ppe: false,
+        hlt: 10,
+        dis: 10,
+        player_pairs: &[(12, 12)],
+        gm_pair: (10, 9),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(
         (
             wet_mains.effective_raw_trauma,
@@ -1326,30 +1356,30 @@ fn test_acute_environmental_hazards_falling_fire_shock_weather_diving_sepsis() {
     assert!(!ice_crampons.caps_gait_at_combat_glide && ice_crampons.sprint_dodge_delta_ext == 0);
 
     // Diving pressure, Nitrogen Narcosis, and Decompression Sickness
-    let dive_air_50 = evaluate_diving_pressure_and_deco(
-        50.0,
-        BreathingGasMix::CompressedAir,
-        15.0,
-        1,
-        10,
-        &[(4, 4)],
-        (16, 16),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let dive_air_50 = evaluate_diving_pressure_and_deco(DivingPressureInput {
+        depth_m: 50.0,
+        gas: BreathingGasMix::CompressedAir,
+        ascent_rate_m_per_min: 15.0,
+        missed_deco_stops: 1,
+        hlt: 10,
+        player_pairs: &[(4, 4)],
+        gm_pair: (16, 16),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!((dive_air_50.ambient_pressure_atm - 6.0).abs() < 1e-6);
     assert_eq!(dive_air_50.nitrogen_narcosis_stat_penalty, 6);
     assert!(dive_air_50.deco_check_required);
     assert_ne!(dive_air_50.deco_sickness, DecompressionSicknessTier::None);
-    let dive_trimix_50 = evaluate_diving_pressure_and_deco(
-        50.0,
-        BreathingGasMix::TrimixHeliox,
-        6.0,
-        0,
-        10,
-        &[(12, 12)],
-        (8, 8),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let dive_trimix_50 = evaluate_diving_pressure_and_deco(DivingPressureInput {
+        depth_m: 50.0,
+        gas: BreathingGasMix::TrimixHeliox,
+        ascent_rate_m_per_min: 6.0,
+        missed_deco_stops: 0,
+        hlt: 10,
+        player_pairs: &[(12, 12)],
+        gm_pair: (8, 8),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(dive_trimix_50.nitrogen_narcosis_stat_penalty, 0);
     assert!(!dive_trimix_50.deco_check_required);
 
@@ -1577,32 +1607,36 @@ fn test_stealth_passive_vs_active_alertness_spectrum_tail_and_forensics() {
     assert_eq!(social_blend.infiltrator_delta_ext, -8);
 
     // 5. Urban Surveillance & SDR Tail Craft
-    let tight_tie = evaluate_surveillance_tail_exchange(
-        TailStance::TightTail,
-        3,
-        14,
-        0,
-        -2,
-        0,
-        &[(10, 9), (4, 4), (4, 4)],
-        (13, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let tight_tie = evaluate_surveillance_tail_exchange(SurveillanceTailInput {
+        tail_stance: TailStance::TightTail,
+        shadower: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 14,
+            internal_mod: 0,
+            known_tool_mod: -2,
+            pairs: &[(10, 9), (4, 4), (4, 4)],
+        },
+        target_sdr_difficulty_delta_ext: 0,
+        target_gm_pair: (13, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(tight_tie.tail_maintained);
     assert!(tight_tie.sdr_alert_triggered);
     assert!(tight_tie.target_burned_shadower);
 
-    let loose_botch = evaluate_surveillance_tail_exchange(
-        TailStance::LooseTail,
-        2,
-        10,
-        0,
-        0,
-        4,
-        &[(4, 4), (3, 3)],
-        (13, 13),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let loose_botch = evaluate_surveillance_tail_exchange(SurveillanceTailInput {
+        tail_stance: TailStance::LooseTail,
+        shadower: PlayerCheckInput {
+            skill_n: 2,
+            control_c: 10,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(4, 4), (3, 3)],
+        },
+        target_sdr_difficulty_delta_ext: 4,
+        target_gm_pair: (13, 13),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(!loose_botch.tail_maintained);
     assert!(loose_botch.target_burned_shadower);
 
@@ -1615,36 +1649,40 @@ fn test_stealth_passive_vs_active_alertness_spectrum_tail_and_forensics() {
         ForensicDecayContext::ProfessionallyScrubbed.decay_delta_ext(24.0),
         7
     );
-    let hidden_link = evaluate_forensic_clue_search(
-        ForensicDecayContext::IndoorsControlled,
-        10.0,
-        2,
-        4,
-        15,
-        0,
-        -2,
-        &[(12, 11), (10, 10), (9, 8), (8, 8)],
-        (8, 8),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let hidden_link = evaluate_forensic_clue_search(ForensicClueSearchInput {
+        decay_context: ForensicDecayContext::IndoorsControlled,
+        hours_elapsed: 10.0,
+        base_obscurity_delta_ext: 2,
+        investigator: PlayerCheckInput {
+            skill_n: 4,
+            control_c: 15,
+            internal_mod: 0,
+            known_tool_mod: -2,
+            pairs: &[(12, 11), (10, 10), (9, 8), (8, 8)],
+        },
+        gm_pair: (8, 8),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(
         hidden_link.discovery_tier,
         ClueDiscoveryTier::HiddenLinkOrZeroCostBreakthrough
     );
     assert!(hidden_link.hidden_link_zero_extra_time);
 
-    let botched_sweep = evaluate_forensic_clue_search(
-        ForensicDecayContext::RainOrHeavyWeather,
-        12.0,
-        4,
-        2,
-        10,
-        0,
-        0,
-        &[(4, 4), (4, 3)],
-        (14, 13),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let botched_sweep = evaluate_forensic_clue_search(ForensicClueSearchInput {
+        decay_context: ForensicDecayContext::RainOrHeavyWeather,
+        hours_elapsed: 12.0,
+        base_obscurity_delta_ext: 4,
+        investigator: PlayerCheckInput {
+            skill_n: 2,
+            control_c: 10,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(4, 4), (4, 3)],
+        },
+        gm_pair: (14, 13),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(botched_sweep.discovery_tier, ClueDiscoveryTier::NoClueFound);
     assert!(botched_sweep.evidence_contaminated_or_delayed);
     assert!(botched_sweep.false_lead_generated);
@@ -1657,18 +1695,21 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
         reliability_trust: 4,
         exposure_burn_risk: 1,
     };
-    let clean_favor = evaluate_contact_favor_request(
+    let clean_favor = evaluate_contact_favor_request(ContactFavorRequestInput {
         contact,
-        FavorSeverityTier::Major,
-        3,
-        5,
-        3,
-        14,
-        0,
-        &[(11, 10), (9, 8), (5, 5)],
-        (7, 6),
-        ContestedTieRule::HybridSignedMargin,
-    );
+        favor: FavorSeverityTier::Major,
+        required_reach_tier: 3,
+        jurisdiction_heat: 5,
+        check: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 14,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(11, 10), (9, 8), (5, 5)],
+        },
+        gm_pair: (7, 6),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(
         clean_favor.outcome_kind,
         ContactFavorOutcomeKind::GrantedCleanly
@@ -1677,18 +1718,21 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
     assert_eq!(clean_favor.total_hidden_delta_ext, 8);
     assert_eq!(clean_favor.exposure_increase, 1);
 
-    let debt_favor = evaluate_contact_favor_request(
+    let debt_favor = evaluate_contact_favor_request(ContactFavorRequestInput {
         contact,
-        FavorSeverityTier::Major,
-        3,
-        5,
-        3,
-        14,
-        0,
-        &[(11, 10), (5, 5), (5, 5)],
-        (8, 7),
-        ContestedTieRule::HybridSignedMargin,
-    );
+        favor: FavorSeverityTier::Major,
+        required_reach_tier: 3,
+        jurisdiction_heat: 5,
+        check: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 14,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(11, 10), (5, 5), (5, 5)],
+        },
+        gm_pair: (8, 7),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(
         debt_favor.outcome_kind,
         ContactFavorOutcomeKind::GrantedWithReciprocalDebt
@@ -1696,18 +1740,21 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
     assert!(debt_favor.reciprocal_favor_owed);
     assert!((debt_favor.cost_multiplier - 1.5).abs() < 1e-6);
 
-    let burned_favor = evaluate_contact_favor_request(
+    let burned_favor = evaluate_contact_favor_request(ContactFavorRequestInput {
         contact,
-        FavorSeverityTier::Major,
-        4,
-        6,
-        2,
-        10,
-        0,
-        &[(4, 4), (4, 4)],
-        (13, 13),
-        ContestedTieRule::HybridSignedMargin,
-    );
+        favor: FavorSeverityTier::Major,
+        required_reach_tier: 4,
+        jurisdiction_heat: 6,
+        check: PlayerCheckInput {
+            skill_n: 2,
+            control_c: 10,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(4, 4), (4, 4)],
+        },
+        gm_pair: (13, 13),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(
         burned_favor.outcome_kind,
         ContactFavorOutcomeKind::BurnedOrCompromised
@@ -1722,32 +1769,38 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
         Some(CoverIdentityTier::Tier3DeepBiometricCreditLegend)
     );
 
-    let tier2_bio_audit = evaluate_cover_identity_scrutiny(
-        CoverIdentityTier::Tier2DatabaseSeededAlias,
-        CoverScrutinyLevel::BiometricAuditOrFederalCrossCheck,
-        4,
-        3,
-        13,
-        0,
-        &[(5, 5), (5, 4), (4, 4)],
-        (12, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let tier2_bio_audit = evaluate_cover_identity_scrutiny(CoverIdentityScrutinyInput {
+        tier: CoverIdentityTier::Tier2DatabaseSeededAlias,
+        scrutiny: CoverScrutinyLevel::BiometricAuditOrFederalCrossCheck,
+        cover_heat: 4,
+        check: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 13,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(5, 5), (5, 4), (4, 4)],
+        },
+        gm_pair: (12, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(tier2_bio_audit.total_hidden_delta_ext, 10);
     assert!(!tier2_bio_audit.passed);
     assert!(tier2_bio_audit.cover_burned);
 
-    let tier3_bio_clean = evaluate_cover_identity_scrutiny(
-        CoverIdentityTier::Tier3DeepBiometricCreditLegend,
-        CoverScrutinyLevel::BiometricAuditOrFederalCrossCheck,
-        2,
-        3,
-        14,
-        0,
-        &[(12, 11), (10, 9), (9, 8)],
-        (8, 8),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let tier3_bio_clean = evaluate_cover_identity_scrutiny(CoverIdentityScrutinyInput {
+        tier: CoverIdentityTier::Tier3DeepBiometricCreditLegend,
+        scrutiny: CoverScrutinyLevel::BiometricAuditOrFederalCrossCheck,
+        cover_heat: 2,
+        check: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 14,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(12, 11), (10, 9), (9, 8)],
+        },
+        gm_pair: (8, 8),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(tier3_bio_clean.total_hidden_delta_ext, 2);
     assert!(tier3_bio_clean.passed && !tier3_bio_clean.cover_flagged);
 
@@ -1760,18 +1813,21 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
 
     // Safehouses & Returning-Hot Compromise Checks
     assert_eq!(canonical_safehouse_catalog().len(), 4);
-    let faraday_safe = evaluate_safehouse_compromise_check(
-        SafehouseTier::HardenedFaradayWorkshop,
-        5,
-        false,
-        true,
-        3,
-        13,
-        0,
-        &[(12, 11), (10, 9), (8, 8)],
-        (8, 8),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let faraday_safe = evaluate_safehouse_compromise_check(SafehouseCompromiseInput {
+        tier: SafehouseTier::HardenedFaradayWorkshop,
+        returning_heat: 5,
+        actively_tailed: false,
+        rf_hygiene_breached: true,
+        check: PlayerCheckInput {
+            skill_n: 3,
+            control_c: 13,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(12, 11), (10, 9), (8, 8)],
+        },
+        gm_pair: (8, 8),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(faraday_safe.faraday_blocked_rf_leak);
     assert_eq!(faraday_safe.total_hidden_delta_ext, 0);
     assert_eq!(
@@ -1779,18 +1835,21 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
         SafehouseCompromiseStatus::SecureUndetected
     );
 
-    let motel_raid = evaluate_safehouse_compromise_check(
-        SafehouseTier::OffGridSquatMotel,
-        6,
-        true,
-        true,
-        2,
-        10,
-        0,
-        &[(4, 4), (4, 3)],
-        (12, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let motel_raid = evaluate_safehouse_compromise_check(SafehouseCompromiseInput {
+        tier: SafehouseTier::OffGridSquatMotel,
+        returning_heat: 6,
+        actively_tailed: true,
+        rf_hygiene_breached: true,
+        check: PlayerCheckInput {
+            skill_n: 2,
+            control_c: 10,
+            internal_mod: 0,
+            known_tool_mod: 0,
+            pairs: &[(4, 4), (4, 3)],
+        },
+        gm_pair: (12, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(motel_raid.total_hidden_delta_ext, 14);
     assert_eq!(
         motel_raid.status,
@@ -1933,33 +1992,33 @@ fn test_expanded_firearms_bows_less_lethal_explosives_breaching_and_optics() {
     );
 
     // TASER blocked by NIJ IIIA vest (PR 4 >= 2) vs incapacitating unarmored botch
-    let taser_vest = evaluate_less_lethal_exposure(
-        NonFirearmWeaponId::TaserCewDualProbe,
-        4,
-        false,
-        2,
-        10,
-        2,
-        0,
-        &[(4, 4), (4, 4)],
-        (12, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let taser_vest = evaluate_less_lethal_exposure(LessLethalExposureInput {
+        weapon: NonFirearmWeaponId::TaserCewDualProbe,
+        target_armor_pr_ballistic: 4,
+        target_sealed_goggles_or_respirator: false,
+        attacker_net_successes: 2,
+        defender_hlt_or_fit_c: 10,
+        defender_save_n: 2,
+        internal_mod: 0,
+        defender_pairs: &[(4, 4), (4, 4)],
+        gm_pair: (12, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(taser_vest.mitigated_by_ppe_or_armor);
     assert!(!taser_vest.incapacitated_or_paralyzed);
 
-    let taser_drop = evaluate_less_lethal_exposure(
-        NonFirearmWeaponId::TaserCewDualProbe,
-        0,
-        false,
-        2,
-        10,
-        2,
-        0,
-        &[(4, 4), (4, 4)],
-        (12, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let taser_drop = evaluate_less_lethal_exposure(LessLethalExposureInput {
+        weapon: NonFirearmWeaponId::TaserCewDualProbe,
+        target_armor_pr_ballistic: 0,
+        target_sealed_goggles_or_respirator: false,
+        attacker_net_successes: 2,
+        defender_hlt_or_fit_c: 10,
+        defender_save_n: 2,
+        internal_mod: 0,
+        defender_pairs: &[(4, 4), (4, 4)],
+        gm_pair: (12, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(!taser_drop.mitigated_by_ppe_or_armor);
     assert!(taser_drop.incapacitated_or_paralyzed);
     assert_eq!(taser_drop.lock_or_stun_ticks, 20);
@@ -1968,18 +2027,18 @@ fn test_expanded_firearms_bows_less_lethal_explosives_breaching_and_optics() {
         Triad::splat(true)
     );
 
-    let oc_respirator = evaluate_less_lethal_exposure(
-        NonFirearmWeaponId::OcPepperSprayStream,
-        0,
-        true,
-        2,
-        10,
-        2,
-        0,
-        &[(3, 3), (3, 3)],
-        (12, 12),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let oc_respirator = evaluate_less_lethal_exposure(LessLethalExposureInput {
+        weapon: NonFirearmWeaponId::OcPepperSprayStream,
+        target_armor_pr_ballistic: 0,
+        target_sealed_goggles_or_respirator: true,
+        attacker_net_successes: 2,
+        defender_hlt_or_fit_c: 10,
+        defender_save_n: 2,
+        internal_mod: 0,
+        defender_pairs: &[(3, 3), (3, 3)],
+        gm_pair: (12, 12),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(oc_respirator.mitigated_by_ppe_or_armor);
 
     // Explosives, 1.5x indoor blast reflection, cover blocking & breaching
@@ -2211,23 +2270,31 @@ fn test_modular_drones_chassis_trauma_ai_codesign_debt_and_cyber_prosthetics() {
     assert_eq!(overloaded.effective_top_speed_mps, 0.0);
 
     // Battery pack perforation triggers thermal runaway; hardened EMP reboots in 8 Ticks
-    let battery_hit = evaluate_robot_chassis_damage(
-        4,
-        2,
-        ChassisHitZone::BatteryPackOrPowerbus,
-        4,
-        6,
-        2,
-        true,
-        true,
-    );
+    let battery_hit = evaluate_robot_chassis_damage(RobotChassisDamageInput {
+        current_si: 4,
+        chassis_pr: 2,
+        zone: ChassisHitZone::BatteryPackOrPowerbus,
+        attack_pen: 4,
+        raw_impact: 6,
+        net_successes: 2,
+        is_emp_or_arc: true,
+        emp_hardened: true,
+    });
     assert!(battery_hit.perforated);
     assert!(battery_hit.thermal_battery_fire_triggered);
     assert_eq!(battery_hit.emp_reboot_ticks, 8);
     assert!(!battery_hit.comms_or_autonomy_degraded);
 
-    let unshielded_emp =
-        evaluate_robot_chassis_damage(4, 2, ChassisHitZone::ChassisFrame, 1, 2, 0, true, false);
+    let unshielded_emp = evaluate_robot_chassis_damage(RobotChassisDamageInput {
+        current_si: 4,
+        chassis_pr: 2,
+        zone: ChassisHitZone::ChassisFrame,
+        attack_pen: 1,
+        raw_impact: 2,
+        net_successes: 0,
+        is_emp_or_arc: true,
+        emp_hardened: false,
+    });
     assert!(!unshielded_emp.perforated);
     assert_eq!(unshielded_emp.emp_reboot_ticks, 40);
     assert!(unshielded_emp.comms_or_autonomy_degraded);
@@ -2241,31 +2308,30 @@ fn test_modular_drones_chassis_trauma_ai_codesign_debt_and_cyber_prosthetics() {
     );
 
     // Human-AI Co-Design sprint (L_AI=4 vs N_human=2 -> overreach_gap=2) + Neuro-Symbolic Audit
-    let sprint = evaluate_human_ai_codesign_session(
-        AiArchitectureParadigm::SparseMoETransformer,
-        2,
-        4,
-        14,
-        0,
-        0,
-        &[(12, 11), (11, 10)],
-        (8, 8),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let sprint = evaluate_human_ai_codesign_session(HumanAiCodesignInput {
+        paradigm: AiArchitectureParadigm::SparseMoETransformer,
+        human_domain_n: 2,
+        ai_autonomy_leverage: 4,
+        human_control_c: 14,
+        internal_mod: 0,
+        base_task_delta_ext: 0,
+        human_pairs: &[(12, 11), (11, 10)],
+        gm_pair: (8, 8),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(sprint.overreach_gap, 2);
     assert!(sprint.clock_successes_gained >= 3);
     assert_eq!(sprint.verification_debt_added, 2);
 
-    let audit = evaluate_verification_debt_audit(
-        sprint.verification_debt_added,
-        AiArchitectureParadigm::NeuroSymbolicVerifier,
-        3,
-        15,
-        0,
-        &[(14, 13), (12, 11), (11, 10)],
-        (7, 7),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let audit = evaluate_verification_debt_audit(VerificationDebtAuditInput {
+        current_debt: sprint.verification_debt_added,
+        paradigm: AiArchitectureParadigm::NeuroSymbolicVerifier,
+        auditor_control_c: 15,
+        internal_mod: 0,
+        auditor_pairs: &[(14, 13), (12, 11), (11, 10)],
+        gm_pair: (7, 7),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(audit.debt_scrubbed, 2);
     assert_eq!(audit.remaining_debt, 0);
     assert!(audit.audit_clean_certified);
@@ -2319,48 +2385,48 @@ fn test_electronic_warfare_surveillance_ecm_eccm_triangulation_and_ew_designer()
     assert_eq!(EwHardwareRole::ALL.len(), 5);
 
     // Hard Air-Gap enforcement: remote exploit blocked, physical tap succeeds
-    let airgap_blocked = evaluate_network_or_sensor_intrusion(
-        SurveillanceNodeKind::AirGappedScadaEnclave,
-        NetworkIntrusionPhase::CredentialOrExploitEntry,
-        false,
-        14,
-        0,
-        -2,
-        &[(15, 14), (13, 12), (12, 12)],
-        (6, 6),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let airgap_blocked = evaluate_network_or_sensor_intrusion(NetworkIntrusionInput {
+        node: SurveillanceNodeKind::AirGappedScadaEnclave,
+        phase: NetworkIntrusionPhase::CredentialOrExploitEntry,
+        is_physically_tapped: false,
+        operator_control_c: 14,
+        internal_mod: 0,
+        tool_mod: -2,
+        operator_pairs: &[(15, 14), (13, 12), (12, 12)],
+        gm_pair: (6, 6),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(airgap_blocked.access_blocked_by_air_gap);
     assert!(!airgap_blocked.access_gained);
 
-    let tapped_ok = evaluate_network_or_sensor_intrusion(
-        SurveillanceNodeKind::AirGappedScadaEnclave,
-        NetworkIntrusionPhase::LateralMovementAndEscalation,
-        true,
-        16,
-        0,
-        -4,
-        &[(16, 15), (15, 14), (14, 14), (13, 12)],
-        (6, 6),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let tapped_ok = evaluate_network_or_sensor_intrusion(NetworkIntrusionInput {
+        node: SurveillanceNodeKind::AirGappedScadaEnclave,
+        phase: NetworkIntrusionPhase::LateralMovementAndEscalation,
+        is_physically_tapped: true,
+        operator_control_c: 16,
+        internal_mod: 0,
+        tool_mod: -4,
+        operator_pairs: &[(16, 15), (15, 14), (14, 14), (13, 12)],
+        gm_pair: (6, 6),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(!tapped_ok.access_blocked_by_air_gap);
     assert!(tapped_ok.access_gained);
     assert!(tapped_ok.silent_persistence);
     assert_eq!(tapped_ok.ids_trace_added, 0);
 
     // Ch. 24 Worked Example 1: DirectionalTightBeamJammer vs FHSS at 90m for 3.0 min
-    let fhss_jam = evaluate_ecm_vs_eccm_contest(
-        EcmMethodId::DirectionalTightBeamJammer,
-        EccmHardeningId::FhssFrequencyHoppingSpread,
-        90.0,
-        3.0,
-        14,
-        0,
-        &[(14, 13), (12, 12), (11, 10)],
-        (7, 7),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let fhss_jam = evaluate_ecm_vs_eccm_contest(EwContestInput {
+        ecm: EcmMethodId::DirectionalTightBeamJammer,
+        eccm: EccmHardeningId::FhssFrequencyHoppingSpread,
+        distance_m: 90.0,
+        active_duration_min: 3.0,
+        operator_control_c: 14,
+        internal_mod: 0,
+        operator_pairs: &[(14, 13), (12, 12), (11, 10)],
+        gm_pair: (7, 7),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(!fhss_jam.blocked_by_optical_or_fiber_immunity);
     assert_eq!(fhss_jam.net_ew_advantage, 2);
     assert!(fhss_jam.jam_or_spoof_succeeded);
@@ -2373,32 +2439,32 @@ fn test_electronic_warfare_surveillance_ecm_eccm_triangulation_and_ew_designer()
     assert!(!fhss_jam.triangulation_lock_triggered);
 
     // Ch. 24 Worked Example 2a: Broadband barrage vs AI Adaptive Radio locks DF emitter
-    let broadband_locked = evaluate_ecm_vs_eccm_contest(
-        EcmMethodId::BroadbandRfBarrageJammer,
-        EccmHardeningId::AiAdaptiveCognitiveRadio2035,
-        110.0,
-        4.0,
-        13,
-        0,
-        &[(11, 10), (10, 9)],
-        (10, 10),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let broadband_locked = evaluate_ecm_vs_eccm_contest(EwContestInput {
+        ecm: EcmMethodId::BroadbandRfBarrageJammer,
+        eccm: EccmHardeningId::AiAdaptiveCognitiveRadio2035,
+        distance_m: 110.0,
+        active_duration_min: 4.0,
+        operator_control_c: 13,
+        internal_mod: 0,
+        operator_pairs: &[(11, 10), (10, 9)],
+        gm_pair: (10, 10),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert_eq!(broadband_locked.triangulation_signature_r_df, 13);
     assert!(broadband_locked.triangulation_lock_triggered);
 
     // Ch. 24 Worked Example 2b: Optical / Fiber tether is immune to active RF jamming
-    let fiber_immune = evaluate_ecm_vs_eccm_contest(
-        EcmMethodId::BroadbandRfBarrageJammer,
-        EccmHardeningId::OpticalLaserOrFiberTether,
-        40.0,
-        2.0,
-        16,
-        0,
-        &[(18, 17), (16, 15)],
-        (5, 5),
-        ContestedTieRule::HybridSignedMargin,
-    );
+    let fiber_immune = evaluate_ecm_vs_eccm_contest(EwContestInput {
+        ecm: EcmMethodId::BroadbandRfBarrageJammer,
+        eccm: EccmHardeningId::OpticalLaserOrFiberTether,
+        distance_m: 40.0,
+        active_duration_min: 2.0,
+        operator_control_c: 16,
+        internal_mod: 0,
+        operator_pairs: &[(18, 17), (16, 15)],
+        gm_pair: (5, 5),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
     assert!(fiber_immune.blocked_by_optical_or_fiber_immunity);
     assert!(!fiber_immune.jam_or_spoof_succeeded);
     assert!(!fiber_immune.target_uplink_severed);

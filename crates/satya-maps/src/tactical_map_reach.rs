@@ -13,7 +13,9 @@ use crate::map_surface_queries::PreparedSurfaceGrid;
 use crate::tactical_map::TacticalSceneView;
 use crate::tactical_map_geom::{NAV_STEP_M, TOKEN_RADIUS_M};
 use crate::tactical_map_spatial::{SpatialObstacleIndex, SpatialWallFilter};
-use satya_engine::environment_vehicles::{CombatMovementGait, compute_stride_and_sprint_velocity};
+use satya_engine_combat::environment_vehicles::{
+    CombatMovementGait, compute_stride_and_sprint_velocity,
+};
 
 /// Merged horizontal reachable contour strip (`0.25m` band) for crisp SVG and WebGPU overlays.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

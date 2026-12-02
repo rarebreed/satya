@@ -7,7 +7,8 @@ license.workspace = true
 
 [dependencies]
 satya-schema = { path = "../satya-schema" }
-satya-engine = { path = "../satya-engine" }
+satya-engine-core = { path = "../satya-engine-core" }
+satya-engine-character = { path = "../satya-engine-character" }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

@@ -36,7 +36,7 @@ use crate::tactical_map_geom::{
     intersect_segment_edge, intersect_segment_prop, prop_is_braced_skip, round_cm_m,
 };
 pub use crate::tactical_map_reach::*;
-use satya_engine::define_coded_enum;
+use satya_engine_core::define_coded_enum;
 
 /// Borrowed view of everything continuous spatial rules need: board extents in meters,
 /// thin wall/door/window edges, `360°` oriented props, and vector ground surfaces.

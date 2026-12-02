@@ -547,16 +547,16 @@ pub fn evaluate_combat_morale_roll(
         + mot_mod.command_breakdown_morale_shock;
     let p_pairs: Vec<(i32, i32)> = from_py_object(&player_pairs, "player_pairs")?;
     let g_pair: (i32, i32) = from_py_object(&gm_pair, "gm_pair")?;
-    let roll_outcome = satya_engine::evaluate_combat_morale_roll(
+    let roll_outcome = satya_engine::evaluate_combat_morale_roll(&satya_engine::CombatMoraleRollInput {
         dis,
-        mot_mod.delta_mot,
+        delta_mot: mot_mod.delta_mot,
         delta_int,
         delta_morale,
         is_veteran_or_sere,
-        current_morale.0,
-        &p_pairs,
-        g_pair,
-    );
+        current_morale: current_morale.0,
+        player_pairs: &p_pairs,
+        gm_pair: g_pair,
+    });
     to_py_object(
         py,
         &json!({

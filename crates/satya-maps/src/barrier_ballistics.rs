@@ -27,15 +27,15 @@ use crate::tactical_map_geom::{
     PropRayHit, distance_point_to_segment, edge_endpoints_m, intersect_segment_edge,
     intersect_segment_prop,
 };
-use satya_engine::ballistics::{GranularFirearmSpec, evaluate_granular_firearm_ballistics};
-pub use satya_engine::ballistics::{
+use satya_engine_combat::ballistics::{GranularFirearmSpec, evaluate_granular_firearm_ballistics};
+pub use satya_engine_combat::ballistics::{
     MATERIAL_BALLISTIC_PROFILES, MaterialBallisticProfile, material_ballistic_profile,
 };
-use satya_engine::explosives_and_arsenal::{
+use satya_engine_combat::explosives_and_arsenal::{
     BlastExposureEvaluation, ExplosiveBreachEvaluation, ExplosiveOrdnanceId,
     evaluate_blast_and_fragmentation, evaluate_explosive_breach,
 };
-use satya_engine::ranged_combat::{
+use satya_engine_combat::ranged_combat::{
     ArmorImpactOutcome, ArmorProfile, WeaponDamageType, resolve_armor_impact,
 };
 
@@ -577,8 +577,8 @@ pub fn evaluate_spatial_blast_and_breach(
 mod tests {
     use super::*;
     use crate::map_dressing::{make_prop, make_prop_at_cm};
-    use satya_engine::ballistics::lookup_firearm_preset;
-    use satya_engine::ranged_combat::{ArmorProfileId, canonical_armor_catalog};
+    use satya_engine_combat::ballistics::lookup_firearm_preset;
+    use satya_engine_combat::ranged_combat::{ArmorProfileId, canonical_armor_catalog};
     use satya_schema::{EdgeSide, MapWallEdge};
 
     fn shot_across_prop(

@@ -7,10 +7,10 @@
 use pyo3::prelude::*;
 use satya_engine::action_catalog_stealth::{
     AcousticSurfaceKind, ActiveSensoryChannel, AmbientNoiseMask, DigitalRfHygiene,
-    ForensicDecayContext, IlluminationCondition, MultiSpectrumStealthParams, ObservationMode,
-    ObserverAttentionState, SocialStealthWardrobeFit, StealthGait, TailStance,
-    ThermalStealthProfile, VisualCountermeasure, evaluate_multi_spectrum_stealth_modifiers,
-    evaluate_surveillance_tail_exchange,
+    ForensicClueSearchInput, ForensicDecayContext, IlluminationCondition,
+    MultiSpectrumStealthParams, ObservationMode, ObserverAttentionState, SocialStealthWardrobeFit,
+    StealthGait, SurveillanceTailInput, TailStance, ThermalStealthProfile, VisualCountermeasure,
+    evaluate_multi_spectrum_stealth_modifiers, evaluate_surveillance_tail_exchange,
 };
 use satya_engine::action_economy::EncumbranceTier;
 use satya_engine::ballistics::{
@@ -20,12 +20,14 @@ use satya_engine::ballistics::{
 use satya_engine::characteristics::CharacterCharacteristics;
 use satya_engine::contested_cascade::ContestedTieRule;
 use satya_engine::economy_gear::{
-    ContactProfile, CoverIdentityTier, CoverScrutinyLevel, FavorSeverityTier, SafehouseTier,
-    evaluate_contact_favor_request, evaluate_safehouse_compromise_check,
+    ContactFavorRequestInput, ContactProfile, CoverIdentityTier, CoverScrutinyLevel,
+    FavorSeverityTier, SafehouseCompromiseInput, SafehouseTier, evaluate_contact_favor_request,
+    evaluate_safehouse_compromise_check,
 };
 use satya_engine::electronic_warfare::{
-    CustomEwHardwareBlueprint, EccmHardeningId, EcmMethodId, EwHardwareRole, NetworkIntrusionPhase,
-    SurveillanceNodeKind, evaluate_custom_ew_hardware_design, evaluate_ecm_vs_eccm_contest,
+    CustomEwHardwareBlueprint, EccmHardeningId, EcmMethodId, EwContestInput, EwHardwareRole,
+    NetworkIntrusionInput, NetworkIntrusionPhase, SurveillanceNodeKind,
+    evaluate_custom_ew_hardware_design, evaluate_ecm_vs_eccm_contest,
     evaluate_network_or_sensor_intrusion,
 };
 use satya_engine::engineering_design::{
@@ -38,16 +40,16 @@ use satya_engine::environment_vehicles::{
     ChaseRangeBand, VehicleComponentZone, VehicleId, evaluate_vehicle_chase_exchange,
 };
 use satya_engine::environmental_hazards::{
-    ElectricalHazardTier, HydrationEnvironment, LandingSurfaceClass, SepsisStage,
-    SurfaceTractionTier, WindIntensityTier, WoundContaminationLevel, evaluate_acute_radiation,
-    evaluate_dehydration, evaluate_electrical_shock, evaluate_fall_impact,
-    evaluate_weather_and_footing, evaluate_wound_sepsis,
+    ElectricalHazardTier, ElectricalShockInput, HydrationEnvironment, LandingSurfaceClass,
+    SepsisStage, SurfaceTractionTier, WindIntensityTier, WoundContaminationLevel,
+    evaluate_acute_radiation, evaluate_dehydration, evaluate_electrical_shock,
+    evaluate_fall_impact, evaluate_weather_and_footing, evaluate_wound_sepsis,
 };
 use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
-use satya_engine::primitives::Triad;
+use satya_engine::primitives::{PlayerCheckInput, Triad};
 use satya_engine::robotics_and_ai_design::{
     AiArchitectureParadigm, ChassisHitZone, CyberAugmentId, DroneChassisClass, DroneModuleId,
-    evaluate_human_ai_codesign_session,
+    HumanAiCodesignInput, evaluate_human_ai_codesign_session,
 };
 use satya_schema::MaterialClass;
 use serde::Deserialize;
@@ -509,17 +511,19 @@ pub fn evaluate_surveillance_tail(
 ) -> PyResult<PyJsonDict> {
     to_py_object(
         py,
-        &evaluate_surveillance_tail_exchange(
-            tail_stance.0,
-            shadower_skill_n,
-            shadower_control_c,
-            shadower_internal_mod,
-            shadower_tool_delta_mod,
-            target_sdr_delta_ext,
-            &shadower_pairs,
+        &evaluate_surveillance_tail_exchange(SurveillanceTailInput {
+            tail_stance: tail_stance.0,
+            shadower: PlayerCheckInput {
+                skill_n: shadower_skill_n,
+                control_c: shadower_control_c,
+                internal_mod: shadower_internal_mod,
+                known_tool_mod: shadower_tool_delta_mod,
+                pairs: &shadower_pairs,
+            },
+            target_sdr_difficulty_delta_ext: target_sdr_delta_ext,
             target_gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 
@@ -541,16 +545,20 @@ pub fn evaluate_forensic_clue_search(
     to_py_object(
         py,
         &satya_engine::action_catalog_stealth::evaluate_forensic_clue_search(
-            decay_context.0,
-            hours_elapsed,
-            base_obscurity_delta_ext,
-            investigator_skill_n,
-            investigator_control_c,
-            internal_mod,
-            tool_delta_mod,
-            &investigator_pairs,
-            gm_pair,
-            ContestedTieRule::HybridSignedMargin,
+            ForensicClueSearchInput {
+                decay_context: decay_context.0,
+                hours_elapsed,
+                base_obscurity_delta_ext,
+                investigator: PlayerCheckInput {
+                    skill_n: investigator_skill_n,
+                    control_c: investigator_control_c,
+                    internal_mod,
+                    known_tool_mod: tool_delta_mod,
+                    pairs: &investigator_pairs,
+                },
+                gm_pair,
+                tie_rule: ContestedTieRule::HybridSignedMargin,
+            },
         ),
     )
 }
@@ -579,18 +587,21 @@ pub fn evaluate_contact_favor(
     };
     to_py_object(
         py,
-        &evaluate_contact_favor_request(
+        &evaluate_contact_favor_request(ContactFavorRequestInput {
             contact,
-            favor_severity.0,
+            favor: favor_severity.0,
             required_reach_tier,
             jurisdiction_heat,
-            requester_skill_n,
-            requester_control_c,
-            internal_mod,
-            &player_pairs,
+            check: PlayerCheckInput {
+                skill_n: requester_skill_n,
+                control_c: requester_control_c,
+                internal_mod,
+                known_tool_mod: 0,
+                pairs: &player_pairs,
+            },
             gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 
@@ -611,15 +622,20 @@ pub fn evaluate_cover_identity_scrutiny(
     to_py_object(
         py,
         &satya_engine::economy_gear::evaluate_cover_identity_scrutiny(
-            cover_tier.0,
-            scrutiny_level.0,
-            cover_heat,
-            holder_skill_n,
-            holder_control_c,
-            internal_mod,
-            &player_pairs,
-            gm_pair,
-            ContestedTieRule::HybridSignedMargin,
+            satya_engine::economy_gear::CoverIdentityScrutinyInput {
+                tier: cover_tier.0,
+                scrutiny: scrutiny_level.0,
+                cover_heat,
+                check: PlayerCheckInput {
+                    skill_n: holder_skill_n,
+                    control_c: holder_control_c,
+                    internal_mod,
+                    known_tool_mod: 0,
+                    pairs: &player_pairs,
+                },
+                gm_pair,
+                tie_rule: ContestedTieRule::HybridSignedMargin,
+            },
         ),
     )
 }
@@ -641,18 +657,21 @@ pub fn evaluate_safehouse_compromise(
 ) -> PyResult<PyJsonDict> {
     to_py_object(
         py,
-        &evaluate_safehouse_compromise_check(
-            safehouse_tier.0,
+        &evaluate_safehouse_compromise_check(SafehouseCompromiseInput {
+            tier: safehouse_tier.0,
             returning_heat,
             actively_tailed,
             rf_hygiene_breached,
-            operator_skill_n,
-            operator_control_c,
-            internal_mod,
-            &operator_pairs,
+            check: PlayerCheckInput {
+                skill_n: operator_skill_n,
+                control_c: operator_control_c,
+                internal_mod,
+                known_tool_mod: 0,
+                pairs: &operator_pairs,
+            },
             gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 
@@ -819,16 +838,16 @@ pub fn evaluate_environmental_hazard(
             let t = parse_serde_enum_ci::<ElectricalHazardTier>(&tier, "electrical_hazard_tier")?;
             to_py_object(
                 py,
-                &evaluate_electrical_shock(
-                    t,
+                &evaluate_electrical_shock(ElectricalShockInput {
+                    tier: t,
                     wet_or_submerged,
                     insulated_ppe,
                     hlt,
                     dis,
-                    &player_pairs,
+                    player_pairs: &player_pairs,
                     gm_pair,
-                    ContestedTieRule::HybridSignedMargin,
-                ),
+                    tie_rule: ContestedTieRule::HybridSignedMargin,
+                }),
             )
         }
         PyHazardRequest::WeatherFooting {
@@ -1028,14 +1047,16 @@ pub fn evaluate_robot_chassis_damage(
     to_py_object(
         py,
         &satya_engine::robotics_and_ai_design::evaluate_robot_chassis_damage(
-            current_si,
-            chassis_pr,
-            hit_zone.0,
-            attack_pen,
-            raw_impact,
-            net_successes,
-            is_emp_or_arc,
-            emp_hardened,
+            satya_engine::robotics_and_ai_design::RobotChassisDamageInput {
+                current_si,
+                chassis_pr,
+                zone: hit_zone.0,
+                attack_pen,
+                raw_impact,
+                net_successes,
+                is_emp_or_arc,
+                emp_hardened,
+            },
         ),
     )
 }
@@ -1056,17 +1077,17 @@ pub fn evaluate_human_ai_codesign(
 ) -> PyResult<PyJsonDict> {
     to_py_object(
         py,
-        &evaluate_human_ai_codesign_session(
-            paradigm_code.0,
+        &evaluate_human_ai_codesign_session(HumanAiCodesignInput {
+            paradigm: paradigm_code.0,
             human_domain_n,
             ai_autonomy_leverage,
             human_control_c,
             internal_mod,
             base_task_delta_ext,
-            &human_pairs,
+            human_pairs: &human_pairs,
             gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 
@@ -1083,17 +1104,19 @@ pub fn evaluate_verification_debt_audit(
     gm_pair: (i32, i32),
     internal_mod: i32,
 ) -> PyResult<PyJsonDict> {
+    let _ = auditor_n;
     to_py_object(
         py,
         &satya_engine::robotics_and_ai_design::evaluate_verification_debt_audit(
-            current_debt,
-            paradigm_code.0,
-            auditor_n,
-            auditor_control_c,
-            internal_mod,
-            &auditor_pairs,
-            gm_pair,
-            ContestedTieRule::HybridSignedMargin,
+            satya_engine::robotics_and_ai_design::VerificationDebtAuditInput {
+                current_debt,
+                paradigm: paradigm_code.0,
+                auditor_control_c,
+                internal_mod,
+                auditor_pairs: &auditor_pairs,
+                gm_pair,
+                tie_rule: ContestedTieRule::HybridSignedMargin,
+            },
         ),
     )
 }
@@ -1139,17 +1162,17 @@ pub fn evaluate_network_intrusion(
 ) -> PyResult<PyJsonDict> {
     to_py_object(
         py,
-        &evaluate_network_or_sensor_intrusion(
-            node_code.0,
-            phase_code.0,
+        &evaluate_network_or_sensor_intrusion(NetworkIntrusionInput {
+            node: node_code.0,
+            phase: phase_code.0,
             is_physically_tapped,
             operator_control_c,
             internal_mod,
             tool_mod,
-            &operator_pairs,
+            operator_pairs: &operator_pairs,
             gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 
@@ -1169,17 +1192,17 @@ pub fn evaluate_ecm_vs_eccm(
 ) -> PyResult<PyJsonDict> {
     to_py_object(
         py,
-        &evaluate_ecm_vs_eccm_contest(
-            ecm_code.0,
-            eccm_code.0,
+        &evaluate_ecm_vs_eccm_contest(EwContestInput {
+            ecm: ecm_code.0,
+            eccm: eccm_code.0,
             distance_m,
             active_duration_min,
             operator_control_c,
             internal_mod,
-            &operator_pairs,
+            operator_pairs: &operator_pairs,
             gm_pair,
-            ContestedTieRule::HybridSignedMargin,
-        ),
+            tie_rule: ContestedTieRule::HybridSignedMargin,
+        }),
     )
 }
 

@@ -10,15 +10,22 @@ description: >-
 
 # Satya Rust Game Engine, Campaign & Rules Book Skill (`satya-rust-engine`)
 
-Use this skill alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever reading, adding, or refactoring code in [`crates/satya-engine`](../../../crates/satya-engine), [`crates/satya-campaign`](../../../crates/satya-campaign), [`crates/satya-rules-book`](../../../crates/satya-rules-book), or TTRPG design chapters in [`docs/ttrpg/`](../../../docs/ttrpg). (For [`crates/satya-maps`](../../../crates/satya-maps), activate [`satya-maps`](../satya-maps/SKILL.md).)
+Use this skill alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever reading, adding, or refactoring code in the 4-crate engine DAG (`satya-engine-core`, `satya-engine-character`, `satya-engine-combat`, `satya-engine-tech`) and [`crates/satya-engine`](../../../crates/satya-engine) facade, [`crates/satya-campaign`](../../../crates/satya-campaign), [`crates/satya-rules-book`](../../../crates/satya-rules-book), or TTRPG design chapters in [`docs/ttrpg/`](../../../docs/ttrpg). (For [`crates/satya-maps`](../../../crates/satya-maps), activate [`satya-maps`](../satya-maps/SKILL.md).)
 
 ---
 
-## 1. Shared Primitives (`crates/satya-engine/src/primitives.rs`)
+## 1. 4-Crate DAG & Shared Primitives (`crates/satya-engine-core/src/primitives.rs`)
 
-Always build on the shared primitives in [`crates/satya-engine/src/primitives.rs`](../../../crates/satya-engine/src/primitives.rs) instead of ad-hoc fields:
+- **Crate DAG**:
+  - `satya-engine-core`: `primitives`, `dice_pools`, `dice_probabilities`, `contested_cascade`, `characteristics`, `task_resolution`, `action_economy`, `action_catalog_stealth`.
+  - `satya-engine-character` (`+ core`): `skills_catalog`, `skills_trees`, `economy_gear`, `psyche_social`, `social_combat`, `lifepath_specialties`, `lifepath_catalog`, `lifepath_hobbies_events`, `lifepath_economy`, `character_audit`, `walkthroughs`.
+  - `satya-engine-combat` (`+ core`): `status_and_triage`, `health_survival`, `environment_vehicles`, `environmental_hazards`, `ballistics`, `ranged_combat`, `explosives_and_arsenal`, `combat`, `combat_techniques`.
+  - `satya-engine-tech` (`+ core, combat`): `loadout_carry`, `engineering_design`, `electronic_warfare`, `robotics_and_ai_design`, `portable_computing`.
+  - `satya-engine`: Backward-compatible umbrella facade re-exporting all 4 crates + `character_digest` and integration tests.
+
+Always build on the shared primitives in [`crates/satya-engine-core/src/primitives.rs`](../../../crates/satya-engine-core/src/primitives.rs) instead of ad-hoc fields:
 - **Tactical Triad (`Triad<T>`)**: Use `Triad<T>` (`tempo`, `control`, `force`) for allocations (`Triad<i32>`), ceiling caps (`Triad<i32>`), and limb-slash flags (`Triad<bool>`). Never pass `(att_t, att_c, att_f, def_t, def_c, def_f)` as 6 separate integers when `Triad<i32>` applies.
-- **Contested Saves (`ContestedCheck<D>` & `TieredSaveEval`)**: All 1-Pair Tiered GM Resistance checks (`ContestedCascadeTaskParams::new_tiered_environment`, where $\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}$ vs. $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$) must use `TieredSaveEval::evaluate` + `classify_4way` and return `ContestedCheck<D>` (`#[serde(flatten)] pub effect: D` + `Deref<Target = D>`).
+- **Contested Saves (`ContestedCheck<D>` & `TieredSaveEval`)**: All 1-Pair Tiered GM Resistance checks (`ContestedCascadeTaskParams::new_tiered_environment`, where $\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}$ vs. $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$) must use `TieredSaveEval::run(TieredSaveInput { ... })` + `classify_4way` and return `ContestedCheck<D>` (`#[serde(flatten)] pub effect: D` + `Deref<Target = D>`).
 - **Conditions (`ConditionSource` & `ConditionImpact`)**: Implement `ConditionSource` (`fn to_condition_impact(&self) -> ConditionImpact`) on every status, fatigue, encumbrance, or environmental evaluation struct, and combine them via `ConditionImpact::combine` or `aggregate_condition_impacts`.
 - **Coded Enums (`define_coded_enum!`)**: Declare every domain enum exposed over FFI/JSON/CLI (including movement gaits and traction tiers) with `define_coded_enum!` to generate `ALL`, `as_str`, `label`, `full_name`, `subtitle`, `Display`, and alias-aware `from_code_str` (use `satya_schema::define_wire_enum!` for `SCREAMING_SNAKE_CASE` wire enums) so downstream crates never hand-write ad-hoc string matchers.
 

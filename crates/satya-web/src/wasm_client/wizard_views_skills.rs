@@ -23,7 +23,7 @@ use satya_engine::{
 /// Formats clickable `btn-chip` elements for all trained skills and elevated talents (`N >= 2` for `Tal`, `N >= 1` for others).
 pub(crate) fn format_trained_skill_chips_html(
     chars: &CharacterCharacteristics,
-    skills: &BTreeMap<String, usize>,
+    skills: &BTreeMap<satya_schema::SkillId, usize>,
 ) -> String {
     CANONICAL_SKILL_TREES
         .iter()
@@ -251,7 +251,7 @@ pub(crate) fn format_skills_step_html(st: &CharacterWizardState) -> String {
                             code = next_validation
                                 .failures
                                 .first()
-                                .map_or("LOCKED", |f| f.code),
+                                .map_or("LOCKED", |f| f.code.as_str()),
                             cost = step_cost_bd.final_sp_cost,
                         )
                     };

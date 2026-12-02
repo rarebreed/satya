@@ -2,8 +2,138 @@
 //! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3 / `schema_id = 18` v4, topic `character-sheets`).
 
 use crate::types::{EventMetadata, Participant};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
+use std::fmt;
+use std::ops::Deref;
+use std::str::FromStr;
+
+/// Error returned when constructing a [`SkillId`] from an empty or control-character string.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid skill id '{0}': must be non-empty and free of control characters")]
+pub struct InvalidSkillId(pub String);
+
+/// Validated, wire-transparent skill identifier key (`BTreeMap<SkillId, ...>`).
+///
+/// Guarantees a trimmed, non-empty, control-character-free skill slug while preserving
+/// exact JSON/Avro string wire encoding and ergonomic `Borrow<str>` lookups.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SkillId(String);
+
+impl SkillId {
+    /// Validate and construct a [`SkillId`] from any string slice or owned string.
+    pub fn new(raw: impl AsRef<str>) -> Result<Self, InvalidSkillId> {
+        let trimmed = raw.as_ref().trim();
+        if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+            return Err(InvalidSkillId(raw.as_ref().to_string()));
+        }
+        Ok(Self(trimmed.to_string()))
+    }
+
+    /// Construct a [`SkillId`] from a non-empty static skill slug (panics on invalid literals).
+    #[must_use]
+    pub fn from_static(raw: &'static str) -> Self {
+        Self::new(raw).expect("static SkillId literal must be non-empty without control chars")
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn into_inner(self) -> String {
+        self.0
+    }
+}
+
+impl Deref for SkillId {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl AsRef<str> for SkillId {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Borrow<str> for SkillId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SkillId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl FromStr for SkillId {
+    type Err = InvalidSkillId;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
+    }
+}
+
+impl TryFrom<String> for SkillId {
+    type Error = InvalidSkillId;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl TryFrom<&str> for SkillId {
+    type Error = InvalidSkillId;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<SkillId> for String {
+    fn from(value: SkillId) -> Self {
+        value.0
+    }
+}
+
+impl PartialEq<str> for SkillId {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for SkillId {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+impl PartialEq<String> for SkillId {
+    fn eq(&self, other: &String) -> bool {
+        &self.0 == other
+    }
+}
+
+impl Serialize for SkillId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for SkillId {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::new(raw).map_err(serde::de::Error::custom)
+    }
+}
 
 /// Lifecycle or portability operation recorded by a [`CharacterSheetEvent`] on the `character-sheets` topic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -259,7 +389,7 @@ pub struct CharacterSheetRecord {
     pub stage_history: Vec<String>,
     pub characteristics: CharacterCharacteristicsRecord,
     pub aptitudes: CharacterAptitudesRecord,
-    pub skills: BTreeMap<String, i32>,
+    pub skills: BTreeMap<SkillId, i32>,
     pub equipped_ranged_ids: Vec<String>,
     pub equipped_melee_codes: Vec<String>,
     pub equipped_armor_codes: Vec<String>,

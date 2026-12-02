@@ -12,10 +12,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::npc_generator::{NpcTemplateKind, any_cue};
-use satya_engine::character_audit::characteristics_from_record;
-use satya_engine::characteristics::{CharacterCharacteristics, PsychePole, psyche_pole_descriptor};
-use satya_engine::psyche_social::{HasPsyche, PsycheTraitId};
-use satya_engine::skills_trees::lookup_skill_node;
+use satya_engine_character::character_audit::characteristics_from_record;
+use satya_engine_character::psyche_social::{HasPsyche, PsycheTraitId};
+use satya_engine_character::skills_trees::lookup_skill_node;
+use satya_engine_core::characteristics::{
+    CharacterCharacteristics, PsychePole, psyche_pole_descriptor,
+};
 use satya_schema::{CharacterCharacteristicsRecord, CharacterSheetRecord};
 
 // ============================================================================
@@ -956,7 +958,7 @@ pub fn compile_character_hooks(
     }
 
     // 2. Top Skill Spotlight Hook (top trained skill N >= 2)
-    let mut ranked_skills: Vec<(&String, &i32)> = record
+    let mut ranked_skills: Vec<(&satya_schema::SkillId, &i32)> = record
         .skills
         .iter()
         .filter(|(_, rank)| **rank >= 2)

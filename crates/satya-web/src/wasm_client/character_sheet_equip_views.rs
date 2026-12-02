@@ -12,10 +12,10 @@ use crate::wasm_client::character_sheet::{
 pub use crate::wasm_client::character_sheet_equip_diagram::*;
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
-    ARMOR_CATALOG, CarrySlotKind, CodedEnum, EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory,
-    LoadBearingCategory, LoadBearingRigId, MELEE_WEAPON_CATALOG, NON_FIREARM_WEAPON_CATALOG,
-    RANGED_FIRE_MODES, TACTICAL_OPTICS_GEAR_CATALOG, evaluate_granular_firearm_ballistics,
-    evaluate_item_carry_access, firearm_preset_is_2035,
+    ARMOR_CATALOG, CarrySlotKind, EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory, LoadBearingCategory,
+    LoadBearingRigId, MELEE_WEAPON_CATALOG, NON_FIREARM_WEAPON_CATALOG, RANGED_FIRE_MODES,
+    TACTICAL_OPTICS_GEAR_CATALOG, evaluate_granular_firearm_ballistics, evaluate_item_carry_access,
+    firearm_preset_is_2035,
 };
 
 fn format_slot_options_html(selected: CarrySlotKind) -> String {

@@ -3,6 +3,10 @@ resolver = "2"
 members = [
     "crates/satya-schema",
     "crates/satya-rules-book",
+    "crates/satya-engine-core",
+    "crates/satya-engine-character",
+    "crates/satya-engine-combat",
+    "crates/satya-engine-tech",
     "crates/satya-engine",
     "crates/satya-maps",
     "crates/satya-campaign",

@@ -8,8 +8,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine::action_catalog_stealth::AcousticSurfaceKind;
-use satya_engine::environmental_hazards::SurfaceTractionTier;
+use satya_engine_combat::environmental_hazards::SurfaceTractionTier;
+use satya_engine_core::action_catalog_stealth::AcousticSurfaceKind;
 use satya_schema::{
     CoverGrade, EdgeSide, GmMapUpdateRequest, MapPropPlacement, MapWallEdge, MaterialClass,
     MessageVisibility, PropKind, SurfaceFeatureKind, SurveillanceNodeKind, TacticalTileKind,

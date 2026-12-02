@@ -42,10 +42,10 @@ thread_local! {
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_engine::{
     AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarrySlotKind, CharacterAptitudes,
-    CharacterCharacteristics, CharacteristicCode, CodedEnum, ConditionImpact, ConditionSource,
-    DebtTier, HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId,
-    LoadoutCarrySummary, LoadoutItemInput, MeleeWeaponId, MoraleState,
-    PhysiologicalStatusCondition, SkillAccessTier, SocialWoundKind, StructuralWoundTier,
+    CharacterCharacteristics, CharacteristicCode, ConditionImpact, ConditionSource, DebtTier,
+    HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
+    LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
+    SocialWoundKind, StructuralWoundTier,
     TacticalPoolEnvelope, TacticalPoolParams, Triad, accumulate_exertion_marks,
     build_amara_okafor_lifepath, build_linnea_cho_lifepath, build_mateo_vance_lifepath,
     build_priya_nair_lifepath, compute_lifepath_baseline_from_config, compute_tactical_pool,
@@ -54,9 +54,8 @@ use satya_engine::{
     initialize_universal_talents, lookup_field_gear_carry_defaults, resolve_hit_location_d20,
 };
 pub use satya_engine::{
-    BoneFractureStatus, CANONICAL_FIELD_GEAR_PRESETS, CANONICAL_FIREARM_PRESETS,
-    EXPANDED_FIELD_GEAR_CATALOG, FieldGearItem, LOAD_BEARING_CATALOG, lookup_field_gear_preset,
-    lookup_firearm_preset,
+    BoneFractureStatus, CANONICAL_FIREARM_PRESETS, EXPANDED_FIELD_GEAR_CATALOG, FieldGearItem,
+    LOAD_BEARING_CATALOG, lookup_field_gear_preset, lookup_firearm_preset,
 };
 use wasm_bindgen::prelude::*;
 
@@ -220,7 +219,7 @@ pub struct CharacterSheetState {
     pub skills_trained_only: bool,
     pub characteristics: CharacterCharacteristics,
     pub aptitudes: CharacterAptitudes,
-    pub skills: BTreeMap<String, usize>,
+    pub skills: BTreeMap<satya_schema::SkillId, usize>,
     pub equipped_ranged_ids: Vec<String>,
     pub ballistic_range_m: f64,
     pub equipped_melee: Vec<MeleeWeaponId>,
@@ -554,7 +553,7 @@ impl CharacterSheetState {
                     ("surveillance_reconnaissance_countersurveillance", 2),
                     ("camouflage_concealment", 2),
                 ] {
-                    skills.insert(id.to_string(), n);
+                    skills.insert(satya_schema::SkillId::from_static(id), n);
                 }
                 let mut sheet = Self {
                     character_id: "char-sara_valkyrie".to_string(),

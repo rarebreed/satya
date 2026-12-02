@@ -4,12 +4,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine::define_coded_enum;
-use satya_engine::lifepath_catalog::{
+use satya_engine_character::lifepath_catalog::{
     CareerSpecialty, CareerTermTrack, HighSchoolTrack, Stage4Path,
 };
-use satya_engine::lifepath_hobbies_events::PersonalHobbyId;
-use satya_engine::psyche_social::PsycheProfile;
+use satya_engine_character::lifepath_hobbies_events::PersonalHobbyId;
+use satya_engine_character::psyche_social::PsycheProfile;
+use satya_engine_core::define_coded_enum;
 
 define_coded_enum! {
     /// The 6 canonical ideological & operational factions of the *Awakened* (2035) campaign.

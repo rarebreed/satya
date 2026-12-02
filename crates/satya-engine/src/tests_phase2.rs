@@ -10,14 +10,15 @@ use crate::characteristics::{
     psyche_pole_descriptor,
 };
 use crate::combat::MoraleState;
-use crate::economy_gear::{DebtTier, preview_next_skill_step_sp_with_hobbies};
+use crate::economy_gear::DebtTier;
 use crate::lifepath_catalog::{
-    CareerEchelonTier, CareerFundingMode, CareerSpecialty, CareerTermTrack, HighSchoolTrack,
-    MilitaryServiceGrade, Stage4Path, TermDurationPolicy,
+    CareerEchelonTier, CareerFundingMode, CareerSpecialty, CareerTermTrack,
+    EntryQualificationContext, HighSchoolTrack, MilitaryServiceGrade, Stage4Path,
+    TermDurationPolicy,
 };
 use crate::lifepath_economy::{
     CareerTermConfig, LifepathBuildConfig, compute_lifepath_baseline_from_config,
-    compute_skill_allocation_sp_ledger,
+    compute_skill_allocation_sp_ledger, preview_next_skill_step_sp_with_hobbies,
 };
 use crate::lifepath_hobbies_events::{
     FormativeLifeEventId, LifeEventChoiceBranch, PersonalHobbyId, resolve_formative_life_event,
@@ -669,34 +670,27 @@ fn test_variable_term_durations_linear_sp_and_special_operations_gate() {
     // Special Operations Gate: fails without prior military successes, succeeds after 2 successes
     let (ok_no_prior, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
         Some(CareerSpecialty::MilSpecialOperations),
-        &chars,
-        &grad_res.baseline_skills,
-        false,
-        0,
-        0,
-        false,
+        &EntryQualificationContext::baseline(&chars, &grad_res.baseline_skills, false),
     );
     assert!(!ok_no_prior);
 
     let (ok_low_succ, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
         Some(CareerSpecialty::MilSpecialOperations),
-        &chars,
-        &grad_res.baseline_skills,
-        false,
-        1,
-        1,
-        false,
+        &EntryQualificationContext {
+            prior_military_terms: 1,
+            prior_military_successes: 1,
+            ..EntryQualificationContext::baseline(&chars, &grad_res.baseline_skills, false)
+        },
     );
     assert!(!ok_low_succ);
 
     let (ok_qualified, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
         Some(CareerSpecialty::MilSpecialOperations),
-        &chars,
-        &grad_res.baseline_skills,
-        false,
-        1,
-        2,
-        false,
+        &EntryQualificationContext {
+            prior_military_terms: 1,
+            prior_military_successes: 2,
+            ..EntryQualificationContext::baseline(&chars, &grad_res.baseline_skills, false)
+        },
     );
     assert!(ok_qualified);
 
@@ -704,12 +698,11 @@ fn test_variable_term_durations_linear_sp_and_special_operations_gate() {
     weak_chars.fit = 10;
     let (ok_weak, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for(
         Some(CareerSpecialty::MilSpecialOperations),
-        &weak_chars,
-        &grad_res.baseline_skills,
-        false,
-        1,
-        2,
-        false,
+        &EntryQualificationContext {
+            prior_military_terms: 1,
+            prior_military_successes: 2,
+            ..EntryQualificationContext::baseline(&weak_chars, &grad_res.baseline_skills, false)
+        },
     );
     assert!(!ok_weak);
 
@@ -804,20 +797,13 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
     };
     chars.mem = 12;
     let mut skills = BTreeMap::new();
-    skills.insert("trigonometry".to_string(), 1);
+    skills.insert(satya_schema::SkillId::from_static("trigonometry"), 1);
 
     // 153A Warrant Pilot allowed without prior military terms
     let (wo_ok, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
         Some(MilitaryServiceGrade::WarrantOfficer),
         Some(CareerSpecialty::MilAviation),
-        &chars,
-        &skills,
-        false,
-        0,
-        0,
-        false,
-        false,
-        false,
+        &EntryQualificationContext::baseline(&chars, &skills, false),
     );
     assert!(wo_ok);
 
@@ -825,14 +811,7 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
     let (inf_wo_ok, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
         Some(MilitaryServiceGrade::WarrantOfficer),
         Some(CareerSpecialty::MilCombatArms),
-        &chars,
-        &skills,
-        false,
-        0,
-        0,
-        false,
-        false,
-        false,
+        &EntryQualificationContext::baseline(&chars, &skills, false),
     );
     assert!(!inf_wo_ok);
 
@@ -840,42 +819,28 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
     let (off_no_deg, _) = CareerTermTrack::MilitaryArmy.check_entry_qualification_for_grade(
         Some(MilitaryServiceGrade::CommissionedOfficer),
         Some(CareerSpecialty::MilCombatArms),
-        &chars,
-        &skills,
-        false,
-        0,
-        0,
-        false,
-        false,
-        false,
+        &EntryQualificationContext::baseline(&chars, &skills, false),
     );
     assert!(!off_no_deg);
 
     let (jag_no_jd, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for_grade(
         Some(MilitaryServiceGrade::CommissionedOfficer),
         Some(CareerSpecialty::MilJagLegal),
-        &chars,
-        &skills,
-        false,
-        0,
-        0,
-        true,
-        false,
-        false,
+        &EntryQualificationContext {
+            has_undergrad_degree: true,
+            ..EntryQualificationContext::baseline(&chars, &skills, false)
+        },
     );
     assert!(!jag_no_jd);
 
     let (jag_with_jd, _) = CareerTermTrack::MilitaryNavy.check_entry_qualification_for_grade(
         Some(MilitaryServiceGrade::CommissionedOfficer),
         Some(CareerSpecialty::MilJagLegal),
-        &chars,
-        &skills,
-        false,
-        0,
-        0,
-        true,
-        false,
-        true,
+        &EntryQualificationContext {
+            has_undergrad_degree: true,
+            has_jd_degree: true,
+            ..EntryQualificationContext::baseline(&chars, &skills, false)
+        },
     );
     assert!(jag_with_jd);
 
@@ -889,14 +854,7 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
             .check_entry_qualification_for_grade(
                 None,
                 Some(fed_spec),
-                &chars,
-                &skills,
-                false,
-                0,
-                0,
-                false,
-                false,
-                false,
+                &EntryQualificationContext::baseline(&chars, &skills, false),
             );
         assert!(!no_deg, "{:?} must require 4-yr degree", fed_spec);
 
@@ -904,14 +862,10 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
             .check_entry_qualification_for_grade(
                 None,
                 Some(fed_spec),
-                &chars,
-                &skills,
-                false,
-                0,
-                0,
-                true,
-                false,
-                false,
+                &EntryQualificationContext {
+                    has_undergrad_degree: true,
+                    ..EntryQualificationContext::baseline(&chars, &skills, false)
+                },
             );
         assert!(with_deg, "{:?} should pass with 4-yr degree", fed_spec);
     }
@@ -920,14 +874,7 @@ fn test_military_grades_corpsman_aviation_mechanics_and_federal_degree_gates() {
         .check_entry_qualification_for_grade(
             None,
             Some(CareerSpecialty::LePatrolDetective),
-            &chars,
-            &skills,
-            false,
-            0,
-            0,
-            false,
-            false,
-            false,
+            &EntryQualificationContext::baseline(&chars, &skills, false),
         );
     assert!(patrol_no_deg);
 }

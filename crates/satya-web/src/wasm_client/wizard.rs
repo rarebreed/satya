@@ -128,7 +128,7 @@ pub struct CharacterWizardState {
     pub characteristics: CharacterCharacteristics,
     pub aptitudes: CharacterAptitudes,
     pub lifepath: LifepathBuildConfig,
-    pub skills: BTreeMap<String, usize>,
+    pub skills: BTreeMap<satya_schema::SkillId, usize>,
     pub skill_tree_filter: String,
     pub skill_view_mode: WizardSkillViewMode,
 }
@@ -353,6 +353,9 @@ impl CharacterWizardState {
         if delta == 0 {
             return Ok(cur_n);
         }
+        let Ok(skill_key) = satya_schema::SkillId::new(sk) else {
+            return Err(format!("Invalid skill id '{sk}'."));
+        };
         if delta < 0 {
             if cur_n <= floor_n {
                 return Err(format!(
@@ -363,7 +366,7 @@ impl CharacterWizardState {
             if new_n == 0 {
                 self.skills.remove(sk);
             } else {
-                self.skills.insert(sk.to_string(), new_n);
+                self.skills.insert(skill_key, new_n);
             }
             return Ok(new_n);
         }
@@ -422,7 +425,7 @@ impl CharacterWizardState {
                 ledger.experience_sp_remaining
             ));
         }
-        self.skills.insert(sk.to_string(), target_n);
+        self.skills.insert(skill_key, target_n);
         Ok(target_n)
     }
 }

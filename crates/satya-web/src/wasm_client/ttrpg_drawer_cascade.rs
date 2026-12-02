@@ -695,7 +695,9 @@ mod tests {
             .iter()
             .find(|s| s.skill_type != satya_engine::SkillType::Tal)
             .expect("canonical non-TAL skill exists");
-        sheet.skills.insert(target_spec.id.to_string(), 4);
+        sheet
+            .skills
+            .insert(satya_schema::SkillId::from_static(target_spec.id), 4);
 
         // Empty query returns all canonical skills with trained skills ranked ahead of untrained
         let all = search_canonical_skills("", &sheet);

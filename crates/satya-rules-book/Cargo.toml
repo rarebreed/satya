@@ -7,7 +7,7 @@ license.workspace = true
 
 [features]
 default = []
-book-builder = ["dep:satya-engine"]
+book-builder = ["dep:satya-engine-core"]
 
 [[bin]]
 name = "build-rules-book"
@@ -18,4 +18,4 @@ required-features = ["book-builder"]
 satya-schema = { path = "../satya-schema" }
 serde.workspace = true
 serde_json.workspace = true
-satya-engine = { path = "../satya-engine", optional = true }
+satya-engine-core = { path = "../satya-engine-core", optional = true }

@@ -507,7 +507,10 @@ fn ensure_starter_skill_tree(
         }
     }
     let clamped = target_rank.clamp(1, 10);
-    let slot = ch.skills.entry(spec.id.to_string()).or_insert(0);
+    let slot = ch
+        .skills
+        .entry(satya_schema::SkillId::from_static(spec.id))
+        .or_insert(0);
     if *slot < clamped {
         *slot = clamped;
     }

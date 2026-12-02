@@ -14,12 +14,12 @@ use satya_schema::CharacterSheetRecord;
 
 use crate::faction_templates::{AwakenedFactionId, FactionArchetypeId};
 use crate::hook_weaver::{HookCategory, MotivationalHookCard, PartyEntanglementHook};
-use satya_engine::character_audit::characteristics_from_record;
-use satya_engine::characteristics::{CharacteristicCode, psyche_pole_descriptor};
-use satya_engine::lifepath_economy::LifepathBuildConfig;
-use satya_engine::lifepath_hobbies_events::{
+use satya_engine_character::character_audit::characteristics_from_record;
+use satya_engine_character::lifepath_economy::LifepathBuildConfig;
+use satya_engine_character::lifepath_hobbies_events::{
     FormativeLifeEventId, LifeEventChoiceBranch, PersonalHobbyId, resolve_formative_life_event,
 };
+use satya_engine_core::characteristics::{CharacteristicCode, psyche_pole_descriptor};
 
 /// Grounded social contact & off-duty expertise anchor extracted from a PC's [`PersonalHobbyId`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -648,7 +648,7 @@ pub fn compile_psyche_polarity_entanglements(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use satya_engine::lifepath_economy::CareerTermConfig;
+    use satya_engine_character::lifepath_economy::CareerTermConfig;
 
     #[test]
     fn test_extract_and_compile_lifepath_hobbies_events_and_faction_wedges() {

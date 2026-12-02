@@ -247,8 +247,8 @@
         "1.3 Stage 2: Elementary School (Ages 6\u201311)",
         "1.4 Stage 3: Junior High / Middle School (Ages 12\u201314)",
         "1.5 Stage 4: Ages 15\u201318 \u2014 High School Track vs. Urban Street Gang vs. Rural / Developing-Region Youth",
-        "1.6 Stage 5: Adult Career & Higher Education Terms (Ages 18+, 4-Year Terms)",
-        "1.6.1 Bidirectional Lifepath \u2194 Socio-Economic Loop (`Funding`, `Patronage` & `Career Echelons`)",
+        "1.6 Stage 5: Adult Career & Higher Education Terms (Ages 18+, Variable `2`-Year & `4`-Year Terms)",
+        "1.6.5 Bidirectional Lifepath \u2194 Socio-Economic Loop (`Funding`, `Patronage` & `Career Echelons`)",
         "1.7 Per-Term Skill Point (`SP`) Budgets & The 5-Factor Skill Cost Formula",
         "2. Campaign Economy, Upkeep (`SQM 1\u201310`), `[Access]` Procurement & `Heat`",
         "3.1 Dual-Standing Socioeconomic Profile (`Wealth / SQM 1\u201310`, `InstStatus 1\u201310`, `StreetCred 0\u20135` & `Debt`)",
@@ -412,10 +412,12 @@
         "1.1 Six Additional Calibers (`.22 LR` through `.300 BLK` & Magnum)",
         "1.2 Ten Expanded Benchmark Firearms (`#13\u2013#22` Extending Chapter 17)",
         "1.3 Specialty `12-Gauge` Shotgun Loads (`ShotgunLoadId`)",
+        "1.4 `2035` Calibers, Actions & Expanded Sidearms / Next-Gen Firearms (`CANONICAL_FIREARM_PRESETS` `#18\u2013#57`)",
         "2. Muscle-Powered & Less-Lethal Weapons (`NonFirearmWeaponId`)",
         "3. Explosives, Blast Overpressure, Fragmentation & Tactical Breaching",
         "3.1 Tactical Breaching (`evaluate_explosive_breach`)",
-        "4. Optics, Ballistic Computers & Tactical Field Gear (`TacticalOpticOrGearId`)"
+        "4. Optics, Ballistic Computers & Tactical Field Gear (`TacticalOpticOrGearId`)",
+        "5. `2035` Field Tech, Comms, Hacking, Drone Control Links & Mundane EDC (`EXPANDED_FIELD_GEAR_CATALOG`)"
       ],
       "html_file": "arsenal_and_explosives.html"
     },
@@ -462,7 +464,7 @@
         "2.1 Calculating Base Comfort Load ($L_{\\text{base}}$)",
         "2.2 Ergonomic Load Multipliers (How Weight Is Carried)",
         "2.3 The Five Encumbrance Tiers (`Tiers 0\u20134`)",
-        "2.4 Bulk, Stowage Volume & Quick-Access Slots",
+        "2.4 Bulk, Carry Locations, Holsters, Load-Bearing Rigs & Backpacks",
         "3. Vehicles, High-Speed Chases, Component Damage & G-Force Physics",
         "3.4 Canonical 2035 Vehicle Catalog",
         "3.5 Firing From Moving Vehicles & Passenger Stabilization",
@@ -514,6 +516,8 @@
         "1.3 Prototype Quirks (`PrototypeQuirkId`) & Masterwork Finish",
         "2. Custom Firearm & Ammunition Designer",
         "2.1 Custom Bullet Construction & Handloading (`BulletConstructionKind`)",
+        "2.2 Platform Size Classes (`WeaponPlatformSize`) & Accessory Mount Rails (`WeaponAccessoryId`)",
+        "2.3 Man-Portable Anti-Tank & Recoilless Launchers (`evaluate_anti_tank_weapon_design`)",
         "3. Custom Melee Weapon & Body Armor Designer",
         "3.1 Custom Blades, Breaching Tools & Shields (`evaluate_custom_melee_design`)",
         "3.2 Custom Body Armor Assembly (`evaluate_custom_armor_design`)",
@@ -530,7 +534,7 @@
       "headings": [
         "1. Modular Drones & Autonomous Ground Vehicles (UGVs)",
         "1.1 Drone & UGV Chassis Catalog (`DroneChassisClass`)",
-        "1.2 Modular Payloads (`DroneModuleId`) & Real Battery Endurance",
+        "1.2 Modular Payloads (`DroneModuleId`), Powerplants, Thermal Cooling & Artificial Muscles",
         "2. Autonomous Chassis Trauma, Thermal Runaway & EMP",
         "3. AI 2.0 Architecture Engineering, Human\u2013AI Co-Design & Verification Debt",
         "3.1 Human\u2013AI Co-Design & Verification Debt ($D_{\\text{verify}}$)",
@@ -554,6 +558,8 @@
         "2. Electronic Countermeasures (`ECM`) & The Active-Emission Paradox",
         "3. Electronic Counter-Countermeasures (`ECCM`) & Contested EW",
         "4. Custom EW Hardware Designer (`evaluate_custom_ew_hardware_design`)",
+        "4.1 Full-Stack Comms Media, Signal Sniffers & AI 2.0 Cognitive Spectrum EW (`evaluate_comms_ew_system_design`)",
+        "4.2 Portable Computing & Air-Gap Physical Interfaces (`portable_computing.rs`)",
         "5. Worked Example: Tight-Beam Jamming, Fiber Immunity & Custom Jammer Pod"
       ],
       "html_file": "electronic_warfare.html"

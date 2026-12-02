@@ -2,8 +2,8 @@
 //! that compiles all 24 canonical chapters of the Satya TTRPG Rules Book (`docs/ttrpg/`) into
 //! static HTML pages and `catalog.json` inside `docs/book/`.
 
-use satya_engine::{
-    BotchRule, CarryMode, MarginAggregation, compute_stats, paired_list_signed_margin_pmfs,
+use satya_engine_core::{
+    CarryMode, CascadeRollConfig, compute_stats, paired_list_signed_margin_pmfs,
 };
 use satya_rules_book::{canonical_rules_chapters, escape_html_text, render_rules_markdown_to_html};
 use serde_json::json;
@@ -674,15 +674,15 @@ fn main() {
         for n_pairs in [2usize, 3, 4, 5] {
             let odds = paired_list_signed_margin_pmfs(
                 n_pairs,
-                20,
-                tn_eff,
-                6,
-                6,
-                CarryMode::MarkovStep,
-                false,
-                false,
-                BotchRule::ClosestMiss,
-                MarginAggregation::PiecewiseZeroFloor,
+                &CascadeRollConfig::simple(
+                    20,
+                    tn_eff,
+                    6,
+                    6,
+                    CarryMode::MarkovStep,
+                    false,
+                    false,
+                ),
             );
             let stats = compute_stats(&odds.signed_margin_pmf);
             ref_rows.push_str(&format!(

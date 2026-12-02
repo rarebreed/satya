@@ -18,27 +18,25 @@ use crate::faction_templates::{FactionArchetypeId, infer_faction_archetype_from_
 use crate::hook_weaver::{
     NpcMotivationalProfile, apply_prompt_psyche_and_skill_cues, derive_npc_motivational_profile,
 };
-use satya_engine::character_audit::{
+use satya_engine_character::character_audit::{
     aptitudes_to_record, characteristics_to_record, verify_character_sheet_legality,
 };
-use satya_engine::characteristics::{
+use satya_engine_character::lifepath_catalog::{
+    CareerSpecialty, CareerTermTrack, HighSchoolTrack, RuralYouthArchetype, Stage4Path,
+    StreetGangArchetype,
+};
+use satya_engine_character::lifepath_economy::{
+    CareerTermConfig, LifepathBuildConfig, auto_allocate_career_and_elective_skills,
+    compute_lifepath_baseline_from_config, compute_skill_allocation_sp_ledger,
+    preview_next_skill_step_sp,
+};
+use satya_engine_character::skills_trees::{lookup_skill_node, validate_skill_advancement};
+use satya_engine_core::characteristics::{
     CharacterAptitudes, CharacterCharacteristics, CharacteristicCategory, CharacteristicCode,
     CharacteristicRollMethod, PsychePole, psyche_pole_descriptor, roll_aptitude_pool_11_drop_2,
     roll_characteristic_group_pool, roll_characteristic_method1, roll_correlated_height_mass,
 };
-use satya_engine::define_coded_enum;
-use satya_engine::economy_gear::{
-    auto_allocate_career_and_elective_skills, compute_skill_allocation_sp_ledger,
-    preview_next_skill_step_sp,
-};
-use satya_engine::lifepath_catalog::{
-    CareerSpecialty, CareerTermTrack, HighSchoolTrack, RuralYouthArchetype, Stage4Path,
-    StreetGangArchetype,
-};
-use satya_engine::lifepath_economy::{
-    CareerTermConfig, LifepathBuildConfig, compute_lifepath_baseline_from_config,
-};
-use satya_engine::skills_trees::{lookup_skill_node, validate_skill_advancement};
+use satya_engine_core::define_coded_enum;
 
 define_coded_enum! {
     /// High-level NPC archetype template for prompt- and template-driven NPC generation.
@@ -826,7 +824,9 @@ pub fn generate_npc_from_prompt_with_pack(
     let priority_skills =
         apply_prompt_psyche_and_skill_cues(&params.prompt, inferred_template, &mut chars);
 
-    let num_terms = params.career_terms.clamp(1, satya_engine::MAX_CAREER_TERMS);
+    let num_terms = params
+        .career_terms
+        .clamp(1, satya_engine_character::lifepath_specialties::MAX_CAREER_TERMS);
     let lower_prompt = params.prompt.to_ascii_lowercase();
     let (default_track, default_spec) = if lower_prompt.contains("space force")
         || lower_prompt.contains("orbital")
@@ -953,7 +953,7 @@ pub fn generate_npc_from_prompt_with_pack(
         || lower_prompt.contains("153a")
         || lower_prompt.contains("cwo")
     {
-        Some(satya_engine::MilitaryServiceGrade::WarrantOfficer)
+        Some(satya_engine_character::lifepath_specialties::MilitaryServiceGrade::WarrantOfficer)
     } else if lower_prompt.contains("officer")
         || lower_prompt.contains("captain")
         || lower_prompt.contains("major")
@@ -961,7 +961,9 @@ pub fn generate_npc_from_prompt_with_pack(
         || lower_prompt.contains("lieutenant")
         || lower_prompt.contains("commander")
     {
-        Some(satya_engine::MilitaryServiceGrade::CommissionedOfficer)
+        Some(
+            satya_engine_character::lifepath_specialties::MilitaryServiceGrade::CommissionedOfficer,
+        )
     } else {
         None
     };
@@ -1124,8 +1126,8 @@ pub fn generate_npc_from_prompt_with_pack(
         .map(|(sk_id, rank)| {
             let name = lookup_skill_node(sk_id)
                 .map(|n| n.name.to_string())
-                .unwrap_or_else(|| sk_id.clone());
-            (sk_id.clone(), name, *rank as i32)
+                .unwrap_or_else(|| sk_id.to_string());
+            (sk_id.to_string(), name, *rank as i32)
         })
         .collect();
     top_skills.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
@@ -1255,11 +1257,11 @@ pub fn generate_npc_from_prompt_with_pack(
 
 fn try_advance_skill_legally(
     sk_id: &str,
-    baseline: &satya_engine::lifepath_economy::LifepathBaselineResult,
+    baseline: &satya_engine_character::lifepath_economy::LifepathBaselineResult,
     cfg: &LifepathBuildConfig,
     chars: &CharacterCharacteristics,
     aptitudes: &CharacterAptitudes,
-    skills: &mut BTreeMap<String, usize>,
+    skills: &mut BTreeMap<satya_schema::SkillId, usize>,
 ) {
     let cur_n = skills.get(sk_id).copied().unwrap_or(0);
     let floor_n = baseline.baseline_skills.get(sk_id).copied().unwrap_or(0);
@@ -1283,7 +1285,10 @@ fn try_advance_skill_legally(
     let (_, affordable) =
         preview_next_skill_step_sp(sk_id, target_n, cfg, &ledger, chars, aptitudes);
     if affordable {
-        skills.insert(sk_id.to_string(), target_n);
+        let Ok(skill_key) = satya_schema::SkillId::new(sk_id) else {
+            return;
+        };
+        skills.insert(skill_key.clone(), target_n);
         let post_ledger =
             compute_skill_allocation_sp_ledger(baseline, cfg, chars, aptitudes, skills);
         if post_ledger.formal_sp_spent > post_ledger.formal_sp_budget
@@ -1292,7 +1297,7 @@ fn try_advance_skill_legally(
             if cur_n == 0 {
                 skills.remove(sk_id);
             } else {
-                skills.insert(sk_id.to_string(), cur_n);
+                skills.insert(skill_key, cur_n);
             }
         }
     }

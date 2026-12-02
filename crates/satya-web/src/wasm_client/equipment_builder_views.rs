@@ -929,7 +929,7 @@ fn render_comms_ew_spec(out: &mut String, st: &EquipmentBuilderState) {
     render_metric_row(
         out,
         "Band / Wall Penetration",
-        &format!("{} · {}", emf_spec.band_label, emf_spec.wall_penetration),
+        &format!("{} · {}", emf_spec.band_label, emf_spec.wall_penetration.label()),
     );
     render_metric_row(
         out,

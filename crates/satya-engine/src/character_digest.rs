@@ -9,15 +9,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use satya_schema::{
-    AnatomicalZoneRecord, CharacterCharacteristicsRecord, CharacterSheetRecord, CodedEnum,
+    AnatomicalZoneRecord, CharacterCharacteristicsRecord, CharacterSheetRecord, SkillId,
 };
 use serde::Serialize;
 
-use crate::characteristics::CharacteristicCode;
-use crate::loadout_carry::{CarrySlotKind, resolve_field_gear_item};
-use crate::skills_catalog::{CANONICAL_SKILL_TREES, lookup_skill_node};
-use crate::skills_trees::{SkillCategory, resolve_skill_tree_default};
-use crate::task_resolution::ToolDependency;
+use satya_engine_core::characteristics::{CharacterCharacteristics, CharacteristicCode};
+use satya_engine_tech::loadout_carry::{CarrySlotKind, resolve_field_gear_item};
+use satya_engine_character::skills_catalog::{CANONICAL_SKILL_TREES, lookup_skill_node};
+use satya_engine_character::skills_trees::{SkillCategory, resolve_skill_tree_default};
+use satya_engine_core::task_resolution::ToolDependency;
 
 /// Default maximum character length for Option A compact per-PC index lines.
 pub const DEFAULT_COMPACT_INDEX_MAX_CHARS: usize = 280;
@@ -60,42 +60,35 @@ pub fn characteristic_value(
     chars: &CharacterCharacteristicsRecord,
     code: CharacteristicCode,
 ) -> i32 {
-    match code {
-        CharacteristicCode::SPD => chars.spd,
-        CharacteristicCode::FOR => chars.for_stat,
-        CharacteristicCode::DEX => chars.dex,
-        CharacteristicCode::KIN => chars.kin,
-        CharacteristicCode::HLT => chars.hlt,
-        CharacteristicCode::FIT => chars.fit,
-        CharacteristicCode::MAS => chars.mas_kg.round() as i32,
-        CharacteristicCode::HGT => (chars.hgt_m * 100.0).round() as i32,
-        CharacteristicCode::MEM => chars.mem,
-        CharacteristicCode::ANA => chars.ana,
-        CharacteristicCode::INS => chars.ins,
-        CharacteristicCode::CRE => chars.cre,
-        CharacteristicCode::DIS => chars.dis,
-        CharacteristicCode::FOC => chars.foc,
-        CharacteristicCode::COM => chars.com,
-        CharacteristicCode::PRE => chars.pre,
-        CharacteristicCode::ELO => chars.elo,
-        CharacteristicCode::SAV => chars.sav,
-        CharacteristicCode::BEA => chars.bea,
-        CharacteristicCode::WRM => chars.wrm,
-        CharacteristicCode::SIG => chars.sig,
-        CharacteristicCode::HEA => chars.hea,
-        CharacteristicCode::TAC => chars.tac,
-        CharacteristicCode::OLF => chars.olf,
-        CharacteristicCode::TAS => chars.tas,
-        CharacteristicCode::ITU => chars.itu,
-        CharacteristicCode::EGO => chars.ego,
-        CharacteristicCode::SLF => chars.slf,
-        CharacteristicCode::OPN => chars.opn,
-        CharacteristicCode::BLG => chars.blg,
-        CharacteristicCode::EXT => chars.ext,
-        CharacteristicCode::CNF => chars.cnf,
-        CharacteristicCode::AGG => chars.agg,
-        CharacteristicCode::TRS => chars.trs,
-        CharacteristicCode::CPS => chars.cps,
+    CharacterCharacteristics::record_value(chars, code)
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Compact equipment domain badge used in `[GM Vault & Session Index]` summaries.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum GearDomainTag {
+        Med => { code: "MED", label: "Medical" },
+        Drn => { code: "DRN", label: "Drone" },
+        Com => { code: "COM", label: "Comms" },
+        Opt => { code: "OPT", label: "Optics" },
+        Tech => { code: "TECH", label: "Technical" },
+        Ord => { code: "ORD", label: "Ordnance" },
+        Surv => { code: "SURV", label: "Survival" },
+        Ammo => { code: "AMMO", label: "Ammunition" },
+        Edc => { code: "EDC", label: "Everyday Carry" },
+        Cust => { code: "CUST", label: "Custom" },
+        Misc => { code: "MISC", label: "Miscellaneous" },
+    }
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Whether an item is worn/ready for instant action or packed/stowed inside a container.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum CarryZoneKind {
+        ReadyWorn => { code: "ready_worn", label: "Ready / Worn" },
+        PackStowed => { code: "pack_stowed", label: "Pack / Stowed" },
     }
 }
 
@@ -111,31 +104,8 @@ pub fn parse_skill_category_filter(raw: &str) -> Result<Vec<SkillCategory>, Stri
         if token.is_empty() {
             continue;
         }
-        let upper = token.to_ascii_uppercase().replace(['-', ' '], "_");
-        let cat = SkillCategory::from_code_str(&upper).or(match upper.as_str() {
-            "TECH" | "TECHNOLOGY" | "ENG" | "ENGINEERING" | "REPAIR" | "CRAFT" => {
-                Some(SkillCategory::Technical)
-            }
-            "MED" | "MEDICINE" | "SURGERY" | "FIRST_AID" | "BIO" | "BIOLOGY" => {
-                Some(SkillCategory::Medical)
-            }
-            "CYB" | "HACKING" | "EW" | "SIGINT" | "COMMS" | "DIGITAL" | "COMPUTING" => {
-                Some(SkillCategory::Cyber)
-            }
-            "SCI" | "CHEMISTRY" | "PHYSICS" | "MATH" => Some(SkillCategory::Science),
-            "ATH" | "ATHLETICS" | "PARKOUR" => Some(SkillCategory::Athletic),
-            "CMB" | "GUNS" | "MARKSMANSHIP" | "MELEE" | "TACTICAL" | "WEAPONS" => {
-                Some(SkillCategory::Combat)
-            }
-            "SOC" | "PERSUASION" | "LANGUAGE" | "SOCIAL_INFLUENCE" => Some(SkillCategory::Social),
-            "FLD" | "STEALTH" | "SURVIVAL" | "PERCEPTION" | "TRADECRAFT" => {
-                Some(SkillCategory::Fieldcraft)
-            }
-            "ART" | "ARTS" | "MUSIC" | "CULINARY" => Some(SkillCategory::Artistic),
-            "KNO" | "HUMANITIES" | "ACADEMIC" => Some(SkillCategory::Knowledge),
-            _ => None,
-        });
-        match cat {
+        let normalized = token.replace(['-', ' '], "_");
+        match SkillCategory::from_code_str(&normalized) {
             Some(c) if !parsed.contains(&c) => parsed.push(c),
             Some(_) => {}
             None => {
@@ -153,7 +123,7 @@ pub fn parse_skill_category_filter(raw: &str) -> Result<Vec<SkillCategory>, Stri
     Ok(parsed)
 }
 
-fn map_gear_domain(category: &str, item_id: &str) -> &'static str {
+fn map_gear_domain(category: &str, item_id: &str) -> GearDomainTag {
     let cat_low = category.trim().to_ascii_lowercase();
     let id_low = item_id.trim().to_ascii_lowercase();
     if cat_low.contains("med")
@@ -161,38 +131,38 @@ fn map_gear_domain(category: &str, item_id: &str) -> &'static str {
         || id_low.contains("ifak")
         || id_low.contains("med")
     {
-        "MED"
+        GearDomainTag::Med
     } else if cat_low.contains("drone") || id_low.starts_with("drone_") {
-        "DRN"
+        GearDomainTag::Drn
     } else if cat_low.contains("comms")
         || id_low.contains("comms")
         || id_low.contains("radio")
         || id_low.contains("jammer")
     {
-        "COM"
+        GearDomainTag::Com
     } else if cat_low.contains("optic")
         || id_low.starts_with("optic:")
         || id_low.contains("nvg")
         || id_low.contains("thermal")
     {
-        "OPT"
+        GearDomainTag::Opt
     } else if cat_low.contains("tech")
         || id_low.contains("cyber")
         || id_low.contains("analyzer")
         || id_low.contains("lockpick")
     {
-        "TECH"
+        GearDomainTag::Tech
     } else if cat_low.contains("ordnance") || id_low.starts_with("ordnance:") {
-        "ORD"
+        GearDomainTag::Ord
     } else if cat_low.contains("survival") || id_low.contains("eva") || id_low.contains("hydration")
     {
-        "SURV"
+        GearDomainTag::Surv
     } else if cat_low.contains("ammo") || id_low.starts_with("ammo_") {
-        "AMMO"
+        GearDomainTag::Ammo
     } else if cat_low.contains("edc") || id_low.starts_with("edc_") {
-        "EDC"
+        GearDomainTag::Edc
     } else {
-        "MISC"
+        GearDomainTag::Misc
     }
 }
 
@@ -241,19 +211,23 @@ fn shorten_item_slug(raw_id: &str, custom_name: Option<&str>) -> String {
     s.chars().take(22).collect()
 }
 
-fn is_stowed_slot(carry_slot: &str, container_id: Option<&str>) -> bool {
+fn classify_carry_zone(carry_slot: &str, container_id: Option<&str>) -> CarryZoneKind {
     if container_id.is_some_and(|c| !c.trim().is_empty()) {
-        return true;
+        return CarryZoneKind::PackStowed;
     }
     let trimmed = carry_slot.trim();
     if trimmed.is_empty() {
-        return false;
+        return CarryZoneKind::ReadyWorn;
     }
     if let Some(kind) = CarrySlotKind::from_code_str(trimmed) {
-        return kind.is_pack_slot();
+        return if kind.is_pack_slot() {
+            CarryZoneKind::PackStowed
+        } else {
+            CarryZoneKind::ReadyWorn
+        };
     }
     let low = trimmed.to_ascii_lowercase();
-    [
+    if [
         "pack",
         "backpack",
         "rucksack",
@@ -265,6 +239,15 @@ fn is_stowed_slot(carry_slot: &str, container_id: Option<&str>) -> bool {
     ]
     .iter()
     .any(|kw| low.contains(kw))
+    {
+        CarryZoneKind::PackStowed
+    } else {
+        CarryZoneKind::ReadyWorn
+    }
+}
+
+fn is_stowed_slot(carry_slot: &str, container_id: Option<&str>) -> bool {
+    classify_carry_zone(carry_slot, container_id) == CarryZoneKind::PackStowed
 }
 
 #[derive(Debug, Clone)]
@@ -307,7 +290,7 @@ fn collect_normalized_equipment(sheet: &CharacterSheetRecord) -> Vec<NormalizedC
             .or_else(|| resolved.as_ref().map(|r| r.name.clone()))
             .unwrap_or_else(|| ce.item_id.clone());
         let domain = if is_custom {
-            "CUST".to_string()
+            GearDomainTag::Cust.to_string()
         } else {
             map_gear_domain(category, &ce.item_id).to_string()
         };
@@ -679,8 +662,8 @@ pub fn build_character_summary_digest(sheet: &CharacterSheetRecord) -> Character
         .iter()
         .filter(|(_, rank)| **rank > 0)
         .map(|(sid, rank)| TopSkillEntry {
-            skill_id: sid.clone(),
-            name: lookup_skill_node(sid).map_or_else(|| sid.clone(), |s| s.name.to_string()),
+            skill_id: sid.to_string(),
+            name: lookup_skill_node(sid).map_or_else(|| sid.to_string(), |s| s.name.to_string()),
             rank: *rank,
         })
         .collect();
@@ -825,7 +808,7 @@ pub fn query_character_skills_digest(
         };
     }
 
-    let skills_usize: BTreeMap<String, usize> = sheet
+    let skills_usize: BTreeMap<SkillId, usize> = sheet
         .map(|s| {
             s.skills
                 .iter()
@@ -1036,8 +1019,11 @@ mod tests {
         };
         sheet.characteristics.ana = 14;
         sheet.characteristics.for_stat = 13;
-        sheet.skills.insert("digital_ai_literacy".to_string(), 3);
-        sheet.skills.insert("pistols".to_string(), 2);
+        sheet.skills
+            .insert(satya_schema::SkillId::from_static("digital_ai_literacy"), 3);
+        sheet
+            .skills
+            .insert(satya_schema::SkillId::from_static("pistols"), 2);
         sheet
     }
 

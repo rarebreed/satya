@@ -37,7 +37,7 @@ use satya_engine::{
     TacticalTriadEvaluation, TaskGateClass, TaskGateResolution, ToolDependency, ToolQualityTier,
     compute_contested_cascade_odds_with_mode,
 };
-use satya_schema::{CodedEnum, RulesChapterDocument, RulesChapterSummary, RulesSearchHit};
+use satya_schema::{RulesChapterDocument, RulesChapterSummary, RulesSearchHit};
 
 macro_rules! impl_from_fields {
     ($Src:ty => $Dst:ty { $($field:ident),+ $(,)? }) => {
@@ -1032,13 +1032,15 @@ pub fn paired_list_cascade_pmfs(
     let cm = unwrap_py_enum_or(mode, CarryMode::MarkovStep);
     Ok(satya_engine::paired_list_cascade_pmfs(
         num_pairs,
-        sides,
-        characteristic_c,
-        delta_over,
-        delta_under,
-        cm,
-        count_under_as_success,
-        invert_feedback,
+        &satya_engine::CascadeRollConfig::simple(
+            sides,
+            characteristic_c,
+            delta_over,
+            delta_under,
+            cm,
+            count_under_as_success,
+            invert_feedback,
+        ),
     ))
 }
 
@@ -1063,15 +1065,17 @@ pub fn paired_list_signed_margin_pmfs(
     Ok(PySignedCascadeResult::from(
         satya_engine::paired_list_signed_margin_pmfs(
             num_pairs,
-            sides,
-            characteristic_c,
-            delta_over,
-            delta_under,
-            cm,
-            count_under_as_success,
-            invert_feedback,
-            br,
-            ma,
+            &satya_engine::CascadeRollConfig {
+                sides,
+                characteristic_c,
+                delta_over,
+                delta_under,
+                mode: cm,
+                count_under_as_success,
+                invert_feedback,
+                botch_rule: br,
+                margin_aggregation: ma,
+            },
         ),
     ))
 }
@@ -1537,7 +1541,7 @@ pub fn evaluate_two_component_action_cost(
         status_time_penalty,
         is_concussed_or_dazed,
     };
-    let res = satya_engine::evaluate_combat_action_cost(
+    let res = satya_engine::evaluate_combat_action_cost(satya_engine::CombatActionCostInput {
         base_tc_decide,
         base_tc_act,
         d_cog,
@@ -1546,8 +1550,8 @@ pub fn evaluate_two_component_action_cost(
         tempo_allocated,
         weapon_balance_b,
         min_total_tc_floor,
-        &tf,
-    );
+        time_factor_params: &tf,
+    });
     to_py_object(py, &res)
 }
 

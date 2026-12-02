@@ -8,7 +8,7 @@ use crate::wasm_client::wizard::{CharacterWizardState, render_character_wizard};
 use crate::wasm_client::wizard_views_stats::WIZ_DICE_ICON_SVG;
 use satya_campaign::{FactionArchetypeId, FactionArchetypeSpec};
 use satya_engine::{
-    CareerTermConfig, FormativeLifeEventId, LifeEventChoiceBranch, LifepathBuildConfig,
+    CareerTermConfig, FormativeLifeEventId, HasPsyche, LifeEventChoiceBranch, LifepathBuildConfig,
     MAX_CAREER_TERMS, PersonalHobbyId, resolve_formative_life_event,
 };
 use wasm_bindgen::prelude::*;

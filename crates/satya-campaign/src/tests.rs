@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use satya_engine::character_audit::verify_character_sheet_legality;
+use satya_engine_character::character_audit::verify_character_sheet_legality;
 use satya_schema::CharacterSheetRecord;
 
 use crate::faction_templates::{AwakenedFactionId, FactionArchetypeId};
@@ -49,8 +49,10 @@ fn test_compile_party_hooks_generates_character_and_entanglement_hooks() {
     pc1.characteristics.opn = 17;
     pc1.characteristics.blg = 16;
     pc1.characteristics.cps = 16;
-    pc1.skills
-        .insert("clinical_diagnosis_internal_medicine".to_string(), 5);
+    pc1.skills.insert(
+        satya_schema::SkillId::from_static("clinical_diagnosis_internal_medicine"),
+        5,
+    );
 
     let mut pc2 = CharacterSheetRecord {
         character_id: "pc-reeves".to_string(),
