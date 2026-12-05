@@ -2,7 +2,7 @@
 
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · **Part I:** *Quick-Start Introduction* · [Preface](preface.md) · [History & The AI Revolution](../02-world-of-2035/history_and_ai_revolution.md) · [Factions of 2035](../03-minds-and-factions/factions_of_2035.md) · [Genre Essay: Beyond Cyberpunk & Transhumanism](../06-essays-and-comparisons/genre_beyond_cyberpunk_and_transhumanism.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
-***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 24-chapter compendium first.
+***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 25-chapter compendium first.
 
 ---
 

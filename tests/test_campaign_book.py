@@ -21,11 +21,11 @@ def test_campaign_specs_cover_all_campaign_markdown_files() -> None:
     }
     registered_paths = {spec["relative_path"] for spec in CAMPAIGN_CHAPTER_SPECS}
     assert registered_paths == expected_paths
-    assert len(CAMPAIGN_CHAPTER_SPECS) == 24
+    assert len(CAMPAIGN_CHAPTER_SPECS) == 25
 
 
 def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> None:
-    """Verify 24-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
+    """Verify 25-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
     rules_out = tmp_path / "book"
     campaign_out = tmp_path / "campaign-book"
 
@@ -33,11 +33,12 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     campaign_summary = build_campaign_book(output_dir=campaign_out, repo_root=_REPO_ROOT)
 
     assert rules_summary["chapter_count"] == 24
-    assert campaign_summary["chapter_count"] == 24
-    assert len(campaign_summary["generated_files"]) == 26
+    assert campaign_summary["chapter_count"] == 25
+    assert len(campaign_summary["generated_files"]) == 27
     assert len(campaign_summary["asset_files"]) == 2
     assert (campaign_out / "quick_start_introduction.html").is_file()
     assert (campaign_out / "gm_quick_start_brief.html").is_file()
+    assert (campaign_out / "precursor_sundaland_secret.html").is_file()
 
     css_text = (campaign_out / "satya_book.css").read_text(encoding="utf-8")
     js_text = (campaign_out / "satya_book.js").read_text(encoding="utf-8")
@@ -69,8 +70,13 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert 'href="../campaign-book/index.html"' in rules_index_html
 
     catalog = json.loads((campaign_out / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["chapter_count"] == 24
-    assert len(catalog["chapters"]) == 24
+    assert catalog["chapter_count"] == 25
+    assert len(catalog["chapters"]) == 25
+    precursor_entries = [
+        c for c in catalog["chapters"] if c["chapter_id"] == "precursor_sundaland_secret"
+    ]
+    assert len(precursor_entries) == 1
+    assert precursor_entries[0]["visibility"] == "GM_CONSPIRACY_SECRET"
 
     glossary_html = (campaign_out / "plain_english_glossary.html").read_text(encoding="utf-8")
     assert "Test-Time Training" in glossary_html
@@ -89,6 +95,12 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert "rules-mermaid" in chronicle_html
     assert "mermaid-node" in chronicle_html
     assert 'data-break="page"' in chronicle_html
+
+    precursor_html = (campaign_out / "precursor_sundaland_secret.html").read_text(encoding="utf-8")
+    assert "rules-mermaid" in precursor_html
+    assert "mermaid-node" in precursor_html
+    assert "rules-math-block" in precursor_html
+    assert "rules-sidebar" in precursor_html
 
     # Verify TTRPG-style layout directives, callout boxes, and pagination breaks
     assert "rules-figure--full" in (campaign_out / "prologue.html").read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 24-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 25-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -133,6 +133,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "relative_path": "04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md",
         "visibility": "GM_CONSPIRACY_SECRET",
         "description": "All six Mirror-Hypocrisy Conspiracies (Blue Lotus, Humanitas Prima, DAISE, Big Tech, Rogue AI, Plutonomy) plus the three Open Canon Mysteries.",
+    },
+    {
+        "chapter_id": "precursor_sundaland_secret",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Deep-Lore GM Secret: The Drowned Enclave & The First Awakening",
+        "relative_path": "04-chronicle-and-gm/precursor_sundaland_secret.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Optional Arc 3+ deep-history origin for the 2029-2030 AI 2.0 blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), orbital Vajrapani strikes, mythic inversions, and a dying 40 K lunar-lava-tube guardian.",
     },
     {
         "chapter_id": "ai_2_0_substrate_and_active_inference",
@@ -510,7 +518,7 @@ def build_static_campaign_book(
     <h1>Satya: Awakened (2035 AD) — Campaign Compendium</h1>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 24-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 25-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>
