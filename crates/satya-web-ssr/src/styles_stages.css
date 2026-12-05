@@ -19,23 +19,30 @@
 }
 .notebook-header {
     display: flex;
-    flex-direction: column;
-    gap: 7px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 7px;
     margin-bottom: 8px;
     flex-shrink: 0;
 }
-.notebook-title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
+.notebook-header-title {
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 .notebook-tabs {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 5px;
+    flex: 1 1 240px;
+    min-inline-size: 0;
+}
+.notebook-header > #canvas-map-pill {
+    flex-shrink: 0;
+    margin-left: auto;
+    max-inline-size: 100%;
 }
 .notebook-tab {
     display: inline-flex;

@@ -2,13 +2,18 @@
 //!
 //! Companion to [`crate::protocol`], re-exported flatly via `pub use crate::protocol_map_ai::*;`.
 
+use crate::character::CharacterSheetRecord;
 use crate::events::{
-    AiGmOperatingMode, AiGmTurnStatus, ChannelContext, CombatStance, LogLevel,
-    McpToolInvocationRecord, MessageVisibility, TokenPlacement,
+    AiGmOperatingMode, AiGmTurnStatus, ChannelContext, ChatMessageEvent, CombatStance, LogLevel,
+    McpToolInvocationRecord, MessageVisibility, OutcomeTier, TokenPlacement,
 };
-use crate::protocol::{GmMemoryNoteRecord, default_true_flag};
+use crate::protocol::{
+    AiProviderKind, CombatTrackerState, GmMemoryNoteRecord, ai_provider_default_on_empty,
+    default_true_flag,
+};
 use crate::tactical_map_dto::*;
 use crate::types::{Participant, SessionMode, SessionRole};
+use crate::world_clocks_dto::SessionWorldLedger;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -53,17 +58,17 @@ pub struct GmRollRequest {
     #[serde(default)]
     pub delta_over: Option<i32>,
     /// Optional GM resistance mode (`"tiered_single_pair"` default, `"full_cascade"`, or `"uncontested"`).
-    #[serde(default)]
-    pub gm_resistance_mode: Option<String>,
+    #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+    pub gm_resistance_mode: Option<crate::roll_rules::RollResistanceMode>,
     /// Optional contested tie-breaking rule (`"hybrid_signed_margin"` default, `"strict_signed_margin"`, or `"active_player_wins_ties"`).
-    #[serde(default)]
-    pub tie_rule: Option<String>,
+    #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+    pub tie_rule: Option<crate::roll_rules::ContestedTieRule>,
     /// Optional cascade carry-over mode (`"markov_step"`, `"cumulative_snowball"`, or `"linear_margin"`).
-    #[serde(default)]
-    pub carry_mode: Option<String>,
+    #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+    pub carry_mode: Option<crate::roll_rules::CarryMode>,
     /// Optional botch severity rule (`"closest_miss"`, `"ceiling_breach"`, or `"overrun_k"`).
-    #[serde(default)]
-    pub botch_rule: Option<String>,
+    #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+    pub botch_rule: Option<crate::roll_rules::BotchRule>,
     /// Optional Satya combat stance.
     #[serde(default)]
     pub combat_stance: Option<CombatStance>,
@@ -573,6 +578,31 @@ impl GmMapUpdateRequest {
             .retain(|node| node.visibility != MessageVisibility::GmOnly);
         filtered
     }
+
+    /// Returns the props placed on `floor_index`, handling both single-floor (`floors.is_empty()`)
+    /// and multi-floor battlemaps uniformly.
+    #[must_use]
+    pub fn props_on_floor(&self, floor_index: i32) -> &[MapPropPlacement] {
+        if self.floors.is_empty() {
+            &self.props
+        } else {
+            self.floors
+                .iter()
+                .find(|f| f.floor_index == floor_index)
+                .map_or(self.props.as_slice(), |f| f.props.as_slice())
+        }
+    }
+}
+
+crate::define_wire_enum! {
+    /// Event category triggering an AI Game Master turn (`POST /internal/ai-gm/events`).
+    #[derive(Default)]
+    pub enum AiTurnTriggerKind [count = 3] {
+        #[default]
+        Chat => ("CHAT", "Chat"),
+        Mechanics => ("MECHANICS", "Mechanics"),
+        ScenarioBeat => ("SCENARIO_BEAT", "Scenario Beat"),
+    }
 }
 
 /// Webhook payload dispatched from `satya-signaling` to the Python LangGraph service
@@ -589,8 +619,8 @@ pub struct AiGmTurnTriggerRequest {
     pub human_gm_user_id: Option<String>,
     /// `event_id` or `message_id` of the triggering chat message or mechanics roll.
     pub trigger_event_id: String,
-    /// Triggering event category (`"CHAT"` or `"MECHANICS"`).
-    pub trigger_kind: String,
+    /// Triggering event category (`"CHAT"`, `"MECHANICS"`, or `"SCENARIO_BEAT"`).
+    pub trigger_kind: AiTurnTriggerKind,
     /// Human [`Participant`] who triggered the AI GM turn.
     pub trigger_actor: Participant,
     /// Visibility of the triggering message (`PUBLIC`, `PRIVATE`, `GM_ONLY`).
@@ -603,7 +633,8 @@ pub struct AiGmTurnTriggerRequest {
     /// Current session roster snapshot.
     pub roster: Vec<Participant>,
     /// Configured LLM provider (`"ollama"`, `"google_genai"`, `"openai"`, `"anthropic"`).
-    pub provider: String,
+    #[serde(default, with = "ai_provider_default_on_empty")]
+    pub provider: AiProviderKind,
     /// Configured reasoning model ID.
     pub model_id: String,
     /// Optional multimodal vision model ID.
@@ -855,8 +886,8 @@ pub struct AiPlayerConfig {
     #[serde(default)]
     pub persona_prompt: Option<String>,
     /// Optional LLM provider override (`"ollama"`, `"google_genai"`, `"openai"`, `"anthropic"`).
-    #[serde(default)]
-    pub provider: Option<String>,
+    #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+    pub provider: Option<AiProviderKind>,
     /// Optional reasoning model override.
     #[serde(default)]
     pub model_id: Option<String>,
@@ -989,7 +1020,8 @@ pub struct GmTrajectoryReportRequest {
     /// Summary of the triggering action.
     pub trigger_summary: String,
     /// LLM provider identifier.
-    pub llm_provider: String,
+    #[serde(default, with = "ai_provider_default_on_empty")]
+    pub llm_provider: AiProviderKind,
     /// Reasoning model ID.
     pub reasoning_model_id: String,
     /// Optional vision model ID.
@@ -1024,4 +1056,57 @@ pub struct GmTrajectoryReportRequest {
     /// Bounded batch of turn-scoped `INFO`/`WARN`/`ERROR` log entries to persist to `system-logs` (Topic 9).
     #[serde(default)]
     pub turn_logs: Vec<GmSessionLogEntry>,
+}
+
+/// Player-visible context snapshot returned by `GET /api/player-ai/sessions/:session_id/context`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlayerAiSessionContextResponse {
+    pub session_id: String,
+    pub player_user_id: String,
+    pub player_display_name: String,
+    pub persona_prompt: String,
+    pub roster: Vec<Participant>,
+    pub character_sheet: Option<CharacterSheetRecord>,
+    pub combat_tracker: Option<CombatTrackerState>,
+    pub active_map: Option<GmMapUpdateRequest>,
+    pub public_npcs: Vec<SessionNpcEntry>,
+    pub world_ledger: SessionWorldLedger,
+    pub recent_messages: Vec<ChatMessageEvent>,
+}
+
+/// Typed response returned by `POST /api/player-ai/sessions/:session_id/roll`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlayerAiRollResponse {
+    pub status: String,
+    pub event_id: String,
+    pub session_id: String,
+    pub player_user_id: String,
+    pub actor_display_name: String,
+    pub check_category: String,
+    pub combat_technique: Option<String>,
+    pub effective_tn: i32,
+    pub rolled_pairs: Vec<(i32, i32)>,
+    pub successes_counted: i32,
+    pub signed_margin: i32,
+    pub degree_of_success: OutcomeTier,
+    pub effective_tc: Option<i32>,
+    pub next_action_tick: Option<u32>,
+    pub notes: Option<String>,
+}
+
+/// Webhook payload dispatched from `satya-signaling` to `POST /internal/ai-player/events`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AiPlayerTurnTriggerRequest {
+    pub session_id: String,
+    pub player_user_id: String,
+    pub player_display_name: String,
+    pub persona_prompt: String,
+    pub roster: Vec<Participant>,
+    pub character_sheet: Option<CharacterSheetRecord>,
+    pub combat_tracker: Option<CombatTrackerState>,
+    pub active_map: Option<GmMapUpdateRequest>,
+    pub content: String,
+    pub auto_trigger_gm: bool,
+    pub provider: AiProviderKind,
+    pub model_id: String,
 }

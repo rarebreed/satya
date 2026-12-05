@@ -1268,7 +1268,7 @@ pub fn build_procedural_map_request_with_options(
                 facing_deg,
                 elevation_cm: 0,
                 floor_index: 0,
-                stance_pose: pose.to_string(),
+                stance_pose: satya_schema::TokenStanceKind::from_stance_str(pose),
                 portrait_url: None,
                 pos_x_cm: Some(x * 100 + 50),
                 pos_y_cm: Some(y * 100 + 50),

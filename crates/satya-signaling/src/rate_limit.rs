@@ -1,32 +1,88 @@
-//! Sliding-window anti-bot rate limiter, trusted-proxy client IP extractor, and constant-time equality.
+//! In-memory sliding-window rate limiting, typed [`RateLimitBucket`] keys, trusted-proxy client
+//! IP extraction, and cryptographic timing helpers re-exported from [`satya_session_store`].
 
-use axum::http::HeaderMap;
 use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
-use tokio::sync::RwLock;
 
-const MAX_RATE_LIMIT_BUCKETS: usize = 16_384;
+use axum::http::HeaderMap;
+pub use satya_session_store::{ct_eq_str, fnv1a64};
+use tokio::sync::Mutex;
 
-/// Lock-light in-memory sliding-window rate limiter keyed by `(bucket, identity)`.
+use crate::api_auth::ApiError;
+
+/// Canonical fixed buckets for [`RateLimiter`] enforcement across public endpoints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RateLimitBucket {
+    /// Account registrations per client IP (`"register_ip"`).
+    RegisterIp,
+    /// Login attempts per client IP (`"login_ip"`).
+    LoginIp,
+    /// Login attempts per normalized username (`"login_user"`).
+    LoginUser,
+    /// Password recovery requests per client IP (`"recovery_ip"`).
+    RecoveryIp,
+    /// Password recovery confirmations per client IP (`"recovery_confirm_ip"`).
+    RecoveryConfirmIp,
+    /// Session creations per authenticated user (`"session_create"`).
+    SessionCreateUser,
+    /// Session joins per client IP (`"session_join_ip"`).
+    SessionJoinIp,
+    /// Session joins per authenticated user (`"session_join_user"`).
+    SessionJoinUser,
+    /// Session resumes per authenticated user (`"session_resume"`).
+    SessionResumeUser,
+    /// Campaign creations per authenticated GM (`"campaign_create"`).
+    CampaignCreateUser,
+    /// GM/session directory searches per authenticated user (`"dir_search"`).
+    DirectorySearchUser,
+    /// Join requests per authenticated user (`"join_request"`).
+    JoinRequestUser,
+}
+
+impl RateLimitBucket {
+    /// Stable wire/log bucket key matching legacy telemetry strings.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RegisterIp => "register_ip",
+            Self::LoginIp => "login_ip",
+            Self::LoginUser => "login_user",
+            Self::RecoveryIp => "recovery_ip",
+            Self::RecoveryConfirmIp => "recovery_confirm_ip",
+            Self::SessionCreateUser => "session_create",
+            Self::SessionJoinIp => "session_join_ip",
+            Self::SessionJoinUser => "session_join_user",
+            Self::SessionResumeUser => "session_resume",
+            Self::CampaignCreateUser => "campaign_create",
+            Self::DirectorySearchUser => "dir_search",
+            Self::JoinRequestUser => "join_request",
+        }
+    }
+}
+
+/// Sliding-window rate limiter keyed by `(bucket, subject)`.
 #[derive(Debug, Default)]
 pub struct RateLimiter {
-    windows: RwLock<HashMap<(String, String), VecDeque<Instant>>>,
+    windows: Mutex<HashMap<(String, String), VecDeque<Instant>>>,
 }
 
 impl RateLimiter {
     /// Creates an empty [`RateLimiter`].
     #[must_use]
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            windows: Mutex::new(HashMap::new()),
+        }
     }
 
-    /// Checks whether `(bucket, identity)` is within `limit` requests over `window`,
-    /// recording the current timestamp if allowed or returning `Err(retry_after_secs)`.
+    /// Checks whether `(bucket, subject)` is under `limit` events in `window`, recording a hit if allowed.
+    ///
+    /// Returns `Ok(())` when allowed or `Err(retry_after_secs)` when throttled.
     pub async fn check_and_record(
         &self,
         bucket: &str,
-        identity: &str,
+        subject: &str,
         limit: usize,
         window: Duration,
     ) -> Result<(), u64> {
@@ -34,95 +90,87 @@ impl RateLimiter {
             return Err(window.as_secs().max(1));
         }
         let now = Instant::now();
-        let cutoff = now.checked_sub(window).unwrap_or(now);
-        let key = (bucket.to_string(), identity.to_string());
-
-        let mut guard = self.windows.write().await;
-        // Prune completely expired buckets periodically when map grows
-        if guard.len() > 2048 {
-            guard.retain(|_, q| q.back().is_some_and(|ts| *ts > cutoff));
+        let mut guard = self.windows.lock().await;
+        if guard.len() > 20_000 {
+            guard.retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < window));
         }
-        // Bound map growth against IP/username spray DoS
-        if guard.len() >= MAX_RATE_LIMIT_BUCKETS && !guard.contains_key(&key) {
-            let excess = guard.len() - MAX_RATE_LIMIT_BUCKETS + 1;
-            let mut oldest: Vec<((String, String), Instant)> = guard
-                .iter()
-                .map(|(k, q)| (k.clone(), q.back().copied().unwrap_or(now)))
-                .collect();
-            oldest.sort_by_key(|(_, ts)| *ts);
-            for (evict_key, _) in oldest.into_iter().take(excess) {
-                guard.remove(&evict_key);
-            }
+        let q = guard
+            .entry((bucket.to_string(), subject.to_string()))
+            .or_default();
+        while q.front().is_some_and(|t| now.duration_since(*t) >= window) {
+            q.pop_front();
         }
-
-        let queue = guard.entry(key).or_default();
-        while let Some(&front) = queue.front() {
-            if front <= cutoff {
-                queue.pop_front();
-            } else {
-                break;
-            }
+        if q.len() >= limit {
+            let oldest = *q.front().expect("non-empty window queue");
+            let remaining = window.saturating_sub(now.duration_since(oldest));
+            let retry_secs = remaining.as_secs().max(1);
+            tracing::warn!(
+                rate_limit_bucket = %bucket,
+                subject_hash = %format!("{:016x}", fnv1a64(subject.as_bytes())),
+                retry_after_secs = retry_secs,
+                "Sliding-window rate limit exceeded"
+            );
+            return Err(retry_secs);
         }
-
-        if queue.len() >= limit {
-            let oldest = queue.front().copied().unwrap_or(now);
-            let elapsed = now.saturating_duration_since(oldest);
-            let remaining = window.saturating_sub(elapsed).as_secs().max(1);
-            return Err(remaining);
-        }
-
-        queue.push_back(now);
+        q.push_back(now);
         Ok(())
+    }
+
+    /// Enforces `bucket` for `subject` returning an [`ApiError::too_many_requests`] on limit exceed.
+    pub async fn enforce(
+        &self,
+        bucket: RateLimitBucket,
+        subject: &str,
+        limit: usize,
+        window: Duration,
+        label: &str,
+    ) -> Result<(), ApiError> {
+        self.check_and_record(bucket.as_str(), subject, limit, window)
+            .await
+            .map_err(|retry| {
+                ApiError::too_many_requests(
+                    format!("{label} rate limit exceeded; retry in {retry}s"),
+                    Some(retry),
+                )
+            })
     }
 }
 
-/// Returns the configured number of trusted reverse-proxy hops (`SATYA_TRUSTED_PROXY_HOPS`, default `0`).
+/// Number of trusted reverse-proxy hops (`SATYA_TRUSTED_PROXY_HOPS`), defaulting to `0` (use TCP peer).
 #[must_use]
 pub fn trusted_proxy_hops() -> usize {
     std::env::var("SATYA_TRUSTED_PROXY_HOPS")
         .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
+        .and_then(|s| s.trim().parse::<usize>().ok())
         .unwrap_or(0)
+        .min(8)
 }
 
-/// Extracts the caller IP address for per-IP throttling.
-///
-/// Uses `peer_ip` directly when `SATYA_TRUSTED_PROXY_HOPS` is `0` (default) so spoofed
-/// `X-Forwarded-For` / `X-Real-IP` headers cannot bypass rate limits. When `trusted_hops > 0`,
-/// selects the rightmost proxy-appended hop from `X-Forwarded-For`.
+/// Extracts client IP from peer address, honoring `X-Forwarded-For` / `X-Real-IP` only when
+/// `SATYA_TRUSTED_PROXY_HOPS > 0`.
 #[must_use]
 pub fn extract_client_ip(headers: &HeaderMap, peer_ip: Option<IpAddr>) -> String {
     let hops = trusted_proxy_hops();
-    if hops > 0
-        && let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
-    {
-        let entries: Vec<&str> = xff
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
-        if !entries.is_empty() {
-            let idx = entries.len().saturating_sub(hops);
-            return entries[idx].to_string();
+    if hops > 0 {
+        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            let addrs: Vec<&str> = xff
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !addrs.is_empty() {
+                let idx = addrs.len().saturating_sub(hops);
+                return addrs[idx].to_string();
+            }
+        }
+        if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+            let clean = xri.trim();
+            if !clean.is_empty() {
+                return clean.to_string();
+            }
         }
     }
     peer_ip
         .map(|ip| ip.to_string())
-        .unwrap_or_else(|| "local".to_string())
-}
-
-/// Constant-time string comparison for bearer tokens and HMAC hex signatures.
-#[must_use]
-pub fn ct_eq_str(a: &str, b: &str) -> bool {
-    let ab = a.as_bytes();
-    let bb = b.as_bytes();
-    let len_diff = ab.len() ^ bb.len();
-    let max_len = ab.len().max(bb.len());
-    let mut acc: usize = len_diff;
-    for i in 0..max_len {
-        let x = ab.get(i).copied().unwrap_or(0);
-        let y = bb.get(i).copied().unwrap_or(0);
-        acc |= usize::from(x ^ y);
-    }
-    std::hint::black_box(acc) == 0
+        .unwrap_or_else(|| "unknown".to_string())
 }

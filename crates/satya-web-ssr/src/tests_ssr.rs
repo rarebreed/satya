@@ -13,6 +13,9 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
     assert!(html.contains(r#"data-tab-icons="true""#));
     assert!(html.contains(r#"id="menu-tab-icons-toggle""#));
     assert!(html.contains(r#"class="notebook-tab-icon""#));
+    assert!(html.contains(r#"<h2 class="notebook-header-title">Features</h2>"#));
+    assert!(html.contains(r#"aria-label="Features""#));
+    assert!(!html.contains("<h2>Tabletop Notebook</h2>"));
     let iggy_btn_idx = html.find(r#"id="tab-btn-iggy""#).unwrap();
     let iggy_tag_start = html[..iggy_btn_idx].rfind('<').unwrap();
     let iggy_btn_end = iggy_btn_idx + html[iggy_btn_idx..].find("</button>").unwrap();

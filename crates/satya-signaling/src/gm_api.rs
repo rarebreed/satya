@@ -1,31 +1,58 @@
 //! Backend AI Game Master REST endpoints (`/api/sessions/:id/gm-config`, `/api/gm/sessions/:id/*`),
-//! Co-Pilot vs. Autonomous trigger filters, and FastAPI LangGraph turn dispatch.
+//! Co-Pilot vs. Autonomous trigger filters, shared cascade/combat roll execution, and
+//! FastAPI LangGraph turn dispatch.
 
-use crate::state::SignalingAppState;
+use std::sync::Arc;
+use std::time::Duration;
+
 use axum::{
     Json,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
 };
 use rand::Rng;
 use satya_engine::{
-    ActionTimeFactorParams, CascadeEventContext, CascadeTaskParams, CombatDomain,
-    CombatTechniqueId, ContestedCascadeTaskParams, ContestedTieRule, GmResistanceMode,
-    TacticalPoolEnvelope, TacticalPoolParams, TechniqueTriadEvalParams, TechniqueTriadResolution,
-    Triad, compute_tactical_pool, evaluate_satya_cascade_task,
-    evaluate_satya_contested_cascade_task, evaluate_technique_with_triad,
+    BotchRule, CarryMode, CascadeEventContext, CascadeTaskParams, ContestedCascadeTaskParams,
+    ContestedTieRule, GmResistanceMode, TacticalPoolEnvelope, TechniqueTriadResolution, Triad,
+    evaluate_satya_cascade_task, evaluate_satya_contested_cascade_task,
 };
+pub use satya_engine::{CombatRollActionInput, evaluate_roll_combat_action_and_triad};
+use satya_maps::tactical_map::{SectorPreset, generate_procedural_sector};
+use satya_maps::tactical_map_geom::migrate_legacy_tiles_to_vector;
+use satya_maps::tactical_map_ops::sanitize_and_validate_map;
 use satya_schema::{
     AiGmOperatingMode, AiGmProviderConfig, AiGmTrajectoryEvent, AiGmTurnTriggerRequest,
-    CanvasEventType, ChannelContext, ChatMessageEvent, CombatStance, GmChatRequest,
-    GmMapUpdateRequest, GmRollRequest, LogLevel, MechanicEventType, MessageVisibility, Participant,
-    ParticipantKind, ServerWsPacket, SessionLogEvent, SessionMode, SessionRole,
+    AiTurnTriggerKind, CanvasEventType, ChannelContext, ChatMessageEvent, CombatStance,
+    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest, GmSessionLogEntry,
+    GmTrajectoryReportRequest, LogLevel, MechanicEventType, MessageVisibility, Participant,
+    ParticipantKind, RollResistanceMode, SessionLogEvent, SessionMode, SessionRole,
     TabletopCanvasEvent, TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
 };
+use satya_session_store::validation::{validate_api_key_header_safe, validate_provider_base_url};
+use serde::Serialize;
 use serde_json::json;
-use std::sync::Arc;
 use uuid::Uuid;
+
+/// Response returned by `POST /api/sessions/:session_id/gm-config`.
+#[derive(Debug, Serialize)]
+pub struct AiGmConfigStatusResponse {
+    pub status: &'static str,
+    pub session_id: String,
+    pub has_api_key: bool,
+    pub ai_gm_participant: Participant,
+}
+
+/// Response returned by `POST /api/sessions/:session_id/ai-gm/opening-scene`.
+#[derive(Debug, Serialize)]
+pub struct AiGmOpeningSceneResponse {
+    pub status: &'static str,
+    pub session_id: String,
+}
+
+use crate::ai_client::{ai_config_offline_payload, resolve_session_ai_provider_config};
+use crate::api_auth::{ApiError, AiServiceAuth, AuthUser, SessionAccess};
+use crate::map_handlers::{commit_and_broadcast_map, broadcast_role_filtered_map};
+use crate::player_ai_api::{SessionAiPlayerEntry, trigger_ai_player_turn};
+use crate::state::SignalingAppState;
 
 /// Resolves the active internal AI GM / AI Player service token from environment or config.
 ///
@@ -47,70 +74,19 @@ pub(crate) fn resolve_effective_gm_service_token(state: &SignalingAppState) -> O
         return Some(cfg_tok.to_string());
     }
     let allow_fallback = cfg.allow_dev_service_token_fallback.unwrap_or(cfg!(test));
-    if allow_fallback {
-        Some("satya_gm_secret_dev_token".to_string())
-    } else {
-        None
-    }
+    allow_fallback.then(|| "satya_gm_secret_dev_token".to_string())
 }
 
-pub(crate) fn verify_gm_service_header(
+async fn require_ai_orchestrator(
     state: &SignalingAppState,
-    headers: &HeaderMap,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    let Some(expected) = resolve_effective_gm_service_token(state) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "AI GM service token is not configured" })),
-        ));
-    };
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header for GM service" })),
-        ));
-    };
-    let clean = auth_hdr.strip_prefix("Bearer ").unwrap_or(auth_hdr).trim();
-    if clean.is_empty() || !crate::rate_limit::ct_eq_str(clean, &expected) {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid AI GM service_token" })),
-        ));
-    }
-    Ok(())
-}
-
-async fn authorize_gm_session_caller(
-    state: &Arc<SignalingAppState>,
     session_id: &str,
-    headers: &HeaderMap,
-) -> Result<crate::auth::UserAccount, (StatusCode, &'static str)> {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return Err((StatusCode::UNAUTHORIZED, "Missing Authorization header"));
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return Err((StatusCode::UNAUTHORIZED, "Invalid or expired auth token"));
-    };
-    if !crate::npcs::can_caller_orchestrate_ai_session(state, session_id, &user).await {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "Only the session GM or host can configure the AI GM",
-        ));
-    }
-    Ok(user)
-}
-
-fn gm_auth_error_response(code: StatusCode, msg: &str) -> axum::response::Response {
-    (code, Json(json!({ "error": msg }))).into_response()
-}
-
-fn build_ai_gm_internal_url(service_url: &str, path: &str) -> String {
-    let base = service_url.trim().trim_end_matches('/');
-    let rel = path.trim_start_matches('/');
-    if base.starts_with("http://") || base.starts_with("https://") {
-        format!("{base}/{rel}")
+    user: &satya_session_store::UserAccount,
+    denied_msg: &str,
+) -> Result<(), ApiError> {
+    if SessionAccess::can_orchestrate_ai_session(state, session_id, user).await {
+        Ok(())
     } else {
-        format!("http://{base}/{rel}")
+        Err(ApiError::forbidden(denied_msg))
     }
 }
 
@@ -118,76 +94,58 @@ fn build_ai_gm_internal_url(service_url: &str, path: &str) -> String {
 pub async fn update_session_gm_config_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(mut req): Json<AiGmProviderConfig>,
-) -> impl IntoResponse {
-    let user = match authorize_gm_session_caller(&state, &session_id, &headers).await {
-        Ok(u) => u,
-        Err((code, msg)) => return gm_auth_error_response(code, msg),
-    };
+) -> Result<Json<AiGmConfigStatusResponse>, ApiError> {
+    require_ai_orchestrator(
+        &state,
+        &session_id,
+        &user,
+        "Only the session GM or host can configure the AI GM",
+    )
+    .await?;
 
     if let Some(ref key) = req.api_key
         && !key.trim().is_empty()
     {
-        match crate::security::validate_api_key_header_safe(key) {
-            Ok(clean) => req.api_key = Some(clean),
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        }
+        req.api_key = Some(validate_api_key_header_safe(key).map_err(ApiError::bad_request)?);
     }
     if let Some(ref raw_url) = req.base_url
         && !raw_url.trim().is_empty()
     {
         let ai_cfg = &state.storage.config().ai_gm;
-        match crate::security::validate_provider_base_url(
-            &req.provider,
-            raw_url,
-            &ai_cfg.ollama_base_url,
-            &ai_cfg.allowed_provider_base_urls,
-        ) {
-            Ok(safe_url) => req.base_url = Some(safe_url),
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        }
+        req.base_url = Some(
+            validate_provider_base_url(
+                req.provider.code(),
+                raw_url,
+                &ai_cfg.ollama_base_url,
+                &ai_cfg.allowed_provider_base_urls,
+            )
+            .map_err(ApiError::bad_request)?,
+        );
     }
 
-    match state
+    let (ai_participant, roster) = state
         .auth
         .configure_session_ai_gm(&session_id, &user.user_id, req)
         .await
-    {
-        Ok((ai_participant, roster)) => {
-            if let Ok(sync_msg) = serde_json::to_string(&ServerWsPacket::RosterSync {
-                roster: roster.clone(),
-            }) {
-                state.broadcast_to_session(&session_id, &sync_msg).await;
-            }
-            let has_api_key = state
-                .auth
-                .get_session_gm_context(&session_id)
-                .await
-                .and_then(|(_, v)| v)
-                .and_then(|v| v.api_key)
-                .is_some_and(|k| !k.trim().is_empty());
-            (
-                StatusCode::OK,
-                Json(json!({
-                    "status": "configured",
-                    "session_id": session_id,
-                    "has_api_key": has_api_key,
-                    "ai_gm_participant": ai_participant,
-                })),
-            )
-                .into_response()
-        }
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+
+    state.broadcast_roster_sync(&session_id, &roster).await;
+    let has_api_key = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .and_then(|(_, v)| v)
+        .and_then(|v| v.api_key)
+        .is_some_and(|k| !k.trim().is_empty());
+
+    Ok(Json(AiGmConfigStatusResponse {
+        status: "configured",
+        session_id,
+        has_api_key,
+        ai_gm_participant: ai_participant,
+    }))
 }
 
 /// Verifies the active session's AI GM provider, model, and BYOK/env credentials at zero token cost
@@ -195,11 +153,15 @@ pub async fn update_session_gm_config_handler(
 pub async fn verify_session_gm_config_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err((code, msg)) = authorize_gm_session_caller(&state, &session_id, &headers).await {
-        return gm_auth_error_response(code, msg);
-    }
+    AuthUser(user): AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_ai_orchestrator(
+        &state,
+        &session_id,
+        &user,
+        "Only the session GM or host can configure the AI GM",
+    )
+    .await?;
 
     let ai_cfg = state.storage.config().ai_gm.clone();
     let vault_opt = state
@@ -207,102 +169,58 @@ pub async fn verify_session_gm_config_handler(
         .get_session_gm_context(&session_id)
         .await
         .and_then(|(_, v)| v);
-    let provider = vault_opt
-        .as_ref()
-        .map(|v| v.provider.clone())
-        .unwrap_or_else(|| ai_cfg.default_provider.clone());
-    let model_id = vault_opt
-        .as_ref()
-        .map(|v| v.model_id.clone())
-        .unwrap_or_else(|| ai_cfg.reasoning_model.clone());
-    let base_url = vault_opt
-        .as_ref()
-        .and_then(|v| v.base_url.clone())
-        .or_else(|| {
-            if provider == "ollama" {
-                Some(ai_cfg.ollama_base_url.clone())
-            } else {
-                None
-            }
-        });
-    let ephemeral_key = vault_opt.as_ref().and_then(|v| v.api_key.clone());
-    let has_api_key = ephemeral_key
+    let resolved = resolve_session_ai_provider_config(&state, vault_opt.as_ref());
+    let has_api_key = resolved
+        .ephemeral_api_key
         .as_deref()
         .is_some_and(|k| !k.trim().is_empty());
 
     let Some(service_token) = resolve_effective_gm_service_token(&state) else {
-        return (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "provider": provider,
-                "model_id": model_id,
-                "has_api_key": has_api_key,
-                "key_source": if has_api_key { "session_byok" } else { "none" },
-                "detail": "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN for both satya-server and satya_ml.ai_gm.server).",
-            })),
-        )
-            .into_response();
+        return Ok(Json(ai_config_offline_payload(
+            &resolved,
+            "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN for both satya-server and satya_ml.ai_gm.server).",
+        )));
     };
 
-    let endpoint = build_ai_gm_internal_url(&ai_cfg.service_url, "/internal/ai-gm/verify-provider");
-    let Ok(client) = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(
-            ai_cfg.connect_timeout_ms.max(100),
-        ))
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-    else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "ok": false, "detail": "Failed to build HTTP client" })),
+    let payload = json!({
+        "provider": resolved.provider.code(),
+        "model_id": resolved.model_id,
+        "base_url": resolved.base_url,
+    });
+    match state
+        .ai_client
+        .post_internal_json(
+            &crate::ai_client::InternalPostOptions {
+                service_url: &ai_cfg.service_url,
+                path: "/internal/ai-gm/verify-provider",
+                service_token: &service_token,
+                ephemeral_api_key: resolved.ephemeral_api_key.as_deref(),
+                trace_headers: None,
+                timeout: Duration::from_secs(15),
+            },
+            &payload,
         )
-            .into_response();
-    };
-
-    let mut req_builder = client
-        .post(&endpoint)
-        .bearer_auth(service_token.trim())
-        .json(&json!({
-            "provider": provider,
-            "model_id": model_id,
-            "base_url": base_url,
-        }));
-    if let Some(k) = ephemeral_key.as_deref().filter(|s| !s.trim().is_empty()) {
-        req_builder = req_builder.header("X-Satya-Provider-Key", k.trim());
-    }
-
-    match req_builder.send().await {
+        .await
+    {
         Ok(resp) => match resp.json::<serde_json::Value>().await {
             Ok(mut body) => {
                 if let Some(obj) = body.as_object_mut() {
                     obj.insert("has_api_key".to_string(), json!(has_api_key));
                 }
-                (StatusCode::OK, Json(body)).into_response()
+                Ok(Json(body))
             }
-            Err(err) => (
-                StatusCode::OK,
-                Json(json!({
-                    "ok": false,
-                    "provider": provider,
-                    "model_id": model_id,
-                    "has_api_key": has_api_key,
-                    "detail": format!("Invalid verification response from AI GM service: {err}"),
-                })),
-            )
-                .into_response(),
+            Err(err) => Ok(Json(ai_config_offline_payload(
+                &resolved,
+                format!("Invalid verification response from AI GM service: {err}"),
+            ))),
         },
-        Err(err) => (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "provider": provider,
-                "model_id": model_id,
-                "has_api_key": has_api_key,
-                "detail": format!("AI GM service at {} is unreachable ({err}). Start `pixi run python -m satya_ml.ai_gm.server --no-manage-ollama`.", ai_cfg.service_url),
-            })),
-        )
-            .into_response(),
+        Err(err) => Ok(Json(ai_config_offline_payload(
+            &resolved,
+            format!(
+                "AI GM service at {} is unreachable ({err}). Start `pixi run python -m satya_ml.ai_gm.server --no-manage-ollama`.",
+                ai_cfg.service_url
+            ),
+        ))),
     }
 }
 
@@ -310,89 +228,47 @@ pub async fn verify_session_gm_config_handler(
 pub async fn get_session_gm_usage_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err((code, msg)) = authorize_gm_session_caller(&state, &session_id, &headers).await {
-        return gm_auth_error_response(code, msg);
-    }
+    AuthUser(user): AuthUser,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_ai_orchestrator(
+        &state,
+        &session_id,
+        &user,
+        "Only the session GM or host can configure the AI GM",
+    )
+    .await?;
 
     let ai_cfg = &state.storage.config().ai_gm;
     let billing_url = "https://aistudio.google.com/usage";
     let Some(service_token) = resolve_effective_gm_service_token(&state) else {
-        return (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "error": "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
-                "billing_dashboard_url": billing_url,
-            })),
-        )
-            .into_response();
+        return Ok(Json(json!({
+            "ok": false,
+            "error": "AI GM service token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
+            "billing_dashboard_url": billing_url,
+        })));
     };
 
-    let endpoint = build_ai_gm_internal_url(
-        &ai_cfg.service_url,
-        &format!("/internal/ai-gm/usage/{session_id}"),
-    );
-    let Ok(client) = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(
-            ai_cfg.connect_timeout_ms.max(100),
-        ))
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-    else {
-        return (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "error": "Failed to build HTTP client",
-                "billing_dashboard_url": billing_url,
-            })),
+    match state
+        .ai_client
+        .get_internal_json(
+            &ai_cfg.service_url,
+            &format!("/internal/ai-gm/usage/{session_id}"),
+            &service_token,
+            Duration::from_secs(10),
         )
-            .into_response();
-    };
-
-    match client
-        .get(&endpoint)
-        .bearer_auth(service_token.trim())
-        .send()
         .await
     {
-        Ok(resp) if resp.status().is_success() => match resp.json::<serde_json::Value>().await {
-            Ok(mut body) => {
-                if let Some(obj) = body.as_object_mut() {
-                    obj.insert("ok".to_string(), json!(true));
-                }
-                (StatusCode::OK, Json(body)).into_response()
+        Ok(mut body) => {
+            if let Some(obj) = body.as_object_mut() {
+                obj.insert("ok".to_string(), json!(true));
             }
-            Err(err) => (
-                StatusCode::OK,
-                Json(json!({
-                    "ok": false,
-                    "error": format!("Invalid usage response from AI GM service: {err}"),
-                    "billing_dashboard_url": billing_url,
-                })),
-            )
-                .into_response(),
-        },
-        Ok(resp) => (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "error": format!("AI GM usage endpoint returned HTTP {}", resp.status()),
-                "billing_dashboard_url": billing_url,
-            })),
-        )
-            .into_response(),
-        Err(err) => (
-            StatusCode::OK,
-            Json(json!({
-                "ok": false,
-                "error": format!("AI GM service at {} is unreachable ({err}).", ai_cfg.service_url),
-                "billing_dashboard_url": billing_url,
-            })),
-        )
-            .into_response(),
+            Ok(Json(body))
+        }
+        Err(err) => Ok(Json(json!({
+            "ok": false,
+            "error": err.to_string(),
+            "billing_dashboard_url": billing_url,
+        }))),
     }
 }
 
@@ -400,38 +276,28 @@ pub async fn get_session_gm_usage_handler(
 pub async fn gm_session_context_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let Some((ctx, _vault)) = state.auth.get_session_gm_context(&session_id).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{session_id}' not found") })),
-        )
-            .into_response();
-    };
-    (StatusCode::OK, Json(ctx)).into_response()
+    _ai: AiServiceAuth,
+) -> Result<Json<GmContextResponse>, ApiError> {
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{session_id}' not found")))?;
+    Ok(Json(ctx))
 }
 
 /// Emits a public narration or private whisper from the AI GM at `POST /api/gm/sessions/:session_id/chat`.
 pub async fn gm_session_chat_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(req): Json<GmChatRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let Some((ctx, _vault)) = state.auth.get_session_gm_context(&session_id).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{session_id}' not found") })),
-        )
-            .into_response();
-    };
+) -> Result<Json<ChatMessageEvent>, ApiError> {
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{session_id}' not found")))?;
 
     let default_cfg = &state.storage.config().ai_gm;
     let mut sender = ctx.ai_gm_participant.unwrap_or_else(|| {
@@ -464,19 +330,17 @@ pub async fn gm_session_chat_handler(
         &ctx.roster,
     );
 
-    let Ok(meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::CHAT_MESSAGE,
-        1,
-        &session_id,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
+    let meta = state
+        .storage
+        .registry()
+        .build_metadata(
+            state.next_seq(),
+            subjects::CHAT_MESSAGE,
+            1,
+            &session_id,
+            ctx.session_mode,
         )
-            .into_response();
-    };
+        .map_err(|_| ApiError::internal("Failed to build EventMetadata"))?;
 
     let chat_event = ChatMessageEvent {
         metadata: meta,
@@ -493,18 +357,8 @@ pub async fn gm_session_chat_handler(
         is_edited: false,
     };
 
-    let _ = state.storage.log_chat_message(&chat_event).await;
     state
-        .auth
-        .record_chat_event_to_db(&session_id, &chat_event)
-        .await;
-    let pkt_str = json!({
-        "type": "CHAT_EVENT",
-        "event": chat_event
-    })
-    .to_string();
-    state
-        .send_to_users(&session_id, &delivery_ids, &pkt_str)
+        .publish_chat_message(&session_id, &chat_event, &delivery_ids)
         .await;
 
     // In Observer / AI-only sessions (no human Players), rally auto-responding AI Players after AI GM narration.
@@ -523,7 +377,7 @@ pub async fn gm_session_chat_handler(
         state
             .ensure_session_ai_players_loaded(session_id.trim())
             .await;
-        let mut auto_entries: Vec<crate::player_ai_api::SessionAiPlayerEntry> = state
+        let mut auto_entries: Vec<SessionAiPlayerEntry> = state
             .ai_players
             .read()
             .await
@@ -532,7 +386,6 @@ pub async fn gm_session_chat_handler(
             .unwrap_or_default();
         auto_entries.sort_by(|a, b| a.participant.user_id.cmp(&b.participant.user_id));
 
-        // When Action Mode combat is active, only trigger the AI Player(s) due at the earliest active tick.
         if let Some(tracker) = ctx.combat_tracker.as_ref().filter(|t| t.combat_active) {
             let min_tick = tracker
                 .combatants
@@ -584,44 +437,481 @@ pub async fn gm_session_chat_handler(
                 let body_clone = req.body.clone();
                 tokio::spawn(async move {
                     let prompt = format!(
-                        "GM Update / Scene Progression: \"{}\". Respond in character or declare your character's next action.",
-                        body_clone
+                        "GM Update / Scene Progression: \"{body_clone}\". Respond in character or declare your character's next action."
                     );
                     for entry in &auto_entries {
-                        crate::player_ai_api::trigger_ai_player_turn(
-                            &state_clone,
-                            &sid_clone,
-                            entry,
-                            &prompt,
-                            true,
-                        )
-                        .await;
+                        trigger_ai_player_turn(&state_clone, &sid_clone, entry, &prompt, true)
+                            .await;
                     }
                 });
             }
         }
     }
 
-    (StatusCode::OK, Json(chat_event)).into_response()
+    Ok(Json(chat_event))
+}
+
+/// Shared parameter struct for applying a resolved combat technique & Tactical Triad
+/// allocation to `TtrpgMechanicsEvent` and advancing the Action Mode tick tracker.
+pub(crate) struct CombatActionApplyInput<'a> {
+    pub session_id: &'a str,
+    pub actor: &'a Participant,
+    pub fatigue_level: i32,
+    pub wound_shock_index: f32,
+}
+
+/// Applies a resolved [`TechniqueTriadResolution`] + [`TacticalPoolEnvelope`] to `mech_ev`,
+/// advances `CombatTrackerState`, and broadcasts any updated Tactical Map stub.
+pub(crate) async fn apply_pre_evaluated_combat_action(
+    state: &SignalingAppState,
+    input: CombatActionApplyInput<'_>,
+    evaluated: Option<(TechniqueTriadResolution, TacticalPoolEnvelope)>,
+    mech_ev: &mut TtrpgMechanicsEvent,
+) {
+    let Some((res, env)) = evaluated else {
+        return;
+    };
+
+    if mech_ev.mechanic_type == MechanicEventType::TaskResolution {
+        mech_ev.mechanic_type = MechanicEventType::CombatAction;
+    }
+    mech_ev.action_time_cost = Some(res.action_cost.base_total_tc);
+    mech_ev.action_count_cost = Some(res.effective_tc);
+
+    let cur_tick = state
+        .auth
+        .get_session_combat_tracker(input.session_id)
+        .await
+        .map(|t| t.tick.max(1))
+        .unwrap_or(1);
+    let next_tick = cur_tick + (res.effective_tc.max(1) as u32);
+    let stance_label = format!(
+        "{} (T{}/C{}/F{})",
+        res.technique.as_str().to_uppercase(),
+        res.alloc.tempo,
+        res.alloc.control,
+        res.alloc.force
+    );
+
+    if let Ok(_tracker) = state
+        .auth
+        .update_session_combat_tracker(
+            input.session_id,
+            UpdateCombatTrackerRequest {
+                tick_delta: None,
+                combat_active: Some(true),
+                entity_id: Some(input.actor.user_id.clone()),
+                active_stance: Some(stance_label),
+                next_action_tick: Some(next_tick),
+                fatigue_level: Some(input.fatigue_level.max(0)),
+                wound_shock: Some(input.wound_shock_index.round() as i32),
+                grid_x: None,
+                grid_y: None,
+                zone_label: None,
+            },
+        )
+        .await
+        && let Some((ctx, _)) = state.auth.get_session_gm_context(input.session_id).await
+        && let Some(map) = ctx.active_map
+    {
+        broadcast_role_filtered_map(state, input.session_id, &ctx.roster, &map).await;
+    }
+
+    let triad_note = format!(
+        "combat_action(tech={}, cat={}, triad=T:{}/C:{}/F:{} [P_eff={}/P_base={}, B={}], tc={}->{}_ticks, next_tick={}, guard={}, root={:.1}, impact={:.1}, tech_delta_ext={:+}, exertion=+{})",
+        res.technique.as_str(),
+        res.category.as_str(),
+        res.alloc.tempo,
+        res.alloc.control,
+        res.alloc.force,
+        env.p_eff,
+        env.p_base,
+        env.neutral_baseline_b,
+        res.action_cost.base_total_tc,
+        res.effective_tc,
+        next_tick,
+        res.effective_guard,
+        res.effective_root,
+        res.strike_impact,
+        res.technique_delta_ext,
+        res.exertion_marks_gained
+    );
+    mech_ev.notes = match mech_ev.notes.take() {
+        Some(existing) if !existing.is_empty() => Some(format!("{existing} | {triad_note}")),
+        _ => Some(triad_note),
+    };
+}
+
+/// Shared parameter struct for evaluating, persisting, and broadcasting a `2d20xN` Cascade check.
+pub(crate) struct CascadeRollSpec<'a> {
+    pub session_id: &'a str,
+    pub session_mode: SessionMode,
+    pub actor: Participant,
+    pub target_participants: Vec<Participant>,
+    pub roster: &'a [Participant],
+    pub active_map: Option<&'a GmMapUpdateRequest>,
+    pub skill_name: String,
+    pub pool_size: usize,
+    pub attribute_tn: i32,
+    pub internal_mod: i32,
+    pub known_tool_mod: i32,
+    pub difficulty_rating: i32,
+    pub delta_over: Option<i32>,
+    pub gm_resistance_mode: Option<RollResistanceMode>,
+    pub tie_rule: Option<ContestedTieRule>,
+    pub carry_mode: Option<CarryMode>,
+    pub botch_rule: Option<BotchRule>,
+    pub combat_stance: Option<CombatStance>,
+    pub fatigue_level: i32,
+    pub wound_shock_index: f32,
+    pub combat_technique: Option<&'a str>,
+    pub tempo_pool: Option<i32>,
+    pub control_pool: Option<i32>,
+    pub force_pool: Option<i32>,
+    pub notes: Option<&'a str>,
+    pub visibility_override: Option<MessageVisibility>,
+    pub mechanic_type_override: Option<MechanicEventType>,
+    pub include_step_breakdown: bool,
+}
+
+/// Output produced by [`execute_cascade_roll_request`].
+pub(crate) struct CascadeRollOutcomeSummary {
+    pub mech_ev: TtrpgMechanicsEvent,
+    pub rolled_pairs: Vec<(i32, i32)>,
+    pub effective_tn: i32,
+    pub signed_margin: i32,
+    pub contested_params: ContestedCascadeTaskParams,
+    pub tool_mod: i32,
+    pub ext_mod: i32,
+    pub int_mod: i32,
+}
+
+/// Shared authoritative `2d20xN` cascade / contested check + Tactical Triad + `WgpuDiceSpawned`
+/// + WS/Iggy publisher used by `/api/gm/sessions/:id/roll`, `/api/player-ai/sessions/:id/roll`,
+///   and WebSocket `RollTtrpgTask`.
+pub(crate) async fn execute_cascade_roll_request(
+    state: &SignalingAppState,
+    spec: CascadeRollSpec<'_>,
+) -> Result<CascadeRollOutcomeSummary, ApiError> {
+    let n_pairs = spec.pool_size.clamp(1, 10);
+    let c_val = spec.attribute_tn.clamp(1, 20);
+    let int_mod = spec.internal_mod.clamp(-2, 10);
+    let tool_mod = spec.known_tool_mod.clamp(-4, 12);
+
+    // Evaluate combat technique & Tactical Triad allocation once; reuse for both Δ_ext and ticker update.
+    let evaluated_combat = evaluate_roll_combat_action_and_triad(CombatRollActionInput {
+        combat_technique: spec.combat_technique,
+        triad_override: Triad::new(spec.tempo_pool, spec.control_pool, spec.force_pool),
+        combat_stance: spec.combat_stance,
+        skill_c: c_val,
+        skill_n: n_pairs,
+        fatigue_level: spec.fatigue_level.max(0),
+        wound_shock_index: spec.wound_shock_index,
+    });
+    let tech_delta_ext = evaluated_combat
+        .as_ref()
+        .map(|(res, _)| res.technique_delta_ext)
+        .unwrap_or(0);
+    let ext_mod = (spec.difficulty_rating + tech_delta_ext).clamp(-10, 16);
+
+    let tie_rule = spec.tie_rule.unwrap_or_default();
+    let resistance_mode = spec.gm_resistance_mode.unwrap_or_default();
+    let is_uncontested = resistance_mode == RollResistanceMode::Uncontested;
+
+    let mut contested_params = ContestedCascadeTaskParams::new_tiered_environment(
+        n_pairs, c_val, int_mod, tool_mod, ext_mod, tie_rule,
+    );
+    if resistance_mode == RollResistanceMode::FullCascade {
+        contested_params.gm_mode = GmResistanceMode::FullCascade;
+    }
+    if let Some(d_over) = spec.delta_over {
+        contested_params.player.delta_over = d_over.clamp(2, 12);
+    }
+    if let Some(cm) = spec.carry_mode {
+        contested_params.player.carry_mode = cm;
+    }
+    if let Some(br) = spec.botch_rule {
+        contested_params.player.botch_rule = br;
+    }
+
+    let (rolled_pairs, gm_pairs, physics_seed) = {
+        let mut rng = rand::thread_rng();
+        let pairs: Vec<(i32, i32)> = (0..n_pairs)
+            .map(|_| (rng.gen_range(1..=20), rng.gen_range(1..=20)))
+            .collect();
+        let gm = vec![(rng.gen_range(1..=20), rng.gen_range(1..=20))];
+        let seed: i64 = rng.r#gen::<i64>().abs();
+        (pairs, gm, seed)
+    };
+
+    let meta = state
+        .storage
+        .registry()
+        .build_metadata(
+            state.next_seq(),
+            subjects::TTRPG_MECHANICS,
+            1,
+            spec.session_id,
+            spec.session_mode,
+        )
+        .map_err(|_| ApiError::internal("Failed to build EventMetadata"))?;
+
+    let (mut mech_ev, effective_tn, signed_margin, base_note) = if is_uncontested {
+        let mut params = CascadeTaskParams::new_k20(n_pairs, c_val, int_mod, tool_mod + ext_mod);
+        params.carry_mode = contested_params.player.carry_mode;
+        params.botch_rule = contested_params.player.botch_rule;
+        params.delta_over = contested_params.player.delta_over;
+        let (ev, outcome) = evaluate_satya_cascade_task(
+            CascadeEventContext {
+                metadata: meta,
+                actor: spec.actor.clone(),
+                target_participants: spec.target_participants,
+                skill_name: spec.skill_name,
+                combat_stance: spec.combat_stance,
+                fatigue_level: spec.fatigue_level.max(0),
+                wound_shock_index: spec.wound_shock_index,
+            },
+            &params,
+            &rolled_pairs,
+        );
+        let note = if spec.include_step_breakdown {
+            let odds = params.exact_odds();
+            let step_summary = format_cascade_steps(&outcome.steps);
+            format!(
+                "cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}) | Pairs: [{step_summary}] | C={}, Δext={:+} => TN_eff={} | Mode: {} (+{}/-{}) | Botch: {} | Signed Margin: {:+} ({:?}, P(Succ>=1)={:.1}%)",
+                params.carry_mode,
+                params.botch_rule,
+                params.tn_eff(),
+                outcome.signed_margin,
+                c_val,
+                tool_mod + ext_mod,
+                params.tn_eff(),
+                params.carry_mode,
+                params.delta_over,
+                params.effective_delta_under(),
+                params.botch_rule,
+                outcome.signed_margin,
+                outcome.outcome_kind,
+                odds.prob_any_success * 100.0
+            )
+        } else {
+            format!(
+                "cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}, {:?})",
+                params.carry_mode,
+                params.botch_rule,
+                params.tn_eff(),
+                outcome.signed_margin,
+                outcome.outcome_kind
+            )
+        };
+        (ev, params.tn_eff(), outcome.signed_margin, note)
+    } else {
+        let (ev, outcome) = evaluate_satya_contested_cascade_task(
+            CascadeEventContext {
+                metadata: meta,
+                actor: spec.actor.clone(),
+                target_participants: spec.target_participants,
+                skill_name: spec.skill_name,
+                combat_stance: spec.combat_stance,
+                fatigue_level: spec.fatigue_level.max(0),
+                wound_shock_index: spec.wound_shock_index,
+            },
+            &contested_params,
+            &rolled_pairs,
+            &gm_pairs,
+        );
+        let note = if spec.include_step_breakdown {
+            let odds = contested_params.exact_contested_odds();
+            let step_summary = format_cascade_steps(&outcome.player_outcome.steps);
+            let gm_summary = outcome
+                .gm_outcome
+                .steps
+                .first()
+                .map(|g| {
+                    format!(
+                        "GM: {}+{}={} vs TN_GM={} (S_GM={}, M_GM={:+})",
+                        g.die_a,
+                        g.die_b,
+                        g.raw_sum,
+                        g.tn_eff,
+                        outcome.gm_outcome.total_successes,
+                        outcome.gm_outcome.signed_margin
+                    )
+                })
+                .unwrap_or_default();
+            format!(
+                "contested(kind={}, tn_p={}, tn_gm={}, s_p={}, s_gm={}, net_margin={:+}) | cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}) | Pairs: [{step_summary}] | {gm_summary} | C={}, Δtool={:+}, Δext={:+} => TN_P={}, TN_GM={} | Mode: {} (+{}/-{}) | Net Margin: {:+} ({}, P(Win)={:.1}%)",
+                outcome.contested_kind,
+                contested_params.player.tn_eff(),
+                contested_params.gm.tn_eff(),
+                outcome.player_outcome.total_successes,
+                outcome.gm_outcome.total_successes,
+                outcome.net_signed_margin,
+                contested_params.player.carry_mode,
+                contested_params.player.botch_rule,
+                contested_params.player.tn_eff(),
+                outcome.player_outcome.signed_margin,
+                c_val,
+                tool_mod,
+                ext_mod,
+                contested_params.player.tn_eff(),
+                contested_params.gm.tn_eff(),
+                contested_params.player.carry_mode,
+                contested_params.player.delta_over,
+                contested_params.player.effective_delta_under(),
+                outcome.net_signed_margin,
+                outcome.contested_kind,
+                odds.prob_total_win * 100.0
+            )
+        } else {
+            format!(
+                "contested(kind={}, tn_p={}, tn_gm={}, s_p={}, s_gm={}, net_margin={:+}) | cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+})",
+                outcome.contested_kind,
+                contested_params.player.tn_eff(),
+                contested_params.gm.tn_eff(),
+                outcome.player_outcome.total_successes,
+                outcome.gm_outcome.total_successes,
+                outcome.net_signed_margin,
+                contested_params.player.carry_mode,
+                contested_params.player.botch_rule,
+                contested_params.player.tn_eff(),
+                outcome.player_outcome.signed_margin
+            )
+        };
+        (
+            ev,
+            contested_params.player.tn_eff(),
+            outcome.player_outcome.signed_margin,
+            note,
+        )
+    };
+
+    if let Some(mtype) = spec.mechanic_type_override {
+        mech_ev.mechanic_type = mtype;
+    }
+    mech_ev.notes = match spec.notes.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(user_note) => Some(format!("{base_note} | {user_note}")),
+        None => Some(base_note),
+    };
+
+    apply_pre_evaluated_combat_action(
+        state,
+        CombatActionApplyInput {
+            session_id: spec.session_id,
+            actor: &spec.actor,
+            fatigue_level: spec.fatigue_level,
+            wound_shock_index: spec.wound_shock_index,
+        },
+        evaluated_combat,
+        &mut mech_ev,
+    )
+    .await;
+
+    let is_gm_only = spec.visibility_override == Some(MessageVisibility::GmOnly)
+        || spec.active_map.is_some_and(|map| {
+            map.tokens.iter().any(|t| {
+                t.entity_id == spec.actor.user_id && t.visibility == MessageVisibility::GmOnly
+            })
+        });
+    let roll_vis = if is_gm_only {
+        MessageVisibility::GmOnly
+    } else {
+        MessageVisibility::Public
+    };
+
+    let dice_spec = WgpuDiceSpec {
+        dice_notation: format!("{n_pairs}x2d20"),
+        physics_seed,
+        outcomes: mech_ev.dice_rolled_d20.clone(),
+        visibility: roll_vis,
+    };
+    if let Ok(canvas_meta) = state.storage.registry().build_metadata(
+        state.next_seq(),
+        subjects::TABLETOP_CANVAS,
+        1,
+        spec.session_id,
+        spec.session_mode,
+    ) {
+        let canvas_ev = TabletopCanvasEvent {
+            metadata: canvas_meta,
+            canvas_event_type: CanvasEventType::WgpuDiceSpawned,
+            actor: spec.actor.clone(),
+            map_id: spec.active_map.map(|m| m.map_id.clone()),
+            map_title: spec.active_map.map(|m| m.title.clone()),
+            image_url: spec.active_map.map(|m| m.image_url.clone()),
+            grid_width: spec.active_map.map(|m| m.grid_width),
+            grid_height: spec.active_map.map(|m| m.grid_height),
+            token_placements: Vec::new(),
+            wgpu_dice_roll: Some(dice_spec.clone()),
+            terrain_notes: spec
+                .notes
+                .map(ToString::to_string)
+                .or_else(|| mech_ev.notes.clone()),
+        };
+        let _ = state.storage.log_tabletop_canvas(&canvas_ev).await;
+    }
+
+    let gm_recipient_ids: Vec<String> = spec
+        .roster
+        .iter()
+        .filter(|p| p.role.is_gm_or_co_gm())
+        .map(|p| p.user_id.clone())
+        .collect();
+    let targets = is_gm_only.then_some(gm_recipient_ids.as_slice());
+
+    state
+        .publish_mechanics_and_dice(
+            spec.session_id,
+            &mech_ev,
+            Some((&spec.actor, &dice_spec)),
+            targets,
+        )
+        .await;
+
+    Ok(CascadeRollOutcomeSummary {
+        mech_ev,
+        rolled_pairs,
+        effective_tn,
+        signed_margin,
+        contested_params,
+        tool_mod,
+        ext_mod,
+        int_mod,
+    })
+}
+
+fn format_cascade_steps(steps: &[satya_engine::CascadeStepTrace]) -> String {
+    steps
+        .iter()
+        .map(|s| {
+            let mark = if s.succeeded {
+                "PASS"
+            } else if s.step_botch {
+                "BOTCH"
+            } else {
+                "MISS"
+            };
+            format!(
+                "P{}: {}+{}{:+}={} ({})",
+                s.pair_index, s.die_a, s.die_b, s.carry_in, s.effective_y, mark
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Evaluates an authoritative Satya d20 check and spawns 3D `wgpu` dice at `POST /api/gm/sessions/:session_id/roll`.
 pub async fn gm_session_roll_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(req): Json<GmRollRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let Some((ctx, _vault)) = state.auth.get_session_gm_context(&session_id).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{session_id}' not found") })),
-        )
-            .into_response();
-    };
+) -> Result<Json<TtrpgMechanicsEvent>, ApiError> {
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{session_id}' not found")))?;
 
     let default_cfg = &state.storage.config().ai_gm;
     let mut actor = ctx.ai_gm_participant.unwrap_or_else(|| {
@@ -654,277 +944,60 @@ pub async fn gm_session_roll_handler(
         .cloned()
         .collect();
 
-    let n_pairs = req.pool_size.clamp(1, 10);
-    let c_val = req.attribute_tn.clamp(1, 20);
-    let int_mod = req.internal_mod.unwrap_or(req.fatigue_level).clamp(-2, 10);
-    let tool_mod = req.known_tool_mod.clamp(-4, 12);
-    let tech_delta_ext = evaluate_roll_combat_action_and_triad(
-        req.combat_technique.as_deref(),
-        req.tempo_pool,
-        req.control_pool,
-        req.force_pool,
-        req.combat_stance,
-        c_val,
-        n_pairs,
-        req.fatigue_level.max(0),
-        req.wound_shock_index,
-    )
-    .map(|(res, _)| res.technique_delta_ext)
-    .unwrap_or(0);
-    let ext_mod = (req.difficulty_rating + tech_delta_ext).clamp(-10, 16);
-    let parsed_tie_rule = match req.tie_rule.as_deref() {
-        Some("strict_signed_margin") => ContestedTieRule::StrictSignedMargin,
-        Some("active_player_wins_ties") => ContestedTieRule::ActivePlayerWinsTies,
-        _ => ContestedTieRule::HybridSignedMargin,
-    };
-    let is_uncontested = matches!(
-        req.gm_resistance_mode.as_deref(),
-        Some("uncontested" | "none")
-    );
-    let mut contested_params = ContestedCascadeTaskParams::new_tiered_environment(
-        n_pairs,
-        c_val,
-        int_mod,
-        tool_mod,
-        ext_mod,
-        parsed_tie_rule,
-    );
-    if matches!(req.gm_resistance_mode.as_deref(), Some("full_cascade")) {
-        contested_params.gm_mode = GmResistanceMode::FullCascade;
-    }
-    if let Some(d_over) = req.delta_over {
-        contested_params.player.delta_over = d_over.clamp(2, 12);
-    }
-    if let Some(mode_str) = req.carry_mode.as_deref()
-        && let Ok(parsed_mode) = mode_str.parse::<satya_engine::CarryMode>()
-    {
-        contested_params.player.carry_mode = parsed_mode;
-    }
-    if let Some(botch_str) = req.botch_rule.as_deref()
-        && let Ok(parsed_botch) = botch_str.parse::<satya_engine::BotchRule>()
-    {
-        contested_params.player.botch_rule = parsed_botch;
-    }
-
-    let (rolled_pairs, gm_pairs, physics_seed) = {
-        let mut rng = rand::thread_rng();
-        let pairs: Vec<(i32, i32)> = (0..n_pairs)
-            .map(|_| (rng.gen_range(1..=20), rng.gen_range(1..=20)))
-            .collect();
-        let gm = vec![(rng.gen_range(1..=20), rng.gen_range(1..=20))];
-        let seed: i64 = rng.r#gen::<i64>().abs();
-        (pairs, gm, seed)
-    };
-
-    let Ok(meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::TTRPG_MECHANICS,
-        1,
-        &session_id,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
-        )
-            .into_response();
-    };
-
-    let (mut mech_ev, base_note) = if is_uncontested {
-        let mut params = CascadeTaskParams::new_k20(n_pairs, c_val, int_mod, tool_mod + ext_mod);
-        params.carry_mode = contested_params.player.carry_mode;
-        params.botch_rule = contested_params.player.botch_rule;
-        params.delta_over = contested_params.player.delta_over;
-        let (ev, outcome) = evaluate_satya_cascade_task(
-            CascadeEventContext {
-                metadata: meta,
-                actor: actor.clone(),
-                target_participants,
-                skill_name: req.skill_name.clone(),
-                combat_stance: req.combat_stance,
-                fatigue_level: req.fatigue_level.max(0),
-                wound_shock_index: req.wound_shock_index,
-            },
-            &params,
-            &rolled_pairs,
-        );
-        let note = format!(
-            "cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}, {:?})",
-            params.carry_mode,
-            params.botch_rule,
-            params.tn_eff(),
-            outcome.signed_margin,
-            outcome.outcome_kind
-        );
-        (ev, note)
-    } else {
-        let (ev, outcome) = evaluate_satya_contested_cascade_task(
-            CascadeEventContext {
-                metadata: meta,
-                actor: actor.clone(),
-                target_participants,
-                skill_name: req.skill_name.clone(),
-                combat_stance: req.combat_stance,
-                fatigue_level: req.fatigue_level.max(0),
-                wound_shock_index: req.wound_shock_index,
-            },
-            &contested_params,
-            &rolled_pairs,
-            &gm_pairs,
-        );
-        let note = format!(
-            "contested(kind={}, tn_p={}, tn_gm={}, s_p={}, s_gm={}, net_margin={:+}) | cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+})",
-            outcome.contested_kind,
-            contested_params.player.tn_eff(),
-            contested_params.gm.tn_eff(),
-            outcome.player_outcome.total_successes,
-            outcome.gm_outcome.total_successes,
-            outcome.net_signed_margin,
-            contested_params.player.carry_mode,
-            contested_params.player.botch_rule,
-            contested_params.player.tn_eff(),
-            outcome.player_outcome.signed_margin
-        );
-        (ev, note)
-    };
-    mech_ev.mechanic_type = MechanicEventType::AiGmDecision;
-    mech_ev.notes = match req
-        .notes
-        .as_ref()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-    {
-        Some(user_note) => Some(format!("{base_note} | {user_note}")),
-        None => Some(base_note),
-    };
-
-    apply_combat_action_to_mechanics_and_tracker(
+    let summary = execute_cascade_roll_request(
         &state,
-        &session_id,
-        &actor,
-        req.combat_technique.as_deref(),
-        req.tempo_pool,
-        req.control_pool,
-        req.force_pool,
-        req.combat_stance,
-        c_val,
-        n_pairs,
-        req.fatigue_level.max(0),
-        req.wound_shock_index,
-        &mut mech_ev,
+        CascadeRollSpec {
+            session_id: &session_id,
+            session_mode: ctx.session_mode,
+            actor,
+            target_participants,
+            roster: &ctx.roster,
+            active_map: ctx.active_map.as_ref(),
+            skill_name: req.skill_name,
+            pool_size: req.pool_size,
+            attribute_tn: req.attribute_tn,
+            internal_mod: req.internal_mod.unwrap_or(req.fatigue_level),
+            known_tool_mod: req.known_tool_mod,
+            difficulty_rating: req.difficulty_rating,
+            delta_over: req.delta_over,
+            gm_resistance_mode: req.gm_resistance_mode,
+            tie_rule: req.tie_rule,
+            carry_mode: req.carry_mode,
+            botch_rule: req.botch_rule,
+            combat_stance: req.combat_stance,
+            fatigue_level: req.fatigue_level,
+            wound_shock_index: req.wound_shock_index,
+            combat_technique: req.combat_technique.as_deref(),
+            tempo_pool: req.tempo_pool,
+            control_pool: req.control_pool,
+            force_pool: req.force_pool,
+            notes: req.notes.as_deref(),
+            visibility_override: req.visibility,
+            mechanic_type_override: Some(MechanicEventType::AiGmDecision),
+            include_step_breakdown: false,
+        },
     )
-    .await;
+    .await?;
 
-    let _ = state.storage.log_ttrpg_mechanics(&mech_ev).await;
-    state
-        .auth
-        .record_mechanics_event_to_db(&session_id, &mech_ev)
-        .await;
-
-    let is_gm_only = req.visibility == Some(MessageVisibility::GmOnly)
-        || ctx.active_map.as_ref().is_some_and(|map| {
-            map.tokens
-                .iter()
-                .any(|t| t.entity_id == actor.user_id && t.visibility == MessageVisibility::GmOnly)
-        });
-    let roll_vis = if is_gm_only {
-        MessageVisibility::GmOnly
-    } else {
-        MessageVisibility::Public
-    };
-
-    // Also emit Topic 7 (`tabletop-canvas`) WgpuDiceSpawned event & broadcast 3D dice seed
-    let dice_spec = WgpuDiceSpec {
-        dice_notation: format!("{n_pairs}x2d20"),
-        physics_seed,
-        outcomes: mech_ev.dice_rolled_d20.clone(),
-        visibility: roll_vis,
-    };
-    if let Ok(canvas_meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::TABLETOP_CANVAS,
-        1,
-        &session_id,
-        ctx.session_mode,
-    ) {
-        let canvas_ev = TabletopCanvasEvent {
-            metadata: canvas_meta,
-            canvas_event_type: CanvasEventType::WgpuDiceSpawned,
-            actor: actor.clone(),
-            map_id: ctx.active_map.as_ref().map(|m| m.map_id.clone()),
-            map_title: ctx.active_map.as_ref().map(|m| m.title.clone()),
-            image_url: ctx.active_map.as_ref().map(|m| m.image_url.clone()),
-            grid_width: ctx.active_map.as_ref().map(|m| m.grid_width),
-            grid_height: ctx.active_map.as_ref().map(|m| m.grid_height),
-            token_placements: Vec::new(),
-            wgpu_dice_roll: Some(dice_spec.clone()),
-            terrain_notes: req.notes,
-        };
-        let _ = state.storage.log_tabletop_canvas(&canvas_ev).await;
-    }
-
-    let gm_recipient_ids: Vec<String> = ctx
-        .roster
-        .iter()
-        .filter(|p| p.role.is_gm_or_co_gm())
-        .map(|p| p.user_id.clone())
-        .collect();
-
-    if let Ok(wgpu_pkt) = serde_json::to_string(&ServerWsPacket::WgpuDiceRoll {
-        actor,
-        spec: dice_spec,
-    }) {
-        if is_gm_only {
-            state
-                .send_to_users(&session_id, &gm_recipient_ids, &wgpu_pkt)
-                .await;
-        } else {
-            state.broadcast_to_session(&session_id, &wgpu_pkt).await;
-        }
-    }
-
-    let pkt_str = json!({
-        "type": "TTRPG_MECHANICS_EVENT",
-        "event": mech_ev
-    })
-    .to_string();
-    if is_gm_only {
-        state
-            .send_to_users(&session_id, &gm_recipient_ids, &pkt_str)
-            .await;
-    } else {
-        state.broadcast_to_session(&session_id, &pkt_str).await;
-    }
-
-    (StatusCode::OK, Json(mech_ev)).into_response()
+    Ok(Json(summary.mech_ev))
 }
 
 /// Updates the active tactical map and token coordinates at `POST /api/gm/sessions/:session_id/map`.
 pub async fn gm_session_map_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(mut req): Json<GmMapUpdateRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let Some((ctx, _vault)) = state.auth.get_session_gm_context(&session_id).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{session_id}' not found") })),
-        )
-            .into_response();
-    };
+) -> Result<Json<TabletopCanvasEvent>, ApiError> {
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{session_id}' not found")))?;
 
-    if req.cell_size_cm <= 0 {
-        req.cell_size_cm = 100;
-    }
-    if let Err(msg) = crate::map_vault::sanitize_and_validate_map(&mut req) {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-    }
+    sanitize_and_validate_map(&mut req).map_err(ApiError::bad_request)?;
     if !req.tiles.is_empty() {
-        satya_maps::tactical_map_geom::migrate_legacy_tiles_to_vector(
+        migrate_legacy_tiles_to_vector(
             &req.tiles,
             req.grid_width.max(1),
             req.grid_height.max(1),
@@ -941,9 +1014,9 @@ pub async fn gm_session_map_handler(
             .theme_preset
             .as_deref()
             .or(Some(req.title.as_str()))
-            .and_then(satya_maps::tactical_map::SectorPreset::from_code_str)
+            .and_then(SectorPreset::from_code_str)
             .unwrap_or_default();
-        let sec = satya_maps::tactical_map::generate_procedural_sector(
+        let sec = generate_procedural_sector(
             preset,
             req.grid_width,
             req.grid_height,
@@ -957,7 +1030,7 @@ pub async fn gm_session_map_handler(
     }
     req.sync_active_floor_snapshot();
 
-    // H10: Sync updated token grid coordinates back into session.combat_tracker before persisting map.
+    // Sync updated token grid coordinates back into session.combat_tracker before persisting map.
     {
         let mut sessions_guard = state.auth.sessions.write().await;
         if let Some(session) = sessions_guard.get_mut(session_id.trim()) {
@@ -986,11 +1059,6 @@ pub async fn gm_session_map_handler(
         }
     }
 
-    let _ = state
-        .auth
-        .set_session_active_map(&session_id, req.clone())
-        .await;
-
     let default_cfg = &state.storage.config().ai_gm;
     let actor = ctx.ai_gm_participant.unwrap_or_else(|| {
         Participant::ai_gm(
@@ -1003,19 +1071,17 @@ pub async fn gm_session_map_handler(
         )
     });
 
-    let Ok(canvas_meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::TABLETOP_CANVAS,
-        1,
-        &session_id,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
+    let canvas_meta = state
+        .storage
+        .registry()
+        .build_metadata(
+            state.next_seq(),
+            subjects::TABLETOP_CANVAS,
+            1,
+            &session_id,
+            ctx.session_mode,
         )
-            .into_response();
-    };
+        .map_err(|_| ApiError::internal("Failed to build EventMetadata"))?;
 
     let canvas_ev = TabletopCanvasEvent {
         metadata: canvas_meta,
@@ -1024,7 +1090,7 @@ pub async fn gm_session_map_handler(
         } else {
             CanvasEventType::MapGenerated
         },
-        actor,
+        actor: actor.clone(),
         map_id: Some(req.map_id.clone()),
         map_title: Some(req.title.clone()),
         image_url: Some(req.image_url.clone()),
@@ -1036,57 +1102,60 @@ pub async fn gm_session_map_handler(
     };
     let _ = state.storage.log_tabletop_canvas(&canvas_ev).await;
 
-    crate::map_handlers::broadcast_role_filtered_map(&state, &session_id, &ctx.roster, &req).await;
+    commit_and_broadcast_map(
+        &state,
+        &crate::map_handlers::MapCommitContext {
+            session_id: &session_id,
+            session_mode: ctx.session_mode,
+            roster: &ctx.roster,
+            actor: &actor,
+            canvas_event_type: canvas_ev.canvas_event_type,
+            include_storage_log: false,
+        },
+        &req,
+    )
+    .await?;
 
-    (StatusCode::OK, Json(canvas_ev)).into_response()
+    Ok(Json(canvas_ev))
 }
-
-pub use satya_schema::{GmSessionLogEntry, GmTrajectoryReportRequest};
 
 /// Persists a completed LangGraph AI GM turn trajectory to `ai-gm-trajectories` at `POST /api/gm/sessions/:session_id/trajectory`.
 pub async fn gm_session_trajectory_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(req): Json<GmTrajectoryReportRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let Some((ctx, _vault)) = state.auth.get_session_gm_context(&session_id).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{session_id}' not found") })),
-        )
-            .into_response();
-    };
+) -> Result<Json<AiGmTrajectoryEvent>, ApiError> {
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&session_id)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{session_id}' not found")))?;
 
     let default_cfg = &state.storage.config().ai_gm;
     let ai_participant = ctx.ai_gm_participant.unwrap_or_else(|| {
         Participant::ai_gm(
             &session_id,
-            &format!("{}/{}", req.llm_provider, req.reasoning_model_id),
+            &format!("{}/{}", req.llm_provider.code(), req.reasoning_model_id),
             &default_cfg.persona_id,
         )
     });
 
-    let Ok(meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::AI_GM_TRAJECTORY,
-        1,
-        &session_id,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
+    let meta = state
+        .storage
+        .registry()
+        .build_metadata(
+            state.next_seq(),
+            subjects::AI_GM_TRAJECTORY,
+            1,
+            &session_id,
+            ctx.session_mode,
         )
-            .into_response();
-    };
+        .map_err(|_| ApiError::internal("Failed to build EventMetadata"))?;
 
     let trigger_actor = req.trigger_actor.clone();
     let trace_id = req.trace_id.clone();
-    let turn_logs = req.turn_logs;
+    let turn_logs: Vec<GmSessionLogEntry> = req.turn_logs;
 
     let traj_ev = AiGmTrajectoryEvent {
         metadata: meta,
@@ -1097,7 +1166,7 @@ pub async fn gm_session_trajectory_handler(
         trigger_actor: req.trigger_actor,
         trigger_event_id: req.trigger_event_id,
         trigger_summary: req.trigger_summary,
-        llm_provider: req.llm_provider,
+        llm_provider: req.llm_provider.code().to_string(),
         reasoning_model_id: req.reasoning_model_id,
         vision_model_id: req.vision_model_id,
         ruleset_engine_id: req.ruleset_engine_id,
@@ -1113,7 +1182,6 @@ pub async fn gm_session_trajectory_handler(
 
     let _ = state.storage.log_ai_gm_trajectory(&traj_ev).await;
 
-    // Persist bounded turn-scoped log lines into Topic 9 (`system-logs`)
     for entry in turn_logs.into_iter().take(64) {
         if let Ok(log_meta) = state.storage.registry().build_metadata(
             state.next_seq(),
@@ -1139,208 +1207,11 @@ pub async fn gm_session_trajectory_handler(
         }
     }
 
-    (StatusCode::OK, Json(traj_ev)).into_response()
-}
-
-/// Evaluates a combat technique and Tactical Triad (`Tempo` / `Control` / `Force`) allocation
-/// when a roll specifies a `combat_technique`, `tempo_pool` / `control_pool` / `force_pool`, or `combat_stance`.
-#[allow(clippy::too_many_arguments)]
-pub fn evaluate_roll_combat_action_and_triad(
-    combat_technique: Option<&str>,
-    tempo_pool: Option<i32>,
-    control_pool: Option<i32>,
-    force_pool: Option<i32>,
-    combat_stance: Option<CombatStance>,
-    skill_c: i32,
-    skill_n: usize,
-    fatigue_level: i32,
-    wound_shock_index: f32,
-) -> Option<(TechniqueTriadResolution, TacticalPoolEnvelope)> {
-    let raw_tech = combat_technique.map(str::trim).filter(|s| {
-        !s.is_empty() && !s.eq_ignore_ascii_case("non_combat") && !s.eq_ignore_ascii_case("none")
-    });
-    let has_triad = tempo_pool.is_some() || control_pool.is_some() || force_pool.is_some();
-    if raw_tech.is_none() && !has_triad && combat_stance.is_none() {
-        return None;
-    }
-
-    let tech_id = raw_tech
-        .and_then(CombatTechniqueId::from_code_str)
-        .unwrap_or(match combat_stance {
-            Some(CombatStance::Power) => CombatTechniqueId::Swing,
-            Some(CombatStance::Maneuver) => CombatTechniqueId::Probe,
-            Some(CombatStance::Stability) => CombatTechniqueId::Parry,
-            Some(CombatStance::RangedAimed) => CombatTechniqueId::DeliberateAimedShot,
-            Some(CombatStance::RangedSnap) => CombatTechniqueId::SnapShot,
-            None => CombatTechniqueId::Punch,
-        });
-    let spec = tech_id.spec();
-    let domain = if spec.allowed_ranged && !spec.allowed_unarmed {
-        CombatDomain::Ranged
-    } else if spec.allowed_armed_melee && !spec.allowed_unarmed {
-        CombatDomain::ArmedMelee
-    } else {
-        CombatDomain::UnarmedMartialArts
-    };
-
-    let mut pool_params = TacticalPoolParams {
-        skill_c: skill_c.clamp(1, 20),
-        skill_n: skill_n.clamp(1, 10),
-        is_ranged: domain == CombatDomain::Ranged,
-        fatigue_level: fatigue_level.max(0),
-        wound_shock_index: wound_shock_index.round() as i32,
-        ..Default::default()
-    };
-    pool_params.chars.spd = skill_c.clamp(6, 18);
-    pool_params.chars.for_stat = skill_c.clamp(6, 18);
-    pool_params.chars.dex = skill_c.clamp(6, 18);
-    pool_params.chars.ins = skill_c.clamp(6, 18);
-    pool_params.chars.foc = skill_c.clamp(6, 18);
-    let envelope = compute_tactical_pool(&pool_params);
-
-    let b = envelope.neutral_baseline_b;
-    let mut t = tempo_pool.unwrap_or(b).clamp(0, envelope.tempo_cap);
-    let mut c = control_pool.unwrap_or(b).clamp(0, envelope.control_cap);
-    let mut f = force_pool.unwrap_or(b).clamp(0, envelope.force_cap);
-    if !has_triad {
-        while t + c + f > envelope.p_eff && (t > 0 || c > 0 || f > 0) {
-            if f >= c && f >= t && f > 0 {
-                f -= 1;
-            } else if c >= t && c > 0 {
-                c -= 1;
-            } else if t > 0 {
-                t -= 1;
-            }
-        }
-    }
-
-    let eval_params = TechniqueTriadEvalParams {
-        technique: tech_id,
-        domain,
-        envelope: envelope.clone(),
-        alloc: Triad::new(t, c, f),
-        skill_level_n: skill_n.clamp(1, 10),
-        time_factor_params: ActionTimeFactorParams {
-            fatigue_level: fatigue_level.max(0),
-            wound_shock_index: f64::from(wound_shock_index.max(0.0)),
-            ..Default::default()
-        },
-        weapon_recoil_r: if domain == CombatDomain::Ranged { 4 } else { 0 },
-        ..Default::default()
-    };
-    let res = evaluate_technique_with_triad(&eval_params);
-    Some((res, envelope))
-}
-
-/// Applies a resolved [`TechniqueTriadResolution`] to a [`TtrpgMechanicsEvent`], activates/advances
-/// the session's Action Mode [`CombatTrackerState`], and synchronizes the Tactical Map stub.
-#[allow(clippy::too_many_arguments)]
-pub async fn apply_combat_action_to_mechanics_and_tracker(
-    state: &Arc<SignalingAppState>,
-    session_id: &str,
-    actor: &Participant,
-    combat_technique: Option<&str>,
-    tempo_pool: Option<i32>,
-    control_pool: Option<i32>,
-    force_pool: Option<i32>,
-    combat_stance: Option<CombatStance>,
-    skill_c: i32,
-    skill_n: usize,
-    fatigue_level: i32,
-    wound_shock_index: f32,
-    mech_ev: &mut TtrpgMechanicsEvent,
-) {
-    let Some((res, env)) = evaluate_roll_combat_action_and_triad(
-        combat_technique,
-        tempo_pool,
-        control_pool,
-        force_pool,
-        combat_stance,
-        skill_c,
-        skill_n,
-        fatigue_level,
-        wound_shock_index,
-    ) else {
-        return;
-    };
-
-    if mech_ev.mechanic_type == MechanicEventType::TaskResolution {
-        mech_ev.mechanic_type = MechanicEventType::CombatAction;
-    }
-    mech_ev.action_time_cost = Some(res.action_cost.base_total_tc);
-    mech_ev.action_count_cost = Some(res.effective_tc);
-
-    let cur_tick = state
-        .auth
-        .get_session_combat_tracker(session_id)
-        .await
-        .map(|t| t.tick.max(1))
-        .unwrap_or(1);
-    let next_tick = cur_tick + (res.effective_tc.max(1) as u32);
-    let stance_label = format!(
-        "{} (T{}/C{}/F{})",
-        res.technique.as_str().to_uppercase(),
-        res.alloc.tempo,
-        res.alloc.control,
-        res.alloc.force
-    );
-
-    if let Ok(_tracker) = state
-        .auth
-        .update_session_combat_tracker(
-            session_id,
-            UpdateCombatTrackerRequest {
-                tick_delta: None,
-                combat_active: Some(true),
-                entity_id: Some(actor.user_id.clone()),
-                active_stance: Some(stance_label),
-                next_action_tick: Some(next_tick),
-                fatigue_level: Some(fatigue_level.max(0)),
-                wound_shock: Some(wound_shock_index.round() as i32),
-                grid_x: None,
-                grid_y: None,
-                zone_label: None,
-            },
-        )
-        .await
-        && let Some((ctx, _)) = state.auth.get_session_gm_context(session_id).await
-        && let Some(map) = ctx.active_map
-    {
-        crate::map_handlers::broadcast_role_filtered_map(state, session_id, &ctx.roster, &map)
-            .await;
-    }
-
-    let triad_note = format!(
-        "combat_action(tech={}, cat={}, triad=T:{}/C:{}/F:{} [P_eff={}/P_base={}, B={}], tc={}->{}_ticks, next_tick={}, guard={}, root={:.1}, impact={:.1}, tech_delta_ext={:+}, exertion=+{})",
-        res.technique.as_str(),
-        res.category.as_str(),
-        res.alloc.tempo,
-        res.alloc.control,
-        res.alloc.force,
-        env.p_eff,
-        env.p_base,
-        env.neutral_baseline_b,
-        res.action_cost.base_total_tc,
-        res.effective_tc,
-        next_tick,
-        res.effective_guard,
-        res.effective_root,
-        res.strike_impact,
-        res.technique_delta_ext,
-        res.exertion_marks_gained
-    );
-    mech_ev.notes = match mech_ev.notes.take() {
-        Some(existing) if !existing.is_empty() => Some(format!("{existing} | {triad_note}")),
-        _ => Some(triad_note),
-    };
+    Ok(Json(traj_ev))
 }
 
 /// Evaluates whether a human chat message should trigger the AI GM according to the session's
-/// operating topology (`TTRPG_GM_AI` Co-Pilot vs. `TTRPG_AI_GM` Autonomous):
-/// - **Co-Pilot (`TTRPG_GM_AI`, human `SessionRole::Gm` present)**: Only triggers when directly addressed
-///   (`@satya_ai_gm` / `@ai_gm`) or when a `GM_ONLY` or `PRIVATE` message targets the AI GM.
-/// - **Autonomous (`TTRPG_AI_GM`, no human `SessionRole::Gm`)**: Triggers on all `IN_CHARACTER` and
-///   `OUT_OF_CHARACTER` messages, `GM_ONLY` whispers, `PRIVATE` messages targeting the AI GM, or messages mentioning `gm`.
+/// operating topology (`TTRPG_GM_AI` Co-Pilot vs. `TTRPG_AI_GM` Autonomous).
 pub fn should_trigger_ai_gm_for_chat(
     roster: &[Participant],
     ai_gm: &Participant,
@@ -1358,10 +1229,8 @@ pub fn should_trigger_ai_gm_for_chat(
     let directly_mentions_ai = lower.contains("@satya_ai_gm") || lower.contains("@ai_gm");
 
     if has_human_gm {
-        // Co-Pilot Mode (`TTRPG_GM_AI`): do not interrupt public player chat unless explicitly addressed
         visibility == MessageVisibility::GmOnly || targets_ai_privately || directly_mentions_ai
     } else {
-        // Autonomous Solo AI GM Mode (`TTRPG_AI_GM`): reply to both IN_CHARACTER actions and OUT_OF_CHARACTER rules/table questions
         visibility == MessageVisibility::GmOnly
             || targets_ai_privately
             || channel_context == ChannelContext::InCharacter
@@ -1371,135 +1240,35 @@ pub fn should_trigger_ai_gm_for_chat(
 }
 
 /// Evaluates whether a `RollTtrpgTask` event should automatically trigger an AI GM narration turn.
-/// In `TTRPG_AI_GM` (Autonomous mode, no human GM), the AI GM adjudicates every roll automatically;
-/// in `TTRPG_GM_AI` (Co-Pilot mode, human GM present), the human GM adjudicates public player rolls.
 pub fn should_trigger_ai_gm_for_roll(roster: &[Participant]) -> bool {
     !roster
         .iter()
         .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
 }
 
-/// Dispatches an [`AiGmTurnTriggerRequest`] over HTTP/1.1 to the Python FastAPI LangGraph service
-/// at `{service_url}/internal/ai-gm/events` using default timeout settings (`3000` ms connect, `180` s response),
-/// passing the ephemeral BYOK key in `X-Satya-Provider-Key` if present.
-pub async fn post_ai_gm_event_to_fastapi(
-    service_url: &str,
-    service_token: &str,
-    ephemeral_api_key: Option<&str>,
-    payload: &AiGmTurnTriggerRequest,
-) -> anyhow::Result<()> {
-    post_ai_gm_event_to_fastapi_with_timeouts(
-        service_url,
-        service_token,
-        ephemeral_api_key,
-        payload,
-        3_000,
-        180,
-    )
-    .await
+/// Borrowed parameter envelope for [`trigger_ai_gm_chat_reply`].
+pub struct AiGmTurnTrigger<'a> {
+    pub session_id: &'a str,
+    pub session_mode: SessionMode,
+    pub ai_gm: &'a Participant,
+    pub triggering_player: &'a Participant,
+    pub trigger_event_id: &'a str,
+    pub trigger_kind: AiTurnTriggerKind,
+    pub visibility: MessageVisibility,
+    pub channel_context: Option<ChannelContext>,
+    pub context_text: &'a str,
+    pub roster: &'a [Participant],
 }
 
-/// Dispatches an [`AiGmTurnTriggerRequest`] over HTTP/1.1 to the Python FastAPI LangGraph service
-/// at `{service_url}/internal/ai-gm/events` with configurable TCP connection (`connect_timeout_ms`)
-/// and response read (`request_timeout_secs`) timeouts.
-///
-/// Either timeout can also be overridden at runtime via the `SATYA_AI_GM_CONNECT_TIMEOUT_MS`
-/// and `SATYA_AI_GM_REQUEST_TIMEOUT_SECS` environment variables.
-pub async fn post_ai_gm_event_to_fastapi_with_timeouts(
-    service_url: &str,
-    service_token: &str,
-    ephemeral_api_key: Option<&str>,
-    payload: &AiGmTurnTriggerRequest,
-    connect_timeout_ms: u64,
-    request_timeout_secs: u64,
-) -> anyhow::Result<()> {
-    let effective_connect_ms = std::env::var("SATYA_AI_GM_CONNECT_TIMEOUT_MS")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .unwrap_or(connect_timeout_ms)
-        .max(100);
-    let effective_request_secs = std::env::var("SATYA_AI_GM_REQUEST_TIMEOUT_SECS")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .unwrap_or(request_timeout_secs)
-        .max(1);
-
-    let endpoint = build_ai_gm_internal_url(service_url, "/internal/ai-gm/events");
-
-    let client = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(effective_connect_ms))
-        .timeout(std::time::Duration::from_secs(effective_request_secs))
-        .build()?;
-
-    let mut req_builder = client
-        .post(&endpoint)
-        .bearer_auth(service_token.trim())
-        .json(payload);
-    if let Some(k) = ephemeral_api_key.filter(|s| !s.trim().is_empty()) {
-        req_builder = req_builder.header("X-Satya-Provider-Key", k.trim());
-    }
-    if let (Some(tid), Some(psid)) = (
-        payload.trace_id.as_deref().filter(|s| !s.is_empty()),
-        payload.parent_span_id.as_deref().filter(|s| !s.is_empty()),
-    ) {
-        req_builder = req_builder.header("traceparent", format!("00-{tid}-{psid}-01"));
-    }
-    if let Some(lid) = payload
-        .lineage_id
-        .as_deref()
-        .or(Some(payload.trigger_event_id.as_str()))
-        .filter(|s| !s.is_empty())
-    {
-        req_builder = req_builder.header("X-Satya-Lineage-Id", lid);
-    }
-
-    let resp = req_builder.send().await.map_err(|err| {
-        if err.is_timeout() {
-            anyhow::anyhow!(
-                "Timed out after {effective_request_secs}s awaiting response from AI GM service at {endpoint}"
-            )
-        } else {
-            anyhow::anyhow!("Connection to AI GM service at {endpoint} failed: {err}")
-        }
-    })?;
-
-    if !resp.status().is_success() {
-        anyhow::bail!(
-            "AI GM service at {endpoint} returned non-2xx response: {}",
-            resp.status()
-        );
-    }
-
-    Ok(())
-}
-
-/// Triggers an AI Game Master turn for `session_id`:
-/// 1. Attempts to dispatch the turn to the Python FastAPI LangGraph service (`POST /internal/ai-gm/events`).
-/// 2. If the FastAPI service is offline:
-///    - When `ai_gm.fail_fast_when_offline == true` (end-to-end runtime configuration in `config/ai.toml`),
-///      logs an error to `system-logs` (`SessionLogEvent`) and emits a fail-fast `SYSTEM_NOTICE` error to the session.
-///    - When `ai_gm.fail_fast_when_offline == false` (`StorageConfig::default()` used in unit/integration tests),
-///      executes the deterministic in-process reply so tests run deterministically without an external daemon.
-#[allow(clippy::too_many_arguments)]
-pub async fn trigger_ai_gm_chat_reply(
-    state: &Arc<SignalingAppState>,
-    session_id: &str,
-    session_mode: SessionMode,
-    ai_gm: &Participant,
-    triggering_player: &Participant,
-    trigger_event_id: &str,
-    trigger_kind: &str,
-    visibility: MessageVisibility,
-    channel_context: Option<ChannelContext>,
-    context_text: &str,
-    roster: &[Participant],
-) {
+/// Triggers an AI Game Master turn via the pooled [`crate::ai_client::AiServiceClient`],
+/// falling back to a deterministic in-process reply when `fail_fast_when_offline == false`.
+pub async fn trigger_ai_gm_chat_reply(state: &SignalingAppState, trigger: AiGmTurnTrigger<'_>) {
     let ai_cfg = state.storage.config().ai_gm.clone();
     if !ai_cfg.enabled {
         return;
     }
 
-    let (ctx_opt, vault_opt) = match state.auth.get_session_gm_context(session_id).await {
+    let (ctx_opt, vault_opt) = match state.auth.get_session_gm_context(trigger.session_id).await {
         Some((c, v)) => (Some(c), v),
         None => (None, None),
     };
@@ -1508,12 +1277,13 @@ pub async fn trigger_ai_gm_chat_reply(
         .as_ref()
         .map(|c| c.operating_mode)
         .unwrap_or_else(|| {
-            if roster
+            if trigger
+                .roster
                 .iter()
                 .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
             {
                 AiGmOperatingMode::CoPilot
-            } else if roster.iter().any(|p| {
+            } else if trigger.roster.iter().any(|p| {
                 p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm
             }) {
                 AiGmOperatingMode::SoloCoGm
@@ -1525,7 +1295,8 @@ pub async fn trigger_ai_gm_chat_reply(
         .as_ref()
         .and_then(|c| c.human_gm_user_id.clone())
         .or_else(|| {
-            roster
+            trigger
+                .roster
                 .iter()
                 .find(|p| {
                     p.participant_kind == ParticipantKind::Human
@@ -1534,91 +1305,56 @@ pub async fn trigger_ai_gm_chat_reply(
                 .map(|p| p.user_id.clone())
         });
 
-    let provider = vault_opt
-        .as_ref()
-        .map(|v| v.provider.clone())
-        .unwrap_or_else(|| ai_cfg.default_provider.clone());
-    let model_id = vault_opt
-        .as_ref()
-        .map(|v| v.model_id.clone())
-        .unwrap_or_else(|| ai_cfg.reasoning_model.clone());
-    let vision_model_id = vault_opt
-        .as_ref()
-        .and_then(|v| v.vision_model_id.clone())
-        .or_else(|| {
-            if provider == ai_cfg.default_provider {
-                Some(ai_cfg.vision_model.clone())
-            } else {
-                Some(model_id.clone())
-            }
-        });
-    let temperature = vault_opt
-        .as_ref()
-        .map(|v| v.temperature)
-        .unwrap_or(ai_cfg.temperature);
-    let persona_id = vault_opt
-        .as_ref()
-        .map(|v| v.persona_id.clone())
-        .unwrap_or_else(|| ai_cfg.persona_id.clone());
-    let base_url = vault_opt
-        .as_ref()
-        .and_then(|v| v.base_url.clone())
-        .or_else(|| {
-            if provider == "ollama" {
-                Some(ai_cfg.ollama_base_url.clone())
-            } else {
-                None
-            }
-        });
-    let ephemeral_key = vault_opt.as_ref().and_then(|v| v.api_key.clone());
+    let resolved = resolve_session_ai_provider_config(state, vault_opt.as_ref());
     let trace_id = Uuid::now_v7().simple().to_string();
     let root_span_id = Uuid::now_v7().simple().to_string()[..16].to_string();
 
     let trigger_payload = AiGmTurnTriggerRequest {
-        session_id: session_id.to_string(),
-        session_mode,
+        session_id: trigger.session_id.to_string(),
+        session_mode: trigger.session_mode,
         operating_mode,
         human_gm_user_id: human_gm_user_id.clone(),
-        trigger_event_id: trigger_event_id.to_string(),
-        trigger_kind: trigger_kind.to_string(),
-        trigger_actor: triggering_player.clone(),
-        visibility,
-        channel_context,
-        context_text: context_text.to_string(),
-        roster: roster.to_vec(),
-        provider,
-        model_id,
-        vision_model_id,
-        temperature,
-        persona_id,
-        base_url,
+        trigger_event_id: trigger.trigger_event_id.to_string(),
+        trigger_kind: trigger.trigger_kind,
+        trigger_actor: trigger.triggering_player.clone(),
+        visibility: trigger.visibility,
+        channel_context: trigger.channel_context,
+        context_text: trigger.context_text.to_string(),
+        roster: trigger.roster.to_vec(),
+        provider: resolved.provider,
+        model_id: resolved.model_id,
+        vision_model_id: resolved.vision_model_id,
+        temperature: resolved.temperature,
+        persona_id: resolved.persona_id,
+        base_url: resolved.base_url,
         trace_id: Some(trace_id.clone()),
         parent_span_id: Some(root_span_id.clone()),
-        lineage_id: Some(trigger_event_id.to_string()),
+        lineage_id: Some(trigger.trigger_event_id.to_string()),
     };
 
     let service_token = resolve_effective_gm_service_token(state).unwrap_or_default();
     let dispatch_res = if service_token.is_empty() {
-        Err(anyhow::anyhow!("AI GM service token is not configured"))
+        Err(crate::ai_client::AiDispatchError::InvalidBody(
+            "AI GM service token is not configured".to_string(),
+        ))
     } else {
-        post_ai_gm_event_to_fastapi_with_timeouts(
-            &ai_cfg.service_url,
-            &service_token,
-            ephemeral_key.as_deref(),
-            &trigger_payload,
-            ai_cfg.connect_timeout_ms,
-            ai_cfg.request_timeout_secs,
-        )
-        .await
+        state
+            .ai_client
+            .dispatch_ai_gm_event(
+                &ai_cfg.service_url,
+                &service_token,
+                resolved.ephemeral_api_key.as_deref(),
+                &trigger_payload,
+                ai_cfg.request_timeout_secs,
+            )
+            .await
     };
+
     match dispatch_res {
         Ok(()) => return,
         Err(err) => {
             if ai_cfg.fail_fast_when_offline {
-                let err_str = err.to_string();
-                let is_response_timeout =
-                    err_str.contains("Timed out") && err_str.contains("awaiting response");
-                let err_msg = if is_response_timeout {
+                let err_msg = if err.is_timeout() {
                     format!(
                         "[AI GM Turn Timeout] FastAPI AI GM service at {} is still generating a response ({err}). Increase `ai_gm.request_timeout_secs` in `config/ai.toml` (or set `SATYA_AI_GM_REQUEST_TIMEOUT_SECS`) for slower local models.",
                         ai_cfg.service_url
@@ -1629,41 +1365,40 @@ pub async fn trigger_ai_gm_chat_reply(
                         ai_cfg.service_url
                     )
                 };
-                tracing::error!(session_id = %session_id, trace_id = %trace_id, error = %err, "AI GM service dispatch failed (fail_fast_when_offline=true)");
+                tracing::error!(session_id = %trigger.session_id, trace_id = %trace_id, error = %err, "AI GM service dispatch failed (fail_fast_when_offline=true)");
 
                 if let Ok(log_meta) = state.storage.registry().build_metadata(
                     state.next_seq(),
                     subjects::SESSION_LOG,
                     1,
-                    session_id,
-                    session_mode,
+                    trigger.session_id,
+                    trigger.session_mode,
                 ) {
                     let log_ev = SessionLogEvent {
                         metadata: log_meta,
                         log_id: Uuid::now_v7().to_string(),
                         level: LogLevel::Error,
                         service_name: "satya-signaling".to_string(),
-                        actor: Some(triggering_player.clone()),
+                        actor: Some(trigger.triggering_player.clone()),
                         trace_id: Some(trace_id.clone()),
                         span_id: Some(root_span_id.clone()),
                         parent_span_id: None,
-                        lineage_id: Some(trigger_event_id.to_string()),
+                        lineage_id: Some(trigger.trigger_event_id.to_string()),
                         parent_lineage_ids: vec![],
                         log_line: format!(
-                            "[ERROR] [session={session_id}] [trace={trace_id} span={root_span_id}] [lineage={trigger_event_id}] {err_msg}"
+                            "[ERROR] [session={}] [trace={trace_id} span={root_span_id}] [lineage={}] {err_msg}",
+                            trigger.session_id, trigger.trigger_event_id
                         ),
                     };
                     let _ = state.storage.log_session_log(&log_ev).await;
                 }
 
-                // Emit fail-fast system notice to all connected human participants (including Observers)
-                // so AI Player timeouts/failures are never swallowed when no Player socket is present.
                 state
                     .broadcast_system_notice_to_humans(
-                        session_id,
-                        session_mode,
-                        ai_gm,
-                        roster,
+                        trigger.session_id,
+                        trigger.session_mode,
+                        trigger.ai_gm,
+                        trigger.roster,
                         &err_msg,
                     )
                     .await;
@@ -1672,49 +1407,59 @@ pub async fn trigger_ai_gm_chat_reply(
         }
     }
 
-    // Deterministic fallback for unit/integration tests (`fail_fast_when_offline == false`)
+    // Deterministic offline fallback for unit/integration tests (`fail_fast_when_offline == false`)
     let (reply_vis, target_uid) = if operating_mode == AiGmOperatingMode::CoPilot {
         (
             MessageVisibility::Private,
-            human_gm_user_id.unwrap_or_else(|| triggering_player.user_id.clone()),
+            human_gm_user_id.unwrap_or_else(|| trigger.triggering_player.user_id.clone()),
         )
-    } else if visibility == MessageVisibility::GmOnly || visibility == MessageVisibility::Private {
+    } else if matches!(
+        trigger.visibility,
+        MessageVisibility::GmOnly | MessageVisibility::Private
+    ) {
         (
             MessageVisibility::Private,
-            triggering_player.user_id.clone(),
+            trigger.triggering_player.user_id.clone(),
         )
     } else {
-        (MessageVisibility::Public, triggering_player.user_id.clone())
+        (
+            MessageVisibility::Public,
+            trigger.triggering_player.user_id.clone(),
+        )
     };
     let req_ids = vec![target_uid];
-    let (recipients, delivery_ids) =
-        SignalingAppState::resolve_message_targets(ai_gm, reply_vis, &req_ids, roster);
+    let (recipients, delivery_ids) = SignalingAppState::resolve_message_targets(
+        trigger.ai_gm,
+        reply_vis,
+        &req_ids,
+        trigger.roster,
+    );
 
     let response_body = if operating_mode == AiGmOperatingMode::CoPilot {
         format!(
-            "[Co-Pilot Whisper to GM] Processed request from {}: {context_text}",
-            triggering_player.display_name
+            "[Co-Pilot Whisper to GM] Processed request from {}: {}",
+            trigger.triggering_player.display_name, trigger.context_text
         )
-    } else if visibility == MessageVisibility::GmOnly {
+    } else if trigger.visibility == MessageVisibility::GmOnly {
         format!(
             "[Whisper to {}] Copy that. Environmental telemetry shows elevated heat signatures in Sector 4—proceed with caution.",
-            triggering_player.display_name
+            trigger.triggering_player.display_name
         )
     } else {
-        format!("AI GM Adjudication: {context_text}")
+        format!("AI GM Adjudication: {}", trigger.context_text)
     };
 
     if let Ok(meta) = state.storage.registry().build_metadata(
         state.next_seq(),
         subjects::CHAT_MESSAGE,
         1,
-        session_id,
-        session_mode,
+        trigger.session_id,
+        trigger.session_mode,
     ) {
         let ev = ChatMessageEvent {
             metadata: meta,
             message_id: Uuid::now_v7().to_string(),
-            sender: ai_gm.clone(),
+            sender: trigger.ai_gm.clone(),
             visibility: reply_vis,
             recipients,
             channel_context: ChannelContext::GmNarration,
@@ -1725,15 +1470,8 @@ pub async fn trigger_ai_gm_chat_reply(
             composition_time_ms: 45,
             is_edited: false,
         };
-        let _ = state.storage.log_chat_message(&ev).await;
-        state.auth.record_chat_event_to_db(session_id, &ev).await;
-        let pkt_str = json!({
-            "type": "CHAT_EVENT",
-            "event": ev
-        })
-        .to_string();
         state
-            .send_to_users(session_id, &delivery_ids, &pkt_str)
+            .publish_chat_message(trigger.session_id, &ev, &delivery_ids)
             .await;
     }
 }
@@ -1742,45 +1480,26 @@ pub async fn trigger_ai_gm_chat_reply(
 pub async fn trigger_ai_gm_opening_scene_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
+    AuthUser(user): AuthUser,
+) -> Result<Json<AiGmOpeningSceneResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, &sid, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can trigger the opening scene" })),
-        )
-            .into_response();
-    }
+    require_ai_orchestrator(
+        &state,
+        &sid,
+        &user,
+        "Only the session GM or host can trigger the opening scene",
+    )
+    .await?;
 
-    let Some((ctx, _)) = state.auth.get_session_gm_context(&sid).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' not found") })),
-        )
-            .into_response();
-    };
-    let Some(ai_gm) = ctx.ai_gm_participant.clone() else {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": "No AI GM participant is enabled in this session" })),
-        )
-            .into_response();
-    };
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(&sid)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
+    let ai_gm = ctx
+        .ai_gm_participant
+        .clone()
+        .ok_or_else(|| ApiError::conflict("No AI GM participant is enabled in this session"))?;
     let caller_part = ctx
         .roster
         .iter()
@@ -1806,26 +1525,24 @@ pub async fn trigger_ai_gm_opening_scene_handler(
     tokio::spawn(async move {
         trigger_ai_gm_chat_reply(
             &state_clone,
-            &sid_clone,
-            session_mode,
-            &ai_gm,
-            &caller_part,
-            &trigger_id,
-            "SCENARIO_BEAT",
-            MessageVisibility::Public,
-            Some(ChannelContext::GmNarration),
-            "Begin the session with a concrete, grounded opening scene describing the immediate surroundings, active tactical stakes, and the characters present.",
-            &roster_clone,
+            AiGmTurnTrigger {
+                session_id: &sid_clone,
+                session_mode,
+                ai_gm: &ai_gm,
+                triggering_player: &caller_part,
+                trigger_event_id: &trigger_id,
+                trigger_kind: AiTurnTriggerKind::ScenarioBeat,
+                visibility: MessageVisibility::Public,
+                channel_context: Some(ChannelContext::GmNarration),
+                context_text: "Begin the session with a concrete, grounded opening scene describing the immediate surroundings, active tactical stakes, and the characters present.",
+                roster: &roster_clone,
+            },
         )
         .await;
     });
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "opening_scene_triggered",
-            "session_id": sid,
-        })),
-    )
-        .into_response()
+    Ok(Json(AiGmOpeningSceneResponse {
+        status: "opening_scene_triggered",
+        session_id: sid,
+    }))
 }

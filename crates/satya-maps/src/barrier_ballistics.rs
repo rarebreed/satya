@@ -490,7 +490,7 @@ pub fn evaluate_spatial_blast_and_breach(
                 .sum();
             let is_prone = map
                 .visual_for(&tok.entity_id)
-                .is_some_and(|v| v.stance_pose.eq_ignore_ascii_case("prone"));
+                .is_some_and(|v| v.stance_pose == satya_schema::TokenStanceKind::Prone);
             let rounded_dist = (dist_m * 100.0).round() / 100.0;
             let exposure = evaluate_blast_and_fragmentation(
                 ordnance,

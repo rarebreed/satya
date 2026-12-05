@@ -149,7 +149,7 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
         facing_deg: Option<i32>,
         elevation_cm: Option<i32>,
         floor_index: Option<i32>,
-        stance_pose: Option<String>,
+        stance_pose: Option<satya_schema::TokenStanceKind>,
         portrait_url: Option<String>,
         pos_x_cm: Option<i32>,
         pos_y_cm: Option<i32>,
@@ -252,7 +252,8 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
                     facing_deg: opt_i32("facing_deg"),
                     elevation_cm: opt_i32("elevation_cm"),
                     floor_index: opt_i32("floor_index"),
-                    stance_pose: opt_str("stance_pose"),
+                    stance_pose: opt_str("stance_pose")
+                        .map(|s| satya_schema::TokenStanceKind::from_stance_str(&s)),
                     portrait_url: opt_str("portrait_url"),
                     pos_x_cm: opt_i32("pos_x_cm"),
                     pos_y_cm: opt_i32("pos_y_cm"),
@@ -339,7 +340,9 @@ pub(crate) fn parse_flexible_map_value(mut root: Value) -> Result<GmMapUpdateReq
                 facing_deg: ov.facing_deg.unwrap_or(0),
                 elevation_cm: ov.elevation_cm.unwrap_or(0),
                 floor_index: ov.floor_index.unwrap_or(map.active_floor),
-                stance_pose: ov.stance_pose.unwrap_or_else(|| "idle".to_string()),
+                stance_pose: ov
+                    .stance_pose
+                    .unwrap_or(satya_schema::TokenStanceKind::Standing),
                 portrait_url: ov.portrait_url,
                 pos_x_cm: ov
                     .pos_x_cm
@@ -1084,7 +1087,7 @@ pub fn render_tactical_map_svg(
         let vis = map.visual_for(&tok.entity_id);
         let pos_m = map.token_pos_m(tok);
         let preset = vis.map_or("civilian_knife", |v| v.model_preset.as_str());
-        let stance = vis.map_or("standing", |v| v.stance_pose.as_str());
+        let stance = vis.map_or("standing", |v| v.stance_pose.as_wire_str());
         let color = vis.map_or("#38bdf8", |v| v.color_hex.as_str());
         let facing_deg = vis.map_or(0.0, |v| v.facing_deg as f32);
         let portrait_url = vis.and_then(|v| v.portrait_url.as_deref());

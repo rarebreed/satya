@@ -16,6 +16,7 @@ satya-engine = { path = "../satya-engine" }
 satya-maps = { path = "../satya-maps" }
 satya-campaign = { path = "../satya-campaign" }
 satya-storage = { path = "../satya-storage" }
+satya-session-store = { path = "../satya-session-store" }
 satya-web-ssr = { path = "../satya-web-ssr" }
 argon2.workspace = true
 axum.workspace = true

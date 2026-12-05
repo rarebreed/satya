@@ -4,7 +4,8 @@
 //! evaluator ([`evaluate_operational_heat`]) and procedural map [`EconomicTier`] × [`ZoningContext`].
 
 use satya_schema::{
-    EconomicTier, FactionClockRecord, SessionWorldLedger, UpdateWorldLedgerRequest, ZoningContext,
+    EconomicTier, FactionClockRecord, IncidentSeverity, SessionWorldLedger,
+    UpdateWorldLedgerRequest, ZoningContext,
 };
 
 use crate::faction_templates::AwakenedFactionId;
@@ -147,90 +148,61 @@ pub fn seed_default_world_ledger(
 }
 
 /// Computes `(incident_heat_delta, jurisdiction_response_profile, black_market_delta_ext_mod)`
-/// for a given [`EconomicTier`] × [`ZoningContext`] and optional `incident_severity`.
+/// for a given [`EconomicTier`] × [`ZoningContext`] and optional [`IncidentSeverity`].
 #[must_use]
 pub fn compute_jurisdiction_profile_and_heat_delta(
-    incident_severity: Option<&str>,
+    incident_severity: Option<IncidentSeverity>,
     tier: EconomicTier,
     zoning: ZoningContext,
 ) -> (i32, String, i32) {
-    let sev = incident_severity
-        .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase()
-        .replace('-', "_");
-
     let effective_upper = tier == EconomicTier::UpperMiddleClass
         || (zoning == ZoningContext::DowntownCommercial && tier != EconomicTier::LowIncome);
 
-    if tier == EconomicTier::LuxuryMansion {
-        let delta = match sev.as_str() {
-            "loud_firefight" | "firefight" | "gunfire" | "explosion" => 4,
-            "cyber_breach" | "alarm" | "public_spectacle" => 3,
-            "minor" | "suspicion" => 1,
-            "lay_low" | "cooldown" | "bribe" => -1,
-            _ => 0,
-        };
-        return (
-            delta,
-            "Fast Municipal Police/EMS Response & Licensed Estate Close-Protection (federal DAISE dispatched only on warrant/AI-security incidents)".to_string(),
+    let (deltas, profile, black_mod) = if tier == EconomicTier::LuxuryMansion {
+        (
+            [4, 3, 3, 1, -1],
+            "Fast Municipal Police/EMS Response & Licensed Estate Close-Protection (federal DAISE dispatched only on warrant/AI-security incidents)",
             3,
-        );
-    }
-
-    if effective_upper {
-        let delta = match sev.as_str() {
-            "loud_firefight" | "firefight" | "gunfire" | "explosion" => 3,
-            "cyber_breach" | "alarm" | "public_spectacle" => 2,
-            "minor" | "suspicion" => 1,
-            "lay_low" | "cooldown" | "bribe" => -1,
-            _ => 0,
-        };
-        return (
-            delta,
-            "Municipal Police, EMS & Fast-Response Precinct Patrol (supplemented on private corporate campuses by licensed private SecOps with zero arrest authority)".to_string(),
+        )
+    } else if effective_upper {
+        (
+            [3, 2, 2, 1, -1],
+            "Municipal Police, EMS & Fast-Response Precinct Patrol (supplemented on private corporate campuses by licensed private SecOps with zero arrest authority)",
             2,
-        );
-    }
-
-    if tier == EconomicTier::LowIncome
+        )
+    } else if tier == EconomicTier::LowIncome
         || matches!(
             zoning,
             ZoningContext::ProjectsHighDensity | ZoningContext::RuralCountryside
         )
     {
-        let delta = match sev.as_str() {
-            "loud_firefight" | "firefight" | "gunfire" | "explosion" => 1,
-            "cyber_breach" | "alarm" | "public_spectacle" => 1,
-            "minor" | "suspicion" => 0,
-            "lay_low" | "cooldown" | "bribe" => -2,
-            _ => 0,
-        };
         let black_mod = if zoning == ZoningContext::ProjectsHighDensity {
             -2
         } else {
             -1
         };
-        return (
-            delta,
-            "Delayed Municipal Patrol / Satyang Clinic & Street Broker Territory".to_string(),
+        (
+            [1, 1, 1, 0, -2],
+            "Delayed Municipal Patrol / Satyang Clinic & Street Broker Territory",
             black_mod,
-        );
-    }
-
-    let delta = match sev.as_str() {
-        "loud_firefight" | "firefight" | "gunfire" | "explosion" => 2,
-        "cyber_breach" | "alarm" => 1,
-        "public_spectacle" => 2,
-        "minor" | "suspicion" => 1,
-        "lay_low" | "cooldown" | "bribe" => -1,
-        _ => 0,
+        )
+    } else {
+        (
+            [2, 1, 2, 1, -1],
+            "Municipal Precinct Beat & Traffic Camera Grid",
+            0,
+        )
     };
-    (
-        delta,
-        "Municipal Precinct Beat & Traffic Camera Grid".to_string(),
-        0,
-    )
+
+    let delta = match incident_severity {
+        Some(IncidentSeverity::LoudFirefight) => deltas[0],
+        Some(IncidentSeverity::CyberBreach) => deltas[1],
+        Some(IncidentSeverity::PublicSpectacle) => deltas[2],
+        Some(IncidentSeverity::Minor) => deltas[3],
+        Some(IncidentSeverity::LayLow) => deltas[4],
+        None => 0,
+    };
+    (delta, profile.to_string(), black_mod)
 }
 
 /// Applies an [`UpdateWorldLedgerRequest`] to `ledger` in place and returns milestone alerts.
@@ -258,7 +230,7 @@ pub fn apply_world_ledger_update(
     }
 
     let (incident_delta, profile, black_mod) = compute_jurisdiction_profile_and_heat_delta(
-        req.incident_severity.as_deref(),
+        req.incident_severity,
         ledger.active_economic_tier,
         ledger.active_zoning,
     );
@@ -476,7 +448,7 @@ mod tests {
         let alerts_lux = apply_world_ledger_update(
             &mut luxury,
             &UpdateWorldLedgerRequest {
-                incident_severity: Some("loud_firefight".to_string()),
+                incident_severity: Some(IncidentSeverity::LoudFirefight),
                 ..Default::default()
             },
         );
@@ -487,7 +459,7 @@ mod tests {
         let _ = apply_world_ledger_update(
             &mut luxury,
             &UpdateWorldLedgerRequest {
-                incident_severity: Some("loud_firefight".to_string()),
+                incident_severity: Some(IncidentSeverity::LoudFirefight),
                 ..Default::default()
             },
         );
@@ -505,7 +477,7 @@ mod tests {
         let _ = apply_world_ledger_update(
             &mut projects,
             &UpdateWorldLedgerRequest {
-                incident_severity: Some("loud_firefight".to_string()),
+                incident_severity: Some(IncidentSeverity::LoudFirefight),
                 faction_id: Some("daise".to_string()),
                 clock_delta: Some(6),
                 ..Default::default()

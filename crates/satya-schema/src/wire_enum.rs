@@ -1,7 +1,35 @@
-//! Canonical `define_wire_enum!` declarative macro for `SCREAMING_SNAKE_CASE` wire enums.
+//! Canonical `define_wire_enum!` and `define_flexible_wire_enum!` declarative macros for wire enums.
 //!
-//! Generates `ALL`, `as_str()`, `code()`, `label()`, and case-insensitive alias-aware `from_code_str()`,
-//! alongside `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, `Serialize`, and `Deserialize`.
+//! Generates `ALL`, `as_str()`, `code()`, `label()`, case-insensitive alias-aware `from_code_str()`,
+//! `Display`, `FromStr`, `CodedEnum`, and Serde serialization/deserialization.
+
+use std::fmt;
+
+/// Error returned when parsing an unrecognized string into a [`CodedEnum`] via `FromStr`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid {enum_name} value '{value}'; expected one of: {valid}")]
+pub struct ParseWireEnumError {
+    pub enum_name: &'static str,
+    pub value: String,
+    pub valid: String,
+}
+
+impl ParseWireEnumError {
+    /// Constructs a [`ParseWireEnumError`] listing all canonical [`CodedEnum::ALL`] codes.
+    #[must_use]
+    pub fn for_enum<T: CodedEnum>(enum_name: &'static str, raw: &str) -> Self {
+        let valid = T::ALL
+            .iter()
+            .map(|v| v.code())
+            .collect::<Vec<_>>()
+            .join(", ");
+        Self {
+            enum_name,
+            value: raw.trim().to_string(),
+            valid,
+        }
+    }
+}
 
 /// Shared interface implemented by every `define_wire_enum!` and `define_coded_enum!` enum.
 pub trait CodedEnum: Copy + Eq + 'static {
@@ -14,29 +42,18 @@ pub trait CodedEnum: Copy + Eq + 'static {
     fn from_code_str(raw: &str) -> Option<Self>;
 }
 
-/// Declares a fieldless `SCREAMING_SNAKE_CASE` wire enum with `ALL`, `as_str`, `code`, `label`,
-/// and case-insensitive alias-aware `from_code_str`.
+/// Generates the shared `ALL`, `as_str`, `code`, `label`, `from_code_str`, `CodedEnum`,
+/// `Display`, and `FromStr` methods for a fieldless wire enum.
+#[doc(hidden)]
 #[macro_export]
-macro_rules! define_wire_enum {
+macro_rules! __impl_wire_enum_common {
     (
-        $(#[$meta:meta])*
-        pub enum $Name:ident [count = $Count:expr] {
+        $Name:ident [count = $Count:expr] {
             $(
-                $(#[$vmeta:meta])*
                 $Variant:ident => ($code:literal, $label:literal $(, aliases: [$($alias:literal),* $(,)?])?)
             ),+ $(,)?
         }
     ) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-        pub enum $Name {
-            $(
-                $(#[$vmeta])*
-                $Variant,
-            )+
-        }
-
         impl $Name {
             pub const ALL: [Self; $Count] = [$(Self::$Variant),+];
 
@@ -89,7 +106,136 @@ macro_rules! define_wire_enum {
                 Self::from_code_str(raw)
             }
         }
+
+        impl ::std::fmt::Display for $Name {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+                f.write_str(self.code())
+            }
+        }
+
+        impl ::std::str::FromStr for $Name {
+            type Err = $crate::wire_enum::ParseWireEnumError;
+
+            fn from_str(s: &str) -> Result<Self, Self::Err> {
+                Self::from_code_str(s)
+                    .ok_or_else(|| $crate::wire_enum::ParseWireEnumError::for_enum::<Self>(stringify!($Name), s))
+            }
+        }
     };
+}
+
+/// Declares a fieldless `SCREAMING_SNAKE_CASE` wire enum with `ALL`, `as_str`, `code`, `label`,
+/// `Display`, `FromStr`, `CodedEnum`, and case-insensitive alias-aware `from_code_str`.
+#[macro_export]
+macro_rules! define_wire_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $Name:ident [count = $Count:expr] {
+            $(
+                $(#[$vmeta:meta])*
+                $Variant:ident => ($code:literal, $label:literal $(, aliases: [$($alias:literal),* $(,)?])?)
+            ),+ $(,)?
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+        #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+        pub enum $Name {
+            $(
+                $(#[$vmeta])*
+                $Variant,
+            )+
+        }
+
+        $crate::__impl_wire_enum_common! {
+            $Name [count = $Count] {
+                $($Variant => ($code, $label $(, aliases: [$($alias),*])?)),+
+            }
+        }
+    };
+}
+
+/// Declares a wire enum whose canonical Serde wire format matches each variant's exact `$code`
+/// (e.g., lowercase/snake_case `"ollama"`, `"markov_step"`) while deserializing case-insensitively
+/// across `$code` and any configured `aliases`.
+#[macro_export]
+macro_rules! define_flexible_wire_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $Name:ident [count = $Count:expr] {
+            $(
+                $(#[$vmeta:meta])*
+                $Variant:ident => ($code:literal, $label:literal $(, aliases: [$($alias:literal),* $(,)?])?)
+            ),+ $(,)?
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum $Name {
+            $(
+                $(#[$vmeta])*
+                $Variant,
+            )+
+        }
+
+        $crate::__impl_wire_enum_common! {
+            $Name [count = $Count] {
+                $($Variant => ($code, $label $(, aliases: [$($alias),*])?)),+
+            }
+        }
+
+        impl serde::Serialize for $Name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.code())
+            }
+        }
+
+        impl<'de> serde::Deserialize<'de> for $Name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let raw = String::deserialize(deserializer)?;
+                Self::from_code_str(&raw).ok_or_else(|| {
+                    serde::de::Error::custom($crate::wire_enum::ParseWireEnumError::for_enum::<Self>(
+                        stringify!($Name),
+                        &raw,
+                    ))
+                })
+            }
+        }
+    };
+}
+
+#[allow(dead_code)]
+fn _fmt_check(_: fmt::Arguments<'_>) {}
+
+/// Serde adapter for `Option<T: CodedEnum + Deserialize>` that treats empty/whitespace strings as `None`.
+pub mod option_coded_enum_serde {
+    use super::CodedEnum;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S, T>(val: &Option<T>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+        T: CodedEnum,
+    {
+        match val {
+            Some(v) => serializer.serialize_some(v.code()),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+    where
+        D: Deserializer<'de>,
+        T: CodedEnum,
+    {
+        let raw: Option<String> = Option::deserialize(deserializer)?;
+        let Some(trimmed) = raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(None);
+        };
+        T::from_code_str(trimmed)
+            .map(Some)
+            .ok_or_else(|| serde::de::Error::custom(super::ParseWireEnumError::for_enum::<T>("enum", trimmed)))
+    }
 }
 
 #[cfg(test)]

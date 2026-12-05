@@ -10,7 +10,9 @@ pub mod campaign_packs;
 pub mod faction_templates;
 pub mod hook_weaver;
 pub mod hook_weaver_lifepath;
+pub mod lore_visibility;
 pub mod npc_generator;
+pub mod starter_npcs;
 pub mod world_clocks;
 
 pub use awakened_ai_substrate::*;
@@ -19,7 +21,9 @@ pub use campaign_packs::*;
 pub use faction_templates::*;
 pub use hook_weaver::*;
 pub use hook_weaver_lifepath::*;
+pub use lore_visibility::*;
 pub use npc_generator::*;
+pub use starter_npcs::*;
 pub use world_clocks::*;
 
 #[cfg(test)]

@@ -205,6 +205,17 @@ impl EventMetadata {
             timezone_offset_min: 0,
         }
     }
+
+    /// Returns the authoritative UTC microsecond timestamp (`ingest_timestamp_us` if positive,
+    /// falling back to `client_timestamp_us`).
+    #[must_use]
+    pub const fn effective_timestamp_us(&self) -> i64 {
+        if self.ingest_timestamp_us > 0 {
+            self.ingest_timestamp_us
+        } else {
+            self.client_timestamp_us
+        }
+    }
 }
 
 mod serde_bytes_vec {

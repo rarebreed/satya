@@ -1,14 +1,17 @@
 //! Shared application state (`SignalingAppState`), message target routing, WebSocket fanout,
 //! and session disconnect lifecycle processing for the Satya signaling server.
 
-use crate::auth::{AuthAndSessionManager, JoinTokenClaims, SessionDisconnectSummary, UserAccount};
+use crate::ai_client::AiServiceClient;
 use crate::email_notifier::{EmailNotifier, build_email_notifier};
 use crate::player_ai_api::SessionAiPlayerEntry;
 use crate::rate_limit::RateLimiter;
 use satya_schema::{
-    AccountWsPacket, LifecycleEventType, MessageVisibility, Participant, ServerWsPacket,
-    SessionLifecycleEvent, SessionMode, SessionRole, WebRtcEventKind, WebRtcTelemetryEvent,
-    subjects,
+    AccountWsPacket, ChatMessageEvent, LifecycleEventType, MessageVisibility, Participant,
+    ServerWsPacket, SessionLifecycleEvent, SessionMode, SessionRole, TtrpgMechanicsEvent,
+    WebRtcEventKind, WebRtcTelemetryEvent, WgpuDiceSpec, subjects,
+};
+use satya_session_store::{
+    AuthAndSessionManager, JoinTokenClaims, SessionDisconnectSummary, UserAccount,
 };
 use satya_storage::{EventLogRouter, StorageConfig};
 use std::collections::HashMap;
@@ -98,6 +101,8 @@ pub struct SignalingAppState {
     pub rate_limiter: RateLimiter,
     /// Outbound email notifier for offline GM join-request alerts.
     pub email_notifier: Arc<dyn EmailNotifier>,
+    /// Shared pooled internal HTTP client for AI GM, AI Player, and Google Workspace calls.
+    pub ai_client: AiServiceClient,
     /// Configured AI Player agents per `session_id -> (player_user_id -> SessionAiPlayerEntry)`.
     pub ai_players: RwLock<HashMap<String, HashMap<String, SessionAiPlayerEntry>>>,
     /// Per-session autonomous AI rally scheduler state (`session_id -> SessionRallyState`).
@@ -107,9 +112,13 @@ pub struct SignalingAppState {
 impl SignalingAppState {
     /// Initializes a new [`SignalingAppState`] with persistent user accounts and topic storage sinks.
     pub async fn new(
-        config: StorageConfig,
+        #[cfg_attr(not(test), allow(unused_mut))] mut config: StorageConfig,
         base_dir: impl Into<PathBuf>,
     ) -> anyhow::Result<Arc<Self>> {
+        #[cfg(test)]
+        if config.auth.seed_demo_accounts.is_none() {
+            config.auth.seed_demo_accounts = Some(true);
+        }
         let base_dir = base_dir.into();
         let campaign_pack = config.ai_gm.campaign_pack.clone();
         let auth =
@@ -117,6 +126,7 @@ impl SignalingAppState {
                 .await?;
         let start_seq = auth.max_persisted_sequence_num().await.saturating_add(1);
         let email_notifier = build_email_notifier(&config.email, auth.db_pool().clone());
+        let ai_client = AiServiceClient::new();
         let storage = Arc::new(EventLogRouter::new(config, &base_dir).await?);
 
         let app_state = Arc::new(Self {
@@ -131,6 +141,7 @@ impl SignalingAppState {
             ws_tickets: RwLock::new(HashMap::new()),
             rate_limiter: RateLimiter::new(),
             email_notifier,
+            ai_client,
             ai_players: RwLock::new(HashMap::new()),
             ai_rally_counters: RwLock::new(HashMap::new()),
         });
@@ -289,6 +300,38 @@ impl SignalingAppState {
         }
     }
 
+    /// Serializes and broadcasts `pkt` to every connected socket in `session_id`.
+    pub async fn broadcast_packet(&self, session_id: &str, pkt: &ServerWsPacket) {
+        if let Ok(payload) = serde_json::to_string(pkt) {
+            self.broadcast_to_session(session_id, &payload).await;
+        }
+    }
+
+    /// Serializes and sends `pkt` to a targeted subset of `recipient_ids` in `session_id`.
+    pub async fn send_packet_to_users(
+        &self,
+        session_id: &str,
+        recipient_ids: &[String],
+        pkt: &ServerWsPacket,
+    ) {
+        if !recipient_ids.is_empty()
+            && let Ok(payload) = serde_json::to_string(pkt)
+        {
+            self.send_to_users(session_id, recipient_ids, &payload).await;
+        }
+    }
+
+    /// Broadcasts `ServerWsPacket::RosterSync` to all sockets connected to `session_id`.
+    pub async fn broadcast_roster_sync(&self, session_id: &str, roster: &[Participant]) {
+        self.broadcast_packet(
+            session_id,
+            &ServerWsPacket::RosterSync {
+                roster: roster.to_vec(),
+            },
+        )
+        .await;
+    }
+
     /// Broadcasts a serialized JSON WebSocket packet to every connected socket in `session_id`.
     pub async fn broadcast_to_session(&self, session_id: &str, payload_json: &str) {
         let guard = self.active_sockets.read().await;
@@ -297,6 +340,73 @@ impl SignalingAppState {
                 let _ = tx.try_send(payload_json.to_string());
             }
         }
+    }
+
+    /// Persists `ev` to Apache Iggy (`chat-messages`) + SQLite (`session_event_history`) and delivers
+    /// `ServerWsPacket::ChatEvent` strictly to authorized targets (`Public` -> all, otherwise
+    /// targeted delivery list).
+    pub async fn publish_chat_message(
+        &self,
+        session_id: &str,
+        ev: &ChatMessageEvent,
+        delivery_user_ids: &[String],
+    ) {
+        let _ = self.storage.log_chat_message(ev).await;
+        self.auth.record_chat_event_to_db(session_id, ev).await;
+        let pkt = ServerWsPacket::ChatEvent {
+            event: Box::new(ev.clone()),
+        };
+        if ev.visibility == MessageVisibility::Public {
+            self.broadcast_packet(session_id, &pkt).await;
+        } else {
+            self.send_packet_to_users(session_id, delivery_user_ids, &pkt)
+                .await;
+        }
+    }
+
+    /// Logs a [`TtrpgMechanicsEvent`] to Apache Iggy + SQLite and delivers
+    /// `ServerWsPacket::TtrpgMechanicsEvent` + optional `ServerWsPacket::WgpuDiceRoll`
+    /// either to the whole room (`target_user_ids: None`) or strictly to authorized GM recipients.
+    pub async fn publish_mechanics_and_dice(
+        &self,
+        session_id: &str,
+        event: &TtrpgMechanicsEvent,
+        dice: Option<(&Participant, &WgpuDiceSpec)>,
+        target_user_ids: Option<&[String]>,
+    ) {
+        let _ = self.storage.log_ttrpg_mechanics(event).await;
+        self.auth.record_mechanics_event_to_db(session_id, event).await;
+        let mech_pkt = ServerWsPacket::TtrpgMechanicsEvent {
+            event: Box::new(event.clone()),
+        };
+        match target_user_ids {
+            Some(ids) => self.send_packet_to_users(session_id, ids, &mech_pkt).await,
+            None => self.broadcast_packet(session_id, &mech_pkt).await,
+        }
+        if let Some((actor, spec)) = dice {
+            let dice_pkt = ServerWsPacket::WgpuDiceRoll {
+                actor: actor.clone(),
+                spec: spec.clone(),
+            };
+            match target_user_ids {
+                Some(ids) => self.send_packet_to_users(session_id, ids, &dice_pkt).await,
+                None => self.broadcast_packet(session_id, &dice_pkt).await,
+            }
+        }
+    }
+
+    /// Sends an account-scoped `PendingCountSync` packet refreshing pending join-request badge counts.
+    pub async fn push_pending_count_sync(&self, owner_user_id: &str) {
+        let count =
+            satya_session_store::count_pending_incoming_requests(self.auth.db_pool(), owner_user_id)
+                .await;
+        self.send_account_notification(
+            owner_user_id,
+            &AccountWsPacket::PendingCountSync {
+                pending_incoming_count: count,
+            },
+        )
+        .await;
     }
 
     /// Broadcasts an out-of-band `SYSTEM_NOTICE` chat packet to all connected human participants
@@ -352,6 +462,51 @@ impl SignalingAppState {
         })
         .to_string();
         self.send_to_users(session_id, &human_ids, &pkt_str).await;
+    }
+
+    /// Sends a private `SYSTEM_NOTICE` chat packet strictly to the specified user(s) in `session_id`
+    /// without persisting it as public conversation history.
+    pub async fn send_private_system_notice(
+        &self,
+        session_id: &str,
+        session_mode: SessionMode,
+        actor: &Participant,
+        recipient_ids: &[String],
+        message: impl Into<String>,
+    ) {
+        let notice_text = message.into();
+        let Ok(meta) = self.storage.registry().build_metadata(
+            self.next_seq(),
+            subjects::CHAT_MESSAGE,
+            1,
+            session_id,
+            session_mode,
+        ) else {
+            return;
+        };
+        let err_ev = ChatMessageEvent {
+            metadata: meta,
+            message_id: uuid::Uuid::now_v7().to_string(),
+            sender: actor.clone(),
+            visibility: MessageVisibility::Private,
+            recipients: vec![actor.clone()],
+            channel_context: satya_schema::ChannelContext::SystemNotice,
+            reply_to_message_id: None,
+            char_count: notice_text.chars().count() as i32,
+            word_count: notice_text.split_whitespace().count() as i32,
+            body: notice_text,
+            composition_time_ms: 0,
+            is_edited: false,
+        };
+        let pkt = ServerWsPacket::ChatEvent {
+            event: Box::new(err_ev),
+        };
+        if recipient_ids.is_empty() {
+            self.broadcast_packet(session_id, &pkt).await;
+        } else {
+            self.send_packet_to_users(session_id, recipient_ids, &pkt)
+                .await;
+        }
     }
 
     /// Removes the socket for `(session_id, user_id)` ONLY if its active `conn_id` matches `expected_conn_id`.

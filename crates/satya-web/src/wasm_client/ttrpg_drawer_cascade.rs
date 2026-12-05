@@ -9,7 +9,7 @@ use crate::wasm_client::dom::{
 use crate::wasm_client::options::parse_combat_stance;
 use crate::wasm_client::state::{SatyaWasmState, with_state, with_state_mut};
 use crate::wasm_client::webrtc::send_ws_packet;
-use satya_schema::ClientWsPacket;
+use satya_schema::{BotchRule, CarryMode, ClientWsPacket};
 use wasm_bindgen::prelude::*;
 use web_sys::KeyboardEvent;
 
@@ -630,17 +630,9 @@ pub fn satya_roll_task() {
         .unwrap_or(0)
         .clamp(-10, 16);
     let carry_mode_raw = select_value("ttrpg-carry-mode");
-    let carry_mode = if carry_mode_raw.trim().is_empty() {
-        Some("markov_step".to_string())
-    } else {
-        Some(carry_mode_raw)
-    };
+    let carry_mode = Some(CarryMode::from_code_str(&carry_mode_raw).unwrap_or_default());
     let botch_rule_raw = select_value("ttrpg-botch-rule");
-    let botch_rule = if botch_rule_raw.trim().is_empty() {
-        Some("closest_miss".to_string())
-    } else {
-        Some(botch_rule_raw)
-    };
+    let botch_rule = Some(BotchRule::from_code_str(&botch_rule_raw).unwrap_or_default());
     let combat_stance = parse_combat_stance(&select_value("ttrpg-stance"));
     let fatigue_level = drawer.fatigue;
     let wound_shock_index = drawer.wound_shock;

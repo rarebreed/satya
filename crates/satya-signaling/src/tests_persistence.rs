@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::auth::AuthAndSessionManager;
+use crate::test_support::TestHarness;
 use axum::http::StatusCode;
 use satya_schema::{
     ChannelContext, GmMapUpdateRequest, GmRollRequest, MessageVisibility, SessionMode, SessionRole,
@@ -61,14 +62,20 @@ async fn test_gm_only_document_sharing_google_auth_sanitization_and_isolation() 
 
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "ep-docs",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-docs",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: true,
+            },
         )
         .await
         .unwrap();
@@ -304,14 +311,20 @@ async fn test_character_vault_export_import_anticheat_and_assets_emit_iggy_event
         .unwrap();
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &sara_user,
-            "ep-char-vault",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Player,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-char-vault",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Player,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -605,14 +618,20 @@ async fn test_persistent_gm_docs_memories_combat_tracker_and_omnisearch() {
     // 1. Create session and join
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "camp-persist-1",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "camp-persist-1",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: true,
+            },
         )
         .await
         .unwrap();
@@ -771,14 +790,20 @@ async fn test_persistent_gm_docs_memories_combat_tracker_and_omnisearch() {
 
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "camp-persist-1",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "camp-persist-1",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -942,14 +967,20 @@ async fn test_session_save_resume_across_logout_restart_and_transcript_snapshot_
 
     let (_, gm_part, _) = state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "camp-resume-alpha",
-            "vault-pass-42",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "camp-resume-alpha",
+                session_password: "vault-pass-42",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -1450,14 +1481,20 @@ async fn test_npc_dedup_unpersist_and_delete_across_teardown() {
         .unwrap();
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "camp-dedup-arc",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "camp-dedup-arc",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -1789,14 +1826,20 @@ async fn test_npc_dedup_unpersist_and_delete_across_teardown() {
     // 1. Fresh campaign session "awakened" sees only persistent items, NOT unmarked or deleted ones.
     state2
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user2,
-            "awakened",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "awakened",
+                session_password: "room-pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -2037,28 +2080,40 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
     // C1a: Observer creates AI-GM session, then cannot escalate to GM on resume; nor can stranger or joined player.
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &sara_user,
-            "w2-obs-room",
-            "secret-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Observer,
-            Some("Observer Sara".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "w2-obs-room",
+                session_password: "secret-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Observer,
+                display_name_override: Some("Observer Sara".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
     assert!(
         state
             .auth
-            .create_session(
+            .create_session_with_params(
                 &marcus_user,
-                "w2-obs-room",
-                "secret-pass",
-                SessionMode::Ttrpg,
-                SessionRole::Gm,
-                None,
-                true,
+                crate::CreateSessionParams {
+                    session_id: "w2-obs-room",
+                    session_password: "secret-pass",
+                    session_mode: SessionMode::Ttrpg,
+                    role: SessionRole::Gm,
+                    display_name_override: None,
+                    enable_ai_gm: true,
+                    campaign_id: None,
+                    title: None,
+                    is_discoverable: false,
+                    allow_join_requests: false,
+                },
             )
             .await
             .is_err(),
@@ -2121,7 +2176,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             "w2-obs-room",
             &sara_user.user_id,
             AiGmProviderConfig {
-                provider: "openai".to_string(),
+                provider: satya_schema::AiProviderKind::OpenAi,
                 model_id: "gpt-4o".to_string(),
                 vision_model_id: None,
                 temperature: 0.4,
@@ -2139,7 +2194,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             "w2-obs-room",
             &sara_user.user_id,
             AiGmProviderConfig {
-                provider: "openai".to_string(),
+                provider: satya_schema::AiProviderKind::OpenAi,
                 model_id: "gpt-4o-mini".to_string(),
                 vision_model_id: None,
                 temperature: 0.4,
@@ -2166,7 +2221,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
             "w2-obs-room",
             &sara_user.user_id,
             AiGmProviderConfig {
-                provider: "openai".to_string(),
+                provider: satya_schema::AiProviderKind::OpenAi,
                 model_id: "gpt-4o-mini".to_string(),
                 vision_model_id: None,
                 temperature: 0.4,
@@ -2200,7 +2255,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
                         display_name: Some("Scout".to_string()),
                         character_id: None,
                         persona_prompt: None,
-                        provider: Some("ollama".to_string()),
+                        provider: Some(satya_schema::AiProviderKind::Ollama),
                         model_id: Some("gemma4:12b".to_string()),
                         service_url: Some("http://169.254.169.254/latest".to_string()),
                         auto_respond: true,
@@ -2228,7 +2283,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
                         display_name: Some("Scout".to_string()),
                         character_id: None,
                         persona_prompt: None,
-                        provider: Some("ollama".to_string()),
+                        provider: Some(satya_schema::AiProviderKind::Ollama),
                         model_id: Some("gemma4:12b".to_string()),
                         service_url: Some("http://127.0.0.1:8090".to_string()),
                         auto_respond: true,
@@ -2252,14 +2307,20 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
     // C4 + C5: Create a GM session with secret memory & GM_ONLY combatant; test non-member & cross-session DELETE.
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "w2-gm-vault",
-            "gm-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "w2-gm-vault",
+                session_password: "gm-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -2488,8 +2549,6 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
     // Silence unused imports warning if SessionHistorySnapshot isn't matched explicitly.
     let _snap_check: Option<SessionHistorySnapshot> = None;
     assert!(_snap_check.is_none());
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -2498,17 +2557,11 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_ai_gm_npc_sync_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_ai_gm_npc_sync").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let player_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (player_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let player_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
@@ -2516,19 +2569,14 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
         .unwrap();
 
     // Solo / Autonomous AI GM session where the human joins as Player (no Human GM in roster)
-    state
-        .auth
-        .create_session(
-            &player_user,
-            "ai-gm-npc-sync",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Player,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &player_user,
+        "ai-gm-npc-sync",
+        "room-pw",
+        SessionRole::Player,
+        true,
+    )
+    .await;
 
     let (pl_tx, mut pl_rx) =
         tokio::sync::mpsc::channel::<String>(crate::state::WS_OUTBOUND_CHANNEL_CAP);
@@ -2540,7 +2588,7 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
             .insert(player_user.user_id.clone(), (1, pl_tx));
     }
 
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
     let prompt = "Can you add an NPC for me? I want a researcher at DAISE who is adamant that AI are not conscious and believes that AGI will solve many of the world's problems. The NPC name will be Cliff Reed. He has advanced degrees in Computer Science and Math";
 
     // 1. AI GM service generates Cliff Reed via `/api/gm/sessions/:id/npcs/generate`
@@ -2615,51 +2663,29 @@ async fn test_ai_gm_service_generated_npc_visible_to_player_in_session_npcs_and_
     );
     assert!(list_resp.npcs[0].gm_character.is_none());
     assert!(list_resp.npcs[0].gm_secret_dossier.is_none());
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_solo_gm_session_rules_and_resume_upgrade() {
-    let temp_dir = std::env::temp_dir().join(format!("satya_solo_gm_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
+    let h = TestHarness::new("satya_solo_gm").await;
+    let state = &h.state;
 
-    let _sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (_sara_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
-    let marcus_auth = state
-        .auth
-        .authenticate_user("marcus_recon", "satya-truth-2026")
-        .await
-        .unwrap();
-    let marcus_user = state
-        .auth
-        .verify_auth_token(&marcus_auth.auth_token)
-        .await
-        .unwrap();
+    let (_marcus_auth, marcus_user) = h.authenticate("marcus_recon", "satya-truth-2026").await;
 
-    state
-        .auth
-        .create_session(
-            &sara_user,
-            "solo-cogm-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::SoloGm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &sara_user,
+        "solo-cogm-test",
+        "room-pw",
+        SessionRole::SoloGm,
+        true,
+    )
+    .await;
 
     let join_player = state
         .auth
@@ -2702,19 +2728,14 @@ async fn test_solo_gm_session_rules_and_resume_upgrade() {
     );
 
     // Upgrade from solo Player AI-GM session to SoloGm on resume
-    state
-        .auth
-        .create_session(
-            &sara_user,
-            "solo-upgrade-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Player,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &sara_user,
+        "solo-upgrade-test",
+        "room-pw",
+        SessionRole::Player,
+        true,
+    )
+    .await;
     let resumed = state
         .auth
         .resume_session(
@@ -2739,8 +2760,6 @@ async fn test_solo_gm_session_rules_and_resume_upgrade() {
         ctx2.operating_mode,
         satya_schema::AiGmOperatingMode::SoloCoGm
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -2749,37 +2768,26 @@ async fn test_solo_gm_spoiler_shield_and_table_mutations() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_shield_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_shield").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (sara_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
-    state
-        .auth
-        .create_session(
-            &sara_user,
-            "solo-shield-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::SoloGm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &sara_user,
+        "solo-shield-test",
+        "room-pw",
+        SessionRole::SoloGm,
+        true,
+    )
+    .await;
 
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
     state
         .auth
         .upsert_session_gm_memory(
@@ -2953,8 +2961,6 @@ async fn test_solo_gm_spoiler_shield_and_table_mutations() {
             .iter()
             .all(|c| c.gm_secret_agenda.is_none())
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -2963,35 +2969,24 @@ async fn test_load_all_awakened_starter_npcs_verified_official_and_lookup() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_starter_npcs_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_starter_npcs").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (sara_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
-    state
-        .auth
-        .create_session(
-            &sara_user,
-            "starter-load-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::SoloGm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &sara_user,
+        "starter-load-test",
+        "room-pw",
+        SessionRole::SoloGm,
+        true,
+    )
+    .await;
 
     // Check omnisearch BEFORE loading: Bandajara shows up as Campaign NPC (Not Loaded)
     let pre_lookup: satya_schema::GmOmnisearchResponse = serde_json::from_slice(
@@ -3144,8 +3139,6 @@ async fn test_load_all_awakened_starter_npcs_verified_official_and_lookup() {
     assert!(post_hit.subtitle.starts_with("Session NPC ·"));
     assert!(post_hit.can_delete);
     assert!(!post_hit.is_campaign_default);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -3154,46 +3147,20 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_lore_api_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_lore_api").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let (sara_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
 
-    state
-        .auth
-        .create_session(
-            &gm_user,
-            "lore-vis-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(&gm_user, "lore-vis-test", "room-pw", SessionRole::Gm, true)
+        .await;
     state
         .auth
         .join_session(
@@ -3228,7 +3195,8 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
     )
     .unwrap();
     assert!(player_cat.chapters.iter().any(|c| {
-        c.relative_path.ends_with("major_and_minor_characters.md") && c.visibility == "PUBLIC"
+        c.relative_path.ends_with("major_and_minor_characters.md")
+            && c.visibility == satya_schema::LoreVisibility::Public
     }));
     assert!(
         !player_cat
@@ -3300,8 +3268,6 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
         .await
         .unwrap();
     assert_eq!(traversal_res.status(), StatusCode::NOT_FOUND);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -3310,37 +3276,26 @@ async fn test_delete_non_default_gm_docs_and_memories_protects_defaults() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_del_docs_{}", Uuid::now_v7()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_del_docs").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
+    let (sara_auth, _) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
     let sara_user = state
         .auth
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
-    state
-        .auth
-        .create_session(
-            &sara_user,
-            "del-docs-test",
-            "room-pw",
-            SessionMode::Ttrpg,
-            SessionRole::SoloGm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &sara_user,
+        "del-docs-test",
+        "room-pw",
+        SessionRole::SoloGm,
+        true,
+    )
+    .await;
 
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
     state
         .auth
         .upsert_session_gm_memory(
@@ -3408,75 +3363,28 @@ async fn test_delete_non_default_gm_docs_and_memories_protects_defaults() {
         .await
         .unwrap();
     assert_eq!(default_doc_del.status(), StatusCode::FORBIDDEN);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_owner_and_member_resume_without_password_or_with_stale_password() {
     use satya_schema::ResumeSessionRequest;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_owner_resume_{}", Uuid::now_v7()));
-    let mut cfg = StorageConfig::default();
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("owner_resume.db")
-        .to_string_lossy()
-        .to_string();
+    let h = TestHarness::new("satya_owner_resume").await;
+    let state = &h.state;
 
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
-    let marcus_auth = state
-        .auth
-        .authenticate_user("marcus_recon", "satya-truth-2026")
-        .await
-        .unwrap();
-
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let sara_user = state
-        .auth
-        .verify_auth_token(&sara_auth.auth_token)
-        .await
-        .unwrap();
-    let marcus_user = state
-        .auth
-        .verify_auth_token(&marcus_auth.auth_token)
-        .await
-        .unwrap();
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let (sara_auth, sara_user) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
+    let (_marcus_auth, marcus_user) = h.authenticate("marcus_recon", "satya-truth-2026").await;
 
     // 1. Owner creates a session with a custom password (different from default "orbital-drop-7")
-    state
-        .auth
-        .create_session(
-            &gm_user,
-            "owner-resume-room",
-            "custom-owner-pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            false,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &gm_user,
+        "owner-resume-room",
+        "custom-owner-pw",
+        SessionRole::Gm,
+        false,
+    )
+    .await;
 
     // 2. Player joins with the custom password
     state
@@ -3636,8 +3544,6 @@ async fn test_owner_and_member_resume_without_password_or_with_stale_password() 
         )
         .await
         .expect("Stranger with valid session password must succeed");
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -3829,14 +3735,20 @@ async fn test_wave1_security_hardening_assets_import_leave_and_join_races() {
     // 2. Session Import RBAC + mem_npc_* cross-GM overwrite prevention
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "w1-gm-orig",
-            "gm-pass-w1",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            false,
+            crate::CreateSessionParams {
+                session_id: "w1-gm-orig",
+                session_password: "gm-pass-w1",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: true,
+                allow_join_requests: true,
+            },
         )
         .await
         .unwrap();

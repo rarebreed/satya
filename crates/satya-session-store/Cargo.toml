@@ -1,0 +1,26 @@
+[package]
+name = "satya-session-store"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+satya-schema = { path = "../satya-schema" }
+satya-storage = { path = "../satya-storage" }
+satya-engine-core = { path = "../satya-engine-core" }
+satya-engine-character = { path = "../satya-engine-character" }
+satya-maps = { path = "../satya-maps" }
+satya-campaign = { path = "../satya-campaign" }
+argon2.workspace = true
+base64.workspace = true
+hex.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+sqlx.workspace = true

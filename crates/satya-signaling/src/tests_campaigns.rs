@@ -2,8 +2,7 @@
 //! Request-to-Join (live WebSocket + offline email + user-bound approval grants),
 //! GM/Admin RBAC, and anti-bot quotas & sliding-window rate limits.
 
-use crate::build_router;
-use crate::state::SignalingAppState;
+use crate::test_support::TestHarness;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use satya_schema::{
@@ -12,38 +11,21 @@ use satya_schema::{
     JoinRequestStatus, JoinRequestsListResponse, SavedSessionsListResponse, SessionEnterResponse,
     SessionMode, SessionRole, topics,
 };
-use satya_storage::StorageConfig;
 use serde_json::json;
 use sqlx::Row;
 use tokio::sync::mpsc;
 use tower::ServiceExt;
-use uuid::Uuid;
-
-fn test_storage_config(temp_dir: &std::path::Path) -> StorageConfig {
-    let mut cfg = StorageConfig::default();
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_campaigns_test.db")
-        .to_string_lossy()
-        .to_string();
-    cfg
-}
 
 #[tokio::test]
 async fn test_gm_rbac_quotas_and_reclamation() {
-    let temp_dir = std::env::temp_dir().join(format!("satya_rbac_quota_{}", Uuid::new_v4()));
-    let mut cfg = test_storage_config(&temp_dir);
-    cfg.quotas.max_campaigns_per_gm = 2;
-    cfg.quotas.max_total_sessions_per_gm = 2;
-    cfg.quotas.max_sessions_per_campaign = 2;
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_rbac_quota", |_, cfg| {
+        cfg.quotas.max_campaigns_per_gm = 2;
+        cfg.quotas.max_total_sessions_per_gm = 2;
+        cfg.quotas.max_sessions_per_campaign = 2;
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     // 1. Self-registered user defaults to USER, can own campaigns & sessions up to quota,
     //    and remains blocked (403) from admin RBAC routes
@@ -291,17 +273,13 @@ async fn test_gm_rbac_quotas_and_reclamation() {
         .find(|m| m.topic == topics::SESSION_ACCESS)
         .unwrap();
     assert!(access_m.total_messages_ingested >= 2);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordless_entry() {
-    let temp_dir = std::env::temp_dir().join(format!("satya_dir_join_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(test_storage_config(&temp_dir), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_dir_join").await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm_auth = state
         .auth
@@ -702,17 +680,13 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
         serde_json::from_slice(&to_bytes(my_camps_res.into_body(), 64 * 1024).await.unwrap())
             .unwrap();
     assert_eq!(my_camps.campaigns.len(), 2);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_request_new_session_in_other_users_campaign_and_approve() {
-    let temp_dir = std::env::temp_dir().join(format!("satya_camp_sess_req_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(test_storage_config(&temp_dir), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_camp_sess_req").await;
+    let state = &h.state;
+    let app = &h.app;
 
     let sara_auth = state
         .auth
@@ -959,6 +933,4 @@ async fn test_request_new_session_in_other_users_campaign_and_approve() {
         serde_json::from_slice(&to_bytes(join_res.into_body(), 128 * 1024).await.unwrap()).unwrap();
     assert_eq!(entered.session_id, created_req.session_id);
     assert_eq!(entered.self_participant.role, SessionRole::Player);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }

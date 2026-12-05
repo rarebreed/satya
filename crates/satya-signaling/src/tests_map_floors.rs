@@ -1,52 +1,33 @@
 //! Integration tests for N/S/E/W map continuation stitching and multi-floor tactical map
 //! switching & cross-floor token movement.
 
-use super::*;
+use crate::test_support::TestHarness;
 use satya_schema::{GmMapUpdateRequest, SessionMode, SessionRole};
-use satya_storage::StorageConfig;
-use uuid::Uuid;
 
 #[tokio::test]
 async fn test_map_continuation_permissions_and_stitched_coordinates() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_map_cont_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_map_cont.db")
-        .to_string_lossy()
-        .to_string();
+    let h = TestHarness::new("satya_sig_map_cont").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
-
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let _ = state
-        .auth
-        .create_session(
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let _ = h
+        .create_session_with(
             &gm_user,
-            "ep-map-cont-gm",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("Sean (GM)".to_string()),
-            false,
+            crate::CreateSessionParams {
+                session_id: "ep-map-cont-gm",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("Sean (GM)".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
-        .await
-        .unwrap();
+        .await;
 
     let p1_auth = state
         .auth
@@ -169,19 +150,23 @@ async fn test_map_continuation_permissions_and_stitched_coordinates() {
         .set_user_account_role("sara_valkyrie", satya_schema::AccountRole::Gm)
         .await
         .unwrap();
-    let _ = state
-        .auth
-        .create_session(
+    let _ = h
+        .create_session_with(
             &p1_gm_user,
-            "ep-map-cont-solo",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Player,
-            Some("Sara (Solo)".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-map-cont-solo",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Player,
+                display_name_override: Some("Sara (Solo)".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
-        .await
-        .unwrap();
+        .await;
     let solo_gen_req = axum::http::Request::builder()
         .method("POST")
         .uri("/api/sessions/ep-map-cont-solo/map")
@@ -252,50 +237,33 @@ async fn test_map_continuation_permissions_and_stitched_coordinates() {
         Some((solo_orig_cm.0, solo_orig_cm.1 + 1400))
     );
 
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    drop(h);
 }
 
 #[tokio::test]
 async fn multi_floor_mansion_generation_floor_switch_and_cross_floor_token_move() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_map_floor_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_map_floor.db")
-        .to_string_lossy()
-        .to_string();
+    let h = TestHarness::new("satya_sig_map_floor").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
-
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let _ = state
-        .auth
-        .create_session(
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let _ = h
+        .create_session_with(
             &gm_user,
-            "ep-map-floors",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("Sean (GM)".to_string()),
-            false,
+            crate::CreateSessionParams {
+                session_id: "ep-map-floors",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("Sean (GM)".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
-        .await
-        .unwrap();
+        .await;
 
     let p1_auth = state
         .auth
@@ -477,52 +445,35 @@ async fn multi_floor_mansion_generation_floor_switch_and_cross_floor_token_move(
     )
     .unwrap();
     assert_eq!(moved_map.token_floor(&p1_auth.user_id), 1);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_cross_floor_move_requires_vertical_portal_proximity() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_map_portal_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_map_portal.db")
-        .to_string_lossy()
-        .to_string();
-    cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    let h = TestHarness::with_config("satya_sig_map_portal", |_, cfg| {
+        cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
-
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let _ = state
-        .auth
-        .create_session(
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let _ = h
+        .create_session_with(
             &gm_user,
-            "ep-map-portal",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("Sean (GM)".to_string()),
-            false,
+            crate::CreateSessionParams {
+                session_id: "ep-map-portal",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("Sean (GM)".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
-        .await
-        .unwrap();
+        .await;
 
     let p1_auth = state
         .auth
@@ -787,8 +738,6 @@ async fn test_cross_floor_move_requires_vertical_portal_proximity() {
     )
     .unwrap();
     assert_eq!(moved.token_floor(&p1_auth.user_id), 1);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -798,21 +747,12 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         TokenPlacement, TokenVisualSpec, WallEdgeKind,
     };
 
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_wave2_floors_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir.join("floors.db").to_string_lossy().to_string();
-    cfg.ai_gm.fail_fast_when_offline = false;
-
-    let state = SignalingAppState::new(cfg.clone(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_wave2_floors", |_, cfg| {
+        cfg.ai_gm.fail_fast_when_offline = false;
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm_auth = state
         .auth
@@ -837,14 +777,20 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
 
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "w2-floor-door",
-            "pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
+            crate::CreateSessionParams {
+                session_id: "w2-floor-door",
+                session_password: "pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -874,7 +820,7 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
                     display_name: Some("Vanguard".to_string()),
                     character_id: None,
                     persona_prompt: None,
-                    provider: Some("ollama".to_string()),
+                    provider: Some(satya_schema::AiProviderKind::Ollama),
                     model_id: Some("gemma4:12b".to_string()),
                     service_url: None,
                     auto_respond: true,
@@ -957,7 +903,7 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         facing_deg: 0,
         elevation_cm: 0,
         floor_index: 0,
-        stance_pose: "idle".to_string(),
+        stance_pose: satya_schema::TokenStanceKind::Standing,
         portrait_url: None,
         pos_x_cm: Some(350),
         pos_y_cm: Some(350),
@@ -982,7 +928,7 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
         .set_session_active_map("w2-floor-door", map)
         .await
         .unwrap();
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
 
     // Adjacent door toggles DoorClosed -> DoorOpen
     let near_door = tower::ServiceExt::oneshot(
@@ -1029,6 +975,4 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
     .await
     .unwrap();
     assert_eq!(far_door.status(), axum::http::StatusCode::BAD_REQUEST);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }

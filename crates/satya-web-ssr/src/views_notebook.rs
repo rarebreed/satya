@@ -136,13 +136,8 @@ pub fn NotebookColumn() -> impl IntoView {
         <div id="notebook-column" class="col-notebook">
             <div id="tabletop-canvas-card" class="card tabletop-canvas-card notebook-card">
                 <div class="notebook-header">
-                    <div class="notebook-title-row">
-                        <div>
-                            <h2>"Tabletop Notebook"</h2>
-                        </div>
-                        <span id="canvas-map-pill" class="pill pill-muted">"Standby Grid"</span>
-                    </div>
-                    <div class="notebook-tabs" role="tablist" aria-label="Tabletop Notebook Views">
+                    <h2 class="notebook-header-title">"Features"</h2>
+                    <div class="notebook-tabs" role="tablist" aria-label="Features">
                         {satya_web::wasm_client::NotebookTab::ALL
                             .into_iter()
                             .enumerate()
@@ -186,6 +181,7 @@ pub fn NotebookColumn() -> impl IntoView {
                             })
                             .collect_view()}
                     </div>
+                    <span id="canvas-map-pill" class="pill pill-muted">"Standby Grid"</span>
                 </div>
 
                 <div class="notebook-body">

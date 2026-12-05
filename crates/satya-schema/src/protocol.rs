@@ -142,11 +142,60 @@ pub struct AuthSuccessResponse {
     pub email: Option<String>,
 }
 
+crate::define_flexible_wire_enum! {
+    /// Supported LLM provider backend for Satya AI GM and AI Player orchestration.
+    #[derive(Default)]
+    pub enum AiProviderKind [count = 4] {
+        #[default]
+        Ollama => ("ollama", "Ollama (Local)"),
+        GoogleGenAi => ("google_genai", "Google Gemini", aliases: ["gemini", "google"]),
+        OpenAi => ("openai", "OpenAI"),
+        Anthropic => ("anthropic", "Anthropic"),
+    }
+}
+
+impl AiProviderKind {
+    /// Returns the official HTTPS API hostname permitted for this cloud provider without allowlist config.
+    #[must_use]
+    pub const fn official_https_host(self) -> Option<&'static str> {
+        match self {
+            Self::Ollama => None,
+            Self::OpenAi => Some("api.openai.com"),
+            Self::Anthropic => Some("api.anthropic.com"),
+            Self::GoogleGenAi => Some("generativelanguage.googleapis.com"),
+        }
+    }
+}
+
+/// Serde adapter for [`AiProviderKind`] that defaults empty/blank strings to [`AiProviderKind::Ollama`].
+pub mod ai_provider_default_on_empty {
+    use super::AiProviderKind;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(val: &AiProviderKind, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(val.code())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AiProviderKind, D::Error> {
+        let raw: Option<String> = Option::deserialize(deserializer)?;
+        let Some(trimmed) = raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(AiProviderKind::Ollama);
+        };
+        AiProviderKind::from_code_str(trimmed).ok_or_else(|| {
+            serde::de::Error::custom(crate::wire_enum::ParseWireEnumError::for_enum::<AiProviderKind>(
+                "AiProviderKind",
+                trimmed,
+            ))
+        })
+    }
+}
+
 /// Per-session AI Game Master model provider and ephemeral BYOK credential configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AiGmProviderConfig {
     /// Model provider identifier (`"ollama"`, `"google_genai"`, `"openai"`, or `"anthropic"`).
-    pub provider: String,
+    #[serde(default, with = "ai_provider_default_on_empty")]
+    pub provider: AiProviderKind,
     /// Primary reasoning and tool-calling model identifier (e.g. `"qwen2.5:14b"`, `"gemini-2.5-flash"`).
     pub model_id: String,
     /// Optional multimodal vision model identifier for tactical map inspection.
@@ -334,17 +383,17 @@ pub enum ClientWsPacket {
         #[serde(default)]
         delta_over: Option<i32>,
         /// Optional GM resistance mode (`"tiered_single_pair"` default, `"full_cascade"`, or `"uncontested"`).
-        #[serde(default)]
-        gm_resistance_mode: Option<String>,
+        #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+        gm_resistance_mode: Option<crate::roll_rules::RollResistanceMode>,
         /// Optional contested tie-breaking rule (`"hybrid_signed_margin"` default, `"strict_signed_margin"`, or `"active_player_wins_ties"`).
-        #[serde(default)]
-        tie_rule: Option<String>,
+        #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+        tie_rule: Option<crate::roll_rules::ContestedTieRule>,
         /// Optional cascade carry-over mode (`"markov_step"`, `"cumulative_snowball"`, or `"linear_margin"`).
-        #[serde(default)]
-        carry_mode: Option<String>,
+        #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+        carry_mode: Option<crate::roll_rules::CarryMode>,
         /// Optional botch severity rule (`"closest_miss"`, `"ceiling_breach"`, or `"overrun_k"`).
-        #[serde(default)]
-        botch_rule: Option<String>,
+        #[serde(default, with = "crate::wire_enum::option_coded_enum_serde")]
+        botch_rule: Option<crate::roll_rules::BotchRule>,
         /// Optional combat stance selected for the action.
         #[serde(default)]
         combat_stance: Option<CombatStance>,
@@ -805,6 +854,103 @@ pub struct UpdateCombatTrackerRequest {
     pub zone_label: Option<String>,
 }
 
+impl UpdateCombatTrackerRequest {
+    /// Returns `true` when this request updates only condition/pose/HP fields for an entity
+    /// without mutating combat clock ticks, activation, or grid position.
+    #[must_use]
+    pub fn is_condition_only(&self) -> bool {
+        self.entity_id.is_some()
+            && self.tick_delta.is_none()
+            && self.combat_active.is_none()
+            && self.next_action_tick.is_none()
+            && self.grid_x.is_none()
+            && self.grid_y.is_none()
+            && self.zone_label.is_none()
+    }
+}
+
+crate::define_wire_enum! {
+    /// Query scope filter for unified GM and AI Omnisearch (`GET /api/.../lookup`).
+    #[derive(Default)]
+    pub enum OmnisearchScope [count = 10] {
+        #[default]
+        All => ("ALL", "All Sources"),
+        RulesBook => ("RULES_BOOK", "Rules Book", aliases: ["RULES"]),
+        GmDocuments => ("GM_DOCS", "GM Documents", aliases: ["DOCS", "GM_DOC", "GM_DOCUMENTS"]),
+        GmMemories => ("GM_MEMORY", "GM Memories", aliases: ["MEMORY", "MEMORIES", "GM_MEMORIES"]),
+        Characters => ("CHARACTERS", "Character Sheets", aliases: ["CHARACTER", "CHARACTER_SHEET", "SHEETS"]),
+        CombatTracker => ("COMBAT_TRACKER", "Combat Tracker", aliases: ["COMBAT"]),
+        TacticalMap => ("TACTICAL_MAP", "Tactical Map", aliases: ["MAP"]),
+        CampaignLore => ("CAMPAIGN_LORE", "Campaign Lore", aliases: ["LORE", "CAMPAIGN", "SETTING"]),
+        SessionNpcs => ("SESSION_NPCS", "Session NPCs", aliases: ["NPC", "NPCS", "SESSION_NPC"]),
+        WorldClocks => ("WORLD_CLOCKS", "World Clocks & Heat", aliases: ["CLOCKS", "FACTIONS", "WORLD", "HEAT"]),
+    }
+}
+
+impl OmnisearchScope {
+    /// Returns `true` when `self` is [`Self::All`] or matches `target`.
+    #[must_use]
+    pub const fn includes(self, target: Self) -> bool {
+        matches!(self, Self::All) || (self as u8) == (target as u8)
+    }
+
+    /// Parses a query scope string, defaulting empty/unknown strings to [`Self::All`].
+    #[must_use]
+    pub fn parse_loose(raw: &str) -> Self {
+        Self::from_code_str(raw).unwrap_or_default()
+    }
+}
+
+crate::define_wire_enum! {
+    /// Spoiler/visibility tier for campaign lore chapters.
+    #[derive(Default)]
+    pub enum LoreVisibility [count = 3] {
+        #[default]
+        Public => ("PUBLIC", "Public"),
+        Arc2Satyang => ("ARC2_SATYANG", "Arc 2 (Satyang)"),
+        GmConspiracySecret => ("GM_CONSPIRACY_SECRET", "GM Secret"),
+    }
+}
+
+crate::define_flexible_wire_enum! {
+    /// Export format for `GET /api/sessions/:session_id/transcript`.
+    #[derive(Default)]
+    pub enum TranscriptExportFormat [count = 2] {
+        #[default]
+        Json => ("json", "JSON"),
+        Markdown => ("markdown", "Markdown", aliases: ["md"]),
+    }
+}
+
+/// Typed response returned by `DELETE /api/campaigns/:campaign_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteCampaignResponse {
+    pub status: String,
+    pub campaign_id: String,
+    pub deleted_sessions: usize,
+}
+
+/// Typed response returned by `DELETE /api/sessions/:session_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteSessionResponse {
+    pub status: String,
+    pub session_id: String,
+}
+
+/// Typed response returned by `DELETE /api/maps/:map_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteSavedMapResponse {
+    pub deleted: bool,
+    pub map_id: String,
+}
+
+/// Typed response returned by `DELETE /api/join-requests/:request_id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CancelJoinRequestResponse {
+    pub status: String,
+    pub request_id: String,
+}
+
 crate::define_wire_enum! {
     /// Source domain of a unified GM Omnisearch hit (`GET /api/sessions/:session_id/lookup`).
     #[derive(Default)]
@@ -851,7 +997,7 @@ pub struct CampaignLoreChapterSummary {
     pub relative_path: String,
     pub title: String,
     pub part: String,
-    pub visibility: String,
+    pub visibility: LoreVisibility,
     #[serde(default)]
     pub headings: Vec<String>,
 }

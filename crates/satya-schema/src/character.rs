@@ -328,6 +328,82 @@ impl Default for CharacterCharacteristicsRecord {
     }
 }
 
+macro_rules! impl_characteristic_accessors {
+    (
+        core: [ $( ($code:literal => $field:ident) ),+ $(,)? ],
+        psyche: [ $( ($pcode:literal => $pfield:ident) ),+ $(,)? ]
+    ) => {
+        impl CharacterCharacteristicsRecord {
+            /// Raises a core or psyche characteristic field to at least `min_val` by case-insensitive code
+            /// (supporting `"STR"`/`"FOR"`, `"OPN"`..`"CPS"`). Returns `true` if `code` matched.
+            pub fn bump_min_by_code(&mut self, code: &str, min_val: i32) -> bool {
+                let norm = code.trim().to_ascii_uppercase();
+                let target = match norm.as_str() {
+                    "STR" | "FOR" => &mut self.for_stat,
+                    $($code => &mut self.$field,)+
+                    $($pcode => &mut self.$pfield,)+
+                    _ => return false,
+                };
+                *target = (*target).max(min_val);
+                true
+            }
+
+            /// Sets a 9-axis psyche characteristic field by case-insensitive code (`"opn"`..`"cps"`),
+            /// clamped to `1..=20`. Returns `true` if `code` matched.
+            pub fn set_psyche_by_code(&mut self, code: &str, val: i32) -> bool {
+                let norm = code.trim().to_ascii_uppercase();
+                let clamped = val.clamp(1, 20);
+                match norm.as_str() {
+                    $($pcode => {
+                        self.$pfield = clamped;
+                        true
+                    })+
+                    _ => false,
+                }
+            }
+        }
+    };
+}
+
+impl_characteristic_accessors! {
+    core: [
+        ("SPD" => spd),
+        ("DEX" => dex),
+        ("KIN" => kin),
+        ("HLT" => hlt),
+        ("FIT" => fit),
+        ("MEM" => mem),
+        ("ANA" => ana),
+        ("INS" => ins),
+        ("CRE" => cre),
+        ("DIS" => dis),
+        ("FOC" => foc),
+        ("COM" => com),
+        ("PRE" => pre),
+        ("ELO" => elo),
+        ("SAV" => sav),
+        ("BEA" => bea),
+        ("WRM" => wrm),
+        ("SIG" => sig),
+        ("HEA" => hea),
+        ("TAC" => tac),
+        ("OLF" => olf),
+        ("TAS" => tas),
+        ("ITU" => itu),
+    ],
+    psyche: [
+        ("EGO" => ego),
+        ("SLF" => slf),
+        ("OPN" => opn),
+        ("BLG" => blg),
+        ("EXT" => ext),
+        ("CNF" => cnf),
+        ("AGG" => agg),
+        ("TRS" => trs),
+        ("CPS" => cps),
+    ]
+}
+
 /// Serializable 9-domain aptitude profile (`-2..=+3`) stored inside [`CharacterSheetRecord`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct CharacterAptitudesRecord {

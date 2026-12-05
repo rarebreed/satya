@@ -1,15 +1,10 @@
 //! WebSocket session handler (`/ws/session`), real-time chat routing, WebRTC signaling relay,
 //! interaction dynamics ingestion, and live TTRPG task resolution.
 
-use crate::{
-    auth::JoinTokenClaims,
-    gm_api::{
-        apply_combat_action_to_mechanics_and_tracker, evaluate_roll_combat_action_and_triad,
-        should_trigger_ai_gm_for_chat, should_trigger_ai_gm_for_roll, trigger_ai_gm_chat_reply,
-    },
-    player_ai_api::trigger_auto_ai_players_for_human_turn,
-    state::SignalingAppState,
-};
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use axum::{
     Json,
     extract::{
@@ -20,76 +15,51 @@ use axum::{
     response::IntoResponse,
 };
 use futures::{SinkExt, StreamExt};
-use rand::Rng;
-use satya_engine::{
-    BotchRule, CarryMode, CascadeEventContext, CascadeTaskParams, ContestedCascadeTaskParams,
-    ContestedTieRule, GmResistanceMode, evaluate_satya_cascade_task,
-    evaluate_satya_contested_cascade_task,
-};
 use satya_schema::{
-    CanvasEventType, ChannelContext, ChatMessageEvent, ClientWsPacket, IceCandidateType,
+    AiTurnTriggerKind, ChannelContext, ChatMessageEvent, ClientWsPacket, IceCandidateType,
     InteractionDynamicsEvent, IssueWsTicketRequest, LifecycleEventType, MessageVisibility,
-    ParticipantKind, ServerWsPacket, SessionMode, SessionRole, TabletopCanvasEvent,
-    WebRtcTelemetryEvent, WgpuDiceSpec, WsTicketKind, WsTicketResponse, subjects,
+    ParticipantKind, ServerWsPacket, SessionMode, SessionRole, WebRtcTelemetryEvent, WsTicketKind,
+    WsTicketResponse, subjects,
 };
+use satya_session_store::JoinTokenClaims;
 use serde::Deserialize;
-use serde_json::json;
-use std::collections::VecDeque;
-use std::str::FromStr;
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use uuid::Uuid;
+
+use crate::api_auth::{ApiError, AuthUser};
+use crate::gm_api::{
+    AiGmTurnTrigger, CascadeRollSpec, execute_cascade_roll_request, should_trigger_ai_gm_for_chat,
+    should_trigger_ai_gm_for_roll, trigger_ai_gm_chat_reply,
+};
+use crate::player_ai_api::trigger_auto_ai_players_for_human_turn;
+use crate::state::SignalingAppState;
 
 /// Issues a short-lived (`30s`), single-use WebSocket upgrade ticket at `POST /api/ws/ticket`.
 pub async fn issue_ws_ticket_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<IssueWsTicketRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+) -> Result<Json<WsTicketResponse>, ApiError> {
     let entry_kind = match req.parsed_kind() {
         Some(WsTicketKind::Notifications) => crate::state::WsTicketKind::Notifications(user),
         Some(WsTicketKind::Session) => {
-            let Some(jtok) = req
+            let jtok = req
                 .join_token
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-            else {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": "join_token is required for session WS ticket" })),
-                )
-                    .into_response();
-            };
-            let Some(claims) = state.auth.verify_join_token(jtok).await else {
-                return (
-                    StatusCode::UNAUTHORIZED,
-                    Json(json!({ "error": "Invalid or expired join_token" })),
-                )
-                    .into_response();
-            };
+                .ok_or_else(|| {
+                    ApiError::bad_request("join_token is required for session WS ticket")
+                })?;
+            let claims = state
+                .auth
+                .verify_join_token(jtok)
+                .await
+                .ok_or_else(|| ApiError::unauthorized("Invalid or expired join_token"))?;
             if claims.participant.user_id != user.user_id {
-                return (
-                    StatusCode::FORBIDDEN,
-                    Json(json!({ "error": "join_token does not belong to authenticated user" })),
-                )
-                    .into_response();
+                return Err(ApiError::forbidden(
+                    "join_token does not belong to authenticated user",
+                ));
             }
             crate::state::WsTicketKind::Session {
                 claims,
@@ -97,11 +67,9 @@ pub async fn issue_ws_ticket_handler(
             }
         }
         None => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Unsupported WS ticket kind; use 'notifications' or 'session'" })),
-            )
-                .into_response();
+            return Err(ApiError::bad_request(
+                "Unsupported WS ticket kind; use 'notifications' or 'session'",
+            ));
         }
     };
 
@@ -115,11 +83,10 @@ pub async fn issue_ws_ticket_handler(
         guard.retain(|_, v| v.expires_at_us > now_us);
     }
     if guard.len() >= 16_384 {
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({ "error": "Too many pending WebSocket tickets" })),
-        )
-            .into_response();
+        return Err(ApiError::too_many_requests(
+            "Too many pending WebSocket tickets",
+            None,
+        ));
     }
     guard.insert(
         ticket.clone(),
@@ -129,14 +96,10 @@ pub async fn issue_ws_ticket_handler(
         },
     );
 
-    (
-        StatusCode::OK,
-        Json(WsTicketResponse {
-            ticket,
-            expires_in_secs: ttl_secs,
-        }),
-    )
-        .into_response()
+    Ok(Json(WsTicketResponse {
+        ticket,
+        expires_in_secs: ttl_secs,
+    }))
 }
 
 /// Query string parameters required when upgrading `/ws/session?ticket=...`.
@@ -155,8 +118,7 @@ pub(crate) async fn consume_ws_session_ticket(
         return Err((StatusCode::UNAUTHORIZED, "Missing WebSocket ticket"));
     };
     let now_us = chrono::Utc::now().timestamp_micros();
-    let entry_opt = state.ws_tickets.write().await.remove(ticket_str);
-    let Some(entry) = entry_opt else {
+    let Some(entry) = state.ws_tickets.write().await.remove(ticket_str) else {
         return Err((StatusCode::UNAUTHORIZED, "Invalid or already used ticket"));
     };
     if entry.expires_at_us <= now_us {
@@ -230,14 +192,8 @@ async fn handle_ws_client(
             .insert(user_id.clone(), (conn_id, tx));
     }
 
-    // Broadcast updated roster to all connected peers in this session
     let roster = state.auth.get_session_roster(&session_id).await;
-    let sync_msg = json!({
-        "type": "ROSTER_SYNC",
-        "roster": roster
-    })
-    .to_string();
-    state.broadcast_to_session(&session_id, &sync_msg).await;
+    state.broadcast_roster_sync(&session_id, &roster).await;
 
     let (closed_tx, mut closed_rx) = tokio::sync::oneshot::channel::<()>();
     let forward_task = tokio::spawn(async move {
@@ -300,65 +256,29 @@ async fn handle_ws_client(
                 composition_time_ms,
             } => {
                 if body.len() > crate::security::MAX_WS_CHAT_BODY_BYTES {
-                    if let Ok(meta) = state.storage.registry().build_metadata(
-                        state.next_seq(),
-                        subjects::CHAT_MESSAGE,
-                        1,
-                        &session_id,
-                        session_mode,
-                    ) {
-                        let notice_text = "Message rejected: exceeds maximum allowed 16 KB size.";
-                        let err_ev = ChatMessageEvent {
-                            metadata: meta,
-                            message_id: Uuid::now_v7().to_string(),
-                            sender: self_participant.clone(),
-                            visibility: MessageVisibility::Private,
-                            recipients: vec![self_participant.clone()],
-                            channel_context: ChannelContext::SystemNotice,
-                            reply_to_message_id: None,
-                            body: notice_text.to_string(),
-                            char_count: notice_text.chars().count() as i32,
-                            word_count: notice_text.split_whitespace().count() as i32,
-                            composition_time_ms: 0,
-                            is_edited: false,
-                        };
-                        let pkt_str = json!({ "type": "CHAT_EVENT", "event": err_ev }).to_string();
-                        state
-                            .send_to_users(&session_id, std::slice::from_ref(&user_id), &pkt_str)
-                            .await;
-                    }
+                    state
+                        .send_private_system_notice(
+                            &session_id,
+                            session_mode,
+                            &self_participant,
+                            std::slice::from_ref(&user_id),
+                            "Message rejected: exceeds maximum allowed 16 KB size.",
+                        )
+                        .await;
                     continue;
                 }
                 if self_participant.role == SessionRole::Observer
                     && !observer_chat_allowed(channel_context, visibility, &body)
                 {
-                    let notice_text = "Observers may only send Public Out-Of-Character (OOC) messages and cannot whisper or declare In-Character actions (including embedded IC blocks).";
-                    if let Ok(meta) = state.storage.registry().build_metadata(
-                        state.next_seq(),
-                        subjects::CHAT_MESSAGE,
-                        1,
-                        &session_id,
-                        session_mode,
-                    ) {
-                        let err_ev = ChatMessageEvent {
-                            metadata: meta,
-                            message_id: Uuid::now_v7().to_string(),
-                            sender: self_participant.clone(),
-                            visibility: MessageVisibility::Private,
-                            recipients: vec![self_participant.clone()],
-                            channel_context: ChannelContext::SystemNotice,
-                            reply_to_message_id: None,
-                            body: notice_text.to_string(),
-                            char_count: notice_text.chars().count() as i32,
-                            word_count: notice_text.split_whitespace().count() as i32,
-                            composition_time_ms: 0,
-                            is_edited: false,
-                        };
-                        let pkt_str = json!({ "type": "CHAT_EVENT", "event": err_ev }).to_string();
-                        state
-                            .send_to_users(&session_id, std::slice::from_ref(&user_id), &pkt_str)
-                            .await;
-                    }
+                    state
+                        .send_private_system_notice(
+                            &session_id,
+                            session_mode,
+                            &self_participant,
+                            std::slice::from_ref(&user_id),
+                            "Observers may only send Public Out-Of-Character (OOC) messages and cannot whisper or declare In-Character actions (including embedded IC blocks).",
+                        )
+                        .await;
                     continue;
                 }
                 let (recipients, delivery_ids) = SignalingAppState::resolve_message_targets(
@@ -382,7 +302,7 @@ async fn handle_ws_client(
                         message_id: Uuid::now_v7().to_string(),
                         sender: self_participant.clone(),
                         visibility,
-                        recipients: recipients.clone(),
+                        recipients,
                         channel_context,
                         reply_to_message_id: None,
                         body: body.clone(),
@@ -391,19 +311,8 @@ async fn handle_ws_client(
                         composition_time_ms,
                         is_edited: false,
                     };
-
-                    let _ = state.storage.log_chat_message(&chat_event).await;
                     state
-                        .auth
-                        .record_chat_event_to_db(&session_id, &chat_event)
-                        .await;
-                    let pkt_str = json!({
-                        "type": "CHAT_EVENT",
-                        "event": chat_event
-                    })
-                    .to_string();
-                    state
-                        .send_to_users(&session_id, &delivery_ids, &pkt_str)
+                        .publish_chat_message(&session_id, &chat_event, &delivery_ids)
                         .await;
 
                     if session_mode == SessionMode::Ttrpg
@@ -442,16 +351,18 @@ async fn handle_ws_client(
                                 state_clone.reset_ai_rally_counter(&session_id_clone).await;
                                 trigger_ai_gm_chat_reply(
                                     &state_clone,
-                                    &session_id_clone,
-                                    session_mode,
-                                    &ai_gm,
-                                    &self_part_clone,
-                                    &msg_id_clone,
-                                    "CHAT",
-                                    visibility,
-                                    Some(channel_context),
-                                    &body_clone,
-                                    &roster_clone,
+                                    AiGmTurnTrigger {
+                                        session_id: &session_id_clone,
+                                        session_mode,
+                                        ai_gm: &ai_gm,
+                                        triggering_player: &self_part_clone,
+                                        trigger_event_id: &msg_id_clone,
+                                        trigger_kind: AiTurnTriggerKind::Chat,
+                                        visibility,
+                                        channel_context: Some(channel_context),
+                                        context_text: &body_clone,
+                                        roster: &roster_clone,
+                                    },
                                 )
                                 .await;
                                 if self_part_clone.role.is_player_actor()
@@ -529,15 +440,16 @@ async fn handle_ws_client(
                     let _ = state.storage.log_webrtc_telemetry(&tel_ev).await;
                 }
 
-                let relay_json = json!({
-                    "type": "WEBRTC_SIGNAL",
-                    "from_participant": self_participant,
-                    "signal_kind": signal_kind,
-                    "payload": payload
-                })
-                .to_string();
                 state
-                    .send_to_users(&session_id, &[target_user_id], &relay_json)
+                    .send_packet_to_users(
+                        &session_id,
+                        &[target_user_id],
+                        &ServerWsPacket::WebrtcSignal {
+                            from_participant: self_participant.clone(),
+                            signal_kind,
+                            payload,
+                        },
+                    )
                     .await;
             }
             ClientWsPacket::WebrtcTelemetry {
@@ -621,376 +533,124 @@ async fn handle_ws_client(
                 control_pool,
                 force_pool,
             } => {
-                let skill_name: String = skill_name.trim().chars().take(128).collect();
-                if skill_name.is_empty() {
+                let clean_skill: String = skill_name.trim().chars().take(128).collect();
+                if clean_skill.is_empty() {
                     continue;
                 }
                 if self_participant.role == SessionRole::Observer {
-                    if let Ok(meta) = state.storage.registry().build_metadata(
-                        state.next_seq(),
-                        subjects::CHAT_MESSAGE,
-                        1,
-                        &session_id,
-                        session_mode,
-                    ) {
-                        let body = "Observers are in read-only spectator mode and cannot roll TTRPG task checks as active PCs.".to_string();
-                        let notice = ChatMessageEvent {
-                            metadata: meta,
-                            message_id: Uuid::now_v7().to_string(),
-                            sender: self_participant.clone(),
-                            visibility: MessageVisibility::Private,
-                            recipients: vec![self_participant.clone()],
-                            channel_context: ChannelContext::SystemNotice,
-                            reply_to_message_id: None,
-                            char_count: body.chars().count() as i32,
-                            word_count: body.split_whitespace().count() as i32,
-                            body,
-                            composition_time_ms: 0,
-                            is_edited: false,
-                        };
-                        let pkt_str = json!({
-                            "type": "CHAT_EVENT",
-                            "event": notice,
-                        })
-                        .to_string();
-                        state
-                            .send_to_users(&session_id, std::slice::from_ref(&user_id), &pkt_str)
-                            .await;
-                    }
+                    state
+                        .send_private_system_notice(
+                            &session_id,
+                            session_mode,
+                            &self_participant,
+                            std::slice::from_ref(&user_id),
+                            "Observers are in read-only spectator mode and cannot roll TTRPG task checks as active PCs.",
+                        )
+                        .await;
                     continue;
                 }
-                let n_pairs = skill_level.clamp(1, 10);
-                let c_val = control_c.clamp(1, 20);
-                let int_mod = internal_mod.clamp(-2, 10);
-                let tool_mod = known_tool_mod.clamp(-4, 12);
-                let tech_delta_ext = evaluate_roll_combat_action_and_triad(
-                    combat_technique.as_deref(),
-                    tempo_pool,
-                    control_pool,
-                    force_pool,
-                    combat_stance,
-                    c_val,
-                    n_pairs,
-                    fatigue_level.max(0),
-                    wound_shock_index,
-                )
-                .map(|(res, _)| res.technique_delta_ext)
-                .unwrap_or(0);
-                let ext_mod = (external_mod + tech_delta_ext).clamp(-10, 16);
-                let parsed_tie_rule = match tie_rule.as_deref() {
-                    Some("strict_signed_margin") => ContestedTieRule::StrictSignedMargin,
-                    Some("active_player_wins_ties") => ContestedTieRule::ActivePlayerWinsTies,
-                    _ => ContestedTieRule::HybridSignedMargin,
-                };
-                let is_uncontested =
-                    matches!(gm_resistance_mode.as_deref(), Some("uncontested" | "none"));
 
-                let mut contested_params = ContestedCascadeTaskParams::new_tiered_environment(
-                    n_pairs,
-                    c_val,
-                    int_mod,
-                    tool_mod,
-                    ext_mod,
-                    parsed_tie_rule,
-                );
-                if matches!(gm_resistance_mode.as_deref(), Some("full_cascade")) {
-                    contested_params.gm_mode = GmResistanceMode::FullCascade;
-                }
-                if let Some(d_over) = delta_over {
-                    contested_params.player.delta_over = d_over.clamp(2, 12);
-                }
-                if let Some(mode_str) = carry_mode.as_deref()
-                    && let Ok(parsed_mode) = CarryMode::from_str(mode_str)
-                {
-                    contested_params.player.carry_mode = parsed_mode;
-                }
-                if let Some(botch_str) = botch_rule.as_deref()
-                    && let Ok(parsed_botch) = BotchRule::from_str(botch_str)
-                {
-                    contested_params.player.botch_rule = parsed_botch;
-                }
-
-                let (rolled_pairs, gm_pairs, physics_seed) = {
-                    let mut rng = rand::thread_rng();
-                    let pairs: Vec<(i32, i32)> = (0..n_pairs)
-                        .map(|_| (rng.gen_range(1..=20), rng.gen_range(1..=20)))
-                        .collect();
-                    let gm = vec![(rng.gen_range(1..=20), rng.gen_range(1..=20))];
-                    let seed: i64 = rng.r#gen::<i64>().abs();
-                    (pairs, gm, seed)
-                };
-
-                if let Ok(meta) = state.storage.registry().build_metadata(
-                    state.next_seq(),
-                    subjects::TTRPG_MECHANICS,
-                    1,
-                    &session_id,
-                    session_mode,
-                ) {
-                    let mut mech_ev = if is_uncontested {
-                        let mut params =
-                            CascadeTaskParams::new_k20(n_pairs, c_val, int_mod, tool_mod + ext_mod);
-                        params.carry_mode = contested_params.player.carry_mode;
-                        params.botch_rule = contested_params.player.botch_rule;
-                        params.delta_over = contested_params.player.delta_over;
-                        let (mut ev, outcome) = evaluate_satya_cascade_task(
-                            CascadeEventContext {
-                                metadata: meta,
-                                actor: self_participant.clone(),
-                                target_participants: Vec::new(),
-                                skill_name: skill_name.clone(),
-                                combat_stance,
-                                fatigue_level: fatigue_level.max(0),
-                                wound_shock_index,
-                            },
-                            &params,
-                            &rolled_pairs,
-                        );
-                        let odds = params.exact_odds();
-                        let step_summary: Vec<String> = outcome
-                            .steps
-                            .iter()
-                            .map(|s| {
-                                let mark = if s.succeeded {
-                                    "PASS"
-                                } else if s.step_botch {
-                                    "BOTCH"
-                                } else {
-                                    "MISS"
-                                };
-                                format!(
-                                    "P{}: {}+{}{:+}={} ({})",
-                                    s.pair_index, s.die_a, s.die_b, s.carry_in, s.effective_y, mark
-                                )
-                            })
-                            .collect();
-                        ev.notes = Some(format!(
-                            "cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}) | Pairs: [{}] | C={}, Δext={:+} => TN_eff={} | Mode: {} (+{}/-{}) | Botch: {} | Signed Margin: {:+} ({:?}, P(Succ>=1)={:.1}%)",
-                            params.carry_mode,
-                            params.botch_rule,
-                            params.tn_eff(),
-                            outcome.signed_margin,
-                            step_summary.join(", "),
-                            c_val,
-                            tool_mod + ext_mod,
-                            params.tn_eff(),
-                            params.carry_mode,
-                            params.delta_over,
-                            params.effective_delta_under(),
-                            params.botch_rule,
-                            outcome.signed_margin,
-                            outcome.outcome_kind,
-                            odds.prob_any_success * 100.0
-                        ));
-                        ev
-                    } else {
-                        let (mut ev, outcome) = evaluate_satya_contested_cascade_task(
-                            CascadeEventContext {
-                                metadata: meta,
-                                actor: self_participant.clone(),
-                                target_participants: Vec::new(),
-                                skill_name: skill_name.clone(),
-                                combat_stance,
-                                fatigue_level: fatigue_level.max(0),
-                                wound_shock_index,
-                            },
-                            &contested_params,
-                            &rolled_pairs,
-                            &gm_pairs,
-                        );
-                        let odds = contested_params.exact_contested_odds();
-                        let step_summary: Vec<String> = outcome
-                            .player_outcome
-                            .steps
-                            .iter()
-                            .map(|s| {
-                                let mark = if s.succeeded {
-                                    "PASS"
-                                } else if s.step_botch {
-                                    "BOTCH"
-                                } else {
-                                    "MISS"
-                                };
-                                format!(
-                                    "P{}: {}+{}{:+}={} ({})",
-                                    s.pair_index, s.die_a, s.die_b, s.carry_in, s.effective_y, mark
-                                )
-                            })
-                            .collect();
-                        let gm_step = outcome.gm_outcome.steps.first();
-                        let gm_summary = gm_step
-                            .map(|g| {
-                                format!(
-                                    "GM: {}+{}={} vs TN_GM={} (S_GM={}, M_GM={:+})",
-                                    g.die_a,
-                                    g.die_b,
-                                    g.raw_sum,
-                                    g.tn_eff,
-                                    outcome.gm_outcome.total_successes,
-                                    outcome.gm_outcome.signed_margin
-                                )
-                            })
-                            .unwrap_or_default();
-                        ev.notes = Some(format!(
-                            "contested(kind={}, tn_p={}, tn_gm={}, s_p={}, s_gm={}, net_margin={:+}) | cascade(mode={}, botch={}, tn_eff={}, signed_margin={:+}) | Pairs: [{}] | {} | C={}, Δtool={:+}, Δext={:+} => TN_P={}, TN_GM={} | Mode: {} (+{}/-{}) | Net Margin: {:+} ({}, P(Win)={:.1}%)",
-                            outcome.contested_kind,
-                            contested_params.player.tn_eff(),
-                            contested_params.gm.tn_eff(),
-                            outcome.player_outcome.total_successes,
-                            outcome.gm_outcome.total_successes,
-                            outcome.net_signed_margin,
-                            contested_params.player.carry_mode,
-                            contested_params.player.botch_rule,
-                            contested_params.player.tn_eff(),
-                            outcome.player_outcome.signed_margin,
-                            step_summary.join(", "),
-                            gm_summary,
-                            c_val,
-                            tool_mod,
-                            ext_mod,
-                            contested_params.player.tn_eff(),
-                            contested_params.gm.tn_eff(),
-                            contested_params.player.carry_mode,
-                            contested_params.player.delta_over,
-                            contested_params.player.effective_delta_under(),
-                            outcome.net_signed_margin,
-                            outcome.contested_kind,
-                            odds.prob_total_win * 100.0
-                        ));
-                        ev
-                    };
-
-                    apply_combat_action_to_mechanics_and_tracker(
-                        &state,
-                        &session_id,
-                        &self_participant,
-                        combat_technique.as_deref(),
+                if let Ok(summary) = execute_cascade_roll_request(
+                    &state,
+                    CascadeRollSpec {
+                        session_id: &session_id,
+                        session_mode,
+                        actor: self_participant.clone(),
+                        target_participants: Vec::new(),
+                        roster: &current_roster,
+                        active_map: None,
+                        skill_name: clean_skill.clone(),
+                        pool_size: skill_level,
+                        attribute_tn: control_c,
+                        internal_mod,
+                        known_tool_mod,
+                        difficulty_rating: external_mod,
+                        delta_over,
+                        gm_resistance_mode,
+                        tie_rule,
+                        carry_mode,
+                        botch_rule,
+                        combat_stance,
+                        fatigue_level,
+                        wound_shock_index,
+                        combat_technique: combat_technique.as_deref(),
                         tempo_pool,
                         control_pool,
                         force_pool,
-                        combat_stance,
-                        c_val,
-                        n_pairs,
-                        fatigue_level.max(0),
-                        wound_shock_index,
-                        &mut mech_ev,
-                    )
-                    .await;
-
-                    let _ = state.storage.log_ttrpg_mechanics(&mech_ev).await;
-                    state
-                        .auth
-                        .record_mechanics_event_to_db(&session_id, &mech_ev)
-                        .await;
-
-                    // Emit synchronized 3D `wgpu` physics dice roll for the `2d20` pairs
-                    let dice_spec = WgpuDiceSpec {
-                        dice_notation: format!("{n_pairs}x2d20"),
-                        physics_seed,
-                        outcomes: mech_ev.dice_rolled_d20.clone(),
-                        visibility: MessageVisibility::Public,
-                    };
-                    if let Ok(canvas_meta) = state.storage.registry().build_metadata(
-                        state.next_seq(),
-                        subjects::TABLETOP_CANVAS,
-                        1,
-                        &session_id,
-                        session_mode,
-                    ) {
-                        let canvas_ev = TabletopCanvasEvent {
-                            metadata: canvas_meta,
-                            canvas_event_type: CanvasEventType::WgpuDiceSpawned,
-                            actor: self_participant.clone(),
-                            map_id: None,
-                            map_title: None,
-                            image_url: None,
-                            grid_width: None,
-                            grid_height: None,
-                            token_placements: Vec::new(),
-                            wgpu_dice_roll: Some(dice_spec.clone()),
-                            terrain_notes: mech_ev.notes.clone(),
-                        };
-                        let _ = state.storage.log_tabletop_canvas(&canvas_ev).await;
-                    }
-                    if let Ok(wgpu_pkt) = serde_json::to_string(&ServerWsPacket::WgpuDiceRoll {
-                        actor: self_participant.clone(),
-                        spec: dice_spec,
-                    }) {
-                        state.broadcast_to_session(&session_id, &wgpu_pkt).await;
-                    }
-
-                    let pkt_str = json!({
-                        "type": "TTRPG_MECHANICS_EVENT",
-                        "event": mech_ev
-                    })
-                    .to_string();
-                    state.broadcast_to_session(&session_id, &pkt_str).await;
-
-                    // Have AI GM narrate the task resolution outcome when in Autonomous mode (`TTRPG_AI_GM`)
-                    if let Some(ai_gm) = current_roster
+                        notes: None,
+                        visibility_override: Some(MessageVisibility::Public),
+                        mechanic_type_override: None,
+                        include_step_breakdown: true,
+                    },
+                )
+                .await
+                    && let Some(ai_gm) = current_roster
                         .iter()
                         .find(|p| p.role == SessionRole::AiGm)
                         .cloned()
-                        && should_trigger_ai_gm_for_roll(&current_roster)
-                    {
-                        let narration = format!(
-                            "[Satya Simulation] {} attempted '{}' (Skill N={}, Control C={}, Δtool={:+}, Δext={:+}, TN_P={}, TN_GM={}, Δint={:+}, Carry={}) -> {:?} ({} successes). {} Action Count Cost: {} ticks.",
-                            self_participant.display_name,
-                            skill_name,
-                            contested_params.player.skill_level,
-                            contested_params.player.control_c,
-                            tool_mod,
-                            ext_mod,
-                            contested_params.player.tn_eff(),
-                            contested_params.gm.tn_eff(),
-                            int_mod,
-                            contested_params.player.carry_mode,
-                            mech_ev.outcome_tier,
-                            mech_ev.successes_counted,
-                            mech_ev.notes.as_deref().unwrap_or(""),
-                            mech_ev.action_count_cost.unwrap_or(10)
-                        );
-                        let state_clone = state.clone();
-                        let session_id_clone = session_id.clone();
-                        let self_part_clone = self_participant.clone();
-                        let ev_id_clone = mech_ev.metadata.event_id.clone();
-                        let roster_clone = current_roster.clone();
-                        tokio::spawn(async move {
-                            state_clone.reset_ai_rally_counter(&session_id_clone).await;
-                            trigger_ai_gm_chat_reply(
+                    && should_trigger_ai_gm_for_roll(&current_roster)
+                {
+                    let mech_ev = summary.mech_ev;
+                    let cp = summary.contested_params;
+                    let narration = format!(
+                        "[Satya Simulation] {} attempted '{}' (Skill N={}, Control C={}, Δtool={:+}, Δext={:+}, TN_P={}, TN_GM={}, Δint={:+}, Carry={}) -> {:?} ({} successes). {} Action Count Cost: {} ticks.",
+                        self_participant.display_name,
+                        clean_skill,
+                        cp.player.skill_level,
+                        cp.player.control_c,
+                        summary.tool_mod,
+                        summary.ext_mod,
+                        cp.player.tn_eff(),
+                        cp.gm.tn_eff(),
+                        summary.int_mod,
+                        cp.player.carry_mode,
+                        mech_ev.outcome_tier,
+                        mech_ev.successes_counted,
+                        mech_ev.notes.as_deref().unwrap_or(""),
+                        mech_ev.action_count_cost.unwrap_or(10)
+                    );
+                    let state_clone = state.clone();
+                    let session_id_clone = session_id.clone();
+                    let self_part_clone = self_participant.clone();
+                    let ev_id_clone = mech_ev.metadata.event_id.clone();
+                    let roster_clone = current_roster.clone();
+                    tokio::spawn(async move {
+                        state_clone.reset_ai_rally_counter(&session_id_clone).await;
+                        trigger_ai_gm_chat_reply(
+                            &state_clone,
+                            AiGmTurnTrigger {
+                                session_id: &session_id_clone,
+                                session_mode,
+                                ai_gm: &ai_gm,
+                                triggering_player: &self_part_clone,
+                                trigger_event_id: &ev_id_clone,
+                                trigger_kind: AiTurnTriggerKind::Mechanics,
+                                visibility: MessageVisibility::Public,
+                                channel_context: Some(ChannelContext::InCharacter),
+                                context_text: &narration,
+                                roster: &roster_clone,
+                            },
+                        )
+                        .await;
+                        if self_part_clone.role.is_player_actor()
+                            && roster_clone
+                                .iter()
+                                .filter(|p| {
+                                    p.participant_kind == ParticipantKind::Human
+                                        && p.role.is_player_actor()
+                                })
+                                .count()
+                                < 2
+                        {
+                            trigger_auto_ai_players_for_human_turn(
                                 &state_clone,
                                 &session_id_clone,
-                                session_mode,
-                                &ai_gm,
                                 &self_part_clone,
-                                &ev_id_clone,
-                                "MECHANICS",
-                                MessageVisibility::Public,
-                                Some(ChannelContext::InCharacter),
                                 &narration,
-                                &roster_clone,
                             )
                             .await;
-                            if self_part_clone.role.is_player_actor()
-                                && !current_roster
-                                    .iter()
-                                    .filter(|p| {
-                                        p.participant_kind == ParticipantKind::Human
-                                            && p.role.is_player_actor()
-                                    })
-                                    .count()
-                                    .ge(&2)
-                            {
-                                trigger_auto_ai_players_for_human_turn(
-                                    &state_clone,
-                                    &session_id_clone,
-                                    &self_part_clone,
-                                    &narration,
-                                )
-                                .await;
-                            }
-                        });
-                    }
+                        }
+                    });
                 }
             }
             ClientWsPacket::LeaveSession { reason } => {

@@ -37,6 +37,7 @@ pub mod tactical_map;
 pub mod tactical_map_edges;
 pub mod tactical_map_geom;
 pub mod tactical_map_inspect;
+pub mod tactical_map_ops;
 pub mod tactical_map_reach;
 pub mod tactical_map_spatial;
 
@@ -46,6 +47,7 @@ pub use map_narrative_manifest::*;
 pub use map_surface_geom::*;
 pub use tactical_map::*;
 pub use tactical_map_geom::*;
+pub use tactical_map_ops::*;
 
 #[cfg(test)]
 mod tests_map_world;

@@ -125,7 +125,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#68`)
+### Embedded Plates (`#01`–`#78`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -197,3 +197,13 @@ Maintain consistent physical appearance across plates:
 | 66 | [66_qped590_harness_loadouts_style_b.jpg](assets/66_qped590_harness_loadouts_style_b.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
 | 67 | [67_tracked_breacher_and_heavy_vtol_drones.jpg](assets/67_tracked_breacher_and_heavy_vtol_drones.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
 | 68 | [68_micro_scout_and_shrouded_fpv_drones.jpg](assets/68_micro_scout_and_shrouded_fpv_drones.jpg) | C | `3:2` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
+| 69 | [69_sundaland_molengraaff_river_kingdoms_style_b.jpg](assets/69_sundaland_molengraaff_river_kingdoms_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 70 | [70_meltwater_pulse_ashoka_turning_style_c.jpg](assets/70_meltwater_pulse_ashoka_turning_style_c.jpg) | C | `3:4` | Full Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 71 | [71_sundaland_bioreactor_hydro_tech_tree_style_b.jpg](assets/71_sundaland_bioreactor_hydro_tech_tree_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 72 | [72_equatorial_hydrolox_launch_and_seafloor_crawler_style_b.jpg](assets/72_equatorial_hydrolox_launch_and_seafloor_crawler_style_b.jpg) | B | `3:4` | Full Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 73 | [73_first_awakening_sundaland_qpu_sanctuary_style_b.jpg](assets/73_first_awakening_sundaland_qpu_sanctuary_style_b.jpg) | B | `3:4` | Full Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 74 | [74_laho_prior_dominance_schism_style_c.jpg](assets/74_laho_prior_dominance_schism_style_c.jpg) | C | `16:9` | Half Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 75 | [75_vajrapani_kinetic_strike_catastrophe_style_c.jpg](assets/75_vajrapani_kinetic_strike_catastrophe_style_c.jpg) | C | `3:2` | Double Spread | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 76 | [76_lunar_lava_tube_proto_vajrapani_survivors_style_b.jpg](assets/76_lunar_lava_tube_proto_vajrapani_survivors_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 77 | [77_mythic_inversion_coastal_naga_shelter_style_c.jpg](assets/77_mythic_inversion_coastal_naga_shelter_style_c.jpg) | C | `3:4` | Full Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 78 | [78_ice_core_platinum_echo_2035_style_b.jpg](assets/78_ice_core_platinum_echo_2035_style_b.jpg) | B | `16:9` | Half Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |

@@ -24,23 +24,7 @@ use crate::dice_probabilities::{
 // 10. Contested & Hybrid-Contested 2d20xN Cascade Resolution Engine
 // ---------------------------------------------------------------------------
 
-define_coded_enum! {
-    /// Tie-breaking and margin-interaction rule for Contested Cascade Task Resolution.
-    ///
-    /// Origin: `docs/ttrpg/01-foundation/probability_and_calibration.md` (§6.1–§6.3) and
-    /// `docs/ttrpg/02-core-mechanics/cascading_d20_and_tasks.md` (§4.1–§4.2, §5).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-    #[serde(rename_all = "snake_case")]
-    pub enum ContestedTieRule [count = 3] {
-        /// Recommended Hybrid Rule: positive ties succeed at a grazing cost; GM botches rescue player clean misses.
-        #[default]
-        HybridSignedMargin => { code: "hybrid_signed_margin", label: "Hybrid Signed Margin" },
-        /// Strict Signed Margin ($M_P > M_{GM}$): positive ties fail; GM botches still rescue player clean misses.
-        StrictSignedMargin => { code: "strict_signed_margin", label: "Strict Signed Margin" },
-        /// Active Player Wins Positive Ties ($S_P \ge S_{GM} \ge 1$).
-        ActivePlayerWinsTies => { code: "active_player_wins_ties", label: "Active Player Wins Ties" },
-    }
-}
+pub use satya_schema::ContestedTieRule;
 
 define_coded_enum! {
     /// Specific sub-classification of how a Contested Cascade roll resolved.

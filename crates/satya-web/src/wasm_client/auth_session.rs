@@ -22,8 +22,8 @@ use crate::wasm_client::telemetry::satya_refresh_metrics;
 use crate::wasm_client::webrtc::{connect_signaling_websocket, send_ws_packet};
 use satya_schema::{
     AccountRecoveryRequest, AccountRecoveryResponse, AccountRole, AiGmProviderConfig,
-    AuthSuccessResponse, ClientWsPacket, CreateSessionRequest, LeaveSessionRequest, LoginRequest,
-    LogoutRequest, Participant, ParticipantKind, PasswordResetConfirmRequest,
+    AiProviderKind, AuthSuccessResponse, ClientWsPacket, CreateSessionRequest, LeaveSessionRequest,
+    LoginRequest, LogoutRequest, Participant, ParticipantKind, PasswordResetConfirmRequest,
     PasswordResetConfirmResponse, RegisterRequest, SessionEnterResponse, SessionMode, SessionRole,
     WebRtcEventKind,
 };
@@ -489,15 +489,11 @@ pub(crate) async fn create_session_in_campaign(
     };
 
     let ai_gm_config = if enable_ai_gm {
-        let provider = select_value("ai-gm-provider-select");
-        let provider = if provider.is_empty() {
-            "ollama".to_string()
-        } else {
-            provider
-        };
+        let provider_raw = select_value("ai-gm-provider-select");
+        let provider = AiProviderKind::from_code_str(&provider_raw).unwrap_or_default();
         let model_raw = input_value("ai-gm-model-input").trim().to_string();
         let model_id = if model_raw.is_empty() {
-            default_model_for_provider(&provider).to_string()
+            default_model_for_provider(provider.code()).to_string()
         } else {
             model_raw
         };

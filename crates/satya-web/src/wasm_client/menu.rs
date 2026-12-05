@@ -12,7 +12,9 @@ use crate::wasm_client::options::{
     normalize_appearance_value, normalize_theme_id,
 };
 use crate::wasm_client::state::with_state_mut;
-use satya_schema::{AiGmProviderConfig, AiPlayerConfig, StepAiPlayerRequest, UpdateAiRallyRequest};
+use satya_schema::{
+    AiGmProviderConfig, AiPlayerConfig, AiProviderKind, StepAiPlayerRequest, UpdateAiRallyRequest,
+};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -299,10 +301,11 @@ pub fn satya_update_session_gm_config() {
         ) else {
             return;
         };
-        let provider = select_value("menu-ai-gm-provider");
+        let provider_raw = select_value("menu-ai-gm-provider");
+        let provider = AiProviderKind::from_code_str(&provider_raw).unwrap_or_default();
         let model_raw = input_value("menu-ai-gm-model").trim().to_string();
         let model_id = if model_raw.is_empty() {
-            default_model_for_provider(&provider).to_string()
+            default_model_for_provider(provider.code()).to_string()
         } else {
             model_raw
         };
@@ -322,7 +325,7 @@ pub fn satya_update_session_gm_config() {
         };
 
         let cfg = AiGmProviderConfig {
-            provider: provider.clone(),
+            provider,
             model_id: model_id.clone(),
             vision_model_id: None,
             temperature: 0.35,
@@ -549,7 +552,7 @@ pub fn satya_spawn_session_ai_player() {
             provider: if provider_raw.is_empty() {
                 None
             } else {
-                Some(provider_raw)
+                Some(AiProviderKind::from_code_str(&provider_raw).unwrap_or_default())
             },
             model_id: crate::wasm_client::dom::input_non_empty("menu-ai-player-model"),
             service_url: None,

@@ -10,7 +10,17 @@
 //! - [`gm_docs`]: `GM_ONLY` document sharing (`/api/sessions/:id/docs`), Google OAuth `drive.file` linking (`/api/auth/google`), HTML/image stripping, minor-safety filtering, and prompt-injection neutralization.
 //! - [`ws`]: Full-duplex `/ws/session` WebSocket upgrade, real-time chat, WebRTC signaling relay, prosody telemetry, and TTRPG task resolution.
 
-pub mod auth;
+pub use satya_session_store as auth;
+pub use satya_session_store::npcs_store;
+pub use satya_session_store::{
+    AccountRole, AuthAndSessionManager, AuthSuccessResponse, AuthTokenEntry, CreateSessionParams,
+    IssuedPasswordReset, JoinTokenClaims, PasswordResetRequestOutcome, ProtectedSession,
+    ProvisionCampaignSessionParams, SessionAiGmVault, SessionDisconnectSummary, StoreError,
+    UserAccount,
+};
+
+pub mod ai_client;
+pub mod api_auth;
 pub mod campaign_lore;
 pub mod campaigns;
 pub mod email_notifier;
@@ -25,7 +35,7 @@ pub mod map_authoring_handlers;
 pub mod map_handlers;
 pub mod map_vault;
 pub mod npcs;
-pub mod npcs_store;
+pub mod omnisearch;
 pub mod player_ai_api;
 pub mod player_ai_spatial;
 pub mod rate_limit;
@@ -35,6 +45,7 @@ pub mod session_persistence;
 pub mod state;
 pub mod tls;
 pub mod ws;
+pub mod ws_notifications;
 
 pub use campaigns::*;
 pub use characters::*;
@@ -163,7 +174,7 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
         )
         .route(
             "/ws/notifications",
-            get(ws_notifications_handler)
+            get(ws_notifications::ws_notifications_handler)
                 .route_layer(axum::middleware::from_fn(ws_origin_guard_middleware)),
         )
         .route("/api/sessions/create", post(create_session_handler))
@@ -417,6 +428,8 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
 }
 
 #[cfg(test)]
+pub mod test_support;
+#[cfg(test)]
 mod tests_campaigns;
 #[cfg(test)]
 mod tests_core;
@@ -431,69 +444,30 @@ mod tests_security;
 
 #[cfg(test)]
 mod router_assets_tests {
-    use super::*;
-    use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode};
-    use satya_storage::StorageConfig;
-    use tower::ServiceExt;
-    use uuid::Uuid;
+    use crate::test_support::TestHarness;
+    use axum::http::StatusCode;
 
     #[tokio::test]
     async fn static_assets_route_serves_baked_battlemap_webp_textures() {
-        let mut cfg = StorageConfig::default();
-        let temp_dir = std::env::temp_dir().join(format!("satya_assets_{}", Uuid::now_v7()));
-        for topic_cfg in cfg.topics.values_mut() {
-            topic_cfg.local_path = temp_dir
-                .join(&topic_cfg.local_path)
-                .to_string_lossy()
-                .to_string();
-        }
-        cfg.auth.database_url = temp_dir
-            .join("users_assets.db")
-            .to_string_lossy()
-            .to_string();
-        let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-        let app = build_router(state);
+        let h = TestHarness::new("satya_assets").await;
 
-        let res = app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/assets/textures/map2d/grass_meadow.webp")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
-        let bytes = to_bytes(res.into_body(), 2 * 1024 * 1024).await.unwrap();
+        let (status, bytes) = h
+            .json_request("GET", "/assets/textures/map2d/grass_meadow.webp", None, None)
+            .await;
+        assert_eq!(status, StatusCode::OK);
         assert!(bytes.len() > 128 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP");
 
         for icon_uri in [
             "/assets/icons/satya-lotus.svg",
             "/assets/icons/satsang-temple.svg",
         ] {
-            let icon_res = app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .uri(icon_uri)
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(icon_res.status(), StatusCode::OK, "icon {icon_uri}");
-            let icon_bytes = to_bytes(icon_res.into_body(), 2 * 1024 * 1024)
-                .await
-                .unwrap();
+            let (icon_status, icon_bytes) = h.json_request("GET", icon_uri, None, None).await;
+            assert_eq!(icon_status, StatusCode::OK, "icon {icon_uri}");
             let icon_text = std::str::from_utf8(&icon_bytes).expect("valid UTF-8 SVG");
             assert!(
                 icon_text.contains("<svg"),
                 "expected <svg> markup for {icon_uri}"
             );
         }
-
-        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

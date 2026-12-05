@@ -15,7 +15,7 @@ use crate::wasm_client::telemetry::satya_refresh_metrics;
 use crate::wasm_client::webrtc::{send_ws_packet, sync_workspace_drawers_dom};
 use satya_schema::{
     CampaignLoreCatalogResponse, CampaignLoreChapterDocument, ChannelContext, ClientWsPacket,
-    GmMapUpdateRequest, MessageVisibility, Participant, SessionRole, WgpuDiceSpec,
+    GmMapUpdateRequest, LoreVisibility, MessageVisibility, Participant, SessionRole, WgpuDiceSpec,
 };
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -717,7 +717,7 @@ fn render_campaign_lore_chapters_dropdown(selected: &str) {
             } else {
                 ""
             };
-            let vis_tag = if ch.visibility == "PUBLIC" {
+            let vis_tag = if ch.visibility == LoreVisibility::Public {
                 ""
             } else {
                 " [GM]"

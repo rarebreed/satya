@@ -16,8 +16,6 @@ use std::sync::Arc;
 use axum::{
     Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
 };
 use chrono::Utc;
 use satya_campaign::{
@@ -25,185 +23,41 @@ use satya_campaign::{
 };
 use satya_schema::{
     CharacterSheetRecord, GenerateNpcRequest, GenerateNpcResponse, GmMemoryCategory,
-    GmMemoryNoteRecord, LoadStarterNpcRequest, ParticipantKind, ServerWsPacket, SessionNpcEntry,
-    SessionNpcsResponse, SessionRole, UpdateSessionNpcRequest, UpsertGmMemoryRequest,
+    GmMemoryNoteRecord, LoadStarterNpcRequest, ServerWsPacket, SessionNpcEntry,
+    SessionNpcsResponse, UpdateSessionNpcRequest, UpsertGmMemoryRequest,
 };
-use serde::Deserialize;
-use serde_json::json;
-use sqlx::Row;
+use satya_session_store::{
+    audit_and_stamp_character_record, fnv1a64,
+    npcs_store::{
+        collect_npc_delete_targets, delete_npc_records_by_id, find_npc_ids_by_name,
+        load_npc_row_for_edit, query_session_npc_rows, redact_npc_entry_for_viewer,
+        sync_npc_persistence_by_name, upsert_npc_sheet_binding, upsert_session_npc_row,
+    },
+};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::auth::UserAccount;
-use crate::characters::audit_and_stamp_character_record;
-use crate::gm_api::verify_gm_service_header;
-pub(crate) use crate::npcs_store::*;
+pub use crate::api_auth::SpoilerShieldQuery;
+use crate::api_auth::{ApiError, CallerIdentity, SessionAccess};
+use crate::campaign_lore::{
+    find_pack_starter_npc, load_pack_starter_npcs, materialize_starter_npc_entry,
+    resolve_pack_defaults,
+};
 use crate::state::SignalingAppState;
 
-/// Optional query toggle allowing a `SessionRole::SoloGm` Co-GM to view redacted player-safe data.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct SpoilerShieldQuery {
-    #[serde(default)]
-    pub spoiler_shield: bool,
-}
-
-fn json_err(status: StatusCode, msg: impl std::fmt::Display) -> Response {
-    (status, Json(json!({ "error": msg.to_string() }))).into_response()
-}
-
+/// Broadcasts [`ServerWsPacket::NpcRosterUpdated`] to every participant in `sid`.
 pub(crate) async fn broadcast_npc_roster_updated(state: &SignalingAppState, sid: &str) {
-    if let Ok(pkt) = serde_json::to_string(&ServerWsPacket::NpcRosterUpdated {
-        session_id: sid.to_string(),
-    }) {
-        state.broadcast_to_session(sid, &pkt).await;
-    }
+    state
+        .broadcast_packet(
+            sid,
+            &ServerWsPacket::NpcRosterUpdated {
+                session_id: sid.to_string(),
+            },
+        )
+        .await;
 }
 
-async fn prepare_npc_request(
-    state: &SignalingAppState,
-    headers: &HeaderMap,
-    sid: &str,
-    require_gm: bool,
-    spoiler_shield: bool,
-) -> Result<(Option<UserAccount>, bool, bool), Box<Response>> {
-    let (user_opt, is_gm_service) = if verify_gm_service_header(state, headers).is_ok() {
-        (None, true)
-    } else {
-        let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-            return Err(Box::new(json_err(
-                StatusCode::UNAUTHORIZED,
-                "Missing Authorization header",
-            )));
-        };
-        let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-            return Err(Box::new(json_err(
-                StatusCode::UNAUTHORIZED,
-                "Invalid or expired auth token",
-            )));
-        };
-        (Some(user), false)
-    };
-    if sid.is_empty() {
-        return Err(Box::new(json_err(
-            StatusCode::BAD_REQUEST,
-            "session_id cannot be empty",
-        )));
-    }
-    if let Some(ref user) = user_opt {
-        if !state.auth.sessions.read().await.contains_key(sid) {
-            let _ = state.auth.rehydrate_session_from_db(sid).await;
-        }
-        if state
-            .auth
-            .resolve_authorized_member_role(sid, user)
-            .await
-            .is_err()
-        {
-            return Err(Box::new(json_err(
-                StatusCode::FORBIDDEN,
-                "Caller is not a participant in this session",
-            )));
-        }
-    }
-    let can_manage = can_caller_manage_gm_table(state, sid, user_opt.as_ref(), is_gm_service).await;
-    if require_gm && !can_manage {
-        return Err(Box::new(json_err(
-            StatusCode::FORBIDDEN,
-            "Only the Game Master or Solo Co-GM can modify NPC state",
-        )));
-    }
-    let can_see_gm = can_caller_view_gm_secrets_with_shield(
-        state,
-        sid,
-        user_opt.as_ref(),
-        is_gm_service,
-        spoiler_shield,
-    )
-    .await;
-    ensure_session_npcs_table_with_pool(state.auth.db_pool())
-        .await
-        .map_err(|e| Box::new(json_err(StatusCode::INTERNAL_SERVER_ERROR, e)))?;
-    Ok((user_opt, is_gm_service, can_see_gm))
-}
-
-/// Returns `true` when the caller may manage GM table controls (NPCs, maps, docs, clocks).
-pub(crate) async fn can_caller_manage_gm_table(
-    state: &SignalingAppState,
-    session_id: &str,
-    user_opt: Option<&UserAccount>,
-    is_gm_service: bool,
-) -> bool {
-    if is_gm_service {
-        return true;
-    }
-    let Some(user) = user_opt else {
-        return false;
-    };
-    let roster = state.auth.get_session_roster(session_id).await;
-    roster
-        .iter()
-        .any(|p| p.user_id == user.user_id && p.role.is_gm_or_co_gm())
-}
-
-/// Determines whether the caller is allowed to see GM-only stats, Psyche traits, and secrets,
-/// honoring an optional `spoiler_shield` toggle for `SessionRole::SoloGm`.
-pub(crate) async fn can_caller_view_gm_secrets_with_shield(
-    state: &SignalingAppState,
-    session_id: &str,
-    user_opt: Option<&UserAccount>,
-    is_gm_service: bool,
-    spoiler_shield: bool,
-) -> bool {
-    if is_gm_service {
-        return true;
-    }
-    let Some(user) = user_opt else {
-        return false;
-    };
-    let roster = state.auth.get_session_roster(session_id).await;
-    roster.iter().any(|p| {
-        p.user_id == user.user_id
-            && p.role.is_gm_or_co_gm()
-            && !(spoiler_shield && p.role == SessionRole::SoloGm)
-    })
-}
-
-/// Determines whether the caller is allowed to see GM-only NPC stats, Psyche traits, and secrets.
-pub(crate) async fn can_caller_view_gm_secrets(
-    state: &SignalingAppState,
-    session_id: &str,
-    user_opt: Option<&UserAccount>,
-    is_gm_service: bool,
-) -> bool {
-    can_caller_view_gm_secrets_with_shield(state, session_id, user_opt, is_gm_service, false).await
-}
-
-/// Determines whether the caller may orchestrate AI GM / AI Player configuration and stepping
-/// without exposing GM secrets (allows active `Gm`/`Host`/`SoloGm`, or active `host_user_id` as `Player`/`Observer`
-/// when no Human GM is present).
-pub(crate) async fn can_caller_orchestrate_ai_session(
-    state: &SignalingAppState,
-    session_id: &str,
-    user: &UserAccount,
-) -> bool {
-    let guard = state.auth.sessions.read().await;
-    let Some(session) = guard.get(session_id.trim()) else {
-        return false;
-    };
-    let Some(caller) = session.roster.get(&user.user_id) else {
-        return false;
-    };
-    if caller.role.is_human_gm_or_co_gm() {
-        return true;
-    }
-    let has_human_gm = session
-        .roster
-        .values()
-        .any(|p| p.participant_kind == ParticipantKind::Human && p.role.is_human_gm_or_co_gm());
-    !has_human_gm
-        && session.host_user_id == user.user_id
-        && matches!(caller.role, SessionRole::Player | SessionRole::Observer)
-}
-
+/// Computes a short player-visible physical condition label from wound shock and fatigue.
 pub(crate) fn compute_apparent_condition(sheet: &CharacterSheetRecord) -> String {
     if sheet.wound_shock_index >= 3 || sheet.fatigue_level >= 4 {
         "Critically Wounded / Exhausted".to_string()
@@ -217,10 +71,7 @@ pub(crate) fn compute_apparent_condition(sheet: &CharacterSheetRecord) -> String
 struct NpcVaultWriteContext<'a> {
     sid: &'a str,
     campaign_tag: &'a str,
-    owner_uid: &'a str,
-    author_name: &'a str,
-    is_gm_service: bool,
-    caller_uid: Option<&'a str>,
+    caller: &'a CallerIdentity,
     reuse_existing_id: bool,
 }
 
@@ -230,21 +81,19 @@ async fn persist_npc_entry_to_vault(
     mut full_entry: SessionNpcEntry,
     full_dossier: &str,
     now_us: i64,
-) -> Result<(SessionNpcEntry, Option<GmMemoryNoteRecord>), Box<Response>> {
-    let existing_ids: Vec<String> = sqlx::query_scalar::<_, String>(
-        r#"
-        SELECT character_id FROM session_npcs
-        WHERE (session_id = ?1 OR (campaign_tag = ?2 COLLATE NOCASE AND is_persistent = 1))
-          AND LOWER(TRIM(character_name)) = LOWER(TRIM(?3))
-        ORDER BY updated_at_us DESC
-        "#,
-    )
-    .bind(ctx.sid)
-    .bind(ctx.campaign_tag)
-    .bind(&full_entry.character_name)
-    .fetch_all(state.auth.db_pool())
-    .await
-    .unwrap_or_default();
+) -> Result<(SessionNpcEntry, Option<GmMemoryNoteRecord>), ApiError> {
+    let pool = state.auth.db_pool();
+    let caller_uid = ctx.caller.human().map(|u| u.user_id.as_str());
+    let owner_uid = caller_uid.unwrap_or("ai_gm_service");
+    let author_name = ctx
+        .caller
+        .human()
+        .map(|u| u.display_name.as_str())
+        .unwrap_or("Satya AI GM");
+    let is_gm_service = ctx.caller.is_ai_service();
+
+    let existing_ids =
+        find_npc_ids_by_name(pool, ctx.sid, ctx.campaign_tag, &full_entry.character_name).await;
 
     if ctx.reuse_existing_id
         && let Some(primary_id) = existing_ids.first()
@@ -256,78 +105,26 @@ async fn persist_npc_entry_to_vault(
     }
     for dup_id in existing_ids {
         if dup_id != full_entry.character_id {
-            delete_npc_records_by_id(state, ctx.sid, ctx.caller_uid, ctx.is_gm_service, &dup_id)
+            delete_npc_records_by_id(&state.auth, ctx.sid, caller_uid, is_gm_service, &dup_id)
                 .await;
         }
     }
 
     if let Some(ref mut ch) = full_entry.gm_character {
-        audit_and_stamp_character_record(state, ch, true);
-        let sheet_json = serde_json::to_string(ch).unwrap_or_default();
-        let _ = sqlx::query(
-            r#"
-            INSERT INTO characters (
-                character_id, owner_user_id, character_name, version,
-                verification_status, content_sha256, signature_hex, sheet_json,
-                created_at_us, updated_at_us
-            )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-            ON CONFLICT(character_id) DO UPDATE SET
-                character_name      = excluded.character_name,
-                version             = excluded.version,
-                verification_status = excluded.verification_status,
-                content_sha256      = excluded.content_sha256,
-                signature_hex       = excluded.signature_hex,
-                sheet_json          = excluded.sheet_json,
-                updated_at_us       = excluded.updated_at_us
-            "#,
-        )
-        .bind(&ch.character_id)
-        .bind(&ch.owner_user_id)
-        .bind(&ch.character_name)
-        .bind(ch.version)
-        .bind(ch.verification_status.as_str())
-        .bind(&ch.content_sha256)
-        .bind(&ch.server_signature_hex)
-        .bind(&sheet_json)
-        .bind(now_us)
-        .bind(now_us)
-        .execute(state.auth.db_pool())
-        .await;
-
-        let npc_slot_user_id = format!("npc:{}", ch.character_id);
-        let _ = sqlx::query(
-            r#"
-            INSERT INTO session_characters (session_id, user_id, character_id, updated_at_us)
-            VALUES (?1, ?2, ?3, ?4)
-            ON CONFLICT(session_id, user_id) DO UPDATE SET
-                character_id  = excluded.character_id,
-                updated_at_us = excluded.updated_at_us
-            "#,
-        )
-        .bind(ctx.sid)
-        .bind(&npc_slot_user_id)
-        .bind(&ch.character_id)
-        .bind(now_us)
-        .execute(state.auth.db_pool())
-        .await;
+        audit_and_stamp_character_record(ch, true);
+        let _ = upsert_npc_sheet_binding(pool, ctx.sid, ch, now_us).await;
     }
 
-    if let Err(err) = upsert_session_npc_row(
-        state.auth.db_pool(),
+    upsert_session_npc_row(
+        pool,
         ctx.sid,
         ctx.campaign_tag,
-        ctx.owner_uid,
+        owner_uid,
         &full_entry,
         now_us,
     )
     .await
-    {
-        return Err(Box::new(json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to persist NPC to session_npcs: {err}"),
-        )));
-    }
+    .map_err(|err| ApiError::internal(format!("Failed to persist NPC to session_npcs: {err}")))?;
 
     let mem_id = format!("mem_{}", full_entry.character_id);
     let gm_memory = if full_entry.is_persistent && !full_dossier.trim().is_empty() {
@@ -335,9 +132,9 @@ async fn persist_npc_entry_to_vault(
             .auth
             .upsert_session_gm_memory(
                 ctx.sid,
-                ctx.owner_uid,
-                ctx.author_name,
-                ctx.is_gm_service,
+                owner_uid,
+                author_name,
+                is_gm_service,
                 UpsertGmMemoryRequest {
                     memory_id: Some(mem_id),
                     campaign_tag: Some(ctx.campaign_tag.to_string()),
@@ -356,7 +153,7 @@ async fn persist_npc_entry_to_vault(
     } else {
         let _ = state
             .auth
-            .delete_session_gm_memory(ctx.sid, ctx.caller_uid, ctx.is_gm_service, &mem_id)
+            .delete_session_gm_memory(ctx.sid, caller_uid, is_gm_service, &mem_id)
             .await;
         None
     };
@@ -365,30 +162,28 @@ async fn persist_npc_entry_to_vault(
     Ok((full_entry, gm_memory))
 }
 
-/// Generates a rules-legal Satya NPC from a natural-language prompt and/or template, persists it to the session/campaign,
-/// and optionally creates a persistent `GmMemoryNoteRecord` (`POST /api/sessions/:session_id/npcs/generate`).
+/// Generates a rules-legal Satya NPC from a natural-language prompt and/or template, persists it
+/// to the session/campaign, and optionally creates a persistent `GmMemoryNoteRecord`
+/// (`POST /api/sessions/:session_id/npcs/generate`).
 pub async fn generate_session_npc_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
     Query(shield): Query<SpoilerShieldQuery>,
-    headers: HeaderMap,
+    caller: CallerIdentity,
     Json(req): Json<GenerateNpcRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<GenerateNpcResponse>, ApiError> {
     let sid = session_id.trim();
-    let (user_opt, is_gm_service, can_see_gm) =
-        match prepare_npc_request(&state, &headers, sid, true, shield.spoiler_shield).await {
-            Ok(v) => v,
-            Err(resp) => return *resp,
-        };
+    let access = SessionAccess::resolve(&state, sid, &caller).await?;
+    access
+        .require_gm_manager()
+        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+    let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
-    let owner_uid = user_opt
-        .as_ref()
-        .map(|u| u.user_id.clone())
-        .unwrap_or_else(|| "ai_gm_service".to_string());
-    let author_name = user_opt
-        .as_ref()
-        .map(|u| u.display_name.clone())
-        .unwrap_or_else(|| "Satya AI GM".to_string());
+    let owner_uid = caller
+        .human()
+        .map(|u| u.user_id.as_str())
+        .unwrap_or("ai_gm_service")
+        .to_string();
 
     let faction_archetype = req
         .template
@@ -406,15 +201,10 @@ pub async fn generate_session_npc_handler(
     let seed = if req.seed != 0 {
         req.seed
     } else {
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in format!("{}|{}|{}", sid, req.prompt.trim(), Uuid::new_v4()).bytes() {
-            h ^= u64::from(b);
-            h = h.wrapping_mul(0x0100_0000_01b3);
-        }
-        h
+        fnv1a64(format!("{}|{}|{}", sid, req.prompt.trim(), Uuid::new_v4()).as_bytes())
     };
 
-    let pack = crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let gen_res = generate_npc_from_prompt_with_pack(
         &NpcGenerationParams {
             prompt: req.prompt.clone(),
@@ -423,7 +213,7 @@ pub async fn generate_session_npc_handler(
             faction_archetype,
             career_terms: req.career_terms.clamp(1, 4),
             seed,
-            owner_user_id: owner_uid.clone(),
+            owner_user_id: owner_uid,
         },
         &pack.pack_name,
     );
@@ -441,9 +231,6 @@ pub async fn generate_session_npc_handler(
     } else {
         "wary".to_string()
     };
-    let immediate_agenda = Some(gen_res.motivation.immediate_agenda.clone());
-    let core_drive = Some(gen_res.motivation.core_drive.clone());
-    let dual_psyche_wedge_hint = Some(gen_res.motivation.dual_psyche_wedge.clone());
 
     let mut full_dossier = gen_res.gm_secret_dossier.clone();
     if let Some(extra_secret) = req
@@ -464,7 +251,6 @@ pub async fn generate_session_npc_handler(
         .filter(|s| !s.is_empty())
         .unwrap_or(sid)
         .to_string();
-    let caller_uid = user_opt.as_ref().map(|u| u.user_id.as_str());
 
     let psyche_summary: Vec<String> = gen_res
         .psyche_traits
@@ -493,86 +279,62 @@ pub async fn generate_session_npc_handler(
         gm_secret_dossier: Some(full_dossier.clone()),
         disposition: Some(disposition),
         faction_id,
-        immediate_agenda,
-        core_drive,
-        dual_psyche_wedge_hint,
+        immediate_agenda: Some(gen_res.motivation.immediate_agenda),
+        core_drive: Some(gen_res.motivation.core_drive),
+        dual_psyche_wedge_hint: Some(gen_res.motivation.dual_psyche_wedge),
     };
 
     let ctx = NpcVaultWriteContext {
         sid,
         campaign_tag: &campaign_tag,
-        owner_uid: &owner_uid,
-        author_name: &author_name,
-        is_gm_service,
-        caller_uid,
+        caller: &caller,
         reuse_existing_id: true,
     };
     let (saved_entry, gm_memory) =
-        match persist_npc_entry_to_vault(&state, &ctx, full_entry, &full_dossier, now_us).await {
-            Ok(res) => res,
-            Err(resp) => return *resp,
-        };
+        persist_npc_entry_to_vault(&state, &ctx, full_entry, &full_dossier, now_us).await?;
 
-    let entry = redact_npc_entry_for_viewer(saved_entry, can_see_gm);
-    (
-        StatusCode::OK,
-        Json(GenerateNpcResponse {
-            npc: entry,
-            gm_memory: gm_memory.filter(|_| can_see_gm),
-        }),
-    )
-        .into_response()
+    Ok(Json(GenerateNpcResponse {
+        npc: redact_npc_entry_for_viewer(saved_entry, can_see_gm),
+        gm_memory: gm_memory.filter(|_| can_see_gm),
+    }))
 }
 
-/// Materializes a canonical universal campaign starter NPC (`data/npcs/*.toml`, e.g., `dr_bandajara`, `alex_wen`)
-/// with a full rules-legal `CharacterSheetRecord` into the session (`POST /api/(gm/)sessions/:session_id/npcs/load-starter`).
+/// Materializes a canonical universal campaign starter NPC (`data/npcs/*.toml`)
+/// with a full rules-legal `CharacterSheetRecord` into the session
+/// (`POST /api/(gm/)sessions/:session_id/npcs/load-starter`).
 pub async fn load_starter_npc_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
     Query(shield): Query<SpoilerShieldQuery>,
-    headers: HeaderMap,
+    caller: CallerIdentity,
     Json(req): Json<LoadStarterNpcRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<GenerateNpcResponse>, ApiError> {
     let sid = session_id.trim();
     let needle = req.npc_id.trim();
     if needle.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "npc_id is required");
+        return Err(ApiError::bad_request("npc_id is required"));
     }
-    let (user_opt, is_gm_service, can_see_gm) =
-        match prepare_npc_request(&state, &headers, sid, true, shield.spoiler_shield).await {
-            Ok(v) => v,
-            Err(resp) => return *resp,
-        };
+    let access = SessionAccess::resolve(&state, sid, &caller).await?;
+    access
+        .require_gm_manager()
+        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+    let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
-    let owner_uid = user_opt
-        .as_ref()
-        .map(|u| u.user_id.clone())
-        .unwrap_or_else(|| "ai_gm_service".to_string());
-    let author_name = user_opt
-        .as_ref()
-        .map(|u| u.display_name.clone())
-        .unwrap_or_else(|| "Satya AI GM".to_string());
+    let owner_uid = caller
+        .human()
+        .map(|u| u.user_id.as_str())
+        .unwrap_or("ai_gm_service");
 
-    let Some(table) = crate::campaign_lore::find_pack_starter_npc_table(
-        Some(state.campaign_pack.as_str()),
-        needle,
-    ) else {
-        return json_err(
-            StatusCode::NOT_FOUND,
-            format!("Campaign starter NPC '{needle}' not found in active pack"),
-        );
-    };
-    let Some(full_entry) = crate::campaign_lore::materialize_starter_npc_entry(
-        &state,
-        &table,
-        &owner_uid,
-        req.is_persistent,
-    ) else {
-        return json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to materialize starter NPC '{needle}'"),
-        );
-    };
+    let starter_entry = find_pack_starter_npc(Some(state.campaign_pack.as_str()), needle)
+        .ok_or_else(|| {
+            ApiError::not_found(format!(
+                "Campaign starter NPC '{needle}' not found in active pack"
+            ))
+        })?;
+    let full_entry = materialize_starter_npc_entry(&starter_entry, owner_uid, req.is_persistent)
+        .ok_or_else(|| {
+            ApiError::internal(format!("Failed to materialize starter NPC '{needle}'"))
+        })?;
 
     let campaign_tag = req
         .campaign_tag
@@ -586,70 +348,48 @@ pub async fn load_starter_npc_handler(
         .clone()
         .unwrap_or_else(|| full_entry.public_summary.clone());
     let now_us = Utc::now().timestamp_micros();
-    let caller_uid = user_opt.as_ref().map(|u| u.user_id.as_str());
     let ctx = NpcVaultWriteContext {
         sid,
         campaign_tag: &campaign_tag,
-        owner_uid: &owner_uid,
-        author_name: &author_name,
-        is_gm_service,
-        caller_uid,
+        caller: &caller,
         reuse_existing_id: false,
     };
     let (saved_entry, gm_memory) =
-        match persist_npc_entry_to_vault(&state, &ctx, full_entry, &full_dossier, now_us).await {
-            Ok(res) => res,
-            Err(resp) => return *resp,
-        };
+        persist_npc_entry_to_vault(&state, &ctx, full_entry, &full_dossier, now_us).await?;
 
-    let entry = redact_npc_entry_for_viewer(saved_entry, can_see_gm);
-    (
-        StatusCode::OK,
-        Json(GenerateNpcResponse {
-            npc: entry,
-            gm_memory: gm_memory.filter(|_| can_see_gm),
-        }),
-    )
-        .into_response()
+    Ok(Json(GenerateNpcResponse {
+        npc: redact_npc_entry_for_viewer(saved_entry, can_see_gm),
+        gm_memory: gm_memory.filter(|_| can_see_gm),
+    }))
 }
 
 /// Lists all NPCs for `session_id` (and matching persistent `campaign_tag`) alongside the active pack's
-/// universal Campaign Starter NPC catalog, automatically redacting GM-only stats/secrets when hidden (`GET /api/sessions/:session_id/npcs`).
+/// universal Campaign Starter NPC catalog, automatically redacting GM-only stats/secrets when hidden
+/// (`GET /api/sessions/:session_id/npcs`).
 pub async fn list_session_npcs_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
     Query(shield): Query<SpoilerShieldQuery>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+    caller: CallerIdentity,
+) -> Result<Json<SessionNpcsResponse>, ApiError> {
     let sid = session_id.trim();
-    let (_, _, can_see_gm) =
-        match prepare_npc_request(&state, &headers, sid, false, shield.spoiler_shield).await {
-            Ok(v) => v,
-            Err(resp) => return *resp,
-        };
+    let access = SessionAccess::resolve(&state, sid, &caller).await?;
+    let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
-    let npcs = match query_session_npc_rows(state.auth.db_pool(), sid, can_see_gm).await {
-        Ok(list) => list,
-        Err(e) => return json_err(StatusCode::INTERNAL_SERVER_ERROR, e),
-    };
-    let pack = crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
-    let campaign_npcs = crate::campaign_lore::load_pack_starter_npcs(
-        Some(state.campaign_pack.as_str()),
-        can_see_gm,
-    );
+    let npcs = query_session_npc_rows(state.auth.db_pool(), sid, can_see_gm)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let campaign_npcs = load_pack_starter_npcs(Some(state.campaign_pack.as_str()), can_see_gm);
 
-    (
-        StatusCode::OK,
-        Json(SessionNpcsResponse {
-            session_id: sid.to_string(),
-            campaign_tag: sid.to_string(),
-            viewer_can_see_gm_secrets: can_see_gm,
-            npcs,
-            campaign_pack: pack.pack_name,
-            campaign_npcs,
-        }),
-    )
-        .into_response()
+    Ok(Json(SessionNpcsResponse {
+        session_id: sid.to_string(),
+        campaign_tag: sid.to_string(),
+        viewer_can_see_gm_secrets: can_see_gm,
+        npcs,
+        campaign_pack: pack.pack_name,
+        campaign_npcs,
+    }))
 }
 
 /// Patches an existing session NPC (or materializes a pack starter NPC into `session_npcs`)
@@ -657,54 +397,36 @@ pub async fn list_session_npcs_handler(
 pub async fn update_session_npc_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path((session_id, character_id)): Path<(String, String)>,
-    headers: HeaderMap,
+    caller: CallerIdentity,
     Json(req): Json<UpdateSessionNpcRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<SessionNpcEntry>, ApiError> {
     let sid = session_id.trim();
     let cid = character_id.trim();
     if cid.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "character_id is required");
+        return Err(ApiError::bad_request("character_id is required"));
     }
-    let (user_opt, is_gm_service, _) =
-        match prepare_npc_request(&state, &headers, sid, true, false).await {
-            Ok(v) => v,
-            Err(resp) => return *resp,
-        };
-    let owner_uid = user_opt
-        .as_ref()
-        .map(|u| u.user_id.clone())
-        .unwrap_or_else(|| "ai_gm_service".to_string());
+    SessionAccess::resolve(&state, sid, &caller)
+        .await?
+        .require_gm_manager()
+        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
 
-    let find_sql = format!(
-        "SELECT session_id, campaign_tag, {NPC_SELECT_COLS} FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE) LIMIT 1"
-    );
-    let existing_row = sqlx::query(&find_sql)
-        .bind(cid)
-        .bind(sid)
-        .fetch_optional(state.auth.db_pool())
-        .await
-        .ok()
-        .flatten();
+    let owner_uid = caller
+        .human()
+        .map(|u| u.user_id.as_str())
+        .unwrap_or("ai_gm_service");
 
-    let (row_sid, row_ctag, mut entry) = if let Some(row) = existing_row {
-        let r_sid: String = row
-            .try_get("session_id")
-            .unwrap_or_else(|_| sid.to_string());
-        let r_ctag: String = row
-            .try_get("campaign_tag")
-            .unwrap_or_else(|_| sid.to_string());
-        (r_sid, r_ctag, decode_npc_row(&row, true))
-    } else if let Some(table) =
-        crate::campaign_lore::find_pack_starter_npc_table(Some(state.campaign_pack.as_str()), cid)
-        && let Some(starter) =
-            crate::campaign_lore::materialize_starter_npc_entry(&state, &table, &owner_uid, true)
+    let (row_sid, row_ctag, mut entry) = if let Some(found) =
+        load_npc_row_for_edit(state.auth.db_pool(), sid, cid).await
     {
-        (sid.to_string(), sid.to_string(), starter)
+        found
+    } else if let Some(starter) = find_pack_starter_npc(Some(state.campaign_pack.as_str()), cid)
+        && let Some(materialized) = materialize_starter_npc_entry(&starter, owner_uid, true)
+    {
+        (sid.to_string(), sid.to_string(), materialized)
     } else {
-        return json_err(
-            StatusCode::NOT_FOUND,
-            format!("NPC '{cid}' not found in session '{sid}'"),
-        );
+        return Err(ApiError::not_found(format!(
+            "NPC '{cid}' not found in session '{sid}'"
+        )));
     };
 
     if let Some(d) = req.disposition {
@@ -737,39 +459,32 @@ pub async fn update_session_npc_handler(
     }
 
     let now_us = Utc::now().timestamp_micros();
-    if let Err(err) = upsert_session_npc_row(
+    upsert_session_npc_row(
         state.auth.db_pool(),
         &row_sid,
         &row_ctag,
-        &owner_uid,
+        owner_uid,
         &entry,
         now_us,
     )
     .await
-    {
-        return json_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to persist updated NPC to session_npcs: {err}"),
-        );
-    }
+    .map_err(|err| ApiError::internal(format!("Failed to persist updated NPC to session_npcs: {err}")))?;
 
     if let Some(persist) = req.is_persistent {
-        let _ = sqlx::query(
-            "UPDATE session_npcs SET is_persistent = ?1 WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?2)) AND (session_id = ?3 OR campaign_tag = ?3 COLLATE NOCASE)",
+        let _ = sync_npc_persistence_by_name(
+            state.auth.db_pool(),
+            sid,
+            &entry.character_name,
+            persist,
         )
-        .bind(i32::from(persist))
-        .bind(&entry.character_name)
-        .bind(sid)
-        .execute(state.auth.db_pool())
         .await;
-
-        let caller_uid = user_opt.as_ref().map(|u| u.user_id.as_str());
+        let caller_uid = caller.human().map(|u| u.user_id.as_str());
         let _ = state
             .auth
             .toggle_session_gm_memory_persistence(
                 sid,
                 caller_uid,
-                is_gm_service,
+                caller.is_ai_service(),
                 &format!("mem_{}", entry.character_id),
                 persist,
                 None,
@@ -778,62 +493,44 @@ pub async fn update_session_npc_handler(
     }
 
     broadcast_npc_roster_updated(&state, sid).await;
-    (StatusCode::OK, Json(entry)).into_response()
+    Ok(Json(entry))
 }
 
 /// Deletes a session NPC (plus any same-name duplicate rows, `characters`/`session_characters` links,
-/// and companion `mem_<character_id>` GM Memory note) via `DELETE /api/(gm/)sessions/:session_id/npcs/:character_id`.
+/// and companion `mem_<character_id>` GM Memory note) via
+/// `DELETE /api/(gm/)sessions/:session_id/npcs/:character_id`.
 pub async fn delete_session_npc_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path((session_id, character_id)): Path<(String, String)>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+    caller: CallerIdentity,
+) -> Result<Json<Value>, ApiError> {
     let sid = session_id.trim();
     let cid = character_id.trim();
     if cid.is_empty() {
-        return json_err(StatusCode::BAD_REQUEST, "character_id is required");
+        return Err(ApiError::bad_request("character_id is required"));
     }
-    let (user_opt, is_gm_service, _) =
-        match prepare_npc_request(&state, &headers, sid, true, false).await {
-            Ok(v) => v,
-            Err(resp) => return *resp,
-        };
+    SessionAccess::resolve(&state, sid, &caller)
+        .await?
+        .require_gm_manager()
+        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
 
-    let pool = state.auth.db_pool();
-    let mut target_ids = vec![cid.to_string()];
-    if let Ok(Some(npc_name)) =
-        sqlx::query_scalar::<_, String>("SELECT character_name FROM session_npcs WHERE character_id = ?1")
-            .bind(cid)
-            .fetch_optional(pool)
-            .await
-        && let Ok(dup_ids) = sqlx::query_scalar::<_, String>(
-            "SELECT character_id FROM session_npcs WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?1)) AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE)",
-        )
-        .bind(&npc_name)
-        .bind(sid)
-        .fetch_all(pool)
-        .await
-    {
-        for id in dup_ids {
-            if !target_ids.contains(&id) {
-                target_ids.push(id);
-            }
-        }
-    }
-
-    let caller_uid = user_opt.as_ref().map(|u| u.user_id.as_str());
+    let target_ids = collect_npc_delete_targets(state.auth.db_pool(), sid, cid).await;
+    let caller_uid = caller.human().map(|u| u.user_id.as_str());
     let mut deleted = false;
     for id in target_ids {
-        deleted |= delete_npc_records_by_id(&state, sid, caller_uid, is_gm_service, &id).await;
+        deleted |= delete_npc_records_by_id(
+            &state.auth,
+            sid,
+            caller_uid,
+            caller.is_ai_service(),
+            &id,
+        )
+        .await;
     }
 
     if deleted {
         broadcast_npc_roster_updated(&state, sid).await;
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({ "status": "ok", "character_id": cid, "deleted": deleted })),
-    )
-        .into_response()
+    Ok(Json(json!({ "status": "ok", "character_id": cid, "deleted": deleted })))
 }

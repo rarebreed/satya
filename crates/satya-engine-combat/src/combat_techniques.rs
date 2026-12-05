@@ -18,9 +18,10 @@ use satya_engine_core::action_economy::{
     evaluate_combat_action_cost,
 };
 use crate::combat::{
-    MeleeWeaponId, TacticalPoolEnvelope, compute_reach_and_clinch_delta_ext,
-    evaluate_tactical_triad,
+    MeleeWeaponId, TacticalPoolEnvelope, TacticalPoolParams, compute_reach_and_clinch_delta_ext,
+    compute_tactical_pool, evaluate_tactical_triad,
 };
+use satya_schema::CombatStance;
 use satya_engine_core::primitives::{StaticCatalog, Triad};
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
@@ -1044,4 +1045,112 @@ pub fn resolve_technique_exchange(
         next_exchange_defender_guard_strip,
         outcome_summary,
     }
+}
+
+/// Typed inputs for [`evaluate_roll_combat_action_and_triad`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CombatRollActionInput<'a> {
+    pub combat_technique: Option<&'a str>,
+    pub triad_override: Triad<Option<i32>>,
+    pub combat_stance: Option<CombatStance>,
+    pub skill_c: i32,
+    pub skill_n: usize,
+    pub fatigue_level: i32,
+    pub wound_shock_index: f32,
+}
+
+/// Evaluates a combat technique and Tactical Triad (`Tempo` / `Control` / `Force`) allocation
+/// when a roll specifies a `combat_technique`, `triad_override`, or `combat_stance`.
+#[must_use]
+pub fn evaluate_roll_combat_action_and_triad(
+    input: CombatRollActionInput<'_>,
+) -> Option<(TechniqueTriadResolution, TacticalPoolEnvelope)> {
+    let raw_tech = input.combat_technique.map(str::trim).filter(|s| {
+        !s.is_empty() && !s.eq_ignore_ascii_case("non_combat") && !s.eq_ignore_ascii_case("none")
+    });
+    let has_triad = input.triad_override.tempo.is_some()
+        || input.triad_override.control.is_some()
+        || input.triad_override.force.is_some();
+    if raw_tech.is_none() && !has_triad && input.combat_stance.is_none() {
+        return None;
+    }
+
+    let tech_id = raw_tech
+        .and_then(CombatTechniqueId::from_code_str)
+        .unwrap_or(match input.combat_stance {
+            Some(CombatStance::Power) => CombatTechniqueId::Swing,
+            Some(CombatStance::Maneuver) => CombatTechniqueId::Probe,
+            Some(CombatStance::Stability) => CombatTechniqueId::Parry,
+            Some(CombatStance::RangedAimed) => CombatTechniqueId::DeliberateAimedShot,
+            Some(CombatStance::RangedSnap) => CombatTechniqueId::SnapShot,
+            None => CombatTechniqueId::Punch,
+        });
+    let spec = tech_id.spec();
+    let domain = if spec.allowed_ranged && !spec.allowed_unarmed {
+        CombatDomain::Ranged
+    } else if spec.allowed_armed_melee && !spec.allowed_unarmed {
+        CombatDomain::ArmedMelee
+    } else {
+        CombatDomain::UnarmedMartialArts
+    };
+
+    let mut pool_params = TacticalPoolParams {
+        skill_c: input.skill_c.clamp(1, 20),
+        skill_n: input.skill_n.clamp(1, 10),
+        is_ranged: domain == CombatDomain::Ranged,
+        fatigue_level: input.fatigue_level.max(0),
+        wound_shock_index: input.wound_shock_index.round() as i32,
+        ..Default::default()
+    };
+    pool_params.chars.spd = input.skill_c.clamp(6, 18);
+    pool_params.chars.for_stat = input.skill_c.clamp(6, 18);
+    pool_params.chars.dex = input.skill_c.clamp(6, 18);
+    pool_params.chars.ins = input.skill_c.clamp(6, 18);
+    pool_params.chars.foc = input.skill_c.clamp(6, 18);
+    let envelope = compute_tactical_pool(&pool_params);
+
+    let b = envelope.neutral_baseline_b;
+    let mut t = input
+        .triad_override
+        .tempo
+        .unwrap_or(b)
+        .clamp(0, envelope.tempo_cap);
+    let mut c = input
+        .triad_override
+        .control
+        .unwrap_or(b)
+        .clamp(0, envelope.control_cap);
+    let mut f = input
+        .triad_override
+        .force
+        .unwrap_or(b)
+        .clamp(0, envelope.force_cap);
+    if !has_triad {
+        while t + c + f > envelope.p_eff && (t > 0 || c > 0 || f > 0) {
+            if f >= c && f >= t && f > 0 {
+                f -= 1;
+            } else if c >= t && c > 0 {
+                c -= 1;
+            } else if t > 0 {
+                t -= 1;
+            }
+        }
+    }
+
+    let eval_params = TechniqueTriadEvalParams {
+        technique: tech_id,
+        domain,
+        envelope: envelope.clone(),
+        alloc: Triad::new(t, c, f),
+        skill_level_n: input.skill_n.clamp(1, 10),
+        time_factor_params: ActionTimeFactorParams {
+            fatigue_level: input.fatigue_level.max(0),
+            wound_shock_index: f64::from(input.wound_shock_index.max(0.0)),
+            ..Default::default()
+        },
+        weapon_recoil_r: if domain == CombatDomain::Ranged { 4 } else { 0 },
+        ..Default::default()
+    };
+    let res = evaluate_technique_with_triad(&eval_params);
+    Some((res, envelope))
 }

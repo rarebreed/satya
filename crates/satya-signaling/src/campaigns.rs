@@ -1,100 +1,46 @@
 //! GM-owned Campaign management, privacy-preserving GM directory search,
 //! Request-to-Join lifecycle (live WebSocket + offline email + user-bound approval grants),
-//! quota endpoints, and account-level `/ws/notifications`.
+//! and account quota endpoints.
+//!
+//! Account notification WebSockets live in [`crate::ws_notifications`].
 
-use crate::auth::{ProvisionCampaignSessionParams, UserAccount};
-use crate::characters::sha256_digest;
-use crate::email_notifier::OutboundEmail;
-use crate::session_persistence::{
-    session_mode_from_db, session_mode_to_db, session_role_from_db, session_role_to_db,
-};
-use crate::state::SignalingAppState;
-use axum::{
-    Json,
-    extract::{
-        Path, Query, State,
-        ws::{Message as WsMessage, WebSocket, WebSocketUpgrade},
-    },
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
-};
-use chrono::Utc;
-use futures::{SinkExt, StreamExt};
-use satya_schema::{
-    AccountRole, AccountWsPacket, CampaignDirectoryEvent, CampaignDirectoryEventType,
-    CampaignListResponse, CampaignSummary, CreateCampaignRequest, CreateCampaignSessionRequestBody,
-    CreateJoinRequestBody, DecideJoinRequestBody, DirectoryCampaignEntry, DirectoryGmEntry,
-    DirectoryMembershipStatus, DirectorySearchResponse, DirectorySessionEntry, JoinRequestKind,
-    JoinRequestRecord, JoinRequestStatus, JoinRequestsListResponse, Participant, ServerWsPacket,
-    SessionAccessEvent, SessionAccessEventType, SessionMode, SessionRole, UpdateCampaignRequest,
-    subjects,
-};
-use serde::Deserialize;
-use serde_json::json;
-use sqlx::Row;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::mpsc;
+
+use axum::{
+    Json,
+    extract::{Path, Query, State},
+};
+use chrono::Utc;
+use satya_schema::{
+    AccountQuotaUsage, AccountRole, AccountWsPacket, CampaignDirectoryEvent,
+    CampaignDirectoryEventType, CampaignListResponse, CampaignSummary, CancelJoinRequestResponse,
+    CreateCampaignRequest, CreateCampaignSessionRequestBody, CreateJoinRequestBody,
+    DecideJoinRequestBody, DeleteCampaignResponse, DeleteSessionResponse, DeliveryChannel,
+    DirectoryCampaignEntry, DirectoryGmEntry, DirectoryMembershipStatus, DirectorySearchResponse,
+    DirectorySessionEntry, JoinRequestKind, JoinRequestRecord, JoinRequestStatus,
+    JoinRequestsListResponse, Participant, ServerWsPacket, SessionAccessEvent,
+    SessionAccessEventType, SessionMode, SessionRole, UpdateCampaignRequest, subjects,
+};
+use satya_session_store::{
+    DbEnum, JoinRequestDecisionOutcome, SqliteRowExt, UserAccount, allocate_unique_campaign_slug,
+    allocate_unique_session_id, decide_join_request_tx, expire_stale_join_requests,
+    list_join_requests_for_user, list_owned_campaigns, purge_saved_session_rows, session_mode_from_db,
+    session_mode_to_db, session_role_from_db, session_role_to_db, sha256_hex,
+    validation::{validate_description, validate_title},
+};
+use serde::Deserialize;
+use sqlx::Row;
 use uuid::Uuid;
 
-async fn verify_bearer_user(
-    state: &SignalingAppState,
-    headers: &HeaderMap,
-) -> Result<UserAccount, (StatusCode, Json<serde_json::Value>)> {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        ));
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        ));
-    };
-    Ok(user)
-}
-
-fn actor_from_user(user: &UserAccount, role: SessionRole) -> Participant {
-    Participant::human(&user.user_id, &user.username, &user.display_name, role)
-}
-
-fn slugify_campaign_title(raw: &str) -> String {
-    let mut slug = String::new();
-    let mut prev_dash = false;
-    for ch in raw.trim().to_lowercase().chars() {
-        if ch.is_ascii_alphanumeric() {
-            slug.push(ch);
-            prev_dash = false;
-        } else if !prev_dash && !slug.is_empty() {
-            slug.push('-');
-            prev_dash = true;
-        }
-        if slug.len() >= 48 {
-            break;
-        }
-    }
-    let trimmed = slug.trim_matches('-').to_string();
-    if trimmed.is_empty() {
-        "campaign".to_string()
-    } else {
-        trimmed
-    }
-}
+use crate::api_auth::{ApiError, AuthUser};
+use crate::email_notifier::OutboundEmail;
+use crate::rate_limit::RateLimitBucket;
+use crate::state::SignalingAppState;
 
 fn hash_query_sha256(query: &str) -> String {
-    let normalized = query.trim().to_lowercase();
-    hex::encode(sha256_digest(normalized.as_bytes()))
-}
-
-fn join_request_status_to_db(status: JoinRequestStatus) -> &'static str {
-    status.as_str()
-}
-
-fn join_request_status_from_db(raw: &str) -> JoinRequestStatus {
-    JoinRequestStatus::from_code_str(raw).unwrap_or(JoinRequestStatus::Pending)
+    sha256_hex(query.trim().to_lowercase().as_bytes())
 }
 
 struct CampaignDirAudit<'a> {
@@ -143,7 +89,7 @@ struct SessionAccessAudit<'a> {
     request_id: Option<String>,
     campaign_id: Option<String>,
     requested_role: Option<SessionRole>,
-    delivery_channel: Option<String>,
+    delivery_channel: Option<DeliveryChannel>,
     reason: Option<String>,
 }
 
@@ -163,63 +109,28 @@ async fn emit_session_access_event(state: &SignalingAppState, audit: SessionAcce
             request_id: audit.request_id,
             campaign_id: audit.campaign_id,
             requested_role: audit.requested_role,
-            delivery_channel: audit.delivery_channel,
+            delivery_channel: audit.delivery_channel.map(|ch| ch.as_str().to_string()),
             reason: audit.reason,
         };
         let _ = state.storage.log_session_access(&ev).await;
     }
 }
 
-async fn expire_stale_join_requests(state: &SignalingAppState, now_us: i64) {
-    let _ = sqlx::query(
-        r#"
-        UPDATE session_join_requests
-        SET status = 'EXPIRED', updated_at_us = ?1
-        WHERE status IN ('PENDING', 'APPROVED') AND expires_at_us <= ?1
-        "#,
-    )
-    .bind(now_us)
-    .execute(state.auth.db_pool())
-    .await;
-}
-
-async fn count_pending_incoming(state: &SignalingAppState, owner_user_id: &str) -> usize {
-    let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(state, now_us).await;
-    let count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM session_join_requests WHERE owner_user_id = ?1 AND status = 'PENDING'",
-    )
-    .bind(owner_user_id)
-    .fetch_one(state.auth.db_pool())
-    .await
-    .unwrap_or(0);
-    count.max(0) as usize
-}
-
 /// Returns the caller's live quota usage and configured limits at `GET /api/auth/quotas`.
 pub async fn get_account_quotas_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let usage = state.auth.compute_account_quota_usage(&user).await;
-    (StatusCode::OK, Json(json!(usage))).into_response()
+    AuthUser(user): AuthUser,
+) -> Json<AccountQuotaUsage> {
+    Json(state.auth.compute_account_quota_usage(&user).await)
 }
 
 /// Creates a GM-owned campaign at `POST /api/campaigns` (requires `AccountRole::Gm` or `Admin`).
 pub async fn create_campaign_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<CreateCampaignRequest>,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let actor = actor_from_user(&user, SessionRole::Gm);
+) -> Result<Json<CampaignSummary>, ApiError> {
+    let actor = user.as_participant(SessionRole::Gm, None);
     if !user.account_role.can_host_sessions() {
         emit_session_access_event(
             &state,
@@ -237,21 +148,20 @@ pub async fn create_campaign_handler(
             },
         )
         .await;
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "GM or Admin account role required to create campaigns" })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "GM or Admin account role required to create campaigns",
+        ));
     }
 
     let create_limit = state.storage.config().quotas.max_creates_per_user_per_hour;
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "campaign_create",
+        .enforce(
+            RateLimitBucket::CampaignCreateUser,
             &user.user_id,
             create_limit,
             Duration::from_secs(3600),
+            "Campaign creation",
         )
         .await
     {
@@ -268,35 +178,18 @@ pub async fn create_campaign_handler(
                 requested_role: None,
                 delivery_channel: None,
                 reason: Some(format!(
-                    "Campaign creation rate limit (retry_after={retry_secs}s)"
+                    "Campaign creation rate limit (retry_after={}s)",
+                    err.retry_after_secs.unwrap_or(1)
                 )),
             },
         )
         .await;
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({
-                "error": format!("Campaign creation rate limit exceeded; retry in {retry_secs}s"),
-                "retry_after_secs": retry_secs
-            })),
-        )
-            .into_response();
+        return Err(err);
     }
 
-    let title = match crate::security::validate_title("Campaign title", &req.title, 128) {
-        Ok(t) => t,
-        Err(msg) => {
-            return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-        }
-    };
+    let title = validate_title("Campaign title", &req.title, 128).map_err(ApiError::bad_request)?;
     let description =
-        match crate::security::validate_description("Campaign description", &req.description, 2048)
-        {
-            Ok(d) => d,
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        };
+        validate_description("Campaign description", &req.description, 2048).map_err(ApiError::bad_request)?;
 
     let quota = state.auth.compute_account_quota_usage(&user).await;
     if quota.campaigns_used >= quota.campaigns_limit {
@@ -320,26 +213,15 @@ pub async fn create_campaign_handler(
             },
         )
         .await;
-        return (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": msg }))).into_response();
+        return Err(ApiError::too_many_requests(msg, None));
     }
 
-    let base_slug = slugify_campaign_title(req.slug.as_deref().unwrap_or(&title));
-    let mut slug = base_slug.clone();
-    for suffix in 2..=50 {
-        let exists: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM campaigns WHERE owner_user_id = ?1 AND slug = ?2 COLLATE NOCASE",
-        )
-        .bind(&user.user_id)
-        .bind(&slug)
-        .fetch_one(state.auth.db_pool())
-        .await
-        .unwrap_or(0);
-        if exists == 0 {
-            break;
-        }
-        slug = format!("{base_slug}-{suffix}");
-    }
-
+    let slug = allocate_unique_campaign_slug(
+        state.auth.db_pool(),
+        &user.user_id,
+        req.slug.as_deref().unwrap_or(&title),
+    )
+    .await;
     let campaign_id = format!("camp_{}", Uuid::now_v7());
     let setting_pack = req
         .setting_pack
@@ -350,7 +232,7 @@ pub async fn create_campaign_handler(
         .to_string();
     let now_us = Utc::now().timestamp_micros();
 
-    let insert_res = sqlx::query(
+    sqlx::query(
         r#"
         INSERT INTO campaigns (
             campaign_id, owner_user_id, slug, title, description,
@@ -365,19 +247,12 @@ pub async fn create_campaign_handler(
     .bind(&title)
     .bind(&description)
     .bind(&setting_pack)
-    .bind(if req.is_discoverable { 1_i64 } else { 0_i64 })
+    .bind(i64::from(req.is_discoverable))
     .bind(now_us)
     .bind(now_us)
     .execute(state.auth.db_pool())
-    .await;
-
-    if let Err(e) = insert_res {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": format!("Failed to create campaign: {e}") })),
-        )
-            .into_response();
-    }
+    .await
+    .map_err(|e| ApiError::bad_request(format!("Failed to create campaign: {e}")))?;
 
     let summary = CampaignSummary {
         campaign_id: campaign_id.clone(),
@@ -398,7 +273,7 @@ pub async fn create_campaign_handler(
         CampaignDirAudit {
             event_type: CampaignDirectoryEventType::CampaignCreated,
             actor,
-            owner_user_id: Some(user.user_id.clone()),
+            owner_user_id: Some(user.user_id),
             campaign_id: Some(campaign_id),
             campaign_title: Some(title),
             campaign_slug: Some(slug),
@@ -410,62 +285,21 @@ pub async fn create_campaign_handler(
     )
     .await;
 
-    (StatusCode::OK, Json(json!(summary))).into_response()
+    Ok(Json(summary))
 }
 
 /// Lists campaigns owned by the authenticated user at `GET /api/campaigns`.
 pub async fn list_my_campaigns_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-
-    let rows = sqlx::query(
-        r#"
-        SELECT c.campaign_id, c.owner_user_id, c.slug, c.title, c.description,
-               c.setting_pack, c.is_discoverable, c.is_archived, c.created_at_us, c.updated_at_us,
-               (SELECT COUNT(*) FROM saved_sessions s WHERE s.campaign_id = c.campaign_id) AS session_count
-        FROM campaigns c
-        WHERE c.owner_user_id = ?1
-        ORDER BY c.is_archived ASC, c.updated_at_us DESC
-        "#,
-    )
-    .bind(&user.user_id)
-    .fetch_all(state.auth.db_pool())
-    .await
-    .unwrap_or_default();
-
-    let mut campaigns = Vec::with_capacity(rows.len());
-    for row in rows {
-        let Ok(campaign_id) = row.try_get::<String, _>("campaign_id") else {
-            continue;
-        };
-        campaigns.push(CampaignSummary {
-            campaign_id,
-            owner_user_id: row.try_get("owner_user_id").unwrap_or_default(),
-            slug: row.try_get("slug").unwrap_or_default(),
-            title: row.try_get("title").unwrap_or_default(),
-            description: row.try_get("description").unwrap_or_default(),
-            setting_pack: row
-                .try_get("setting_pack")
-                .unwrap_or_else(|_| "awakened".to_string()),
-            is_discoverable: row.try_get::<i64, _>("is_discoverable").unwrap_or(1) != 0,
-            is_archived: row.try_get::<i64, _>("is_archived").unwrap_or(0) != 0,
-            session_count: row.try_get::<i64, _>("session_count").unwrap_or(0).max(0) as usize,
-            created_at_us: row.try_get("created_at_us").unwrap_or(0),
-            updated_at_us: row.try_get("updated_at_us").unwrap_or(0),
-        });
-    }
-
+    AuthUser(user): AuthUser,
+) -> Json<CampaignListResponse> {
+    let campaigns = list_owned_campaigns(state.auth.db_pool(), &user.user_id).await;
     emit_campaign_directory_event(
         &state,
         CampaignDirAudit {
             event_type: CampaignDirectoryEventType::CampaignsListed,
-            actor: actor_from_user(&user, SessionRole::Gm),
-            owner_user_id: Some(user.user_id.clone()),
+            actor: user.as_participant(SessionRole::Gm, None),
+            owner_user_id: Some(user.user_id),
             campaign_id: None,
             campaign_title: None,
             campaign_slug: None,
@@ -477,48 +311,30 @@ pub async fn list_my_campaigns_handler(
     )
     .await;
 
-    (
-        StatusCode::OK,
-        Json(json!(CampaignListResponse { campaigns })),
-    )
-        .into_response()
+    Json(CampaignListResponse { campaigns })
 }
 
 /// Updates campaign metadata or visibility/archive state at `PATCH /api/campaigns/:campaign_id`.
 pub async fn update_campaign_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(campaign_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<UpdateCampaignRequest>,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
+) -> Result<Json<CampaignSummary>, ApiError> {
     let cid = campaign_id.trim().to_string();
-
-    let Some(row) = sqlx::query(
+    let row = sqlx::query(
         "SELECT owner_user_id, slug, title, description, setting_pack, is_discoverable, is_archived, created_at_us FROM campaigns WHERE campaign_id = ?1",
     )
     .bind(&cid)
     .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Campaign '{cid}' not found") })),
-        )
-            .into_response();
-    };
+    .await?
+    .ok_or_else(|| ApiError::not_found(format!("Campaign '{cid}' not found")))?;
 
     let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
     if owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the campaign owner or Admin can modify this campaign" })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "Only the campaign owner or Admin can modify this campaign",
+        ));
     }
 
     let slug: String = row.try_get("slug").unwrap_or_default();
@@ -528,33 +344,24 @@ pub async fn update_campaign_handler(
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        Some(t) => match crate::security::validate_title("Campaign title", t, 128) {
-            Ok(valid) => valid,
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        },
+        Some(t) => validate_title("Campaign title", t, 128).map_err(ApiError::bad_request)?,
         None => row.try_get("title").unwrap_or_default(),
     };
     let description = match req.description.as_deref() {
-        Some(d) => match crate::security::validate_description("Campaign description", d, 2048) {
-            Ok(valid) => valid,
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        },
+        Some(d) => validate_description("Campaign description", d, 2048)
+            .map_err(ApiError::bad_request)?,
         None => row.try_get("description").unwrap_or_default(),
     };
     let setting_pack: String = row.try_get("setting_pack").unwrap_or_default();
     let is_discoverable = req
         .is_discoverable
-        .unwrap_or_else(|| row.try_get::<i64, _>("is_discoverable").unwrap_or(1) != 0);
-    let was_archived = row.try_get::<i64, _>("is_archived").unwrap_or(0) != 0;
+        .unwrap_or_else(|| row.get_bool("is_discoverable", true));
+    let was_archived = row.get_bool("is_archived", false);
     let is_archived = req.is_archived.unwrap_or(was_archived);
     let created_at_us: i64 = row.try_get("created_at_us").unwrap_or(0);
     let now_us = Utc::now().timestamp_micros();
 
-    let _ = sqlx::query(
+    sqlx::query(
         r#"
         UPDATE campaigns
         SET title = ?1, description = ?2, is_discoverable = ?3, is_archived = ?4, updated_at_us = ?5
@@ -563,12 +370,12 @@ pub async fn update_campaign_handler(
     )
     .bind(&title)
     .bind(&description)
-    .bind(if is_discoverable { 1_i64 } else { 0_i64 })
-    .bind(if is_archived { 1_i64 } else { 0_i64 })
+    .bind(i64::from(is_discoverable))
+    .bind(i64::from(is_archived))
     .bind(now_us)
     .bind(&cid)
     .execute(state.auth.db_pool())
-    .await;
+    .await?;
 
     let session_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1")
@@ -586,7 +393,7 @@ pub async fn update_campaign_handler(
         &state,
         CampaignDirAudit {
             event_type: ev_type,
-            actor: actor_from_user(&user, SessionRole::Gm),
+            actor: user.as_participant(SessionRole::Gm, None),
             owner_user_id: Some(owner_user_id.clone()),
             campaign_id: Some(cid.clone()),
             campaign_title: Some(title.clone()),
@@ -599,23 +406,19 @@ pub async fn update_campaign_handler(
     )
     .await;
 
-    (
-        StatusCode::OK,
-        Json(json!(CampaignSummary {
-            campaign_id: cid,
-            owner_user_id,
-            slug,
-            title,
-            description,
-            setting_pack,
-            is_discoverable,
-            is_archived,
-            session_count: session_count.max(0) as usize,
-            created_at_us,
-            updated_at_us: now_us,
-        })),
-    )
-        .into_response()
+    Ok(Json(CampaignSummary {
+        campaign_id: cid,
+        owner_user_id,
+        slug,
+        title,
+        description,
+        setting_pack,
+        is_discoverable,
+        is_archived,
+        session_count: session_count.max(0) as usize,
+        created_at_us,
+        updated_at_us: now_us,
+    }))
 }
 
 /// Query parameters for `DELETE /api/campaigns/:campaign_id`.
@@ -624,101 +427,6 @@ pub struct DeleteCampaignQuery {
     /// When `true`, deletes child sessions belonging to the campaign as well.
     #[serde(default)]
     pub force: bool,
-}
-
-/// Deletes a GM-owned campaign (and optionally its sessions when `?force=true`) at `DELETE /api/campaigns/:campaign_id`.
-pub async fn delete_campaign_handler(
-    State(state): State<Arc<SignalingAppState>>,
-    Path(campaign_id): Path<String>,
-    Query(params): Query<DeleteCampaignQuery>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let cid = campaign_id.trim().to_string();
-
-    let Some(row) =
-        sqlx::query("SELECT owner_user_id, slug, title FROM campaigns WHERE campaign_id = ?1")
-            .bind(&cid)
-            .fetch_optional(state.auth.db_pool())
-            .await
-            .ok()
-            .flatten()
-    else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Campaign '{cid}' not found") })),
-        )
-            .into_response();
-    };
-    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
-    let slug: String = row.try_get("slug").unwrap_or_default();
-    let title: String = row.try_get("title").unwrap_or_default();
-
-    if owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the campaign owner or Admin can delete this campaign" })),
-        )
-            .into_response();
-    }
-
-    let session_ids: Vec<String> =
-        sqlx::query_scalar("SELECT session_id FROM saved_sessions WHERE campaign_id = ?1")
-            .bind(&cid)
-            .fetch_all(state.auth.db_pool())
-            .await
-            .unwrap_or_default();
-
-    if !session_ids.is_empty() && !params.force {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({
-                "error": format!(
-                    "Campaign '{title}' still contains {} session(s); delete sessions first or pass ?force=true",
-                    session_ids.len()
-                )
-            })),
-        )
-            .into_response();
-    }
-
-    for sid in &session_ids {
-        purge_session_records(&state, sid).await;
-    }
-    let _ = sqlx::query("DELETE FROM campaigns WHERE campaign_id = ?1")
-        .bind(&cid)
-        .execute(state.auth.db_pool())
-        .await;
-
-    emit_campaign_directory_event(
-        &state,
-        CampaignDirAudit {
-            event_type: CampaignDirectoryEventType::CampaignDeleted,
-            actor: actor_from_user(&user, SessionRole::Gm),
-            owner_user_id: Some(owner_user_id),
-            campaign_id: Some(cid.clone()),
-            campaign_title: Some(title),
-            campaign_slug: Some(slug),
-            search_query_sha256: None,
-            result_count: session_ids.len() as i32,
-            discoverable: false,
-            scope_session_id: "directory",
-        },
-    )
-    .await;
-
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "deleted",
-            "campaign_id": cid,
-            "deleted_sessions": session_ids.len(),
-        })),
-    )
-        .into_response()
 }
 
 async fn purge_session_records(state: &SignalingAppState, sid: &str) {
@@ -732,61 +440,102 @@ async fn purge_session_records(state: &SignalingAppState, sid: &str) {
     state.active_sockets.write().await.remove(sid);
     state.ai_players.write().await.remove(sid);
     state.ai_rally_counters.write().await.remove(sid);
-    for sql in [
-        "DELETE FROM session_join_requests WHERE session_id = ?1",
-        "DELETE FROM session_participants WHERE session_id = ?1",
-        "DELETE FROM session_event_history WHERE session_id = ?1",
-        "DELETE FROM session_combat_state WHERE session_id = ?1",
-        "DELETE FROM session_world_ledger WHERE session_id = ?1",
-        "DELETE FROM session_ai_players WHERE session_id = ?1",
-        "DELETE FROM session_npcs WHERE session_id = ?1 AND is_persistent = 0",
-        "DELETE FROM gm_documents WHERE session_id = ?1",
-        "DELETE FROM gm_memories WHERE session_id = ?1 AND is_persistent = 0",
-        "DELETE FROM saved_sessions WHERE session_id = ?1",
-    ] {
-        let _ = sqlx::query(sql)
-            .bind(sid)
-            .execute(state.auth.db_pool())
-            .await;
+    purge_saved_session_rows(state.auth.db_pool(), sid).await;
+}
+
+/// Deletes a GM-owned campaign (and optionally its sessions when `?force=true`) at `DELETE /api/campaigns/:campaign_id`.
+pub async fn delete_campaign_handler(
+    State(state): State<Arc<SignalingAppState>>,
+    Path(campaign_id): Path<String>,
+    Query(params): Query<DeleteCampaignQuery>,
+    AuthUser(user): AuthUser,
+) -> Result<Json<DeleteCampaignResponse>, ApiError> {
+    let cid = campaign_id.trim().to_string();
+    let row = sqlx::query("SELECT owner_user_id, slug, title FROM campaigns WHERE campaign_id = ?1")
+        .bind(&cid)
+        .fetch_optional(state.auth.db_pool())
+        .await?
+        .ok_or_else(|| ApiError::not_found(format!("Campaign '{cid}' not found")))?;
+
+    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
+    let slug: String = row.try_get("slug").unwrap_or_default();
+    let title: String = row.try_get("title").unwrap_or_default();
+
+    if owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
+        return Err(ApiError::forbidden(
+            "Only the campaign owner or Admin can delete this campaign",
+        ));
     }
+
+    let session_ids: Vec<String> =
+        sqlx::query_scalar("SELECT session_id FROM saved_sessions WHERE campaign_id = ?1")
+            .bind(&cid)
+            .fetch_all(state.auth.db_pool())
+            .await
+            .unwrap_or_default();
+
+    if !session_ids.is_empty() && !params.force {
+        return Err(ApiError::conflict(format!(
+            "Campaign '{title}' still contains {} session(s); delete sessions first or pass ?force=true",
+            session_ids.len()
+        )));
+    }
+
+    for sid in &session_ids {
+        purge_session_records(&state, sid).await;
+    }
+    sqlx::query("DELETE FROM campaigns WHERE campaign_id = ?1")
+        .bind(&cid)
+        .execute(state.auth.db_pool())
+        .await?;
+
+    emit_campaign_directory_event(
+        &state,
+        CampaignDirAudit {
+            event_type: CampaignDirectoryEventType::CampaignDeleted,
+            actor: user.as_participant(SessionRole::Gm, None),
+            owner_user_id: Some(owner_user_id),
+            campaign_id: Some(cid.clone()),
+            campaign_title: Some(title),
+            campaign_slug: Some(slug),
+            search_query_sha256: None,
+            result_count: session_ids.len() as i32,
+            discoverable: false,
+            scope_session_id: "directory",
+        },
+    )
+    .await;
+
+    Ok(Json(DeleteCampaignResponse {
+        status: "deleted".to_string(),
+        campaign_id: cid,
+        deleted_sessions: session_ids.len(),
+    }))
 }
 
 /// Deletes an owned saved session to reclaim GM quota at `DELETE /api/sessions/:session_id`.
 pub async fn delete_session_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
+    AuthUser(user): AuthUser,
+) -> Result<Json<DeleteSessionResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-
-    let Some(row) = sqlx::query(
+    let row = sqlx::query(
         "SELECT COALESCE(NULLIF(owner_user_id, ''), host_user_id) AS owner_user_id, campaign_id, title FROM saved_sessions WHERE session_id = ?1",
     )
     .bind(&sid)
     .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' not found") })),
-        )
-            .into_response();
-    };
+    .await?
+    .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
+
     let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
     let campaign_id: Option<String> = row.try_get("campaign_id").ok().flatten();
     let title: Option<String> = row.try_get("title").ok().flatten();
 
     if owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session owner or Admin can delete this session" })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "Only the session owner or Admin can delete this session",
+        ));
     }
 
     purge_session_records(&state, &sid).await;
@@ -795,7 +544,7 @@ pub async fn delete_session_handler(
         &state,
         CampaignDirAudit {
             event_type: CampaignDirectoryEventType::SessionDeleted,
-            actor: actor_from_user(&user, SessionRole::Gm),
+            actor: user.as_participant(SessionRole::Gm, None),
             owner_user_id: Some(owner_user_id),
             campaign_id,
             campaign_title: title,
@@ -808,11 +557,10 @@ pub async fn delete_session_handler(
     )
     .await;
 
-    (
-        StatusCode::OK,
-        Json(json!({ "status": "deleted", "session_id": sid })),
-    )
-        .into_response()
+    Ok(Json(DeleteSessionResponse {
+        status: "deleted".to_string(),
+        session_id: sid,
+    }))
 }
 
 /// Query parameters for `GET /api/directory/search`.
@@ -837,31 +585,24 @@ fn escape_sqlite_like(raw: &str) -> String {
 }
 
 /// Privacy-preserving user/campaign directory search at `GET /api/directory/search?q=...`.
-///
-/// Matches any user account by exact email (`COLLATE NOCASE`) or `@username` handle,
-/// returning only discoverable campaigns and sessions **without ever leaking the owner's email**.
 pub async fn search_gm_directory_handler(
     State(state): State<Arc<SignalingAppState>>,
     Query(params): Query<DirectorySearchQuery>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-
+    AuthUser(user): AuthUser,
+) -> Result<Json<DirectorySearchResponse>, ApiError> {
     let search_limit = state
         .storage
         .config()
         .quotas
         .max_directory_searches_per_user_per_min;
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "directory_search",
+        .enforce(
+            RateLimitBucket::DirectorySearchUser,
             &user.user_id,
             search_limit,
             Duration::from_secs(60),
+            "Directory search",
         )
         .await
     {
@@ -869,7 +610,7 @@ pub async fn search_gm_directory_handler(
             &state,
             SessionAccessAudit {
                 event_type: SessionAccessEventType::RateLimitRejected,
-                actor: actor_from_user(&user, SessionRole::Player),
+                actor: user.as_participant(SessionRole::Player, None),
                 target_participant: None,
                 session_id: "directory",
                 session_mode: SessionMode::Ttrpg,
@@ -878,34 +619,24 @@ pub async fn search_gm_directory_handler(
                 requested_role: None,
                 delivery_channel: None,
                 reason: Some(format!(
-                    "Directory search rate limit (retry_after={retry_secs}s)"
+                    "Directory search rate limit (retry_after={}s)",
+                    err.retry_after_secs.unwrap_or(1)
                 )),
             },
         )
         .await;
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({
-                "error": format!("Directory search rate limit exceeded; retry in {retry_secs}s"),
-                "retry_after_secs": retry_secs
-            })),
-        )
-            .into_response();
+        return Err(err);
     }
 
     let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
+    expire_stale_join_requests(state.auth.db_pool(), now_us).await;
 
     let raw_query = params.q.trim().to_string();
     if raw_query.is_empty() {
-        return (
-            StatusCode::OK,
-            Json(json!(DirectorySearchResponse {
-                query: raw_query,
-                gms: Vec::new(),
-            })),
-        )
-            .into_response();
+        return Ok(Json(DirectorySearchResponse {
+            query: raw_query,
+            gms: Vec::new(),
+        }));
     }
 
     let is_email_query = raw_query.contains('@') && !raw_query.starts_with('@');
@@ -949,7 +680,6 @@ pub async fn search_gm_directory_handler(
         }
     };
 
-    // Load caller's existing memberships & latest join requests per session
     let member_sids: Vec<String> =
         sqlx::query_scalar("SELECT session_id FROM session_participants WHERE user_id = ?1")
             .bind(&user.user_id)
@@ -980,8 +710,9 @@ pub async fn search_gm_directory_handler(
             continue;
         }
         let req_id: String = r.try_get("request_id").unwrap_or_default();
-        let status_str: String = r.try_get("status").unwrap_or_default();
-        let status = join_request_status_from_db(&status_str);
+        let status = r
+            .get_enum::<JoinRequestStatus>("status")
+            .unwrap_or(JoinRequestStatus::Pending);
         let token = if status == JoinRequestStatus::Approved {
             r.try_get::<Option<String>, _>("approval_token")
                 .ok()
@@ -1017,7 +748,7 @@ pub async fn search_gm_directory_handler(
         .unwrap_or_default();
 
         let mut camp_map: HashMap<String, DirectoryCampaignEntry> = HashMap::new();
-        let mut camp_order: Vec<String> = Vec::with_capacity(camp_rows.len());
+        let mut camp_order = Vec::with_capacity(camp_rows.len());
         for crow in camp_rows {
             let Ok(cid) = crow.try_get::<String, _>("campaign_id") else {
                 continue;
@@ -1059,19 +790,10 @@ pub async fn search_gm_directory_handler(
                 continue;
             };
             let mode_str: String = srow.try_get("session_mode").unwrap_or_default();
-            let cid_opt: Option<String> = srow
-                .try_get::<Option<String>, _>("campaign_id")
-                .ok()
-                .flatten()
-                .filter(|s| !s.trim().is_empty());
-            let title_opt: Option<String> = srow
-                .try_get::<Option<String>, _>("title")
-                .ok()
-                .flatten()
-                .filter(|s| !s.trim().is_empty());
-            let has_ai_gm = srow.try_get::<i64, _>("enable_ai_gm").unwrap_or(0) != 0;
-            let allow_join_requests =
-                srow.try_get::<i64, _>("allow_join_requests").unwrap_or(1) != 0;
+            let cid_opt = srow.get_opt_nonempty_str("campaign_id");
+            let title_opt = srow.get_opt_nonempty_str("title");
+            let has_ai_gm = srow.get_bool("enable_ai_gm", false);
+            let allow_join_requests = srow.get_bool("allow_join_requests", true);
             let updated_at_us: i64 = srow.try_get("updated_at_us").unwrap_or(0);
 
             let active_human_count = active_guard
@@ -1168,7 +890,7 @@ pub async fn search_gm_directory_handler(
         &state,
         CampaignDirAudit {
             event_type: CampaignDirectoryEventType::DirectorySearched,
-            actor: actor_from_user(&user, SessionRole::Player),
+            actor: user.as_participant(SessionRole::Player, None),
             owner_user_id: None,
             campaign_id: None,
             campaign_title: None,
@@ -1187,14 +909,10 @@ pub async fn search_gm_directory_handler(
         raw_query
     };
 
-    (
-        StatusCode::OK,
-        Json(json!(DirectorySearchResponse {
-            query: safe_query,
-            gms,
-        })),
-    )
-        .into_response()
+    Ok(Json(DirectorySearchResponse {
+        query: safe_query,
+        gms,
+    }))
 }
 
 struct AccessRequestDraft {
@@ -1214,18 +932,13 @@ struct AccessRequestDraft {
     clean_message: Option<String>,
 }
 
-fn validate_requested_member_role(
-    role: SessionRole,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+fn validate_requested_member_role(role: SessionRole) -> Result<(), ApiError> {
     if matches!(
         role,
         SessionRole::Gm | SessionRole::Host | SessionRole::AiGm | SessionRole::SoloGm
     ) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(json!({
-                "error": "Requests may only request PLAYER, PARTICIPANT, or OBSERVER roles"
-            })),
+        return Err(ApiError::bad_request(
+            "Requests may only request PLAYER, PARTICIPANT, or OBSERVER roles",
         ));
     }
     Ok(())
@@ -1239,19 +952,20 @@ async fn check_join_request_rate_and_quota(
     session_mode: SessionMode,
     campaign_id: Option<String>,
     requested_role: SessionRole,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+) -> Result<(), ApiError> {
     let jr_rate = state
         .storage
         .config()
         .quotas
         .max_join_requests_per_user_per_hour;
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "join_request",
+        .enforce(
+            RateLimitBucket::JoinRequestUser,
             &user.user_id,
             jr_rate,
             Duration::from_secs(3600),
+            "Join request",
         )
         .await
     {
@@ -1268,18 +982,13 @@ async fn check_join_request_rate_and_quota(
                 requested_role: Some(requested_role),
                 delivery_channel: None,
                 reason: Some(format!(
-                    "Join request rate limit (retry_after={retry_secs}s)"
+                    "Join request rate limit (retry_after={}s)",
+                    err.retry_after_secs.unwrap_or(1)
                 )),
             },
         )
         .await;
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({
-                "error": format!("Join request rate limit exceeded; retry in {retry_secs}s"),
-                "retry_after_secs": retry_secs
-            })),
-        ));
+        return Err(err);
     }
 
     let quota = state.auth.compute_account_quota_usage(user).await;
@@ -1304,7 +1013,7 @@ async fn check_join_request_rate_and_quota(
             },
         )
         .await;
-        return Err((StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": msg }))));
+        return Err(ApiError::too_many_requests(msg, None));
     }
     Ok(())
 }
@@ -1314,7 +1023,7 @@ async fn persist_and_notify_access_request(
     user: &UserAccount,
     actor: Participant,
     draft: AccessRequestDraft,
-) -> axum::response::Response {
+) -> Result<Json<JoinRequestRecord>, ApiError> {
     let now_us = Utc::now().timestamp_micros();
     let request_id = format!("jreq_{}", Uuid::now_v7());
     let ttl_us = (state.storage.config().quotas.join_request_ttl_hours as i64) * 3_600_000_000;
@@ -1337,11 +1046,11 @@ async fn persist_and_notify_access_request(
         "#,
     )
     .bind(&request_id)
-    .bind(draft.request_kind.as_str())
+    .bind(DbEnum(draft.request_kind))
     .bind(&draft.session_id)
     .bind(&draft.session_title)
     .bind(proposed_mode_db)
-    .bind(if draft.proposed_enable_ai_gm { 1_i64 } else { 0_i64 })
+    .bind(i64::from(draft.proposed_enable_ai_gm))
     .bind(&draft.campaign_id)
     .bind(&draft.owner_user_id)
     .bind(&user.user_id)
@@ -1355,19 +1064,12 @@ async fn persist_and_notify_access_request(
     .execute(state.auth.db_pool())
     .await
     {
-        let err_msg = e.to_string();
-        if err_msg.contains("UNIQUE constraint failed") {
-            return (
-                StatusCode::CONFLICT,
-                Json(json!({ "error": "You already have a pending join request for this session" })),
-            )
-                .into_response();
+        if e.to_string().contains("UNIQUE constraint failed") {
+            return Err(ApiError::conflict(
+                "You already have a pending join request for this session",
+            ));
         }
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": format!("Failed to persist request: {e}") })),
-        )
-            .into_response();
+        return Err(ApiError::internal(format!("Failed to persist request: {e}")));
     }
 
     let target_gm = Participant::human(
@@ -1377,11 +1079,11 @@ async fn persist_and_notify_access_request(
         SessionRole::Gm,
     );
     let delivery_channel = if gm_online {
-        "LIVE_WS".to_string()
+        DeliveryChannel::LiveWs
     } else if draft.owner_email.is_some() {
-        "EMAIL".to_string()
+        DeliveryChannel::Email
     } else {
-        "INBOX_ONLY".to_string()
+        DeliveryChannel::InboxOnly
     };
 
     emit_session_access_event(
@@ -1401,7 +1103,7 @@ async fn persist_and_notify_access_request(
     )
     .await;
 
-    let record_for_gm = JoinRequestRecord {
+    let mut resp_record = JoinRequestRecord {
         request_id: request_id.clone(),
         request_kind: draft.request_kind,
         session_id: draft.session_id.clone(),
@@ -1432,7 +1134,7 @@ async fn persist_and_notify_access_request(
             .send_account_notification(
                 &draft.owner_user_id,
                 &AccountWsPacket::JoinRequestReceived {
-                    request: Box::new(record_for_gm.clone()),
+                    request: Box::new(resp_record.clone()),
                 },
             )
             .await;
@@ -1440,19 +1142,11 @@ async fn persist_and_notify_access_request(
             .send_user_live_session_packet(
                 &draft.owner_user_id,
                 &ServerWsPacket::JoinRequestNotification {
-                    request: Box::new(record_for_gm.clone()),
+                    request: Box::new(resp_record.clone()),
                 },
             )
             .await;
-        let pending_count = count_pending_incoming(state, &draft.owner_user_id).await;
-        state
-            .send_account_notification(
-                &draft.owner_user_id,
-                &AccountWsPacket::PendingCountSync {
-                    pending_incoming_count: pending_count,
-                },
-            )
-            .await;
+        state.push_pending_count_sync(&draft.owner_user_id).await;
     } else if let Some(to_email) = draft.owner_email {
         let app_url = state
             .storage
@@ -1474,12 +1168,12 @@ async fn persist_and_notify_access_request(
                 let title_disp = draft.session_title.as_deref().unwrap_or(&draft.session_id);
                 (
                     format!(
-                        "[Satya] New session request '{}' from {} (@{})",
-                        title_disp, user.display_name, user.username
+                        "[Satya] New session request '{title_disp}' from {} (@{})",
+                        user.display_name, user.username
                     ),
                     format!(
-                        "requested a new session '{}' ({}) in your campaign '{}'",
-                        title_disp, draft.session_id, camp_label
+                        "requested a new session '{title_disp}' ({}) in your campaign '{camp_label}'",
+                        draft.session_id
                     ),
                 )
             }
@@ -1489,8 +1183,8 @@ async fn persist_and_notify_access_request(
                     user.display_name, user.username, draft.session_id
                 ),
                 format!(
-                    "requested to join your session '{}' (Campaign: {})",
-                    draft.session_id, camp_label
+                    "requested to join your session '{}' (Campaign: {camp_label})",
+                    draft.session_id
                 ),
             ),
         };
@@ -1498,12 +1192,11 @@ async fn persist_and_notify_access_request(
             to_email,
             subject,
             body_text: format!(
-                "Hello {},\n\n{} (@{}) {action_desc} as {:?}.{}\n\nLog in to Satya to approve or deny: {app_url}\n",
+                "Hello {},\n\n{} (@{}) {action_desc} as {:?}.{note_line}\n\nLog in to Satya to approve or deny: {app_url}\n",
                 draft.owner_display_name,
                 user.display_name,
                 user.username,
                 draft.requested_role,
-                note_line
             ),
             request_id: request_id.clone(),
         };
@@ -1519,14 +1212,14 @@ async fn persist_and_notify_access_request(
                 state,
                 SessionAccessAudit {
                     event_type: SessionAccessEventType::JoinRequestEmailed,
-                    actor: actor_from_user(user, draft.requested_role),
+                    actor: user.as_participant(draft.requested_role, None),
                     target_participant: Some(target_gm),
                     session_id: &draft.session_id,
                     session_mode: draft.session_mode,
                     request_id: Some(request_id),
                     campaign_id: draft.campaign_id,
                     requested_role: Some(draft.requested_role),
-                    delivery_channel: Some("EMAIL".to_string()),
+                    delivery_channel: Some(DeliveryChannel::Email),
                     reason: Some("Dispatched offline owner notification".to_string()),
                 },
             )
@@ -1534,35 +1227,25 @@ async fn persist_and_notify_access_request(
         }
     }
 
-    let mut resp_record = record_for_gm;
     resp_record.emailed_offline = emailed_offline;
-    (StatusCode::OK, Json(json!(resp_record))).into_response()
+    Ok(Json(resp_record))
 }
 
 /// Submits a Request-to-Join for `session_id` at `POST /api/sessions/:session_id/join-requests`.
-///
-/// - If the owning user is online (`/ws/notifications` or `/ws/session`), pushes a live alert.
-/// - If offline and email is configured, dispatches an email via [`EmailNotifier`].
 pub async fn create_join_request_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<CreateJoinRequestBody>,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    if let Err(resp) = validate_requested_member_role(req.requested_role) {
-        return resp.into_response();
-    }
+) -> Result<Json<JoinRequestRecord>, ApiError> {
+    validate_requested_member_role(req.requested_role)?;
     let sid = session_id.trim().to_string();
-    let actor = actor_from_user(&user, req.requested_role);
+    let actor = user.as_participant(req.requested_role, None);
 
     let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
+    expire_stale_join_requests(state.auth.db_pool(), now_us).await;
 
-    let Some(sess_row) = sqlx::query(
+    let sess_row = sqlx::query(
         r#"
         SELECT s.session_mode,
                COALESCE(NULLIF(s.owner_user_id, ''), s.host_user_id) AS owner_user_id,
@@ -1582,15 +1265,8 @@ pub async fn create_join_request_handler(
     )
     .bind(&sid)
     .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' does not exist") })),
-        )
-            .into_response();
-    };
+    .await?
+    .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' does not exist")))?;
 
     let session_mode = session_mode_from_db(
         &sess_row
@@ -1600,19 +1276,12 @@ pub async fn create_join_request_handler(
     let owner_user_id: String = sess_row.try_get("owner_user_id").unwrap_or_default();
     let owner_username: String = sess_row.try_get("owner_username").unwrap_or_default();
     let owner_display_name: String = sess_row.try_get("owner_display_name").unwrap_or_default();
-    let owner_email: Option<String> = sess_row
-        .try_get::<Option<String>, _>("owner_email")
-        .ok()
-        .flatten()
-        .filter(|s| !s.trim().is_empty());
+    let owner_email = sess_row.get_opt_nonempty_str("owner_email");
     let campaign_id: Option<String> = sess_row.try_get("campaign_id").ok().flatten();
     let campaign_title: Option<String> = sess_row.try_get("campaign_title").ok().flatten();
     let session_title: Option<String> = sess_row.try_get("session_title").ok().flatten();
-    let is_discoverable = sess_row.try_get::<i64, _>("is_discoverable").unwrap_or(1) != 0;
-    let allow_join_requests = sess_row
-        .try_get::<i64, _>("allow_join_requests")
-        .unwrap_or(1)
-        != 0;
+    let is_discoverable = sess_row.get_bool("is_discoverable", true);
+    let allow_join_requests = sess_row.get_bool("allow_join_requests", true);
 
     if !is_discoverable {
         let is_participant: i64 = sqlx::query_scalar(
@@ -1624,28 +1293,20 @@ pub async fn create_join_request_handler(
         .await
         .unwrap_or(0);
         if is_participant == 0 {
-            return (
-                StatusCode::FORBIDDEN,
-                Json(
-                    json!({ "error": "This session is private and does not accept join requests" }),
-                ),
-            )
-                .into_response();
+            return Err(ApiError::forbidden(
+                "This session is private and does not accept join requests",
+            ));
         }
     }
     if !allow_join_requests {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "This session is invite-password only and does not accept join requests" })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "This session is invite-password only and does not accept join requests",
+        ));
     }
     if owner_user_id == user.user_id {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "You own this session; resume it directly" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "You own this session; resume it directly",
+        ));
     }
 
     let already_pending: i64 = sqlx::query_scalar(
@@ -1657,14 +1318,12 @@ pub async fn create_join_request_handler(
     .await
     .unwrap_or(0);
     if already_pending > 0 {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": "You already have a pending join request for this session" })),
-        )
-            .into_response();
+        return Err(ApiError::conflict(
+            "You already have a pending join request for this session",
+        ));
     }
 
-    if let Err(resp) = check_join_request_rate_and_quota(
+    check_join_request_rate_and_quota(
         &state,
         &user,
         &actor,
@@ -1673,10 +1332,7 @@ pub async fn create_join_request_handler(
         campaign_id.clone(),
         req.requested_role,
     )
-    .await
-    {
-        return resp.into_response();
-    }
+    .await?;
 
     let clean_msg = req
         .message
@@ -1714,30 +1370,19 @@ pub async fn create_join_request_handler(
 pub async fn create_campaign_session_request_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(campaign_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<CreateCampaignSessionRequestBody>,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    if let Err(resp) = validate_requested_member_role(req.requested_role) {
-        return resp.into_response();
-    }
-    let session_title =
-        match crate::security::validate_title("Proposed session title", &req.session_title, 128) {
-            Ok(t) => t,
-            Err(msg) => {
-                return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
-            }
-        };
+) -> Result<Json<JoinRequestRecord>, ApiError> {
+    validate_requested_member_role(req.requested_role)?;
+    let session_title = validate_title("Proposed session title", &req.session_title, 128)
+        .map_err(ApiError::bad_request)?;
     let cid = campaign_id.trim().to_string();
-    let actor = actor_from_user(&user, req.requested_role);
+    let actor = user.as_participant(req.requested_role, None);
 
     let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
+    expire_stale_join_requests(state.auth.db_pool(), now_us).await;
 
-    let Some(camp_row) = sqlx::query(
+    let camp_row = sqlx::query(
         r#"
         SELECT c.campaign_id, c.slug, c.title AS campaign_title,
                c.is_discoverable, c.is_archived, c.owner_user_id,
@@ -1751,81 +1396,42 @@ pub async fn create_campaign_session_request_handler(
     )
     .bind(&cid)
     .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Campaign '{cid}' not found") })),
-        )
-            .into_response();
-    };
+    .await?
+    .ok_or_else(|| ApiError::not_found(format!("Campaign '{cid}' not found")))?;
 
     let owner_user_id: String = camp_row.try_get("owner_user_id").unwrap_or_default();
     if owner_user_id == user.user_id {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "You own this campaign; create the session directly" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "You own this campaign; create the session directly",
+        ));
     }
-    let is_archived = camp_row.try_get::<i64, _>("is_archived").unwrap_or(0) != 0;
-    if is_archived {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Cannot request a new session in an archived campaign" })),
-        )
-            .into_response();
+    if camp_row.get_bool("is_archived", false) {
+        return Err(ApiError::bad_request(
+            "Cannot request a new session in an archived campaign",
+        ));
     }
-    let is_discoverable = camp_row.try_get::<i64, _>("is_discoverable").unwrap_or(1) != 0;
-    if !is_discoverable {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(
-                json!({ "error": "This campaign is private and does not accept session requests" }),
-            ),
-        )
-            .into_response();
+    if !camp_row.get_bool("is_discoverable", true) {
+        return Err(ApiError::forbidden(
+            "This campaign is private and does not accept session requests",
+        ));
     }
 
     let slug: String = camp_row.try_get("slug").unwrap_or_default();
     let campaign_title: String = camp_row.try_get("campaign_title").unwrap_or_default();
     let owner_username: String = camp_row.try_get("owner_username").unwrap_or_default();
     let owner_display_name: String = camp_row.try_get("owner_display_name").unwrap_or_default();
-    let owner_email: Option<String> = camp_row
-        .try_get::<Option<String>, _>("owner_email")
-        .ok()
-        .flatten()
-        .filter(|s| !s.trim().is_empty());
+    let owner_email = camp_row.get_opt_nonempty_str("owner_email");
 
     let base_sid = req
         .session_id
         .as_deref()
-        .map(slugify_campaign_title)
+        .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| format!("{slug}-{}", slugify_campaign_title(&session_title)));
-    let mut proposed_sid = base_sid.clone();
-    for suffix in 2..=50 {
-        let sess_exists: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE session_id = ?1")
-                .bind(&proposed_sid)
-                .fetch_one(state.auth.db_pool())
-                .await
-                .unwrap_or(0);
-        let req_exists: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM session_join_requests WHERE session_id = ?1 AND status IN ('PENDING', 'APPROVED')",
-        )
-        .bind(&proposed_sid)
-        .fetch_one(state.auth.db_pool())
-        .await
-        .unwrap_or(0);
-        if sess_exists == 0 && req_exists == 0 {
-            break;
-        }
-        proposed_sid = format!("{base_sid}-{suffix}");
-    }
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| format!("{slug}-{session_title}"));
+    let proposed_sid = allocate_unique_session_id(state.auth.db_pool(), &base_sid).await;
 
-    if let Err(resp) = check_join_request_rate_and_quota(
+    check_join_request_rate_and_quota(
         &state,
         &user,
         &actor,
@@ -1834,10 +1440,7 @@ pub async fn create_campaign_session_request_handler(
         Some(cid.clone()),
         req.requested_role,
     )
-    .await
-    {
-        return resp.into_response();
-    }
+    .await?;
 
     let clean_msg = req
         .message
@@ -1870,398 +1473,65 @@ pub async fn create_campaign_session_request_handler(
     .await
 }
 
-fn row_to_join_request_record(
-    row: &sqlx::sqlite::SqliteRow,
-    include_token: bool,
-) -> Option<JoinRequestRecord> {
-    let status_str: String = row.try_get("status").ok()?;
-    let status = join_request_status_from_db(&status_str);
-    let kind_str: String = row
-        .try_get("request_kind")
-        .unwrap_or_else(|_| "JOIN_SESSION".to_string());
-    let request_kind =
-        JoinRequestKind::from_code_str(&kind_str).unwrap_or(JoinRequestKind::JoinSession);
-    let proposed_session_mode = row
-        .try_get::<Option<String>, _>("proposed_session_mode")
-        .ok()
-        .flatten()
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| session_mode_from_db(&s));
-    let proposed_enable_ai_gm = row.try_get::<i64, _>("proposed_enable_ai_gm").unwrap_or(0) != 0;
-    let approval_token = if include_token && status == JoinRequestStatus::Approved {
-        row.try_get::<Option<String>, _>("approval_token")
-            .ok()
-            .flatten()
-    } else {
-        None
-    };
-    Some(JoinRequestRecord {
-        request_id: row.try_get("request_id").ok()?,
-        request_kind,
-        session_id: row.try_get("session_id").ok()?,
-        session_title: row.try_get("session_title").ok().flatten(),
-        proposed_session_mode,
-        proposed_enable_ai_gm,
-        campaign_id: row.try_get("campaign_id").ok().flatten(),
-        campaign_title: row.try_get("campaign_title").ok().flatten(),
-        owner_user_id: row.try_get("owner_user_id").ok()?,
-        owner_username: row.try_get("owner_username").unwrap_or_default(),
-        owner_display_name: row.try_get("owner_display_name").unwrap_or_default(),
-        requester_user_id: row.try_get("requester_user_id").ok()?,
-        requester_username: row.try_get("requester_username").unwrap_or_default(),
-        requester_display_name: row.try_get("requester_display_name").unwrap_or_default(),
-        requested_role: session_role_from_db(
-            &row.try_get::<String, _>("requested_role")
-                .unwrap_or_default(),
-        ),
-        message: row.try_get("message").ok().flatten(),
-        status,
-        approval_token,
-        decision_note: row.try_get("decision_note").ok().flatten(),
-        emailed_offline: row.try_get::<i64, _>("emailed_offline").unwrap_or(0) != 0,
-        created_at_us: row.try_get("created_at_us").unwrap_or(0),
-        updated_at_us: row.try_get("updated_at_us").unwrap_or(0),
-        expires_at_us: row.try_get("expires_at_us").unwrap_or(0),
-    })
-}
-
 /// Lists join requests submitted by the authenticated caller at `GET /api/join-requests/mine`.
 pub async fn list_my_join_requests_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
-
-    let rows = sqlx::query(
-        r#"
-        SELECT r.*,
-               COALESCE(s.title, r.proposed_session_title) AS session_title,
-               c.title AS campaign_title,
-               u.username AS owner_username,
-               u.display_name AS owner_display_name
-        FROM session_join_requests r
-        LEFT JOIN saved_sessions s ON s.session_id = r.session_id
-        LEFT JOIN campaigns c ON c.campaign_id = r.campaign_id
-        LEFT JOIN users u ON u.user_id = r.owner_user_id
-        WHERE r.requester_user_id = ?1
-        ORDER BY r.updated_at_us DESC
-        LIMIT 50
-        "#,
-    )
-    .bind(&user.user_id)
-    .fetch_all(state.auth.db_pool())
-    .await
-    .unwrap_or_default();
-
-    let requests: Vec<JoinRequestRecord> = rows
-        .iter()
-        .filter_map(|r| row_to_join_request_record(r, true))
-        .collect();
-    (
-        StatusCode::OK,
-        Json(json!(JoinRequestsListResponse { requests })),
-    )
-        .into_response()
+    AuthUser(user): AuthUser,
+) -> Json<JoinRequestsListResponse> {
+    let requests = list_join_requests_for_user(state.auth.db_pool(), &user.user_id, false).await;
+    Json(JoinRequestsListResponse { requests })
 }
 
 /// Lists incoming join requests for sessions owned by the caller at `GET /api/join-requests/incoming`.
 pub async fn list_incoming_join_requests_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
-
-    let rows = sqlx::query(
-        r#"
-        SELECT r.*,
-               COALESCE(s.title, r.proposed_session_title) AS session_title,
-               c.title AS campaign_title,
-               u.username AS owner_username,
-               u.display_name AS owner_display_name
-        FROM session_join_requests r
-        LEFT JOIN saved_sessions s ON s.session_id = r.session_id
-        LEFT JOIN campaigns c ON c.campaign_id = r.campaign_id
-        LEFT JOIN users u ON u.user_id = r.owner_user_id
-        WHERE r.owner_user_id = ?1
-        ORDER BY CASE WHEN r.status = 'PENDING' THEN 0 ELSE 1 END, r.updated_at_us DESC
-        LIMIT 100
-        "#,
-    )
-    .bind(&user.user_id)
-    .fetch_all(state.auth.db_pool())
-    .await
-    .unwrap_or_default();
-
-    let requests: Vec<JoinRequestRecord> = rows
-        .iter()
-        .filter_map(|r| row_to_join_request_record(r, false))
-        .collect();
-    (
-        StatusCode::OK,
-        Json(json!(JoinRequestsListResponse { requests })),
-    )
-        .into_response()
+    AuthUser(user): AuthUser,
+) -> Json<JoinRequestsListResponse> {
+    let requests = list_join_requests_for_user(state.auth.db_pool(), &user.user_id, true).await;
+    Json(JoinRequestsListResponse { requests })
 }
 
-/// Approves or denies a `PENDING` join or new-session request at `POST /api/join-requests/:request_id/decide`.
+/// Approves or denies a `PENDING` join or new-session request inside an atomic transaction
+/// at `POST /api/join-requests/:request_id/decide`.
 pub async fn decide_join_request_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(request_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<DecideJoinRequestBody>,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
-    let rid = request_id.trim().to_string();
-    let now_us = Utc::now().timestamp_micros();
-    expire_stale_join_requests(&state, now_us).await;
-
-    let Some(row) = sqlx::query(
-        r#"
-        SELECT r.*,
-               COALESCE(s.title, r.proposed_session_title) AS session_title,
-               s.session_mode,
-               c.title AS campaign_title,
-               u.username AS owner_username,
-               u.display_name AS owner_display_name
-        FROM session_join_requests r
-        LEFT JOIN saved_sessions s ON s.session_id = r.session_id
-        LEFT JOIN campaigns c ON c.campaign_id = r.campaign_id
-        LEFT JOIN users u ON u.user_id = r.owner_user_id
-        WHERE r.request_id = ?1
-        "#,
+) -> Result<Json<JoinRequestRecord>, ApiError> {
+    let JoinRequestDecisionOutcome {
+        mut record,
+        session_mode,
+        provisioned_campaign_slug,
+        owner_user_id,
+        requester_username,
+    } = decide_join_request_tx(
+        &state.auth,
+        &user,
+        &request_id,
+        req.approve,
+        req.decision_note.as_deref(),
     )
-    .bind(&rid)
-    .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Join request '{rid}' not found") })),
-        )
-            .into_response();
-    };
+    .await?;
 
-    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
-    if owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the owning user or Admin can decide this request" })),
-        )
-            .into_response();
-    }
-
-    let current_status =
-        join_request_status_from_db(&row.try_get::<String, _>("status").unwrap_or_default());
-    if current_status != JoinRequestStatus::Pending {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({
-                "error": format!("Request is already {}", current_status.as_str())
-            })),
-        )
-            .into_response();
-    }
-
-    let mut updated_record = row_to_join_request_record(&row, false).unwrap();
-    let session_id = updated_record.session_id.clone();
-    let campaign_id = updated_record.campaign_id.clone();
-    let session_mode = row
-        .try_get::<Option<String>, _>("session_mode")
-        .ok()
-        .flatten()
-        .or_else(|| {
-            updated_record
-                .proposed_session_mode
-                .map(|m| session_mode_to_db(m).to_string())
-        })
-        .map(|s| session_mode_from_db(&s))
-        .unwrap_or(SessionMode::Ttrpg);
-
-    let next_status = if req.approve {
-        JoinRequestStatus::Approved
-    } else {
-        JoinRequestStatus::Denied
-    };
-    let approval_token = if req.approve {
-        Some(format!("aprv_{}", Uuid::new_v4()))
-    } else {
-        None
-    };
-    let grant_ttl_us =
-        (state.storage.config().quotas.approval_grant_ttl_hours as i64) * 3_600_000_000;
-    let expires_at_us = if req.approve {
-        now_us + grant_ttl_us
-    } else {
-        row.try_get("expires_at_us").unwrap_or(now_us)
-    };
-    let decision_note = req
-        .decision_note
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| s.chars().take(280).collect::<String>());
-
-    let claim_res = sqlx::query(
-        r#"
-        UPDATE session_join_requests
-        SET status = ?1, approval_token = ?2, decision_note = ?3, updated_at_us = ?4, expires_at_us = ?5
-        WHERE request_id = ?6 AND status = 'PENDING'
-        "#,
-    )
-    .bind(join_request_status_to_db(next_status))
-    .bind(&approval_token)
-    .bind(&decision_note)
-    .bind(now_us)
-    .bind(expires_at_us)
-    .bind(&rid)
-    .execute(state.auth.db_pool())
-    .await;
-
-    let rows_claimed = claim_res.map(|r| r.rows_affected()).unwrap_or(0);
-    if rows_claimed != 1 {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": "Request is no longer PENDING" })),
-        )
-            .into_response();
-    }
-
-    if req.approve && updated_record.request_kind == JoinRequestKind::CreateSession {
-        let Some(ref cid) = campaign_id else {
-            let _ = sqlx::query(
-                "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
-            )
-            .bind(&rid)
-            .execute(state.auth.db_pool())
-            .await;
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Session creation request is missing campaign_id" })),
-            )
-                .into_response();
-        };
-        let Some(camp_row) =
-            sqlx::query("SELECT slug, is_archived FROM campaigns WHERE campaign_id = ?1")
-                .bind(cid)
-                .fetch_optional(state.auth.db_pool())
-                .await
-                .ok()
-                .flatten()
-        else {
-            let _ = sqlx::query(
-                "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
-            )
-            .bind(&rid)
-            .execute(state.auth.db_pool())
-            .await;
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": format!("Campaign '{cid}' no longer exists") })),
-            )
-                .into_response();
-        };
-        if camp_row.try_get::<i64, _>("is_archived").unwrap_or(0) != 0 {
-            let _ = sqlx::query(
-                "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
-            )
-            .bind(&rid)
-            .execute(state.auth.db_pool())
-            .await;
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Cannot create a session in an archived campaign" })),
-            )
-                .into_response();
-        }
-        let campaign_slug: String = camp_row.try_get("slug").unwrap_or_default();
-        let Some(owner_acct) = state.auth.get_user_by_id(&owner_user_id).await else {
-            let _ = sqlx::query(
-                "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
-            )
-            .bind(&rid)
-            .execute(state.auth.db_pool())
-            .await;
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": "Campaign owner account not found" })),
-            )
-                .into_response();
-        };
-        let title_str = updated_record
-            .session_title
-            .as_deref()
-            .unwrap_or(&session_id);
-        if let Err(err) = state
-            .auth
-            .provision_approved_campaign_session(
-                &owner_acct,
-                ProvisionCampaignSessionParams {
-                    campaign_id: cid,
-                    campaign_slug: &campaign_slug,
-                    session_id: &session_id,
-                    title: title_str,
-                    session_mode,
-                    enable_ai_gm: updated_record.proposed_enable_ai_gm,
-                },
-            )
-            .await
-        {
-            let _ = sqlx::query(
-                "UPDATE session_join_requests SET status = 'PENDING', approval_token = NULL, decision_note = NULL WHERE request_id = ?1 AND status = 'APPROVED'",
-            )
-            .bind(&rid)
-            .execute(state.auth.db_pool())
-            .await;
-            let msg = err.to_string();
-            let status = if msg.starts_with("Quota exceeded:") {
-                StatusCode::TOO_MANY_REQUESTS
-            } else {
-                StatusCode::BAD_REQUEST
-            };
-            return (status, Json(json!({ "error": msg }))).into_response();
-        }
+    if let Some(campaign_slug) = provisioned_campaign_slug {
         emit_campaign_directory_event(
             &state,
             CampaignDirAudit {
                 event_type: CampaignDirectoryEventType::SessionAssignedToCampaign,
-                actor: actor_from_user(&user, SessionRole::Gm),
+                actor: user.as_participant(SessionRole::Gm, None),
                 owner_user_id: Some(owner_user_id.clone()),
-                campaign_id: Some(cid.clone()),
-                campaign_title: updated_record.session_title.clone(),
+                campaign_id: record.campaign_id.clone(),
+                campaign_title: record.session_title.clone(),
                 campaign_slug: Some(campaign_slug),
                 search_query_sha256: None,
                 result_count: 1,
                 discoverable: true,
-                scope_session_id: &session_id,
+                scope_session_id: &record.session_id,
             },
         )
         .await;
     }
-
-    let requester_user_id = updated_record.requester_user_id.clone();
-    let requester_username = updated_record.requester_username.clone();
-    let requester_display_name = updated_record.requester_display_name.clone();
-    let requested_role = updated_record.requested_role;
-
-    updated_record.status = next_status;
-    updated_record.decision_note = decision_note.clone();
-    updated_record.updated_at_us = now_us;
-    updated_record.expires_at_us = expires_at_us;
-    updated_record.approval_token = approval_token.clone();
 
     let access_ev_type = if req.approve {
         SessionAccessEventType::JoinRequestApproved
@@ -2272,92 +1542,69 @@ pub async fn decide_join_request_handler(
         &state,
         SessionAccessAudit {
             event_type: access_ev_type,
-            actor: actor_from_user(&user, SessionRole::Gm),
+            actor: user.as_participant(SessionRole::Gm, None),
             target_participant: Some(Participant::human(
-                &requester_user_id,
+                &record.requester_user_id,
                 &requester_username,
-                &requester_display_name,
-                requested_role,
+                &record.requester_display_name,
+                record.requested_role,
             )),
-            session_id: &session_id,
+            session_id: &record.session_id,
             session_mode,
-            request_id: Some(rid),
-            campaign_id,
-            requested_role: Some(requested_role),
-            delivery_channel: Some("LIVE_WS".to_string()),
-            reason: decision_note,
+            request_id: Some(record.request_id.clone()),
+            campaign_id: record.campaign_id.clone(),
+            requested_role: Some(record.requested_role),
+            delivery_channel: Some(DeliveryChannel::LiveWs),
+            reason: record.decision_note.clone(),
         },
     )
     .await;
 
     state
         .send_account_notification(
-            &requester_user_id,
+            &record.requester_user_id,
             &AccountWsPacket::JoinRequestResolved {
-                request: Box::new(updated_record.clone()),
+                request: Box::new(record.clone()),
             },
         )
         .await;
-    let pending_count = count_pending_incoming(&state, &owner_user_id).await;
-    state
-        .send_account_notification(
-            &owner_user_id,
-            &AccountWsPacket::PendingCountSync {
-                pending_incoming_count: pending_count,
-            },
-        )
-        .await;
+    state.push_pending_count_sync(&owner_user_id).await;
 
     // Never return another user's approval token in the owner's HTTP response
-    let mut gm_resp = updated_record;
-    gm_resp.approval_token = None;
-    (StatusCode::OK, Json(json!(gm_resp))).into_response()
+    record.approval_token = None;
+    Ok(Json(record))
 }
 
 /// Cancels the caller's own `PENDING` join request at `DELETE /api/join-requests/:request_id`.
 pub async fn cancel_join_request_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(request_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let user = match verify_bearer_user(&state, &headers).await {
-        Ok(u) => u,
-        Err(resp) => return resp.into_response(),
-    };
+    AuthUser(user): AuthUser,
+) -> Result<Json<CancelJoinRequestResponse>, ApiError> {
     let rid = request_id.trim().to_string();
     let now_us = Utc::now().timestamp_micros();
 
-    let Some(row) = sqlx::query(
+    let row = sqlx::query(
         "SELECT session_id, campaign_id, owner_user_id, requester_user_id, requested_role, status FROM session_join_requests WHERE request_id = ?1",
     )
     .bind(&rid)
     .fetch_optional(state.auth.db_pool())
-    .await
-    .ok()
-    .flatten() else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Join request '{rid}' not found") })),
-        )
-            .into_response();
-    };
+    .await?
+    .ok_or_else(|| ApiError::not_found(format!("Join request '{rid}' not found")))?;
 
     let requester_uid: String = row.try_get("requester_user_id").unwrap_or_default();
     if requester_uid != user.user_id && user.account_role != AccountRole::Admin {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the requester can cancel this join request" })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "Only the requester can cancel this join request",
+        ));
     }
-    let status =
-        join_request_status_from_db(&row.try_get::<String, _>("status").unwrap_or_default());
+    let status = row
+        .get_enum::<JoinRequestStatus>("status")
+        .unwrap_or(JoinRequestStatus::Pending);
     if status != JoinRequestStatus::Pending {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": "Only PENDING join requests can be cancelled" })),
-        )
-            .into_response();
+        return Err(ApiError::conflict(
+            "Only PENDING join requests can be cancelled",
+        ));
     }
 
     let cancel_res = sqlx::query(
@@ -2366,13 +1613,11 @@ pub async fn cancel_join_request_handler(
     .bind(now_us)
     .bind(&rid)
     .execute(state.auth.db_pool())
-    .await;
-    if cancel_res.map(|r| r.rows_affected()).unwrap_or(0) != 1 {
-        return (
-            StatusCode::CONFLICT,
-            Json(json!({ "error": "Only PENDING join requests can be cancelled" })),
-        )
-            .into_response();
+    .await?;
+    if cancel_res.rows_affected() != 1 {
+        return Err(ApiError::conflict(
+            "Only PENDING join requests can be cancelled",
+        ));
     }
 
     let session_id: String = row.try_get("session_id").unwrap_or_default();
@@ -2387,7 +1632,7 @@ pub async fn cancel_join_request_handler(
         &state,
         SessionAccessAudit {
             event_type: SessionAccessEventType::JoinRequestCancelled,
-            actor: actor_from_user(&user, requested_role),
+            actor: user.as_participant(requested_role, None),
             target_participant: None,
             session_id: &session_id,
             session_mode: SessionMode::Ttrpg,
@@ -2400,155 +1645,10 @@ pub async fn cancel_join_request_handler(
     )
     .await;
 
-    let pending_count = count_pending_incoming(&state, &owner_user_id).await;
-    state
-        .send_account_notification(
-            &owner_user_id,
-            &AccountWsPacket::PendingCountSync {
-                pending_incoming_count: pending_count,
-            },
-        )
-        .await;
+    state.push_pending_count_sync(&owner_user_id).await;
 
-    (
-        StatusCode::OK,
-        Json(json!({ "status": "cancelled", "request_id": rid })),
-    )
-        .into_response()
-}
-
-/// Query string parameters for `GET /ws/notifications?ticket=...`.
-#[derive(Debug, Default, Deserialize)]
-pub struct WsNotificationsQuery {
-    /// Single-use WebSocket ticket returned by `POST /api/ws/ticket`.
-    pub ticket: Option<String>,
-}
-
-/// Upgrades an authenticated lobby/user connection to `/ws/notifications` for real-time
-/// join request alerts and approval pushes.
-pub async fn ws_notifications_handler(
-    ws: WebSocketUpgrade,
-    Query(query): Query<WsNotificationsQuery>,
-    headers: HeaderMap,
-    State(state): State<Arc<SignalingAppState>>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = crate::security::verify_ws_origin(&headers) {
-        return err_resp.into_response();
-    }
-    let Some(ticket_str) = query
-        .ticket
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    else {
-        return (StatusCode::UNAUTHORIZED, "Missing WebSocket ticket").into_response();
-    };
-    let now_us = Utc::now().timestamp_micros();
-    let entry_opt = state.ws_tickets.write().await.remove(ticket_str);
-    let Some(entry) = entry_opt else {
-        return (StatusCode::UNAUTHORIZED, "Invalid or already used ticket").into_response();
-    };
-    if entry.expires_at_us <= now_us {
-        return (StatusCode::UNAUTHORIZED, "Expired WebSocket ticket").into_response();
-    }
-    let crate::state::WsTicketKind::Notifications(user) = entry.kind else {
-        return (StatusCode::UNAUTHORIZED, "Invalid ticket kind").into_response();
-    };
-    let open_count = state
-        .account_sockets
-        .read()
-        .await
-        .get(&user.user_id)
-        .map(|m| m.len())
-        .unwrap_or(0);
-    if open_count >= crate::state::MAX_WS_SOCKETS_PER_ACCOUNT {
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            "Too many concurrent notification WebSocket connections",
-        )
-            .into_response();
-    }
-    ws.max_message_size(64 * 1024)
-        .max_frame_size(16 * 1024)
-        .on_upgrade(move |socket| handle_notifications_socket(socket, user, state))
-}
-
-async fn handle_notifications_socket(
-    socket: WebSocket,
-    user: UserAccount,
-    state: Arc<SignalingAppState>,
-) {
-    let (mut ws_tx, mut ws_rx) = socket.split();
-    let (tx, mut rx) = mpsc::channel::<String>(crate::state::WS_OUTBOUND_CHANNEL_CAP);
-    let conn_id = state
-        .next_conn_id
-        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-
-    let pending_incoming_count = count_pending_incoming(&state, &user.user_id).await;
-    if let Ok(hello) = serde_json::to_string(&AccountWsPacket::Connected {
-        user_id: user.user_id.clone(),
-        pending_incoming_count,
-    }) {
-        let _ = tx.try_send(hello);
-    }
-
-    {
-        let mut guard = state.account_sockets.write().await;
-        guard
-            .entry(user.user_id.clone())
-            .or_default()
-            .insert(conn_id, tx);
-    }
-
-    let (closed_tx, mut closed_rx) = tokio::sync::oneshot::channel::<()>();
-    let forward_task = tokio::spawn(async move {
-        while let Some(msg) = rx.recv().await {
-            if ws_tx.send(WsMessage::Text(msg)).await.is_err() {
-                break;
-            }
-        }
-        let _ = ws_tx.send(WsMessage::Close(None)).await;
-        let _ = closed_tx.send(());
-    });
-
-    let mut inbound_frames: std::collections::VecDeque<std::time::Instant> =
-        std::collections::VecDeque::with_capacity(24);
-
-    loop {
-        tokio::select! {
-            _ = &mut closed_rx => break,
-            next = ws_rx.next() => match next {
-                Some(Ok(msg)) => {
-                    if matches!(msg, WsMessage::Close(_)) {
-                        break;
-                    }
-                    let now_inst = std::time::Instant::now();
-                    let cutoff = now_inst
-                        .checked_sub(Duration::from_secs(10))
-                        .unwrap_or(now_inst);
-                    while let Some(&front) = inbound_frames.front() {
-                        if front <= cutoff {
-                            inbound_frames.pop_front();
-                        } else {
-                            break;
-                        }
-                    }
-                    if inbound_frames.len() >= 20 {
-                        break;
-                    }
-                    inbound_frames.push_back(now_inst);
-                }
-                _ => break,
-            }
-        }
-    }
-
-    forward_task.abort();
-    let mut guard = state.account_sockets.write().await;
-    if let Some(map) = guard.get_mut(&user.user_id) {
-        map.remove(&conn_id);
-        if map.is_empty() {
-            guard.remove(&user.user_id);
-        }
-    }
+    Ok(Json(CancelJoinRequestResponse {
+        status: "cancelled".to_string(),
+        request_id: rid,
+    }))
 }

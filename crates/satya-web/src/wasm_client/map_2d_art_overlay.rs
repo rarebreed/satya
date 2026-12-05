@@ -347,7 +347,7 @@ pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
         let (preset, col, facing) = resolve_token_visual(&ui.map, tok);
         let vis = ui.map.visual_for(&tok.entity_id);
         let portrait_url = vis.and_then(|v| v.portrait_url.as_deref());
-        let stance_pose = vis.map_or("standing", |v| v.stance_pose.as_str());
+        let stance_pose = vis.map_or("standing", |v| v.stance_pose.as_wire_str());
         let is_sel = ui.selected_entity_id.as_deref() == Some(tok.entity_id.as_str());
         push_token_2d_svg(
             &mut out,

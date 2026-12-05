@@ -7,6 +7,7 @@
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use chrono::Utc;
+use satya_schema::DeliveryChannel;
 use satya_storage::{EmailConfig, EmailProviderKind};
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -30,10 +31,10 @@ pub struct OutboundEmail {
 /// Delivery receipt returned by an [`EmailNotifier`].
 #[derive(Debug, Clone)]
 pub struct EmailDeliveryResult {
-    /// Logical delivery channel recorded in `SessionAccessEvent` (`"EMAIL"` or `"LOCAL_OUTBOX"`).
-    pub channel: String,
-    /// Provider name used to dispatch the message.
-    pub provider: String,
+    /// Logical delivery channel recorded in `SessionAccessEvent`.
+    pub channel: DeliveryChannel,
+    /// Provider kind used to dispatch the message.
+    pub provider: EmailProviderKind,
     /// Whether an external HTTP provider accepted the email (always `true` for local outbox).
     pub delivered: bool,
 }
@@ -106,8 +107,8 @@ impl EmailNotifier for LocalOutboxEmailNotifier {
         );
 
         Ok(EmailDeliveryResult {
-            channel: "EMAIL".to_string(),
-            provider: "local_outbox".to_string(),
+            channel: DeliveryChannel::Email,
+            provider: EmailProviderKind::LocalOutbox,
             delivered: true,
         })
     }
@@ -270,34 +271,34 @@ impl EmailNotifier for HttpEmailNotifier {
             }
         };
 
-        let provider_name = format!("{:?}", self.config.provider).to_lowercase();
+        let provider = self.config.provider;
         match resp {
             Ok(r) if r.status().is_success() => {
                 self.record_delivery_status(msg, "SENT_HTTP").await;
                 Ok(EmailDeliveryResult {
-                    channel: "EMAIL".to_string(),
-                    provider: provider_name,
+                    channel: DeliveryChannel::Email,
+                    provider,
                     delivered: true,
                 })
             }
             Ok(r) => {
                 let code = r.status();
-                warn!(status = %code, provider = %provider_name, "Email API returned non-success; recording in local outbox");
+                warn!(status = %code, ?provider, "Email API returned non-success; recording in local outbox");
                 self.record_delivery_status(msg, &format!("FALLBACK_HTTP_{code}"))
                     .await;
                 Ok(EmailDeliveryResult {
-                    channel: "EMAIL".to_string(),
-                    provider: provider_name,
+                    channel: DeliveryChannel::Email,
+                    provider,
                     delivered: false,
                 })
             }
             Err(err) => {
-                warn!(error = %err, provider = %provider_name, "Email API request failed; recording in local outbox");
+                warn!(error = %err, ?provider, "Email API request failed; recording in local outbox");
                 self.record_delivery_status(msg, "FALLBACK_NETWORK_ERR")
                     .await;
                 Ok(EmailDeliveryResult {
-                    channel: "EMAIL".to_string(),
-                    provider: provider_name,
+                    channel: DeliveryChannel::Email,
+                    provider,
                     delivered: false,
                 })
             }

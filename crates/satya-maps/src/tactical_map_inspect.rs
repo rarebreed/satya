@@ -581,7 +581,7 @@ fn inspect_token(
         MessageVisibility::GmOnly => "GM Only",
         _ => "Scoped",
     };
-    let stance = vis.map_or("ready", |v| v.stance_pose.as_str());
+    let stance = vis.map_or("ready", |v| v.stance_pose.as_wire_str());
     let mut ins = hover_item(
         MapHoverCategory::Token,
         x_m,
@@ -1000,7 +1000,7 @@ mod tests {
                 facing_deg: 90,
                 elevation_cm: 0,
                 floor_index: 0,
-                stance_pose: "aimed".to_owned(),
+                stance_pose: satya_schema::TokenStanceKind::Standing,
                 portrait_url: None,
                 pos_x_cm: Some(450),
                 pos_y_cm: Some(850),

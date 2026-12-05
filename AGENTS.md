@@ -1,4 +1,4 @@
-# Satya Workspace Agent Coding & Architecture Rules
+   # Satya Workspace Agent Coding & Architecture Rules
 
 When working on any Rust crate, Python module, or documentation file in this repository, activate the corresponding skill in `.agents/skills/` and follow the universal rules in [`.agents/skills/satya-rust-workspace/SKILL.md`](.agents/skills/satya-rust-workspace/SKILL.md):
 
@@ -15,6 +15,7 @@ When working on any Rust crate, Python module, or documentation file in this rep
 - **`crates/satya-maps` (Continuous Metric Battlemaps & Procedural Generators)**: Skill [`satya-maps`](.agents/skills/satya-maps/SKILL.md) · [`crates/satya-maps/AGENTS.md`](crates/satya-maps/AGENTS.md)
 - **`crates/satya-campaign` (*Awakened* 2035 Substrates, Arcs, Factions, Hooks, NPCs & World Clocks)**: [`crates/satya-campaign/AGENTS.md`](crates/satya-campaign/AGENTS.md)
 - **`crates/satya-storage` (Apache Iggy WAL & Avro Batch Sink)**: [`crates/satya-storage/AGENTS.md`](crates/satya-storage/AGENTS.md)
+- **`crates/satya-session-store` (Axum-Free SQLite Persistence, Auth, Crypto & Validation)**: [`crates/satya-session-store/AGENTS.md`](crates/satya-session-store/AGENTS.md)
 - **`crates/satya-signaling` (Axum HTTP/WS Server, Auth, GM Vault & AI GM Bridge)**: [`crates/satya-signaling/AGENTS.md`](crates/satya-signaling/AGENTS.md)
 - **`crates/satya-web`, `satya-web-ssr`, `satya-map-art`, & `satya-3d-assets` (Frontend Crates)**: Skill [`satya-rust-web`](.agents/skills/satya-rust-web/SKILL.md) · [`crates/satya-web/AGENTS.md`](crates/satya-web/AGENTS.md) · [`docs/technical/satya-web/README.md`](docs/technical/satya-web/README.md) (4-crate DAG: `satya-map-art` pure 2D SVG/textures/sprites/camera -> `satya-3d-assets` pure 3D WGSL/GLB/dice/diorama meshes -> `satya-web` `wasm32` client runtime & DOM/WebGPU bridges -> `satya-web-ssr` Leptos SSR HTML shell & CSS)
 - **`crates/satya-py` & `src/satya_ml/` (PyO3 Extension, LangGraph AI GM/Player & Hybrid PyLance RAG)**: Skill [`satya-python-ai`](.agents/skills/satya-python-ai/SKILL.md) · [`crates/satya-py/AGENTS.md`](crates/satya-py/AGENTS.md) · [`src/satya_ml/ai_gm/AGENTS.md`](src/satya_ml/ai_gm/AGENTS.md) · [`docs/technical/ai-gm-agent-design.md`](docs/technical/ai-gm-agent-design.md)

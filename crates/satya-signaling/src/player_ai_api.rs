@@ -2,43 +2,48 @@
 //! (`GET /api/player-ai/sessions/:id/context`), turn stepping (`POST /api/sessions/:id/ai-players/step`),
 //! player-attributed chat/roll execution, and AI-to-AI rally turn budget enforcement.
 
-use crate::gm_api::{
-    apply_combat_action_to_mechanics_and_tracker, evaluate_roll_combat_action_and_triad,
-    should_trigger_ai_gm_for_chat, trigger_ai_gm_chat_reply, verify_gm_service_header,
-};
-use crate::state::{MAX_AUTONOMOUS_RALLY_ROUNDS, SessionRallyState, SignalingAppState};
+pub use crate::player_ai_spatial::*;
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use axum::{
     Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
 };
-use rand::Rng;
-use satya_engine::{CascadeEventContext, CascadeTaskParams, evaluate_satya_cascade_task};
 use satya_schema::{
-    AiPlayerConfig, CanvasEventType, ChannelContext, ChatMessageEvent, MessageVisibility,
-    Participant, ParticipantKind, PlayerAiChatRequest, PlayerAiRollRequest, ServerWsPacket,
-    SessionMode, SessionRole, StepAiPlayerRequest, TabletopCanvasEvent, UpdateAiRallyRequest,
-    WgpuDiceSpec, subjects,
+    AiPlayerConfig, AiPlayerTurnTriggerRequest, AiProviderKind, AiTurnTriggerKind,
+    ChannelContext, ChatMessageEvent, MessageVisibility, Participant, ParticipantKind,
+    PlayerAiChatRequest, PlayerAiRollRequest, PlayerAiRollResponse, PlayerAiSessionContextResponse,
+    SessionMode, SessionRole, StepAiPlayerRequest, UpdateAiRallyRequest, subjects,
+};
+use satya_session_store::{
+    AuthAndSessionManager, get_or_init_world_ledger, query_session_npc_rows,
+    validation::parse_http_origin,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::json;
-use std::sync::Arc;
 use uuid::Uuid;
+
+use crate::api_auth::{AiServiceAuth, ApiError, AuthUser, SessionAccess};
+use crate::campaign_lore::{load_pack_starter_npcs, resolve_pack_defaults};
+use crate::gm_api::{
+    AiGmTurnTrigger, CascadeRollSpec, execute_cascade_roll_request,
+    resolve_effective_gm_service_token, should_trigger_ai_gm_for_chat, trigger_ai_gm_chat_reply,
+};
+use crate::map_handlers::filter_map_for_role;
+use crate::state::{MAX_AUTONOMOUS_RALLY_ROUNDS, SessionRallyState, SignalingAppState};
 
 /// Active AI Player configuration and participant record stored per session.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionAiPlayerEntry {
     pub participant: Participant,
     pub persona_prompt: String,
-    pub provider: String,
+    pub provider: AiProviderKind,
     pub model_id: String,
     pub service_url: Option<String>,
     pub auto_respond: bool,
     pub max_rally_turns: u32,
 }
-
-pub use crate::player_ai_spatial::*;
 
 #[derive(Debug, Deserialize)]
 pub struct PlayerAiContextQuery {
@@ -50,41 +55,61 @@ pub(crate) fn default_ai_player_uid() -> String {
     "ai-player-1".to_string()
 }
 
+/// Typed response returned by `GET /api/sessions/:session_id/ai-players`.
+#[derive(Debug, Serialize)]
+pub struct PlayerAiListResponse {
+    pub session_id: String,
+    pub ai_players: Vec<SessionAiPlayerEntry>,
+    pub rally_turns_used: u32,
+    pub max_rally_rounds: u32,
+    pub rally_paused: bool,
+}
+
+/// Typed response returned by `POST /api/sessions/:session_id/ai-players/rally`.
+#[derive(Debug, Serialize)]
+pub struct PlayerAiRallyStatusResponse {
+    pub session_id: String,
+    pub rally_turns_used: u32,
+    pub max_rally_rounds: u32,
+    pub rally_paused: bool,
+}
+
+/// Typed response returned by `POST /api/sessions/:session_id/ai-players`.
+#[derive(Debug, Serialize)]
+pub struct PlayerAiUpsertResponse {
+    pub status: &'static str,
+    pub session_id: String,
+    pub ai_player: SessionAiPlayerEntry,
+    pub roster: Vec<Participant>,
+}
+
+/// Typed response returned by `DELETE /api/sessions/:session_id/ai-players/:player_user_id`.
+#[derive(Debug, Serialize)]
+pub struct PlayerAiRemoveResponse {
+    pub status: &'static str,
+    pub session_id: String,
+    pub player_user_id: String,
+    pub roster: Vec<Participant>,
+}
+
+/// Typed response returned by `POST /api/sessions/:session_id/ai-players/step`.
+#[derive(Debug, Serialize)]
+pub struct PlayerAiStepResponse {
+    pub status: &'static str,
+    pub session_id: String,
+    pub stepped_player_user_ids: Vec<String>,
+}
+
 /// Validates an external or custom AI Player `service_url` against loopback and configured allowlists (C2 SSRF guard).
 pub(crate) fn validate_ai_player_service_url(
     raw_url: &str,
     allowed_origins: &[String],
 ) -> anyhow::Result<String> {
-    let trimmed = raw_url.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        anyhow::bail!("service_url cannot be empty");
-    }
-    let after_scheme = trimmed
-        .strip_prefix("http://")
-        .or_else(|| trimmed.strip_prefix("https://"))
-        .ok_or_else(|| anyhow::anyhow!("service_url must use http:// or https:// scheme"))?;
-    let host_port = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
-    if host_port.is_empty() || host_port.contains('@') {
-        anyhow::bail!("Invalid authority in AI Player service_url");
-    }
-    let host = if let Some(rest) = host_port.strip_prefix('[') {
-        rest.split(']').next().unwrap_or("").to_ascii_lowercase()
-    } else {
-        host_port
-            .split(':')
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase()
-    };
+    let (scheme, host, origin) = parse_http_origin(raw_url).map_err(|e| anyhow::anyhow!(e))?;
     let is_loopback = matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1");
-    let scheme_and_authority = if trimmed.starts_with("https://") {
-        format!("https://{host_port}")
-    } else {
-        format!("http://{host_port}")
-    };
     let in_allowlist = allowed_origins.iter().any(|allowed| {
         let norm = allowed.trim().trim_end_matches('/');
-        !norm.is_empty() && norm.eq_ignore_ascii_case(&scheme_and_authority)
+        !norm.is_empty() && norm.eq_ignore_ascii_case(&origin)
     });
     if !is_loopback && !in_allowlist {
         anyhow::bail!(
@@ -96,26 +121,20 @@ pub(crate) fn validate_ai_player_service_url(
             .ok()
             .and_then(|s| s.trim().parse().ok())
             .unwrap_or(3000);
-        let req_port: u16 = if let Some(rest) = host_port.strip_prefix('[') {
+        let default_port = if scheme == "https" { 443 } else { 80 };
+        let authority = origin.split("://").nth(1).unwrap_or("");
+        let req_port: u16 = if let Some(rest) = authority.strip_prefix('[') {
             rest.split(']')
                 .nth(1)
                 .and_then(|s| s.strip_prefix(':'))
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(if trimmed.starts_with("https://") {
-                    443
-                } else {
-                    80
-                })
+                .unwrap_or(default_port)
         } else {
-            host_port
+            authority
                 .split(':')
                 .nth(1)
                 .and_then(|p| p.parse().ok())
-                .unwrap_or(if trimmed.starts_with("https://") {
-                    443
-                } else {
-                    80
-                })
+                .unwrap_or(default_port)
         };
         if req_port == self_port {
             anyhow::bail!(
@@ -123,7 +142,7 @@ pub(crate) fn validate_ai_player_service_url(
             );
         }
     }
-    Ok(trimmed.to_string())
+    Ok(raw_url.trim().trim_end_matches('/').to_string())
 }
 
 impl SignalingAppState {
@@ -195,6 +214,8 @@ impl SignalingAppState {
         let mut sessions_guard = self.auth.sessions.write().await;
         let mut session_opt = sessions_guard.get_mut(sid);
         let default_cfg = &self.storage.config().ai_gm;
+        let default_provider =
+            AiProviderKind::from_code_str(&default_cfg.default_provider).unwrap_or_default();
         for cfg in persisted {
             let Some(uid) = cfg
                 .user_id
@@ -205,13 +226,7 @@ impl SignalingAppState {
                 continue;
             };
             let display_name = cfg.display_name.as_deref().unwrap_or(uid).to_string();
-            let provider = cfg
-                .provider
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or(&default_cfg.default_provider)
-                .to_string();
+            let provider = cfg.provider.unwrap_or(default_provider);
             let model_id = cfg
                 .model_id
                 .as_deref()
@@ -223,7 +238,7 @@ impl SignalingAppState {
                 uid,
                 &display_name,
                 cfg.character_id.clone(),
-                &format!("{provider}/{model_id}"),
+                &format!("{}/{}", provider.code(), model_id),
                 "tactical-party-player",
             );
             if let Some(ref mut sess) = session_opt {
@@ -250,142 +265,77 @@ impl SignalingAppState {
 pub async fn list_session_ai_players_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
-    let sid = session_id.trim();
-    if state
+    AuthUser(user): AuthUser,
+) -> Result<Json<PlayerAiListResponse>, ApiError> {
+    let sid = session_id.trim().to_string();
+    state
         .auth
-        .resolve_authorized_member_role(sid, &user)
+        .resolve_authorized_member_role(&sid, &user)
         .await
-        .is_err()
-    {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Caller is not an active participant in this session" })),
-        )
-            .into_response();
-    }
-    state.ensure_session_ai_players_loaded(sid).await;
-    let players: Vec<SessionAiPlayerEntry> = state
+        .map_err(|_| ApiError::forbidden("Caller is not an active participant in this session"))?;
+    state.ensure_session_ai_players_loaded(&sid).await;
+    let ai_players: Vec<SessionAiPlayerEntry> = state
         .ai_players
         .read()
         .await
-        .get(sid)
+        .get(&sid)
         .map(|m| m.values().cloned().collect())
         .unwrap_or_default();
     let rally_state = state
         .ai_rally_counters
         .read()
         .await
-        .get(sid)
+        .get(&sid)
         .copied()
         .unwrap_or_default();
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "session_id": sid,
-            "ai_players": players,
-            "rally_turns_used": rally_state.rounds_used,
-            "max_rally_rounds": rally_state.max_rounds,
-            "rally_paused": rally_state.paused,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiListResponse {
+        session_id: sid,
+        ai_players,
+        rally_turns_used: rally_state.rounds_used,
+        max_rally_rounds: rally_state.max_rounds,
+        rally_paused: rally_state.paused,
+    }))
 }
 
 /// Updates pause/resume or round cap for autonomous AI Player rallies at `POST /api/sessions/:session_id/ai-players/rally`.
 pub async fn update_session_ai_rally_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<UpdateAiRallyRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-    let sid = session_id.trim();
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, sid, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(
-                json!({ "error": "Only the session GM or host can control autonomous AI rallies" }),
-            ),
-        )
-            .into_response();
+) -> Result<Json<PlayerAiRallyStatusResponse>, ApiError> {
+    let sid = session_id.trim().to_string();
+    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
+        return Err(ApiError::forbidden(
+            "Only the session GM or host can control autonomous AI rallies",
+        ));
     }
-    let st = state.update_ai_rally_state(sid, &req).await;
-    (
-        StatusCode::OK,
-        Json(json!({
-            "session_id": sid,
-            "rally_turns_used": st.rounds_used,
-            "max_rally_rounds": st.max_rounds,
-            "rally_paused": st.paused,
-        })),
-    )
-        .into_response()
+    let st = state.update_ai_rally_state(&sid, &req).await;
+    Ok(Json(PlayerAiRallyStatusResponse {
+        session_id: sid,
+        rally_turns_used: st.rounds_used,
+        max_rally_rounds: st.max_rounds,
+        rally_paused: st.paused,
+    }))
 }
 
 /// Spawns or updates an AI Player in `session_id` at `POST /api/sessions/:session_id/ai-players`.
 pub async fn upsert_session_ai_player_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<AiPlayerConfig>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
+) -> Result<Json<PlayerAiUpsertResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, &sid, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can configure AI Players" })),
-        )
-            .into_response();
+    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
+        return Err(ApiError::forbidden(
+            "Only the session GM or host can configure AI Players",
+        ));
     }
 
     let default_cfg = &state.storage.config().ai_gm;
-    let pack_defaults =
-        crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let pack_defaults = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let uid = req
         .user_id
         .as_deref()
@@ -394,31 +344,20 @@ pub async fn upsert_session_ai_player_handler(
         .unwrap_or("ai-player-1")
         .to_string();
     if !uid.starts_with("ai-player-") {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "AI Player user_id must start with 'ai-player-'" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "AI Player user_id must start with 'ai-player-'",
+        ));
     }
-    let validated_service_url = if let Some(raw_url) = req
+    let validated_service_url = req
         .service_url
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-    {
-        match validate_ai_player_service_url(raw_url, &default_cfg.allowed_ai_player_service_urls) {
-            Ok(u) => Some(u),
-            Err(err) => {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": err.to_string() })),
-                )
-                    .into_response();
-            }
-        }
-    } else {
-        None
-    };
+        .map(|raw_url| {
+            validate_ai_player_service_url(raw_url, &default_cfg.allowed_ai_player_service_urls)
+        })
+        .transpose()
+        .map_err(|err| ApiError::bad_request(err.to_string()))?;
 
     let display_name = req
         .display_name
@@ -427,13 +366,9 @@ pub async fn upsert_session_ai_player_handler(
         .filter(|s| !s.is_empty())
         .unwrap_or(&pack_defaults.default_ai_player_name)
         .to_string();
-    let provider = req
-        .provider
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(&default_cfg.default_provider)
-        .to_string();
+    let provider = req.provider.unwrap_or_else(|| {
+        AiProviderKind::from_code_str(&default_cfg.default_provider).unwrap_or_default()
+    });
     let model_id = req
         .model_id
         .as_deref()
@@ -448,11 +383,9 @@ pub async fn upsert_session_ai_player_handler(
         .unwrap_or("Tactical recon scout; favors disciplined Tempo/Control fire and teamwork.")
         .to_string();
     if persona_prompt.chars().count() > 4096 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "persona_prompt must not exceed 4096 characters" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "persona_prompt must not exceed 4096 characters",
+        ));
     }
     let char_id = req
         .character_id
@@ -465,63 +398,53 @@ pub async fn upsert_session_ai_player_handler(
         &uid,
         &display_name,
         char_id.clone(),
-        &format!("{provider}/{model_id}"),
+        &format!("{}/{}", provider.code(), model_id),
         "tactical-party-player",
     );
 
     let entry = SessionAiPlayerEntry {
         participant: participant.clone(),
         persona_prompt: persona_prompt.clone(),
-        provider: provider.clone(),
+        provider,
         model_id: model_id.clone(),
         service_url: validated_service_url.clone(),
         auto_respond: req.auto_respond,
         max_rally_turns: req.max_rally_turns.clamp(1, MAX_AUTONOMOUS_RALLY_ROUNDS),
     };
 
-    // Add to active session roster & combat tracker so `party_turn_gate_node` and clients see the AI Player
-    let roster_res: Result<Vec<satya_schema::Participant>, (StatusCode, String)> = {
+    let roster = {
         let mut sessions_guard = state.auth.sessions.write().await;
-        if let Some(session) = sessions_guard.get_mut(&sid) {
-            let ai_player_count = session
-                .roster
-                .values()
-                .filter(|p| {
-                    p.participant_kind == satya_schema::ParticipantKind::AiAgent
-                        && p.role == SessionRole::Player
-                        && p.user_id != uid
-                })
-                .count();
-            if ai_player_count >= 6 {
-                Err((
-                    StatusCode::BAD_REQUEST,
-                    "Maximum 6 AI Players per session allowed".to_string(),
-                ))
-            } else if let Some(existing) = session.roster.get(&uid)
-                && (existing.participant_kind == satya_schema::ParticipantKind::Human
-                    || existing.role == SessionRole::AiGm)
-            {
-                Err((
-                    StatusCode::CONFLICT,
-                    format!(
-                        "Roster slot '{uid}' is already occupied by a Human or AI GM participant"
-                    ),
-                ))
-            } else {
-                session.roster.insert(uid.clone(), participant.clone());
-                crate::auth::AuthAndSessionManager::sync_combatant_into_tracker(
-                    &mut session.combat_tracker,
-                    &participant,
-                );
-                Ok(session.roster.values().cloned().collect::<Vec<_>>())
-            }
-        } else {
-            Err((StatusCode::NOT_FOUND, format!("Session '{sid}' not found")))
+        let session = sessions_guard
+            .get_mut(&sid)
+            .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
+        let ai_player_count = session
+            .roster
+            .values()
+            .filter(|p| {
+                p.participant_kind == ParticipantKind::AiAgent
+                    && p.role == SessionRole::Player
+                    && p.user_id != uid
+            })
+            .count();
+        if ai_player_count >= 6 {
+            return Err(ApiError::bad_request(
+                "Maximum 6 AI Players per session allowed",
+            ));
         }
-    };
-    let roster = match roster_res {
-        Ok(r) => r,
-        Err((status, msg)) => return (status, Json(json!({ "error": msg }))).into_response(),
+        if let Some(existing) = session.roster.get(&uid)
+            && (existing.participant_kind == ParticipantKind::Human
+                || existing.role == SessionRole::AiGm)
+        {
+            return Err(ApiError::conflict(format!(
+                "Roster slot '{uid}' is already occupied by a Human or AI GM participant"
+            )));
+        }
+        session.roster.insert(uid.clone(), participant.clone());
+        AuthAndSessionManager::sync_combatant_into_tracker(
+            &mut session.combat_tracker,
+            &participant,
+        );
+        session.roster.values().cloned().collect::<Vec<_>>()
     };
 
     let persist_cfg = AiPlayerConfig {
@@ -546,7 +469,7 @@ pub async fn upsert_session_ai_player_handler(
         .await
         .entry(sid.clone())
         .or_default()
-        .insert(uid.clone(), entry.clone());
+        .insert(uid, entry.clone());
     state.reset_ai_rally_counter(&sid).await;
     let _ = state
         .update_ai_rally_state(
@@ -559,169 +482,107 @@ pub async fn upsert_session_ai_player_handler(
         )
         .await;
 
-    if let Ok(sync_msg) = serde_json::to_string(&ServerWsPacket::RosterSync {
-        roster: roster.clone(),
-    }) {
-        state.broadcast_to_session(&sid, &sync_msg).await;
-    }
+    state.broadcast_roster_sync(&sid, &roster).await;
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "configured",
-            "session_id": sid,
-            "ai_player": entry,
-            "roster": roster,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiUpsertResponse {
+        status: "configured",
+        session_id: sid,
+        ai_player: entry,
+        roster,
+    }))
 }
 
 /// Removes an AI Player from `session_id` at `DELETE /api/sessions/:session_id/ai-players/:player_user_id`.
 pub async fn remove_session_ai_player_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path((session_id, player_user_id)): Path<(String, String)>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
-    let sid = session_id.trim();
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, sid, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can remove AI Players" })),
-        )
-            .into_response();
+    AuthUser(user): AuthUser,
+) -> Result<Json<PlayerAiRemoveResponse>, ApiError> {
+    let sid = session_id.trim().to_string();
+    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
+        return Err(ApiError::forbidden(
+            "Only the session GM or host can remove AI Players",
+        ));
     }
-    let uid = player_user_id.trim();
+    let uid = player_user_id.trim().to_string();
     if !uid.starts_with("ai-player-") {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "player_user_id must refer to an AI Player ('ai-player-*')" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "player_user_id must refer to an AI Player ('ai-player-*')",
+        ));
     }
-    if let Some(session) = state.auth.sessions.read().await.get(sid)
-        && let Some(existing) = session.roster.get(uid)
+    if let Some(session) = state.auth.sessions.read().await.get(&sid)
+        && let Some(existing) = session.roster.get(&uid)
         && (existing.participant_kind != ParticipantKind::AiAgent
             || existing.role != SessionRole::Player)
     {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Cannot remove a human participant or AI GM via ai-players endpoint" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "Cannot remove a human participant or AI GM via ai-players endpoint",
+        ));
     }
-    if let Some(map) = state.ai_players.write().await.get_mut(sid) {
-        map.remove(uid);
+    if let Some(map) = state.ai_players.write().await.get_mut(&sid) {
+        map.remove(&uid);
     }
-    state.auth.delete_session_ai_player_from_db(sid, uid).await;
+    state.auth.delete_session_ai_player_from_db(&sid, &uid).await;
 
     let mut roster = Vec::new();
-    if let Some(session) = state.auth.sessions.write().await.get_mut(sid) {
-        session.roster.remove(uid);
+    if let Some(session) = state.auth.sessions.write().await.get_mut(&sid) {
+        session.roster.remove(&uid);
         session
             .combat_tracker
             .combatants
             .retain(|c| c.entity_id != uid);
         roster = session.roster.values().cloned().collect();
     }
-    if !roster.is_empty()
-        && let Ok(sync_msg) = serde_json::to_string(&ServerWsPacket::RosterSync {
-            roster: roster.clone(),
-        })
-    {
-        state.broadcast_to_session(sid, &sync_msg).await;
+    if !roster.is_empty() {
+        state.broadcast_roster_sync(&sid, &roster).await;
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "removed",
-            "session_id": sid,
-            "player_user_id": uid,
-            "roster": roster,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiRemoveResponse {
+        status: "removed",
+        session_id: sid,
+        player_user_id: uid,
+        roster,
+    }))
 }
 
 /// Manually steps one or all AI Players in `session_id` at `POST /api/sessions/:session_id/ai-players/step`.
 pub async fn step_session_ai_player_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<StepAiPlayerRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+) -> Result<Json<PlayerAiStepResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !crate::npcs::can_caller_orchestrate_ai_session(&state, &sid, &user).await {
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Only the session GM or host can step AI Players" })),
-        )
-            .into_response();
+    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
+        return Err(ApiError::forbidden(
+            "Only the session GM or host can step AI Players",
+        ));
     }
     state.ensure_session_ai_players_loaded(&sid).await;
     state.reset_ai_rally_counter(&sid).await;
 
     let mut entries: Vec<SessionAiPlayerEntry> = {
         let guard = state.ai_players.read().await;
-        let Some(room_players) = guard.get(&sid) else {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": format!("No AI Players configured in session '{sid}'") })),
-            )
-                .into_response();
-        };
+        let room_players = guard.get(&sid).ok_or_else(|| {
+            ApiError::not_found(format!("No AI Players configured in session '{sid}'"))
+        })?;
         let target_uid = req.user_id.as_deref().map(str::trim).unwrap_or("");
         if target_uid.is_empty() || target_uid.eq_ignore_ascii_case("all") {
             room_players.values().cloned().collect()
         } else if let Some(found) = room_players.get(target_uid) {
             vec![found.clone()]
         } else {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": format!("AI Player '{target_uid}' not found in session '{sid}'") })),
-            )
-                .into_response();
+            return Err(ApiError::not_found(format!(
+                "AI Player '{target_uid}' not found in session '{sid}'"
+            )));
         }
     };
     entries.sort_by(|a, b| a.participant.user_id.cmp(&b.participant.user_id));
 
     if entries.is_empty() {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("No AI Players active in session '{sid}'") })),
-        )
-            .into_response();
+        return Err(ApiError::not_found(format!(
+            "No AI Players active in session '{sid}'"
+        )));
     }
 
     let prompt = req
@@ -754,15 +615,11 @@ pub async fn step_session_ai_player_handler(
         }
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "stepped",
-            "session_id": sid,
-            "stepped_player_user_ids": stepped_ids,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiStepResponse {
+        status: "stepped",
+        session_id: sid,
+        stepped_player_user_ids: stepped_ids,
+    }))
 }
 
 /// Returns strictly player-visible context for an AI Player at `GET /api/player-ai/sessions/:session_id/context`.
@@ -772,34 +629,28 @@ pub async fn player_ai_session_context_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
     Query(query): Query<PlayerAiContextQuery>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
-    let sid = session_id.trim();
+    _ai: AiServiceAuth,
+) -> Result<Json<PlayerAiSessionContextResponse>, ApiError> {
+    let sid = session_id.trim().to_string();
     let player_uid = query.user_id.trim();
 
-    let Some((gm_ctx, _)) = state.auth.get_session_gm_context(sid).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' not found") })),
-        )
-            .into_response();
-    };
+    let (gm_ctx, _) = state
+        .auth
+        .get_session_gm_context(&sid)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
 
     let ai_entry = state
         .ai_players
         .read()
         .await
-        .get(sid)
+        .get(&sid)
         .and_then(|m| m.get(player_uid))
         .cloned();
 
-    // Load strictly player-visible chat history (`SessionRole::Player`, `has_human_gm = true` so GM_ONLY messages from others are excluded)
     let (visible_chats, _) = state
         .auth
-        .load_visible_events_from_db(sid, player_uid, SessionRole::Player, true)
+        .load_visible_events_from_db(&sid, player_uid, SessionRole::Player, true)
         .await;
     let recent_messages: Vec<ChatMessageEvent> = visible_chats
         .into_iter()
@@ -810,7 +661,6 @@ pub async fn player_ai_session_context_handler(
         .rev()
         .collect();
 
-    // Match this AI Player's bound character sheet if present
     let target_char_id = ai_entry
         .as_ref()
         .and_then(|e| e.participant.character_id.clone());
@@ -828,58 +678,52 @@ pub async fn player_ai_session_context_handler(
     let filtered_active_map = gm_ctx
         .active_map
         .as_ref()
-        .map(|m| crate::map_handlers::filter_map_for_role(m, SessionRole::Player));
+        .map(|m| filter_map_for_role(m, SessionRole::Player));
 
-    let mut seen_npc_ids = std::collections::BTreeSet::new();
-    let mut public_npcs = Vec::new();
-    for npc in crate::npcs::load_session_npcs_for_omnisearch(&state.auth, sid, false)
+    let db_npcs = query_session_npc_rows(state.auth.db_pool(), &sid, false)
         .await
+        .unwrap_or_default();
+    let mut seen_npc_ids = BTreeSet::new();
+    let mut public_npcs = Vec::new();
+    for npc in db_npcs
         .into_iter()
-        .chain(crate::campaign_lore::load_pack_starter_npcs(
-            Some(state.campaign_pack.as_str()),
-            false,
-        ))
+        .chain(load_pack_starter_npcs(Some(state.campaign_pack.as_str()), false))
     {
         if seen_npc_ids.insert(npc.character_id.clone()) {
             public_npcs.push(npc);
         }
     }
 
-    let raw_ledger = crate::world_clocks::get_or_init_world_ledger(&state, sid).await;
+    let raw_ledger = get_or_init_world_ledger(&state.auth, &state.campaign_pack, &sid).await;
     let filtered_world_ledger = satya_campaign::filter_world_ledger_for_viewer(&raw_ledger, false);
-    let pack_defaults =
-        crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let pack_defaults = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let filtered_combat_tracker = gm_ctx.combat_tracker.as_ref().map(|t| {
-        crate::auth::AuthAndSessionManager::filter_combat_tracker_for_viewer(
+        AuthAndSessionManager::filter_combat_tracker_for_viewer(
             t,
             gm_ctx.active_map.as_ref(),
             false,
         )
     });
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "session_id": sid,
-            "player_user_id": player_uid,
-            "player_display_name": ai_entry
-                .as_ref()
-                .map(|e| e.participant.display_name.clone())
-                .unwrap_or_else(|| pack_defaults.default_ai_player_name.clone()),
-            "persona_prompt": ai_entry
-                .as_ref()
-                .map(|e| e.persona_prompt.clone())
-                .unwrap_or_default(),
-            "roster": gm_ctx.roster,
-            "character_sheet": bound_sheet,
-            "combat_tracker": filtered_combat_tracker,
-            "active_map": filtered_active_map,
-            "public_npcs": public_npcs,
-            "world_ledger": filtered_world_ledger,
-            "recent_messages": recent_messages,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiSessionContextResponse {
+        session_id: sid,
+        player_user_id: player_uid.to_string(),
+        player_display_name: ai_entry
+            .as_ref()
+            .map(|e| e.participant.display_name.clone())
+            .unwrap_or_else(|| pack_defaults.default_ai_player_name),
+        persona_prompt: ai_entry
+            .as_ref()
+            .map(|e| e.persona_prompt.clone())
+            .unwrap_or_default(),
+        roster: gm_ctx.roster,
+        character_sheet: bound_sheet,
+        combat_tracker: filtered_combat_tracker,
+        active_map: filtered_active_map,
+        public_npcs,
+        world_ledger: filtered_world_ledger,
+        recent_messages,
+    }))
 }
 
 /// Emits a chat message from an AI Player at `POST /api/player-ai/sessions/:session_id/chat`
@@ -887,20 +731,15 @@ pub async fn player_ai_session_context_handler(
 pub async fn player_ai_session_chat_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(req): Json<PlayerAiChatRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
+) -> Result<Json<ChatMessageEvent>, ApiError> {
     let sid = session_id.trim();
-    let Some((ctx, _)) = state.auth.get_session_gm_context(sid).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' not found") })),
-        )
-            .into_response();
-    };
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(sid)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
 
     let ai_entry = state
         .ai_players
@@ -909,8 +748,7 @@ pub async fn player_ai_session_chat_handler(
         .get(sid)
         .and_then(|m| m.get(req.user_id.trim()))
         .cloned();
-    let pack_defaults =
-        crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let pack_defaults = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
 
     let sender = ai_entry
         .as_ref()
@@ -940,19 +778,17 @@ pub async fn player_ai_session_chat_handler(
         &ctx.roster,
     );
 
-    let Ok(meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::CHAT_MESSAGE,
-        1,
-        sid,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
+    let meta = state
+        .storage
+        .registry()
+        .build_metadata(
+            state.next_seq(),
+            subjects::CHAT_MESSAGE,
+            1,
+            sid,
+            ctx.session_mode,
         )
-            .into_response();
-    };
+        .map_err(|_| ApiError::internal("Failed to build EventMetadata"))?;
 
     let chat_event = ChatMessageEvent {
         metadata: meta,
@@ -969,17 +805,10 @@ pub async fn player_ai_session_chat_handler(
         is_edited: false,
     };
 
-    let _ = state.storage.log_chat_message(&chat_event).await;
-    state.auth.record_chat_event_to_db(sid, &chat_event).await;
-    let pkt_str = json!({
-        "type": "CHAT_EVENT",
-        "event": chat_event
-    })
-    .to_string();
-    state.send_to_users(sid, &delivery_ids, &pkt_str).await;
+    state
+        .publish_chat_message(sid, &chat_event, &delivery_ids)
+        .await;
 
-    // Always allow AI GM to resolve an AI Player's message when auto_trigger_gm == true and rallies are not paused
-    // (rally round limits are advanced once per complete AI GM narration round in gm_api.rs).
     if req.auto_trigger_gm
         && !state.is_ai_rally_paused(sid).await
         && ctx.session_mode == SessionMode::Ttrpg
@@ -1009,22 +838,24 @@ pub async fn player_ai_session_chat_handler(
         tokio::spawn(async move {
             trigger_ai_gm_chat_reply(
                 &state_clone,
-                &sid_clone,
-                session_mode,
-                &ai_gm,
-                &sender_clone,
-                &msg_id_clone,
-                "CHAT",
-                vis,
-                Some(ch_ctx),
-                &body_clone,
-                &roster_clone,
+                AiGmTurnTrigger {
+                    session_id: &sid_clone,
+                    session_mode,
+                    ai_gm: &ai_gm,
+                    triggering_player: &sender_clone,
+                    trigger_event_id: &msg_id_clone,
+                    trigger_kind: AiTurnTriggerKind::Chat,
+                    visibility: vis,
+                    channel_context: Some(ch_ctx),
+                    context_text: &body_clone,
+                    roster: &roster_clone,
+                },
             )
             .await;
         });
     }
 
-    (StatusCode::OK, Json(chat_event)).into_response()
+    Ok(Json(chat_event))
 }
 
 /// Evaluates an authoritative Satya `2d20` check + Combat Technique `T/C/F` triad for an AI Player
@@ -1032,23 +863,17 @@ pub async fn player_ai_session_chat_handler(
 pub async fn player_ai_session_roll_handler(
     State(state): State<Arc<SignalingAppState>>,
     Path(session_id): Path<String>,
-    headers: HeaderMap,
+    _ai: AiServiceAuth,
     Json(req): Json<PlayerAiRollRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_gm_service_header(&state, &headers) {
-        return err_resp.into_response();
-    }
+) -> Result<Json<PlayerAiRollResponse>, ApiError> {
     let sid = session_id.trim();
-    let Some((ctx, _)) = state.auth.get_session_gm_context(sid).await else {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Session '{sid}' not found") })),
-        )
-            .into_response();
-    };
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context(sid)
+        .await
+        .ok_or_else(|| ApiError::not_found(format!("Session '{sid}' not found")))?;
 
-    let pack_defaults =
-        crate::campaign_lore::resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let pack_defaults = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let actor = state
         .ai_players
         .read()
@@ -1074,136 +899,40 @@ pub async fn player_ai_session_roll_handler(
             )
         });
 
-    let n_pairs = req.skill_rank.clamp(1, 10);
-    let control_c = req.attribute_tn.clamp(1, 20);
-    let int_mod = req.internal_mod.clamp(-2, 10);
-    let tech_delta_ext = evaluate_roll_combat_action_and_triad(
-        req.combat_technique.as_deref(),
-        req.tempo_pool,
-        req.control_pool,
-        req.force_pool,
-        None,
-        control_c,
-        n_pairs,
-        int_mod.max(0),
-        0.0,
-    )
-    .map(|(res, _)| res.technique_delta_ext)
-    .unwrap_or(0);
-    let ext_mod = (req.difficulty_mod + tech_delta_ext).clamp(-10, 16);
-    let (rolled_pairs, physics_seed) = {
-        let mut rng = rand::thread_rng();
-        let pairs: Vec<(i32, i32)> = (0..n_pairs)
-            .map(|_| (rng.gen_range(1..=20), rng.gen_range(1..=20)))
-            .collect();
-        let seed: i64 = rng.r#gen::<i64>().abs();
-        (pairs, seed)
-    };
-
-    let Ok(meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::TTRPG_MECHANICS,
-        1,
-        sid,
-        ctx.session_mode,
-    ) else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": "Failed to build EventMetadata" })),
-        )
-            .into_response();
-    };
-
-    let params = CascadeTaskParams::new_k20(n_pairs, control_c, int_mod, ext_mod);
-    let (mut mech_ev, outcome) = evaluate_satya_cascade_task(
-        CascadeEventContext {
-            metadata: meta,
+    let summary = execute_cascade_roll_request(
+        &state,
+        CascadeRollSpec {
+            session_id: sid,
+            session_mode: ctx.session_mode,
             actor: actor.clone(),
             target_participants: Vec::new(),
+            roster: &ctx.roster,
+            active_map: ctx.active_map.as_ref(),
             skill_name: req.check_category.clone(),
+            pool_size: req.skill_rank,
+            attribute_tn: req.attribute_tn,
+            internal_mod: req.internal_mod,
+            known_tool_mod: 0,
+            difficulty_rating: req.difficulty_mod,
+            delta_over: None,
+            gm_resistance_mode: Some(satya_schema::RollResistanceMode::Uncontested),
+            tie_rule: None,
+            carry_mode: None,
+            botch_rule: None,
             combat_stance: None,
-            fatigue_level: int_mod.max(0),
+            fatigue_level: req.internal_mod.max(0),
             wound_shock_index: 0.0,
+            combat_technique: req.combat_technique.as_deref(),
+            tempo_pool: req.tempo_pool,
+            control_pool: req.control_pool,
+            force_pool: req.force_pool,
+            notes: req.notes.as_deref(),
+            visibility_override: None,
+            mechanic_type_override: None,
+            include_step_breakdown: false,
         },
-        &params,
-        &rolled_pairs,
-    );
-    let base_note = format!(
-        "cascade(tn_eff={}, signed_margin={:+}, {:?})",
-        params.tn_eff(),
-        outcome.signed_margin,
-        outcome.outcome_kind
-    );
-    mech_ev.notes = match req
-        .notes
-        .as_ref()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-    {
-        Some(note) => Some(format!("{base_note} | {note}")),
-        None => Some(base_note),
-    };
-
-    apply_combat_action_to_mechanics_and_tracker(
-        &state,
-        sid,
-        &actor,
-        req.combat_technique.as_deref(),
-        req.tempo_pool,
-        req.control_pool,
-        req.force_pool,
-        None,
-        control_c,
-        n_pairs,
-        int_mod.max(0),
-        0.0,
-        &mut mech_ev,
     )
-    .await;
-
-    let _ = state.storage.log_ttrpg_mechanics(&mech_ev).await;
-    state.auth.record_mechanics_event_to_db(sid, &mech_ev).await;
-
-    if let Ok(pkt_str) = serde_json::to_string(&ServerWsPacket::TtrpgMechanicsEvent {
-        event: Box::new(mech_ev.clone()),
-    }) {
-        state.broadcast_to_session(sid, &pkt_str).await;
-    }
-
-    let dice_spec = WgpuDiceSpec {
-        dice_notation: format!("{n_pairs}x2d20"),
-        physics_seed,
-        outcomes: mech_ev.dice_rolled_d20.clone(),
-        visibility: MessageVisibility::Public,
-    };
-    if let Ok(canvas_meta) = state.storage.registry().build_metadata(
-        state.next_seq(),
-        subjects::TABLETOP_CANVAS,
-        1,
-        sid,
-        ctx.session_mode,
-    ) {
-        let canvas_ev = TabletopCanvasEvent {
-            metadata: canvas_meta,
-            canvas_event_type: CanvasEventType::WgpuDiceSpawned,
-            actor: actor.clone(),
-            map_id: ctx.active_map.as_ref().map(|m| m.map_id.clone()),
-            map_title: ctx.active_map.as_ref().map(|m| m.title.clone()),
-            image_url: ctx.active_map.as_ref().map(|m| m.image_url.clone()),
-            grid_width: ctx.active_map.as_ref().map(|m| m.grid_width),
-            grid_height: ctx.active_map.as_ref().map(|m| m.grid_height),
-            token_placements: Vec::new(),
-            wgpu_dice_roll: Some(dice_spec.clone()),
-            terrain_notes: req.notes.clone(),
-        };
-        let _ = state.storage.log_tabletop_canvas(&canvas_ev).await;
-    }
-    if let Ok(dice_pkt) = serde_json::to_string(&ServerWsPacket::WgpuDiceRoll {
-        actor: actor.clone(),
-        spec: dice_spec,
-    }) {
-        state.broadcast_to_session(sid, &dice_pkt).await;
-    }
+    .await?;
 
     let next_tick = state
         .auth
@@ -1216,31 +945,27 @@ pub async fn player_ai_session_roll_handler(
                 .map(|c| c.next_action_tick)
         });
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "ok",
-            "event_id": mech_ev.metadata.event_id,
-            "session_id": sid,
-            "player_user_id": actor.user_id,
-            "actor_display_name": actor.display_name,
-            "check_category": req.check_category,
-            "combat_technique": req.combat_technique,
-            "effective_tn": params.tn_eff(),
-            "rolled_pairs": rolled_pairs,
-            "successes_counted": mech_ev.successes_counted,
-            "signed_margin": outcome.signed_margin,
-            "degree_of_success": format!("{:?}", mech_ev.outcome_tier),
-            "effective_tc": mech_ev.action_count_cost,
-            "next_action_tick": next_tick,
-            "notes": mech_ev.notes,
-        })),
-    )
-        .into_response()
+    Ok(Json(PlayerAiRollResponse {
+        status: "ok".to_string(),
+        event_id: summary.mech_ev.metadata.event_id,
+        session_id: sid.to_string(),
+        player_user_id: actor.user_id,
+        actor_display_name: actor.display_name,
+        check_category: req.check_category,
+        combat_technique: req.combat_technique,
+        effective_tn: summary.effective_tn,
+        rolled_pairs: summary.rolled_pairs,
+        successes_counted: summary.mech_ev.successes_counted,
+        signed_margin: summary.signed_margin,
+        degree_of_success: summary.mech_ev.outcome_tier,
+        effective_tc: summary.mech_ev.action_count_cost,
+        next_action_tick: next_tick,
+        notes: summary.mech_ev.notes,
+    }))
 }
 
-/// Dispatches an AI Player turn to `POST /internal/ai-player/events` (or executes a deterministic
-/// in-process player turn when the FastAPI service is offline during unit tests).
+/// Dispatches an AI Player turn via [`crate::ai_client::AiServiceClient`], or executes a
+/// deterministic in-process turn when `fail_fast_when_offline == false`.
 pub async fn trigger_ai_player_turn(
     state: &Arc<SignalingAppState>,
     session_id: &str,
@@ -1290,17 +1015,17 @@ pub async fn trigger_ai_player_turn(
     };
     let ephemeral_key = vault_opt
         .as_ref()
-        .filter(|v| v.provider.eq_ignore_ascii_case(&entry.provider))
+        .filter(|v| v.provider == entry.provider)
         .and_then(|v| v.api_key.clone());
     let filtered_active_map = ctx_opt
         .as_ref()
         .and_then(|c| c.active_map.as_ref())
-        .map(|m| crate::map_handlers::filter_map_for_role(m, SessionRole::Player));
+        .map(|m| filter_map_for_role(m, SessionRole::Player));
     let filtered_tracker = ctx_opt
         .as_ref()
         .and_then(|c| c.combat_tracker.as_ref())
         .map(|t| {
-            crate::auth::AuthAndSessionManager::filter_combat_tracker_for_viewer(
+            AuthAndSessionManager::filter_combat_tracker_for_viewer(
                 t,
                 ctx_opt.as_ref().and_then(|c| c.active_map.as_ref()),
                 false,
@@ -1317,36 +1042,42 @@ pub async fn trigger_ai_player_turn(
             .cloned()
     });
 
-    let payload = json!({
-        "session_id": session_id,
-        "player_user_id": entry.participant.user_id,
-        "player_display_name": entry.participant.display_name,
-        "persona_prompt": entry.persona_prompt,
-        "roster": ctx_opt.as_ref().map(|c| c.roster.clone()).unwrap_or_default(),
-        "character_sheet": bound_sheet,
-        "combat_tracker": filtered_tracker,
-        "active_map": filtered_active_map,
-        "content": prompt_text,
-        "auto_trigger_gm": auto_trigger_gm,
-        "provider": entry.provider,
-        "model_id": entry.model_id,
-    });
-
-    let service_token =
-        crate::gm_api::resolve_effective_gm_service_token(state).unwrap_or_default();
-    let dispatch_res = if service_token.is_empty() {
-        Err(anyhow::anyhow!("AI Player service token is not configured"))
-    } else {
-        post_ai_player_event_to_fastapi(
-            &target_url,
-            &service_token,
-            ephemeral_key.as_deref(),
-            &payload,
-            ai_cfg.connect_timeout_ms,
-            ai_cfg.request_timeout_secs,
-        )
-        .await
+    let payload = AiPlayerTurnTriggerRequest {
+        session_id: session_id.to_string(),
+        player_user_id: entry.participant.user_id.clone(),
+        player_display_name: entry.participant.display_name.clone(),
+        persona_prompt: entry.persona_prompt.clone(),
+        roster: ctx_opt
+            .as_ref()
+            .map(|c| c.roster.clone())
+            .unwrap_or_default(),
+        character_sheet: bound_sheet,
+        combat_tracker: filtered_tracker,
+        active_map: filtered_active_map,
+        content: prompt_text.to_string(),
+        auto_trigger_gm,
+        provider: entry.provider,
+        model_id: entry.model_id.clone(),
     };
+
+    let service_token = resolve_effective_gm_service_token(state).unwrap_or_default();
+    let dispatch_res = if service_token.is_empty() {
+        Err(crate::ai_client::AiDispatchError::InvalidBody(
+            "AI Player service token is not configured".to_string(),
+        ))
+    } else {
+        state
+            .ai_client
+            .dispatch_ai_player_turn(
+                &target_url,
+                &service_token,
+                ephemeral_key.as_deref(),
+                &payload,
+                ai_cfg.request_timeout_secs,
+            )
+            .await
+    };
+
     match dispatch_res {
         Ok(()) => return,
         Err(err) => {
@@ -1376,7 +1107,6 @@ pub async fn trigger_ai_player_turn(
         }
     }
 
-    // Deterministic offline fallback for unit/integration tests (`fail_fast_when_offline == false`)
     let Some(ctx) = ctx_opt else {
         return;
     };
@@ -1420,15 +1150,8 @@ pub async fn trigger_ai_player_turn(
             composition_time_ms: 35,
             is_edited: false,
         };
-        let _ = state.storage.log_chat_message(&ev).await;
-        state.auth.record_chat_event_to_db(session_id, &ev).await;
-        let pkt_str = json!({
-            "type": "CHAT_EVENT",
-            "event": ev
-        })
-        .to_string();
         state
-            .send_to_users(session_id, &delivery_ids, &pkt_str)
+            .publish_chat_message(session_id, &ev, &delivery_ids)
             .await;
 
         if auto_trigger_gm
@@ -1443,16 +1166,18 @@ pub async fn trigger_ai_player_turn(
         {
             trigger_ai_gm_chat_reply(
                 state,
-                session_id,
-                ctx.session_mode,
-                &ai_gm,
-                &entry.participant,
-                &ev.message_id,
-                "CHAT",
-                MessageVisibility::Public,
-                Some(ChannelContext::InCharacter),
-                &body,
-                &ctx.roster,
+                AiGmTurnTrigger {
+                    session_id,
+                    session_mode: ctx.session_mode,
+                    ai_gm: &ai_gm,
+                    triggering_player: &entry.participant,
+                    trigger_event_id: &ev.message_id,
+                    trigger_kind: AiTurnTriggerKind::Chat,
+                    visibility: MessageVisibility::Public,
+                    channel_context: Some(ChannelContext::InCharacter),
+                    context_text: &body,
+                    roster: &ctx.roster,
+                },
             )
             .await;
         }
@@ -1480,57 +1205,10 @@ pub async fn trigger_auto_ai_players_for_human_turn(
     }
 
     let prompt = format!(
-        "Fellow party member {} just declared: \"{}\". Declare your character's complementary action or roll for this party turn.",
-        human_actor.display_name, human_action_summary
+        "Fellow party member {} just declared: \"{human_action_summary}\". Declare your character's complementary action or roll for this party turn.",
+        human_actor.display_name
     );
     for entry in entries {
         trigger_ai_player_turn(state, session_id, &entry, &prompt, true).await;
     }
-}
-
-async fn post_ai_player_event_to_fastapi(
-    service_url: &str,
-    service_token: &str,
-    ephemeral_api_key: Option<&str>,
-    payload: &serde_json::Value,
-    connect_timeout_ms: u64,
-    request_timeout_secs: u64,
-) -> anyhow::Result<()> {
-    let base = service_url.trim().trim_end_matches('/');
-    let endpoint = if base.starts_with("http://") || base.starts_with("https://") {
-        format!("{base}/internal/ai-player/events")
-    } else {
-        format!("http://{base}/internal/ai-player/events")
-    };
-
-    let client = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_millis(
-            connect_timeout_ms.max(100),
-        ))
-        .timeout(std::time::Duration::from_secs(request_timeout_secs.max(1)))
-        .build()?;
-
-    let mut req_builder = client
-        .post(&endpoint)
-        .bearer_auth(service_token.trim())
-        .json(payload);
-    if let Some(k) = ephemeral_api_key.filter(|s| !s.trim().is_empty()) {
-        req_builder = req_builder.header("X-Satya-Provider-Key", k.trim());
-    }
-
-    let resp = req_builder.send().await.map_err(|err| {
-        if err.is_timeout() {
-            anyhow::anyhow!("Timed out awaiting AI Player response from {endpoint}")
-        } else {
-            anyhow::anyhow!("Connection to AI Player service at {endpoint} failed: {err}")
-        }
-    })?;
-
-    if !resp.status().is_success() {
-        anyhow::bail!(
-            "AI Player service at {endpoint} returned non-2xx response: {}",
-            resp.status()
-        );
-    }
-    Ok(())
 }

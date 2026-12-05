@@ -3026,6 +3026,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "satya-session-store"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "satya-campaign",
+ "satya-engine-character",
+ "satya-engine-core",
+ "satya-maps",
+ "satya-schema",
+ "satya-storage",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "satya-signaling"
 version = "0.1.0"
 dependencies = [
@@ -3048,6 +3072,7 @@ dependencies = [
  "satya-maps",
  "satya-rules-book",
  "satya-schema",
+ "satya-session-store",
  "satya-storage",
  "satya-web-ssr",
  "serde",

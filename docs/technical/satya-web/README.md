@@ -184,7 +184,7 @@ Because browser WebAssembly executes on a single UI thread, all mutable client s
 | :--- | :--- | :--- | :--- |
 | `satya.auth.token` | `"satya_tok_<uuid>"` | `auth_session.rs`, `session_persistence.rs` | Restores user via `GET /api/auth/me` on reload; cleared on logout or `401`. |
 | `satya.session.active` | JSON `{session_id, join_token, role}` | `session_persistence.rs` | Auto-resumes room via `POST /api/sessions/resume` + history replay. |
-| `satya.workspace.notebook_width_pct` | Float in `22.0..=72.0` | `webrtc.rs` | Persists `#notebook-column` width (`--col-left-track`); cleared on double-click. |
+| `satya.workspace.notebook_width_pct` | Float in `20.0..=78.0` | `webrtc.rs` | Persists `#notebook-column` width (`--col-left-track`); cleared on double-click. |
 | `satya.appearance.theme` | `"obsidian"` (`13` palettes) | `WASM_BOOTSTRAP_LOADER`, `menu.rs` | Synced onto `<html data-theme="...">` before first paint and on menu change. |
 | `satya.appearance.style` | `"default"` (`5` frames: `mil-spec`, `lcars`, `pulp`, `wehrmacht`) | `WASM_BOOTSTRAP_LOADER`, `menu.rs` | Synced onto `<html data-style="...">` for structural bezels independent of palette. |
 | `satya.appearance.density` | `"default"`, `"compact"`, `"spacious"` | `WASM_BOOTSTRAP_LOADER`, `menu.rs` | Synced onto `<html data-density="...">` (`--shell-pad-*`, `--workspace-gap`, `--card-pad`). |

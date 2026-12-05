@@ -17,8 +17,12 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
-/// Storage key persisting the user's custom `#notebook-column` width percentage (`22.0..=72.0`).
+/// Storage key persisting the user's custom `#notebook-column` width percentage (`20.0..=78.0`).
 const STORAGE_KEY_NOTEBOOK_WIDTH_PCT: &str = "satya.workspace.notebook_width_pct";
+const NOTEBOOK_WIDTH_MIN_PCT: f64 = 20.0;
+const NOTEBOOK_WIDTH_MAX_PCT: f64 = 78.0;
+const NOTEBOOK_WIDTH_MIN_PX: f64 = 240.0;
+const CENTER_COL_MIN_PX: f64 = 240.0;
 /// Storage key persisting the user's custom `#chat-card` height percentage (`20.0..=82.0`) inside `#center-column`.
 const STORAGE_KEY_CENTER_CHAT_HEIGHT_PCT: &str = "satya.workspace.center_chat_height_pct";
 const CENTER_CHAT_DEFAULT_PCT: f64 = 62.0;
@@ -718,24 +722,27 @@ pub fn satya_floating_header_keydown(pane_slug: String, ev: web_sys::KeyboardEve
     sync_floating_z_indices();
 }
 
-/// Restores a previously saved `#notebook-column` width percentage (`22.0..=72.0`) from `localStorage`.
+/// Restores a previously saved `#notebook-column` width percentage (`20.0..=78.0`) from `localStorage`.
 pub fn restore_saved_column_split() {
     if let Some(raw) = local_storage_get(STORAGE_KEY_NOTEBOOK_WIDTH_PCT)
         && let Ok(pct) = raw.trim().parse::<f64>()
     {
-        apply_column_split_pct(pct.clamp(22.0, 72.0));
+        apply_column_split_pct(pct);
     }
 }
 
 fn apply_column_split_pct(pct: f64) {
+    let clamped = pct.clamp(NOTEBOOK_WIDTH_MIN_PCT, NOTEBOOK_WIDTH_MAX_PCT);
     if let Some(ws) = get_element("workspace-panel").and_then(|e| e.dyn_into::<HtmlElement>().ok())
     {
-        let _ = ws
-            .style()
-            .set_property("--col-left-track", &format!("minmax(320px, {pct:.1}%)"));
-        let _ = ws
-            .style()
-            .set_property("--col-center-track", "minmax(300px, 1fr)");
+        let _ = ws.style().set_property(
+            "--col-left-track",
+            &format!("minmax({NOTEBOOK_WIDTH_MIN_PX:.0}px, {clamped:.1}%)"),
+        );
+        let _ = ws.style().set_property(
+            "--col-center-track",
+            &format!("minmax({CENTER_COL_MIN_PX:.0}px, 1fr)"),
+        );
     }
 }
 
@@ -769,6 +776,25 @@ pub fn satya_reset_column_resize() {
     refresh_active_notebook_stage_on_layout_change();
 }
 
+/// Computes `#notebook-column`'s clamped width percentage (`20.0..=78.0`) from a pointer X
+/// position in `#workspace-panel`, keeping both columns above `240px` and allowing Session Chat
+/// to shrink to roughly `20%–22%` minimum width.
+#[must_use]
+pub fn compute_column_split_pct(
+    client_x_px: f64,
+    ws_left_px: f64,
+    ws_width_px: f64,
+) -> Option<f64> {
+    if !client_x_px.is_finite() || !ws_left_px.is_finite() || !ws_width_px.is_finite() {
+        return None;
+    }
+    if ws_width_px < 640.0 {
+        return None;
+    }
+    let rel_x = (client_x_px - ws_left_px).max(NOTEBOOK_WIDTH_MIN_PX);
+    Some(((rel_x / ws_width_px) * 100.0).clamp(NOTEBOOK_WIDTH_MIN_PCT, NOTEBOOK_WIDTH_MAX_PCT))
+}
+
 pub(crate) fn handle_column_resize_move(ev: &web_sys::Event) {
     if !with_state(|st| st.layout.column_resizing) {
         return;
@@ -776,16 +802,13 @@ pub(crate) fn handle_column_resize_move(ev: &web_sys::Event) {
     let Some((client_x, _)) = extract_pointer_xy(ev) else {
         return;
     };
-    let Some(ws) = get_element("workspace-panel").and_then(|e| e.dyn_into::<HtmlElement>().ok())
-    else {
+    let Some(ws) = get_element("workspace-panel") else {
         return;
     };
-    let total_w = ws.offset_width() as f64;
-    if total_w < 640.0 {
+    let rect = ws.get_bounding_client_rect();
+    let Some(pct) = compute_column_split_pct(client_x, rect.left(), rect.width()) else {
         return;
-    }
-    let rel_x = (client_x - (ws.offset_left() as f64)).max(320.0);
-    let pct = ((rel_x / total_w) * 100.0).clamp(22.0, 72.0);
+    };
     apply_column_split_pct(pct);
     local_storage_set(STORAGE_KEY_NOTEBOOK_WIDTH_PCT, &format!("{pct:.1}"));
     refresh_active_notebook_stage_on_layout_change();
@@ -1171,5 +1194,28 @@ mod tests {
         assert_eq!(step_center_row_split_pct(62.0, -3.0), 59.0);
         assert_eq!(step_center_row_split_pct(21.0, -8.0), CENTER_CHAT_MIN_PCT);
         assert_eq!(step_center_row_split_pct(78.0, 8.0), CENTER_CHAT_MAX_PCT);
+    }
+
+    #[test]
+    fn test_column_split_clamping() {
+        // Wide workspace (1920px): dragging far right clamps to 78.0% (~22% left for Session Chat).
+        assert_eq!(
+            compute_column_split_pct(1850.0, 0.0, 1920.0),
+            Some(NOTEBOOK_WIDTH_MAX_PCT)
+        );
+        // Wide workspace (1920px): dragging far left clamps to 20.0%.
+        assert_eq!(
+            compute_column_split_pct(100.0, 0.0, 1920.0),
+            Some(NOTEBOOK_WIDTH_MIN_PCT)
+        );
+        // Narrower workspace (1000px): min px floor (240px) yields 24.0%.
+        assert_eq!(compute_column_split_pct(50.0, 0.0, 1000.0), Some(24.0));
+        // Midpoint drag with non-zero left offset.
+        assert_eq!(compute_column_split_pct(700.0, 200.0, 1000.0), Some(50.0));
+        // Narrow workspace (< 640px) and non-finite inputs return None.
+        assert!(compute_column_split_pct(300.0, 0.0, 600.0).is_none());
+        assert!(compute_column_split_pct(f64::NAN, 0.0, 1200.0).is_none());
+        assert!(compute_column_split_pct(500.0, f64::INFINITY, 1200.0).is_none());
+        assert!(compute_column_split_pct(500.0, 0.0, f64::NAN).is_none());
     }
 }

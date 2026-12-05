@@ -2,47 +2,39 @@
 //! isolation & rally budget, and continuous Tactical Map authoring / movement / visibility filtering.
 
 use super::*;
+use crate::test_support::TestHarness;
 use satya_schema::{
-    ChannelContext, GmMapUpdateRequest, MessageVisibility, Participant, SessionMode, SessionRole,
+    AiProviderKind, AiTurnTriggerKind, ChannelContext, GmMapUpdateRequest, MessageVisibility,
+    Participant, SessionMode, SessionRole,
 };
-use satya_storage::StorageConfig;
-use uuid::Uuid;
 
 #[tokio::test]
 async fn test_ai_gm_fail_fast_when_offline_emits_system_log_and_notice() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_failfast_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_failfast.db")
-        .to_string_lossy()
-        .to_string();
-    // Enable fail-fast behavior and point to an unreachable local port
-    cfg.ai_gm.fail_fast_when_offline = true;
-    cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
+    let h = TestHarness::with_config("satya_sig_failfast", |_, cfg| {
+        // Enable fail-fast behavior and point to an unreachable local port
+        cfg.ai_gm.fail_fast_when_offline = true;
+        cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    })
+    .await;
+    let state = &h.state;
     let gm = Participant::human("u-gm-ff", "gm_sean", "Sean (GM)", SessionRole::Gm);
     let ai_gm = Participant::ai_gm("ep-failfast", "ollama/qwen2.5:14b", "harsh-reality-arbiter");
     let roster = vec![gm.clone(), ai_gm.clone()];
 
     trigger_ai_gm_chat_reply(
-        &state,
-        "ep-failfast",
-        SessionMode::Ttrpg,
-        &ai_gm,
-        &gm,
-        "ev-trigger-1",
-        "CHAT",
-        MessageVisibility::GmOnly,
-        Some(ChannelContext::InCharacter),
-        "Check Captain Vance's leadership TN",
-        &roster,
+        state,
+        crate::gm_api::AiGmTurnTrigger {
+            session_id: "ep-failfast",
+            session_mode: SessionMode::Ttrpg,
+            ai_gm: &ai_gm,
+            triggering_player: &gm,
+            trigger_event_id: "ev-trigger-1",
+            trigger_kind: AiTurnTriggerKind::Chat,
+            visibility: MessageVisibility::GmOnly,
+            channel_context: Some(ChannelContext::InCharacter),
+            context_text: "Check Captain Vance's leadership TN",
+            roster: &roster,
+        },
     )
     .await;
 
@@ -52,28 +44,16 @@ async fn test_ai_gm_fail_fast_when_offline_emits_system_log_and_notice() {
 
     let chat_logs = metrics.iter().find(|m| m.topic == "chat-messages").unwrap();
     assert_eq!(chat_logs.total_messages_ingested, 1);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_ai_player_spawn_step_context_isolation_and_rally_budget() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_ai_player_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_ai_player.db")
-        .to_string_lossy()
-        .to_string();
-    cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sig_ai_player", |_, cfg| {
+        cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let p1 = state
         .auth
@@ -87,14 +67,20 @@ async fn test_ai_player_spawn_step_context_isolation_and_rally_budget() {
         .unwrap();
     let _enter = state
         .auth
-        .create_session(
+        .create_session_with_params(
             &p1_user,
-            "ep-ai-player-1",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Player,
-            Some("Sara (Valkyrie)".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-ai-player-1",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Player,
+                display_name_override: Some("Sara (Valkyrie)".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -137,7 +123,7 @@ async fn test_ai_player_spawn_step_context_isolation_and_rally_budget() {
                 display_name: Some("Kaelen Voss (AI Player)".to_string()),
                 character_id: None,
                 persona_prompt: Some("Recon scout".to_string()),
-                provider: Some("ollama".to_string()),
+                provider: Some(AiProviderKind::Ollama),
                 model_id: Some("gemma4:12b".to_string()),
                 service_url: None,
                 auto_respond: true,
@@ -167,7 +153,7 @@ async fn test_ai_player_spawn_step_context_isolation_and_rally_budget() {
             "Authorization",
             format!(
                 "Bearer {}",
-                crate::gm_api::resolve_effective_gm_service_token(&state).unwrap()
+                crate::gm_api::resolve_effective_gm_service_token(state).unwrap()
             ),
         )
         .body(axum::body::Body::empty())
@@ -208,27 +194,13 @@ async fn test_ai_player_spawn_step_context_isolation_and_rally_budget() {
     assert!(!state.try_consume_ai_rally_turn("ep-ai-player-1", 2).await);
     state.reset_ai_rally_counter("ep-ai-player-1").await;
     assert!(state.try_consume_ai_rally_turn("ep-ai-player-1", 2).await);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_tactical_map_generation_token_move_wall_collision_and_gm_only_filtering() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_map3d_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_map3d.db")
-        .to_string_lossy()
-        .to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_sig_map3d").await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm_auth = state
         .auth
@@ -242,14 +214,20 @@ async fn test_tactical_map_generation_token_move_wall_collision_and_gm_only_filt
         .unwrap();
     let _ = state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "ep-map-3d",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("Sean (GM)".to_string()),
-            false,
+            crate::CreateSessionParams {
+                session_id: "ep-map-3d",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("Sean (GM)".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -832,29 +810,17 @@ async fn test_tactical_map_generation_token_move_wall_collision_and_gm_only_filt
         .await
         .unwrap();
     assert_eq!(p1_editor_resp.status(), axum::http::StatusCode::FORBIDDEN);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_observer_ai_gm_session_isolation_escalation_blocks_and_autonomous_rally() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_obs_wave1_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_obs_wave1.db")
-        .to_string_lossy()
-        .to_string();
-    cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let h = TestHarness::with_config("satya_sig_obs_wave1", |_, cfg| {
+        cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
 
     let obs_auth = state
         .auth
@@ -881,28 +847,40 @@ async fn test_observer_ai_gm_session_isolation_escalation_blocks_and_autonomous_
     assert!(
         state
             .auth
-            .create_session(
+            .create_session_with_params(
                 &obs_user,
-                "ep-obs-wave1",
-                "room-pass",
-                SessionMode::Ttrpg,
-                SessionRole::Observer,
-                Some("Observer One".to_string()),
-                false,
+                crate::CreateSessionParams {
+                    session_id: "ep-obs-wave1",
+                    session_password: "room-pass",
+                    session_mode: SessionMode::Ttrpg,
+                    role: SessionRole::Observer,
+                    display_name_override: Some("Observer One".to_string()),
+                    enable_ai_gm: false,
+                    campaign_id: None,
+                    title: None,
+                    is_discoverable: false,
+                    allow_join_requests: false,
+                },
             )
             .await
             .is_err()
     );
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &obs_user,
-            "ep-obs-wave1",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Observer,
-            Some("Observer One".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-obs-wave1",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Observer,
+                display_name_override: Some("Observer One".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -1291,7 +1269,7 @@ async fn test_observer_ai_gm_session_isolation_escalation_blocks_and_autonomous_
                     display_name: None,
                     character_id: None,
                     persona_prompt: Some("Field medic".to_string()),
-                    provider: Some("ollama".to_string()),
+                    provider: Some(AiProviderKind::Ollama),
                     model_id: Some("gemma4:12b".to_string()),
                     service_url: None,
                     auto_respond: true,
@@ -1412,29 +1390,17 @@ async fn test_observer_ai_gm_session_isolation_escalation_blocks_and_autonomous_
         .await
         .unwrap();
     assert!(vault_end.is_none());
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_w5_surv_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_w5_surv.db")
-        .to_string_lossy()
-        .to_string();
-    cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
-    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(&state).unwrap();
+    let h = TestHarness::with_config("satya_sig_w5_surv", |_, cfg| {
+        cfg.ai_gm.service_url = "http://127.0.0.1:59999".to_string();
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+    let gm_svc_tok = crate::gm_api::resolve_effective_gm_service_token(state).unwrap();
 
     let gm_auth = state
         .auth
@@ -1469,14 +1435,20 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
 
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "ep-wave5-surv",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("GM".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-wave5-surv",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("GM".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -1670,27 +1642,13 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
         obs_chats.iter().all(|c| !c.body.contains("[Passive")),
         "Observer must never receive player-private passive perception whispers: {obs_chats:?}"
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_combat_sync_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_combat_sync.db")
-        .to_string_lossy()
-        .to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_sig_combat_sync").await;
+    let state = &h.state;
+    let app = &h.app;
 
     let _gm_auth = state
         .auth
@@ -1725,14 +1683,20 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
 
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "ep-combat-sync",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("GM".to_string()),
-            true,
+            crate::CreateSessionParams {
+                session_id: "ep-combat-sync",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("GM".to_string()),
+                enable_ai_gm: true,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -1881,27 +1845,13 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
     .await
     .unwrap();
     assert_eq!(obs_resp.status(), axum::http::StatusCode::FORBIDDEN);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_map_vault_save_list_get_export_delete_and_session_load() {
-    let mut cfg = StorageConfig::default();
-    let temp_dir = std::env::temp_dir().join(format!("satya_sig_map_vault_{}", Uuid::now_v7()));
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    cfg.auth.database_url = temp_dir
-        .join("users_map_vault.db")
-        .to_string_lossy()
-        .to_string();
-
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_sig_map_vault").await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm_auth = state
         .auth
@@ -2205,14 +2155,20 @@ async fn test_map_vault_save_list_get_export_delete_and_session_load() {
         .unwrap();
     let _ = state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_user,
-            "ep-map-load-1",
-            "pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            Some("Sean".to_string()),
-            false,
+            crate::CreateSessionParams {
+                session_id: "ep-map-load-1",
+                session_password: "pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("Sean".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -2365,6 +2321,4 @@ async fn test_map_vault_save_list_get_export_delete_and_session_load() {
     assert_eq!(saved_maps_metric.topic_id, 11);
     assert_eq!(saved_maps_metric.total_messages_ingested, 8);
     assert!(saved_maps_metric.flushed_batches_count >= 1);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }

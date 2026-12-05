@@ -1,5 +1,4 @@
-use crate::build_router;
-use crate::state::SignalingAppState;
+use crate::test_support::TestHarness;
 use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, HeaderValue, Request, StatusCode, header},
@@ -10,23 +9,18 @@ use satya_schema::{
     SaveMapRequest, SessionHistorySnapshot, SessionMode, SessionRole, SessionSnapshotBundle,
     UpsertGmMemoryRequest,
 };
-use satya_storage::StorageConfig;
 use serde_json::json;
 use sqlx::Row;
 use tower::ServiceExt;
-use uuid::Uuid;
-
-fn new_temp_dir(prefix: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("{prefix}_{}", Uuid::now_v7()))
-}
 
 #[tokio::test]
 async fn test_wave2_demo_seeding_disabled_uniform_login_error_and_password_policy() {
-    let temp_dir = new_temp_dir("satya_sec_auth");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_auth", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     // Demo accounts are NOT seeded when seed_demo_accounts = Some(false).
     assert!(
@@ -86,19 +80,18 @@ async fn test_wave2_demo_seeding_disabled_uniform_login_error_and_password_polic
         .to_string();
     assert_eq!(err_unknown, "Invalid username or password");
     assert_eq!(err_wrong_pw, "Invalid username or password");
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave2_login_rate_limit_retry_after_and_xff_spoof_ignored() {
-    let temp_dir = new_temp_dir("satya_sec_ratelimit");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    cfg.quotas.max_logins_per_username_per_min = 3;
-    cfg.quotas.max_logins_per_ip_per_min = 100;
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_ratelimit", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+        cfg.quotas.max_logins_per_username_per_min = 3;
+        cfg.quotas.max_logins_per_ip_per_min = 100;
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     state
         .auth
@@ -159,17 +152,16 @@ async fn test_wave2_login_rate_limit_retry_after_and_xff_spoof_ignored() {
     let extracted =
         crate::rate_limit::extract_client_ip(&hdrs, Some("198.51.100.7".parse().unwrap()));
     assert_eq!(extracted, "198.51.100.7");
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
-    let temp_dir = new_temp_dir("satya_sec_tokens_ws");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_tokens_ws", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let reg1 = state
         .auth
@@ -188,14 +180,20 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         .unwrap();
     let (join_tok, claims_participant, _) = state
         .auth
-        .create_session(
+        .create_session_with_params(
             &user,
-            "sec-ws-room",
-            "room-pass",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            false,
+            crate::CreateSessionParams {
+                session_id: "sec-ws-room",
+                session_password: "room-pass",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -254,11 +252,11 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
     assert!(crate::security::verify_ws_origin(&same_origin_hdrs).is_ok());
 
     // Direct ticket consumption succeeds once; replay returns 401.
-    let (consumed_claims, _) = crate::ws::consume_ws_session_ticket(&state, Some(&ticket))
+    let (consumed_claims, _) = crate::ws::consume_ws_session_ticket(state, Some(&ticket))
         .await
         .expect("first WS ticket use should succeed");
     assert_eq!(consumed_claims.session_id, "sec-ws-room");
-    let replay_err = crate::ws::consume_ws_session_ticket(&state, Some(&ticket))
+    let replay_err = crate::ws::consume_ws_session_ticket(state, Some(&ticket))
         .await
         .unwrap_err();
     assert_eq!(replay_err.0, StatusCode::UNAUTHORIZED);
@@ -316,17 +314,16 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
             .await
             .is_none()
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave2_security_headers_and_authenticated_maps_route() {
-    let temp_dir = new_temp_dir("satya_sec_headers");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_headers", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let index_resp = app
         .clone()
@@ -408,17 +405,16 @@ async fn test_wave2_security_headers_and_authenticated_maps_route() {
         .await
         .unwrap();
     assert_eq!(trav_map.status(), StatusCode::BAD_REQUEST);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
-    let temp_dir = new_temp_dir("satya_sec_privacy");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_privacy", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm = state
         .auth
@@ -584,19 +580,18 @@ async fn test_wave3_directory_privacy_join_request_discoverability_and_purge() {
             .await
             .unwrap();
     assert_eq!(mem_cnt, 0);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave3_fail_closed_service_token_ssrf_and_crlf_api_key_guards() {
-    let temp_dir = new_temp_dir("satya_sec_ssrf");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    cfg.ai_gm.service_token = String::new();
-    cfg.ai_gm.allow_dev_service_token_fallback = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_ssrf", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+        cfg.ai_gm.service_token = String::new();
+        cfg.ai_gm.allow_dev_service_token_fallback = Some(false);
+    })
+    .await;
+    let _state = &h.state;
+    let app = &h.app;
 
     // Fail-closed: empty service_token + allow_dev_service_token_fallback = Some(false) rejects dev token.
     let res = app
@@ -670,17 +665,16 @@ async fn test_wave3_fail_closed_service_token_ssrf_and_crlf_api_key_guards() {
     assert!(
         crate::player_ai_api::validate_ai_player_service_url("http://127.0.0.1:8091", &[]).is_ok()
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() {
-    let temp_dir = new_temp_dir("satya_sec_wave4");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_wave4", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
 
     let gm_a = state
         .auth
@@ -776,27 +770,39 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
     // 3. Cross-session GM memory IDOR: GM B cannot overwrite or delete GM A's memory_id.
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_a_acc,
-            "room-a",
-            "pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            false,
+            crate::CreateSessionParams {
+                session_id: "room-a",
+                session_password: "pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
     state
         .auth
-        .create_session(
+        .create_session_with_params(
             &gm_b_acc,
-            "room-b",
-            "pw",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            false,
+            crate::CreateSessionParams {
+                session_id: "room-b",
+                session_password: "pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: None,
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: None,
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
         )
         .await
         .unwrap();
@@ -960,27 +966,21 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
         .await
         .unwrap();
     assert_eq!(big_resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
 async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
-    let temp_dir = new_temp_dir("satya_sec_recovery");
-    let mut cfg = StorageConfig::default();
-    cfg.auth.seed_demo_accounts = Some(false);
-    cfg.quotas.max_recovery_requests_per_ip_per_hour = 20;
-    cfg.quotas.max_recovery_requests_per_identifier_per_hour = 3;
-    cfg.quotas.max_recovery_requests_per_email_per_window = 2;
-    cfg.quotas.recovery_email_window_mins = 60;
-    for topic_cfg in cfg.topics.values_mut() {
-        topic_cfg.local_path = temp_dir
-            .join(&topic_cfg.local_path)
-            .to_string_lossy()
-            .to_string();
-    }
-    let state = SignalingAppState::new(cfg, &temp_dir).await.unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::with_config("satya_sec_recovery", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+        cfg.quotas.max_recovery_requests_per_ip_per_hour = 20;
+        cfg.quotas.max_recovery_requests_per_identifier_per_hour = 3;
+        cfg.quotas.max_recovery_requests_per_email_per_window = 2;
+        cfg.quotas.recovery_email_window_mins = 60;
+    })
+    .await;
+    let temp_dir = &h.temp_dir;
+    let state = &h.state;
+    let app = &h.app;
 
     let alice = state
         .auth
@@ -1354,8 +1354,6 @@ async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
         inspected_files >= 1,
         "expected flushed .avro files under account-security"
     );
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[allow(dead_code)]

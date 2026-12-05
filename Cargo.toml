@@ -11,6 +11,7 @@ members = [
     "crates/satya-maps",
     "crates/satya-campaign",
     "crates/satya-storage",
+    "crates/satya-session-store",
     "crates/satya-signaling",
     "crates/satya-web",
     "crates/satya-map-art",

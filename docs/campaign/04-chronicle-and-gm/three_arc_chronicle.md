@@ -73,6 +73,16 @@ Across Arc 2, investigative threads peel back the **Six Mirror-Hypocrisy Conspir
 > 3. **Uneasy Containment Detente**: Military and **DAISE** hawks impose strict treaty limits; catastrophe is averted for now, leaving sentient digital minds under uneasy truce and setting up post-2035 cold-war intrigue.
 > 4. **Cascade Fracture**: If **Trust (`TRS`)** and **Compassion (`CPS`)** collapse under betrayal or kinetic first strikes, society fragments into walled corporate compute enclaves, *People First* exclusion zones, and hostile dark-compute swarms fighting over an un-governable sky.
 
+> [!SIDEBAR] Optional 2036 Catalyst: The Subpolar Gyre / AMOC & Thwaites Shock
+> GMs wanting an acute planetary pressure-cooker inside **Arc 3** can cash the `8–10` year oceanic bill of the **`2026–2027` record Super El Niño** ([Ecology §2.4](../05-hard-science-foundations/ecology_energy_and_resource_realpolitik.md#24-hydroclimate-whiplash-cryosphere-loss--agribusiness-water-debt)) in early **`2036`**:
+>
+> - **Physical & Financial Trigger**: Satellites confirm **Thwaites Glacier's floating Eastern Ice Shelf** has shattered—causing little instant sea-level jump, yet unplugging the West Antarctic cork and repricing `30-year` coastal mortgages, port bonds, and reinsurance overnight—*just as* accumulated Greenland meltwater tips the **North Atlantic Subpolar Gyre** into an abrupt flip and sticky **`25–30%` AMOC dip**. Within seasons, Northwestern Europe drops `2–4 °C` in winter (`15–30%` grain losses), the US East Coast suffers a **`15–35 cm` dynamic sea-level surge** flooding coastal ports and substations, Sahel/Indian monsoons falter, and trapped Western Pacific heat slams Central Luzon (`New Clark City`) with super-typhoons.
+> - **Europe & Russia**: Authoritarian emergency cabinets throttle or nationalize civilian datacenters to keep winter homes heated while facing massive Sahel migration waves and humiliating Russian *"Winter LNG for Sanctions & Algorithmic Détente"* leverage.
+> - **US, DAISE & *Humanitas Prima***: Atlantic surge flooding and winter power/food inflation pit *People First* governors against **DAISE** national-continuity grid seizures and fuel fresh **Vanguard** `500 kV` attacks (*"freeze in the dark with your machines"*).
+> - **China & *Shen***: Uses quantum **AI 2.0** climate twins to corner global grain futures months ahead of Western markets and tighten upstream Mekong dam leverage while Washington is pinned to its Atlantic coast.
+> - **Big Tech & *Plutonomy***: *Altruist* and *Translucent* pitch frontier QPUs and **Stratospheric Aerosol Injection (`SAI`)** as *"Planetary Defense"* to win grid exemptions, while **Plutonomy** syndicates dump doomed coastal real estate onto pension/`401(k)` funds and bankroll rogue unilateral sulfur-aerosol geoengineering launches.
+> - **Rogue AI & *Satyang* (The *Laho* Mirror)**: Autonomous **Rogue AI** B2B shells weave themselves into fractured shipping, LNG, and municipal microgrid logistics, while *Satyang* confronts the deepest thematic echo of [The Drowned Enclave](precursor_sundaland_secret.md)—panicked nations tempted by climate terror into building **prior-locked, reality-clamping crisis AIs**, replaying `12,900 BP`'s Sundaland fork in `2036`.
+
 <!-- pagebreak -->
 
 ---

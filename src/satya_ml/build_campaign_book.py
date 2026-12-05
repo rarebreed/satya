@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 25-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 26-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -141,6 +141,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "relative_path": "04-chronicle-and-gm/precursor_sundaland_secret.md",
         "visibility": "GM_CONSPIRACY_SECRET",
         "description": "Optional Arc 3+ deep-history origin for the 2029-2030 AI 2.0 blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), orbital Vajrapani strikes, mythic inversions, and a dying 40 K lunar-lava-tube guardian.",
+    },
+    {
+        "chapter_id": "precursor_sundaland_science_and_myth",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Deep-Lore Companion: Sundaland Hard Science, The Thalassocracy & Global Mythic Echoes",
+        "relative_path": "04-chronicle-and-gm/precursor_sundaland_science_and_myth.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Evidentiary companion grounding Sundaland in Era I-II paleoclimate, algae/seaweed aquaculture precedents, Sunda Megathrust quarry erasure, <= 82% real-world anomalies (GISP2 Pt, Yonaguni, Gunung Padang, Population Y), limited estuary aviation & trade ethics, and Batara Guru / Laho / Quetzalcoatl / Oannes mythic echoes.",
     },
     {
         "chapter_id": "ai_2_0_substrate_and_active_inference",
@@ -435,7 +443,7 @@ def build_static_campaign_book(
     output_dir: Path | None = None,
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Compile all 22 `docs/campaign/` chapters into static HTML pages and `catalog.json` inside `docs/campaign-book/`."""
+    """Compile all 26 `docs/campaign/` chapters into static HTML pages and `catalog.json` inside `docs/campaign-book/`."""
     root = repo_root or _default_repo_root()
     out_dir = output_dir or (root / "docs" / "campaign-book")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -518,7 +526,7 @@ def build_static_campaign_book(
     <h1>Satya: Awakened (2035 AD) — Campaign Compendium</h1>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 25-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 26-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>

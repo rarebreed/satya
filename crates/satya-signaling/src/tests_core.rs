@@ -1,40 +1,32 @@
 //! Core unit and integration tests for `satya-signaling`: user authentication,
 //! RBAC, WebRTC disconnect lifecycle, AI GM Co-Pilot vs. Autonomous modes, and fail-fast handling.
 
-use super::*;
+use crate::test_support::TestHarness;
+use crate::{SignalingAppState, should_trigger_ai_gm_for_chat, should_trigger_ai_gm_for_roll};
 use axum::http::StatusCode;
+use satya_engine::{CarryMode, Triad};
 use satya_schema::{
-    AccountRole, AiGmOperatingMode, AiGmProviderConfig, AiGmTurnStatus, ChannelContext,
-    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest, MessageVisibility,
-    SessionMode, SessionRole,
+    AccountRole, AiGmOperatingMode, AiGmProviderConfig, AiGmTurnStatus, AiProviderKind,
+    ChannelContext, GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest,
+    GmSessionLogEntry, GmTrajectoryReportRequest, MessageVisibility, SessionRole,
 };
-use satya_storage::StorageConfig;
 use serde_json::json;
-use uuid::Uuid;
 
 #[tokio::test]
 async fn test_user_auth_session_password_and_private_message_isolation() {
-    let temp_dir = std::env::temp_dir().join(format!("satya_signaling_test_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
+    let h = TestHarness::new("satya_signaling_test").await;
+    let state = &h.state;
 
     // 1. Register and authenticate users
-    let gm_auth = state
-        .auth
-        .register_user("gm_test", "strong-pass-1", "GM Arbiter")
-        .await
-        .unwrap();
-    let p1_auth = state
-        .auth
-        .register_user("player_one", "strong-pass-2", "Player One")
-        .await
-        .unwrap();
-    let p2_auth = state
-        .auth
-        .register_user("player_two", "strong-pass-3", "Player Two")
-        .await
-        .unwrap();
+    let (gm_auth, _) = h
+        .register_and_login("gm_test", "strong-pass-1", "GM Arbiter", Some(AccountRole::Gm))
+        .await;
+    let (_p1_auth, p1_user) = h
+        .register_and_login("player_one", "strong-pass-2", "Player One", None)
+        .await;
+    let (_p2_auth, p2_user) = h
+        .register_and_login("player_two", "strong-pass-3", "Player Two", None)
+        .await;
 
     // Re-login returns the exact same persistent user_id
     let gm_relogin = state
@@ -46,34 +38,20 @@ async fn test_user_auth_session_password_and_private_message_isolation() {
 
     let gm_user = state
         .auth
-        .set_user_account_role("gm_test", AccountRole::Gm)
-        .await
-        .unwrap();
-    let p1_user = state
-        .auth
-        .verify_auth_token(&p1_auth.auth_token)
-        .await
-        .unwrap();
-    let p2_user = state
-        .auth
-        .verify_auth_token(&p2_auth.auth_token)
+        .verify_auth_token(&gm_auth.auth_token)
         .await
         .unwrap();
 
     // 2. Host/GM creates a password-protected session
-    let (_, gm_part, _) = state
-        .auth
+    let (_, gm_part, _) = h
         .create_session(
             &gm_user,
             "camp-alpha",
             "secret-room-pw",
-            SessionMode::Ttrpg,
             SessionRole::Gm,
-            None,
             true,
         )
-        .await
-        .unwrap();
+        .await;
 
     // 3. Joining with wrong session password fails
     let bad_join = state
@@ -129,7 +107,6 @@ async fn test_user_auth_session_password_and_private_message_isolation() {
     assert!(delivery_ids.contains(&p2_part.user_id));
     assert!(!delivery_ids.contains(&gm_part.user_id));
 
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[tokio::test]
@@ -138,11 +115,9 @@ async fn test_axum_http_endpoints_and_leptos_render() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_router_test_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_router_test").await;
+    let state = &h.state;
+    let app = &h.app;
 
     // 1. Verify Leptos HTML SSR shell renders at GET /
     let res = app
@@ -219,6 +194,7 @@ async fn test_axum_http_endpoints_and_leptos_render() {
     assert_eq!(res_rules.status(), StatusCode::OK);
 
     let res_tasks_ch = app
+        .clone()
         .oneshot(
             Request::builder()
                 .uri("/api/rules/tasks")
@@ -241,7 +217,7 @@ async fn test_axum_http_endpoints_and_leptos_render() {
     );
     assert_eq!(schema_reg_topic.flushed_batches_count, 1);
 
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    drop(h);
 }
 
 #[tokio::test]
@@ -251,59 +227,25 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
     use satya_schema::{CombatStance, TokenPlacement};
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_gm_api_test_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_gm_api_test").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let gm_auth = state
-        .auth
-        .authenticate_user("gm_sean", "satya-truth-2026")
-        .await
-        .unwrap();
-    let sara_auth = state
-        .auth
-        .authenticate_user("sara_valkyrie", "satya-truth-2026")
-        .await
-        .unwrap();
-
-    let gm_user = state
-        .auth
-        .verify_auth_token(&gm_auth.auth_token)
-        .await
-        .unwrap();
-    let sara_user = state
-        .auth
-        .verify_auth_token(&sara_auth.auth_token)
-        .await
-        .unwrap();
+    let (gm_auth, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
+    let (sara_auth, sara_user) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
 
     // 1. Create a Co-Pilot session (`TTRPG_GM_AI`: Human GM + AI GM + Player)
-    state
-        .auth
-        .create_session(
-            &gm_user,
-            "ep1-copilot",
-            "orbital-7",
-            SessionMode::Ttrpg,
-            SessionRole::Gm,
-            None,
-            true,
-        )
-        .await
-        .unwrap();
-    let (_, _, sara_part, copilot_roster) = state
-        .auth
-        .join_session(
-            &sara_user,
-            "ep1-copilot",
-            "orbital-7",
-            SessionRole::Player,
-            None,
-        )
-        .await
-        .unwrap();
+    h.create_session(
+        &gm_user,
+        "ep1-copilot",
+        "orbital-7",
+        SessionRole::Gm,
+        true,
+    )
+    .await;
+    let (_, _, sara_part, copilot_roster) = h
+        .join_session(&sara_user, "ep1-copilot", "orbital-7", SessionRole::Player, None)
+        .await;
 
     let ai_gm_part = copilot_roster
         .iter()
@@ -351,15 +293,15 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         "How do we do combat? Are we at tick 0 now? how do I use my Tempo, Control and Force pool here?",
     ));
     let (triad_res, triad_env) = crate::gm_api::evaluate_roll_combat_action_and_triad(
-        Some("snap_shot"),
-        Some(5),
-        Some(3),
-        Some(3),
-        Some(CombatStance::RangedSnap),
-        12,
-        3,
-        0,
-        0.0,
+        crate::gm_api::CombatRollActionInput {
+            combat_technique: Some("snap_shot"),
+            triad_override: Triad::new(Some(5), Some(3), Some(3)),
+            combat_stance: Some(CombatStance::RangedSnap),
+            skill_c: 12,
+            skill_n: 3,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+        },
     )
     .expect("snap_shot with T/C/F should evaluate");
     assert_eq!(triad_res.technique.as_str(), "snap_shot");
@@ -374,7 +316,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
         .body(Body::from(
             serde_json::to_string(&AiGmProviderConfig {
-                provider: "google_genai".to_string(),
+                provider: AiProviderKind::GoogleGenAi,
                 model_id: "gemini-2.5-flash".to_string(),
                 vision_model_id: Some("gemini-2.5-flash".to_string()),
                 temperature: 0.3,
@@ -510,7 +452,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
                         delta_over: None,
                         gm_resistance_mode: None,
                         tie_rule: None,
-                        carry_mode: Some("markov_step".to_string()),
+                        carry_mode: Some(CarryMode::MarkovStep),
                         botch_rule: None,
                         combat_stance: Some(CombatStance::RangedSnap),
                         combat_technique: Some("snap_shot".to_string()),
@@ -590,6 +532,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
     assert_eq!(chat_res.status(), StatusCode::OK);
 
     let traj_res = app
+        .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
@@ -604,7 +547,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
                         trigger_actor: sara_part.clone(),
                         trigger_event_id: "msg-1".to_string(),
                         trigger_summary: "Look up Captain Vance".to_string(),
-                        llm_provider: "google_genai".to_string(),
+                        llm_provider: AiProviderKind::GoogleGenAi,
                         reasoning_model_id: "gemini-2.5-flash".to_string(),
                         vision_model_id: None,
                         ruleset_engine_id: "satya-d20".to_string(),
@@ -676,7 +619,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         AiGmOperatingMode::Autonomous
     );
 
-    let _ = std::fs::remove_dir_all(&temp_dir);
+    drop(h);
 }
 
 #[tokio::test]
@@ -685,49 +628,27 @@ async fn test_session_leave_and_user_logout_emit_disconnect_events() {
     use axum::http::Request;
     use tower::ServiceExt;
 
-    let temp_dir = std::env::temp_dir().join(format!("satya_disconnect_test_{}", Uuid::new_v4()));
-    let state = SignalingAppState::new(StorageConfig::default(), &temp_dir)
-        .await
-        .unwrap();
-    let app = build_router(state.clone());
+    let h = TestHarness::new("satya_disconnect_test").await;
+    let state = &h.state;
+    let app = &h.app;
 
-    let gm_auth = state
-        .auth
-        .register_user("gm_disc", "strong-pass-1", "GM Sean")
-        .await
-        .unwrap();
-    let p1_auth = state
-        .auth
-        .register_user("p1_disc", "strong-pass-2", "Player Sara")
-        .await
-        .unwrap();
+    let (gm_auth, gm_user) = h
+        .register_and_login("gm_disc", "strong-pass-1", "GM Sean", Some(AccountRole::Gm))
+        .await;
+    let (p1_auth, p1_user) = h
+        .register_and_login("p1_disc", "strong-pass-2", "Player Sara", None)
+        .await;
 
-    let gm_user = state
-        .auth
-        .set_user_account_role("gm_disc", AccountRole::Gm)
-        .await
-        .unwrap();
-    let p1_user = state
-        .auth
-        .verify_auth_token(&p1_auth.auth_token)
-        .await
-        .unwrap();
-
-    let (gm_join_tok, _, _) = state
-        .auth
+    let (gm_join_tok, _, _) = h
         .create_session(
             &gm_user,
             "ep-disconnect",
             "room-secret",
-            SessionMode::Ttrpg,
             SessionRole::Gm,
-            None,
             true,
         )
-        .await
-        .unwrap();
-    let (p1_join_tok, _, _, roster_before) = state
-        .auth
+        .await;
+    let (p1_join_tok, _, _, roster_before) = h
         .join_session(
             &p1_user,
             "ep-disconnect",
@@ -735,8 +656,7 @@ async fn test_session_leave_and_user_logout_emit_disconnect_events() {
             SessionRole::Player,
             None,
         )
-        .await
-        .unwrap();
+        .await;
     assert_eq!(roster_before.len(), 3); // GM + Player 1 + AI GM
 
     // 1. Player 1 disconnects from the session via POST /api/sessions/leave
@@ -776,7 +696,7 @@ async fn test_session_leave_and_user_logout_emit_disconnect_events() {
             .unwrap(),
         ))
         .unwrap();
-    let logout_res = app.oneshot(logout_req).await.unwrap();
+    let logout_res = app.clone().oneshot(logout_req).await.unwrap();
     assert_eq!(logout_res.status(), StatusCode::OK);
 
     // GM's auth token and join token are both revoked
@@ -804,8 +724,6 @@ async fn test_session_leave_and_user_logout_emit_disconnect_events() {
         .unwrap();
     // Events: P1 PeerDisconnected (1) + GM PeerDisconnected (2)
     assert_eq!(webrtc_metrics.total_messages_ingested, 2);
-
-    let _ = std::fs::remove_dir_all(&temp_dir);
 }
 
 #[test]

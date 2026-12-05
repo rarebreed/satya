@@ -1,47 +1,42 @@
 //! HTTP REST handlers for Leptos SSR shell rendering, user authentication (`/api/auth/*`),
 //! session creation/joining/leaving (`/api/sessions/*`), and admin storage metrics (`/api/storage/*`).
 
-use crate::email_notifier::OutboundEmail;
-use crate::rate_limit::extract_client_ip;
-use crate::state::SignalingAppState;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
 use axum::{
     Json,
     extract::{ConnectInfo, Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{Html, IntoResponse},
+    http::HeaderMap,
+    response::Html,
 };
 use satya_rules_book::{build_rules_catalog_response, get_rules_chapter};
 use satya_schema::{
     AccountRecoveryRequest, AccountRecoveryResponse, AccountRole, AccountSecurityEvent,
-    AccountSecurityEventType, AdminSetUserRoleRequest, AiGmProviderConfig, AuthSuccessResponse,
-    CampaignDirectoryEvent, CampaignDirectoryEventType, CreateSessionRequest, JoinSessionRequest,
-    LeaveSessionRequest, LifecycleEventType, LoginRequest, LogoutRequest, Participant,
-    PasswordResetConfirmRequest, PasswordResetConfirmResponse, RegisterRequest, SessionAccessEvent,
+    AccountSecurityEventType, AdminSetUserRoleRequest, AiGmProviderConfig, AiProviderKind,
+    AuthSuccessResponse, CampaignDirectoryEvent, CampaignDirectoryEventType, CreateSessionRequest,
+    DeliveryChannel, JoinSessionRequest, LeaveSessionRequest, LifecycleEventType, LoginRequest,
+    LogoutRequest, Participant, PasswordResetConfirmRequest, PasswordResetConfirmResponse,
+    RegisterRequest, RulesBookCatalogResponse, RulesChapterDocument, SessionAccessEvent,
     SessionAccessEventType, SessionEnterResponse, SessionLifecycleEvent, SessionMode, SessionRole,
     UpdateProfileRequest, subjects,
+};
+use satya_session_store::{
+    CreateSessionParams, PasswordResetRequestOutcome, sha256_hex,
+    validation::{
+        validate_account_password, validate_api_key_header_safe, validate_provider_base_url,
+    },
 };
 use satya_storage::TopicMetricsSnapshot;
 use satya_web_ssr::render_satya_app_html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::net::SocketAddr;
-use std::sync::Arc;
-use std::time::Duration;
 
-fn too_many_requests_response(msg: String, retry_secs: u64) -> axum::response::Response {
-    let mut resp = (
-        StatusCode::TOO_MANY_REQUESTS,
-        Json(json!({
-            "error": msg,
-            "retry_after_secs": retry_secs
-        })),
-    )
-        .into_response();
-    if let Ok(val) = HeaderValue::from_str(&retry_secs.to_string()) {
-        resp.headers_mut().insert(header::RETRY_AFTER, val);
-    }
-    resp
-}
+use crate::api_auth::{AdminUser, ApiError, AuthBearer, AuthUser};
+use crate::email_notifier::OutboundEmail;
+use crate::rate_limit::{RateLimitBucket, extract_client_ip};
+use crate::state::SignalingAppState;
 
 fn current_wasm_pkg_version() -> String {
     let wasm_path = std::path::PathBuf::from(crate::resolve_pkg_dir()).join("satya_web_bg.wasm");
@@ -69,25 +64,25 @@ pub async fn register_handler(
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<AuthSuccessResponse>, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
     let reg_limit = state
         .storage
         .config()
         .quotas
         .max_registrations_per_ip_per_hour;
-    if let Err(retry_secs) = state
+    state
         .rate_limiter
-        .check_and_record("register_ip", &ip, reg_limit, Duration::from_secs(3600))
-        .await
-    {
-        return too_many_requests_response(
-            format!("Registration rate limit exceeded; retry in {retry_secs}s"),
-            retry_secs,
-        );
-    }
+        .enforce(
+            RateLimitBucket::RegisterIp,
+            &ip,
+            reg_limit,
+            Duration::from_secs(3600),
+            "Registration",
+        )
+        .await?;
 
-    match state
+    state
         .auth
         .register_user_with_email(
             &req.username,
@@ -96,14 +91,8 @@ pub async fn register_handler(
             req.email.as_deref(),
         )
         .await
-    {
-        Ok(resp) => (StatusCode::OK, Json(json!(resp))).into_response(),
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
+        .map(Json)
+        .map_err(|e| ApiError::bad_request(e.to_string()))
 }
 
 /// Authenticates an existing user account at `POST /api/auth/login`.
@@ -112,86 +101,71 @@ pub async fn login_handler(
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<AuthSuccessResponse>, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
     let quotas = &state.storage.config().quotas;
-    if let Err(retry_secs) = state
+    state
         .rate_limiter
-        .check_and_record(
-            "login_ip",
+        .enforce(
+            RateLimitBucket::LoginIp,
             &ip,
             quotas.max_logins_per_ip_per_min,
             Duration::from_secs(60),
+            "Login",
         )
-        .await
-    {
-        return too_many_requests_response(
-            format!("Login rate limit exceeded; retry in {retry_secs}s"),
-            retry_secs,
-        );
-    }
+        .await?;
 
     let norm_user = req.username.trim().to_lowercase();
-    if !norm_user.is_empty()
-        && let Err(retry_secs) = state
+    if !norm_user.is_empty() {
+        state
             .rate_limiter
-            .check_and_record(
-                "login_user",
+            .enforce(
+                RateLimitBucket::LoginUser,
                 &norm_user,
                 quotas.max_logins_per_username_per_min,
                 Duration::from_secs(60),
+                "Account login",
             )
-            .await
-    {
-        return too_many_requests_response(
-            format!("Too many login attempts for this account; retry in {retry_secs}s"),
-            retry_secs,
-        );
+            .await?;
     }
 
-    match state
+    state
         .auth
         .authenticate_user(&req.username, &req.password)
         .await
-    {
-        Ok(resp) => (StatusCode::OK, Json(json!(resp))).into_response(),
-        Err(e) => (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
+        .map(Json)
+        .map_err(|e| ApiError::unauthorized(e.to_string()))
+}
+
+/// Typed response returned by `POST /api/auth/logout` and `POST /api/auth/logout-all`.
+#[derive(Debug, Serialize)]
+pub struct LogoutStatusResponse {
+    pub status: &'static str,
+    pub user_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    pub disconnected_sessions: Vec<String>,
 }
 
 /// Revokes the caller's auth token and disconnects them from any active sessions at `POST /api/auth/logout`.
 pub async fn logout_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthBearer { header_value, .. }: AuthBearer,
     body: Option<Json<LogoutRequest>>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-
+) -> Result<Json<LogoutStatusResponse>, ApiError> {
     let req = body.map(|Json(r)| r).unwrap_or_default();
     let reason = req
         .reason
         .unwrap_or_else(|| "User logged out of session".to_string());
 
-    let Some((user, disconnected_sessions)) = state.auth.logout_user(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or already revoked auth token" })),
-        )
-            .into_response();
-    };
+    let (user, disconnected_sessions) = state
+        .auth
+        .logout_user(&header_value)
+        .await
+        .ok_or_else(|| ApiError::unauthorized("Invalid or already revoked auth token"))?;
     state.disconnect_account_sockets(&user.user_id).await;
 
-    let mut disconnected_ids = Vec::new();
+    let mut disconnected_ids = Vec::with_capacity(disconnected_sessions.len());
     let mut last_mode = SessionMode::Ttrpg;
     for summary in &disconnected_sessions {
         disconnected_ids.push(summary.session_id.clone());
@@ -213,16 +187,10 @@ pub async fn logout_handler(
         &lifecycle_session_id,
         last_mode,
     ) {
-        let actor = Participant::human(
-            &user.user_id,
-            &user.username,
-            &user.display_name,
-            SessionRole::Participant,
-        );
         let ev = SessionLifecycleEvent {
             metadata: meta,
             lifecycle_type: LifecycleEventType::UserLoggedOut,
-            actor,
+            actor: user.as_participant(SessionRole::Participant, None),
             target_participant: None,
             password_protected: true,
             roster_snapshot: Vec::new(),
@@ -231,43 +199,24 @@ pub async fn logout_handler(
         let _ = state.storage.log_session_lifecycle(&ev).await;
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "logged_out",
-            "user_id": user.user_id,
-            "username": user.username,
-            "disconnected_sessions": disconnected_ids,
-        })),
-    )
-        .into_response()
+    Ok(Json(LogoutStatusResponse {
+        status: "logged_out",
+        user_id: user.user_id,
+        username: Some(user.username),
+        disconnected_sessions: disconnected_ids,
+    }))
 }
 
 /// Revokes ALL active auth tokens and join tokens for the authenticated user and closes all sockets (`POST /api/auth/logout-all`).
 pub async fn logout_all_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+    AuthUser(user): AuthUser,
+) -> Json<LogoutStatusResponse> {
     let disconnected_sessions = state.auth.revoke_all_user_tokens(&user.user_id).await;
     state.disconnect_account_sockets(&user.user_id).await;
     state.disconnect_user_session_sockets(&user.user_id).await;
 
-    let mut disconnected_ids = Vec::new();
+    let mut disconnected_ids = Vec::with_capacity(disconnected_sessions.len());
     for summary in &disconnected_sessions {
         disconnected_ids.push(summary.session_id.clone());
         state
@@ -279,19 +228,12 @@ pub async fn logout_all_handler(
             .await;
     }
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "status": "revoked_all",
-            "user_id": user.user_id,
-            "disconnected_sessions": disconnected_ids,
-        })),
-    )
-        .into_response()
-}
-
-fn sha256_hex(raw: &str) -> String {
-    hex::encode(crate::characters::sha256_digest(raw.as_bytes()))
+    Json(LogoutStatusResponse {
+        status: "revoked_all",
+        user_id: user.user_id,
+        username: None,
+        disconnected_sessions: disconnected_ids,
+    })
 }
 
 fn anonymous_security_actor() -> Participant {
@@ -310,7 +252,7 @@ struct AccountSecurityAudit<'a> {
     email_sha256: Option<String>,
     client_ip_sha256: Option<String>,
     request_id: Option<String>,
-    delivery_channel: Option<String>,
+    delivery_channel: Option<DeliveryChannel>,
     revoked_session_count: i32,
     reason: Option<&'a str>,
 }
@@ -331,7 +273,7 @@ async fn emit_account_security_event(state: &SignalingAppState, audit: AccountSe
             email_sha256: audit.email_sha256,
             client_ip_sha256: audit.client_ip_sha256,
             request_id: audit.request_id,
-            delivery_channel: audit.delivery_channel,
+            delivery_channel: audit.delivery_channel.map(|ch| ch.as_str().to_string()),
             revoked_session_count: audit.revoked_session_count,
             reason: audit.reason.map(str::to_string),
         };
@@ -340,30 +282,28 @@ async fn emit_account_security_event(state: &SignalingAppState, audit: AccountSe
 }
 
 /// Initiates username reminder & single-use password reset email delivery (`POST /api/auth/recovery/request`).
-///
-/// Always returns a uniform `200 OK` response for syntactically valid non-empty identifiers to
-/// prevent account enumeration regardless of whether a matching account or email exists.
 pub async fn request_account_recovery_handler(
     State(state): State<Arc<SignalingAppState>>,
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<AccountRecoveryRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<AccountRecoveryResponse>, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
-    let client_ip_sha256 = Some(sha256_hex(&ip));
+    let client_ip_sha256 = Some(sha256_hex(ip.as_bytes()));
     let quotas = &state.storage.config().quotas;
     let trimmed = req.identifier.trim();
     let norm_id_opt = (!trimmed.is_empty() && trimmed.len() <= 254)
         .then(|| trimmed.strip_prefix('@').unwrap_or(trimmed).to_lowercase());
-    let identifier_sha256 = norm_id_opt.as_deref().map(sha256_hex);
+    let identifier_sha256 = norm_id_opt.as_deref().map(|s| sha256_hex(s.as_bytes()));
 
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "recovery_req_ip",
+        .enforce(
+            RateLimitBucket::RecoveryIp,
             &ip,
             quotas.max_recovery_requests_per_ip_per_hour,
             Duration::from_secs(3600),
+            "Recovery request",
         )
         .await
     {
@@ -382,28 +322,24 @@ pub async fn request_account_recovery_handler(
             },
         )
         .await;
-        return too_many_requests_response(
-            format!("Recovery request rate limit exceeded; retry in {retry_secs}s"),
-            retry_secs,
-        );
+        return Err(err);
     }
 
     let Some(norm_id) = norm_id_opt.filter(|_| !trimmed.chars().any(char::is_control)) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Please enter a valid email address or username" })),
-        )
-            .into_response();
+        return Err(ApiError::bad_request(
+            "Please enter a valid email address or username",
+        ));
     };
 
     let id_window_secs = quotas.recovery_email_window_mins.max(1).saturating_mul(60);
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "recovery_req_id",
-            &norm_id,
+        .enforce(
+            RateLimitBucket::RecoveryIp,
+            &format!("id:{norm_id}"),
             quotas.max_recovery_requests_per_identifier_per_hour,
             Duration::from_secs(id_window_secs),
+            "Account recovery",
         )
         .await
     {
@@ -422,14 +358,11 @@ pub async fn request_account_recovery_handler(
             },
         )
         .await;
-        return too_many_requests_response(
-            format!("Too many recovery requests for this account; retry in {retry_secs}s"),
-            retry_secs,
-        );
+        return Err(err);
     }
 
     match state.auth.request_password_reset(trimmed).await {
-        Ok(crate::auth::PasswordResetRequestOutcome::Issued(issued)) => {
+        Ok(PasswordResetRequestOutcome::Issued(issued)) => {
             let app_url = state
                 .storage
                 .config()
@@ -459,48 +392,35 @@ pub async fn request_account_recovery_handler(
                 request_id: request_id.clone(),
             };
             let delivery_channel = match state.email_notifier.send_email(&email_msg).await {
-                Ok(res) if res.provider == "local_outbox" => "LOCAL_OUTBOX",
-                Ok(_) => "EMAIL",
-                Err(_) => "EMAIL_FAILED",
+                Ok(res) => res.channel,
+                Err(_) => DeliveryChannel::EmailFailed,
             };
-            let actor = Participant::human(
-                &issued.account.user_id,
-                &issued.account.username,
-                &issued.account.display_name,
-                SessionRole::Participant,
-            );
             emit_account_security_event(
                 &state,
                 AccountSecurityAudit {
                     event_type: AccountSecurityEventType::RecoveryRequested,
-                    actor,
+                    actor: issued.account.as_participant(SessionRole::Participant, None),
                     identifier_sha256,
                     email_sha256: Some(issued.email_sha256),
                     client_ip_sha256,
                     request_id: Some(request_id),
-                    delivery_channel: Some(delivery_channel.to_string()),
+                    delivery_channel: Some(delivery_channel),
                     revoked_session_count: 0,
                     reason: None,
                 },
             )
             .await;
         }
-        Ok(crate::auth::PasswordResetRequestOutcome::EmailRateLimited {
+        Ok(PasswordResetRequestOutcome::EmailRateLimited {
             account,
             email_sha256,
             ..
         }) => {
-            let actor = Participant::human(
-                &account.user_id,
-                &account.username,
-                &account.display_name,
-                SessionRole::Participant,
-            );
             emit_account_security_event(
                 &state,
                 AccountSecurityAudit {
                     event_type: AccountSecurityEventType::RecoveryRateLimited,
-                    actor,
+                    actor: account.as_participant(SessionRole::Participant, None),
                     identifier_sha256,
                     email_sha256: Some(email_sha256),
                     client_ip_sha256,
@@ -512,7 +432,7 @@ pub async fn request_account_recovery_handler(
             )
             .await;
         }
-        Ok(crate::auth::PasswordResetRequestOutcome::NoMatch) | Err(_) => {
+        Ok(PasswordResetRequestOutcome::NoMatch) | Err(_) => {
             emit_account_security_event(
                 &state,
                 AccountSecurityAudit {
@@ -531,14 +451,10 @@ pub async fn request_account_recovery_handler(
         }
     }
 
-    (
-        StatusCode::OK,
-        Json(AccountRecoveryResponse {
-            status: "accepted".to_string(),
-            message: "If an account with an email on file matches that email or username, recovery instructions (including your username and a password reset link) have been sent.".to_string(),
-        }),
-    )
-        .into_response()
+    Ok(Json(AccountRecoveryResponse {
+        status: "accepted".to_string(),
+        message: "If an account with an email on file matches that email or username, recovery instructions (including your username and a password reset link) have been sent.".to_string(),
+    }))
 }
 
 /// Validates a single-use password reset token, updates the user's password hash, and revokes all
@@ -548,17 +464,23 @@ pub async fn confirm_password_reset_handler(
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<PasswordResetConfirmRequest>,
-) -> impl IntoResponse {
+) -> Result<Json<PasswordResetConfirmResponse>, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
-    let client_ip_sha256 = Some(sha256_hex(&ip));
+    let client_ip_sha256 = Some(sha256_hex(ip.as_bytes()));
     let limit = state
         .storage
         .config()
         .quotas
         .max_recovery_confirms_per_ip_per_min;
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record("recovery_confirm_ip", &ip, limit, Duration::from_secs(60))
+        .enforce(
+            RateLimitBucket::RecoveryConfirmIp,
+            &ip,
+            limit,
+            Duration::from_secs(60),
+            "Password reset",
+        )
         .await
     {
         emit_account_security_event(
@@ -576,10 +498,7 @@ pub async fn confirm_password_reset_handler(
             },
         )
         .await;
-        return too_many_requests_response(
-            format!("Too many password reset attempts; retry in {retry_secs}s"),
-            retry_secs,
-        );
+        return Err(err);
     }
 
     match state
@@ -599,23 +518,17 @@ pub async fn confirm_password_reset_handler(
                     )
                     .await;
             }
-            let actor = Participant::human(
-                &user.user_id,
-                &user.username,
-                &user.display_name,
-                SessionRole::Participant,
-            );
             let email_sha256 = user
                 .email
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .map(|em| sha256_hex(&em.to_lowercase()));
+                .map(|em| sha256_hex(em.to_lowercase().as_bytes()));
             emit_account_security_event(
                 &state,
                 AccountSecurityAudit {
                     event_type: AccountSecurityEventType::PasswordResetCompleted,
-                    actor,
+                    actor: user.as_participant(SessionRole::Participant, None),
                     identifier_sha256: None,
                     email_sha256,
                     client_ip_sha256,
@@ -626,22 +539,17 @@ pub async fn confirm_password_reset_handler(
                 },
             )
             .await;
-            (
-                StatusCode::OK,
-                Json(PasswordResetConfirmResponse {
-                    status: "reset".to_string(),
-                    username: user.username.clone(),
-                    message: format!(
-                        "Password updated for @{}. You can now log in with your new password.",
-                        user.username
-                    ),
-                }),
-            )
-                .into_response()
+            Ok(Json(PasswordResetConfirmResponse {
+                status: "reset".to_string(),
+                username: user.username.clone(),
+                message: format!(
+                    "Password updated for @{}. You can now log in with your new password.",
+                    user.username
+                ),
+            }))
         }
         Err(e) => {
-            let err_str = e.to_string();
-            let reason_code = if err_str.contains("Password must") {
+            let reason_code = if validate_account_password(&req.new_password).is_err() {
                 "password_policy_violation"
             } else {
                 "invalid_or_expired_token"
@@ -661,7 +569,7 @@ pub async fn confirm_password_reset_handler(
                 },
             )
             .await;
-            (StatusCode::BAD_REQUEST, Json(json!({ "error": err_str }))).into_response()
+            Err(ApiError::bad_request(e.to_string()))
         }
     }
 }
@@ -669,26 +577,10 @@ pub async fn confirm_password_reset_handler(
 /// Creates a new password-protected session at `POST /api/sessions/create`.
 pub async fn create_session_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<CreateSessionRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+) -> Result<Json<SessionEnterResponse>, ApiError> {
     if !user.account_role.can_host_sessions() {
-        let actor = Participant::human(&user.user_id, &user.username, &user.display_name, req.role);
         if let Ok(meta) = state.storage.registry().build_metadata(
             state.next_seq(),
             subjects::SESSION_ACCESS,
@@ -699,7 +591,7 @@ pub async fn create_session_handler(
             let ev = SessionAccessEvent {
                 metadata: meta,
                 event_type: SessionAccessEventType::QuotaRejected,
-                actor,
+                actor: user.as_participant(req.role, None),
                 target_participant: None,
                 request_id: None,
                 campaign_id: req.campaign_id.clone(),
@@ -709,27 +601,23 @@ pub async fn create_session_handler(
             };
             let _ = state.storage.log_session_access(&ev).await;
         }
-        return (
-            StatusCode::FORBIDDEN,
-            Json(json!({
-                "error": "GM or Admin account role required to create sessions"
-            })),
-        )
-            .into_response();
+        return Err(ApiError::forbidden(
+            "GM or Admin account role required to create sessions",
+        ));
     }
 
     let create_limit = state.storage.config().quotas.max_creates_per_user_per_hour;
-    if let Err(retry_secs) = state
+    if let Err(err) = state
         .rate_limiter
-        .check_and_record(
-            "session_create",
+        .enforce(
+            RateLimitBucket::SessionCreateUser,
             &user.user_id,
             create_limit,
             Duration::from_secs(3600),
+            "Session creation",
         )
         .await
     {
-        let actor = Participant::human(&user.user_id, &user.username, &user.display_name, req.role);
         if let Ok(meta) = state.storage.registry().build_metadata(
             state.next_seq(),
             subjects::SESSION_ACCESS,
@@ -740,25 +628,23 @@ pub async fn create_session_handler(
             let ev = SessionAccessEvent {
                 metadata: meta,
                 event_type: SessionAccessEventType::RateLimitRejected,
-                actor,
+                actor: user.as_participant(req.role, None),
                 target_participant: None,
                 request_id: None,
                 campaign_id: req.campaign_id.clone(),
                 requested_role: Some(req.role),
                 delivery_channel: None,
                 reason: Some(format!(
-                    "Session creation rate limit exceeded (retry_after_secs={retry_secs})"
+                    "Session creation rate limit exceeded (retry_after_secs={})",
+                    err.retry_after_secs.unwrap_or(1)
                 )),
             };
             let _ = state.storage.log_session_access(&ev).await;
         }
-        return too_many_requests_response(
-            format!("Session creation rate limit exceeded; retry in {retry_secs}s"),
-            retry_secs,
-        );
+        return Err(err);
     }
 
-    let params = crate::auth::CreateSessionParams {
+    let params = CreateSessionParams {
         session_id: &req.session_id,
         session_password: &req.session_password,
         session_mode: req.session_mode,
@@ -771,124 +657,15 @@ pub async fn create_session_handler(
         allow_join_requests: req.allow_join_requests,
     };
 
-    match state.auth.create_session_with_params(&user, params).await {
-        Ok((join_token, self_participant, mut roster)) => {
-            if req.session_mode == SessionMode::Ttrpg && req.enable_ai_gm {
-                let mut ai_cfg = req.ai_gm_config.unwrap_or_else(|| {
-                    let defaults = &state.storage.config().ai_gm;
-                    AiGmProviderConfig {
-                        provider: defaults.default_provider.clone(),
-                        model_id: defaults.reasoning_model.clone(),
-                        vision_model_id: Some(defaults.vision_model.clone()),
-                        temperature: defaults.temperature,
-                        persona_id: defaults.persona_id.clone(),
-                        api_key: None,
-                        base_url: if defaults.default_provider == "ollama" {
-                            Some(defaults.ollama_base_url.clone())
-                        } else {
-                            None
-                        },
-                        clear_api_key: false,
-                    }
-                });
-                let ai_defaults = &state.storage.config().ai_gm;
-                if let Some(ref raw_key) = ai_cfg.api_key
-                    && !raw_key.trim().is_empty()
-                {
-                    if let Ok(clean_key) = crate::security::validate_api_key_header_safe(raw_key) {
-                        ai_cfg.api_key = Some(clean_key);
-                    } else {
-                        ai_cfg.api_key = None;
-                    }
-                }
-                if let Some(ref raw_url) = ai_cfg.base_url
-                    && !raw_url.trim().is_empty()
-                {
-                    match crate::security::validate_provider_base_url(
-                        &ai_cfg.provider,
-                        raw_url,
-                        &ai_defaults.ollama_base_url,
-                        &ai_defaults.allowed_provider_base_urls,
-                    ) {
-                        Ok(safe_url) => ai_cfg.base_url = Some(safe_url),
-                        Err(_) => ai_cfg.base_url = None,
-                    }
-                }
-                if let Ok((_, updated_roster)) = state
-                    .auth
-                    .configure_session_ai_gm(&req.session_id, &user.user_id, ai_cfg)
-                    .await
-                {
-                    roster = updated_roster;
-                }
-            }
-
-            if let Ok(meta) = state.storage.registry().build_metadata(
-                state.next_seq(),
-                subjects::SESSION_LIFECYCLE,
-                1,
-                &req.session_id,
-                req.session_mode,
-            ) {
-                let ev = SessionLifecycleEvent {
-                    metadata: meta,
-                    lifecycle_type: LifecycleEventType::SessionCreated,
-                    actor: self_participant.clone(),
-                    target_participant: None,
-                    password_protected: true,
-                    roster_snapshot: roster.clone(),
-                    reason: Some("Host created password-protected session".to_string()),
-                };
-                let _ = state.storage.log_session_lifecycle(&ev).await;
-            }
-
-            if req.campaign_id.is_some()
-                && let Ok(meta) = state.storage.registry().build_metadata(
-                    state.next_seq(),
-                    subjects::CAMPAIGN_DIRECTORY,
-                    1,
-                    &req.session_id,
-                    req.session_mode,
-                )
-            {
-                let ev = CampaignDirectoryEvent {
-                    metadata: meta,
-                    event_type: CampaignDirectoryEventType::SessionAssignedToCampaign,
-                    actor: self_participant.clone(),
-                    owner_user_id: Some(user.user_id.clone()),
-                    campaign_id: req.campaign_id.clone(),
-                    campaign_title: req.title.clone(),
-                    campaign_slug: None,
-                    search_query_sha256: None,
-                    result_count: 1,
-                    discoverable: req.is_discoverable,
-                };
-                let _ = state.storage.log_campaign_directory(&ev).await;
-            }
-
-            let history = state
-                .auth
-                .build_session_history_snapshot(&req.session_id, &self_participant)
-                .await;
-
-            (
-                StatusCode::OK,
-                Json(json!(SessionEnterResponse {
-                    session_id: req.session_id,
-                    session_mode: req.session_mode,
-                    join_token,
-                    self_participant,
-                    roster,
-                    history: Some(history),
-                })),
-            )
-                .into_response()
-        }
+    let (join_token, self_participant, mut roster) = match state
+        .auth
+        .create_session_with_params(&user, params)
+        .await
+    {
+        Ok(res) => res,
         Err(e) => {
             let msg = e.to_string();
-            let status = if msg.starts_with("Quota exceeded:") {
-                let actor =
-                    Participant::human(&user.user_id, &user.username, &user.display_name, req.role);
+            if msg.starts_with("Quota exceeded:") {
                 if let Ok(meta) = state.storage.registry().build_metadata(
                     state.next_seq(),
                     subjects::SESSION_ACCESS,
@@ -899,7 +676,7 @@ pub async fn create_session_handler(
                     let ev = SessionAccessEvent {
                         metadata: meta,
                         event_type: SessionAccessEventType::QuotaRejected,
-                        actor,
+                        actor: user.as_participant(req.role, None),
                         target_participant: None,
                         request_id: None,
                         campaign_id: req.campaign_id.clone(),
@@ -909,74 +686,147 @@ pub async fn create_session_handler(
                     };
                     let _ = state.storage.log_session_access(&ev).await;
                 }
-                StatusCode::TOO_MANY_REQUESTS
+                return Err(ApiError::too_many_requests(msg, None));
+            }
+            return Err(ApiError::bad_request(msg));
+        }
+    };
+
+    if req.session_mode == SessionMode::Ttrpg && req.enable_ai_gm {
+        let ai_defaults = &state.storage.config().ai_gm;
+        let default_provider =
+            AiProviderKind::from_code_str(&ai_defaults.default_provider).unwrap_or_default();
+        let mut ai_cfg = req.ai_gm_config.unwrap_or_else(|| AiGmProviderConfig {
+            provider: default_provider,
+            model_id: ai_defaults.reasoning_model.clone(),
+            vision_model_id: Some(ai_defaults.vision_model.clone()),
+            temperature: ai_defaults.temperature,
+            persona_id: ai_defaults.persona_id.clone(),
+            api_key: None,
+            base_url: if default_provider == AiProviderKind::Ollama {
+                Some(ai_defaults.ollama_base_url.clone())
             } else {
-                StatusCode::BAD_REQUEST
-            };
-            (status, Json(json!({ "error": msg }))).into_response()
+                None
+            },
+            clear_api_key: false,
+        });
+        if let Some(ref raw_key) = ai_cfg.api_key
+            && !raw_key.trim().is_empty()
+        {
+            ai_cfg.api_key = validate_api_key_header_safe(raw_key).ok();
+        }
+        if let Some(ref raw_url) = ai_cfg.base_url
+            && !raw_url.trim().is_empty()
+        {
+            ai_cfg.base_url = validate_provider_base_url(
+                ai_cfg.provider.code(),
+                raw_url,
+                &ai_defaults.ollama_base_url,
+                &ai_defaults.allowed_provider_base_urls,
+            )
+            .ok();
+        }
+        if let Ok((_, updated_roster)) = state
+            .auth
+            .configure_session_ai_gm(&req.session_id, &user.user_id, ai_cfg)
+            .await
+        {
+            roster = updated_roster;
         }
     }
+
+    if let Ok(meta) = state.storage.registry().build_metadata(
+        state.next_seq(),
+        subjects::SESSION_LIFECYCLE,
+        1,
+        &req.session_id,
+        req.session_mode,
+    ) {
+        let ev = SessionLifecycleEvent {
+            metadata: meta,
+            lifecycle_type: LifecycleEventType::SessionCreated,
+            actor: self_participant.clone(),
+            target_participant: None,
+            password_protected: true,
+            roster_snapshot: roster.clone(),
+            reason: Some("Host created password-protected session".to_string()),
+        };
+        let _ = state.storage.log_session_lifecycle(&ev).await;
+    }
+
+    if req.campaign_id.is_some()
+        && let Ok(meta) = state.storage.registry().build_metadata(
+            state.next_seq(),
+            subjects::CAMPAIGN_DIRECTORY,
+            1,
+            &req.session_id,
+            req.session_mode,
+        )
+    {
+        let ev = CampaignDirectoryEvent {
+            metadata: meta,
+            event_type: CampaignDirectoryEventType::SessionAssignedToCampaign,
+            actor: self_participant.clone(),
+            owner_user_id: Some(user.user_id),
+            campaign_id: req.campaign_id,
+            campaign_title: req.title,
+            campaign_slug: None,
+            search_query_sha256: None,
+            result_count: 1,
+            discoverable: req.is_discoverable,
+        };
+        let _ = state.storage.log_campaign_directory(&ev).await;
+    }
+
+    let history = state
+        .auth
+        .build_session_history_snapshot(&req.session_id, &self_participant)
+        .await;
+
+    Ok(Json(SessionEnterResponse {
+        session_id: req.session_id,
+        session_mode: req.session_mode,
+        join_token,
+        self_participant,
+        roster,
+        history: Some(history),
+    }))
 }
 
 /// Joins an existing session at `POST /api/sessions/join` via password OR user-bound `approval_token`.
 pub async fn join_session_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<JoinSessionRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+) -> Result<Json<SessionEnterResponse>, ApiError> {
     let join_limit = state
         .storage
         .config()
         .quotas
         .max_session_joins_per_user_per_min;
-    if let Err(retry_secs) = state
+    state
         .rate_limiter
-        .check_and_record(
-            "session_join",
+        .enforce(
+            RateLimitBucket::SessionJoinUser,
             &user.user_id,
             join_limit,
             Duration::from_secs(60),
+            "Session join",
         )
-        .await
-    {
-        return too_many_requests_response(
-            format!("Session join rate limit exceeded; retry in {retry_secs}s"),
-            retry_secs,
-        );
-    }
+        .await?;
     let join_sess_key = format!("{}:{}", user.user_id, req.session_id.trim());
-    if let Err(retry_secs) = state
+    state
         .rate_limiter
-        .check_and_record(
-            "session_join_pair",
+        .enforce(
+            RateLimitBucket::SessionJoinIp,
             &join_sess_key,
             join_limit.min(10),
             Duration::from_secs(60),
+            "Room join",
         )
-        .await
-    {
-        return too_many_requests_response(
-            format!("Session join rate limit exceeded for this room; retry in {retry_secs}s"),
-            retry_secs,
-        );
-    }
+        .await?;
 
-    match state
+    let (join_token, session_mode, self_participant, roster, consumed_req_id) = state
         .auth
         .join_session_with_approval(
             &user,
@@ -987,107 +837,90 @@ pub async fn join_session_handler(
             req.display_name,
         )
         .await
-    {
-        Ok((join_token, session_mode, self_participant, roster, consumed_req_id)) => {
-            if let Some(req_id) = consumed_req_id
-                && let Ok(meta) = state.storage.registry().build_metadata(
-                    state.next_seq(),
-                    subjects::SESSION_ACCESS,
-                    1,
-                    &req.session_id,
-                    session_mode,
-                )
-            {
-                let acc_ev = SessionAccessEvent {
-                    metadata: meta,
-                    event_type: SessionAccessEventType::JoinRequestConsumed,
-                    actor: self_participant.clone(),
-                    target_participant: None,
-                    request_id: Some(req_id),
-                    campaign_id: None,
-                    requested_role: Some(req.role),
-                    delivery_channel: Some("APPROVAL_TOKEN".to_string()),
-                    reason: Some("Approved join token consumed".to_string()),
-                };
-                let _ = state.storage.log_session_access(&acc_ev).await;
-            }
+        .map_err(|e| ApiError::forbidden(e.to_string()))?;
 
-            if let Ok(meta) = state.storage.registry().build_metadata(
-                state.next_seq(),
-                subjects::SESSION_LIFECYCLE,
-                1,
-                &req.session_id,
-                session_mode,
-            ) {
-                let ev = SessionLifecycleEvent {
-                    metadata: meta,
-                    lifecycle_type: LifecycleEventType::ParticipantJoined,
-                    actor: self_participant.clone(),
-                    target_participant: None,
-                    password_protected: true,
-                    roster_snapshot: roster.clone(),
-                    reason: Some(
-                        if req
-                            .approval_token
-                            .as_deref()
-                            .is_some_and(|s| !s.trim().is_empty())
-                        {
-                            "Authenticated user joined with GM approval grant".to_string()
-                        } else {
-                            "Authenticated user joined with valid session password".to_string()
-                        },
-                    ),
-                };
-                let _ = state.storage.log_session_lifecycle(&ev).await;
-            }
-
-            let history = state
-                .auth
-                .build_session_history_snapshot(&req.session_id, &self_participant)
-                .await;
-
-            (
-                StatusCode::OK,
-                Json(json!(SessionEnterResponse {
-                    session_id: req.session_id,
-                    session_mode,
-                    join_token,
-                    self_participant,
-                    roster,
-                    history: Some(history),
-                })),
-            )
-                .into_response()
-        }
-        Err(e) => (
-            StatusCode::FORBIDDEN,
-            Json(json!({ "error": e.to_string() })),
+    if let Some(req_id) = consumed_req_id
+        && let Ok(meta) = state.storage.registry().build_metadata(
+            state.next_seq(),
+            subjects::SESSION_ACCESS,
+            1,
+            &req.session_id,
+            session_mode,
         )
-            .into_response(),
+    {
+        let acc_ev = SessionAccessEvent {
+            metadata: meta,
+            event_type: SessionAccessEventType::JoinRequestConsumed,
+            actor: self_participant.clone(),
+            target_participant: None,
+            request_id: Some(req_id),
+            campaign_id: None,
+            requested_role: Some(req.role),
+            delivery_channel: Some(DeliveryChannel::ApprovalToken.as_str().to_string()),
+            reason: Some("Approved join token consumed".to_string()),
+        };
+        let _ = state.storage.log_session_access(&acc_ev).await;
     }
+
+    if let Ok(meta) = state.storage.registry().build_metadata(
+        state.next_seq(),
+        subjects::SESSION_LIFECYCLE,
+        1,
+        &req.session_id,
+        session_mode,
+    ) {
+        let ev = SessionLifecycleEvent {
+            metadata: meta,
+            lifecycle_type: LifecycleEventType::ParticipantJoined,
+            actor: self_participant.clone(),
+            target_participant: None,
+            password_protected: true,
+            roster_snapshot: roster.clone(),
+            reason: Some(
+                if req
+                    .approval_token
+                    .as_deref()
+                    .is_some_and(|s| !s.trim().is_empty())
+                {
+                    "Authenticated user joined with GM approval grant".to_string()
+                } else {
+                    "Authenticated user joined with valid session password".to_string()
+                },
+            ),
+        };
+        let _ = state.storage.log_session_lifecycle(&ev).await;
+    }
+
+    let history = state
+        .auth
+        .build_session_history_snapshot(&req.session_id, &self_participant)
+        .await;
+
+    Ok(Json(SessionEnterResponse {
+        session_id: req.session_id,
+        session_mode,
+        join_token,
+        self_participant,
+        roster,
+        history: Some(history),
+    }))
+}
+
+/// Typed response returned by `POST /api/sessions/leave`.
+#[derive(Debug, Serialize)]
+pub struct LeaveSessionResponse {
+    pub status: &'static str,
+    pub session_id: String,
+    pub user_id: String,
+    pub remaining_roster: Vec<Participant>,
 }
 
 /// Explicitly leaves an active session at `POST /api/sessions/leave`.
 pub async fn leave_session_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthUser(user): AuthUser,
     Json(req): Json<LeaveSessionRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
+) -> Json<LeaveSessionResponse> {
     let reason = req
         .reason
         .unwrap_or_else(|| "User disconnected from session".to_string());
@@ -1101,27 +934,19 @@ pub async fn leave_session_handler(
             .process_session_disconnect(&summary, LifecycleEventType::ParticipantLeft, &reason)
             .await;
 
-        (
-            StatusCode::OK,
-            Json(json!({
-                "status": "disconnected",
-                "session_id": summary.session_id,
-                "user_id": user.user_id,
-                "remaining_roster": summary.remaining_roster,
-            })),
-        )
-            .into_response()
+        Json(LeaveSessionResponse {
+            status: "disconnected",
+            session_id: summary.session_id,
+            user_id: user.user_id,
+            remaining_roster: summary.remaining_roster,
+        })
     } else {
-        (
-            StatusCode::OK,
-            Json(json!({
-                "status": "already_disconnected",
-                "session_id": req.session_id,
-                "user_id": user.user_id,
-                "remaining_roster": Vec::<Participant>::new(),
-            })),
-        )
-            .into_response()
+        Json(LeaveSessionResponse {
+            status: "already_disconnected",
+            session_id: req.session_id,
+            user_id: user.user_id,
+            remaining_roster: Vec::new(),
+        })
     }
 }
 
@@ -1132,55 +957,22 @@ pub struct StorageMetricsResponse {
     pub topics: Vec<TopicMetricsSnapshot>,
 }
 
-pub(crate) async fn verify_admin_header(
-    state: &SignalingAppState,
-    headers: &HeaderMap,
-) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        ));
-    };
-    let Some(user) = state.auth.verify_auth_token(auth_hdr).await else {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        ));
-    };
-    if user.account_role != AccountRole::Admin {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(
-                json!({ "error": "Admin account role required to access storage telemetry and batch sinks" }),
-            ),
-        ));
-    }
-    Ok(())
-}
-
 /// Returns per-topic Apache Iggy & Avro storage metrics at `GET /api/storage/metrics` (requires `AccountRole::Admin`).
 pub async fn storage_metrics_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_admin_header(&state, &headers).await {
-        return err_resp.into_response();
-    }
+    _admin: AdminUser,
+) -> Json<StorageMetricsResponse> {
     let topics = state.storage.metrics_snapshot().await;
-    (StatusCode::OK, Json(StorageMetricsResponse { topics })).into_response()
+    Json(StorageMetricsResponse { topics })
 }
 
 /// Flushes buffered Avro container batches across all topics at `POST /api/storage/flush` (requires `AccountRole::Admin`).
 pub async fn storage_flush_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_admin_header(&state, &headers).await {
-        return err_resp.into_response();
-    }
+    _admin: AdminUser,
+) -> Json<serde_json::Value> {
     let flushed = state.storage.flush_all_topics().await.unwrap_or_default();
-    (StatusCode::OK, Json(json!({ "flushed_files": flushed }))).into_response()
+    Json(json!({ "flushed_files": flushed }))
 }
 
 /// Optional query parameters for `GET /api/rules`.
@@ -1193,49 +985,32 @@ pub struct RulesCatalogQuery {
 }
 
 /// Returns the canonical Satya TTRPG Rules Book chapter catalog and optional `?q=` search hits at `GET /api/rules`.
-pub async fn list_rules_handler(Query(params): Query<RulesCatalogQuery>) -> impl IntoResponse {
+pub async fn list_rules_handler(Query(params): Query<RulesCatalogQuery>) -> Json<RulesBookCatalogResponse> {
     let limit = params.limit.unwrap_or(8).clamp(1, 25);
-    let catalog = build_rules_catalog_response(params.q.as_deref(), limit);
-    (StatusCode::OK, Json(catalog)).into_response()
+    Json(build_rules_catalog_response(params.q.as_deref(), limit))
 }
 
 /// Returns a single Satya TTRPG Rules Book chapter (metadata, raw Markdown, and rendered HTML) at `GET /api/rules/:chapter_id`.
-pub async fn get_rules_chapter_handler(Path(chapter_id): Path<String>) -> impl IntoResponse {
-    match get_rules_chapter(&chapter_id) {
-        Some(doc) => (StatusCode::OK, Json(json!(doc))).into_response(),
-        None => (
-            StatusCode::NOT_FOUND,
-            Json(json!({
-                "error": format!("Rules chapter '{}' not found", chapter_id)
-            })),
-        )
-            .into_response(),
-    }
+pub async fn get_rules_chapter_handler(
+    Path(chapter_id): Path<String>,
+) -> Result<Json<RulesChapterDocument>, ApiError> {
+    get_rules_chapter(&chapter_id)
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found(format!("Rules chapter '{chapter_id}' not found")))
 }
 
 /// Updates the caller's display name and/or private email at `PATCH /api/auth/profile`.
 pub async fn update_profile_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    AuthBearer { user, header_value }: AuthBearer,
     Json(req): Json<UpdateProfileRequest>,
-) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get("Authorization").and_then(|h| h.to_str().ok()) else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Missing Authorization header" })),
-        )
-            .into_response();
-    };
-    let clean = auth_hdr.strip_prefix("Bearer ").unwrap_or(auth_hdr).trim();
-    let Some(user) = state.auth.verify_auth_token(clean).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({ "error": "Invalid or expired auth token" })),
-        )
-            .into_response();
-    };
-
-    match state
+) -> Result<Json<AuthSuccessResponse>, ApiError> {
+    let clean = header_value
+        .strip_prefix("Bearer ")
+        .unwrap_or(&header_value)
+        .trim()
+        .to_string();
+    let updated = state
         .auth
         .update_user_profile(
             &user.user_id,
@@ -1243,56 +1018,44 @@ pub async fn update_profile_handler(
             req.email.as_deref(),
         )
         .await
-    {
-        Ok(updated) => (
-            StatusCode::OK,
-            Json(json!(AuthSuccessResponse {
-                auth_token: clean.to_string(),
-                user_id: updated.user_id,
-                username: updated.username,
-                display_name: updated.display_name,
-                account_role: updated.account_role,
-                email: updated.email,
-            })),
-        )
-            .into_response(),
-        Err(e) => (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+
+    Ok(Json(AuthSuccessResponse {
+        auth_token: clean,
+        user_id: updated.user_id,
+        username: updated.username,
+        display_name: updated.display_name,
+        account_role: updated.account_role,
+        email: updated.email,
+    }))
+}
+
+/// Typed response returned by `POST /api/admin/users/role`.
+#[derive(Debug, Serialize)]
+pub struct AdminSetRoleResponse {
+    pub status: &'static str,
+    pub user_id: String,
+    pub username: String,
+    pub account_role: AccountRole,
 }
 
 /// Promotes or demotes a user's [`AccountRole`] (`USER` / `GM` / `ADMIN`) at `POST /api/admin/users/role`
 /// (requires [`AccountRole::Admin`]).
 pub async fn admin_set_user_role_handler(
     State(state): State<Arc<SignalingAppState>>,
-    headers: HeaderMap,
+    _admin: AdminUser,
     Json(req): Json<AdminSetUserRoleRequest>,
-) -> impl IntoResponse {
-    if let Err(err_resp) = verify_admin_header(&state, &headers).await {
-        return err_resp.into_response();
-    }
-    match state
+) -> Result<Json<AdminSetRoleResponse>, ApiError> {
+    let updated = state
         .auth
         .set_user_account_role(&req.username, req.account_role)
         .await
-    {
-        Ok(updated) => (
-            StatusCode::OK,
-            Json(json!({
-                "status": "updated",
-                "user_id": updated.user_id,
-                "username": updated.username,
-                "account_role": updated.account_role,
-            })),
-        )
-            .into_response(),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
-    }
+        .map_err(|e| ApiError::not_found(e.to_string()))?;
+
+    Ok(Json(AdminSetRoleResponse {
+        status: "updated",
+        user_id: updated.user_id,
+        username: updated.username,
+        account_role: updated.account_role,
+    }))
 }

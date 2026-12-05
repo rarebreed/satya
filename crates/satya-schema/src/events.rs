@@ -948,3 +948,17 @@ pub struct AccountSecurityEvent {
     /// Non-secret static reason code (`"per_email_window_limit"`, `"invalid_or_expired_token"`, etc.).
     pub reason: Option<String>,
 }
+
+crate::define_wire_enum! {
+    /// Typed notification and security audit delivery channel (`SessionAccessEvent` / `AccountSecurityEvent`).
+    #[derive(Default)]
+    pub enum DeliveryChannel [count = 6] {
+        #[default]
+        LiveWs => ("LIVE_WS", "Live WebSocket"),
+        Email => ("EMAIL", "Email"),
+        LocalOutbox => ("LOCAL_OUTBOX", "Local Outbox"),
+        EmailFailed => ("EMAIL_FAILED", "Email Failed"),
+        InboxOnly => ("INBOX_ONLY", "Inbox Only"),
+        ApprovalToken => ("APPROVAL_TOKEN", "Approval Token"),
+    }
+}

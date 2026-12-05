@@ -242,7 +242,7 @@ pub fn satya_generate_procedural_map() {
                     facing_deg: 90,
                     elevation_cm: built.floor_elevation_cm(built.active_floor),
                     floor_index: built.active_floor,
-                    stance_pose: "aimed".to_string(),
+                    stance_pose: satya_schema::TokenStanceKind::Standing,
                     portrait_url: None,
                     pos_x_cm: Some(px_cm),
                     pos_y_cm: Some(py_cm),
@@ -267,7 +267,7 @@ pub fn satya_generate_procedural_map() {
                 facing_deg: 270,
                 elevation_cm: built.floor_elevation_cm(built.active_floor),
                 floor_index: built.active_floor,
-                stance_pose: "aimed".to_string(),
+                stance_pose: satya_schema::TokenStanceKind::Standing,
                 portrait_url: None,
                 pos_x_cm: Some(nx_cm),
                 pos_y_cm: Some(ny_cm),
@@ -455,9 +455,7 @@ pub fn satya_update_selected_token_visual() {
         } else {
             model_preset.clone()
         };
-        let stance_eff = satya_schema::TokenStanceKind::from_stance_str(&stance_raw)
-            .as_wire_str()
-            .to_string();
+        let stance_eff = satya_schema::TokenStanceKind::from_stance_str(&stance_raw);
         let c_eff = if color_hex.is_empty() {
             "#38bdf8".to_string()
         } else {
@@ -473,7 +471,7 @@ pub fn satya_update_selected_token_visual() {
         {
             vis.model_preset = p_eff.clone();
             vis.color_hex = c_eff.clone();
-            vis.stance_pose = stance_eff.clone();
+            vis.stance_pose = stance_eff;
             vis.pos_x_cm = Some(px_cm);
             vis.pos_y_cm = Some(py_cm);
             existing_portrait = vis.portrait_url.clone();
@@ -486,7 +484,7 @@ pub fn satya_update_selected_token_visual() {
                 facing_deg: 90,
                 elevation_cm: ui.map.floor_elevation_cm(tok_fl),
                 floor_index: tok_fl,
-                stance_pose: stance_eff.clone(),
+                stance_pose: stance_eff,
                 portrait_url: None,
                 pos_x_cm: Some(px_cm),
                 pos_y_cm: Some(py_cm),
@@ -682,7 +680,7 @@ pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
             (
                 v.model_preset.clone(),
                 v.color_hex.clone(),
-                v.stance_pose.clone(),
+                v.stance_pose,
                 v.portrait_url.clone(),
             )
         } else {
@@ -693,12 +691,17 @@ pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
                 facing_deg: facing,
                 elevation_cm: ui.map.floor_elevation_cm(ui.map.active_floor),
                 floor_index: ui.map.active_floor,
-                stance_pose: "standing".to_string(),
+                stance_pose: satya_schema::TokenStanceKind::Standing,
                 portrait_url: None,
                 pos_x_cm: Some(nx_cm),
                 pos_y_cm: Some(ny_cm),
             });
-            (p_default, c_default, "standing".to_string(), None)
+            (
+                p_default,
+                c_default,
+                satya_schema::TokenStanceKind::Standing,
+                None,
+            )
         };
 
         let nm = (nx_cm as f32 / 100.0, ny_cm as f32 / 100.0);

@@ -175,8 +175,8 @@ pub struct TokenVisualSpec {
     #[serde(default)]
     pub elevation_cm: i32,
     /// Miniature pose tag (`"standing"` / `"idle"`, `"crouched"` / `"kneeling"`, `"prone"`).
-    #[serde(default = "default_token_pose")]
-    pub stance_pose: String,
+    #[serde(default, with = "token_stance_wire")]
+    pub stance_pose: TokenStanceKind,
     /// Optional safe portrait image URL/path rendered inside the 2D battlemap token disc.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub portrait_url: Option<String>,
@@ -226,10 +226,6 @@ fn default_token_color_hex() -> String {
     "#38bdf8".to_string()
 }
 
-fn default_token_pose() -> String {
-    "idle".to_string()
-}
-
 impl Default for TokenVisualSpec {
     fn default() -> Self {
         Self {
@@ -238,12 +234,59 @@ impl Default for TokenVisualSpec {
             color_hex: default_token_color_hex(),
             facing_deg: 0,
             elevation_cm: 0,
-            stance_pose: default_token_pose(),
+            stance_pose: TokenStanceKind::Standing,
             portrait_url: None,
             pos_x_cm: None,
             pos_y_cm: None,
             floor_index: 0,
         }
+    }
+}
+
+/// Serde adapter for [`TokenStanceKind`] preserving lowercase [`TokenStanceKind::as_wire_str`] format
+/// (`"standing"`, `"crouched"`, etc.) while accepting legacy `"idle"`/`"aimed"`/`"STANDING"` aliases.
+pub mod token_stance_wire {
+    use super::TokenStanceKind;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(val: &TokenStanceKind, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(val.as_wire_str())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TokenStanceKind, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Ok(TokenStanceKind::Standing);
+        }
+        Ok(TokenStanceKind::from_stance_str(trimmed))
+    }
+}
+
+/// Serde adapter for `Option<TokenStanceKind>` treating empty strings as `None`.
+pub mod option_token_stance_wire {
+    use super::TokenStanceKind;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        val: &Option<TokenStanceKind>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match val {
+            Some(v) => serializer.serialize_some(v.as_wire_str()),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<TokenStanceKind>, D::Error> {
+        let raw: Option<String> = Option::deserialize(deserializer)?;
+        Ok(raw
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(TokenStanceKind::from_stance_str))
     }
 }
 
@@ -729,8 +772,8 @@ pub struct MoveMapTokenRequest {
     pub model_preset: Option<String>,
     #[serde(default)]
     pub color_hex: Option<String>,
-    #[serde(default)]
-    pub stance_pose: Option<String>,
+    #[serde(default, with = "option_token_stance_wire")]
+    pub stance_pose: Option<TokenStanceKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub portrait_url: Option<String>,
     #[serde(default)]

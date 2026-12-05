@@ -495,12 +495,10 @@ pub fn refresh_map_dom_and_wgpu() {
             .and_then(|id| ui.map.tokens.iter().find(|t| t.entity_id == id))
             .map(|tok| {
                 let (p, c, _) = resolve_token_visual(&ui.map, tok);
-                let s = ui
+                let norm_s = ui
                     .map
                     .visual_for(&tok.entity_id)
-                    .map_or("standing", |v| v.stance_pose.as_str());
-                let norm_s = satya_schema::TokenStanceKind::from_stance_str(s)
-                    .as_wire_str()
+                    .map_or("standing", |v| v.stance_pose.as_wire_str())
                     .to_string();
                 (p, norm_s, c)
             })
