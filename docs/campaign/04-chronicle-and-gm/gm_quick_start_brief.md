@@ -27,6 +27,8 @@
 - **Mandatory Duty of Care & Federal ROE**: Sworn DAISE agents and compliance auditors follow federal Rules of Engagement, bodycam/incident-report procedures, and an immediate legal/civic duty to **render first aid (`IFAK`/tourniquet) and call municipal `911`/EMS for any wounded civilian**. Even **DAISE Containment Marshals** (SWAT-equivalent entry teams in greenish-grey optical camo and `NIJ III` carriers for high-risk raids or bombed substations) pop smoke and hold a perimeter rather than fire through civilian crowds.
 - **Keep Conspiracy Scope Above the Street**: `DAISE_MILITARY_AGI_SUBSIDY` lives at the **cabinet / Pentagon / black-budget policy level**—never portray street investigators or auditors as callous black-ops goons ignoring bleeding civilians.
 
+![Public Duty on a Brownout Street — DAISE Agents Dev Blake and Marcus Chen assisting municipal EMS with IFAK trauma care beside a plain telemetry van and city police perimeter](../../assets/81_daise_civic_duty_brownout_style_b.jpg#half)
+
 ### Real-World 2035 Tech Field Manual (Apply Real Physics to Every Scene)
 - **Phones, Computers & CCTV**: Ordinary smartphones (`5G`/eSIM, Signal/`MLS` encrypted chat, 2FA, prepaid cash burners), Linux/Windows/macOS laptops, encrypted USB-C/NVMe drives, dashcams, and grainy storefront/Ring NVR CCTV (overwritten in days—**NO** "data-slates", **NO** "cyberdecks", **NO** instant satellite "enhance!").
 - **Vehicles & Streets**: Ordinary 2020s–2030s EVs, hybrids, gas sedans, delivery vans, and city buses with license plates (`ALPR`), pullable `OBD-II`/`CAN-bus` telematics modules, hydraulic brakes, cracked asphalt, and real urban traffic.

@@ -20,6 +20,8 @@ Step onto a street in 2035 and it looks hauntingly like **today—stretched ten 
 
 Rather than post-apocalyptic wasteland or sleek space-age utopia, *Awakened* lives in **Pre-Apocalyptic Threshold Realism**: standing right at the edge of an abyss while **investigative noir**, **clandestine techno-thriller operations**, **grounded mercenary work**, and **deep AI-origin mysteries** play out.
 
+![Outside the Assembly Gate — High-angle night clash outside a 2035 robotics plant as black-clad rioters hurl paving stones against baton-armed corporate security and unfazed humanoid robots deploying tear gas](../../assets/82_robotics_plant_picket_tear_gas_style_c.jpg#spread)
+
 ---
 
 ## 2. Why *Awakened* Is NOT Cyberpunk or Transhumanism (TV, Movies & Games)
@@ -72,6 +74,8 @@ Hollywood treats "signals" like invisible magic ether—characters scan for "enc
 - **IP Addresses Are Not Street Maps:** Tracing a public IP address resolves to a carrier `CGNAT` gateway, commercial VPN exit, compromised proxy hop, or shell-company cloud lease—pinning down a physical room requires carrier logs, subpoenaed billing, or correlation with physical infrastructure.
 - **The Active-Emission Paradox (Jamming Is a Screaming Beacon):** Passive `SDR` spectrum listening emits zero RF (completely silent). By contrast, turning on an active RF jammer (`BroadbandRfBarrageJammer`) floods the neighborhood with kilowatts of directional or broadband noise—turning the operator into a blinding lighthouse for passive **Direction-Finding (`DF`)** receiver arrays that lock the emitter's bearing within seconds.
 - **Faraday Cages & Optical Immunity:** A **Faraday enclosure** blocks RF passively (`0 W`, `0` beacon signature) in *both* directions—nothing wireless gets in *or* out. Meanwhile, **fiber-optic cables and optical laser tethers** emit zero radio frequency and are **100% immune to active RF jamming**, requiring physical line-of-sight obstruction or cutting the line.
+
+![Physical Chain of Custody — A corporate whistleblower sliding an encrypted NVMe drive and printed smart-meter logs across a community-center table to cut through the Liar's Dividend](../../assets/83_liars_dividend_physical_proof_style_c.jpg#half)
 
 ---
 

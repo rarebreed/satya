@@ -125,7 +125,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#78`)
+### Embedded Plates (`#01`–`#85`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -207,3 +207,10 @@ Maintain consistent physical appearance across plates:
 | 76 | [76_lunar_lava_tube_proto_vajrapani_survivors_style_b.jpg](assets/76_lunar_lava_tube_proto_vajrapani_survivors_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
 | 77 | [77_mythic_inversion_coastal_naga_shelter_style_c.jpg](assets/77_mythic_inversion_coastal_naga_shelter_style_c.jpg) | C | `3:4` | Full Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
 | 78 | [78_ice_core_platinum_echo_2035_style_b.jpg](assets/78_ice_core_platinum_echo_2035_style_b.jpg) | B | `16:9` | Half Page | [precursor_sundaland_secret.md](campaign/04-chronicle-and-gm/precursor_sundaland_secret.md) |
+| 79 | [79_sundaland_era2_inundation_vegeculture_style_b.jpg](assets/79_sundaland_era2_inundation_vegeculture_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_science_and_myth.md](campaign/04-chronicle-and-gm/precursor_sundaland_science_and_myth.md) |
+| 80 | [80_sundaland_wet_scrubber_foundry_biooil_style_b.jpg](assets/80_sundaland_wet_scrubber_foundry_biooil_style_b.jpg) | B | `16:9` | Half Page | [precursor_sundaland_science_and_myth.md](campaign/04-chronicle-and-gm/precursor_sundaland_science_and_myth.md) |
+| 81 | [81_daise_civic_duty_brownout_style_b.jpg](assets/81_daise_civic_duty_brownout_style_b.jpg) | B | `16:9` | Half Page | [gm_quick_start_brief.md](campaign/04-chronicle-and-gm/gm_quick_start_brief.md) |
+| 82 | [82_robotics_plant_picket_tear_gas_style_c.jpg](assets/82_robotics_plant_picket_tear_gas_style_c.jpg) | C | `3:2` | Double Spread | [quick_start_introduction.md](campaign/01-opening/quick_start_introduction.md) |
+| 83 | [83_liars_dividend_physical_proof_style_c.jpg](assets/83_liars_dividend_physical_proof_style_c.jpg) | C | `16:9` | Half Page | [quick_start_introduction.md](campaign/01-opening/quick_start_introduction.md) |
+| 84 | [84_carpg_and_analog_simulation_desk_style_b.jpg](assets/84_carpg_and_analog_simulation_desk_style_b.jpg) | B | `16:9` | Half Page | [rpg_system_and_setting_comparisons.md](campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md) |
+| 85 | [85_unclonable_anicca_mortality_style_c.jpg](assets/85_unclonable_anicca_mortality_style_c.jpg) | C | `3:4` | Full Page | [rpg_system_and_setting_comparisons.md](campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md) |

@@ -28,6 +28,8 @@ Cereal grains (*wheat, barley, rice*) anchored cities in Eurasia because they yi
 
 Together, **Era I vegeculture** provided Sundaland's baseline storable carbohydrates, while **Era II–IV algal systems** supplied dense complete protein, omega-3 lipids, and clean metallurgical bio-oil.
 
+![The Slow Drowning of Era II — Elevated coastal vantage over Sundaland sago groves, terraced taro beds, and bamboo seaweed racks beside a half-submerged coastal town beneath Meltwater Pulse 1A](../../assets/79_sundaland_era2_inundation_vegeculture_style_b.jpg#spread)
+
 ### 1.3 Real-World Precedents for Algae & Seaweed Farming
 
 Enclosure-grown microalgae and bio-oils sound futuristic only if one forgets that **human harvesting of marine algae is already proven to date back to the exact window of Era II**, and that multiple pre-industrial civilizations turned wild blooms into staple food systems:
@@ -43,7 +45,7 @@ Enclosure-grown microalgae and bio-oils sound futuristic only if one forgets tha
 Once **Batara Guru** combined Era I hydraulic engineering with flooded geothermal/estuarine nutrients and volcanic $\text{CO}_2$ vents, scaling from tidal *Spirulina*/*Gracilaria* lagoons into intensive cultivation required **zero glass and zero petro-plastics**. Bulk food and lipid bio-oil relied on two zero-footprint architectures:
 
 1. **Stacked Terracotta & Volcanic-Stone Raceway Channels**: Tiered shallow open troughs circulating nutrient-rich estuarine water along natural foothill gradients (the exact principle used by modern commercial *Spirulina* farms).
-2. **Hydroponic-Style Vertical Algal Biofilm Sheets**: Dark-teak timber racks suspending porous woven plant-fiber (*abaca*/*ramie*) or unglazed ceramic sheets kept thinly damp by copper trickle-drip manifolds. Growing microalgae as an **attached living biofilm** directly in sunlight and ambient $\text{CO}_2$ cuts water volume by **~90%**, lets harvests be scraped cleanly off the sheet without heavy centrifuges, and leaves behind only biodegradable plant-fiber matting that composts into soil once abandoned.
+2. **Hydroponic-Style Vertical Algal Biofilm Sheets**: Dark-teak timber racks suspending porous woven plant-fiber (*abaca*/*ramie*) or unglazed ceramic sheets kept thinly damp by bamboo and terracotta trickle-drip manifolds. Growing microalgae as an **attached living biofilm** directly in sunlight and ambient $\text{CO}_2$ cuts water volume by **~90%**, lets harvests be scraped cleanly off the sheet without heavy centrifuges, and leaves behind only biodegradable plant-fiber matting that composts into soil once abandoned.
 
 **Blown glass** was reserved strictly for **precision optical instruments, astronomical lenses, and small sealed seed-culture flasks**—keeping total glass mass orders of magnitude smaller than a glass-tube factory complex. Both bulk systems yield **`10–30×` more protein and lipid bio-oil per hectare** than rain-fed cereal crops, explaining how Sundaland fed compact high-tech enclaves without clearing rainforests *and* why Borneo and Java lake-sediment pollen cores show undisturbed tropical jungle rather than ancient paddy agriculture.
 
@@ -82,6 +84,8 @@ In the real-world **Silurian Hypothesis** (*Schmidt & Frank*, 2018), paleoclimat
 > 2. **Reagent & Metal Recovery**: Furnace exhaust carries away valuable volatile metals and sulfur oxides. Water-curtain scrubbing captures scarce trace metals out of the flue stream and converts $\text{SO}_2$ into dilute **sulfuric acid reagent** for ore leaching instead of wasting both into the sky.
 > 3. **Hydro-Powered Purity & Seafloor-Nodule Chemistry**: Abundant steep-flank hydro and geothermal DC electricity makes aqueous leaching plus selective **electrochemical deposition** vastly superior to smoky blast furnaces for separating complex **seafloor polymetallic nodules** (`Mn`/`Ni`/`Co`/`Cu`/rare earths) and refining the **`99.99%` oxygen-free electrolytic copper** required for analog crossbars and cryogenic wiring.
 > 4. **Free-Citizen Foundry Health**: Because Sundaland rejected chattel slavery early in Era I, free artisans and engineers refused to work inside toxic, unventilated smelter alleys.
+
+![Closed-Loop Sundaland Foundry — Volcanic-stone and terracotta water-curtain wet scrubbers venting clean vapor beside cast tin and bronze ingots, a compact electrolytic copper bath, and an algal bio-oil press](../../assets/80_sundaland_wet_scrubber_foundry_biooil_style_b.jpg#half)
 
 ### 2.2 Earthquakes, Pyroclastics & Tropical Weathering: Where Did the Quarries Go?
 
