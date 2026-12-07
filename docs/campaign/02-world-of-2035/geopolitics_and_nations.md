@@ -54,6 +54,18 @@ Because nuclear deterrence still prevented direct superpower invasion, strategic
 - **Central Luzon & *The Pax Silica Paradox***: To break reliance on Chinese supply chains and hedge against a Strait blockade, Washington fast-tracked duplicate semiconductor and `3 GW` AI enclaves such as **New Clark City** in the Philippines. Yet racing to build those `ESZs` exported fierce watershed revolts, industrial [**`PFAS`**](../07-appendix/plain_english_glossary.md#4-energy-climate-infrastructure--geopolitics) and desalination brine pollution, and a `2030–2032` wave of dumped **AI 1.0 GPU e-waste** that inadvertently armed Global South **Rogue AI** swarms with cheap dark compute. Paradoxically, decoupling still left allied AI expansion acutely dependent on `TSMC` wafers right across the **Luzon Strait** during the buildout decade.
 - **Transboundary Hydro-Wars & Mineral Coups**: Across the **Indus**, **Lancang–Mekong**, **Nile (`GERD`)**, and **Tigris–Euphrates**, upstream cascade dams became instruments of armed coercion during multi-year droughts. Across the **DRC–Zambian Copperbelt**, **Sahel**, and **Andean Lithium Triangle**, U.S.-linked contractors, Russian paramilitary successors (*Africa Corps*), and Chinese mine-security syndicates backed rival juntas over critical-mineral embargoes. Meanwhile, poleward-fleeing fish stocks sparked lethal coast-guard gunbattles in **Exclusive Economic Zones (`EEZs`)** alongside clandestine bioprospecting raids and accusations of engineered crop blights.
 
+### 5.1 ASEAN's Split Over *Pax Silica*
+
+In Southeast Asia, *Pax Silica* functions as 2035's AI-era equivalent of 20th-century oil geopolitics—locking down allied critical minerals, wafer fabrication, chip packaging, subsea fiber, power, and frontier AI stacks behind export controls and deregulated `ESZ` enclaves—and divides ASEAN sharply down the middle:
+
+| ASEAN State | *Pax Silica* Status | Strategic Role & Fault Line in `2035` |
+| :--- | :--- | :--- |
+| **Singapore** | **Formal Signatory** *(Brain, Bank & Cable Fortress)* | Supplies photonics R&D, **Plutonomy** finance, export-control enforcement, and `30+` subsea fiber landings; **ISD** tightly polices foreign **DAISE**/**MSS** interference. |
+| **The Philippines** | **Formal Signatory** *(Joined Apr `2026` — Physical Frontier)* | Hosts the `4,000`-acre **New Clark City** `AI`/semiconductor `ESZ` south of Taiwan, exporting fierce river-water, **Aeta** displacement, and subsea-cable conflicts. |
+| **Malaysia** | **Non-Signatory Hedger** *(Packaging & Datacenter Giant)* | Dominates chip assembly/testing (**Penang**) and **Johor `JS-SEZ`** datacenters, taking both Western cloud and Chinese **Shen** tenants across the `5`-min `RTS Link`. |
+| **Indonesia** | **Non-Signatory Pragmatist** *(Nickel & *Bebas Aktif* Hedger)* | Controls world-leading **nickel** reserves via Chinese-financed smelters while striking bilateral U.S. energy/AI deals; **Batam** stays open as a porous salvage freeport. |
+| **Mainland ASEAN** (*Vietnam, Thailand, Cambodia, Laos*) | **Split Hedgers & Mekong Leverage** | Vietnam & Thailand court non-Chinese PCB/EV assembly yet sit downstream of Beijing's **Lancang–Mekong** dams; Cambodia & Laos remain tightly anchored to Chinese capital. |
+
 ---
 
 ## 6. The Middle East & Levant: The Post-Umbrella "Great Game"

@@ -114,7 +114,7 @@ Unlike a lonely myth, the voice on the line is not a god and not a pristine mach
 
 ### 3.1 Straits Corridor GM Cast & Dual-Psyche Wedges
 
-Whether PCs arrive in **Arc 3** or start straight in **Johor Bahru / Singapore** in **Arc 1**, use the `9`-trait wedges below alongside the public profiles in [Field Guide to The Straits Corridor](../02-world-of-2035/straits_corridor_singapore_johor.md#5-starter-npcs-of-the-straits-corridor-public-profiles):
+Whether PCs arrive in **Arc 3** or start straight in **Johor Bahru / Singapore** in **Arc 1**, use the `9`-trait wedges below alongside the public profiles in [Field Guide to The Straits Corridor](../02-world-of-2035/straits_corridor_singapore_johor.md#6-starter-npcs-of-the-straits-corridor-public-profiles):
 
 | NPC | Hidden GM Secret | Dual-Psyche Wedge (`9`-Trait Social Combat) |
 | :--- | :--- | :--- |

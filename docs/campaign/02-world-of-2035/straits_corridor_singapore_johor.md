@@ -25,22 +25,61 @@ Everyday scenes across the corridor feel vividly tactile and grounded rather tha
 
 ---
 
-## 2. Faith, Contemplation & Everyday Pluralism
+## 2. The Nusantara Palimpsest: Maritime Sultanates, Spice Wars & Colonial Borders
+
+To understand why **Johor Bahru**, **Singapore**, **Mindanao**, and **Indonesia** feel so different from Western or Northeast Asian settings—and why `2035`'s borders feel both ultra-modern and oddly artificial—you have to see **Nusantara** (the Malay–Indonesian–Philippine archipelago) as one connected sea world sliced apart by European rivalries only in recent centuries.
+
+### 2.1 Pre-Colonial Nusantara: Indonesia, Malaya & Singapore
+
+Long before European ships entered the Strait of Malacca, Nusantara functioned as one connected maritime civilization spanning Sumatra, Java, the Malay Peninsula, Borneo, and eastern Indonesia:
+
+- **Sumatra, Java & Eastern Indonesia**: From Palembang in Sumatra, **Srivijaya** (`7th–13th c.`) commanded the Strait of Malacca as both a naval thalassocracy and a premier global center of Mahāyāna Buddhist scholarship visited by Indian and Chinese pilgrims. East Java's **Majapahit** (`13th–16th c.`) succeeded it as a vast Hindu-Buddhist empire whose classical court arts (*wayang*, *gamelan*), statecraft, and spice-route networks bridged Java to Maluku. As Islam spread peacefully through merchant ports, fierce independent sultanates rose in **Aceh** (northern Sumatra, "the Verandah of Mecca"), **Gowa-Tallo / Makassar** (whose **Bugis** sailors engineered the famous *pinisi* schooners and traded across the entire archipelago), and **Ternate & Tidore** in Maluku.
+- **Malaya, Singapore (*Temasek*) & Borneo**: Around `1400`, **Malacca** turned the peninsula into Nusantara's busiest commercial entrepôt—forging classical Malay as the region's *lingua franca*, codifying maritime law (*Undang-Undang Laut Melaka*), and defining the classic royal court offices (**Bendahara**, *Temenggong*, *Laksamana*). After `1511`, its successor **Johor-Riau** linked Johor, **Singapura (*Temasek*)**, and the Riau Islands through allied **Orang Laut** (*sea nomad*) navies, alongside **Brunei**'s maritime realm across northern Borneo. Inland across the forests lived Malaysia's Indigenous **Orang Asli** (*Semang, Senoi, Proto-Malay*) and Borneo's **Iban, Dayak, and Kadazan-Dusun** river peoples.
+
+### 2.2 The Sulu–Mindanao Crossroads: Bangsamoro & the *Lumad*
+
+Across the Sulu Sea and southern Philippines, the same maritime culture produced two distinct, interwoven worlds:
+
+- **Sulu & Maguindanao (*Cotabato*)**: Across the Sulu Archipelago, Zamboanga, and the Pulangi River valley of Cotabato, the **Sultanates of Sulu (Tausug)** and **Maguindanao / Buayan** formed wealthy maritime-and-riverine states trading pearls, camphor, beeswax, and spices from China to Borneo. Society revolved around hereditary **Datus**, royal **Dayang-Dayang** (noble daughters), and *Ruma Bechara* council officers such as the **Bandahara** (whose Malay/Tausug court title later entered Spanish-era Philippine civil records as *Bandajara*). Crucially, **status (*maratabat*) outlived cash**: even after colonial wars stripped old estates, respected *Datu* lineages retained deep social honor and far-flung kinship webs linking Cotabato, Jolo, Sabah, and Johor.
+- **The *Lumad* (*Indigenous Highland & Riverine Peoples of Mindanao*)**: Outside both the Islamic sultanates and the later Spanish-Christian lowlands lived—and still live—more than eighteen distinct non-Islamized, non-Christianized Indigenous nations across Mindanao, collectively called the **Lumad** (*"born of the earth"*: **Manobo, T'boli, B'laan, Subanen, Bagobo, Higaonon, Teduray**, and others). Maguindanao oral tradition honors their kinship through the brothers **Mamalu** and **Tabunaway**—one accepting Islam, the other keeping the ancestral highland ways in mutual peace. Across the 20th century, however, logging, plantations, and frontier resettlement caught Lumad ancestral domains in a vise between state armies, militias, and extractive corporations.
+
+### 2.3 The European Spice Wars & The `1824` Line
+
+In the 1500s–1600s, tiny volcanic islands in **Maluku** (the Spice Islands of Indonesia) grew the only **nutmeg, mace, and cloves** on Earth—worth more per gram in Europe than gold, making them the 17th-century equivalent of `EUV` chip lithography and cryogenic `QPUs`:
+
+- **Guns, Galleons & Corporate Armies**: Portugal seized Malacca (`1511`), only for Spain to sail west across the Pacific (`1521`–`1565`) and run the **`250`-year Manila–Acapulco Galleon Trade (`1565–1815`)**, tying Maritime Southeast Asia directly to Mexico and Peru in silver, silk, crops, and sailors. Soon after, two heavily armed European mega-corporations—the **Dutch East India Company (`VOC`)** and **British East India Company (`EIC`)**—fought ruthless proxy and naval wars across Nusantara to monopolize spice trees, culminating in the `1621` **Banda Massacre**, the `1623` **Amboyna** executions, and the `1667` **Treaty of Breda** (where the Dutch literally traded **Manhattan / New Amsterdam** to Britain in exchange for the tiny nutmeg island of **Run**).
+- **The `1824` Anglo-Dutch Knife**: Unable to defeat each other outright, Britain and the Netherlands signed the **Anglo-Dutch Treaty of `1824`**, drawing an ink line straight down the **Singapore Strait**. That single European compromise severed the ancient **Johor-Riau Sultanate** in half—turning the northern peninsula into British Malaya/Singapore and the southern islands (**Batam**, Bintan, Sumatra, Java) into the Dutch East Indies.
+
+### 2.4 Three Colonial Systems, Three Different Scars
+
+Because three empires ruled adjacent islands, neighboring peoples inherited radically different institutions and blind spots:
+
+- **Spain & the United States in the Philippines**: Over `333` years, Spain reshaped Luzon and the Visayas with Catholicism, *hacienda* land elites, and Hispanized law—yet **never conquered the Bangsamoro sultanates** across three centuries of the *Moro Wars*. Only late-1800s steam gunboats (`1876` Jolo), brutal U.S. **Moro Province** campaigns (`1899–1913`), and the `1915` Carpenter Agreement broke Sulu's sovereignty, while Manila-sponsored northern resettlement marginalized both **Bangsamoro** and **Lumad** lands and criminalized centuries-old Sulu–Borneo maritime trade as *"smuggling."*
+- **Britain in Malaya, Singapore & Borneo**: Britain kept Malay Sultans as symbolic rulers under colonial *Residents*, imported massive Chinese and Indian labor waves for tin mines and rubber estates (leaving ethnic compartmentalization that shaped both modern Malaysia and `1965`'s separation of **Singapore**), and administered the **`1878` North Borneo (Sabah)** concession—splitting **Tausug (*Suluk*)** kinsfolk across modern Malaysian and Philippine borders.
+- **The Netherlands in Indonesia**: After two centuries of armed `VOC` extraction, the Dutch state imposed the *Cultuurstelsel* forced-crop quota system across Java and fought a bitter **`1945–1949`** war before Indonesian independence left Nusantara with its largest, fiercely non-aligned republic.
+
+### 2.5 Echoes in `2035`: From Spice Monopolies to *Pax Silica*
+
+At a `2035` tabletop, that history is never dead background trivia. **Western *Pax Silica* export walls and offshore `ESZ` land grabs** look to locals like a 21st-century **Spice Monopoly**—just as *New Clark City*'s Aeta displacement echoes **Lumad** dispossession, Johor-Singapore's `RTS Link` still rides the **`1824` Anglo-Dutch split** of Johor-Riau, and centuries of cross-strait **Bandajara / Suluk / Bugis** seafaring explain why smugglers, whistleblowers, and `Satyang` couriers slip effortlessly across borders that only look solid on foreign maps.
+
+---
+
+## 3. Faith, Contemplation & Everyday Pluralism
 
 Religion in Singapore and Malaysia is not an abstract museum exhibit—mosques, Buddhist monasteries, Taoist temples, Hindu shrines, Sikh *gurdwaras*, and churches often stand within two blocks of one another on the same street:
 
-### 2.1 Living Traditions on the Corridor
+### 3.1 Living Traditions on the Corridor
 - **Islam (`Sunni Shāfiʿī`)**: The official religion of Malaysia and bedrock of Malay civic life in Johor Bahru. The melodic *azan* (call to prayer) echoes over neighborhoods five times a day; Friday *Jumu'ah* prayers pause midday commerce; mosque *zakat* funds anchor community mutual aid; and halal dining etiquette shapes every shared meal.
 - **Buddhism (`Mahāyāna`, `Chan` & `Theravāda`) & Taoism**: From towering Chinese Mahāyāna temples and quiet **Chan meditation halls** to Thai/Sri Lankan Theravāda *vihāras* and street-corner Taoist shrines burning sandalwood incense, contemplative practice is deeply woven into daily life. To local residents, **Satyang**'s vocabulary—*Satya*, *Prajñā*, *Karuṇā*, *dukkha*—sounds familiar rather than exotic.
 - **Hinduism, Sikhism & Christianity**: South Indian Mariamman and Murugan temples host vivid lamp-lit rituals and *Thaipusam* processions; **Sikh *gurdwaras*** serve free hot vegetarian meals (*langar*) daily to anyone regardless of class or creed (making them natural allies for *Avalokitesvara* clinic kitchens); and historic Catholic, Methodist, and Anglican churches anchor schools and charity hospitals across Singapore, JB, and KL.
 
-### 2.2 Table Etiquette & Real `2035` Fault Lines
+### 3.2 Table Etiquette & Real `2035` Fault Lines
 - **Pluralism With Real Boundaries**: People routinely share public holidays and respect each other's spaces—yet sensitive PCs remove shoes before entering mosques, temples, or homes, offer food with the right hand, and keep *halal* dishes strictly separate when dining with Muslim neighbors.
 - **Economic & Resource Strains**: Beneath civic peace simmer real `2035` pressures: Johor residents resenting gigawatt `JS-SEZ` datacenters drinking river water and spiking utility bills; foreign migrant workers crammed into dormitory blocks without Dividend protections; and tight Singaporean meritocratic stress (`SQM` rent squeeze) alongside strict anti-hate-speech and sedition statutes.
 
 ---
 
-## 3. Living Martial Arts Traditions *(Grounded in Satya Rules)*
+## 4. Living Martial Arts Traditions *(Grounded in Satya Rules)*
 
 In *Awakened*, regional martial arts are not movie wire-fu—they are living neighborhood lineages practiced before dawn in parks, clan halls, and backyard courtyards, fitting directly into *Satya*'s melee domains ([Melee Combat](../../ttrpg/05-combat/melee_combat.md)):
 
@@ -51,16 +90,16 @@ In *Awakened*, regional martial arts are not movie wire-fu—they are living nei
 
 ---
 
-## 4. Starter Locations Across the `5`-Minute `RTS Link`
+## 5. Starter Locations Across the `5`-Minute `RTS Link`
 
-### 4.1 Johor Bahru & Peninsular Malaysia (`OUT` of *Pax Silica*)
+### 5.1 Johor Bahru & Peninsular Malaysia (`OUT` of *Pax Silica*)
 1. **Pakcik Razak's *Gelanggang* & Taman Pelangi Mutual-Aid Annex (JB)**: Behind a sun-faded terrace house ten minutes from the Causeway sits a concrete courtyard strung with canvas tarps and *Silat Lian* wooden dummies—beside a quiet solar-`LiFePO4` community clinic and Dr. Bandajara's old signal workbench.
 2. **Bukit Chagar `RTS Link` Terminal & CIQ Complex (JB)**: Handles `10,000` commuters an hour across the Strait in `5` minutes. Biometric passport e-gates, Malaysian Special Branch plainclothes watchers, and smugglers carrying Faraday-pouched NVMe drives blend into morning office crowds.
 3. **Jalan Tan Hiok Nee Heritage Shophouses & Kopitiam Row (JB)**: Pre-war Chinese clan buildings, indie bakeries, and noisy open-front *kopitiams* under five-foot walkways—ideal neutral ground for daytime trade-offs and watching tails pull up along the narrow one-way curb.
 4. **Sedenak / Kulai `JS-SEZ` Hyperscale Datacenter Corridor (Johor)**: Windowless `500 MW+` concrete chiller campuses rising abruptly out of oil-palm estates beside strained Johor River water intakes—where American cloud tenants and Chinese **Shen** offshore clusters lease halls across the same service road.
 5. **Kuala Lumpur (`Brickfields` / `Cyberjaya` / `KL Sentral`)**: Forty minutes by high-speed rail or a four-hour highway drive north—home to **Malaysian Special Branch** HQ, quiet embassy backchannels, Indian/Buddhist civic hubs in Brickfields, and Cyberjaya tech offices where dissenting **Shen** engineers slip away to meet *Manjusri* couriers.
 
-### 4.2 Singapore (`IN` *Pax Silica*) & Batam
+### 5.2 Singapore (`IN` *Pax Silica*) & Batam
 6. **Woodlands North `RTS` Terminal & Northern Photonics Belt (SG)**: Cleanroom optical-metrology subcontractors, automated *Pax Silica* customs lanes, and strict customs scanners checking hardware crossing from Johor.
 7. **One-North (`Fusionopolis` / `Biopolis`) & Tuas/Jurong Cable Landings (SG)**: **Altruist** and **Translucent** APAC labs, fault-tolerant cryogenic `QPU` vaults behind sovereign Singaporean security, and razor-wired submarine fiber landing stations guarded under **Singapore ISD** counter-espionage oversight.
 8. **Tiong Bahru, Chinatown & Little India Hawker Centres (SG)**: Steaming, crowded civic commons where multi-dialect chatter, cash QR stalls, and wet-market alleys let informants vanish cleanly between bus stops.
@@ -68,7 +107,7 @@ In *Awakened*, regional martial arts are not movie wire-fu—they are living nei
 
 ---
 
-## 5. Starter NPCs of the Straits Corridor (`PUBLIC` Profiles)
+## 6. Starter NPCs of the Straits Corridor (`PUBLIC` Profiles)
 
 *(For GM secrets and Dual-Psyche Social Combat wedges on these characters, see [Five-Arc Chronicle §3.1](../04-chronicle-and-gm/five_arc_chronicle.md#31-straits-corridor-gm-cast--dual-psyche-wedges).)*
 

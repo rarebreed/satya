@@ -76,7 +76,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "Field Guide to The Straits Corridor: Singapore, Johor Bahru & Kuala Lumpur",
         "relative_path": "02-world-of-2035/straits_corridor_singapore_johor.md",
         "visibility": "PUBLIC",
-        "description": "Cultural, religious, and martial arts guide (Silat Lian, Kali, Wing Chun, Silambam), 9 starter locations across the 5-min RTS Link, and 7 Straits Corridor starter NPCs.",
+        "description": "Cultural, Nusantara colonial/pre-colonial (Bangsamoro, Lumad, Spice Wars), religious, and martial arts guide (Silat Lian, Kali, Wing Chun, Silambam), 9 starter locations across the 5-min RTS Link, and 7 Straits Corridor starter NPCs.",
     },
     {
         "chapter_id": "ai_minds_and_consciousness",
