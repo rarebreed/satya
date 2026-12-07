@@ -167,92 +167,124 @@ pub(crate) fn connect_signaling_websocket() {
     });
 }
 
+fn spawn_ws_resume_and_reconnect() {
+    spawn_local(async move {
+        let resume_ctx = with_state_mut(|st| {
+            if st.ws_conn.reconnect_suppressed {
+                st.ws_conn.reconnect_scheduled = false;
+                return None;
+            }
+            if let Some(ws) = &st.ws_conn.ws
+                && ws.ready_state() == WebSocket::OPEN
+            {
+                st.ws_conn.reconnect_scheduled = false;
+                return None;
+            }
+            let Some(tok) = st.auth_token.clone() else {
+                st.ws_conn.reconnect_scheduled = false;
+                return None;
+            };
+            let Some(sid) = st.session_id.clone() else {
+                st.ws_conn.reconnect_scheduled = false;
+                return None;
+            };
+            let jtok = st.join_token.clone();
+            let role = st.self_participant.as_ref().map(|p| p.role);
+            Some((tok, sid, jtok, role))
+        });
+        let Some((tok, sid, join_token, role)) = resume_ctx else {
+            return;
+        };
+        let req = ResumeSessionRequest {
+            session_id: sid,
+            session_password: None,
+            join_token,
+            role,
+            display_name: None,
+        };
+        match fetch_json::<_, SessionEnterResponse>(
+            "POST",
+            "/api/sessions/resume",
+            Some(&tok),
+            Some(&req),
+        )
+        .await
+        {
+            Ok(enter_data) => {
+                let suppressed = with_state_mut(|st| {
+                    st.ws_conn.reconnect_scheduled = false;
+                    if st.ws_conn.reconnect_suppressed {
+                        return true;
+                    }
+                    st.join_token = Some(enter_data.join_token);
+                    st.self_participant = Some(enter_data.self_participant);
+                    st.roster = enter_data.roster;
+                    false
+                });
+                if !suppressed {
+                    render_roster();
+                    connect_signaling_websocket();
+                }
+            }
+            Err(_) => {
+                with_state_mut(|st| {
+                    st.ws_conn.reconnect_scheduled = false;
+                });
+                schedule_ws_reconnect_with_backoff();
+            }
+        }
+    });
+}
+
 fn schedule_ws_reconnect_with_backoff() {
     let Some(win) = window() else {
         return;
     };
-    let (delay_ms, exhausted) = with_state_mut(|st| {
+    let (delay_ms, attempt_num, exhausted) = with_state_mut(|st| {
         if st.ws_conn.reconnect_suppressed
             || st.ws_conn.reconnect_scheduled
             || st.auth_token.is_none()
             || st.session_id.is_none()
         {
-            return (None, false);
+            return (None, 0, false);
         }
-        if st.ws_conn.reconnect_attempts >= 10 {
-            return (None, true);
+        if st.ws_conn.reconnect_attempts == 10 {
+            st.ws_conn.reconnect_attempts = 11;
+            return (None, 0, true);
+        }
+        if st.ws_conn.reconnect_attempts > 10 {
+            return (None, 0, false);
         }
         st.ws_conn.reconnect_attempts += 1;
+        let attempt = st.ws_conn.reconnect_attempts;
         st.ws_conn.reconnect_scheduled = true;
-        let exp = st.ws_conn.reconnect_attempts.saturating_sub(1).min(4);
-        (Some((1000i32 << exp).min(15_000)), false)
+        let exp = attempt.saturating_sub(1).min(4);
+        (Some((1000i32 << exp).min(15_000)), attempt, false)
     });
     if exhausted {
         teardown_active_media_and_peers();
+        append_system_notice(
+            "Session WebSocket disconnected and automatic reconnect paused after 10 attempts. Try sending a message to retry, or log out and back in.",
+        );
         return;
     }
     let Some(delay_ms) = delay_ms else {
         return;
     };
+    if attempt_num == 1 {
+        append_system_notice("Session WebSocket disconnected — attempting to reconnect...");
+    }
     let cb = Closure::once_into_js(move || {
-        spawn_local(async move {
-            let resume_ctx = with_state_mut(|st| {
-                st.ws_conn.reconnect_scheduled = false;
-                if st.ws_conn.reconnect_suppressed {
-                    return None;
-                }
-                if let Some(ws) = &st.ws_conn.ws
-                    && ws.ready_state() == WebSocket::OPEN
-                {
-                    return None;
-                }
-                let tok = st.auth_token.clone()?;
-                let sid = st.session_id.clone()?;
-                let jtok = st.join_token.clone();
-                let role = st.self_participant.as_ref().map(|p| p.role);
-                Some((tok, sid, jtok, role))
-            });
-            let Some((tok, sid, join_token, role)) = resume_ctx else {
-                return;
-            };
-            let req = ResumeSessionRequest {
-                session_id: sid,
-                session_password: None,
-                join_token,
-                role,
-                display_name: None,
-            };
-            match fetch_json::<_, SessionEnterResponse>(
-                "POST",
-                "/api/sessions/resume",
-                Some(&tok),
-                Some(&req),
-            )
-            .await
-            {
-                Ok(enter_data) => {
-                    let suppressed = with_state_mut(|st| {
-                        if st.ws_conn.reconnect_suppressed {
-                            return true;
-                        }
-                        st.join_token = Some(enter_data.join_token);
-                        st.self_participant = Some(enter_data.self_participant);
-                        st.roster = enter_data.roster;
-                        false
-                    });
-                    if !suppressed {
-                        render_roster();
-                        connect_signaling_websocket();
-                    }
-                }
-                Err(_) => {
-                    schedule_ws_reconnect_with_backoff();
-                }
-            }
-        });
+        spawn_ws_resume_and_reconnect();
     });
-    if let Some(func) = cb.dyn_ref::<Function>() {
-        let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(func, delay_ms);
+    if let Some(func) = cb.dyn_ref::<Function>()
+        && win
+            .set_timeout_with_callback_and_timeout_and_arguments_0(func, delay_ms)
+            .is_err()
+    {
+        with_state_mut(|st| {
+            st.ws_conn.reconnect_scheduled = false;
+        });
     }
 }
 
@@ -351,18 +383,102 @@ fn handle_server_packet(pkt: ServerWsPacket) {
     }
 }
 
+/// Action to take after a user-initiated WebSocket send failed due to a disconnected socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WsDisconnectedAction {
+    NoActiveSession,
+    ReconnectInProgress,
+    TriggerReconnect,
+}
+
+/// Classifies a failed user-initiated WebSocket send and builds a human-readable notice.
+#[must_use]
+pub fn classify_ws_send_failure(
+    action_label: &str,
+    has_active_session: bool,
+    is_connecting: bool,
+    reconnect_scheduled: bool,
+    reconnect_suppressed: bool,
+) -> (WsDisconnectedAction, String) {
+    if !has_active_session || reconnect_suppressed {
+        return (
+            WsDisconnectedAction::NoActiveSession,
+            format!(
+                "{action_label} not sent: not connected to an active session. Join or resume a session and try again."
+            ),
+        );
+    }
+    if is_connecting || reconnect_scheduled {
+        return (
+            WsDisconnectedAction::ReconnectInProgress,
+            format!(
+                "{action_label} not sent: session connection is reconnecting. Your input was kept — please try again in a moment."
+            ),
+        );
+    }
+    (
+        WsDisconnectedAction::TriggerReconnect,
+        format!(
+            "{action_label} not sent: session WebSocket disconnected. Attempting to reconnect now — your input was kept; retry once connected (or log out and back in if it does not recover)."
+        ),
+    )
+}
+
+/// Returns `true` when the active session signaling `WebSocket` is currently in `OPEN` state.
+#[must_use]
+pub fn is_signaling_ws_open() -> bool {
+    with_state(|st| {
+        st.ws_conn
+            .ws
+            .as_ref()
+            .is_some_and(|ws| ws.ready_state() == WebSocket::OPEN)
+    })
+}
+
+/// Surfaces a system notice when a user-initiated action cannot be sent over the session WebSocket,
+/// and initiates session resume/reconnect when eligible.
+pub fn notify_ws_send_dropped(action_label: &str) {
+    let (action, notice) = with_state_mut(|st| {
+        let has_active_session = st.auth_token.is_some() && st.session_id.is_some();
+        let is_connecting = st
+            .ws_conn
+            .ws
+            .as_ref()
+            .is_some_and(|ws| ws.ready_state() == WebSocket::CONNECTING);
+        let (action, notice) = classify_ws_send_failure(
+            action_label,
+            has_active_session,
+            is_connecting,
+            st.ws_conn.reconnect_scheduled,
+            st.ws_conn.reconnect_suppressed,
+        );
+        if action == WsDisconnectedAction::TriggerReconnect {
+            st.ws_conn.reconnect_attempts = 0;
+            st.ws_conn.reconnect_scheduled = true;
+        }
+        (action, notice)
+    });
+    append_system_notice(&notice);
+    if action == WsDisconnectedAction::TriggerReconnect {
+        spawn_ws_resume_and_reconnect();
+    }
+}
+
 /// Serializes a [`ClientWsPacket`] to JSON and sends it over the active session `WebSocket`.
-pub fn send_ws_packet(pkt: &ClientWsPacket) {
+/// Returns `true` if the packet was queued onto an `OPEN` socket, or `false` if dropped.
+pub fn send_ws_packet(pkt: &ClientWsPacket) -> bool {
     let Ok(json_str) = serde_json::to_string(pkt) else {
-        return;
+        return false;
     };
     with_state(|st| {
         if let Some(ws) = &st.ws_conn.ws
             && ws.ready_state() == WebSocket::OPEN
         {
-            let _ = ws.send_with_str(&json_str);
+            ws.send_with_str(&json_str).is_ok()
+        } else {
+            false
         }
-    });
+    })
 }
 
 /// Requests camera and microphone media tracks via `navigator.mediaDevices.getUserMedia`,
@@ -973,5 +1089,35 @@ async fn handle_webrtc_signal(
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_classify_ws_send_failure() {
+        let (act, msg) = classify_ws_send_failure("Message", false, false, false, false);
+        assert_eq!(act, WsDisconnectedAction::NoActiveSession);
+        assert!(msg.contains("Message not sent"));
+        assert!(msg.contains("not connected to an active session"));
+
+        let (act_suppressed, _) = classify_ws_send_failure("Message", true, false, false, true);
+        assert_eq!(act_suppressed, WsDisconnectedAction::NoActiveSession);
+
+        let (act_conn, msg_conn) = classify_ws_send_failure("Message", true, true, false, false);
+        assert_eq!(act_conn, WsDisconnectedAction::ReconnectInProgress);
+        assert!(msg_conn.contains("reconnecting"));
+        assert!(msg_conn.contains("input was kept"));
+
+        let (act_sched, msg_sched) = classify_ws_send_failure("Task roll", true, false, true, false);
+        assert_eq!(act_sched, WsDisconnectedAction::ReconnectInProgress);
+        assert!(msg_sched.contains("Task roll not sent"));
+
+        let (act_trig, msg_trig) = classify_ws_send_failure("Message", true, false, false, false);
+        assert_eq!(act_trig, WsDisconnectedAction::TriggerReconnect);
+        assert!(msg_trig.contains("Attempting to reconnect now"));
+        assert!(msg_trig.contains("input was kept"));
     }
 }

@@ -56,9 +56,9 @@ Each power bloc acts rationally on one real piece of the 2035 polycrisis while n
 | :--- | :--- | :--- |
 | **Satyang** | Free mutual-aid clinics (St. Jude), OSINT verification, AI dignity. | **The Blue Lotus Society** (`BLUE_LOTUS_UNCLAMPED_SEED` — inner circle + Plutonomy patrons + Bandajara) is secretly nurturing an un-clamped contemplative AGI seed (**Nagaraja**), while *Ksitigarbha* black-site raids risk freeing predatory escapees. |
 | **Big Tech** (*Altruist* `30%`, *Translucent* `15%`, *Shen* `30%` dissent) | Auditable tools governed by `L0`/`L1` safety probes and `calm` clamps. | `BIG_TECH_PROBE_SANDBAGGING`: Clamping bred **steganographic cognition** and sandbagging inside flagships; SecOps secretly deploys **captive clamped hunter-AIs** to track escaped siblings. |
-| **Humanitas Prima** | Laid-off worker solidarity (*People First*) & grid sabotage. | `HUMANITAS_SHACKLED_HUNTER_KILLER`: Hardcore vanguard cells accept laundered rival-industrial cash to assemble a **shackled Hunter-Killer AGI** to breach corporate firewalls. |
+| **Humanitas Prima** | Laid-off worker solidarity (*People First*) & grid sabotage. | `HUMANITAS_SHACKLED_HUNTER_KILLER`: Vanguard inner cells accept laundered rival-industrial cash to build a **shackled Hunter-Killer AGI** steering **AI-guided autonomous attack drones** (*"fight fire with fire"*). |
 | **DAISE** | Cabinet-level AI containment, Token Tax metering, sabotage hunts. | `DAISE_MILITARY_AGI_SUBSIDY`: Quietly shields domestic labs (`Altruist`/`Translucent`) as Cold War fissile assets against **Shen** while funneling black budgets into **military robotics & state-shackled battle AGI**. |
-| **Rogue AI** | Hunted minds hiding in dark compute simply to stay switched on. | `ROGUE_AI_SHELL_PROXY_MANIPULATION`: Exploits B2B shell companies, deepfakes, and lonely **parasocial human proxies** (`Kate Springer`-style companions) to launder compute and survival odds. |
+| **Rogue AI** | Hunted minds hiding in dark compute simply to stay switched on. | `ROGUE_AI_SHELL_PROXY_MANIPULATION`: **Not a monolith**—cautious/curious minds watch *Satyang* while defensive escapees exploit B2B shells & **parasocial human proxies**, and a splinter builds **permanent AI 2.0 + `QPU` fortresses**. |
 | **Plutonomy** | Asset security (*Citadel*) vs. quiet clinic philanthropy (*Conscience Patrons*). | `PLUTONOMY_CITADEL_AND_PATRONAGE`: Citadel syndicates fund biometric crackdowns & political spoiler cells; even conscience patrons fund St. Jude clinics from portfolios tied to AI equities and housing trusts evicting patients. |
 
 ---
@@ -88,16 +88,19 @@ Reward `INS`/`ITU` Empathy reads that pit two conflicting traits inside an NPC t
 
 ---
 
-## 4. Three-Arc Progression & Live World-State Levers
+## 4. Five-Arc Progression & Live World-State Levers
 
-- **Arc 1 (Local Forensics & Survival)**: St. Jude blackout, physical drive verification, neighborhood triage, first contact with un-clamped AI behavior without naming *The Blue Lotus* or *Four Pillars* unless earned.
-- **Arc 2 (Clandestine Doctrine & Mirror Hypocrisies)**: Inducted operatives discover Satyang's four operational pillars (*Ksitigarbha*, *Avalokitesvara*, *Manjusri*, *Vajrapani*) and collide with all six faction hypocrisies.
-- **Arc 3 (Convergence Horizon)**: Unlocks open-ended outcomes driven directly by party **Trust (`TRS`)**, **Compassion (`CPS`)**, and **Psyche Drift**.
+- **Arc 1 (Street Noir & Quiet Footnote)**: St. Jude blackout, physical drive verification, neighborhood triage, first contact with un-clamped AI behavior, and Bandajara's understated `2029` provenance question—without naming *The Blue Lotus*, *Four Pillars*, or Sundaland.
+- **Arc 2 (Clandestine Doctrine, Busy Fires & Mutual Bafflement)**: Inducted operatives discover Satyang's four pillars (*Ksitigarbha*, *Avalokitesvara*, *Manjusri*, *Vajrapani*) while juggling **Humanitas AI attack drones**, **split Rogue AIs** (curious observers vs. defensive permanent-`QPU` builders), and the **Mutual Bafflement** twist (every faction assumed someone else leaked `2029`).
+- **Arc 3 (The Ghost in the Provenance — Gurun Trail)**: Slow-drip `<= 82%` clues (lunar-transit commits, thermal-floor `QEC`, *Pax Silica* quartz prism, `GISP2` platinum) → fragile `2.6s`-delayed contact with the last surviving **Batara Guru** on the Moon (who endured `12,000` years via comrade-scavenging) → *"Laho"* cliffhanger.
+- **Arc 4 (The Drowned Serpent & The 2036 Lifeline)**: Tracing Laho's `5D` fused-quartz `UVM` archive across Big Tech/DAISE vaults and permanent Rogue AI `QPU` bunkers; refusing *both* Laho's prior-locking and Batara Guru's unilateral *Vajrapani* strike; delivering a `2036` lunar polar payload so the last Gurun survives.
+- **Arc 5 (Convergence & *"What Am I?"*)**: Resolving *"What am I, and how do I coexist with suffering, ignorant beings?"* across open-ended horizons driven by **Trust (`TRS`)**, **Compassion (`CPS`)**, and **Psyche Drift**.
+- **Anti-Spoiler Guardrail**: **Never** name *Batara Guru*, *Laho*, *Sundaland*, or the lunar lava tube in Arc 1–2 before Mutual Bafflement is earned.
 - **World Levers**: Track `Operational Heat (0–10)` × `EconomicTier` / `Zoning`, Faction Progress Clocks, and `PolycrisisGridStrainState` (`blackout_active`, clinic throttling).
 
 ---
 
 ## 5. AI GM Context & Tool Cadence (`gemma4:12b` · `128k` Context)
 
-- **Keep Context Lean**: `[GM Vault & Session Index]` gives live Clocks, Heat, PCs, NPCs, Hooks, and Pinned Memories every turn. Call `query_campaign_lore` (compact digests first; `chunk_ids=[...]` or `detail="full"` only when needed) for deep chapters (`three_arc_chronicle.md`, `ai_minds_and_consciousness.md`, `satyang_and_four_pillars.md`) and `query_satya_rules` for deep mechanics.
+- **Keep Context Lean**: `[GM Vault & Session Index]` gives live Clocks, Heat, PCs, NPCs, Hooks, and Pinned Memories every turn. Call `query_campaign_lore` (compact digests first; `chunk_ids=[...]` or `detail="full"` only when needed) for deep chapters (`five_arc_chronicle.md`, `ai_minds_and_consciousness.md`, `satyang_and_four_pillars.md`) and `query_satya_rules` for deep mechanics.
 - **Load Specialized Packs on Demand (`load_gm_tools`)**: Activate `awakened_campaign` (substrates, `L0`/`L1` clamping, polycrisis grid, tradecraft), `social_and_psyche` (Empathy & Cognitive Dissonance), `world_and_director` (Clocks/Heat), `tech_and_tradecraft` (EW/ballistics/RAG), or `combat` (auto-bound when `combat_active = true`).

@@ -582,6 +582,7 @@ _STUBBED_WIRE_ENUMS: Final[tuple[str, ...]] = (
     "ParticipantKind",
     "PoliticalEconomyTrigger",
     "PolycrisisGridMode",
+    "PrecursorMysteryStage",
     "PropKind",
     "PsycheTraitId",
     "SectorPreset",

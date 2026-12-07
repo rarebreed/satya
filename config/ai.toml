@@ -7,18 +7,18 @@ service_url = "http://127.0.0.1:8090"
 # Inject the shared AI GM service secret via `SATYA_AI_GM_SERVICE_TOKEN` (or `SATYA_GM_SERVICE_TOKEN`)
 # from your environment / Secret Manager in non-dev deployments.
 service_token = ""
-default_provider = "ollama"
+# default_provider = "ollama"
 ollama_base_url = "http://127.0.0.1:11434"
-reasoning_model = "gemma4:12b"
-vision_model = "gemma4:12b"
+# reasoning_model = "gemma4:12b"
+# vision_model = "gemma4:12b"
 # --- Optional Google AI Ultra / Gemini API BYOK Profile ---
 # Keep `default_provider = "ollama"` above to use per-session RAM-only BYOK keys in the UI
 # (Lobby or Menu -> AI GM (BYOK) -> "Google Gemini (BYOK / Env)", model `gemini-4-hydrogen`),
 # OR set `$env:GEMINI_API_KEY` (and `$env:SATYA_AI_GM_SERVICE_TOKEN` in both servers) and uncomment:
-# default_provider = "google_genai"
-# reasoning_model = "gemini-4-hydrogen"
-# vision_model = "gemini-4-hydrogen"
-# thinking_level = "medium"  # "low" | "medium" | "high" | "xhigh" (Gemini 4 Hydrogen / Neon)
+default_provider = "google_genai"
+reasoning_model = "gemini-4-hydrogen"
+vision_model = "gemini-4-hydrogen"
+thinking_level = "medium"  # "low" | "medium" | "high" | "xhigh" (Gemini 4 Hydrogen / Neon)
 # Tip: pass `--no-manage-ollama` to `satya_ml.ai_gm.server` when running exclusively on Gemini.
 persona_id = "harsh-reality-arbiter"
 campaign_pack = "awakened"

@@ -94,7 +94,7 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert "rules-math-block" in affective_html
     assert "&amp;amp;" not in affective_html
 
-    chronicle_html = (campaign_out / "three_arc_chronicle.html").read_text(encoding="utf-8")
+    chronicle_html = (campaign_out / "five_arc_chronicle.html").read_text(encoding="utf-8")
     assert "rules-mermaid" in chronicle_html
     assert "mermaid-node" in chronicle_html
     assert 'data-break="page"' in chronicle_html

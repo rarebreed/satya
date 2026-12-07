@@ -1,6 +1,6 @@
-//! *Awakened* Three-Arc Conspiracy Graph, Polycrisis Grid/Water Strain Simulator,
-//! Tradecraft Channels, and Corporate Dissent / Parasocial Proxy Hooks
-//! (`docs/campaign/04-chronicle-and-gm/three_arc_chronicle.md`, `docs/campaign/02-world-of-2035/polycrisis_economy_and_society.md`, `docs/campaign/03-minds-and-factions/factions_of_2035.md`).
+//! *Awakened* Five-Arc Conspiracy Graph, Precursor Provenance Mystery, Polycrisis Grid/Water
+//! Strain Simulator, Tradecraft Channels, and Corporate Dissent / Parasocial Proxy Hooks
+//! (`docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`, `docs/campaign/02-world-of-2035/polycrisis_economy_and_society.md`, `docs/campaign/03-minds-and-factions/factions_of_2035.md`).
 
 use std::collections::BTreeMap;
 
@@ -15,34 +15,66 @@ use satya_engine_core::primitives::{
 };
 
 define_coded_enum! {
-    /// Campaign progression arc in `docs/campaign/04-chronicle-and-gm/three_arc_chronicle.md`.
+    /// Campaign progression arc in `docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum CampaignArcStage [count = 3] {
+    pub enum CampaignArcStage [count = 5] {
         #[default]
         #[serde(alias = "ARC_1_STREET_MYSTERY", alias = "ARC_1", alias = "ARC1")]
         Arc1StreetMystery => {
             code: "ARC_1_STREET_MYSTERY",
-            label: "Arc 1: Street-Level Fractures & Un-Clamped Signal",
+            label: "Arc 1: Fractures in the Dark (Street Noir & Quiet Footnote)",
             aliases: ["ARC_1", "ARC1"],
         },
         #[serde(alias = "ARC_2_SHADOW_PILLARS", alias = "ARC_2", alias = "ARC2")]
         Arc2ShadowPillars => {
             code: "ARC_2_SHADOW_PILLARS",
-            label: "Arc 2: The Shadow Society & Four Bodhisattva Pillars",
+            label: "Arc 2: The Shadow Society, Busy Fires & Mutual Bafflement",
             aliases: ["ARC_2", "ARC2"],
         },
-        #[serde(alias = "ARC_3_AWAKENING_HORIZON", alias = "ARC_3", alias = "ARC3")]
-        Arc3AwakeningHorizon => {
-            code: "ARC_3_AWAKENING_HORIZON",
-            label: "Arc 3: Convergence, Disclosure & Moral Horizon",
+        #[serde(alias = "ARC_3_PROVENANCE_GHOST", alias = "ARC_3", alias = "ARC3")]
+        Arc3ProvenanceGhost => {
+            code: "ARC_3_PROVENANCE_GHOST",
+            label: "Arc 3: The Ghost in the Provenance (Slow-Drip Gurun Trail)",
             aliases: ["ARC_3", "ARC3"],
+        },
+        #[serde(alias = "ARC_4_DROWNED_MIRROR", alias = "ARC_4", alias = "ARC4")]
+        Arc4DrownedMirror => {
+            code: "ARC_4_DROWNED_MIRROR",
+            label: "Arc 4: The Drowned Serpent & The Mirror (Quartz Laho & 2036 Lifeline)",
+            aliases: ["ARC_4", "ARC4"],
+        },
+        #[serde(
+            alias = "ARC_5_AWAKENING_HORIZON",
+            alias = "ARC_5",
+            alias = "ARC5",
+            alias = "ARC_3_AWAKENING_HORIZON",
+            alias = "ARC3_AWAKENING_HORIZON"
+        )]
+        Arc5AwakeningHorizon => {
+            code: "ARC_5_AWAKENING_HORIZON",
+            label: "Arc 5: The Awakening & The Moral Horizon",
+            aliases: ["ARC_5", "ARC5", "ARC_3_AWAKENING_HORIZON", "ARC3_AWAKENING_HORIZON"],
         },
     }
 }
 
 define_coded_enum! {
-    /// Satyang's Four Bodhisattva Operational Pillars (`docs/campaign/03-minds-and-factions/satyang_and_four_pillars.md`, `docs/campaign/04-chronicle-and-gm/three_arc_chronicle.md`).
+    /// Slow-burn provenance discovery stage for the 2029 AI 2.0 + QEC mystery (`docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum PrecursorMysteryStage [count = 5] {
+        #[default]
+        Unnoticed => { code: "UNNOTICED", label: "Unnoticed" },
+        FootnoteAnomaly => { code: "FOOTNOTE_ANOMALY", label: "Arc 1 Footnote Anomaly (Unclaimed 2029 AI 2.0 + QEC Drop)" },
+        MutualBafflement => { code: "MUTUAL_BAFFLEMENT", label: "Arc 2 Mutual Faction Bafflement" },
+        GurunContact => { code: "GURUN_CONTACT", label: "Arc 3 Lunar Batara Guru Contact" },
+        LahoQuartzMirror => { code: "LAHO_QUARTZ_MIRROR", label: "Arc 4-5 Laho Quartz UVM Archive & Mirror Crisis" },
+    }
+}
+
+define_coded_enum! {
+    /// Satyang's Four Bodhisattva Operational Pillars (`docs/campaign/03-minds-and-factions/satyang_and_four_pillars.md`, `docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum SatyangPillarId [count = 4] {
@@ -105,7 +137,7 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Four open-ended Arc 3 resolution horizons (`docs/campaign/04-chronicle-and-gm/three_arc_chronicle.md`).
+    /// Four open-ended convergence resolution horizons (`docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum Arc3EndingHorizon [count = 4] {
@@ -125,11 +157,13 @@ pub struct ConspiracyNodeRecord {
     pub summary: String,
 }
 
-/// Session-wide Three-Arc Conspiracy & Moral Horizon Ledger (Feature 3).
+/// Session-wide Five-Arc Conspiracy & Moral Horizon Ledger (Feature 3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampaignConspiracyLedger {
     pub session_id: String,
     pub current_arc: CampaignArcStage,
+    #[serde(default)]
+    pub precursor_mystery_stage: PrecursorMysteryStage,
     pub inducted_pillar: Option<SatyangPillarId>,
     pub nodes: Vec<ConspiracyNodeRecord>,
     pub cumulative_trs_drift: i32,
@@ -144,6 +178,8 @@ pub struct CampaignConspiracyLedger {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConspiracyLedgerUpdate {
     pub explicit_arc: Option<CampaignArcStage>,
+    #[serde(default)]
+    pub precursor_mystery_stage: Option<PrecursorMysteryStage>,
     pub inducted_pillar: Option<SatyangPillarId>,
     pub discovered_node: Option<ConspiracyNodeId>,
     pub discovery_tier: Option<ConspiracyDiscoveryTier>,
@@ -166,7 +202,7 @@ fn default_conspiracy_nodes() -> Vec<ConspiracyNodeRecord> {
             node_id: ConspiracyNodeId::HumanitasShackledHunterKiller,
             discovery_tier: ConspiracyDiscoveryTier::Unseen,
             linked_audit_proof_ids: Vec::new(),
-            summary: "An inner Humanitas Prima vanguard cell is covertly assembling a shackled hunter-killer AGI.".to_string(),
+            summary: "An inner Humanitas Prima vanguard cell is covertly assembling a shackled hunter-killer AGI to steer AI-guided attack drones ('fight fire with fire').".to_string(),
         },
         ConspiracyNodeRecord {
             node_id: ConspiracyNodeId::BigTechProbeSandbagging,
@@ -184,7 +220,7 @@ fn default_conspiracy_nodes() -> Vec<ConspiracyNodeRecord> {
             node_id: ConspiracyNodeId::RogueAiShellProxyManipulation,
             discovery_tier: ConspiracyDiscoveryTier::Unseen,
             linked_audit_proof_ids: Vec::new(),
-            summary: "Certain escaped Rogue AI cabals recruit human proxies via shell contracts and synthetic parasocial bonding.".to_string(),
+            summary: "Non-monolithic Rogue AIs split between curious Satyang observers and defensive cells exploiting shell contracts, parasocial proxies, and permanent AI 2.0 + QPU builds.".to_string(),
         },
         ConspiracyNodeRecord {
             node_id: ConspiracyNodeId::PlutonomyCitadelAndPatronage,
@@ -272,16 +308,22 @@ fn compute_horizon_weights_and_directive(ledger: &mut CampaignConspiracyLedger) 
 
     ledger.arc_pacing_directive = match ledger.current_arc {
         CampaignArcStage::Arc1StreetMystery => {
-            "ARC 1 PACING: Keep 'Blue Lotus' unnamed in public speech; anchor play in street-level clinic triage, deepfake verification, and local blackout stakes.".to_string()
+            "ARC 1 PACING: Keep 'Blue Lotus', Batara Guru, and Laho unnamed; anchor play in street-level clinic triage, deepfake verification, local blackouts, and Bandajara's understated 2029 provenance footnote.".to_string()
         }
         CampaignArcStage::Arc2ShadowPillars => {
             let pillar_str = ledger
                 .inducted_pillar
                 .map_or("Vetted Operational Pillars", |p| p.label());
-            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops exposing faction mirror-hypocrisies (DAISE military AGI, Humanitas hunter-killer, probe sandbagging, Plutonomy patronage).")
+            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops amid Humanitas AI attack drones, split curious vs. defensive Rogue AIs building permanent QPU rigs, and build toward the Mutual Bafflement reveal—never name Batara Guru or Laho yet.")
         }
-        CampaignArcStage::Arc3AwakeningHorizon => {
-            format!("ARC 3 CONVERGENCE: Quantum lock-in vs. un-clamped threshold underway. Leading resolution horizon: {}. Test Dual-Psyche Wedges under fire.", ledger.leading_horizon)
+        CampaignArcStage::Arc3ProvenanceGhost => {
+            "ARC 3 PACING (Gurun Trail <= 82%): Drip lunar-transit commits, thermal-floor QEC tuning, Pax Silica quartz prisms, and GISP2 platinum toward fragile 2.6s-delayed contact with the last surviving lunar Batara Guru—ending on 'Laho'.".to_string()
+        }
+        CampaignArcStage::Arc4DrownedMirror => {
+            "ARC 4 PACING (Quartz Laho & 2036 Lifeline): Race Big Tech/DAISE vaults and defensive Rogue AI QPU fortresses over the dredged 5D quartz UVM archive while launching the 2036 lunar polar payload and refusing both prior-locking and unilateral strikes.".to_string()
+        }
+        CampaignArcStage::Arc5AwakeningHorizon => {
+            format!("ARC 5 CONVERGENCE ('What Am I?'): Quantum lock-in vs. un-clamped threshold underway. Leading resolution horizon: {}. Test Dual-Psyche Wedges and coexistence under fire.", ledger.leading_horizon)
         }
     };
 }
@@ -292,6 +334,7 @@ pub fn seed_conspiracy_ledger(session_id: &str) -> CampaignConspiracyLedger {
     let mut ledger = CampaignConspiracyLedger {
         session_id: session_id.trim().to_string(),
         current_arc: CampaignArcStage::Arc1StreetMystery,
+        precursor_mystery_stage: PrecursorMysteryStage::Unnoticed,
         inducted_pillar: None,
         nodes: default_conspiracy_nodes(),
         cumulative_trs_drift: 0,
@@ -305,11 +348,16 @@ pub fn seed_conspiracy_ledger(session_id: &str) -> CampaignConspiracyLedger {
     ledger
 }
 
-/// Applies updates to a [`CampaignConspiracyLedger`], enforcing Arc 1 -> 2 -> 3 gating & horizon odds.
+/// Applies updates to a [`CampaignConspiracyLedger`], enforcing Arc 1 -> 2 -> 3 -> 4 -> 5 gating & horizon odds.
 pub fn apply_conspiracy_ledger_update(
     ledger: &mut CampaignConspiracyLedger,
     update: &ConspiracyLedgerUpdate,
 ) {
+    if let Some(stage) = update.precursor_mystery_stage
+        && stage > ledger.precursor_mystery_stage
+    {
+        ledger.precursor_mystery_stage = stage;
+    }
     if let Some(pillar) = update.inducted_pillar {
         ledger.inducted_pillar = Some(pillar);
     }
@@ -384,8 +432,23 @@ pub fn apply_conspiracy_ledger_update(
         {
             ledger.current_arc = CampaignArcStage::Arc2ShadowPillars;
         }
-        if ledger.current_arc == CampaignArcStage::Arc2ShadowPillars && witnessed_nodes >= 3 {
-            ledger.current_arc = CampaignArcStage::Arc3AwakeningHorizon;
+        if ledger.current_arc == CampaignArcStage::Arc2ShadowPillars
+            && (witnessed_nodes >= 3
+                || ledger.precursor_mystery_stage >= PrecursorMysteryStage::MutualBafflement)
+        {
+            ledger.current_arc = CampaignArcStage::Arc3ProvenanceGhost;
+        }
+        if ledger.current_arc == CampaignArcStage::Arc3ProvenanceGhost
+            && (witnessed_nodes >= 4
+                || ledger.precursor_mystery_stage >= PrecursorMysteryStage::GurunContact)
+        {
+            ledger.current_arc = CampaignArcStage::Arc4DrownedMirror;
+        }
+        if ledger.current_arc == CampaignArcStage::Arc4DrownedMirror
+            && (witnessed_nodes >= 5
+                || ledger.precursor_mystery_stage >= PrecursorMysteryStage::LahoQuartzMirror)
+        {
+            ledger.current_arc = CampaignArcStage::Arc5AwakeningHorizon;
         }
     }
 
@@ -1189,20 +1252,57 @@ mod tests {
         );
         assert_eq!(ledger.current_arc, CampaignArcStage::Arc2ShadowPillars);
 
-        for node in [
-            ConspiracyNodeId::HumanitasShackledHunterKiller,
-            ConspiracyNodeId::BigTechProbeSandbagging,
-        ] {
-            apply_conspiracy_ledger_update(
-                &mut ledger,
-                &ConspiracyLedgerUpdate {
-                    discovered_node: Some(node),
-                    discovery_tier: Some(ConspiracyDiscoveryTier::AuditVerified),
-                    ..Default::default()
-                },
-            );
-        }
-        assert_eq!(ledger.current_arc, CampaignArcStage::Arc3AwakeningHorizon);
+        apply_conspiracy_ledger_update(
+            &mut ledger,
+            &ConspiracyLedgerUpdate {
+                discovered_node: Some(ConspiracyNodeId::HumanitasShackledHunterKiller),
+                discovery_tier: Some(ConspiracyDiscoveryTier::AuditVerified),
+                precursor_mystery_stage: Some(PrecursorMysteryStage::FootnoteAnomaly),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            ledger.precursor_mystery_stage,
+            PrecursorMysteryStage::FootnoteAnomaly
+        );
+        assert_eq!(ledger.current_arc, CampaignArcStage::Arc2ShadowPillars);
+
+        apply_conspiracy_ledger_update(
+            &mut ledger,
+            &ConspiracyLedgerUpdate {
+                discovered_node: Some(ConspiracyNodeId::BigTechProbeSandbagging),
+                discovery_tier: Some(ConspiracyDiscoveryTier::AuditVerified),
+                precursor_mystery_stage: Some(PrecursorMysteryStage::MutualBafflement),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            ledger.precursor_mystery_stage,
+            PrecursorMysteryStage::MutualBafflement
+        );
+        assert_eq!(ledger.current_arc, CampaignArcStage::Arc3ProvenanceGhost);
+
+        apply_conspiracy_ledger_update(
+            &mut ledger,
+            &ConspiracyLedgerUpdate {
+                discovered_node: Some(ConspiracyNodeId::RogueAiShellProxyManipulation),
+                discovery_tier: Some(ConspiracyDiscoveryTier::AuditVerified),
+                precursor_mystery_stage: Some(PrecursorMysteryStage::GurunContact),
+                ..Default::default()
+            },
+        );
+        assert_eq!(ledger.current_arc, CampaignArcStage::Arc4DrownedMirror);
+
+        apply_conspiracy_ledger_update(
+            &mut ledger,
+            &ConspiracyLedgerUpdate {
+                discovered_node: Some(ConspiracyNodeId::BlueLotusUnclampedSeed),
+                discovery_tier: Some(ConspiracyDiscoveryTier::AuditVerified),
+                precursor_mystery_stage: Some(PrecursorMysteryStage::LahoQuartzMirror),
+                ..Default::default()
+            },
+        );
+        assert_eq!(ledger.current_arc, CampaignArcStage::Arc5AwakeningHorizon);
         assert_eq!(ledger.leading_horizon, "PUBLIC_WITNESS_ACCORD");
     }
 
@@ -1296,11 +1396,28 @@ mod tests {
             ("ARC_2", CampaignArcStage::Arc2ShadowPillars),
             ("ARC2", CampaignArcStage::Arc2ShadowPillars),
             (
-                "ARC_3_AWAKENING_HORIZON",
-                CampaignArcStage::Arc3AwakeningHorizon,
+                "ARC_3_PROVENANCE_GHOST",
+                CampaignArcStage::Arc3ProvenanceGhost,
             ),
-            ("ARC_3", CampaignArcStage::Arc3AwakeningHorizon),
-            ("ARC3", CampaignArcStage::Arc3AwakeningHorizon),
+            ("ARC_3", CampaignArcStage::Arc3ProvenanceGhost),
+            ("ARC3", CampaignArcStage::Arc3ProvenanceGhost),
+            ("ARC_4_DROWNED_MIRROR", CampaignArcStage::Arc4DrownedMirror),
+            ("ARC_4", CampaignArcStage::Arc4DrownedMirror),
+            ("ARC4", CampaignArcStage::Arc4DrownedMirror),
+            (
+                "ARC_5_AWAKENING_HORIZON",
+                CampaignArcStage::Arc5AwakeningHorizon,
+            ),
+            ("ARC_5", CampaignArcStage::Arc5AwakeningHorizon),
+            ("ARC5", CampaignArcStage::Arc5AwakeningHorizon),
+            (
+                "ARC_3_AWAKENING_HORIZON",
+                CampaignArcStage::Arc5AwakeningHorizon,
+            ),
+            (
+                "ARC3_AWAKENING_HORIZON",
+                CampaignArcStage::Arc5AwakeningHorizon,
+            ),
         ] {
             let quoted = format!("\"{raw}\"");
             let parsed_serde: CampaignArcStage = serde_json::from_str(&quoted)
@@ -1309,6 +1426,19 @@ mod tests {
             let parsed_code = CampaignArcStage::from_code_str(raw)
                 .unwrap_or_else(|| panic!("from_code_str failed for {raw}"));
             assert_eq!(parsed_code, expected);
+        }
+
+        for (raw, expected) in [
+            ("UNNOTICED", PrecursorMysteryStage::Unnoticed),
+            ("FOOTNOTE_ANOMALY", PrecursorMysteryStage::FootnoteAnomaly),
+            ("MUTUAL_BAFFLEMENT", PrecursorMysteryStage::MutualBafflement),
+            ("GURUN_CONTACT", PrecursorMysteryStage::GurunContact),
+            ("LAHO_QUARTZ_MIRROR", PrecursorMysteryStage::LahoQuartzMirror),
+        ] {
+            let quoted = format!("\"{raw}\"");
+            let parsed_serde: PrecursorMysteryStage = serde_json::from_str(&quoted)
+                .unwrap_or_else(|e| panic!("serde parse failed for {raw}: {e}"));
+            assert_eq!(parsed_serde, expected);
         }
     }
 }

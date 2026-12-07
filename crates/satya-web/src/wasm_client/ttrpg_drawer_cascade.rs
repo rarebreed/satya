@@ -8,7 +8,7 @@ use crate::wasm_client::dom::{
 };
 use crate::wasm_client::options::parse_combat_stance;
 use crate::wasm_client::state::{SatyaWasmState, with_state, with_state_mut};
-use crate::wasm_client::webrtc::send_ws_packet;
+use crate::wasm_client::webrtc::{notify_ws_send_dropped, send_ws_packet};
 use satya_schema::{BotchRule, CarryMode, ClientWsPacket};
 use wasm_bindgen::prelude::*;
 use web_sys::KeyboardEvent;
@@ -652,7 +652,7 @@ pub fn satya_roll_task() {
 
     satya_update_cascade_preview();
 
-    send_ws_packet(&ClientWsPacket::RollTtrpgTask {
+    if !send_ws_packet(&ClientWsPacket::RollTtrpgTask {
         skill_name,
         skill_level,
         control_c,
@@ -671,7 +671,9 @@ pub fn satya_roll_task() {
         tempo_pool,
         control_pool,
         force_pool,
-    });
+    }) {
+        notify_ws_send_dropped("Task roll");
+    }
 }
 
 #[cfg(test)]

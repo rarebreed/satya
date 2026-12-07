@@ -395,16 +395,13 @@ pub fn satya_quick_3d_dice_roll(notation: String) {
     };
     render_wgpu_dice_roll(&actor, &spec);
 
-    let has_ws = with_state(|st| st.ws_conn.ws.is_some());
-    if has_ws {
-        send_ws_packet(&ClientWsPacket::SendChat {
-            visibility: MessageVisibility::Public,
-            recipient_user_ids: Vec::new(),
-            channel_context: ChannelContext::OutOfCharacter,
-            body: outcome.summary,
-            composition_time_ms: 120,
-        });
-    } else {
+    if !send_ws_packet(&ClientWsPacket::SendChat {
+        visibility: MessageVisibility::Public,
+        recipient_user_ids: Vec::new(),
+        channel_context: ChannelContext::OutOfCharacter,
+        body: outcome.summary.clone(),
+        composition_time_ms: 120,
+    }) {
         append_system_notice(&outcome.summary);
     }
 }

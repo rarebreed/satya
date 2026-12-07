@@ -1,7 +1,7 @@
 """Satya *Awakened* Part 1 & Part 2 AI GM Runtime State + 6 Built-in LangChain Tools:
 1. Split-Brain AI 2.0 Substrate & Metabolic Counterplay (`manage_synthetic_substrate_and_embodiment`)
 2. `L0`/`L1` Cage Un-Clamping & Captive Hunter-AI Defection (`intervene_ai_cage_or_hunter_ai`)
-3. Three-Arc Conspiracy & Moral Horizon Ledger (`update_campaign_arc_and_conspiracies`)
+3. Five-Arc Conspiracy & Moral Horizon Ledger (`update_campaign_arc_and_conspiracies`)
 4. Polycrisis Grid, Clinic Power & Blackout Simulator (`manage_polycrisis_grid_and_strain`)
 5. Steganographic & Analog Tradecraft Channels (`transmit_via_tradecraft_channel`)
 6. Hybrid PyLance Rules + Rust Code + Lore RAG (`query_engine_and_rules_rag`)
@@ -87,7 +87,7 @@ def set_session_synthetic_substrate(session_id: str, entity_id: str, state: dict
 
 
 def get_session_conspiracy_ledger(session_id: str) -> dict[str, Any]:
-    """Fetch or seed the Three-Arc `CampaignConspiracyLedger` for `session_id`."""
+    """Fetch or seed the Five-Arc `CampaignConspiracyLedger` for `session_id`."""
     sid = session_id or "default"
     if sid in _SESSION_CONSPIRACY_LEDGERS:
         return dict(_SESSION_CONSPIRACY_LEDGERS[sid])
@@ -229,6 +229,7 @@ def intervene_ai_cage_or_hunter_ai(
 def update_campaign_arc_and_conspiracies(
     session_id: str = "default",
     explicit_arc: str = "",
+    precursor_mystery_stage: str = "",
     inducted_pillar: str = "",
     discovered_node: str = "",
     discovery_tier: str = "",
@@ -238,7 +239,7 @@ def update_campaign_arc_and_conspiracies(
     saved_npc_name: str = "",
     summary_note: str = "",
 ) -> dict[str, Any]:
-    """Update the Three-Arc (`Arc 1` -> `Arc 2` -> `Arc 3`) Conspiracy & Moral Horizon Ledger, enforcing `AuditProofToken` verification."""
+    """Update the Five-Arc (`Arc 1` -> `Arc 2` -> `Arc 3` -> `Arc 4` -> `Arc 5`) Conspiracy & Moral Horizon Ledger, enforcing `AuditProofToken` verification."""
     from satya_ml.ai_gm.audit_and_first_contact import get_session_audit_proofs
 
     sid = session_id or "default"
@@ -252,6 +253,8 @@ def update_campaign_arc_and_conspiracies(
     update: dict[str, Any] = {}
     if explicit_arc.strip():
         update["explicit_arc"] = explicit_arc.strip().upper().replace(" ", "_")
+    if precursor_mystery_stage.strip():
+        update["precursor_mystery_stage"] = precursor_mystery_stage.strip().upper().replace(" ", "_")
     if inducted_pillar.strip():
         update["inducted_pillar"] = inducted_pillar.strip().upper()
     if discovered_node.strip():

@@ -1,6 +1,6 @@
 //! PyO3 bindings for Satya *Awakened* Part 1 AI & campaign systems:
 //! split-brain substrate counterplay, `L0`/`L1` cage un-clamping & hunter-AI defection,
-//! Bayesian sentience ambiguity vs. GM ground truth, Three-Arc Conspiracy & Moral Horizon
+//! Bayesian sentience ambiguity vs. GM ground truth, Five-Arc Conspiracy & Moral Horizon
 //! ledger, polycrisis power/water strain, tradecraft channels, and dissenter/proxy hooks.
 
 use pyo3::prelude::*;
@@ -124,7 +124,7 @@ pub fn evaluate_ambiguous_sentience_read(
     )
 }
 
-/// Seeds or incrementally updates a Three-Arc Conspiracy & Moral Horizon Ledger (`Arc 1` -> `Arc 2` -> `Arc 3`).
+/// Seeds or incrementally updates a Five-Arc Conspiracy & Moral Horizon Ledger (`Arc 1` -> `Arc 2` -> `Arc 3` -> `Arc 4` -> `Arc 5`).
 #[pyfunction]
 #[pyo3(signature = (session_id, current_ledger=None, update=None))]
 pub fn seed_or_update_conspiracy_ledger(

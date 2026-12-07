@@ -191,7 +191,11 @@ def test_part1_feature3_4_5_6_7_end_to_end() -> None:
     )
     assert verified["audit_proof_verified"] is True
     assert sum(verified["ledger"]["horizon_probabilities_pct"].values()) == 100
-    assert verified["ledger"]["current_arc"] in {"ARC2_SHADOW_PILLARS", "ARC3_AWAKENING_HORIZON"}
+    assert verified["ledger"]["current_arc"] in {
+        "ARC2_SHADOW_PILLARS",
+        "ARC3_PROVENANCE_GHOST",
+        "ARC5_AWAKENING_HORIZON",
+    }
 
     # Feature 4: Sentience ambiguity capped <= 82% player-side + GM interiority preserved
     inspect_out = inspect_synthetic_or_proxy_telemetry.invoke(

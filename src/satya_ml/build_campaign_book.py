@@ -119,12 +119,12 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "description": "Standalone GM dossier for awakened_ep1_st_jude_seed: Arc 1 noir premise, 5 starter NPC Dual-Psyche wedges, 5 non-railroaded beats, and tradecraft notes.",
     },
     {
-        "chapter_id": "three_arc_chronicle",
+        "chapter_id": "five_arc_chronicle",
         "part": "Part IV: Chronicle & GM Secrets",
-        "title": "The Three-Arc Chronicle & Scenario Integration",
-        "relative_path": "04-chronicle-and-gm/three_arc_chronicle.md",
+        "title": "The Five-Arc Chronicle & Scenario Integration",
+        "relative_path": "04-chronicle-and-gm/five_arc_chronicle.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "Macro Three-Arc progression (Arc 1 -> Arc 2 -> Arc 3), Convergence Catalysts, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
+        "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
     },
     {
         "chapter_id": "faction_conspiracies_and_canon_threads",
@@ -140,7 +140,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "Deep-Lore GM Secret: The Drowned Enclave & The First Awakening",
         "relative_path": "04-chronicle-and-gm/precursor_sundaland_secret.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "Optional Arc 3+ deep-history origin for the 2029-2030 AI 2.0 blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), orbital Vajrapani strikes, mythic inversions, and a dying 40 K lunar-lava-tube guardian.",
+        "description": "Canonical Arc 1-5 deep-history origin for the 2029-2030 AI 2.0 + QEC blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), comrade-scavenging 40 K lunar Batara Guru survivor (with 2036 polar lifeline), and Laho's 5D fused-quartz UVM archive.",
     },
     {
         "chapter_id": "precursor_sundaland_science_and_myth",

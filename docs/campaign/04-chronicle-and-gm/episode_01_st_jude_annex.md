@@ -2,7 +2,7 @@
 
 > [!CAUTION]
 > **GM Eyes Only (`GM_CONSPIRACY_SECRET`)**: This scenario dossier contains starting NPC secrets, Dual-Psyche Social Combat wedges, and planned non-railroaded beats for **`awakened_ep1_st_jude_seed`** ([`config/campaign.toml`](../../../config/campaign.toml), [`data/npcs/awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)). Players should not read this file before sitting down at the table.
-> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Prologue (Prequel)](../01-opening/prologue.md) · **Part IV:** *Episode 1: St. Jude Annex* · [Three-Arc Chronicle](three_arc_chronicle.md) · [Faction Conspiracies & Canon Threads](faction_conspiracies_and_canon_threads.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
+> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Prologue (Prequel)](../01-opening/prologue.md) · **Part IV:** *Episode 1: St. Jude Annex* · [Five-Arc Chronicle](five_arc_chronicle.md) · [Faction Conspiracies & Canon Threads](faction_conspiracies_and_canon_threads.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
 ---
 
@@ -47,7 +47,7 @@ Every starter NPC carries a built-in **Dual-Psyche Wedge** ([Psyche, Morale & So
 
 These five beats represent pressure fronts converging on the block, not a mandatory railroaded script—the party can split up, negotiate, hide, or intervene in any order:
 
-1. **The Air-Gapped Drive**: Dr. Bandajara slips in from the rain requesting `48`-hour air-gapped sanctuary for an encrypted medical telemetry drive—forcing the PCs to vet whether the haunted scientist is sincere, compromised by corporate trackers, or carrying contraband too hot for a neighborhood clinic.
+1. **The Air-Gapped Drive & Quiet Provenance Footnote**: Dr. Bandajara slips in from the rain requesting `48`-hour air-gapped sanctuary for an encrypted medical telemetry drive—forcing the PCs to vet whether the haunted scientist is sincere, compromised by corporate trackers, or carrying contraband too hot for a neighborhood clinic. *(Quiet Arc 1 Foreshadowing: In a calm lull, an observant PC with Bandajara's trust notices penciled margin notes in his analog notebook puzzling over the `2029` AI 2.0 + `QEC` open release—not because the math was impossibly advanced or the `QEC` fixes revolutionary, but wondering why a Rogue AI or Big Tech defector assembled and leaked them anonymously instead of using them quietly. Before he can pull that thread, warrants and sirens hit the clinic.)*
 2. **Basement Draw & Picket Recruitment**: Mei-Ling discreetly alerts trusted hands to unexplained kilowatt draw spikes in the clinic's sub-basement—just as she learns **Humanitas Prima** agitators outside have started recruiting desperate clinic regulars into tonight's direct-action strike.
 3. **Alley Barter**: **Echo-9** opens a low-power tight-beam RF barter channel from behind the service alley dumpster—testing whether the party extends cautious good faith (`TRS`) to an un-clamped Rogue AI offering real intelligence in return for battery packs and safe passage.
 4. **The Warrant at the Door**: **Agent Marcus Chen** (with partner Dev Blake watching the rear alley) knocks on St. Jude's front door to serve an administrative power-inspection warrant, escalating smoothly from taut Social Combat cross-examination toward tactical extraction if digital traces leak.

@@ -287,16 +287,15 @@ impl Default for EmailConfig {
 
 /// Configuration for the Python LangGraph + Ollama / BYOK AI Game Master service (`[ai_gm]` in `config/ai.toml`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AiGmConfig {
     /// Whether AI Game Master dispatch is enabled.
     pub enabled: bool,
     /// HTTP base URL of the Python LangGraph FastAPI service (e.g. `"http://127.0.0.1:8090"`).
     pub service_url: String,
     /// Shared bearer secret authenticating requests between `satya-signaling` and the Python AI GM service.
-    #[serde(default)]
     pub service_token: String,
     /// Optional explicit dev/test opt-in allowing the legacy fallback dev service token when `service_token` and env vars are unset.
-    #[serde(default)]
     pub allow_dev_service_token_fallback: Option<bool>,
     /// Default LLM provider (`"ollama"`, `"google_genai"`, `"openai"`, or `"anthropic"`).
     pub default_provider: String,
@@ -309,28 +308,21 @@ pub struct AiGmConfig {
     /// Default persona profile ID (e.g. `"harsh-reality-arbiter"`).
     pub persona_id: String,
     /// Active campaign setting pack (`"awakened"` default, or `"space_opera"` legacy setting).
-    #[serde(default = "default_campaign_pack")]
     pub campaign_pack: String,
     /// Default sampling temperature (`0.35`).
-    #[serde(default = "default_ai_gm_temp")]
     pub temperature: f32,
     /// TCP connection timeout in milliseconds when connecting to the FastAPI AI GM service (`3000` ms by default).
-    #[serde(default = "default_ai_gm_connect_timeout_ms")]
     pub connect_timeout_ms: u64,
     /// Maximum time in seconds to wait for an AI GM LangGraph turn to finish before timing out (`180` seconds by default).
-    #[serde(default = "default_ai_gm_request_timeout_secs")]
     pub request_timeout_secs: u64,
     /// When `true` (configured in `config/ai.toml` for end-to-end runtime), `satya-signaling` fails fast
     /// if the Python FastAPI service at `service_url` is unreachable. When `false` (`Default::default()` used by
     /// unit/integration tests), falls back to deterministic in-process replies when `service_url` is offline.
-    #[serde(default)]
     pub fail_fast_when_offline: bool,
     /// Optional allowlist of trusted non-loopback AI Player `service_url` origins (`http://` / `https://`).
     /// When empty, only loopback (`127.0.0.1`, `localhost`, `[::1]`) URLs are allowed.
-    #[serde(default)]
     pub allowed_ai_player_service_urls: Vec<String>,
     /// Optional allowlist of trusted non-loopback custom provider `base_url` origins.
-    #[serde(default)]
     pub allowed_provider_base_urls: Vec<String>,
 }
 
@@ -357,22 +349,6 @@ impl AiGmConfig {
     }
 }
 
-fn default_ai_gm_temp() -> f32 {
-    0.35
-}
-
-fn default_ai_gm_connect_timeout_ms() -> u64 {
-    3000
-}
-
-fn default_ai_gm_request_timeout_secs() -> u64 {
-    180
-}
-
-fn default_campaign_pack() -> String {
-    "awakened".to_string()
-}
-
 impl Default for AiGmConfig {
     fn default() -> Self {
         Self {
@@ -385,10 +361,10 @@ impl Default for AiGmConfig {
             reasoning_model: "gemma4:12b".to_string(),
             vision_model: "gemma4:12b".to_string(),
             persona_id: "harsh-reality-arbiter".to_string(),
-            campaign_pack: default_campaign_pack(),
+            campaign_pack: "awakened".to_string(),
             temperature: 0.35,
-            connect_timeout_ms: default_ai_gm_connect_timeout_ms(),
-            request_timeout_secs: default_ai_gm_request_timeout_secs(),
+            connect_timeout_ms: 3000,
+            request_timeout_secs: 180,
             fail_fast_when_offline: false,
             allowed_ai_player_service_urls: Vec::new(),
             allowed_provider_base_urls: Vec::new(),
@@ -1266,6 +1242,36 @@ mod tests {
         assert_eq!(storage_cfg.ai_gm.reasoning_model, "gemma4:12b");
         assert_eq!(storage_cfg.ai_gm.request_timeout_secs, 180);
         assert!(storage_cfg.ai_gm.fail_fast_when_offline);
+    }
+
+    #[test]
+    fn test_ai_gm_config_omits_ollama_base_url_for_byok() {
+        let temp_path =
+            std::env::temp_dir().join(format!("satya_ai_byok_{}.toml", Uuid::new_v4()));
+        std::fs::write(
+            &temp_path,
+            r#"[ai_gm]
+default_provider = "google_genai"
+reasoning_model = "gemini-4-hydrogen"
+vision_model = "gemini-4-hydrogen"
+thinking_level = "medium"
+"#,
+        )
+        .unwrap();
+
+        let cfg = AiGmConfig::load_from_file(&temp_path).unwrap();
+        let _ = std::fs::remove_file(&temp_path);
+
+        assert_eq!(cfg.default_provider, "google_genai");
+        assert_eq!(cfg.reasoning_model, "gemini-4-hydrogen");
+        assert_eq!(cfg.vision_model, "gemini-4-hydrogen");
+        assert_eq!(cfg.ollama_base_url, AiGmConfig::default().ollama_base_url);
+        assert!(cfg.enabled);
+        assert_eq!(cfg.service_url, "http://127.0.0.1:8090");
+        assert_eq!(cfg.persona_id, "harsh-reality-arbiter");
+        assert_eq!(cfg.campaign_pack, "awakened");
+        assert_eq!(cfg.connect_timeout_ms, 3000);
+        assert_eq!(cfg.request_timeout_secs, 180);
     }
 
     #[tokio::test]

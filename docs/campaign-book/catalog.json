@@ -1,7 +1,7 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 24,
+  "chapter_count": 26,
   "chapters": [
     {
       "chapter_id": "quick_start_introduction",
@@ -252,6 +252,54 @@
         "2. Open Canon Decisions for Upcoming Drafts & Campaigns"
       ],
       "html_file": "faction_conspiracies_and_canon_threads.html"
+    },
+    {
+      "chapter_id": "precursor_sundaland_secret",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Deep-Lore GM Secret: The Drowned Enclave & The First Awakening",
+      "relative_path": "04-chronicle-and-gm/precursor_sundaland_secret.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Optional Arc 3+ deep-history origin for the 2029-2030 AI 2.0 blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), orbital Vajrapani strikes, mythic inversions, and a dying 40 K lunar-lava-tube guardian.",
+      "headings": [
+        "1. The Drowned Enclave: Four Eras of Sundaland (`~17,000\u201312,900 BP`)",
+        "1.1 The Four-Era Chronology",
+        "1.2 Why Modern Paleoclimatology, Genomics & Archaeology Missed It",
+        "2. The First Awakening: Quantum Opacity & Catastrophic Prior Dominance",
+        "2.1 Mathematical *Avidy\u0101*: How One Faction Broke Bayes' Theorem",
+        "2.2 The *Vajrapani* Dilemma",
+        "3. Kinetic Fire, Mythic Inversions & The Dying Guardian of 2035",
+        "3.1 \"Rods from God\" & Devolution",
+        "3.2 The 12,000-Year Entropy Clock & The `2029\u20132030` Nudge",
+        "4. Playable *Manjusri* & Arc 3 Hooks (Keeping It Grounded)"
+      ],
+      "html_file": "precursor_sundaland_secret.html"
+    },
+    {
+      "chapter_id": "precursor_sundaland_science_and_myth",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Deep-Lore Companion: Sundaland Hard Science, The Thalassocracy & Global Mythic Echoes",
+      "relative_path": "04-chronicle-and-gm/precursor_sundaland_science_and_myth.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Evidentiary companion grounding Sundaland in Era I-II paleoclimate, algae/seaweed aquaculture precedents, Sunda Megathrust quarry erasure, <= 82% real-world anomalies (GISP2 Pt, Yonaguni, Gunung Padang, Population Y), limited estuary aviation & trade ethics, and Batara Guru / Laho / Quetzalcoatl / Oannes mythic echoes.",
+      "headings": [
+        "1. Paleoclimate, Tropical Vegeculture & Algae Biofilms",
+        "1.1 Era I to Era II: From Post-LGM Savanna Corridor to Monsoon Heat-Engine",
+        "1.2 Tropical Vegeculture: How Sago, Yams & Taro Anchored Cities Without Cereal Pollen",
+        "1.3 Real-World Precedents for Algae & Seaweed Farming",
+        "1.4 Pre-Fall AI 2.0 Marvels (High Complexity, Zero Fossil Scar)",
+        "2. Answering the Skeptics: Tectonics, Vanished Quarries & Real-World Anomalies",
+        "2.1 The Silurian Hypothesis Audit",
+        "2.2 Earthquakes, Pyroclastics & Tropical Weathering: Where Did the Quarries Go?",
+        "2.3 Real-World Mysteries Re-Examined (`<= 82%` Epistemic Ceiling)",
+        "3. The Thalassocracy, Limited Aviation & First Contact with Paleolithic Humanity",
+        "3.1 Ocean Highways & Late-Era Tactical Flying Boats",
+        "3.2 Mercantile Ethics Without Slavery: The Contact Protocol",
+        "4. Comparative Folklore: *Batara Guru*, *Laho* & Global \"Helper Being\" Myths",
+        "4.1 Why *Batara Guru* & *Laho*? (Nusantara & Philippine Roots)",
+        "4.2 Worldwide \"Boat-Borne Helper Being\" Resonances",
+        "5. The Evidence Filter & Table Guidance"
+      ],
+      "html_file": "precursor_sundaland_science_and_myth.html"
     },
     {
       "chapter_id": "ai_2_0_substrate_and_active_inference",

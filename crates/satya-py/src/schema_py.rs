@@ -738,6 +738,7 @@ wire_enum_registry! {
         ("PersonalHobbyId", satya_engine::lifepath_hobbies_events::PersonalHobbyId),
         ("PoliticalEconomyTrigger", satya_campaign::PoliticalEconomyTrigger),
         ("PolycrisisGridMode", satya_campaign::PolycrisisGridMode),
+        ("PrecursorMysteryStage", satya_campaign::PrecursorMysteryStage),
         ("ProjectClockComplexity", satya_engine::engineering_design::ProjectClockComplexity),
         ("PropKind", satya_schema::PropKind),
         ("PrototypeQuirkId", satya_engine::engineering_design::PrototypeQuirkId),

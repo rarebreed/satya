@@ -169,7 +169,7 @@ On the ground in **2035**, these intersecting energy, climate, and geopolitical 
 - **Refugee Corridors & Authoritarian Borders**: Transboundary hydro-wars, collapsing tropical fisheries, and uninsurable wet-bulb heat zones drive relentless internal and cross-border migration—fueling emergency nationalist cabinets across Europe ([Geopolitics & Nations §2](../02-world-of-2035/geopolitics_and_nations.md#2-europe-demographic-strain--authoritarian-emergency-cabinets)) and armed border and watershed checkpoints across *The American Troubles*.
 
 > [!TIP] Game Master Scenario Hooks
-> Playable domestic blackout, *Pax Silica* extraction, and hydro-conflict hooks live in [Three-Arc Chronicle §4.2](../04-chronicle-and-gm/three_arc_chronicle.md#42-geopolitical--resource-polycrisis-hooks-linked-to-part-v-economics).
+> Playable domestic blackout, *Pax Silica* extraction, and hydro-conflict hooks live in [Five-Arc Chronicle §6.2](../04-chronicle-and-gm/five_arc_chronicle.md#62-geopolitical--resource-polycrisis-hooks-linked-to-part-v-ecology).
 
 ---
 

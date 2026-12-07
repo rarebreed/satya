@@ -13,7 +13,7 @@ use crate::wasm_client::dom::{
 use crate::wasm_client::notebook::render_wgpu_dice_roll;
 use crate::wasm_client::options::parse_channel_context;
 use crate::wasm_client::state::{SatyaWasmState, with_state, with_state_mut};
-use crate::wasm_client::webrtc::send_ws_packet;
+use crate::wasm_client::webrtc::{is_signaling_ws_open, notify_ws_send_dropped, send_ws_packet};
 use satya_schema::{
     ChannelContext, ChatMessageEvent, ClientWsPacket, MessageVisibility, ParticipantKind,
     TtrpgMechanicsEvent, WgpuDiceSpec,
@@ -280,8 +280,7 @@ pub fn satya_send_chat() {
                     return;
                 }
             };
-            let has_ws = with_state(|st| st.ws_conn.ws.is_some());
-            if !has_ws {
+            if !is_signaling_ws_open() {
                 append_system_notice(&outcome.summary);
                 set_input_value("chat-input", "");
                 return;
@@ -291,14 +290,17 @@ pub fn satya_send_chat() {
         Ok(None) => body,
     };
 
-    send_ws_packet(&ClientWsPacket::SendChat {
+    if send_ws_packet(&ClientWsPacket::SendChat {
         visibility,
         recipient_user_ids,
         channel_context,
         body: final_body,
         composition_time_ms,
-    });
-    set_input_value("chat-input", "");
+    }) {
+        set_input_value("chat-input", "");
+    } else {
+        notify_ws_send_dropped("Message");
+    }
 }
 
 fn is_msg_kind_enabled(kind: &str) -> bool {

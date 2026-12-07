@@ -485,10 +485,10 @@ def test_phase2_python_ai_gm_9_psyche_factions_and_starter_scenario() -> None:
         )
         assert "preface.md" in preface_hit
 
-        arc3_hit = query_campaign_lore.invoke(
-            {"query": "Arc 3 Awakening Moral Horizon Cascade Fracture", "session_id": sid}
+        arc5_hit = query_campaign_lore.invoke(
+            {"query": "Arc 5 Awakening Moral Horizon Cascade Fracture", "session_id": sid}
         )
-        assert "three_arc_chronicle.md" in arc3_hit
+        assert "five_arc_chronicle.md" in arc5_hit
     finally:
         set_session_characters(sid, [])
         reset_session_npcs(sid)
