@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 26-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 27-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -68,7 +68,15 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "Geopolitics & Nations in 2035",
         "relative_path": "02-world-of-2035/geopolitics_and_nations.md",
         "visibility": "PUBLIC",
-        "description": "Regional survey spanning The American Troubles, Europe's emergency cabinets, Russia's dark-compute coercion, China & Shen, Pax Silica, and resource wars.",
+        "description": "Regional survey spanning The American Troubles, Europe's emergency cabinets, Russia's dark-compute coercion, China & Shen, Pax Silica, The Straits Corridor, and resource wars.",
+    },
+    {
+        "chapter_id": "straits_corridor_singapore_johor",
+        "part": "Part II: The World of 2035",
+        "title": "Field Guide to The Straits Corridor: Singapore, Johor Bahru & Kuala Lumpur",
+        "relative_path": "02-world-of-2035/straits_corridor_singapore_johor.md",
+        "visibility": "PUBLIC",
+        "description": "Cultural, religious, and martial arts guide (Silat Lian, Kali, Wing Chun, Silambam), 9 starter locations across the 5-min RTS Link, and 7 Straits Corridor starter NPCs.",
     },
     {
         "chapter_id": "ai_minds_and_consciousness",
@@ -526,7 +534,7 @@ def build_static_campaign_book(
     <h1>Satya: Awakened (2035 AD) — Campaign Compendium</h1>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 26-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 27-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>
