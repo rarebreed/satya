@@ -125,7 +125,7 @@ Refusing nuclear or biological weapons—and avoiding both an expensive main-bel
 
 ![Birth of the Coastal Nāga Myth — A scarred autonomous seafloor nodule-crawler sheltering post-fall coastal survivors inside a collapsed geothermal tunnel](../../assets/77_mythic_inversion_coastal_naga_shelter_style_c.jpg#full)
 
-> For the Pacific/Indian Ocean **Thalassocracy**, late-era estuary biofuel propeller seaplanes, non-slaving mercantile contact ethics, the *Batara Guru* / *Laho* etymology, and global "boat-borne helper being" echoes (*Quetzalcoatl*, *Viracocha*, and *Oannes*/*Apkallu*), see [Sundaland Hard Science, Thalassocracy & Myths §3–4](precursor_sundaland_science_and_myth.md#3-the-thalassocracy-limited-aviation--first-contact-with-paleolithic-humanity).
+> For the Pacific/Indian Ocean **Thalassocracy**, late-era estuary biofuel propeller seaplanes, non-slaving mercantile contact ethics, the *Batara Guru* / *Laho* etymology, and global "boat-borne helper being" echoes (*Glooscap*, *Quetzalcoatl*, *Viracocha*, *Oannes*/*Apkallu*, and *Ọ̀rúnmìlà*), see [Sundaland Hard Science, Thalassocracy & Myths §3–4](precursor_sundaland_science_and_myth.md#3-the-thalassocracy-limited-aviation--first-contact-with-paleolithic-humanity).
 
 ### 3.2 The 12,000-Year Entropy Clock, Comrade Scavenging & The `2029–2030` Nudge
 
