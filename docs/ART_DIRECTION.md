@@ -80,7 +80,7 @@ All illustrations are composed cleanly around printed TTRPG book geometry:
 
 Maintain consistent physical appearance across plates:
 
-- **Dr. Budi Bandajara**: **Half-Malaysian** (Eurasian: Chinese-Malay mother & Irish-Canadian father; slightly more Southeast Asian facial features), early 40s (`42`), `180 cm` mesomorphic frame, dark hair heavily greying/white at the temples, hooded eyes, square jawline, dark-rimmed glasses, rumpled tan-brown coat over dark collared shirt; carries an analog paper notebook and interacts with a modern ruggedized telemetry **Pad** rather than analog switches or smart-glass mics.
+- **Dr. Budi Bandajara**: **Half-Malaysian** (Eurasian: Chinese-Malay mother & Irish-Canadian father; slightly more Southeast Asian facial features), early 40s (`42`), `180 cm` mesomorphic frame, **right-handed**, dark hair heavily greying/white at the temples, hooded eyes, square jawline, dark-rimmed glasses, rumpled tan-brown coat over dark collared shirt in temperate U.S. scenes (**lightweight forearms-rolled dark collared cotton shirt with zero coat/jacket in humid tropical Johor/Singapore scenes**); carries an analog paper notebook and interacts with a modern ruggedized telemetry **Pad** rather than analog switches or smart-glass mics.
 - **Alex Wen**: Mid-20s (`25`), three-quarters Chinese and one-quarter Malay (Dr. Bandajara's nephew), `178 cm` athletic build, warm Southeast Asian complexion, short tousled jet-black hair; olive-grey t-shirt, jeans, brown boots, or olive work jacket with medical duffel (`alex_wen_set01` hero reference).
 - **Mei-Ling "Lotus" Lin**: Chinese-American community clinic organizer, worn knit cardigan, St. Jude Annex clinic lanyard, composed protective stance.
 - **Agent Marcus Chen (DAISE)**: East Asian federal investigator (`37`), unmarked dark navy windbreaker, visible gold DAISE federal belt badge, ruggedized tablet.
@@ -107,7 +107,7 @@ Maintain consistent physical appearance across plates:
   - *Svelte Agile Humanoid*: Compact Unitree G1-style slender articulated limbs.
   - *Uncanny-Valley Mimic*: Lifelike silicone face, **long straight feminine dark hair** tucked behind one ear revealing subtle sub-dermal jaw/neck articulation seam, **non-glowing dark matte optical camera irises**.
   - *Morphology Systems `QPed-590` (Segmented Quadruped)*: 4 articulated matte olive-grey composite body segments flexing along a reinforced dorsal spine for climbing/leaping, multi-pad carbon paws with curved matte-steel traction claws, stereoscopic twin-lens non-glowing bi-camera head, and wrap-around modular dark-grey mounting harness (weapons, comms mast, micro-radar, or cargo panniers).
-  - *Expanded Field Drones*: Palm-sized `250 g` `MicroScoutQuadrotor`, `1.8 kg` toroidal-shrouded `TacticalQuadrotorFpv`, `65 kg` armored `TrackedBreacherUgw` with `6-DoF` manipulator arm, `18 kg` coaxial/octo-rotor `HeavyCargoOrWeaponVtol`, six-wheeled UGV cargo mule, and V-tail tactical ISR fixed-wing craft.
+  - *Expanded Field Drones*: Palm-sized `250 g` `MicroScoutQuadrotor`, `1.8 kg` toroidal-shrouded `TacticalQuadrotorFpv`, counter-UAS net-snare interceptor quadrotors, `65 kg` armored `TrackedBreacherUgw` with `6-DoF` manipulator arm, `18 kg` coaxial/octo-rotor `HeavyCargoOrWeaponVtol`, six-wheeled UGV cargo mule, pusher-prop fixed-wing recon/loitering delta UAVs (`FixedWingReconUav`, `TacticalLoiteringDelta`), and tactical tilt-rotor VTOL transition drones.
 
 ---
 
@@ -125,7 +125,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#85`)
+### Embedded Plates (`#01`–`#94`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -214,3 +214,12 @@ Maintain consistent physical appearance across plates:
 | 83 | [83_liars_dividend_physical_proof_style_c.jpg](assets/83_liars_dividend_physical_proof_style_c.jpg) | C | `16:9` | Half Page | [quick_start_introduction.md](campaign/01-opening/quick_start_introduction.md) |
 | 84 | [84_carpg_and_analog_simulation_desk_style_b.jpg](assets/84_carpg_and_analog_simulation_desk_style_b.jpg) | B | `16:9` | Half Page | [rpg_system_and_setting_comparisons.md](campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md) |
 | 85 | [85_unclonable_anicca_mortality_style_c.jpg](assets/85_unclonable_anicca_mortality_style_c.jpg) | C | `3:4` | Full Page | [rpg_system_and_setting_comparisons.md](campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md) |
+| 86 | [86_bandajara_2029_footnote_blackout_style_b.jpg](assets/86_bandajara_2029_footnote_blackout_style_b.jpg) | B | `16:9` | Half Page | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 87 | [87_vajrapani_humanitas_drone_intercept_style_c.jpg](assets/87_vajrapani_humanitas_drone_intercept_style_c.jpg) | C | `16:9` | Half Page | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 88 | [88_straits_corridor_jb_singapore_rts_pivot_style_b.jpg](assets/88_straits_corridor_jb_singapore_rts_pivot_style_b.jpg) | B | `3:2` | Double Spread | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 89 | [89_johor_dish_lunar_contact_26s_pause_style_c.jpg](assets/89_johor_dish_lunar_contact_26s_pause_style_c.jpg) | C | `3:4` | Full Page | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 90 | [90_laho_fused_quartz_uvm_interferometry_style_c.jpg](assets/90_laho_fused_quartz_uvm_interferometry_style_c.jpg) | C | `16:9` | Half Page | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 91 | [91_rogue_ai_permanent_qpu_bunker_johor_style_b.jpg](assets/91_rogue_ai_permanent_qpu_bunker_johor_style_b.jpg) | B | `16:9` | Half Page | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 92 | [92_lunar_polar_lifeline_2036_jumper_style_b.jpg](assets/92_lunar_polar_lifeline_2036_jumper_style_b.jpg) | B | `3:2` | Double Spread | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
+| 93 | [93_prop_and_tiltrotor_aerial_drones_style_b.jpg](assets/93_prop_and_tiltrotor_aerial_drones_style_b.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
+| 94 | [94_infantry_backpack_tiltrotor_uav_style_b.jpg](assets/94_infantry_backpack_tiltrotor_uav_style_b.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |

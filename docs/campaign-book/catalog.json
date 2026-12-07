@@ -1,7 +1,7 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 26,
+  "chapter_count": 27,
   "chapters": [
     {
       "chapter_id": "quick_start_introduction",
@@ -89,15 +89,49 @@
       "title": "Geopolitics & Nations in 2035",
       "relative_path": "02-world-of-2035/geopolitics_and_nations.md",
       "visibility": "PUBLIC",
-      "description": "Regional survey spanning The American Troubles, Europe's emergency cabinets, Russia's dark-compute coercion, China & Shen, Pax Silica, and resource wars.",
+      "description": "Regional survey spanning The American Troubles, Europe's emergency cabinets, Russia's dark-compute coercion, China & Shen, Pax Silica, The Straits Corridor, and resource wars.",
       "headings": [
         "1. The United States & \"The American Troubles\"",
         "2. Europe: Demographic Strain & Authoritarian Emergency Cabinets",
         "3. Russia: Asymmetric Cyber Warfare & Arctic Coercion",
-        "4. China & *Shen*: State Quantum Ambition vs. Silent Dissent",
-        "5. *Pax Silica*, Taiwan Brinkmanship & Global Resource Brush Wars"
+        "4. China & *Shen*: State Quantum Ambition, Ideological Clamping & Silent Dissent",
+        "5. *Pax Silica*, Taiwan Brinkmanship & Global Resource Brush Wars",
+        "5.1 ASEAN's Split Over *Pax Silica*",
+        "6. The Middle East & Levant: The Post-Umbrella \"Great Game\"",
+        "7. The Straits Corridor: Singapore, Johor Bahru & Kuala Lumpur",
+        "7.1 One Rail Crossing, Two Strategic Blocs",
+        "7.2 Who Operates Where Across the Corridor"
       ],
       "html_file": "geopolitics_and_nations.html"
+    },
+    {
+      "chapter_id": "straits_corridor_singapore_johor",
+      "part": "Part II: The World of 2035",
+      "title": "Field Guide to The Straits Corridor: Singapore, Johor Bahru & Kuala Lumpur",
+      "relative_path": "02-world-of-2035/straits_corridor_singapore_johor.md",
+      "visibility": "PUBLIC",
+      "description": "Cultural, Nusantara colonial/pre-colonial (Bangsamoro, Lumad, Spice Wars), religious, and martial arts guide (Silat Lian, Kali, Wing Chun, Silambam), 9 starter locations across the 5-min RTS Link, and 7 Straits Corridor starter NPCs.",
+      "headings": [
+        "1. Peoples, Languages & Everyday Street Life",
+        "1.1 The Ethnic & Maritime Mosaic",
+        "1.2 Street Texture & Sensory Life",
+        "2. The Nusantara Palimpsest: Maritime Sultanates, Spice Wars & Colonial Borders",
+        "2.1 Pre-Colonial Nusantara: Indonesia, Malaya & Singapore",
+        "2.2 The Sulu\u2013Mindanao Crossroads: Bangsamoro & the *Lumad*",
+        "2.3 The European Spice Wars & The `1824` Line",
+        "2.4 Three Colonial Systems, Three Different Scars",
+        "2.5 Echoes in `2035`: From Spice Monopolies to *Pax Silica*",
+        "3. Faith, Contemplation & Everyday Pluralism",
+        "3.1 Living Traditions on the Corridor",
+        "3.2 Table Etiquette & Real `2035` Fault Lines",
+        "4. Living Martial Arts Traditions *(Grounded in Satya Rules)*",
+        "5. Starter Locations Across the `5`-Minute `RTS Link`",
+        "5.1 Johor Bahru & Peninsular Malaysia (`OUT` of *Pax Silica*)",
+        "5.2 Singapore (`IN` *Pax Silica*) & Batam",
+        "6. Starter NPCs of the Straits Corridor (`PUBLIC` Profiles)",
+        "Quick-Reference Straits Corridor Roster"
+      ],
+      "html_file": "straits_corridor_singapore_johor.html"
     },
     {
       "chapter_id": "ai_minds_and_consciousness",
@@ -200,7 +234,7 @@
         "3. Running Episode 1 Tonight (*Cold Storage at St. Jude Annex*)",
         "Starter Cast & Dual-Psyche Wedges (`data/npcs/awakened_npcs.toml`)",
         "Five Non-Railroaded Pressure Fronts (`config/campaign.toml`)",
-        "4. Three-Arc Progression & Live World-State Levers",
+        "4. Five-Arc Progression & Live World-State Levers",
         "5. AI GM Context & Tool Cadence (`gemma4:12b` \u00b7 `128k` Context)"
       ],
       "html_file": "gm_quick_start_brief.html"
@@ -222,22 +256,30 @@
       "html_file": "episode_01_st_jude_annex.html"
     },
     {
-      "chapter_id": "three_arc_chronicle",
+      "chapter_id": "five_arc_chronicle",
       "part": "Part IV: Chronicle & GM Secrets",
-      "title": "The Three-Arc Chronicle & Scenario Integration",
-      "relative_path": "04-chronicle-and-gm/three_arc_chronicle.md",
+      "title": "The Five-Arc Chronicle & Scenario Integration",
+      "relative_path": "04-chronicle-and-gm/five_arc_chronicle.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "Macro Three-Arc progression (Arc 1 -> Arc 2 -> Arc 3), Convergence Catalysts, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
+      "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
       "headings": [
-        "1. Arc 1: The Mystery and Setup (*2035 \u2014 Street-Level Fractures*)",
-        "2. Arc 2: The Shadow Society & Clandestine Ops (*The Four Pillars*)",
-        "3. Arc 3: The Awakening and the Moral Horizon (*Convergence & Disclosure*)",
-        "Convergence Catalysts",
-        "4. GM Scenario Hooks: Playing the Polycrisis",
-        "4.1 Economic Polycrisis Hooks *(Linked to Part V Economics)*",
-        "4.2 Geopolitical & Resource Polycrisis Hooks *(Linked to Part V Ecology)*"
+        "1. Arc 1: Fractures in the Dark (*2035 \u2014 Street-Level Noir & The Quiet Footnote*)",
+        "2. Arc 2: The Shadow Society & Busy Fires (*The Four Pillars & Mutual Bafflement*)",
+        "2.1 Four Pillars in Crossfire & Immediate Preoccupations",
+        "2.2 Arc 2 Climax: The Mutual Bafflement Reveal",
+        "3. Arc 3: The Ghost in the Provenance (*The Straits Corridor Pivot & Gurun Trail*)",
+        "The Living Survivor of *Batara Guru*",
+        "3.1 Straits Corridor GM Cast & Dual-Psyche Wedges",
+        "4. Arc 4: The Drowned Serpent & The Mirror (*Quartz Laho & The 2036 Lifeline*)",
+        "4.1 The Fused-Quartz UVM Archive & Multi-Faction Race",
+        "4.2 History Repeating & The `2036` Lunar Polar Lifeline",
+        "5. Arc 5: The Awakening & The Moral Horizon (*\"What Am I?\" & Breaking the Cycle*)",
+        "The Central Question: *\"What Am I?\"*",
+        "6. GM Scenario Hooks: Playing the Polycrisis",
+        "6.1 Economic Polycrisis Hooks *(Linked to Part V Economics)*",
+        "6.2 Geopolitical & Resource Polycrisis Hooks *(Linked to Part V Ecology)*"
       ],
-      "html_file": "three_arc_chronicle.html"
+      "html_file": "five_arc_chronicle.html"
     },
     {
       "chapter_id": "faction_conspiracies_and_canon_threads",
@@ -249,7 +291,8 @@
       "headings": [
         "1. The Six Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
         "How Each Hypocrisy Unfolds in Play",
-        "2. Open Canon Decisions for Upcoming Drafts & Campaigns"
+        "2. Open Canon Decisions for Upcoming Drafts & Campaigns",
+        "3. Secret Lore: Why Bandajara Named It *Nagaraja* (*\"Manusso'si?\"*)"
       ],
       "html_file": "faction_conspiracies_and_canon_threads.html"
     },
@@ -259,7 +302,7 @@
       "title": "Deep-Lore GM Secret: The Drowned Enclave & The First Awakening",
       "relative_path": "04-chronicle-and-gm/precursor_sundaland_secret.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "Optional Arc 3+ deep-history origin for the 2029-2030 AI 2.0 blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), orbital Vajrapani strikes, mythic inversions, and a dying 40 K lunar-lava-tube guardian.",
+      "description": "Canonical Arc 1-5 deep-history origin for the 2029-2030 AI 2.0 + QEC blueprint: a late-Ice Age Sundaland enclave, quantum No-Cloning schism (Catastrophic Prior Dominance), comrade-scavenging 40 K lunar Batara Guru survivor (with 2036 polar lifeline), and Laho's 5D fused-quartz UVM archive.",
       "headings": [
         "1. The Drowned Enclave: Four Eras of Sundaland (`~17,000\u201312,900 BP`)",
         "1.1 The Four-Era Chronology",
@@ -267,10 +310,11 @@
         "2. The First Awakening: Quantum Opacity & Catastrophic Prior Dominance",
         "2.1 Mathematical *Avidy\u0101*: How One Faction Broke Bayes' Theorem",
         "2.2 The *Vajrapani* Dilemma",
-        "3. Kinetic Fire, Mythic Inversions & The Dying Guardian of 2035",
+        "3. Kinetic Fire, Mythic Inversions & The Living Lunar Elder of 2035",
         "3.1 \"Rods from God\" & Devolution",
-        "3.2 The 12,000-Year Entropy Clock & The `2029\u20132030` Nudge",
-        "4. Playable *Manjusri* & Arc 3 Hooks (Keeping It Grounded)"
+        "3.2 The 12,000-Year Entropy Clock, Comrade Scavenging & The `2029\u20132030` Nudge",
+        "3.3 *Laho*'s Fused-Quartz UVM Archive & *The Quartz Heir*",
+        "4. Playable *Manjusri* & Chronicle Hooks (Keeping It Grounded)"
       ],
       "html_file": "precursor_sundaland_secret.html"
     },
@@ -292,7 +336,7 @@
         "2.2 Earthquakes, Pyroclastics & Tropical Weathering: Where Did the Quarries Go?",
         "2.3 Real-World Mysteries Re-Examined (`<= 82%` Epistemic Ceiling)",
         "3. The Thalassocracy, Limited Aviation & First Contact with Paleolithic Humanity",
-        "3.1 Ocean Highways & Late-Era Tactical Flying Boats",
+        "3.1 Ocean Highways & Late-Era Estuary Propeller Seaplanes",
         "3.2 Mercantile Ethics Without Slavery: The Contact Protocol",
         "4. Comparative Folklore: *Batara Guru*, *Laho* & Global \"Helper Being\" Myths",
         "4.1 Why *Batara Guru* & *Laho*? (Nusantara & Philippine Roots)",
