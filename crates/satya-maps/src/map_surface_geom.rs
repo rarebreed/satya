@@ -863,7 +863,11 @@ fn visit_cap_arc(
     mut on_pt: impl FnMut((f32, f32)),
 ) {
     let (a0, delta, r0, r1) = cap_arc_angles_and_radii(center, from, to, outward);
-    let end = if inclusive_end { steps } else { steps.saturating_sub(1) };
+    let end = if inclusive_end {
+        steps
+    } else {
+        steps.saturating_sub(1)
+    };
     for s in 1..=end {
         let frac = s as f32 / steps as f32;
         let ang = a0 + delta * frac;

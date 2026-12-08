@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use chrono::Utc;
-pub use satya_schema::{AccountRole, AuthSuccessResponse};
 use satya_schema::{
     AccountQuotaUsage, AiProviderKind, CombatTrackerState, GmDocumentRecord, GmMapUpdateRequest,
     GmMemoryNoteRecord, GoogleAuthStatusResponse, Participant, SessionMode, SessionRole,
 };
+pub use satya_schema::{AccountRole, AuthSuccessResponse};
 use satya_storage::{AuthConfig, QuotaConfig};
 use sqlx::{
     Row, SqlitePool,
@@ -607,10 +607,7 @@ impl AuthAndSessionManager {
         new_display_name: Option<&str>,
         new_email: Option<&str>,
     ) -> anyhow::Result<UserAccount> {
-        let clean_dname = match new_display_name
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
+        let clean_dname = match new_display_name.map(str::trim).filter(|s| !s.is_empty()) {
             Some(d) => Some(validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?),
             None => None,
         };
@@ -712,7 +709,8 @@ impl AuthAndSessionManager {
         };
 
         let Some(account) = account_opt else {
-            let _ = verify_secret_async(password.to_string(), dummy_argon2_hash().to_string()).await;
+            let _ =
+                verify_secret_async(password.to_string(), dummy_argon2_hash().to_string()).await;
             anyhow::bail!("Invalid username or password");
         };
 

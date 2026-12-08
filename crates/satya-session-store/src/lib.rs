@@ -44,12 +44,10 @@ pub use crypto::{
 };
 pub use db::{DbEnum, SessionHistoryEventKind, SqliteRowExt, init_schema};
 pub use error::{GmDocSanitizeError, StoreError};
-pub use gm_vault::{
-    GmVaultRecord, canonicalize_gm_memory_id, extract_npc_name_from_memory_title,
-};
+pub use gm_vault::{GmVaultRecord, canonicalize_gm_memory_id, extract_npc_name_from_memory_title};
 pub use map_vault_store::{
-    delete_owned_saved_map, emit_saved_map_event_to_storage, list_saved_maps,
-    load_owned_saved_map, save_owned_map,
+    delete_owned_saved_map, emit_saved_map_event_to_storage, list_saved_maps, load_owned_saved_map,
+    save_owned_map,
 };
 pub use npcs_store::{
     NPC_SELECT_COLS, collect_npc_delete_targets, decode_npc_row, delete_npc_records_by_id,
@@ -95,7 +93,10 @@ mod tests {
             "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
         );
         let b64 = base64_encode(b"satya-vault");
-        assert_eq!(base64_decode(&format!("  {b64}\n")).unwrap(), b"satya-vault");
+        assert_eq!(
+            base64_decode(&format!("  {b64}\n")).unwrap(),
+            b"satya-vault"
+        );
         assert!(ct_eq_str("secret-token", "secret-token"));
         assert!(!ct_eq_str("secret-token", "secret-tokem"));
         assert!(!ct_eq_str("short", "longer"));
@@ -169,8 +170,14 @@ mod tests {
             .fetch_one(mgr.db_pool())
             .await
             .unwrap();
-        assert_eq!(row.get_enum::<SessionMode>("mode"), Some(SessionMode::Meeting));
-        assert_eq!(row.get_enum::<SessionRole>("role"), Some(SessionRole::SoloGm));
+        assert_eq!(
+            row.get_enum::<SessionMode>("mode"),
+            Some(SessionMode::Meeting)
+        );
+        assert_eq!(
+            row.get_enum::<SessionRole>("role"),
+            Some(SessionRole::SoloGm)
+        );
         assert_eq!(
             row.get_enum::<JoinRequestStatus>("st"),
             Some(JoinRequestStatus::Approved)

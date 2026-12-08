@@ -50,6 +50,9 @@ Technical infiltration (`Network Exploitation` or `Signals Intelligence` under `
 | **`AdversarialVisionPatch2035`** | `4` | Passive | `2 W` | **`0`** *(Silent)* | No | `$1,400` | Class II |
 | **`CameraFeedLoopInjector`** | `5` | Tap / Cyber | `8 W` | **`0`** *(Silent)* | No | `$3,600` | Class II |
 | **`FaradayMeshEnclosureTarp`** | **`6`** | `3 m` *(Shield)* | `0 W` | **`0`** *(Passive)* | **Yes** *(Zero Signal)* | `$950` | Class I |
+| **`HighPowerMicrowaveHpmBurst`** | **`6`** | `60 m` *(Burst)* | `450 W` | **`+6`** *(Pulsed)* | **Yes** *(Bypasses Fiber)* | `$38,000` | Class III |
+| **`OpticalLaserSeekerDazzler`** | `5` | `250 m` *(Beam)* | `25 W` | **`0`** *(Silent)* | No *(Blinds AI CV)* | `$4,800` | Class II |
+| **`MultispectralThermalSmoke`** | `5` | `30 m` *(Cloud)* | `0 W` | **`0`** *(Passive)* | No *(Breaks Lock)* | `$350` | Class II |
 
 ```mermaid
 flowchart LR
@@ -72,10 +75,15 @@ flowchart LR
 | **`UnshieldedCommercialLink`** | `0` | No | `+0` | `$0` | Class I |
 | **`FhssFrequencyHoppingSpread`** | `3` | No | `+1` | `$2,400` | Class II |
 | **`DirectionalPhasedArrayNulling`** | `4` | No | `+2` | `$8,500` | Class III |
-| **`OpticalLaserOrFiberTether`** | `6` | **Yes** | `+0` | `$4,200` | Class II |
+| **`OpticalLaserOrFiberTether`** | `6` | **Yes** *(RF Only)* | `+0` | `$4,200` | Class II |
 | **`AiAdaptiveCognitiveRadio2035`** | `5` | No | **`+3`** | `$18,000` | Class III |
+| **`FaradayHpmHardenedChassis`** | **`6`** | **Yes** *(+HPM)* | `+0` | `$9,500` | Class III |
 
 - **Contested Difficulty Formula**: `hidden_ext = (P_ECCM - P_ECM) * 2 + range_penalty`, where operating beyond `effective_radius_m` adds `+4` $\Delta_{\text{ext}}$ per extra radius bracket (`max +12`).
+- **Defeating AI Vision & Fiber-Optic Drones (Why EW Still Matters)**:
+  - **RF Immunity vs. Hard-Kill EW (`HPM`)**: `OpticalLaserOrFiberTether` blocks classic RF jammers (`BroadbandRfBarrageJammer`, `DirectionalTightBeamJammer`, `GnssSpooferDeceptionRig`), **not `HighPowerMicrowaveHpmBurst`**. Solid-state GaN HPM arrays (*Leonidas* class) couple destructive transient voltages straight into flight controllers and AI chips regardless of fiber tethers or onboard autonomy—forcing drones to carry heavy, expensive **`FaradayHpmHardenedChassis`** shielding (`P_ECCM = 6` contested) that eats directly into battery or warhead mass.
+  - **Attacking the AI's Eyes (`0 R_DF`)**: Because autonomous terminal dives rely on optical/LWIR cameras, **`OpticalLaserSeekerDazzler`** (`250 m`, `25 W`, `0 R_DF`), **`MultispectralThermalSmoke`**, and **`AdversarialVisionPatch2035`** break terminal machine-vision lock at the speed of light without tripping RF direction-finders.
+  - **Upstream Kill-Chain Disruption**: Even fully autonomous strike drones rarely operate isolated from launch to impact—classic RF EW and GNSS spoofing still sever spotter-drone target handoffs, swarm mesh updates, and mid-course waypoint timing before terminal lock.
 - **Optical / Fiber Immunity**: `OpticalLaserOrFiberTether` (burst laser or spooling fiber-optic FPV micro-drone) is **immune to active RF jammers**, requiring physical line-of-sight blocking, scissors, or a `FaradayMeshEnclosureTarp` over an enclosed bay.
 - **Splitting Embodied AI Uplinks**: Successfully landing an uplink-severing ECM attack forces remote-tethered AI 2.0 proxies from `QuantumTetheredSprint` down to **`SyntheticMetabolicMode::SeveredFaradayReflex`** (`robotics_drones_and_ai_architecture.md` §3).
 - **Direction-Finding Exposure ($R_{\text{DF}}$)**: Every active RF emitter accumulates:
@@ -88,7 +96,7 @@ When $R_{\text{DF}} \ge 10$ (or $R_{\text{DF}} \ge 6$ on any Partial/Failed jam)
 
 ## 4. Custom EW Hardware Designer (`evaluate_custom_ew_hardware_design`)
 
-Engineers fabricate bespoke RF gear (`PortableJammerPod`, `DirectionalSpooferRifle`, `PassiveDfSniffer`, `EccmShieldedTransceiver`, `AdversarialStealthRig`) using Chapter 22's **Workshop Facility Tiers** and **Project Clocks**:
+Engineers fabricate bespoke RF, optical, acoustic, and HPM gear (`PortableJammerPod`, `DirectionalSpooferRifle`, `PassiveDfSniffer`, `EccmShieldedTransceiver`, `AdversarialStealthRig`, `PersonalAcousticDroneDetector`, `OpticalLaserDazzlerEmitter`, `HighPowerMicrowaveArray`) using Chapter 22's **Workshop Facility Tiers** and **Project Clocks**:
 
 | `WorkshopFacilityTier` | Max Fabricated $P_{\text{EW}}$ | Masterwork Bonus ($+1 P_{\text{EW}}$) | Rushed / Breached Penalty |
 | :--- | :---: | :--- | :--- |

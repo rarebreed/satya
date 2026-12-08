@@ -232,9 +232,9 @@ pub mod option_coded_enum_serde {
         let Some(trimmed) = raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
             return Ok(None);
         };
-        T::from_code_str(trimmed)
-            .map(Some)
-            .ok_or_else(|| serde::de::Error::custom(super::ParseWireEnumError::for_enum::<T>("enum", trimmed)))
+        T::from_code_str(trimmed).map(Some).ok_or_else(|| {
+            serde::de::Error::custom(super::ParseWireEnumError::for_enum::<T>("enum", trimmed))
+        })
     }
 }
 

@@ -23,10 +23,10 @@ use satya_engine::{
     DroneModuleId, DroneOpticsKind, DronePowerplantKind, EccmHardeningId, EmfMediumBand,
     EwHardwareRole, FirearmActionType, MuzzleDeviceType, PhysicalHackingInterfaceId,
     PortableComputeBlueprint, PortableComputeFormFactor, ProjectClockComplexity,
-    StorageCapacityTier, WeaponAccessoryId, WeaponFeedType, WeaponPlatformSize,
-    WorkshopFacilityTier, evaluate_anti_tank_weapon_design, evaluate_comms_ew_system_design,
-    evaluate_custom_drone_design, evaluate_portable_compute_design,
-    evaluate_weapon_with_accessories,
+    StorageCapacityTier, WeaponAccessoryId, WeaponFeedType, WeaponMountSlot, WeaponPlatformSize,
+    WeaponRailSystemKind, WorkshopFacilityTier, evaluate_anti_tank_weapon_design,
+    evaluate_comms_ew_system_design, evaluate_custom_drone_design,
+    evaluate_portable_compute_design, evaluate_weapon_with_rail_accessories,
 };
 
 /// Active sub-builder category inside `#notebook-pane-equipment`.
@@ -61,7 +61,7 @@ impl EquipmentBuilderCategory {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Weapons => "Weapons (Small Arms -> AT)",
-            Self::Drones => "Drones (Quad / VTOL / Wing)",
+            Self::Drones => "Drones (Tilt-Rotor / C-UAS / USV)",
             Self::CommsEw => "Comms / ECW / ECCW",
             Self::PortableComputing => "Portable Compute & Air-Gap",
         }
@@ -107,9 +107,19 @@ pub const EQUIPMENT_PRESETS: &[(&str, EquipmentBuilderCategory, &str)] = &[
         "Weapon: Service 9mm Sidearm + Red Dot & Light",
     ),
     (
+        "wpn_pistol_laser",
+        EquipmentBuilderCategory::Weapons,
+        "Weapon: 9mm Sidearm + RMR Red Dot & Under-Rail Laser",
+    ),
+    (
         "wpn_suppressed_300blk",
         EquipmentBuilderCategory::Weapons,
         "Weapon: Suppressed .300 BLK Carbine + LPVO & Thermal",
+    ),
+    (
+        "wpn_carbine_cuas_smash",
+        EquipmentBuilderCategory::Weapons,
+        "Weapon: Counter-UAS 5.56 Carbine (M-LOK: SMASH + Laser + Foregrip)",
     ),
     (
         "wpn_amr_50bmg",
@@ -120,6 +130,26 @@ pub const EQUIPMENT_PRESETS: &[(&str, EquipmentBuilderCategory, &str)] = &[
         "wpn_atgm_top_attack",
         EquipmentBuilderCategory::Weapons,
         "Weapon: Soft-Launch Top-Attack Guided ATGM",
+    ),
+    (
+        "drn_infantry_tiltrotor",
+        EquipmentBuilderCategory::Drones,
+        "Drone: Infantry Backpack Tilt-Rotor UAV (~1.3m, Vector/Edge-130)",
+    ),
+    (
+        "drn_cuas_net_interceptor",
+        EquipmentBuilderCategory::Drones,
+        "Counter-Drone: 48 m/s Sprint Net-Snare Interceptor Quad",
+    ),
+    (
+        "drn_cuas_mini_turret",
+        EquipmentBuilderCategory::Drones,
+        "Counter-Drone: Autonomous Bullfrog/Inferno Mini-Turret RWS",
+    ),
+    (
+        "drn_maritime_usv",
+        EquipmentBuilderCategory::Drones,
+        "Drone: Coastal Maritime Recon / Strike USV",
     ),
     (
         "drn_mit_ehd_scout",
@@ -140,6 +170,16 @@ pub const EQUIPMENT_PRESETS: &[(&str, EquipmentBuilderCategory, &str)] = &[
         "drn_heavy_vtol_armed",
         EquipmentBuilderCategory::Drones,
         "Drone: Heavy Armed Multirotor VTOL (Cognitive RF)",
+    ),
+    (
+        "ew_hpm_counter_swarm",
+        EquipmentBuilderCategory::CommsEw,
+        "Counter-Drone EW: Vehicle High-Power Microwave (HPM) Burst Array",
+    ),
+    (
+        "ew_acoustic_dazzler",
+        EquipmentBuilderCategory::CommsEw,
+        "Counter-Drone EW: Personal Acoustic Detector & Optical Laser Dazzler",
     ),
     (
         "ew_cognitive_manpack",
@@ -213,6 +253,7 @@ pub struct FirearmBuilderDraft {
     pub barrel_q: f64,
     pub mfg_q: i32,
     pub eval_range_m: f64,
+    pub rail_system: WeaponRailSystemKind,
     pub accessories: Vec<WeaponAccessoryId>,
 }
 
@@ -261,6 +302,7 @@ impl Default for EquipmentBuilderState {
                 barrel_q: 1.0,
                 mfg_q: 1,
                 eval_range_m: 100.0,
+                rail_system: d.default_rail_system,
                 accessories: vec![
                     WeaponAccessoryId::Lpvo1To8VariableOptic,
                     WeaponAccessoryId::IrLaserDesignatorPeq,
@@ -402,19 +444,26 @@ impl EquipmentBuilderState {
         self.firearm.unloaded_kg = d.unloaded_weight_kg;
         self.firearm.barrel_mount = d.barrel_mounting;
         self.firearm.cog = d.center_of_gravity;
+        self.firearm.rail_system = d.default_rail_system;
+        let limits = self.firearm.rail_system.effective_slot_limits(size);
+        let rail_spec = self.firearm.rail_system.spec();
         self.firearm.accessories.retain(|acc| {
             let s = acc.spec();
+            let max_slots = limits[s.slot as usize];
+            if max_slots == 0 {
+                return false;
+            }
             match s.slot {
-                satya_engine::WeaponMountSlot::TopOptic => {
-                    d.allows_optic && (!s.requires_long_rail || d.allows_long_rail_thermal)
+                WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal => {
+                    !s.requires_long_rail
+                        || (rail_spec.allows_long_rail && d.allows_long_rail_thermal)
                 }
-                satya_engine::WeaponMountSlot::InlineThermal => d.allows_long_rail_thermal,
-                satya_engine::WeaponMountSlot::SideRail => d.allows_side_rail,
-                satya_engine::WeaponMountSlot::Underbarrel => {
-                    d.allows_underbarrel
+                WeaponMountSlot::SideRail => !s.requires_long_rail || rail_spec.allows_long_rail,
+                WeaponMountSlot::Underbarrel => {
+                    (!s.requires_long_rail || rail_spec.allows_long_rail)
                         && (!s.requires_underbarrel_ordnance || d.allows_underbarrel_ordnance)
                 }
-                satya_engine::WeaponMountSlot::Stock => d.allows_stock,
+                WeaponMountSlot::Stock => true,
             }
         });
     }
@@ -425,9 +474,10 @@ impl EquipmentBuilderState {
         match self.active_category {
             EquipmentBuilderCategory::Weapons => match self.firearm.mode {
                 EquipmentWeaponMode::Firearm => {
-                    let res = evaluate_weapon_with_accessories(
+                    let res = evaluate_weapon_with_rail_accessories(
                         &self.firearm_blueprint(),
                         self.firearm.size,
+                        self.firearm.rail_system,
                         &self.firearm.accessories,
                         self.firearm.eval_range_m,
                     );
@@ -582,6 +632,18 @@ impl EquipmentBuilderState {
                 ];
                 self.firearm.eval_range_m = 25.0;
             }
+            "wpn_pistol_laser" => {
+                self.active_category = EquipmentBuilderCategory::Weapons;
+                self.apply_weapon_size_defaults(WeaponPlatformSize::ServiceSidearm);
+                self.firearm.name = "9x19mm Sidearm + RMR & Under-Rail Laser".to_string();
+                self.firearm.bullet = BulletConstructionKind::HollowPointJhp;
+                self.firearm.muzzle = MuzzleDeviceType::BareCrown;
+                self.firearm.accessories = vec![
+                    WeaponAccessoryId::MicroRedDotReflex,
+                    WeaponAccessoryId::VisibleLaserPointer,
+                ];
+                self.firearm.eval_range_m = 25.0;
+            }
             "wpn_suppressed_300blk" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
                 self.apply_weapon_size_defaults(WeaponPlatformSize::Carbine);
@@ -598,6 +660,21 @@ impl EquipmentBuilderState {
                     WeaponAccessoryId::FoldingCollapsibleStock,
                 ];
                 self.firearm.eval_range_m = 100.0;
+            }
+            "wpn_carbine_cuas_smash" => {
+                self.active_category = EquipmentBuilderCategory::Weapons;
+                self.apply_weapon_size_defaults(WeaponPlatformSize::Carbine);
+                self.firearm.name = "Counter-UAS 5.56mm Carbine (M-LOK Kitted)".to_string();
+                self.firearm.bullet = BulletConstructionKind::MatchOtm;
+                self.firearm.rail_system = WeaponRailSystemKind::MLokHandguardTopPicatinny;
+                self.firearm.accessories = vec![
+                    WeaponAccessoryId::SmartCounterUasOpticSmash2035,
+                    WeaponAccessoryId::VisibleLaserPointer,
+                    WeaponAccessoryId::WeaponLightWhiteIr,
+                    WeaponAccessoryId::VerticalOrAngledForegrip,
+                    WeaponAccessoryId::FoldingCollapsibleStock,
+                ];
+                self.firearm.eval_range_m = 150.0;
             }
             "wpn_amr_50bmg" => {
                 self.active_category = EquipmentBuilderCategory::Weapons;
@@ -620,6 +697,101 @@ impl EquipmentBuilderState {
                 self.anti_tank.launcher = AntiTankLauncherClass::SoftLaunchTopAttackAtgm;
                 self.anti_tank.warhead = AntiTankWarheadKind::TandemHeatEraDefeat;
                 self.anti_tank.guidance = AntiTankGuidanceKind::ImagingIrFireAndForget;
+            }
+            "drn_infantry_tiltrotor" => {
+                self.active_category = EquipmentBuilderCategory::Drones;
+                self.drone = CustomDroneBlueprint {
+                    name: "Infantry Backpack Tilt-Rotor Recon UAV".to_string(),
+                    chassis: DroneChassisClass::InfantryBackpackTiltRotor,
+                    optics: DroneOpticsKind::UncooledLwirThermal,
+                    control_link: DroneControlLinkMode::AutonomousOnboardAi,
+                    rf_eccm_tier: EccmHardeningId::AiAdaptiveCognitiveRadio2035,
+                    fiber_spool_km: 0.0,
+                    onboard_ai: Some(AiArchitectureParadigm::EdgeDistilledSlm),
+                    powerplant: DronePowerplantKind::SolidStateLiMetal2035,
+                    cooling: DroneCoolingSystemKind::PassiveHeatsinkAirflow,
+                    actuator: DroneActuatorKind::StandardAerialPropulsion,
+                    modules: vec![
+                        DroneModuleId::MeshRelayTransceiver,
+                        DroneModuleId::PassiveAcousticDroneArray,
+                    ],
+                    extra_armor_pr: 0,
+                    emp_hardened: true,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
+            }
+            "drn_cuas_net_interceptor" => {
+                self.active_category = EquipmentBuilderCategory::Drones;
+                self.drone = CustomDroneBlueprint {
+                    name: "Satyang 48 m/s Sprint Net-Snare Interceptor".to_string(),
+                    chassis: DroneChassisClass::CounterUasSprintInterceptor,
+                    optics: DroneOpticsKind::DaylightEoCmos,
+                    control_link: DroneControlLinkMode::AutonomousOnboardAi,
+                    rf_eccm_tier: EccmHardeningId::FhssFrequencyHoppingSpread,
+                    fiber_spool_km: 0.0,
+                    onboard_ai: Some(AiArchitectureParadigm::EdgeDistilledSlm),
+                    powerplant: DronePowerplantKind::SolidStateLiMetal2035,
+                    cooling: DroneCoolingSystemKind::PassiveHeatsinkAirflow,
+                    actuator: DroneActuatorKind::StandardAerialPropulsion,
+                    modules: vec![DroneModuleId::CounterUasCaptureNetPod],
+                    extra_armor_pr: 0,
+                    emp_hardened: true,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
+            }
+            "drn_cuas_mini_turret" => {
+                self.active_category = EquipmentBuilderCategory::Drones;
+                self.drone = CustomDroneBlueprint {
+                    name: "Autonomous Bullfrog/Inferno C-UAS Mini-Turret".to_string(),
+                    chassis: DroneChassisClass::CounterUasMiniTurretRws,
+                    optics: DroneOpticsKind::DualEoCooledThermalLrf,
+                    control_link: DroneControlLinkMode::AutonomousOnboardAi,
+                    rf_eccm_tier: EccmHardeningId::FaradayHpmHardenedChassis,
+                    fiber_spool_km: 0.0,
+                    onboard_ai: Some(AiArchitectureParadigm::RecurrentStateSpaceEdge),
+                    powerplant: DronePowerplantKind::SolidStateLiMetal2035,
+                    cooling: DroneCoolingSystemKind::LiquidMicroChannelLoop,
+                    actuator: DroneActuatorKind::StandardAerialPropulsion,
+                    modules: vec![
+                        DroneModuleId::LightweightWeaponMount,
+                        DroneModuleId::OpticalLaserDazzlerPod,
+                        DroneModuleId::PassiveAcousticDroneArray,
+                    ],
+                    extra_armor_pr: 2,
+                    emp_hardened: true,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
+            }
+            "drn_maritime_usv" => {
+                self.active_category = EquipmentBuilderCategory::Drones;
+                self.drone = CustomDroneBlueprint {
+                    name: "Straits Corridor Maritime Recon / Strike USV".to_string(),
+                    chassis: DroneChassisClass::MaritimeStrikeOrReconUsv,
+                    optics: DroneOpticsKind::DualEoCooledThermalLrf,
+                    control_link: DroneControlLinkMode::RfEncryptedFhss,
+                    rf_eccm_tier: EccmHardeningId::AiAdaptiveCognitiveRadio2035,
+                    fiber_spool_km: 0.0,
+                    onboard_ai: Some(AiArchitectureParadigm::RecurrentStateSpaceEdge),
+                    powerplant: DronePowerplantKind::HybridIceGeneratorElectric,
+                    cooling: DroneCoolingSystemKind::LiquidMicroChannelLoop,
+                    actuator: DroneActuatorKind::StandardAerialPropulsion,
+                    modules: vec![
+                        DroneModuleId::SatcomBurstRelay,
+                        DroneModuleId::OpticalLaserDazzlerPod,
+                        DroneModuleId::CounterUasMicroMissilePod,
+                    ],
+                    extra_armor_pr: 2,
+                    emp_hardened: true,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
             }
             "drn_mit_ehd_scout" => {
                 self.active_category = EquipmentBuilderCategory::Drones;
@@ -712,6 +884,52 @@ impl EquipmentBuilderState {
                     ],
                     extra_armor_pr: 2,
                     emp_hardened: true,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
+            }
+            "ew_hpm_counter_swarm" => {
+                self.active_category = EquipmentBuilderCategory::CommsEw;
+                self.comms_ew = CommsEwSystemBlueprint {
+                    name: "Vehicle HPM Counter-Swarm Array (Leonidas Class)".to_string(),
+                    primary_role: EwHardwareRole::HighPowerMicrowaveArray,
+                    emf_medium: EmfMediumBand::ShfMeshManet,
+                    range_band: CommsRangeBand::SquadTactical2km,
+                    antenna: AntennaFormFactor::PhasedArrayPanel,
+                    requested_ew_power: 6,
+                    include_passive_sniffer: true,
+                    include_df_array: false,
+                    include_active_jammer: true,
+                    eccm_hardening: EccmHardeningId::FaradayHpmHardenedChassis,
+                    ai_coprocessor: AiSpectrumCoprocessorTier::FullAi2CognitiveEwCore,
+                    crypto_suite: CryptoSuiteTier::PqcHybridChaCha20Arx,
+                    tempest_shielded: true,
+                    rf_stealth_baffled: true,
+                    battery_wh: 1200.0,
+                    workshop,
+                    complexity,
+                    build_outcome,
+                };
+            }
+            "ew_acoustic_dazzler" => {
+                self.active_category = EquipmentBuilderCategory::CommsEw;
+                self.comms_ew = CommsEwSystemBlueprint {
+                    name: "Squad Acoustic Drone Detector + Optical Laser Dazzler".to_string(),
+                    primary_role: EwHardwareRole::OpticalLaserDazzlerEmitter,
+                    emf_medium: EmfMediumBand::OpticalFsoLaser,
+                    range_band: CommsRangeBand::Personal100m,
+                    antenna: AntennaFormFactor::OpticalTrackingGimbal,
+                    requested_ew_power: 5,
+                    include_passive_sniffer: false,
+                    include_df_array: false,
+                    include_active_jammer: false,
+                    eccm_hardening: EccmHardeningId::OpticalLaserOrFiberTether,
+                    ai_coprocessor: AiSpectrumCoprocessorTier::EdgeSpectrumClassifier,
+                    crypto_suite: CryptoSuiteTier::PqcHybridChaCha20Arx,
+                    tempest_shielded: true,
+                    rf_stealth_baffled: true,
+                    battery_wh: 160.0,
                     workshop,
                     complexity,
                     build_outcome,
@@ -945,6 +1163,7 @@ impl EquipmentBuilderState {
             "weapon_eval_range_m" => {
                 Self::set_clamped(&mut self.firearm.eval_range_m, trimmed, 1.0, 2_500.0)
             }
+            "weapon_rail_system" => Self::set_coded(&mut self.firearm.rail_system, trimmed),
             "at_launcher" => Self::set_coded(&mut self.anti_tank.launcher, trimmed),
             "at_warhead" => Self::set_coded(&mut self.anti_tank.warhead, trimmed),
             "at_guidance" => Self::set_coded(&mut self.anti_tank.guidance, trimmed),
@@ -1075,9 +1294,10 @@ impl EquipmentBuilderState {
             EquipmentBuilderCategory::Weapons => match self.firearm.mode {
                 EquipmentWeaponMode::Firearm => {
                     let bp = self.firearm_blueprint();
-                    let ev = evaluate_weapon_with_accessories(
+                    let ev = evaluate_weapon_with_rail_accessories(
                         &bp,
                         self.firearm.size,
+                        self.firearm.rail_system,
                         &self.firearm.accessories,
                         self.firearm.eval_range_m,
                     );

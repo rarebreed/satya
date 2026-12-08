@@ -9,9 +9,7 @@
 use crate::map_gen_common::{poly_surface_m, ribbon_surface_m};
 use crate::map_interior_gen::{InteriorStyle, Role, Room, Shell};
 use crate::map_pool_spa_gen::{build_pool_surface, pick_pool_shape};
-use satya_schema::{
-    EdgeSide, MapSurfaceFeature, MaterialClass, SurfaceFeatureKind, WallEdgeKind,
-};
+use satya_schema::{EdgeSide, MapSurfaceFeature, MaterialClass, SurfaceFeatureKind, WallEdgeKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum InteriorTopology {

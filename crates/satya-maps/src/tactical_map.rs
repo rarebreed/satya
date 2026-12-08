@@ -398,18 +398,40 @@ impl SectorPreset {
         use OutdoorStyle as O;
         use PresetGeneratorKind as G;
         match self {
-            Self::ResidentialApartment => SectorPresetSpec::new(G::Interior(I::Apartment), (24, 18), true, true),
-            Self::OfficeFloor => SectorPresetSpec::new(G::Interior(I::Office), (36, 26), true, true),
+            Self::ResidentialApartment => {
+                SectorPresetSpec::new(G::Interior(I::Apartment), (24, 18), true, true)
+            }
+            Self::OfficeFloor => {
+                SectorPresetSpec::new(G::Interior(I::Office), (36, 26), true, true)
+            }
             Self::CornerBar => SectorPresetSpec::new(G::Interior(I::Bar), (24, 18), true, true),
-            Self::UrbanCrossroads => SectorPresetSpec::new(G::Facility(F::UrbanCrossroads), (36, 26), true, false),
-            Self::WoodedPark => SectorPresetSpec::new(G::Outdoor(O::WoodedPark), (36, 26), false, false),
-            Self::GardenEstate => SectorPresetSpec::new(G::Outdoor(O::GardenEstate), (48, 36), true, false),
-            Self::WoodlandCreek => SectorPresetSpec::new(G::Outdoor(O::WoodlandCreek), (36, 26), false, false),
-            Self::RoadsideDitch => SectorPresetSpec::new(G::Outdoor(O::RoadsideDitch), (36, 26), false, false),
-            Self::DockingBay => SectorPresetSpec::new(G::Facility(F::DockingBay), (48, 36), true, true),
-            Self::MedLabSector => SectorPresetSpec::new(G::Facility(F::MedLab), (36, 26), true, true),
-            Self::DerelictCorridor => SectorPresetSpec::new(G::Facility(F::DerelictCorridor), (24, 18), true, true),
-            Self::OrbitalAirlock => SectorPresetSpec::new(G::Facility(F::OrbitalAirlock), (24, 18), true, true),
+            Self::UrbanCrossroads => {
+                SectorPresetSpec::new(G::Facility(F::UrbanCrossroads), (36, 26), true, false)
+            }
+            Self::WoodedPark => {
+                SectorPresetSpec::new(G::Outdoor(O::WoodedPark), (36, 26), false, false)
+            }
+            Self::GardenEstate => {
+                SectorPresetSpec::new(G::Outdoor(O::GardenEstate), (48, 36), true, false)
+            }
+            Self::WoodlandCreek => {
+                SectorPresetSpec::new(G::Outdoor(O::WoodlandCreek), (36, 26), false, false)
+            }
+            Self::RoadsideDitch => {
+                SectorPresetSpec::new(G::Outdoor(O::RoadsideDitch), (36, 26), false, false)
+            }
+            Self::DockingBay => {
+                SectorPresetSpec::new(G::Facility(F::DockingBay), (48, 36), true, true)
+            }
+            Self::MedLabSector => {
+                SectorPresetSpec::new(G::Facility(F::MedLab), (36, 26), true, true)
+            }
+            Self::DerelictCorridor => {
+                SectorPresetSpec::new(G::Facility(F::DerelictCorridor), (24, 18), true, true)
+            }
+            Self::OrbitalAirlock => {
+                SectorPresetSpec::new(G::Facility(F::OrbitalAirlock), (24, 18), true, true)
+            }
             Self::UrbanResidential => SectorPresetSpec::new(G::Zoning, (36, 26), true, false),
             Self::ProjectsHighDensity => SectorPresetSpec::new(G::Zoning, (36, 26), true, false),
             Self::SuburbanNeighborhood => SectorPresetSpec::new(G::Zoning, (48, 36), true, false),
@@ -419,8 +441,12 @@ impl SectorPreset {
             Self::Hospital => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, false),
             Self::ShoppingPlaza => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, false),
             Self::ShoppingMall => SectorPresetSpec::new(G::CivicRetail, (48, 36), true, true),
-            Self::FastFoodRestaurant | Self::BistroDiner => SectorPresetSpec::new(G::Restaurant, (28, 22), true, false),
-            Self::FineDiningRestaurant => SectorPresetSpec::new(G::Restaurant, (36, 26), true, false),
+            Self::FastFoodRestaurant | Self::BistroDiner => {
+                SectorPresetSpec::new(G::Restaurant, (28, 22), true, false)
+            }
+            Self::FineDiningRestaurant => {
+                SectorPresetSpec::new(G::Restaurant, (36, 26), true, false)
+            }
             Self::Farms | Self::BotanicalGarden | Self::ManufacturingPlant | Self::Warehouse => {
                 SectorPresetSpec::new(G::AgroIndustrial, (48, 36), true, false)
             }
@@ -428,7 +454,9 @@ impl SectorPreset {
                 SectorPresetSpec::new(G::Awakened, (36, 26), true, false)
             }
             Self::SatyangSafehouse => SectorPresetSpec::new(G::Awakened, (24, 18), true, false),
-            Self::BrownoutLogisticsDepot => SectorPresetSpec::new(G::Awakened, (48, 36), true, false),
+            Self::BrownoutLogisticsDepot => {
+                SectorPresetSpec::new(G::Awakened, (48, 36), true, false)
+            }
         }
     }
 
@@ -630,13 +658,26 @@ const SECTOR_PRESET_RULES: &[PresetRule] = &[
     ),
     rule(
         SectorPreset::WoodlandCreek,
-        &["woodland_creek", "creek", "stream", "brook", "river", "ravine"],
+        &[
+            "woodland_creek",
+            "creek",
+            "stream",
+            "brook",
+            "river",
+            "ravine",
+        ],
         &[],
         &[],
     ),
     rule(
         SectorPreset::RoadsideDitch,
-        &["roadside_ditch", "ditch", "trench", "culvert", "country lane"],
+        &[
+            "roadside_ditch",
+            "ditch",
+            "trench",
+            "culvert",
+            "country lane",
+        ],
         &[],
         &[],
     ),
@@ -763,7 +804,13 @@ const SECTOR_PRESET_RULES: &[PresetRule] = &[
             "freight depot",
         ],
         &[],
-        &["brownout", "blackout", "microgrid", "ration depot", "logistics depot"],
+        &[
+            "brownout",
+            "blackout",
+            "microgrid",
+            "ration depot",
+            "logistics depot",
+        ],
     ),
     rule(
         SectorPreset::Warehouse,
@@ -821,25 +868,57 @@ const SECTOR_PRESET_RULES: &[PresetRule] = &[
     ),
     rule(
         SectorPreset::GardenEstate,
-        &["garden_estate", "estate", "compound", "courtyard", "garden", "yard", "villa"],
+        &[
+            "garden_estate",
+            "estate",
+            "compound",
+            "courtyard",
+            "garden",
+            "yard",
+            "villa",
+        ],
         &[],
         &[],
     ),
     rule(
         SectorPreset::WoodedPark,
-        &["wooded_park", "park", "woods", "forest", "trail", "clearing", "grove"],
+        &[
+            "wooded_park",
+            "park",
+            "woods",
+            "forest",
+            "trail",
+            "clearing",
+            "grove",
+        ],
         &[],
         &[],
     ),
     rule(
         SectorPreset::CornerBar,
-        &["corner_bar", "bar", "pub", "tavern", "club", "lounge", "saloon"],
+        &[
+            "corner_bar",
+            "bar",
+            "pub",
+            "tavern",
+            "club",
+            "lounge",
+            "saloon",
+        ],
         &[],
         &[],
     ),
     rule(
         SectorPreset::OfficeFloor,
-        &["office_floor", "office", "corporate", "agency", "cubicle", "suite", "commercial"],
+        &[
+            "office_floor",
+            "office",
+            "corporate",
+            "agency",
+            "cubicle",
+            "suite",
+            "commercial",
+        ],
         &[],
         &[],
     ),
@@ -872,13 +951,27 @@ const SECTOR_PRESET_RULES: &[PresetRule] = &[
     ),
     rule(
         SectorPreset::UrbanCrossroads,
-        &["urban_crossroads", "urban", "street", "road", "city", "crossroad"],
+        &[
+            "urban_crossroads",
+            "urban",
+            "street",
+            "road",
+            "city",
+            "crossroad",
+        ],
         &[],
         &[],
     ),
     rule(
         SectorPreset::DerelictCorridor,
-        &["derelict_corridor", "corridor", "derelict", "breach", "tunnel", "bunker"],
+        &[
+            "derelict_corridor",
+            "corridor",
+            "derelict",
+            "breach",
+            "tunnel",
+            "bunker",
+        ],
         &[],
         &[],
     ),
@@ -955,11 +1048,21 @@ pub fn generate_procedural_sector_with_options(
         height.clamp(MIN_SECTOR_DIM, MAX_SECTOR_DIM),
     );
     match preset.spec().generator {
-        PresetGeneratorKind::Awakened => crate::map_gen_awakened::generate_awakened_sector(preset, w, h, seed),
-        PresetGeneratorKind::Zoning => crate::map_gen_zoning::generate_zoned_sector(preset, w, h, seed, economic_tier, zoning),
-        PresetGeneratorKind::Restaurant => crate::map_gen_restaurants::generate_restaurant_sector(preset, w, h, seed),
-        PresetGeneratorKind::CivicRetail => crate::map_gen_civic_retail::generate_civic_or_retail_sector(preset, w, h, seed),
-        PresetGeneratorKind::AgroIndustrial => crate::map_gen_agro_industrial::generate_agro_or_industrial_sector(preset, w, h, seed),
+        PresetGeneratorKind::Awakened => {
+            crate::map_gen_awakened::generate_awakened_sector(preset, w, h, seed)
+        }
+        PresetGeneratorKind::Zoning => {
+            crate::map_gen_zoning::generate_zoned_sector(preset, w, h, seed, economic_tier, zoning)
+        }
+        PresetGeneratorKind::Restaurant => {
+            crate::map_gen_restaurants::generate_restaurant_sector(preset, w, h, seed)
+        }
+        PresetGeneratorKind::CivicRetail => {
+            crate::map_gen_civic_retail::generate_civic_or_retail_sector(preset, w, h, seed)
+        }
+        PresetGeneratorKind::AgroIndustrial => {
+            crate::map_gen_agro_industrial::generate_agro_or_industrial_sector(preset, w, h, seed)
+        }
         PresetGeneratorKind::Interior(style) => generate_furnished_interior(style, w, h, seed),
         PresetGeneratorKind::Outdoor(style) => generate_outdoor_sector(style, w, h, seed),
         PresetGeneratorKind::Facility(style) => generate_facility_sector(style, w, h, seed),

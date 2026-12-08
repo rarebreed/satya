@@ -19,8 +19,8 @@ use satya_maps::tactical_map_geom::{
     place_prop_on_map, remove_prop_at_point, update_prop_on_map_at_index,
 };
 use satya_maps::tactical_map_ops::{
-    edge_in_bounds, ensure_vector_map_ready, find_unblocked_spawn_pos_cm, sanitize_and_validate_map,
-    upsert_wall_edge_in_list, validate_surface_geometry,
+    edge_in_bounds, ensure_vector_map_ready, find_unblocked_spawn_pos_cm,
+    sanitize_and_validate_map, upsert_wall_edge_in_list, validate_surface_geometry,
 };
 use satya_schema::{
     CanvasEventType, EdgeSide, GenerateSessionMapRequest, GmContextResponse, GmMapUpdateRequest,
@@ -355,7 +355,8 @@ async fn handle_edit_cell(
 ) -> Result<Json<GmMapUpdateRequest>, ApiError> {
     let pack_defaults = resolve_pack_defaults(Some(auth_ctx.state.campaign_pack.as_str()));
     let mut map = auth_ctx.ctx.active_map.clone().unwrap_or_else(|| {
-        let p = SectorPreset::from_code_str(&req.preset).unwrap_or(pack_defaults.default_sector_preset);
+        let p =
+            SectorPreset::from_code_str(&req.preset).unwrap_or(pack_defaults.default_sector_preset);
         let (raw_w, raw_h) = req
             .scale
             .map(|s| p.resolve_scale_dimensions(s))
@@ -615,7 +616,9 @@ pub async fn session_generate_or_edit_map_handler(
         .iter()
         .find(|p| p.user_id == user.user_id)
         .cloned()
-        .ok_or_else(|| ApiError::forbidden("Caller is not an active participant in this session"))?;
+        .ok_or_else(|| {
+            ApiError::forbidden("Caller is not an active participant in this session")
+        })?;
 
     if caller_part.role == SessionRole::Observer {
         return Err(ApiError::forbidden(
@@ -623,9 +626,14 @@ pub async fn session_generate_or_edit_map_handler(
         ));
     }
 
-    let caller_is_gm_or_solo =
-        caller_has_gm_map_authority(&state, &session_id, &ctx.roster, &caller_part, &user.user_id)
-            .await;
+    let caller_is_gm_or_solo = caller_has_gm_map_authority(
+        &state,
+        &session_id,
+        &ctx.roster,
+        &caller_part,
+        &user.user_id,
+    )
+    .await;
 
     let auth_ctx = AuthoringContext {
         state: &state,

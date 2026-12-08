@@ -12,12 +12,12 @@ use satya_schema::{
 };
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::characteristics::{CharacterAptitudes, CharacterCharacteristics};
-use crate::skills_trees::SkillValidationErrorCode;
 use crate::lifepath_economy::{
     LifepathBuildConfig, compute_lifepath_baseline_from_config, compute_skill_allocation_sp_ledger,
 };
+use crate::skills_trees::SkillValidationErrorCode;
 use crate::skills_trees::{SkillAccessTier, lookup_skill_node, validate_skill_advancement};
+use satya_engine_core::characteristics::{CharacterAptitudes, CharacterCharacteristics};
 
 /// Convert [`CharacterCharacteristics`] into the serializable schema [`CharacterCharacteristicsRecord`].
 #[must_use]
@@ -354,8 +354,10 @@ mod tests {
 
         // Tamper with characteristic outside 1..=20 and add an un-gated Tier 5 surgery skill at N=5
         rec.characteristics.for_stat = 25;
-        rec.skills
-            .insert(satya_schema::SkillId::from_static("trauma_orthopedic_general_surgery"), 5);
+        rec.skills.insert(
+            satya_schema::SkillId::from_static("trauma_orthopedic_general_surgery"),
+            5,
+        );
         let report_bad = verify_character_sheet_legality(&rec);
         assert!(!report_bad.is_legal);
         assert!(!report_bad.characteristics_valid);

@@ -288,9 +288,9 @@ pub fn resolve_session_ai_provider_config(
     vault_opt: Option<&SessionAiGmVault>,
 ) -> ResolvedAiProviderConfig {
     let ai_cfg = &state.storage.config().ai_gm;
-    let provider = vault_opt
-        .map(|v| v.provider)
-        .unwrap_or_else(|| AiProviderKind::from_code_str(&ai_cfg.default_provider).unwrap_or_default());
+    let provider = vault_opt.map(|v| v.provider).unwrap_or_else(|| {
+        AiProviderKind::from_code_str(&ai_cfg.default_provider).unwrap_or_default()
+    });
     let model_id = vault_opt
         .map(|v| v.model_id.clone())
         .unwrap_or_else(|| ai_cfg.reasoning_model.clone());
@@ -303,7 +303,9 @@ pub fn resolve_session_ai_provider_config(
                 Some(model_id.clone())
             }
         });
-    let temperature = vault_opt.map(|v| v.temperature).unwrap_or(ai_cfg.temperature);
+    let temperature = vault_opt
+        .map(|v| v.temperature)
+        .unwrap_or(ai_cfg.temperature);
     let persona_id = vault_opt
         .map(|v| v.persona_id.clone())
         .unwrap_or_else(|| ai_cfg.persona_id.clone());

@@ -183,11 +183,13 @@ pub async fn get_session_combat_tracker_handler(
         .await
         .and_then(|(ctx, _)| ctx.active_map);
 
-    Ok(Json(AuthAndSessionManager::filter_combat_tracker_for_viewer(
-        &tracker,
-        active_map.as_ref(),
-        can_see_gm,
-    )))
+    Ok(Json(
+        AuthAndSessionManager::filter_combat_tracker_for_viewer(
+            &tracker,
+            active_map.as_ref(),
+            can_see_gm,
+        ),
+    ))
 }
 
 /// Advances or updates the authoritative Satya Count-Up Tick Combat Tracker at
@@ -243,9 +245,9 @@ pub async fn update_session_combat_tracker_handler(
         broadcast_role_filtered_map(&state, &session_id, &ctx.roster, map).await;
     }
 
-    Ok(Json(AuthAndSessionManager::filter_combat_tracker_for_viewer(
-        &tracker, active_map, can_see_gm,
-    )))
+    Ok(Json(
+        AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, active_map, can_see_gm),
+    ))
 }
 
 /// Query parameters for `GET /api/sessions/:session_id/lookup` (and `/api/gm/sessions/:session_id/lookup`).

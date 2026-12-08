@@ -13,11 +13,11 @@ use satya_schema::{
 };
 use serde::Serialize;
 
-use satya_engine_core::characteristics::{CharacterCharacteristics, CharacteristicCode};
-use satya_engine_tech::loadout_carry::{CarrySlotKind, resolve_field_gear_item};
 use satya_engine_character::skills_catalog::{CANONICAL_SKILL_TREES, lookup_skill_node};
 use satya_engine_character::skills_trees::{SkillCategory, resolve_skill_tree_default};
+use satya_engine_core::characteristics::{CharacterCharacteristics, CharacteristicCode};
 use satya_engine_core::task_resolution::ToolDependency;
+use satya_engine_tech::loadout_carry::{CarrySlotKind, resolve_field_gear_item};
 
 /// Default maximum character length for Option A compact per-PC index lines.
 pub const DEFAULT_COMPACT_INDEX_MAX_CHARS: usize = 280;
@@ -1019,7 +1019,8 @@ mod tests {
         };
         sheet.characteristics.ana = 14;
         sheet.characteristics.for_stat = 13;
-        sheet.skills
+        sheet
+            .skills
             .insert(satya_schema::SkillId::from_static("digital_ai_literacy"), 3);
         sheet
             .skills

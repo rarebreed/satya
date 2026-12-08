@@ -1433,7 +1433,10 @@ mod tests {
             ("FOOTNOTE_ANOMALY", PrecursorMysteryStage::FootnoteAnomaly),
             ("MUTUAL_BAFFLEMENT", PrecursorMysteryStage::MutualBafflement),
             ("GURUN_CONTACT", PrecursorMysteryStage::GurunContact),
-            ("LAHO_QUARTZ_MIRROR", PrecursorMysteryStage::LahoQuartzMirror),
+            (
+                "LAHO_QUARTZ_MIRROR",
+                PrecursorMysteryStage::LahoQuartzMirror,
+            ),
         ] {
             let quoted = format!("\"{raw}\"");
             let parsed_serde: PrecursorMysteryStage = serde_json::from_str(&quoted)

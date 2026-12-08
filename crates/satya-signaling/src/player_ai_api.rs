@@ -12,10 +12,10 @@ use axum::{
     extract::{Path, Query, State},
 };
 use satya_schema::{
-    AiPlayerConfig, AiPlayerTurnTriggerRequest, AiProviderKind, AiTurnTriggerKind,
-    ChannelContext, ChatMessageEvent, MessageVisibility, Participant, ParticipantKind,
-    PlayerAiChatRequest, PlayerAiRollRequest, PlayerAiRollResponse, PlayerAiSessionContextResponse,
-    SessionMode, SessionRole, StepAiPlayerRequest, UpdateAiRallyRequest, subjects,
+    AiPlayerConfig, AiPlayerTurnTriggerRequest, AiProviderKind, AiTurnTriggerKind, ChannelContext,
+    ChatMessageEvent, MessageVisibility, Participant, ParticipantKind, PlayerAiChatRequest,
+    PlayerAiRollRequest, PlayerAiRollResponse, PlayerAiSessionContextResponse, SessionMode,
+    SessionRole, StepAiPlayerRequest, UpdateAiRallyRequest, subjects,
 };
 use satya_session_store::{
     AuthAndSessionManager, get_or_init_world_ledger, query_session_npc_rows,
@@ -522,7 +522,10 @@ pub async fn remove_session_ai_player_handler(
     if let Some(map) = state.ai_players.write().await.get_mut(&sid) {
         map.remove(&uid);
     }
-    state.auth.delete_session_ai_player_from_db(&sid, &uid).await;
+    state
+        .auth
+        .delete_session_ai_player_from_db(&sid, &uid)
+        .await;
 
     let mut roster = Vec::new();
     if let Some(session) = state.auth.sessions.write().await.get_mut(&sid) {
@@ -685,10 +688,10 @@ pub async fn player_ai_session_context_handler(
         .unwrap_or_default();
     let mut seen_npc_ids = BTreeSet::new();
     let mut public_npcs = Vec::new();
-    for npc in db_npcs
-        .into_iter()
-        .chain(load_pack_starter_npcs(Some(state.campaign_pack.as_str()), false))
-    {
+    for npc in db_npcs.into_iter().chain(load_pack_starter_npcs(
+        Some(state.campaign_pack.as_str()),
+        false,
+    )) {
         if seen_npc_ids.insert(npc.character_id.clone()) {
             public_npcs.push(npc);
         }

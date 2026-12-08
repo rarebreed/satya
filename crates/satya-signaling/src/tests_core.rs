@@ -19,7 +19,12 @@ async fn test_user_auth_session_password_and_private_message_isolation() {
 
     // 1. Register and authenticate users
     let (gm_auth, _) = h
-        .register_and_login("gm_test", "strong-pass-1", "GM Arbiter", Some(AccountRole::Gm))
+        .register_and_login(
+            "gm_test",
+            "strong-pass-1",
+            "GM Arbiter",
+            Some(AccountRole::Gm),
+        )
         .await;
     let (_p1_auth, p1_user) = h
         .register_and_login("player_one", "strong-pass-2", "Player One", None)
@@ -106,7 +111,6 @@ async fn test_user_auth_session_password_and_private_message_isolation() {
     assert!(delivery_ids.contains(&p1_part.user_id));
     assert!(delivery_ids.contains(&p2_part.user_id));
     assert!(!delivery_ids.contains(&gm_part.user_id));
-
 }
 
 #[tokio::test]
@@ -235,16 +239,16 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
     let (sara_auth, sara_user) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
 
     // 1. Create a Co-Pilot session (`TTRPG_GM_AI`: Human GM + AI GM + Player)
-    h.create_session(
-        &gm_user,
-        "ep1-copilot",
-        "orbital-7",
-        SessionRole::Gm,
-        true,
-    )
-    .await;
+    h.create_session(&gm_user, "ep1-copilot", "orbital-7", SessionRole::Gm, true)
+        .await;
     let (_, _, sara_part, copilot_roster) = h
-        .join_session(&sara_user, "ep1-copilot", "orbital-7", SessionRole::Player, None)
+        .join_session(
+            &sara_user,
+            "ep1-copilot",
+            "orbital-7",
+            SessionRole::Player,
+            None,
+        )
         .await;
 
     let ai_gm_part = copilot_roster

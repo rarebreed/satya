@@ -824,9 +824,10 @@ pub fn generate_npc_from_prompt_with_pack(
     let priority_skills =
         apply_prompt_psyche_and_skill_cues(&params.prompt, inferred_template, &mut chars);
 
-    let num_terms = params
-        .career_terms
-        .clamp(1, satya_engine_character::lifepath_specialties::MAX_CAREER_TERMS);
+    let num_terms = params.career_terms.clamp(
+        1,
+        satya_engine_character::lifepath_specialties::MAX_CAREER_TERMS,
+    );
     let lower_prompt = params.prompt.to_ascii_lowercase();
     let (default_track, default_spec) = if lower_prompt.contains("space force")
         || lower_prompt.contains("orbital")

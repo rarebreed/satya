@@ -1111,7 +1111,8 @@ mod tests {
         assert!(msg_conn.contains("reconnecting"));
         assert!(msg_conn.contains("input was kept"));
 
-        let (act_sched, msg_sched) = classify_ws_send_failure("Task roll", true, false, true, false);
+        let (act_sched, msg_sched) =
+            classify_ws_send_failure("Task roll", true, false, true, false);
         assert_eq!(act_sched, WsDisconnectedAction::ReconnectInProgress);
         assert!(msg_sched.contains("Task roll not sent"));
 

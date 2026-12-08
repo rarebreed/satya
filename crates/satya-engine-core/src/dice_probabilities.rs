@@ -225,14 +225,8 @@ pub(crate) fn run_cascade_dp(num_pairs: usize, cfg: &CascadeRollConfig) -> Casca
                 let next_mod = if is_last {
                     0
                 } else {
-                    cfg.mode.next_mod(
-                        mod_n,
-                        yn,
-                        cfg.characteristic_c,
-                        eff_over,
-                        eff_under,
-                        sign,
-                    )
+                    cfg.mode
+                        .next_mod(mod_n, yn, cfg.characteristic_c, eff_over, eff_under, sign)
                 };
 
                 *next_states
@@ -563,14 +557,9 @@ pub fn evaluate_cascade_roll(pairs: &[(i32, i32)], cfg: &CascadeRollConfig) -> C
         min_miss_tier = min_miss_tier.min((mn / tier_step).min(5));
         final_pair_y = yn;
 
-        let next_mod = cfg.mode.next_mod(
-            mod_n,
-            yn,
-            cfg.characteristic_c,
-            eff_over,
-            eff_under,
-            sign,
-        );
+        let next_mod =
+            cfg.mode
+                .next_mod(mod_n, yn, cfg.characteristic_c, eff_over, eff_under, sign);
         steps.push(CascadeStepTrace {
             pair_index: idx + 1,
             die_a,
@@ -649,8 +638,8 @@ pub(crate) fn build_cascade_mechanics_event(
     roll: CascadeEventRollSummary,
 ) -> TtrpgMechanicsEvent {
     let base_tc = stance_base_tc(ctx.combat_stance);
-    let time_factor =
-        (1.0 + (ctx.fatigue_level as f32 * 0.1) + (ctx.wound_shock_index * 0.25)) * roll.outcome_tc_mult;
+    let time_factor = (1.0 + (ctx.fatigue_level as f32 * 0.1) + (ctx.wound_shock_index * 0.25))
+        * roll.outcome_tc_mult;
     let action_count_cost = ((base_tc as f32) * time_factor).round() as i32;
 
     TtrpgMechanicsEvent {

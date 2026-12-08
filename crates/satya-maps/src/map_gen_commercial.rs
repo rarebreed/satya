@@ -417,7 +417,10 @@ fn place_checkout_bank(
     let mut u = span_start;
     while u + len_cells < span_end && placed < count {
         let (px, py) = if horizontal { (u, fixed) } else { (fixed, u) };
-        if furn.try_place(PropKind::CheckoutCounter, px, py, rot, len, sales).is_some() {
+        if furn
+            .try_place(PropKind::CheckoutCounter, px, py, rot, len, sales)
+            .is_some()
+        {
             placed += 1;
         }
         u += len_cells + 2;
@@ -572,7 +575,12 @@ pub fn generate_store_unit(req: &StoreUnitRequest<'_>) -> FloorContent {
                     (PropKind::Booth, None),
                 ],
             );
-            furn.scatter(PropKind::RoundTable, sales, (sales.area() / 16).clamp(2, 6) as usize, 0);
+            furn.scatter(
+                PropKind::RoundTable,
+                sales,
+                (sales.area() / 16).clamp(2, 6) as usize,
+                0,
+            );
             let _ = furn.against_any_wall(PropKind::Planter, sales, None);
         }
         StoreArchetype::Pharmacy => {
@@ -594,7 +602,10 @@ pub fn generate_store_unit(req: &StoreUnitRequest<'_>) -> FloorContent {
             push_wall_fixtures(
                 &mut furn,
                 sales,
-                &[(PropKind::SteelShelving, Some(2)), (PropKind::VendingMachine, None)],
+                &[
+                    (PropKind::SteelShelving, Some(2)),
+                    (PropKind::VendingMachine, None),
+                ],
             );
         }
         StoreArchetype::ConvenienceBodega => {
@@ -602,7 +613,10 @@ pub fn generate_store_unit(req: &StoreUnitRequest<'_>) -> FloorContent {
             push_wall_fixtures(
                 &mut furn,
                 sales,
-                &[(PropKind::RefrigeratedDisplayCase, Some(2)), (PropKind::VendingMachine, None)],
+                &[
+                    (PropKind::RefrigeratedDisplayCase, Some(2)),
+                    (PropKind::VendingMachine, None),
+                ],
             );
             place_display_aisles(&mut furn, sales, along_x, 2, 2);
         }

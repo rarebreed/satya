@@ -7,8 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::define_coded_enum;
 use crate::skills_trees::SkillAccessTier;
+use satya_engine_core::define_coded_enum;
 
 define_coded_enum! {
     /// Starting or attained Role Echelon within a Stage 5 Career Term (`EntryRank`, `MidSpecialist`, `SeniorLeadership`).
@@ -1189,37 +1189,46 @@ pub(crate) fn economic_profile_for_track_specialty(
             reach: 3,
         ),
         (t, Some(CareerSpecialty::MilJagLegal | CareerSpecialty::MilMedicalCorps))
-            if t.is_military_service() => econ_profile!(
-            tuition: None, high_status: true, clean: true, grassroots: false,
-            wealth: 6, inst: 7, cred: 0, heat: 0,
-            contact: match resolved {
-                Some(CareerSpecialty::MilJagLegal) => "JAG Staff Judge Advocate / Military Tribunal Counsel",
-                _ if t == CareerTermTrack::MilitaryNavy => "Senior Chief Hospital Corpsman (HMCS / FMF) / Fleet Surgeon",
-                _ => "Brigade Medical Chief / Combat Trauma Instructor",
-            },
-            reach: 3,
-        ),
+            if t.is_military_service() =>
+        {
+            econ_profile!(
+                tuition: None, high_status: true, clean: true, grassroots: false,
+                wealth: 6, inst: 7, cred: 0, heat: 0,
+                contact: match resolved {
+                    Some(CareerSpecialty::MilJagLegal) => "JAG Staff Judge Advocate / Military Tribunal Counsel",
+                    _ if t == CareerTermTrack::MilitaryNavy => "Senior Chief Hospital Corpsman (HMCS / FMF) / Fleet Surgeon",
+                    _ => "Brigade Medical Chief / Combat Trauma Instructor",
+                },
+                reach: 3,
+            )
+        }
         (t, Some(CareerSpecialty::MilHumintCiPsyops | CareerSpecialty::MilEodDivingCbrn))
-            if t.is_military_service() => econ_profile!(
-            tuition: None, high_status: true, clean: true, grassroots: false,
-            wealth: 6, inst: 7, cred: 1, heat: 0,
-            contact: match resolved {
-                Some(CareerSpecialty::MilHumintCiPsyops) => "Counter-Intelligence Case Officer / HUMINT Handler",
-                _ if t == CareerTermTrack::MilitaryNavy => "Master Navy Diver / EOD Mobile Unit Chief",
-                _ => "EOD / CBRN Response Team Lead",
-            },
-            reach: 3,
-        ),
+            if t.is_military_service() =>
+        {
+            econ_profile!(
+                tuition: None, high_status: true, clean: true, grassroots: false,
+                wealth: 6, inst: 7, cred: 1, heat: 0,
+                contact: match resolved {
+                    Some(CareerSpecialty::MilHumintCiPsyops) => "Counter-Intelligence Case Officer / HUMINT Handler",
+                    _ if t == CareerTermTrack::MilitaryNavy => "Master Navy Diver / EOD Mobile Unit Chief",
+                    _ => "EOD / CBRN Response Team Lead",
+                },
+                reach: 3,
+            )
+        }
         (t, Some(CareerSpecialty::MilLogisticsSupply | CareerSpecialty::MilMechanicsOrdnance))
-            if t.is_military_service() => econ_profile!(
-            tuition: None, high_status: false, clean: true, grassroots: false,
-            wealth: 5, inst: 6, cred: 1, heat: 0,
-            contact: match resolved {
-                Some(CareerSpecialty::MilMechanicsOrdnance) => "Motor Pool Chief / Ordnance Armorer Warrant",
-                _ => "Battalion Quartermaster / Supply Corps Logistician",
-            },
-            reach: 3,
-        ),
+            if t.is_military_service() =>
+        {
+            econ_profile!(
+                tuition: None, high_status: false, clean: true, grassroots: false,
+                wealth: 5, inst: 6, cred: 1, heat: 0,
+                contact: match resolved {
+                    Some(CareerSpecialty::MilMechanicsOrdnance) => "Motor Pool Chief / Ordnance Armorer Warrant",
+                    _ => "Battalion Quartermaster / Supply Corps Logistician",
+                },
+                reach: 3,
+            )
+        }
         (t, _) if t.is_military_service() => econ_profile!(
             tuition: None, high_status: false, clean: true, grassroots: false,
             wealth: 5, inst: 6, cred: 1, heat: 0,

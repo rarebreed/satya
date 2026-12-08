@@ -371,10 +371,7 @@ impl FloorStack {
         extra
     }
 
-    pub(crate) fn into_sector(
-        self,
-        b: crate::map_outdoor_gen::OutdoorBuilder,
-    ) -> ProceduralSector {
+    pub(crate) fn into_sector(self, b: crate::map_outdoor_gen::OutdoorBuilder) -> ProceduralSector {
         let (w, h) = (b.w, b.h);
         let mut sec = b.finalize_connected();
         let extra = self.into_floors(w, h);
@@ -650,7 +647,8 @@ impl<'a> FloorDraft<'a> {
         corner_cm: i32,
         seed: u32,
     ) {
-        self.surfaces.push(lot.polygon_feature(kind, corner_cm, seed));
+        self.surfaces
+            .push(lot.polygon_feature(kind, corner_cm, seed));
     }
 
     pub(crate) fn try_place_prop(&mut self, cand: MapPropPlacement) -> bool {
@@ -856,13 +854,7 @@ pub(crate) fn ribbon_surface_m(
 
 /// Samples an elliptical `(x_m, y_m)` polygon ring centered at `(cx, cy)`.
 #[must_use]
-pub(crate) fn ellipse_poly_m(
-    cx: f32,
-    cy: f32,
-    rx: f32,
-    ry: f32,
-    steps: usize,
-) -> Vec<(f32, f32)> {
+pub(crate) fn ellipse_poly_m(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32, f32)> {
     (0..steps)
         .map(|i| {
             let a = (i as f32 / steps as f32) * TAU;

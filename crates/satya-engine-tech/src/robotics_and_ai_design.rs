@@ -16,13 +16,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
 use crate::electronic_warfare::EccmHardeningId;
 use crate::engineering_design::{
     BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
     apply_workshop_build_outcome,
 };
 use crate::loadout_carry::DroneControlLinkMode;
+use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
 use satya_engine_core::primitives::{
     BlackMarketRestrictionClass, ConditionImpact, ConditionSource, ContestedCheck,
     PlayerCheckInput, TieredSaveEval, TieredSaveInput, Triad,
@@ -39,21 +39,24 @@ define_coded_enum! {
     /// Locomotion and aerodynamic configuration of a drone or UGV platform.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum DroneLocomotionKind [count = 4] {
+    pub enum DroneLocomotionKind [count = 7] {
         QuadrupedGround => { code: "QUADRUPED_GROUND", label: "Quadrupedal Legged Ground Robot" },
         TrackedGround => { code: "TRACKED_GROUND", label: "Tracked Armored UGV" },
         AerialQuadOrMultirotorVtol => { code: "AERIAL_MULTIROTOR_VTOL", label: "Aerial Quad / Multirotor VTOL" },
-        AerialFixedWingNonVtol => { code: "AERIAL_FIXED_WING_NON_VTOL", label: "Aerial Fixed-Wing / Delta (Non-VTOL)" },
+        AerialFixedWingNonVtol => { code: "AERIAL_FIXED_WING_NON_VTOL", label: "Aerial Fixed-Wing Prop / Delta (Non-VTOL)" },
+        AerialTiltRotorVtol => { code: "AERIAL_TILT_ROTOR_VTOL", label: "Aerial Tilt-Rotor Hybrid VTOL" },
+        StationaryOrVehicleTurret => { code: "AUTOMATED_TURRET_RWS", label: "Automated Counter-UAS Turret / RWS" },
+        MaritimeSurfaceUsv => { code: "MARITIME_SURFACE_USV", label: "Uncrewed Surface Vessel (Maritime USV)" },
     }
 }
 
 define_coded_enum! {
-    /// Canonical 11-entry Aerial Drone (VTOL & Non-VTOL) & Quadruped / Ground UGV Chassis Catalog
+    /// Canonical 16-entry Aerial Drone, Counter-UAS, Maritime USV & Ground UGV Chassis Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §1.1).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum DroneChassisClass [count = 11] {
+    pub enum DroneChassisClass [count = 16] {
         /// Pocket optical micro-quadrotor (`0.25 kg`, `0.15 kg` payload, `18 Wh`, `22 W`, `PR 0`, `SI 1`).
         MicroScoutQuadrotor => {
             code: "MICRO_SCOUT_QUAD",
@@ -120,6 +123,36 @@ define_coded_enum! {
             label: "High-Speed Non-VTOL Delta Wing UAV",
             aliases: ["DELTA_UAV", "LOITER_DELTA"],
         },
+        /// Solo-backpackable ~1.3m infantry tilt-rotor hybrid VTOL (`2.8 kg`, `1.4 kg` payload, `220 Wh`, `75 W`, `22 m/s`, `PR 1`, `SI 2`).
+        InfantryBackpackTiltRotor => {
+            code: "INFANTRY_TILT_ROTOR",
+            label: "Infantry Backpack Tilt-Rotor UAV (~1.3m, Vector/Edge-130)",
+            aliases: ["BACKPACK_TILT_ROTOR", "EDGE_130", "VECTOR_UAV"],
+        },
+        /// Medium tactical ~2.5m tilt-rotor transition UAV (`9.5 kg`, `5.5 kg` payload, `680 Wh`, `185 W`, `28 m/s`, `PR 2`, `SI 4`).
+        TacticalTiltRotorVtol => {
+            code: "TACTICAL_TILT_ROTOR",
+            label: "Tactical Tilt-Rotor Transition UAV (~2.5m)",
+            aliases: ["TILT_ROTOR_UAV"],
+        },
+        /// High-thrust counter-UAS sprint interceptor quadrotor (`1.4 kg`, `1.8 kg` payload, `75 Wh`, `380 W`, `48 m/s`, `PR 1`, `SI 2`).
+        CounterUasSprintInterceptor => {
+            code: "CUAS_INTERCEPTOR_QUAD",
+            label: "Counter-UAS Sprint Interceptor Quad (48 m/s)",
+            aliases: ["INTERCEPTOR_DRONE", "ANTI_DRONE_QUAD"],
+        },
+        /// Autonomous optical/acoustic counter-UAS mini-turret RWS (`38.0 kg`, `20.0 kg` payload, `1200 Wh`, `180 W`, `PR 4`, `SI 8`).
+        CounterUasMiniTurretRws => {
+            code: "CUAS_MINI_TURRET",
+            label: "Autonomous Counter-UAS Mini-Turret RWS (Bullfrog/Inferno)",
+            aliases: ["MINI_PHALANX", "BULLFROG_TURRET"],
+        },
+        /// Coastal uncrewed maritime recon / explosive strike USV (`45.0 kg`, `25.0 kg` payload, `2400 Wh`, `420 W`, `16 m/s`, `PR 3`, `SI 8`).
+        MaritimeStrikeOrReconUsv => {
+            code: "MARITIME_USV",
+            label: "Coastal Maritime Recon / Strike USV",
+            aliases: ["SEA_DRONE", "USV"],
+        },
     }
 }
 
@@ -181,8 +214,8 @@ macro_rules! dc {
     };
 }
 
-/// Canonical 11-entry Drone & UGV Chassis Catalog.
-pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 11] = [
+/// Canonical 16-entry Drone, Counter-UAS, Maritime USV & UGV Chassis Catalog.
+pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 16] = [
     dc!(
         MicroScoutQuadrotor,
         "Micro-Scout Pocket Quadrotor",
@@ -359,11 +392,91 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 11] = [
         Class3MilitaryOrdnanceFullAuto,
         (2, 1, 1, false, true, 340.0, 155.0)
     ),
+    dc!(
+        InfantryBackpackTiltRotor,
+        "Infantry Backpack Tilt-Rotor UAV (~1.3m)",
+        AerialTiltRotorVtol,
+        2.8,
+        1.4,
+        220.0,
+        75.0,
+        22.0,
+        1,
+        2,
+        1,
+        18500,
+        Class2LawEnforcementParamilitary,
+        (1, 1, 0, false, false, 180.0, 130.0)
+    ),
+    dc!(
+        TacticalTiltRotorVtol,
+        "Tactical Tilt-Rotor Transition UAV (~2.5m)",
+        AerialTiltRotorVtol,
+        9.5,
+        5.5,
+        680.0,
+        185.0,
+        28.0,
+        2,
+        4,
+        0,
+        48000,
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 2, 1, false, true, 420.0, 240.0)
+    ),
+    dc!(
+        CounterUasSprintInterceptor,
+        "Counter-UAS Sprint Interceptor Quad (48 m/s)",
+        AerialQuadOrMultirotorVtol,
+        1.4,
+        1.8,
+        75.0,
+        380.0,
+        48.0,
+        1,
+        2,
+        -3,
+        4800,
+        Class2LawEnforcementParamilitary,
+        (1, 1, 1, false, false, 260.0, 42.0)
+    ),
+    dc!(
+        CounterUasMiniTurretRws,
+        "Autonomous Counter-UAS Mini-Turret RWS",
+        StationaryOrVehicleTurret,
+        38.0,
+        20.0,
+        1200.0,
+        180.0,
+        0.0,
+        4,
+        8,
+        1,
+        54000,
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 2, 2, true, false, 950.0, 85.0)
+    ),
+    dc!(
+        MaritimeStrikeOrReconUsv,
+        "Coastal Maritime Recon / Strike USV",
+        MaritimeSurfaceUsv,
+        45.0,
+        25.0,
+        2400.0,
+        420.0,
+        16.0,
+        3,
+        8,
+        -2,
+        62000,
+        Class3MilitaryOrdnanceFullAuto,
+        (2, 2, 2, true, true, 1400.0, 220.0)
+    ),
 ];
 
 impl_static_catalog!(DroneChassisClass => DroneChassisSpec : DRONE_CHASSIS_CATALOG);
 
-/// Returns all 11 canonical Drone & UGV Chassis Specifications.
+/// Returns all 16 canonical Drone & UGV Chassis Specifications.
 #[must_use]
 pub const fn canonical_drone_chassis_catalog() -> &'static [DroneChassisSpec] {
     &DRONE_CHASSIS_CATALOG
@@ -382,12 +495,12 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Canonical 13-entry Modular Drone & UGV Payload Catalog
+    /// Canonical 18-entry Modular Drone, Counter-UAS & UGV Payload Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §1.2).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum DroneModuleId [count = 13] {
+    pub enum DroneModuleId [count = 18] {
         ElectroOpticalFlirGimbal => { code: "EO_FLIR_GIMBAL", label: "EO/LWIR Stabilized Thermal Gimbal", aliases: ["FLIR_GIMBAL"] },
         LidarSlamMapper => { code: "LIDAR_SLAM", label: "3D LiDAR SLAM Indoor Mapper", aliases: ["LIDAR"] },
         MeshRelayTransceiver => { code: "MESH_RELAY", label: "Encrypted Directional Mesh Comms Relay", aliases: [] },
@@ -401,6 +514,11 @@ define_coded_enum! {
         SatcomBurstRelay => { code: "SATCOM_RELAY", label: "LEO SATCOM Beyond-Line-of-Sight Relay", aliases: ["SATCOM_POD"] },
         AirGapPhysicalTapProbe => { code: "AIR_GAP_TAP_PROBE", label: "Extendable Ethernet / Optical Air-Gap Tap Probe", aliases: ["TAP_PROBE"] },
         DisposableAtOrLoiterWarhead => { code: "AT_LOITER_WARHEAD", label: "Shaped-Charge / Frag Loitering Warhead", aliases: ["LOITER_WARHEAD"] },
+        CounterUasCaptureNetPod => { code: "CUAS_NET_POD", label: "Ballistic Kevlar Anti-Drone Capture Net Pod", aliases: ["NET_POD"] },
+        CounterUasMicroMissilePod => { code: "CUAS_MICRO_MISSILE", label: "Dual Guided Counter-UAS Micro-Missile Pod (Mark I)", aliases: ["MICRO_MISSILE_POD"] },
+        OpticalLaserDazzlerPod => { code: "OPTICAL_DAZZLER_POD", label: "Automated Optical Laser Seeker Dazzler Pod", aliases: ["DAZZLER_POD"] },
+        CompactHpmCounterSwarmPod => { code: "HPM_SWARM_POD", label: "Solid-State GaN High-Power Microwave (HPM) Pod", aliases: ["HPM_POD"] },
+        PassiveAcousticDroneArray => { code: "ACOUSTIC_DRONE_ARRAY", label: "3D TinyML Passive Acoustic Drone-Rotor Array (0 R_DF)", aliases: ["ACOUSTIC_ARRAY"] },
     }
 }
 
@@ -434,8 +552,8 @@ macro_rules! dm {
     };
 }
 
-/// Canonical 13-entry Modular Drone & UGV Payload Catalog.
-pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 13] = [
+/// Canonical 18-entry Modular Drone & UGV Payload Catalog.
+pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 18] = [
     dm!(
         ElectroOpticalFlirGimbal,
         "EO/LWIR Stabilized Thermal Gimbal",
@@ -579,11 +697,66 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 13] = [
         6500,
         Class3MilitaryOrdnanceFullAuto
     ),
+    dm!(
+        CounterUasCaptureNetPod,
+        "Ballistic Kevlar Anti-Drone Capture Net Pod",
+        WeaponHardpoint,
+        0.55,
+        8.0,
+        0.0,
+        0,
+        1800,
+        Class1LicensedCivilian
+    ),
+    dm!(
+        CounterUasMicroMissilePod,
+        "Dual Guided Counter-UAS Micro-Missile Pod (Mark I)",
+        WeaponHardpoint,
+        3.60,
+        12.0,
+        0.0,
+        0,
+        16500,
+        Class3MilitaryOrdnanceFullAuto
+    ),
+    dm!(
+        OpticalLaserDazzlerPod,
+        "Automated Optical Laser Seeker Dazzler Pod",
+        CommsOrEw,
+        0.75,
+        35.0,
+        0.0,
+        0,
+        7400,
+        Class2LawEnforcementParamilitary
+    ),
+    dm!(
+        CompactHpmCounterSwarmPod,
+        "Solid-State GaN High-Power Microwave (HPM) Pod",
+        CommsOrEw,
+        6.50,
+        420.0,
+        0.0,
+        -1,
+        42000,
+        Class3MilitaryOrdnanceFullAuto
+    ),
+    dm!(
+        PassiveAcousticDroneArray,
+        "3D TinyML Passive Acoustic Drone-Rotor Array",
+        OpticsOrSensor,
+        0.30,
+        6.0,
+        0.0,
+        0,
+        2200,
+        Class1LicensedCivilian
+    ),
 ];
 
 impl_static_catalog!(DroneModuleId => DroneModuleSpec : DRONE_MODULE_CATALOG);
 
-/// Returns all 13 canonical Drone Payload Modules.
+/// Returns all 18 canonical Drone Payload Modules.
 #[must_use]
 pub const fn canonical_drone_module_catalog() -> &'static [DroneModuleSpec] {
     &DRONE_MODULE_CATALOG
@@ -975,8 +1148,7 @@ pub fn evaluate_human_ai_codesign_session(
             }
         },
         |roll| {
-            let clean = roll.contested_kind
-                == ContestedOutcomeKind::CleanSuccess;
+            let clean = roll.contested_kind == ContestedOutcomeKind::CleanSuccess;
             let base_debt = if clean {
                 overreach_gap
             } else {
@@ -1083,8 +1255,7 @@ pub fn evaluate_verification_debt_audit(
             }
         },
         |roll| {
-            let clean = roll.contested_kind
-                == ContestedOutcomeKind::CleanSuccess;
+            let clean = roll.contested_kind == ContestedOutcomeKind::CleanSuccess;
             let scrubbed = debt_before.min(if clean { 3 } else { 1 });
             let rem = debt_before - scrubbed;
             VerificationDebtAuditEffect {

@@ -172,20 +172,24 @@ pub mod ai_provider_default_on_empty {
     use super::AiProviderKind;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(val: &AiProviderKind, serializer: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        val: &AiProviderKind,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(val.code())
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AiProviderKind, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<AiProviderKind, D::Error> {
         let raw: Option<String> = Option::deserialize(deserializer)?;
         let Some(trimmed) = raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
             return Ok(AiProviderKind::Ollama);
         };
         AiProviderKind::from_code_str(trimmed).ok_or_else(|| {
-            serde::de::Error::custom(crate::wire_enum::ParseWireEnumError::for_enum::<AiProviderKind>(
-                "AiProviderKind",
-                trimmed,
-            ))
+            serde::de::Error::custom(crate::wire_enum::ParseWireEnumError::for_enum::<
+                AiProviderKind,
+            >("AiProviderKind", trimmed))
         })
     }
 }

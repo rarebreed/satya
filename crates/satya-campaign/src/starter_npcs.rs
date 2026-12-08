@@ -8,7 +8,9 @@ use satya_engine_character::{PrerequisiteMode, lookup_skill_node};
 use satya_schema::{CharacterSheetRecord, SessionNpcEntry, SkillId};
 use serde::Deserialize;
 
-use crate::npc_generator::{NpcGenerationParams, NpcTemplateKind, generate_npc_from_prompt_with_pack};
+use crate::npc_generator::{
+    NpcGenerationParams, NpcTemplateKind, generate_npc_from_prompt_with_pack,
+};
 
 fn default_age_years() -> i32 {
     36
@@ -110,12 +112,7 @@ pub fn find_starter_npc_entry<'a>(
     let slug_needle = needle.replace([' ', '.', '-', '\''], "_");
     entries.iter().find(|e| {
         let id_low = e.npc_id.trim().to_ascii_lowercase();
-        let name_low = e
-            .name
-            .as_deref()
-            .unwrap_or("")
-            .trim()
-            .to_ascii_lowercase();
+        let name_low = e.name.as_deref().unwrap_or("").trim().to_ascii_lowercase();
         id_low == slug_needle || name_low.contains(&needle)
     })
 }
@@ -191,7 +188,8 @@ pub fn starter_npc_to_session_entry(
             .iter()
             .map(|(k, v)| format!("{k}: {v}"))
             .collect();
-        let mut pairs: Vec<(&str, i32)> = entry.skills.iter().map(|(k, &v)| (k.as_str(), v)).collect();
+        let mut pairs: Vec<(&str, i32)> =
+            entry.skills.iter().map(|(k, &v)| (k.as_str(), v)).collect();
         pairs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
         top_skills = pairs
             .into_iter()
@@ -308,10 +306,7 @@ fn ensure_starter_skill_tree(
         }
     }
     let clamped = target_rank.clamp(1, 10);
-    let slot = ch
-        .skills
-        .entry(SkillId::from_static(spec.id))
-        .or_insert(0);
+    let slot = ch.skills.entry(SkillId::from_static(spec.id)).or_insert(0);
     if *slot < clamped {
         *slot = clamped;
     }

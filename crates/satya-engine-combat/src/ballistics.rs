@@ -422,30 +422,331 @@ macro_rules! caliber_entry {
 
 /// Canonical 24-entry baseline cartridge physics catalog (`ranged_combat_and_armor.md` §3.2).
 pub const AMMO_CALIBER_CATALOG: [AmmunitionProfile; 24] = [
-    caliber_entry!(Rimfire22Lr, ".22 LR Rimfire", 5.6, 40.0, 1.8, 40.0, 180.0, 130.0, 1.0, 0, 0.0, false),
-    caliber_entry!(Acp380, ".380 ACP (9x17mm)", 9.0, 95.0, 3.2, 9.5, 275.0, 140.0, 1.0, 0, 0.0, false),
-    caliber_entry!(Parabellum9x19, "9x19mm Parabellum", 9.0, 124.0, 5.2, 12.0, 515.0, 180.0, 1.0, 0, 0.0, false),
-    caliber_entry!(Acp45, ".45 ACP", 11.43, 230.0, 5.6, 12.7, 505.0, 170.0, 1.0, 0, 0.0, false),
-    caliber_entry!(Auto10mm, "10mm Auto", 10.0, 180.0, 9.2, 12.7, 880.0, 210.0, 1.0, 1, 0.0, false),
-    caliber_entry!(Hk46x30, "4.6x30mm HK", 4.6, 31.0, 6.8, 18.0, 520.0, 240.0, 1.0, 2, 0.0, true),
-    caliber_entry!(Fn57x28, "5.7x28mm FN", 5.7, 40.0, 7.2, 26.0, 540.0, 260.0, 1.0, 2, 0.0, true),
-    caliber_entry!(Magnum357, ".357 Magnum", 9.1, 158.0, 14.5, 15.0, 980.0, 230.0, 1.0, 1, 0.0, false),
-    caliber_entry!(Blackout300Subsonic, ".300 AAC Blackout Subsonic", 7.62, 220.0, 10.5, 22.9, 680.0, 320.0, 1.0, 2, 0.0, false),
-    caliber_entry!(Blackout300Supersonic, ".300 AAC Blackout Supersonic", 7.62, 110.0, 19.5, 22.9, 1840.0, 460.0, 1.0, 2, 0.0, true),
-    caliber_entry!(Nato556x45, "5.56x45mm NATO", 5.56, 62.0, 27.0, 50.8, 1795.0, 520.0, 1.0, 2, 0.0, true),
-    caliber_entry!(Soviet762x39, "7.62x39mm", 7.62, 123.0, 25.5, 41.5, 2100.0, 420.0, 1.0, 2, 0.0, false),
-    caliber_entry!(Creedmoor65, "6.5mm Creedmoor", 6.72, 140.0, 42.5, 61.0, 3165.0, 950.0, 1.0, 3, 0.0, true),
-    caliber_entry!(Nato762x51, "7.62x51mm NATO", 7.62, 147.0, 45.0, 56.0, 3350.0, 820.0, 1.0, 2, 0.0, true),
-    caliber_entry!(Gauge12, "12-Gauge (2-3/4 in)", 18.5, 437.0, 32.0, 51.0, 3150.0, 140.0, 1.35, 1, 0.0, false),
-    caliber_entry!(Lapua338, ".338 Lapua Magnum", 8.6, 250.0, 90.0, 69.0, 6600.0, 1350.0, 1.0, 4, 0.0, true),
-    caliber_entry!(Bmg50, ".50 BMG (12.7x99mm)", 12.7, 660.0, 235.0, 91.0, 18050.0, 1700.0, 1.0, 5, 0.0, false),
-    caliber_entry!(Caseless65x22Micro, "6.5x22mm Caseless Micro-Impulse", 6.5, 78.0, 6.2, 14.0, 610.0, 240.0, 1.2, 2, 0.5, false),
-    caliber_entry!(PolymerTelescoped68x43, "6.8x43mm Polymer-Cased Telescoped (CT)", 6.8, 135.0, 44.0, 46.0, 3450.0, 880.0, 1.15, 3, 0.5, true),
-    caliber_entry!(Flechette48x34Sabot, "4.8x34mm Sabot Tungsten Flechette", 4.8, 28.0, 9.5, 24.0, 720.0, 380.0, 1.0, 4, 0.5, true),
-    caliber_entry!(Subsonic9x39Whisper, "9x39mm AP Composite Subsonic", 9.0, 255.0, 12.8, 24.0, 890.0, 340.0, 1.15, 3, 0.5, false),
-    caliber_entry!(Shotgun185CaselessSmart, "18.5mm Caseless Programmable Breacher", 18.5, 380.0, 30.0, 42.0, 2950.0, 160.0, 1.30, 2, 0.5, false),
-    caliber_entry!(Etc86x70HyperVel, "8.6x70mm ETC Plasma-Ignited Precision", 8.6, 285.0, 105.0, 66.0, 8200.0, 1650.0, 1.15, 5, 1.0, false),
-    caliber_entry!(Sw40, ".40 S&W (10x22mm)", 10.2, 180.0, 6.8, 12.0, 620.0, 190.0, 1.45, 1, 0.0, false),
+    caliber_entry!(
+        Rimfire22Lr,
+        ".22 LR Rimfire",
+        5.6,
+        40.0,
+        1.8,
+        40.0,
+        180.0,
+        130.0,
+        1.0,
+        0,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Acp380,
+        ".380 ACP (9x17mm)",
+        9.0,
+        95.0,
+        3.2,
+        9.5,
+        275.0,
+        140.0,
+        1.0,
+        0,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Parabellum9x19,
+        "9x19mm Parabellum",
+        9.0,
+        124.0,
+        5.2,
+        12.0,
+        515.0,
+        180.0,
+        1.0,
+        0,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Acp45, ".45 ACP", 11.43, 230.0, 5.6, 12.7, 505.0, 170.0, 1.0, 0, 0.0, false
+    ),
+    caliber_entry!(
+        Auto10mm,
+        "10mm Auto",
+        10.0,
+        180.0,
+        9.2,
+        12.7,
+        880.0,
+        210.0,
+        1.0,
+        1,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Hk46x30,
+        "4.6x30mm HK",
+        4.6,
+        31.0,
+        6.8,
+        18.0,
+        520.0,
+        240.0,
+        1.0,
+        2,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Fn57x28,
+        "5.7x28mm FN",
+        5.7,
+        40.0,
+        7.2,
+        26.0,
+        540.0,
+        260.0,
+        1.0,
+        2,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Magnum357,
+        ".357 Magnum",
+        9.1,
+        158.0,
+        14.5,
+        15.0,
+        980.0,
+        230.0,
+        1.0,
+        1,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Blackout300Subsonic,
+        ".300 AAC Blackout Subsonic",
+        7.62,
+        220.0,
+        10.5,
+        22.9,
+        680.0,
+        320.0,
+        1.0,
+        2,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Blackout300Supersonic,
+        ".300 AAC Blackout Supersonic",
+        7.62,
+        110.0,
+        19.5,
+        22.9,
+        1840.0,
+        460.0,
+        1.0,
+        2,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Nato556x45,
+        "5.56x45mm NATO",
+        5.56,
+        62.0,
+        27.0,
+        50.8,
+        1795.0,
+        520.0,
+        1.0,
+        2,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Soviet762x39,
+        "7.62x39mm",
+        7.62,
+        123.0,
+        25.5,
+        41.5,
+        2100.0,
+        420.0,
+        1.0,
+        2,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Creedmoor65,
+        "6.5mm Creedmoor",
+        6.72,
+        140.0,
+        42.5,
+        61.0,
+        3165.0,
+        950.0,
+        1.0,
+        3,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Nato762x51,
+        "7.62x51mm NATO",
+        7.62,
+        147.0,
+        45.0,
+        56.0,
+        3350.0,
+        820.0,
+        1.0,
+        2,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Gauge12,
+        "12-Gauge (2-3/4 in)",
+        18.5,
+        437.0,
+        32.0,
+        51.0,
+        3150.0,
+        140.0,
+        1.35,
+        1,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Lapua338,
+        ".338 Lapua Magnum",
+        8.6,
+        250.0,
+        90.0,
+        69.0,
+        6600.0,
+        1350.0,
+        1.0,
+        4,
+        0.0,
+        true
+    ),
+    caliber_entry!(
+        Bmg50,
+        ".50 BMG (12.7x99mm)",
+        12.7,
+        660.0,
+        235.0,
+        91.0,
+        18050.0,
+        1700.0,
+        1.0,
+        5,
+        0.0,
+        false
+    ),
+    caliber_entry!(
+        Caseless65x22Micro,
+        "6.5x22mm Caseless Micro-Impulse",
+        6.5,
+        78.0,
+        6.2,
+        14.0,
+        610.0,
+        240.0,
+        1.2,
+        2,
+        0.5,
+        false
+    ),
+    caliber_entry!(
+        PolymerTelescoped68x43,
+        "6.8x43mm Polymer-Cased Telescoped (CT)",
+        6.8,
+        135.0,
+        44.0,
+        46.0,
+        3450.0,
+        880.0,
+        1.15,
+        3,
+        0.5,
+        true
+    ),
+    caliber_entry!(
+        Flechette48x34Sabot,
+        "4.8x34mm Sabot Tungsten Flechette",
+        4.8,
+        28.0,
+        9.5,
+        24.0,
+        720.0,
+        380.0,
+        1.0,
+        4,
+        0.5,
+        true
+    ),
+    caliber_entry!(
+        Subsonic9x39Whisper,
+        "9x39mm AP Composite Subsonic",
+        9.0,
+        255.0,
+        12.8,
+        24.0,
+        890.0,
+        340.0,
+        1.15,
+        3,
+        0.5,
+        false
+    ),
+    caliber_entry!(
+        Shotgun185CaselessSmart,
+        "18.5mm Caseless Programmable Breacher",
+        18.5,
+        380.0,
+        30.0,
+        42.0,
+        2950.0,
+        160.0,
+        1.30,
+        2,
+        0.5,
+        false
+    ),
+    caliber_entry!(
+        Etc86x70HyperVel,
+        "8.6x70mm ETC Plasma-Ignited Precision",
+        8.6,
+        285.0,
+        105.0,
+        66.0,
+        8200.0,
+        1650.0,
+        1.15,
+        5,
+        1.0,
+        false
+    ),
+    caliber_entry!(
+        Sw40,
+        ".40 S&W (10x22mm)",
+        10.2,
+        180.0,
+        6.8,
+        12.0,
+        620.0,
+        190.0,
+        1.45,
+        1,
+        0.0,
+        false
+    ),
 ];
 
 impl_static_catalog!(AmmoCaliberId => AmmunitionProfile : AMMO_CALIBER_CATALOG);
@@ -872,7 +1173,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "benelli_m4_12ga",
         Modern2025,
         "Benelli M4 Combat Shotgun (12-Gauge)",
-        (Gauge12, "12-Gauge 00 Buck / Breaching Slug", 1.35, 1, 0.5, false),
+        (
+            Gauge12,
+            "12-Gauge 00 Buck / Breaching Slug",
+            1.35,
+            1,
+            0.5,
+            false
+        ),
         (
             TubularMagazine,
             7,
@@ -897,7 +1205,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "scar_h_762x51",
         Modern2025,
         "FN SCAR-H / Mk17 Battle Rifle (7.62x51mm)",
-        (Nato762x51, "7.62x51mm NATO M80A1 EPR (147 gr)", 1.15, 2, 0.5, true),
+        (
+            Nato762x51,
+            "7.62x51mm NATO M80A1 EPR (147 gr)",
+            1.15,
+            2,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             20,
@@ -952,7 +1267,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "ruger_mk4_suppressed_22lr",
         Modern2025,
         "Ruger Mk IV Integrally Suppressed Covert (.22 LR)",
-        (Rimfire22Lr, ".22 LR Subsonic 40gr Lead Solid", 1.0, 0, 0.5, false),
+        (
+            Rimfire22Lr,
+            ".22 LR Subsonic 40gr Lead Solid",
+            1.0,
+            0,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             10,
@@ -1002,7 +1324,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "glock20_10mm",
         Modern2025,
         "Glock 20 Gen5 Heavy Duty / Backcountry (10mm Auto)",
-        (Auto10mm, "10mm Auto 180gr Full-Power JHP", 1.45, 1, 0.5, false),
+        (
+            Auto10mm,
+            "10mm Auto 180gr Full-Power JHP",
+            1.45,
+            1,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             15,
@@ -1027,7 +1356,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "mp7a2_46x30",
         Modern2025,
         "HK MP7A2 Personal Defense Weapon (4.6x30mm)",
-        (Hk46x30, "4.6x30mm DM11 AP (31gr Steel Penetrator)", 1.0, 3, 0.5, true),
+        (
+            Hk46x30,
+            "4.6x30mm DM11 AP (31gr Steel Penetrator)",
+            1.0,
+            3,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             40,
@@ -1052,7 +1388,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "honey_badger_300blk_sub",
         Modern2025,
         "Q Honey Badger Integrally Suppressed (.300 BLK Sub)",
-        (Blackout300Subsonic, ".300 AAC Blackout 220gr Subsonic OTM", 1.25, 2, 0.5, false),
+        (
+            Blackout300Subsonic,
+            ".300 AAC Blackout 220gr Subsonic OTM",
+            1.25,
+            2,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             30,
@@ -1077,7 +1420,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "mcx_rattler_300blk_super",
         Modern2025,
         "SIG MCX Rattler LT Short Carbine (.300 BLK Super)",
-        (Blackout300Supersonic, ".300 AAC Blackout 110gr TAC-TX Supersonic", 1.35, 2, 0.5, true),
+        (
+            Blackout300Supersonic,
+            ".300 AAC Blackout 110gr TAC-TX Supersonic",
+            1.35,
+            2,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             30,
@@ -1102,7 +1452,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "saiga12_mag_shotgun",
         Modern2025,
         "Saiga-12K Mag-Fed Semi-Auto Shotgun (12-Gauge)",
-        (Gauge12, "12-Gauge 00 Buck / Breaching Slug", 1.35, 1, 0.0, false),
+        (
+            Gauge12,
+            "12-Gauge 00 Buck / Breaching Slug",
+            1.35,
+            1,
+            0.0,
+            false
+        ),
         (
             DetachableBoxMagazine,
             10,
@@ -1152,7 +1509,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "trg42_338_lapua",
         Modern2025,
         "Sako TRG-42 Long-Range Precision (.338 Lapua)",
-        (Lapua338, ".338 Lapua Magnum 250gr Scenar / AP", 1.15, 4, 1.0, false),
+        (
+            Lapua338,
+            ".338 Lapua Magnum 250gr Scenar / AP",
+            1.15,
+            4,
+            1.0,
+            false
+        ),
         (
             DetachableBoxMagazine,
             5,
@@ -1202,7 +1566,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "kestrel_c65_caseless_micro",
         NearFuture2035,
         "Kestrel C65 Caseless Pocket Micro (6.5x22mm Caseless)",
-        (Caseless65x22Micro, "6.5x22mm Caseless 78gr Copper-Core", 1.2, 2, 0.5, false),
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr Copper-Core",
+            1.2,
+            2,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             14,
@@ -1227,7 +1598,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "sable_whisper_22_sleeve",
         NearFuture2035,
         "Sable-22 Carbon Sleeve-Gun (.22 LR Subsonic)",
-        (Rimfire22Lr, ".22 LR 40gr Segmented Subsonic", 1.15, 0, 0.5, false),
+        (
+            Rimfire22Lr,
+            ".22 LR 40gr Segmented Subsonic",
+            1.15,
+            0,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             10,
@@ -1342,7 +1720,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "vanguard_x65_caseless_pistol",
         NearFuture2035,
         "Vanguard X65 High-Cap Caseless Service Pistol (6.5x22mm)",
-        (Caseless65x22Micro, "6.5x22mm Caseless 78gr AP-Tip", 1.2, 2, 0.5, false),
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr AP-Tip",
+            1.2,
+            2,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             25,
@@ -1367,7 +1752,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "kodiak_m35_10mm_comp",
         NearFuture2035,
         "Kodiak M35 Integral-Comp Heavy Pistol (10mm Auto)",
-        (Auto10mm, "10mm Auto 180gr Hard-Cast Penetrator", 1.25, 2, 0.5, false),
+        (
+            Auto10mm,
+            "10mm Auto 180gr Hard-Cast Penetrator",
+            1.25,
+            2,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             18,
@@ -1392,7 +1784,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "spectre_f48_flechette_pdw",
         NearFuture2035,
         "Spectre F48 Sabot Flechette PDW (4.8x34mm)",
-        (Flechette48x34Sabot, "4.8x34mm Tungsten Sabot Flechette", 1.0, 4, 0.5, true),
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Flechette",
+            1.0,
+            4,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             50,
@@ -1417,7 +1816,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "hornet_c65_caseless_smg",
         NearFuture2035,
         "Hornet C65 Folding Caseless Briefcase SMG (6.5x22mm)",
-        (Caseless65x22Micro, "6.5x22mm Caseless 78gr Duty", 1.2, 2, 0.5, false),
+        (
+            Caseless65x22Micro,
+            "6.5x22mm Caseless 78gr Duty",
+            1.2,
+            2,
+            0.5,
+            false
+        ),
         (
             DrumOrHelical,
             60,
@@ -1472,7 +1878,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "voss_m32_ngsw_68ct",
         NearFuture2035,
         "Voss M32 NGSW Polymer-CT Assault Carbine (6.8x43mm CT)",
-        (PolymerTelescoped68x43, "6.8x43mm Polymer-CT 135gr Tungsten-Core", 1.15, 3, 0.5, true),
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Tungsten-Core",
+            1.15,
+            3,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             25,
@@ -1497,7 +1910,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "kestrel_b68_bullpup_ct",
         NearFuture2035,
         "Kestrel B68 Forward-Eject Bullpup Carbine (6.8x43mm CT)",
-        (PolymerTelescoped68x43, "6.8x43mm Polymer-CT 135gr EPR", 1.15, 3, 0.5, true),
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr EPR",
+            1.15,
+            3,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             25,
@@ -1522,7 +1942,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "as35_wraith_9x39_sub",
         NearFuture2035,
         "AS-35 Wraith Integrally Suppressed Carbine (9x39mm Subsonic)",
-        (Subsonic9x39Whisper, "9x39mm AP-Composite 255gr Subsonic", 1.15, 3, 0.5, false),
+        (
+            Subsonic9x39Whisper,
+            "9x39mm AP-Composite 255gr Subsonic",
+            1.15,
+            3,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             30,
@@ -1547,7 +1974,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "aegis_f48_hyper_carbine",
         NearFuture2035,
         "Aegis F48 Hyper-Velocity Flechette Carbine (4.8x34mm)",
-        (Flechette48x34Sabot, "4.8x34mm Tungsten Sabot Long-Dart", 1.0, 4, 0.5, true),
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Long-Dart",
+            1.0,
+            4,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             45,
@@ -1572,7 +2006,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "rem870_mcs_breacher_12ga",
         Modern2025,
         "Remington 870 MCS Entry Breacher (12-Gauge Pump)",
-        (Gauge12, "12-Gauge 00 Buck / Breaching Slug", 1.35, 1, 0.0, false),
+        (
+            Gauge12,
+            "12-Gauge 00 Buck / Breaching Slug",
+            1.35,
+            1,
+            0.0,
+            false
+        ),
         (
             TubularMagazine,
             4,
@@ -1597,7 +2038,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "cerberus_s18_caseless_shotgun",
         NearFuture2035,
         "Cerberus S18 Caseless Bullpup Combat Shotgun (18.5mm)",
-        (Shotgun185CaselessSmart, "18.5mm Caseless Programmable Tungsten/Slug", 1.30, 2, 0.5, false),
+        (
+            Shotgun185CaselessSmart,
+            "18.5mm Caseless Programmable Tungsten/Slug",
+            1.30,
+            2,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             14,
@@ -1622,7 +2070,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "halberd_dmr_68ct",
         NearFuture2035,
         "Halberd M33 Suppressed Squad DMR (6.8x43mm CT)",
-        (PolymerTelescoped68x43, "6.8x43mm Polymer-CT 135gr Match AP", 1.15, 3, 1.0, true),
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Match AP",
+            1.15,
+            3,
+            1.0,
+            true
+        ),
         (
             DetachableBoxMagazine,
             20,
@@ -1677,7 +2132,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "nemesis_etc_86_precision",
         NearFuture2035,
         "Nemesis-86 ETC Plasma-Ignited Precision Rifle (8.6x70mm ETC)",
-        (Etc86x70HyperVel, "8.6x70mm ETC 285gr Depleted-Alloy AP", 1.15, 5, 1.0, false),
+        (
+            Etc86x70HyperVel,
+            "8.6x70mm ETC 285gr Depleted-Alloy AP",
+            1.15,
+            5,
+            1.0,
+            false
+        ),
         (
             DetachableBoxMagazine,
             8,
@@ -1702,7 +2164,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "valkyrie_lmg_68ct",
         NearFuture2035,
         "Valkyrie-L Polymer-Belt Assault LMG (6.8x43mm CT)",
-        (PolymerTelescoped68x43, "6.8x43mm Polymer-CT 135gr Linked Belt", 1.15, 3, 0.5, true),
+        (
+            PolymerTelescoped68x43,
+            "6.8x43mm Polymer-CT 135gr Linked Belt",
+            1.15,
+            3,
+            0.5,
+            true
+        ),
         (
             BeltFed,
             120,
@@ -1803,7 +2272,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "cz_shadow2_9mm",
         Modern2025,
         "CZ Shadow 2 Competition / Duty (9x19mm)",
-        (Parabellum9x19, "9x19mm 124gr NATO Match FMJ", 1.0, 1, 1.0, false),
+        (
+            Parabellum9x19,
+            "9x19mm 124gr NATO Match FMJ",
+            1.0,
+            1,
+            1.0,
+            false
+        ),
         (
             DetachableBoxMagazine,
             19,
@@ -2018,7 +2494,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "fn510_tactical_10mm",
         Modern2025,
         "FN 510 Tactical Suppressor-Ready (10mm Auto)",
-        (Auto10mm, "10mm Auto 180gr Full-Power JHP", 1.45, 1, 0.5, false),
+        (
+            Auto10mm,
+            "10mm Auto 180gr Full-Power JHP",
+            1.45,
+            1,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             22,
@@ -2103,7 +2586,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "lynx_10_compact_woods",
         NearFuture2035,
         "Lynx-10 Titanium Compact Woodsman (10mm Auto)",
-        (Auto10mm, "10mm Auto 180gr Full-Power JHP", 1.45, 1, 0.5, false),
+        (
+            Auto10mm,
+            "10mm Auto 180gr Full-Power JHP",
+            1.45,
+            1,
+            0.5,
+            false
+        ),
         (
             DetachableBoxMagazine,
             12,
@@ -2238,7 +2728,14 @@ pub const CANONICAL_FIREARM_PRESETS: &[(&str, GranularFirearmSpec)] = &[
         "stiletto_f48_dart_pistol",
         NearFuture2035,
         "Stiletto F48 Anti-Armor Flechette Pistol (4.8x34mm)",
-        (Flechette48x34Sabot, "4.8x34mm Tungsten Sabot Flechette", 1.0, 4, 0.5, true),
+        (
+            Flechette48x34Sabot,
+            "4.8x34mm Tungsten Sabot Flechette",
+            1.0,
+            4,
+            0.5,
+            true
+        ),
         (
             DetachableBoxMagazine,
             16,

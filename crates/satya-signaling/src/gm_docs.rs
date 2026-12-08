@@ -13,8 +13,7 @@ use axum::{
 use chrono::Utc;
 use satya_schema::{
     GmDocumentRecord, GmDocumentSource, GoogleAuthLinkRequest, GoogleAuthStatusResponse,
-    MessageVisibility,
-    ServerWsPacket, SessionGmDocsResponse, SubmitGmDocumentRequest,
+    MessageVisibility, ServerWsPacket, SessionGmDocsResponse, SubmitGmDocumentRequest,
 };
 pub use satya_session_store::validation::strip_html_and_media_tags;
 pub use satya_session_store::{

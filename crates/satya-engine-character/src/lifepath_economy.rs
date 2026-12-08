@@ -15,7 +15,6 @@ use std::collections::BTreeMap;
 use satya_schema::SkillId;
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::characteristics::{CharacterAptitudes, CharacterCharacteristics};
 use crate::economy_gear::{
     DebtTier, EarnedLifepathContact, SocioeconomicOriginSpec, SocioeconomicProfile,
     resolve_socioeconomic_origin,
@@ -37,6 +36,7 @@ use crate::skills_trees::{
     SkillType, compute_skill_step_sp_cost, initialize_universal_talents, lookup_skill_node,
     validate_skill_advancement,
 };
+use satya_engine_core::characteristics::{CharacterAptitudes, CharacterCharacteristics};
 
 pub(crate) fn insert_skill_ranks(
     skills: &mut BTreeMap<SkillId, usize>,
@@ -1325,14 +1325,11 @@ pub fn compute_lifepath_baseline_from_config(
 /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.6–§1.7).
 #[must_use]
 pub fn is_career_formal_skill(skill_id: &str, cfg: &LifepathBuildConfig) -> bool {
-    cfg.career_terms
-        .iter()
-        .take(MAX_CAREER_TERMS)
-        .any(|t| {
-            t.track
-                .recommended_skills_for_grade(t.resolved_service_grade(), t.resolved_specialty())
-                .contains(&skill_id)
-        })
+    cfg.career_terms.iter().take(MAX_CAREER_TERMS).any(|t| {
+        t.track
+            .recommended_skills_for_grade(t.resolved_service_grade(), t.resolved_specialty())
+            .contains(&skill_id)
+    })
 }
 
 /// Ledger tracking Formal Training SP (`FOC + INS`) and Experience SP (`INS`) spent across post-school skill advancements
@@ -1750,7 +1747,6 @@ pub fn auto_allocate_career_and_elective_skills(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use satya_engine_core::characteristics::AptitudeCode;
     use crate::lifepath_catalog::{
         EducationalAdvancementTier, evaluate_educational_advancement_roll,
     };
@@ -1758,6 +1754,7 @@ mod tests {
     use crate::walkthroughs::{
         build_amara_okafor_lifepath, build_mateo_vance_lifepath, build_priya_nair_lifepath,
     };
+    use satya_engine_core::characteristics::AptitudeCode;
 
     #[test]
     fn test_interactive_lifepath_builder_and_auto_skill_allocation() {

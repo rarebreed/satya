@@ -13,13 +13,13 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::status_and_triage::{
+    PhysiologicalStatusCondition, StructuralWoundTier, classify_structural_wound_tier,
+};
 use satya_engine_core::contested_cascade::ContestedTieRule;
 use satya_engine_core::primitives::{
     BlackMarketRestrictionClass, ConditionImpact, ConditionSource, ContestedCheck,
     PlayerCheckInput, StaticCatalog, TieredSaveEval, TieredSaveInput, Triad,
-};
-use crate::status_and_triage::{
-    PhysiologicalStatusCondition, StructuralWoundTier, classify_structural_wound_tier,
 };
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 // ============================================================================

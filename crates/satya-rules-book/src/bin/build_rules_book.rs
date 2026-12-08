@@ -674,15 +674,7 @@ fn main() {
         for n_pairs in [2usize, 3, 4, 5] {
             let odds = paired_list_signed_margin_pmfs(
                 n_pairs,
-                &CascadeRollConfig::simple(
-                    20,
-                    tn_eff,
-                    6,
-                    6,
-                    CarryMode::MarkovStep,
-                    false,
-                    false,
-                ),
+                &CascadeRollConfig::simple(20, tn_eff, 6, 6, CarryMode::MarkovStep, false, false),
             );
             let stats = compute_stats(&odds.signed_margin_pmf);
             ref_rows.push_str(&format!(

@@ -144,25 +144,53 @@ fn pick_weighted<T: Copy>(roll: u32, table: &[(u32, T)], fallback: T) -> T {
 
 #[inline]
 fn urban_res(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
-    zoned(SectorPreset::UrbanResidential, ZoningContext::UrbanResidential, tier, zd, road)
+    zoned(
+        SectorPreset::UrbanResidential,
+        ZoningContext::UrbanResidential,
+        tier,
+        zd,
+        road,
+    )
 }
 
 #[inline]
 fn suburb(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
-    zoned(SectorPreset::SuburbanNeighborhood, ZoningContext::SuburbanNeighborhood, tier, zd, road)
+    zoned(
+        SectorPreset::SuburbanNeighborhood,
+        ZoningContext::SuburbanNeighborhood,
+        tier,
+        zd,
+        road,
+    )
 }
 
 #[inline]
 fn rural(tier: EconomicTier, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
-    zoned(SectorPreset::RuralCountryside, ZoningContext::RuralCountryside, tier, zd, road)
+    zoned(
+        SectorPreset::RuralCountryside,
+        ZoningContext::RuralCountryside,
+        tier,
+        zd,
+        road,
+    )
 }
 
 #[inline]
 fn downtown(zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
-    zoned(SectorPreset::DowntownCommercial, ZoningContext::DowntownCommercial, EconomicTier::UpperMiddleClass, zd, road)
+    zoned(
+        SectorPreset::DowntownCommercial,
+        ZoningContext::DowntownCommercial,
+        EconomicTier::UpperMiddleClass,
+        zd,
+        road,
+    )
 }
 
-fn commercial_or_plain(preset: SectorPreset, zd: u8, road: Option<MapContinuationDir>) -> NeighborSectorSpec {
+fn commercial_or_plain(
+    preset: SectorPreset,
+    zd: u8,
+    road: Option<MapContinuationDir>,
+) -> NeighborSectorSpec {
     if preset.is_zoned_preset() {
         downtown(zd, road)
     } else {
@@ -207,13 +235,23 @@ pub fn select_neighbor_sector_transition(
 
     match family {
         MacroZoneFamily::CommercialCore => {
-            let is_plaza_or_mall = matches!(src_preset, SectorPreset::ShoppingPlaza | SectorPreset::ShoppingMall);
+            let is_plaza_or_mall = matches!(
+                src_preset,
+                SectorPreset::ShoppingPlaza | SectorPreset::ShoppingMall
+            );
             if depth == 0 {
                 if !is_plaza_or_mall && roll < 82 {
                     let next_p = if src_preset == SectorPreset::UrbanCrossroads && sub_roll < 55 {
                         SectorPreset::UrbanCrossroads
                     } else {
-                        pick_weighted(roll, &[(58, SectorPreset::DowntownCommercial), (76, SectorPreset::UrbanCrossroads)], SectorPreset::ShoppingPlaza)
+                        pick_weighted(
+                            roll,
+                            &[
+                                (58, SectorPreset::DowntownCommercial),
+                                (76, SectorPreset::UrbanCrossroads),
+                            ],
+                            SectorPreset::ShoppingPlaza,
+                        )
                     };
                     commercial_or_plain(next_p, 1, road_opp)
                 } else if is_plaza_or_mall && roll < 55 {
@@ -228,7 +266,11 @@ pub fn select_neighbor_sector_transition(
                     );
                     commercial_or_plain(next_p, 1, road_opp)
                 } else if !is_plaza_or_mall && roll >= 82 {
-                    let p = pick_weighted(roll, &[(90, SectorPreset::Hospital), (96, SectorPreset::Warehouse)], SectorPreset::ShoppingMall);
+                    let p = pick_weighted(
+                        roll,
+                        &[(90, SectorPreset::Hospital), (96, SectorPreset::Warehouse)],
+                        SectorPreset::ShoppingMall,
+                    );
                     plain(p, 0, road_opp)
                 } else if sub_roll < 70 {
                     urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)
@@ -237,7 +279,11 @@ pub fn select_neighbor_sector_transition(
                 }
             } else if depth == 1 {
                 if !is_plaza_or_mall && roll < 45 {
-                    let next_p = if sub_roll < 60 { SectorPreset::DowntownCommercial } else { SectorPreset::UrbanCrossroads };
+                    let next_p = if sub_roll < 60 {
+                        SectorPreset::DowntownCommercial
+                    } else {
+                        SectorPreset::UrbanCrossroads
+                    };
                     commercial_or_plain(next_p, 2, road_opp)
                 } else if is_plaza_or_mall && roll < 30 {
                     plain(SectorPreset::ShoppingPlaza, 2, road_opp)
@@ -270,7 +316,14 @@ pub fn select_neighbor_sector_transition(
                 )
             } else {
                 let table = [
-                    (35, if depth == 0 { plain(SectorPreset::Hospital, 1, None) } else { urban_res(EconomicTier::UpperMiddleClass, 0, None) }),
+                    (
+                        35,
+                        if depth == 0 {
+                            plain(SectorPreset::Hospital, 1, None)
+                        } else {
+                            urban_res(EconomicTier::UpperMiddleClass, 0, None)
+                        },
+                    ),
                     (68, urban_res(EconomicTier::UpperMiddleClass, 0, None)),
                 ];
                 pick_weighted(roll, &table, plain(SectorPreset::BotanicalGarden, 0, None))
@@ -279,14 +332,31 @@ pub fn select_neighbor_sector_transition(
 
         MacroZoneFamily::IndustrialDistrict => {
             if depth == 0 && roll < 65 {
-                let wh_thresh = if src_preset == SectorPreset::ManufacturingPlant { 60 } else { 55 };
-                let next_p = if sub_roll < wh_thresh { SectorPreset::Warehouse } else { SectorPreset::ManufacturingPlant };
+                let wh_thresh = if src_preset == SectorPreset::ManufacturingPlant {
+                    60
+                } else {
+                    55
+                };
+                let next_p = if sub_roll < wh_thresh {
+                    SectorPreset::Warehouse
+                } else {
+                    SectorPreset::ManufacturingPlant
+                };
                 plain(next_p, 1, road_opp)
             } else {
                 pick_weighted(
                     roll,
                     &[
-                        (42, zoned(SectorPreset::ProjectsHighDensity, ZoningContext::ProjectsHighDensity, EconomicTier::LowIncome, 0, road_opp)),
+                        (
+                            42,
+                            zoned(
+                                SectorPreset::ProjectsHighDensity,
+                                ZoningContext::ProjectsHighDensity,
+                                EconomicTier::LowIncome,
+                                0,
+                                road_opp,
+                            ),
+                        ),
                         (72, plain(SectorPreset::UrbanCrossroads, 0, road_opp)),
                     ],
                     plain(SectorPreset::RoadsideDitch, 0, None),
@@ -303,37 +373,83 @@ pub fn select_neighbor_sector_transition(
                             (50, urban_res(EconomicTier::UpperMiddleClass, 0, road_opp)),
                             (82, suburb(EconomicTier::UpperMiddleClass, 0, road_opp)),
                         ],
-                        zoned(SectorPreset::LuxuryMansion, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, 0, road_opp),
+                        zoned(
+                            SectorPreset::LuxuryMansion,
+                            ZoningContext::SuburbanNeighborhood,
+                            EconomicTier::LuxuryMansion,
+                            0,
+                            road_opp,
+                        ),
                     )
                 } else {
                     pick_weighted(
                         roll,
                         &[
-                            (50, plain(SectorPreset::WoodedPark, depth.saturating_add(1), None)),
-                            (82, plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)),
+                            (
+                                50,
+                                plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
+                            ),
+                            (
+                                82,
+                                plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None),
+                            ),
                         ],
                         suburb(EconomicTier::UpperMiddleClass, 0, None),
                     )
                 }
             } else if src_edge.road_parallel {
                 if src_preset == SectorPreset::WoodedPark {
-                    let t1 = if sub_roll < 55 { EconomicTier::UpperMiddleClass } else { EconomicTier::MiddleClass };
-                    let t2 = if sub_roll < 60 { EconomicTier::UpperMiddleClass } else { EconomicTier::MiddleClass };
-                    pick_weighted(roll, &[(40, urban_res(t1, 0, road_opp)), (75, suburb(t2, 0, road_opp))], rural(EconomicTier::MiddleClass, 0, road_opp))
+                    let t1 = if sub_roll < 55 {
+                        EconomicTier::UpperMiddleClass
+                    } else {
+                        EconomicTier::MiddleClass
+                    };
+                    let t2 = if sub_roll < 60 {
+                        EconomicTier::UpperMiddleClass
+                    } else {
+                        EconomicTier::MiddleClass
+                    };
+                    pick_weighted(
+                        roll,
+                        &[
+                            (40, urban_res(t1, 0, road_opp)),
+                            (75, suburb(t2, 0, road_opp)),
+                        ],
+                        rural(EconomicTier::MiddleClass, 0, road_opp),
+                    )
                 } else {
-                    pick_weighted(roll, &[(55, rural(EconomicTier::LowIncome, 0, road_opp)), (85, suburb(EconomicTier::MiddleClass, 0, road_opp))], plain(SectorPreset::WoodedPark, 0, road_opp))
+                    pick_weighted(
+                        roll,
+                        &[
+                            (55, rural(EconomicTier::LowIncome, 0, road_opp)),
+                            (85, suburb(EconomicTier::MiddleClass, 0, road_opp)),
+                        ],
+                        plain(SectorPreset::WoodedPark, 0, road_opp),
+                    )
                 }
             } else if src_edge.has_water() {
                 pick_weighted(
                     roll,
-                    &[(55, plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None)), (85, rural(EconomicTier::MiddleClass, 0, None))],
+                    &[
+                        (
+                            55,
+                            plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None),
+                        ),
+                        (85, rural(EconomicTier::MiddleClass, 0, None)),
+                    ],
                     plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
                 )
             } else if !src_edge.crossing_roads_cm.is_empty() {
                 if depth < 2 {
                     pick_weighted(
                         roll,
-                        &[(45, rural(EconomicTier::MiddleClass, 0, None)), (75, plain(SectorPreset::RoadsideDitch, depth.saturating_add(1), None))],
+                        &[
+                            (45, rural(EconomicTier::MiddleClass, 0, None)),
+                            (
+                                75,
+                                plain(SectorPreset::RoadsideDitch, depth.saturating_add(1), None),
+                            ),
+                        ],
                         plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
                     )
                 } else if roll < 65 {
@@ -344,7 +460,13 @@ pub fn select_neighbor_sector_transition(
             } else {
                 pick_weighted(
                     roll,
-                    &[(45, rural(EconomicTier::LowIncome, 0, None)), (78, plain(SectorPreset::WoodedPark, depth.saturating_add(1), None))],
+                    &[
+                        (45, rural(EconomicTier::LowIncome, 0, None)),
+                        (
+                            78,
+                            plain(SectorPreset::WoodedPark, depth.saturating_add(1), None),
+                        ),
+                    ],
                     plain(SectorPreset::WoodlandCreek, depth.saturating_add(1), None),
                 )
             }
@@ -354,50 +476,106 @@ pub fn select_neighbor_sector_transition(
             let tier = urban_tier_shift(source.economic_tier, sub_roll);
             if depth < 2 {
                 if src_preset == SectorPreset::ProjectsHighDensity && roll < 55 {
-                    zoned(SectorPreset::ProjectsHighDensity, ZoningContext::ProjectsHighDensity, EconomicTier::LowIncome, depth + 1, road_opp)
+                    zoned(
+                        SectorPreset::ProjectsHighDensity,
+                        ZoningContext::ProjectsHighDensity,
+                        EconomicTier::LowIncome,
+                        depth + 1,
+                        road_opp,
+                    )
                 } else if roll < 50 {
                     urban_res(tier, depth + 1, road_opp)
                 } else if roll < 72 || (orth_has_commercial && roll < 82) {
-                    if sub_roll < 30 { plain(SectorPreset::ShoppingPlaza, 0, road_opp) } else { downtown(0, road_opp) }
+                    if sub_roll < 30 {
+                        plain(SectorPreset::ShoppingPlaza, 0, road_opp)
+                    } else {
+                        downtown(0, road_opp)
+                    }
                 } else if roll < 88 {
                     suburb(tier, 0, road_opp)
                 } else {
                     plain(SectorPreset::WoodedPark, 0, road_opp)
                 }
             } else {
-                pick_weighted(roll, &[(45, suburb(tier, 0, road_opp)), (75, plain(SectorPreset::WoodedPark, 0, road_opp))], downtown(0, road_opp))
+                pick_weighted(
+                    roll,
+                    &[
+                        (45, suburb(tier, 0, road_opp)),
+                        (75, plain(SectorPreset::WoodedPark, 0, road_opp)),
+                    ],
+                    downtown(0, road_opp),
+                )
             }
         }
 
         MacroZoneFamily::SuburbanEstate => {
-            if matches!(src_preset, SectorPreset::LuxuryMansion | SectorPreset::GardenEstate) {
+            if matches!(
+                src_preset,
+                SectorPreset::LuxuryMansion | SectorPreset::GardenEstate
+            ) {
                 if src_edge.road_parallel {
                     pick_weighted(
                         roll,
                         &[
                             (60, suburb(EconomicTier::UpperMiddleClass, 0, road_opp)),
-                            (85, zoned(SectorPreset::LuxuryMansion, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, depth.saturating_add(1), road_opp)),
+                            (
+                                85,
+                                zoned(
+                                    SectorPreset::LuxuryMansion,
+                                    ZoningContext::SuburbanNeighborhood,
+                                    EconomicTier::LuxuryMansion,
+                                    depth.saturating_add(1),
+                                    road_opp,
+                                ),
+                            ),
                         ],
                         rural(EconomicTier::UpperMiddleClass, 0, road_opp),
                     )
                 } else {
-                    pick_weighted(roll, &[(45, plain(SectorPreset::WoodedPark, 0, None)), (75, rural(EconomicTier::MiddleClass, 0, None))], plain(SectorPreset::WoodlandCreek, 0, None))
+                    pick_weighted(
+                        roll,
+                        &[
+                            (45, plain(SectorPreset::WoodedPark, 0, None)),
+                            (75, rural(EconomicTier::MiddleClass, 0, None)),
+                        ],
+                        plain(SectorPreset::WoodlandCreek, 0, None),
+                    )
                 }
             } else if depth < 2 {
                 let tier = urban_tier_shift(source.economic_tier, sub_roll);
-                let estate = if sub_roll < 65 { SectorPreset::LuxuryMansion } else { SectorPreset::GardenEstate };
+                let estate = if sub_roll < 65 {
+                    SectorPreset::LuxuryMansion
+                } else {
+                    SectorPreset::GardenEstate
+                };
                 pick_weighted(
                     roll,
                     &[
                         (55, suburb(tier, depth + 1, road_opp)),
-                        (70, zoned(estate, ZoningContext::SuburbanNeighborhood, EconomicTier::LuxuryMansion, 0, road_opp)),
+                        (
+                            70,
+                            zoned(
+                                estate,
+                                ZoningContext::SuburbanNeighborhood,
+                                EconomicTier::LuxuryMansion,
+                                0,
+                                road_opp,
+                            ),
+                        ),
                         (76, plain(SectorPreset::BotanicalGarden, 0, road_opp)),
                         (86, plain(SectorPreset::WoodedPark, 0, road_opp)),
                     ],
                     urban_res(tier, 0, road_opp),
                 )
             } else {
-                pick_weighted(roll, &[(45, rural(EconomicTier::MiddleClass, 0, None)), (80, plain(SectorPreset::WoodedPark, 0, road_opp))], plain(SectorPreset::RoadsideDitch, 0, None))
+                pick_weighted(
+                    roll,
+                    &[
+                        (45, rural(EconomicTier::MiddleClass, 0, None)),
+                        (80, plain(SectorPreset::WoodedPark, 0, road_opp)),
+                    ],
+                    plain(SectorPreset::RoadsideDitch, 0, None),
+                )
             }
         }
 
@@ -427,9 +605,27 @@ pub fn select_neighbor_sector_transition(
                 src_preset
             } else {
                 match src_preset {
-                    SectorPreset::ResidentialApartment => if sub_roll < 60 { SectorPreset::OfficeFloor } else { SectorPreset::CornerBar },
-                    SectorPreset::OfficeFloor => if sub_roll < 65 { SectorPreset::ResidentialApartment } else { SectorPreset::CornerBar },
-                    _ => if sub_roll < 55 { SectorPreset::ResidentialApartment } else { SectorPreset::OfficeFloor },
+                    SectorPreset::ResidentialApartment => {
+                        if sub_roll < 60 {
+                            SectorPreset::OfficeFloor
+                        } else {
+                            SectorPreset::CornerBar
+                        }
+                    }
+                    SectorPreset::OfficeFloor => {
+                        if sub_roll < 65 {
+                            SectorPreset::ResidentialApartment
+                        } else {
+                            SectorPreset::CornerBar
+                        }
+                    }
+                    _ => {
+                        if sub_roll < 55 {
+                            SectorPreset::ResidentialApartment
+                        } else {
+                            SectorPreset::OfficeFloor
+                        }
+                    }
                 }
             };
             plain(next_p, depth.saturating_add(1), None)
@@ -445,7 +641,8 @@ pub fn select_neighbor_sector_transition(
             let next_p = if roll < 65 {
                 src_preset
             } else {
-                let candidates: Vec<SectorPreset> = wings.into_iter().filter(|&p| p != src_preset).collect();
+                let candidates: Vec<SectorPreset> =
+                    wings.into_iter().filter(|&p| p != src_preset).collect();
                 candidates[(sub_roll as usize) % candidates.len()]
             };
             plain(next_p, depth.saturating_add(1), None)

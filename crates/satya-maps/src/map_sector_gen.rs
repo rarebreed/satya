@@ -15,9 +15,7 @@ use satya_schema::{
 use serde::{Deserialize, Serialize};
 
 use crate::map_dressing::{make_prop, prop_spec};
-pub(crate) use crate::map_gen_common::{
-    CardinalEntry as Side, LotBox as Rect, MapRng as Rng,
-};
+pub(crate) use crate::map_gen_common::{CardinalEntry as Side, LotBox as Rect, MapRng as Rng};
 use crate::map_gen_common::{
     poly_surface_m, ribbon_surface_m, trim_obstacles_until_connected, upsert_wall_edge,
 };
@@ -544,7 +542,14 @@ impl SectorBuilder {
         self.props.retain(|p| {
             prop_spec(p.kind).floor_layer || !pads.iter().any(|&(px, py)| p.covers(px, py))
         });
-        trim_obstacles_until_connected(w, h, &self.edges, &mut self.props, &mut self.surfaces, None);
+        trim_obstacles_until_connected(
+            w,
+            h,
+            &self.edges,
+            &mut self.props,
+            &mut self.surfaces,
+            None,
+        );
         ProceduralSector {
             wall_edges: self.edges,
             props: self.props,

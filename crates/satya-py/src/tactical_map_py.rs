@@ -7,8 +7,8 @@ use satya_engine::ballistics::lookup_firearm_preset;
 use satya_engine::environment_vehicles::CombatMovementGait;
 use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
 use satya_map_art::{
-    BATTLEMAP_CELL_PX, BATTLEMAP_PAD_PX, BattlemapInkStyle, BattlemapTextureMode,
-    TokenRenderInput, escape_html_attr, format_battlemap_art_layer_for_map, push_token_2d_svg,
+    BATTLEMAP_CELL_PX, BATTLEMAP_PAD_PX, BattlemapInkStyle, BattlemapTextureMode, TokenRenderInput,
+    escape_html_attr, format_battlemap_art_layer_for_map, push_token_2d_svg,
 };
 use satya_maps::barrier_ballistics::BallisticShotQuery;
 use satya_maps::map_dressing::{PROP_CATALOG, PropObstruction, make_prop_at_cm};
@@ -579,7 +579,12 @@ pub fn evaluate_passive_perceptions(
         super::py_bridge::opt_from_py_object(pins, "sensory pins")?.unwrap_or_default();
     to_py_object(
         py,
-        &evaluate_passive_movement_perceptions(&map_state.0, moved_entity_id, &parsed_obs, &parsed_pins),
+        &evaluate_passive_movement_perceptions(
+            &map_state.0,
+            moved_entity_id,
+            &parsed_obs,
+            &parsed_pins,
+        ),
     )
 }
 
@@ -1142,7 +1147,10 @@ pub fn find_clear_token_positions_cm(
     for (raw_x_cm, raw_y_cm, floor_opt) in desired_positions_cm {
         let fl = floor_opt.unwrap_or(map.active_floor);
         let scene = TacticalSceneView::from_map_floor(&map, fl).ok_or_else(|| {
-            to_py_err(format!("Floor {fl} not present on tactical map '{}'", map.map_id))
+            to_py_err(format!(
+                "Floor {fl} not present on tactical map '{}'",
+                map.map_id
+            ))
         })?;
         let px_cm = raw_x_cm.clamp(min_cm, max_x_cm);
         let py_cm = raw_y_cm.clamp(min_cm, max_y_cm);
@@ -1217,7 +1225,10 @@ pub fn evaluate_token_pairs_los_cover(
                 continue;
             }
             let scene = TacticalSceneView::from_map_floor(&map, fi).ok_or_else(|| {
-                to_py_err(format!("Floor {fi} not present on tactical map '{}'", map.map_id))
+                to_py_err(format!(
+                    "Floor {fi} not present on tactical map '{}'",
+                    map.map_id
+                ))
             })?;
             let ab = evaluate_los_continuous(&scene, (x1, y1), (x2, y2));
             let ba = evaluate_los_continuous(&scene, (x2, y2), (x1, y1));
@@ -1446,14 +1457,9 @@ mod tests {
             let merged = parse_flexible_map_json(&merged_json).unwrap();
             assert_eq!(merged.token_floor("tok-f1"), 1);
 
-            let collides_f1 = check_tactical_token_collision(
-                flex(auto_map.bind(py)),
-                0.05,
-                0.05,
-                0.30,
-                Some(1),
-            )
-            .unwrap();
+            let collides_f1 =
+                check_tactical_token_collision(flex(auto_map.bind(py)), 0.05, 0.05, 0.30, Some(1))
+                    .unwrap();
             assert!(collides_f1);
 
             let f1_parsed =
@@ -1761,10 +1767,21 @@ mod tests {
             let pairs = evaluate_token_pairs_los_cover(
                 py,
                 flex(bunker.bind(py)),
-                vec![(2.5, 4.5, Some(0)), (8.5, 4.5, Some(0)), (2.5, 4.5, Some(1))],
+                vec![
+                    (2.5, 4.5, Some(0)),
+                    (8.5, 4.5, Some(0)),
+                    (2.5, 4.5, Some(1)),
+                ],
             )
             .unwrap();
-            assert_eq!(py_to_value(pairs.bind(py)).unwrap().as_array().unwrap().len(), 3);
+            assert_eq!(
+                py_to_value(pairs.bind(py))
+                    .unwrap()
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                3
+            );
 
             let hidden_payload = PyString::new(
                 py,

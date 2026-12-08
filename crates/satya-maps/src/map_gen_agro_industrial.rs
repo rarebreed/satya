@@ -102,18 +102,48 @@ fn build_interior_office(b: &mut OutdoorBuilder, office: LotBox, on_west: bool, 
     }
     b.place_batch_m(
         &[
-            (PropKind::Desk, office.x0 as f32 + 1.1, office.y0 as f32 + 0.7, 0),
-            (PropKind::FilingCabinet, office.x0 as f32 + 0.55, office.y1 as f32 - 0.6, 0),
-            (PropKind::CopyMachine, office.x1 as f32 - 0.6, office.y1 as f32 - 0.6, 0),
-            (PropKind::WaterCooler, office.x0 as f32 + 1.6, office.y1 as f32 - 0.6, 0),
+            (
+                PropKind::Desk,
+                office.x0 as f32 + 1.1,
+                office.y0 as f32 + 0.7,
+                0,
+            ),
+            (
+                PropKind::FilingCabinet,
+                office.x0 as f32 + 0.55,
+                office.y1 as f32 - 0.6,
+                0,
+            ),
+            (
+                PropKind::CopyMachine,
+                office.x1 as f32 - 0.6,
+                office.y1 as f32 - 0.6,
+                0,
+            ),
+            (
+                PropKind::WaterCooler,
+                office.x0 as f32 + 1.6,
+                office.y1 as f32 - 0.6,
+                0,
+            ),
         ],
         true,
     );
     if office.w() >= 6 {
         b.place_batch_m(
             &[
-                (PropKind::SteelShelving, office.x1 as f32 - 1.2, office.y0 as f32 + 0.6, 0),
-                (PropKind::VendingMachine, office.x1 as f32 + 0.6, office.y0 as f32 + 0.6, 0),
+                (
+                    PropKind::SteelShelving,
+                    office.x1 as f32 - 1.2,
+                    office.y0 as f32 + 0.6,
+                    0,
+                ),
+                (
+                    PropKind::VendingMachine,
+                    office.x1 as f32 + 0.6,
+                    office.y0 as f32 + 0.6,
+                    0,
+                ),
             ],
             true,
         );
@@ -310,24 +340,54 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
     b.place_batch_m(
         &[
-            (PropKind::HayBaleStack, barn_lot.x1 as f32 - 1.5, barn_lot.y0 as f32 + 1.0, 0),
-            (PropKind::LivestockTrough, barn_lot.x1 as f32 - 2.4, barn_lot.y0 as f32 + 2.4, 0),
+            (
+                PropKind::HayBaleStack,
+                barn_lot.x1 as f32 - 1.5,
+                barn_lot.y0 as f32 + 1.0,
+                0,
+            ),
+            (
+                PropKind::LivestockTrough,
+                barn_lot.x1 as f32 - 2.4,
+                barn_lot.y0 as f32 + 2.4,
+                0,
+            ),
             (
                 PropKind::ToolChestWorkbench,
                 barn_lot.x1 as f32 - 1.4,
                 (barn_lot.y0 + barn_lot.y1) as f32 * 0.5 + 1.0,
                 90,
             ),
-            (PropKind::WoodCrate, barn_lot.x1 as f32 - 0.7, barn_lot.y0 as f32 + 0.7, 18),
-            (PropKind::DrumCluster, barn_lot.x1 as f32 - 0.7, barn_lot.y1 as f32 - 0.7, 32),
+            (
+                PropKind::WoodCrate,
+                barn_lot.x1 as f32 - 0.7,
+                barn_lot.y0 as f32 + 0.7,
+                18,
+            ),
+            (
+                PropKind::DrumCluster,
+                barn_lot.x1 as f32 - 0.7,
+                barn_lot.y1 as f32 - 0.7,
+                32,
+            ),
         ],
         true,
     );
     if barn_lot.w() >= 8 && barn_lot.h() >= 7 {
         b.place_batch_m(
             &[
-                (PropKind::Tractor, (barn_mid_x + 1).min(barn_lot.x1 - 2) as f32, barn_lot.y0 as f32 + 2.6, 180),
-                (PropKind::HayBaleStack, barn_lot.x1 as f32 - 2.0, barn_lot.y1 as f32 - 1.2, 90),
+                (
+                    PropKind::Tractor,
+                    (barn_mid_x + 1).min(barn_lot.x1 - 2) as f32,
+                    barn_lot.y0 as f32 + 2.6,
+                    180,
+                ),
+                (
+                    PropKind::HayBaleStack,
+                    barn_lot.x1 as f32 - 2.0,
+                    barn_lot.y1 as f32 - 1.2,
+                    90,
+                ),
             ],
             true,
         );
@@ -432,7 +492,12 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
             &[
                 (PropKind::Forklift, gx0 + 1.3, (gy0 + gy1) * 0.5, 24),
                 (PropKind::Wheelbarrow, gx0 + 2.5, gy1 - 0.8, 35),
-                (PropKind::Tractor, (gx1 - 1.5).max(gx0 + 3.0), (gy0 + gy1) * 0.5, 0),
+                (
+                    PropKind::Tractor,
+                    (gx1 - 1.5).max(gx0 + 3.0),
+                    (gy0 + gy1) * 0.5,
+                    0,
+                ),
             ],
             true,
         );
@@ -487,8 +552,18 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 (PropKind::Cow, pcx - 1.2, pcy - 1.0, 42),
                 (PropKind::Horse, pcx + 1.5, pcy - 0.8, 210),
                 (PropKind::Goat, pcx - 0.4, pcy + 1.2, 130),
-                (PropKind::LivestockTrough, pasture_x0 as f32 + 1.8, py1 as f32 - 0.8, 0),
-                (PropKind::HayBaleStack, bx1 as f32 - 1.4, py0 as f32 + 1.2, 10),
+                (
+                    PropKind::LivestockTrough,
+                    pasture_x0 as f32 + 1.8,
+                    py1 as f32 - 0.8,
+                    0,
+                ),
+                (
+                    PropKind::HayBaleStack,
+                    bx1 as f32 - 1.4,
+                    py0 as f32 + 1.2,
+                    10,
+                ),
             ],
             true,
         );
@@ -718,8 +793,18 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let mid_yard_y = (lane_y + 1.8).min(ditch_y - 1.2);
     b.place_batch_m(
         &[
-            (PropKind::Dog, farm_lot.x1 as f32 + 0.9, farm_lot.y1 as f32 - 0.6, 35),
-            (PropKind::Wheelbarrow, farm_lot.x0 as f32 - 0.9, lane_y - 1.2, 115),
+            (
+                PropKind::Dog,
+                farm_lot.x1 as f32 + 0.9,
+                farm_lot.y1 as f32 - 0.6,
+                35,
+            ),
+            (
+                PropKind::Wheelbarrow,
+                farm_lot.x0 as f32 - 0.9,
+                lane_y - 1.2,
+                115,
+            ),
             // Compact-map fallback animal/silo placements so even small farms get livestock & silo.
             (PropKind::Silo, bx1 as f32 - 1.2, bldg_y0 as f32 + 1.5, 0),
             (PropKind::Cow, w as f32 - 2.2, yard_y, 45),
@@ -727,9 +812,19 @@ fn generate_farms(w: i32, h: i32, seed: i64) -> ProceduralSector {
             (PropKind::Pig, w as f32 * 0.5 - 1.8, mid_yard_y, 18),
             (PropKind::Chicken, w as f32 * 0.5 + 1.2, mid_yard_y, 200),
             (PropKind::Goat, w as f32 * 0.5 + 2.5, yard_y, 110),
-            (PropKind::HayBaleStack, w as f32 - 2.5, (lane_y + 2.2).min(ditch_y - 1.2), 15),
+            (
+                PropKind::HayBaleStack,
+                w as f32 - 2.5,
+                (lane_y + 2.2).min(ditch_y - 1.2),
+                15,
+            ),
             (PropKind::LivestockTrough, 2.4, yard_y, 0),
-            (PropKind::StreetLamp, farm_lot.x1 as f32 + 0.6, lane_y - 1.2, 0),
+            (
+                PropKind::StreetLamp,
+                farm_lot.x1 as f32 + 0.6,
+                lane_y - 1.2,
+                0,
+            ),
         ],
         true,
     );
@@ -879,12 +974,37 @@ fn generate_botanical_garden(w: i32, h: i32, seed: i64) -> ProceduralSector {
         let mid_yf = cy0 as f32 + cons_lot.h() as f32 * 0.5;
         b.place_batch_m(
             &[
-                (PropKind::ConservatorySpecimenIsland, cx0 as f32 + cons_lot.w() as f32 * 0.25, mid_yf, 0),
-                (PropKind::ConservatorySpecimenIsland, cx0 as f32 + cons_lot.w() as f32 * 0.75, mid_yf, 0),
-                (PropKind::PatioUmbrellaTable, cx0 as f32 + 2.2, mid_y as f32, 0),
-                (PropKind::PatioUmbrellaTable, cx1 as f32 - 2.2, mid_y as f32, 0),
+                (
+                    PropKind::ConservatorySpecimenIsland,
+                    cx0 as f32 + cons_lot.w() as f32 * 0.25,
+                    mid_yf,
+                    0,
+                ),
+                (
+                    PropKind::ConservatorySpecimenIsland,
+                    cx0 as f32 + cons_lot.w() as f32 * 0.75,
+                    mid_yf,
+                    0,
+                ),
+                (
+                    PropKind::PatioUmbrellaTable,
+                    cx0 as f32 + 2.2,
+                    mid_y as f32,
+                    0,
+                ),
+                (
+                    PropKind::PatioUmbrellaTable,
+                    cx1 as f32 - 2.2,
+                    mid_y as f32,
+                    0,
+                ),
                 (PropKind::ParkBench, mid_x as f32 - 2.0, cy0 as f32 + 2.4, 0),
-                (PropKind::ParkBench, mid_x as f32 + 2.0, cy1 as f32 - 2.4, 180),
+                (
+                    PropKind::ParkBench,
+                    mid_x as f32 + 2.0,
+                    cy1 as f32 - 2.4,
+                    180,
+                ),
             ],
             true,
         );
@@ -1336,8 +1456,18 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
         b.place_batch_m(
             &[
                 (PropKind::CncMill, lot.x0 as f32 + 3.0, mid_lane_y, 90),
-                (PropKind::ToolChestWorkbench, lot.x1 as f32 - 2.2, mid_lane_y - 2.2, 90),
-                (PropKind::CargoPallet, lot.x1 as f32 - 2.2, mid_lane_y + 2.2, 0),
+                (
+                    PropKind::ToolChestWorkbench,
+                    lot.x1 as f32 - 2.2,
+                    mid_lane_y - 2.2,
+                    90,
+                ),
+                (
+                    PropKind::CargoPallet,
+                    lot.x1 as f32 - 2.2,
+                    mid_lane_y + 2.2,
+                    0,
+                ),
             ],
             true,
         );
@@ -1363,17 +1493,47 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
         );
     }
 
-    let _ = b.try_place_m(PropKind::IndustrialPress, (lot.x0 as f32 + 2.2, floor_top + 1.8), 0, true);
+    let _ = b.try_place_m(
+        PropKind::IndustrialPress,
+        (lot.x0 as f32 + 2.2, floor_top + 1.8),
+        0,
+        true,
+    );
     if lot.w() >= 16 {
-        let _ = b.try_place_m(PropKind::IndustrialPress, (lot.x1 as f32 - 2.2, lot.y1 as f32 - 2.6), 180, true);
+        let _ = b.try_place_m(
+            PropKind::IndustrialPress,
+            (lot.x1 as f32 - 2.2, lot.y1 as f32 - 2.6),
+            180,
+            true,
+        );
     }
     if lot.w() >= 18 && lot.h() >= 14 {
         b.place_batch_m(
             &[
-                (PropKind::RoboticAssemblyArm, lot.x0 as f32 + 6.5, floor_top + 2.4, 0),
-                (PropKind::RoboticAssemblyArm, lot.x1 as f32 - 6.5, floor_top + 2.4, 180),
-                (PropKind::RoboticAssemblyArm, lot.x0 as f32 + 6.5, lot.y1 as f32 - 4.2, 90),
-                (PropKind::RoboticAssemblyArm, lot.x1 as f32 - 6.5, lot.y1 as f32 - 4.2, 270),
+                (
+                    PropKind::RoboticAssemblyArm,
+                    lot.x0 as f32 + 6.5,
+                    floor_top + 2.4,
+                    0,
+                ),
+                (
+                    PropKind::RoboticAssemblyArm,
+                    lot.x1 as f32 - 6.5,
+                    floor_top + 2.4,
+                    180,
+                ),
+                (
+                    PropKind::RoboticAssemblyArm,
+                    lot.x0 as f32 + 6.5,
+                    lot.y1 as f32 - 4.2,
+                    90,
+                ),
+                (
+                    PropKind::RoboticAssemblyArm,
+                    lot.x1 as f32 - 6.5,
+                    lot.y1 as f32 - 4.2,
+                    270,
+                ),
             ],
             true,
         );
@@ -1391,18 +1551,58 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
     b.place_batch_m(
         &[
-            (PropKind::ToolChestWorkbench, lot.x0 as f32 + 2.0, lot.y1 as f32 - 1.2, 0),
-            (PropKind::ElectricalSwitchgear, lot.x1 as f32 - 5.5, lot.y1 as f32 - 1.1, 0),
-            (PropKind::CncMill, (lot.x0 + lot.x1) as f32 * 0.5 - 5.5, lot.y0 as f32 + 1.4, 0),
-            (PropKind::PalletRack, lot.x1 as f32 - 2.2, lot.y0 as f32 + 0.6, 0),
-            (PropKind::CargoPallet, lot.x1 as f32 - 4.4, lot.y0 as f32 + 0.8, 0),
-            (PropKind::CargoPallet, lot.x0 as f32 + 1.2, lot.y1 as f32 - 3.2, 0),
-            (PropKind::DrumCluster, office.x1 as f32 + 0.8, lot.y0 as f32 + 0.7, 0),
+            (
+                PropKind::ToolChestWorkbench,
+                lot.x0 as f32 + 2.0,
+                lot.y1 as f32 - 1.2,
+                0,
+            ),
+            (
+                PropKind::ElectricalSwitchgear,
+                lot.x1 as f32 - 5.5,
+                lot.y1 as f32 - 1.1,
+                0,
+            ),
+            (
+                PropKind::CncMill,
+                (lot.x0 + lot.x1) as f32 * 0.5 - 5.5,
+                lot.y0 as f32 + 1.4,
+                0,
+            ),
+            (
+                PropKind::PalletRack,
+                lot.x1 as f32 - 2.2,
+                lot.y0 as f32 + 0.6,
+                0,
+            ),
+            (
+                PropKind::CargoPallet,
+                lot.x1 as f32 - 4.4,
+                lot.y0 as f32 + 0.8,
+                0,
+            ),
+            (
+                PropKind::CargoPallet,
+                lot.x0 as f32 + 1.2,
+                lot.y1 as f32 - 3.2,
+                0,
+            ),
+            (
+                PropKind::DrumCluster,
+                office.x1 as f32 + 0.8,
+                lot.y0 as f32 + 0.7,
+                0,
+            ),
         ],
         true,
     );
     if lot.w() >= 24 {
-        let _ = b.try_place_m(PropKind::CncMill, (lot.x1 as f32 - 3.5, floor_top + 0.8), 90, true);
+        let _ = b.try_place_m(
+            PropKind::CncMill,
+            (lot.x1 as f32 - 3.5, floor_top + 0.8),
+            90,
+            true,
+        );
     }
 
     // Periodic structural steel/concrete column grid across wide factory bay (`step 7 x 5`).
@@ -1463,15 +1663,35 @@ fn generate_manufacturing_plant(w: i32, h: i32, seed: i64) -> ProceduralSector {
         true,
     );
     if h >= 24 {
-        let _ = b.try_place_m(PropKind::ShippingContainer, (w as f32 - 1.85, 4.2), 270, true);
+        let _ = b.try_place_m(
+            PropKind::ShippingContainer,
+            (w as f32 - 1.85, 4.2),
+            270,
+            true,
+        );
     }
     let _ = b.place_vehicle_along_ribbon(PropKind::PickupTruck, road_idx, 0.35, 0.0, 4);
     let _ = b.place_vehicle_along_ribbon(PropKind::UtilityVan, road_idx, 0.72, 0.0, 5);
     b.place_batch_m(
         &[
-            (PropKind::Forklift, w as f32 * 0.5 + 1.5, lot.y1 as f32 + 0.65, 0),
-            (PropKind::StreetLamp, lot.x0 as f32 + 1.0, lot.y1 as f32 + 0.55, 0),
-            (PropKind::StreetLamp, lot.x1 as f32 - 1.0, lot.y1 as f32 + 0.55, 0),
+            (
+                PropKind::Forklift,
+                w as f32 * 0.5 + 1.5,
+                lot.y1 as f32 + 0.65,
+                0,
+            ),
+            (
+                PropKind::StreetLamp,
+                lot.x0 as f32 + 1.0,
+                lot.y1 as f32 + 0.55,
+                0,
+            ),
+            (
+                PropKind::StreetLamp,
+                lot.x1 as f32 - 1.0,
+                lot.y1 as f32 + 0.55,
+                0,
+            ),
         ],
         true,
     );
@@ -1563,12 +1783,42 @@ fn generate_warehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
                 (office.y1 as f32 + 1.2).min(lot.y1 as f32 - 3.0),
                 0,
             ),
-            (PropKind::ElectricalSwitchgear, lot.x1 as f32 - 5.5, lot.y1 as f32 - 1.1, 0),
-            (PropKind::Forklift, (lot.x0 + lot.x1) as f32 * 0.5, lot.y1 as f32 - 1.6, 0),
-            (PropKind::WoodCrate, lot.x0 as f32 + 1.2, lot.y1 as f32 - 2.6, 0),
-            (PropKind::CargoPallet, lot.x0 as f32 + 6.5, lot.y1 as f32 - 1.5, 0),
-            (PropKind::CargoPallet, lot.x1 as f32 - 4.0, lot.y1 as f32 - 1.5, 0),
-            (PropKind::DrumCluster, lot.x1 as f32 - 1.2, lot.y0 as f32 + 1.2, 0),
+            (
+                PropKind::ElectricalSwitchgear,
+                lot.x1 as f32 - 5.5,
+                lot.y1 as f32 - 1.1,
+                0,
+            ),
+            (
+                PropKind::Forklift,
+                (lot.x0 + lot.x1) as f32 * 0.5,
+                lot.y1 as f32 - 1.6,
+                0,
+            ),
+            (
+                PropKind::WoodCrate,
+                lot.x0 as f32 + 1.2,
+                lot.y1 as f32 - 2.6,
+                0,
+            ),
+            (
+                PropKind::CargoPallet,
+                lot.x0 as f32 + 6.5,
+                lot.y1 as f32 - 1.5,
+                0,
+            ),
+            (
+                PropKind::CargoPallet,
+                lot.x1 as f32 - 4.0,
+                lot.y1 as f32 - 1.5,
+                0,
+            ),
+            (
+                PropKind::DrumCluster,
+                lot.x1 as f32 - 1.2,
+                lot.y0 as f32 + 1.2,
+                0,
+            ),
             // Exterior ShippingContainers in side freight yards + Freight Van + Forklift + StreetLamp.
             (PropKind::ShippingContainer, 1.85, 3.8, 90),
         ],
@@ -1590,7 +1840,12 @@ fn generate_warehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
     b.place_batch_m(
         &[
             (PropKind::Forklift, w as f32 * 0.55, lot.y1 as f32 + 0.65, 0),
-            (PropKind::StreetLamp, lot.x0 as f32 + 1.2, lot.y1 as f32 + 0.55, 0),
+            (
+                PropKind::StreetLamp,
+                lot.x0 as f32 + 1.2,
+                lot.y1 as f32 + 0.55,
+                0,
+            ),
         ],
         true,
     );

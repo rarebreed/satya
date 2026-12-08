@@ -26,8 +26,8 @@ use satya_schema::{
 use satya_session_store::{
     DbEnum, JoinRequestDecisionOutcome, SqliteRowExt, UserAccount, allocate_unique_campaign_slug,
     allocate_unique_session_id, decide_join_request_tx, expire_stale_join_requests,
-    list_join_requests_for_user, list_owned_campaigns, purge_saved_session_rows, session_mode_from_db,
-    session_mode_to_db, session_role_from_db, session_role_to_db, sha256_hex,
+    list_join_requests_for_user, list_owned_campaigns, purge_saved_session_rows,
+    session_mode_from_db, session_mode_to_db, session_role_from_db, session_role_to_db, sha256_hex,
     validation::{validate_description, validate_title},
 };
 use serde::Deserialize;
@@ -188,8 +188,8 @@ pub async fn create_campaign_handler(
     }
 
     let title = validate_title("Campaign title", &req.title, 128).map_err(ApiError::bad_request)?;
-    let description =
-        validate_description("Campaign description", &req.description, 2048).map_err(ApiError::bad_request)?;
+    let description = validate_description("Campaign description", &req.description, 2048)
+        .map_err(ApiError::bad_request)?;
 
     let quota = state.auth.compute_account_quota_usage(&user).await;
     if quota.campaigns_used >= quota.campaigns_limit {
@@ -348,8 +348,9 @@ pub async fn update_campaign_handler(
         None => row.try_get("title").unwrap_or_default(),
     };
     let description = match req.description.as_deref() {
-        Some(d) => validate_description("Campaign description", d, 2048)
-            .map_err(ApiError::bad_request)?,
+        Some(d) => {
+            validate_description("Campaign description", d, 2048).map_err(ApiError::bad_request)?
+        }
         None => row.try_get("description").unwrap_or_default(),
     };
     let setting_pack: String = row.try_get("setting_pack").unwrap_or_default();
@@ -451,11 +452,12 @@ pub async fn delete_campaign_handler(
     AuthUser(user): AuthUser,
 ) -> Result<Json<DeleteCampaignResponse>, ApiError> {
     let cid = campaign_id.trim().to_string();
-    let row = sqlx::query("SELECT owner_user_id, slug, title FROM campaigns WHERE campaign_id = ?1")
-        .bind(&cid)
-        .fetch_optional(state.auth.db_pool())
-        .await?
-        .ok_or_else(|| ApiError::not_found(format!("Campaign '{cid}' not found")))?;
+    let row =
+        sqlx::query("SELECT owner_user_id, slug, title FROM campaigns WHERE campaign_id = ?1")
+            .bind(&cid)
+            .fetch_optional(state.auth.db_pool())
+            .await?
+            .ok_or_else(|| ApiError::not_found(format!("Campaign '{cid}' not found")))?;
 
     let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
     let slug: String = row.try_get("slug").unwrap_or_default();
@@ -1193,10 +1195,7 @@ async fn persist_and_notify_access_request(
             subject,
             body_text: format!(
                 "Hello {},\n\n{} (@{}) {action_desc} as {:?}.{note_line}\n\nLog in to Satya to approve or deny: {app_url}\n",
-                draft.owner_display_name,
-                user.display_name,
-                user.username,
-                draft.requested_role,
+                draft.owner_display_name, user.display_name, user.username, draft.requested_role,
             ),
             request_id: request_id.clone(),
         };

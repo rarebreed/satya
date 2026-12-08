@@ -13,8 +13,8 @@ use crate::engineering_design::{
     apply_workshop_build_outcome,
 };
 use crate::loadout_carry::CarrySlotKind;
-use satya_engine_core::primitives::BlackMarketRestrictionClass;
 use crate::robotics_and_ai_design::canonical_ai_architecture_catalog;
+use satya_engine_core::primitives::BlackMarketRestrictionClass;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
 define_coded_enum! {

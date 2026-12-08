@@ -897,3 +897,17 @@ input[type="file"]::file-selector-button:hover, input[type="file"]::-webkit-file
     background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45);
     color: #fde68a; border-radius: 6px; padding: 7px 9px; font-size: 0.73rem;
 }
+.equip-rail-group {
+    margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(51, 65, 85, 0.45);
+}
+.equip-rail-group-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.71rem; font-weight: 600; color: var(--text-muted); margin-bottom: 5px;
+}
+.equip-rail-slot-pill {
+    font-size: 0.67rem; padding: 1px 6px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.12); color: var(--text-heading);
+}
+.equip-check-chip.disabled-slot {
+    opacity: 0.52;
+}

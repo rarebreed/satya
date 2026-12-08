@@ -8,12 +8,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::psyche_social::{HasPsyche, PsycheTraitId};
 use satya_engine_core::characteristics::{
     compute_social_composure_score, compute_social_composure_with_bearing,
 };
-use satya_engine_core::primitives::MoraleState;
 use satya_engine_core::define_coded_enum;
-use crate::psyche_social::{HasPsyche, PsycheTraitId};
+use satya_engine_core::primitives::MoraleState;
 // ============================================================================
 // §4 Social Combat, Debate & Cognitive Dissonance ("Mental Wounds")
 // ============================================================================
@@ -810,7 +810,8 @@ pub fn compute_social_dissonance_check(
     } else {
         (
             SocialDissonanceOutcomeKind::ConversionDefection,
-            "Conversion / Defection (Core Belief Shift + 1 Permanent Psyche Drift Mark)".to_string(),
+            "Conversion / Defection (Core Belief Shift + 1 Permanent Psyche Drift Mark)"
+                .to_string(),
         )
     };
 

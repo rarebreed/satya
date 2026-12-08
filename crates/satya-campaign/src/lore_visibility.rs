@@ -111,7 +111,9 @@ pub fn resolve_active_pack_name(explicit_pack: Option<&str>) -> String {
 
 /// Resolves the `(pack_name, &CampaignPackSpec)` pair for `explicit_pack` using cached configs.
 #[must_use]
-pub fn resolve_campaign_pack_spec(explicit_pack: Option<&str>) -> (String, &'static CampaignPackSpec) {
+pub fn resolve_campaign_pack_spec(
+    explicit_pack: Option<&str>,
+) -> (String, &'static CampaignPackSpec) {
     let pack_name = resolve_active_pack_name(explicit_pack);
     let cfg = cached_campaign_config();
     let embedded = embedded_campaign_config();

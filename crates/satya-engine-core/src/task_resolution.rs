@@ -14,8 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::characteristics::{CharacterCharacteristics, CharacteristicCode};
 use crate::contested_cascade::{
-    ContestedCascadeRollOutcome, ContestedCascadeTaskParams, ContestedOutcomeKind,
-    ContestedTieRule,
+    ContestedCascadeRollOutcome, ContestedCascadeTaskParams, ContestedOutcomeKind, ContestedTieRule,
 };
 use crate::dice_probabilities::{CascadeOutcomeKind, CascadeRollOutcome, CascadeTaskParams};
 

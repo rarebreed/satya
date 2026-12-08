@@ -776,6 +776,7 @@ wire_enum_registry! {
         ("VehicleId", satya_engine::environment_vehicles::VehicleId),
         ("WallEdgeKind", satya_schema::WallEdgeKind),
         ("WeaponDamageType", satya_engine::ranged_combat::WeaponDamageType),
+        ("WeaponRailSystemKind", satya_engine::engineering_design::WeaponRailSystemKind),
         ("WorkshopFacilityTier", satya_engine::engineering_design::WorkshopFacilityTier),
         ("ZoningContext", satya_schema::ZoningContext),
     ],

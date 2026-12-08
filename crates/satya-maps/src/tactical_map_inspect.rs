@@ -933,9 +933,15 @@ fn inspect_ground(
         .map(|p| p.is_perimeter_walled_shell())
         .unwrap_or_else(|| theme_is_interior(theme_label));
     let (title, material_label) = if is_interior {
-        (format!("Interior Floor — {theme_label}"), "Finished Flooring")
+        (
+            format!("Interior Floor — {theme_label}"),
+            "Finished Flooring",
+        )
     } else {
-        (format!("Open Ground — {theme_label}"), "Natural / Paved Ground")
+        (
+            format!("Open Ground — {theme_label}"),
+            "Natural / Paved Ground",
+        )
     };
     let mut ins = hover_item(
         MapHoverCategory::Ground,

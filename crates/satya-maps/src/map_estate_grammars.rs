@@ -1212,7 +1212,10 @@ fn build_lwing_compound(b: &mut OutdoorBuilder, stack: &mut FloorStack) {
     b.place_vehicle_along_ribbon(PropKind::Car, street, 0.72, 0.2, 8);
     let _ = b.try_place_rot_m(
         PropKind::Car,
-        ((car.x0 + car.x1) as f32 * 0.5, (car.y0 as f32 - 2.2).max(2.5)),
+        (
+            (car.x0 + car.x1) as f32 * 0.5,
+            (car.y0 as f32 - 2.2).max(2.5),
+        ),
         (-25, 26),
         true,
     );

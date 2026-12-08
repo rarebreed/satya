@@ -81,9 +81,7 @@ impl LocalBundleKind {
     fn strip_prefixes(self, raw_id: &str) -> &str {
         match self {
             Self::Character => raw_id.trim_start_matches("char_"),
-            Self::Map => raw_id
-                .trim_start_matches("map_")
-                .trim_start_matches("map-"),
+            Self::Map => raw_id.trim_start_matches("map_").trim_start_matches("map-"),
         }
     }
 
@@ -147,11 +145,7 @@ pub fn write_local_bundle(
         kind.max_slug_chars(),
         kind.slug_fallback(),
     );
-    let raw_short: String = kind
-        .strip_prefixes(resource_id)
-        .chars()
-        .take(8)
-        .collect();
+    let raw_short: String = kind.strip_prefixes(resource_id).chars().take(8).collect();
     let short_id: String = raw_short
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))

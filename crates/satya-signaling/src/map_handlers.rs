@@ -14,8 +14,7 @@ use satya_maps::map_narrative_manifest::evaluate_passive_movement_perceptions;
 use satya_maps::tactical_map::build_procedural_map_request;
 use satya_maps::tactical_map_geom::resolve_token_destination_cm;
 pub(crate) use satya_maps::tactical_map_ops::{
-    ensure_vector_map_ready, find_target_floor_portal_center_cm,
-    is_near_vertical_portal,
+    ensure_vector_map_ready, find_target_floor_portal_center_cm, is_near_vertical_portal,
 };
 use satya_schema::{
     CanvasEventType, ChannelContext, CharacterSheetRecord, ChatMessageEvent, GmContextResponse,
@@ -152,8 +151,9 @@ pub async fn broadcast_role_filtered_map(
         return;
     }
 
-    let (gm_targets, player_targets): (Vec<String>, Vec<String>) =
-        connected_ids.into_iter().partition(|uid| gm_ids.contains(uid));
+    let (gm_targets, player_targets): (Vec<String>, Vec<String>) = connected_ids
+        .into_iter()
+        .partition(|uid| gm_ids.contains(uid));
 
     if !gm_targets.is_empty() {
         state
@@ -269,7 +269,10 @@ pub(crate) async fn caller_has_gm_map_authority(
         .filter(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Player)
         .count();
     let is_session_host = state.auth.is_session_host(session_id, user_id).await;
-    !has_human_gm && caller_part.role == SessionRole::Player && is_session_host && human_player_count == 1
+    !has_human_gm
+        && caller_part.role == SessionRole::Player
+        && is_session_host
+        && human_player_count == 1
 }
 
 /// Returns the active role-filtered tactical map at `GET /api/sessions/:session_id/map`.
@@ -368,31 +371,30 @@ pub(crate) async fn execute_token_move(
             .map(|t| map.token_pos_cm(t));
         let target_floor = req.to_floor.unwrap_or(current_floor);
 
-        let (final_x_cm, final_y_cm) = if target_floor == map.active_floor
-            && target_floor == current_floor
-        {
-            resolve_token_destination_cm(&map, &req.entity_id, req_x_cm, req_y_cm)
-        } else {
-            let mut floor_view = map.clone();
-            floor_view.switch_active_floor(target_floor);
-            if target_floor != current_floor
-                && let Some((px_cm, py_cm)) =
-                    find_target_floor_portal_center_cm(&map, target_floor, (req_x_cm, req_y_cm))
-            {
-                let f_cell = floor_view.cell_size_cm.max(25);
-                if let Some(tok) = floor_view
-                    .tokens
-                    .iter_mut()
-                    .find(|t| t.entity_id == req.entity_id)
+        let (final_x_cm, final_y_cm) =
+            if target_floor == map.active_floor && target_floor == current_floor {
+                resolve_token_destination_cm(&map, &req.entity_id, req_x_cm, req_y_cm)
+            } else {
+                let mut floor_view = map.clone();
+                floor_view.switch_active_floor(target_floor);
+                if target_floor != current_floor
+                    && let Some((px_cm, py_cm)) =
+                        find_target_floor_portal_center_cm(&map, target_floor, (req_x_cm, req_y_cm))
                 {
-                    tok.x = (px_cm / f_cell).clamp(0, (floor_view.grid_width - 1).max(0));
-                    tok.y = (py_cm / f_cell).clamp(0, (floor_view.grid_height - 1).max(0));
+                    let f_cell = floor_view.cell_size_cm.max(25);
+                    if let Some(tok) = floor_view
+                        .tokens
+                        .iter_mut()
+                        .find(|t| t.entity_id == req.entity_id)
+                    {
+                        tok.x = (px_cm / f_cell).clamp(0, (floor_view.grid_width - 1).max(0));
+                        tok.y = (py_cm / f_cell).clamp(0, (floor_view.grid_height - 1).max(0));
+                    }
+                    floor_view.set_token_pos_cm(&req.entity_id, px_cm, py_cm);
                 }
-                floor_view.set_token_pos_cm(&req.entity_id, px_cm, py_cm);
+                resolve_token_destination_cm(&floor_view, &req.entity_id, req_x_cm, req_y_cm)
             }
-            resolve_token_destination_cm(&floor_view, &req.entity_id, req_x_cm, req_y_cm)
-        }
-        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
 
         if target_floor != current_floor
             && !move_ctx.allow_cross_floor_teleport
@@ -600,7 +602,9 @@ pub async fn session_move_map_token_handler(
         .iter()
         .find(|p| p.user_id == user.user_id)
         .cloned()
-        .ok_or_else(|| ApiError::forbidden("Caller is not an active participant in this session"))?;
+        .ok_or_else(|| {
+            ApiError::forbidden("Caller is not an active participant in this session")
+        })?;
 
     if caller_part.role == SessionRole::Observer {
         return Err(ApiError::forbidden(
@@ -608,9 +612,14 @@ pub async fn session_move_map_token_handler(
         ));
     }
 
-    let caller_is_gm_or_solo =
-        caller_has_gm_map_authority(&state, &session_id, &ctx.roster, &caller_part, &user.user_id)
-            .await;
+    let caller_is_gm_or_solo = caller_has_gm_map_authority(
+        &state,
+        &session_id,
+        &ctx.roster,
+        &caller_part,
+        &user.user_id,
+    )
+    .await;
     let owns_token = req.entity_id == user.user_id
         || caller_part
             .character_id

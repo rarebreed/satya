@@ -7,11 +7,11 @@ use serde::{Deserialize, Serialize};
 use satya_engine_character::psyche_social::PsycheProfile;
 use satya_engine_core::contested_cascade::ContestedTieRule;
 use satya_engine_core::define_coded_enum;
+pub use satya_engine_core::primitives::SyntheticMetabolicMode;
 use satya_engine_core::primitives::{
     ConditionImpact, ConditionSource, ContestedCheck, PlayerCheckInput, TieredSaveEval,
     TieredSaveInput, Triad,
 };
-pub use satya_engine_core::primitives::SyntheticMetabolicMode;
 
 define_coded_enum! {
     /// GM-hidden interiority ground truth behind outward synthetic composure (`docs/campaign/03-minds-and-factions/ai_minds_and_consciousness.md`, `docs/campaign/05-hard-science-foundations/ai_consciousness_synthesis.md`).

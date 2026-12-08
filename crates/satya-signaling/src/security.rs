@@ -181,8 +181,8 @@ pub async fn get_data_map_asset_handler(
     }
 
     let base_dir = PathBuf::from("data").join("maps");
-    let canon_base = std::fs::canonicalize(&base_dir)
-        .map_err(|_| ApiError::not_found("Map asset not found"))?;
+    let canon_base =
+        std::fs::canonicalize(&base_dir).map_err(|_| ApiError::not_found("Map asset not found"))?;
     let candidate = canon_base.join(trimmed);
     let canon_target = std::fs::canonicalize(&candidate)
         .map_err(|_| ApiError::not_found("Map asset not found"))?;
@@ -205,7 +205,10 @@ pub async fn get_data_map_asset_handler(
         "webp" => (SafeAssetMime::Webp.as_str(), ContentDispositionKind::Inline),
         "json" => ("application/json", ContentDispositionKind::Attachment),
         "svg" => ("image/svg+xml", ContentDispositionKind::Attachment),
-        _ => ("application/octet-stream", ContentDispositionKind::Attachment),
+        _ => (
+            "application/octet-stream",
+            ContentDispositionKind::Attachment,
+        ),
     };
     let filename = canon_target
         .file_name()

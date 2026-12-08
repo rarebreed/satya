@@ -7,9 +7,9 @@
 
 use std::collections::VecDeque;
 
+use satya_schema::{EconomicTier, MapFloorLevel, MapPropPlacement, MapWallEdge};
 #[cfg(test)]
 use satya_schema::{PropKind, SurfaceFeatureKind};
-use satya_schema::{EconomicTier, MapFloorLevel, MapPropPlacement, MapWallEdge};
 
 pub use crate::map_gen_common::{CardinalEntry, FloorContent, LotBox};
 use crate::map_gen_common::{floor_level_from_content, trim_obstacles_until_connected};
@@ -191,7 +191,14 @@ pub(crate) fn trim_floor_props_to_connected(
     props: &mut Vec<MapPropPlacement>,
 ) {
     let mut dummy_surfaces = Vec::new();
-    trim_obstacles_until_connected(board_w, board_h, edges, props, &mut dummy_surfaces, Some(lot));
+    trim_obstacles_until_connected(
+        board_w,
+        board_h,
+        edges,
+        props,
+        &mut dummy_surfaces,
+        Some(lot),
+    );
 }
 
 /// Request parameters for generating a primary residence or annex wing inside a board lot.
@@ -265,23 +272,26 @@ fn generate_home_in_lot_with_config(req: &HomeLotRequest<'_>, cfg: HomeGenConfig
     } else {
         None
     };
-    let basement =
-        if req.allow_basement && bp.stair.is_some() && bp.main_wing.w() >= 6 && bp.main_wing.h() >= 5 {
-            Some(build_blueprint_floor(&BlueprintFloorSpec {
-                board_w: req.board_w,
-                board_h: req.board_h,
-                bp: &bp,
-                tier: req.tier,
-                entry_side: req.entry_side,
-                floor_idx: -1,
-                rear_door: false,
-                extra_reserves: &[],
-                cfg,
-                seed: req.seed.wrapping_add(202),
-            }))
-        } else {
-            None
-        };
+    let basement = if req.allow_basement
+        && bp.stair.is_some()
+        && bp.main_wing.w() >= 6
+        && bp.main_wing.h() >= 5
+    {
+        Some(build_blueprint_floor(&BlueprintFloorSpec {
+            board_w: req.board_w,
+            board_h: req.board_h,
+            bp: &bp,
+            tier: req.tier,
+            entry_side: req.entry_side,
+            floor_idx: -1,
+            rear_door: false,
+            extra_reserves: &[],
+            cfg,
+            seed: req.seed.wrapping_add(202),
+        }))
+    } else {
+        None
+    };
 
     GeneratedHome {
         lot: req.lot,

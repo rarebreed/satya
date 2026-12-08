@@ -58,8 +58,13 @@ pub async fn save_map_handler(
     AuthUser(user): AuthUser,
     Json(req): Json<SaveMapRequest>,
 ) -> Result<Json<SaveMapResponse>, ApiError> {
-    let (is_update, summary, map, map_json, local_file_path) =
-        save_owned_map(state.auth.db_pool(), &user.user_id, req.map, req.save_as_new).await?;
+    let (is_update, summary, map, map_json, local_file_path) = save_owned_map(
+        state.auth.db_pool(),
+        &user.user_id,
+        req.map,
+        req.save_as_new,
+    )
+    .await?;
 
     let event_type = if is_update {
         SavedMapEventType::MapUpdated
@@ -142,8 +147,9 @@ pub async fn export_saved_map_handler(
         saved_at_us: rec.summary.updated_at_us,
         map: rec.map,
     };
-    let bytes = serde_json::to_vec_pretty(&bundle)
-        .map_err(|err| ApiError::internal(format!("Failed to serialize .satyamap bundle: {err}")))?;
+    let bytes = serde_json::to_vec_pretty(&bundle).map_err(|err| {
+        ApiError::internal(format!("Failed to serialize .satyamap bundle: {err}"))
+    })?;
 
     emit_saved_map_event_to_storage(
         &state.storage,
@@ -156,7 +162,12 @@ pub async fn export_saved_map_handler(
     )
     .await;
 
-    let slug = slugify(&rec.summary.title, SlugSeparator::Underscore, 40, "battlemap");
+    let slug = slugify(
+        &rec.summary.title,
+        SlugSeparator::Underscore,
+        40,
+        "battlemap",
+    );
     Ok(attachment_response(
         "application/json; charset=utf-8",
         ContentDispositionKind::Attachment,

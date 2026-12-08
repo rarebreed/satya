@@ -80,19 +80,27 @@ Handloaders select any of the **17 canonical calibers** (`AmmoCaliberId`: `.22 L
 
 - **`[Access]` Classification**: Selecting `OpenBoltOrAutoSwitch` (full-auto conversion), `BeltFed`, `SoundSuppressor`, `ArmorPiercingAp`, `.338 Lapua`, or `.50 BMG` elevates the completed firearm to **Class III (`Military Ordnance`)** during `Black-Market` valuation or checkpoint inspection.
 
-### 2.2 Platform Size Classes (`WeaponPlatformSize`) & Accessory Mount Rails (`WeaponAccessoryId`)
+### 2.2 Platform Size Classes (`WeaponPlatformSize`), Picatinny / M-LOK Rails (`WeaponRailSystemKind`) & Accessories (`WeaponAccessoryId`)
 
-The Equipment Builder groups man-portable firearms into 10 size classes (`PocketSidearm` through `AntiMaterielRifle`, plus `AntiTankLauncher`), each enforcing physical rail constraints:
+The Equipment Builder groups man-portable firearms into 10 size classes (`PocketSidearm` through `AntiMaterielRifle`, plus `AntiTankLauncher`) paired with a selectable **Rail Architecture (`WeaponRailSystemKind`)** governing how many accessories fit cleanly on each receiver zone:
 
-| Mount Slot (`WeaponMountSlot`) | Representative Attachments (`WeaponAccessoryId`) | Mechanical Effect | Chassis Constraints |
+| Rail System (`WeaponRailSystemKind`) | Slot Limits (`Top / Thm / Side / UB / Stk`) | Long Rail? | Mass / Cost | Typical Role |
+| :--- | :---: | :---: | :---: | :--- |
+| **`NoneSlickFrame`** | `0 / 0 / 0 / 0 / 0` | No | `+0 kg` / `$0` | Plain irons-only legacy frames or AT tubes. |
+| **`PistolOpticCutAndUnderRail`** | **`1 / 0 / 1 / 0 / 0`** | No | `+0 kg` / `$0` | Slide RMR optic cut + 1 dust-cover Picatinny slot (light or laser). |
+| **`MLokHandguardTopPicatinny`** | **`1 / 1 / 2 / 1 / 1`** | **Yes** | `+0 kg` / `$0` | Modern `3/6/9` M-LOK handguard + continuous top `MIL-STD-1913` rail. |
+| **`QuadRailPicatinny1913`** | **`1 / 1 / 3 / 2 / 1`** | **Yes** | `+0.18 kg` / `$180` | Full 4-sided `1913` Picatinny quad-rail for heavy multi-module rigs. |
+| **`PrecisionChassisMLokArca`** | **`1 / 1 / 3 / 2 / 1`** | **Yes** | `+0.26 kg` / `$450` | Free-float precision chassis with top Picatinny + M-LOK + ARCA tripod rail. |
+
+| Mount Slot (`WeaponMountSlot`) | Representative Attachments (`WeaponAccessoryId`) | Mechanical Effect | Chassis & Rail Constraints |
 | :--- | :--- | :--- | :--- |
-| **`TopOptic`** | `IronSights`, `MicroRedDotReflex`, `HoloMagnifier3x`, `Lpvo1To8VariableOptic`, `PrecisionLongRangeScope5To25`, `SmartBallisticComputerScope2035` | `-1` to `-4` Aim $\Delta_{\text{tool}}$; eyebox CQB penalty on magnified scopes | Magnified/smart scopes require long receiver rail (`PDW`/`Carbine`+). |
+| **`TopOptic`** | `IronSights`, `MicroRedDotReflex`, `HoloMagnifier3x`, `Lpvo1To8VariableOptic`, `PrecisionLongRangeScope5To25`, `SmartBallisticComputerScope2035`, **`SmartCounterUasOpticSmash2035`** | `-1` to `-4` Aim $\Delta_{\text{tool}}$; *SMASH* C-UAS sight grants **`-4` vs. moving drones** | Magnified/smart optics require long receiver rail (`PDW`/`Carbine`+). |
 | **`InlineThermal`** | `ClipOnThermalFlirWeaponSight` | Cooled FLIR overlay defeating darkness/smoke (`-2` Aim, `EMP`-vulnerable) | Requires forward long rail (`Carbine`, `Bullpup`, `BattleRifle`+). |
-| **`SideRail`** | `WeaponLightWhiteIr`, `IrLaserDesignatorPeq`, `OffsetBackupSights` | White/IR flood (`-1` CQB), IR laser (`-2` CQB under NVGs), `45°` irons | Offset irons require magnified-optic long rail. |
-| **`Underbarrel`** | `VerticalOrAngledForegrip`, `BipodOrShootingTripod`, `Underbarrel40mmLauncher` | `-1` to `-3` Recoil; `40mm` HEDP/Smoke/Sponge module (`+2` Snap crowding) | `40mm` UBGL allowed only on full-length `Carbine` / `BattleRifleDmr`. |
+| **`SideRail`** | `WeaponLightWhiteIr`, `IrLaserDesignatorPeq`, **`VisibleLaserPointer`**, **`PistolLightLaserCombo`**, `OffsetBackupSights` | White/IR flood (`-1` CQB), laser/IR (`-2` CQB), `45°` irons | Pistols carry **`1`** under-frame accessory (e.g., laser OR light+laser combo); `M-LOK` rifles carry `2` (`3` on Quad-Rail). |
+| **`Underbarrel`** | `VerticalOrAngledForegrip`, `BipodOrShootingTripod`, `Underbarrel40mmLauncher` | `-1` to `-3` Recoil; `40mm` **programmable C-UAS airburst** / HEDP / Smoke (`+2` Snap crowding) | Foregrip/bipod require `M-LOK`/Picatinny long forend; `40mm` UBGL requires full-length `Carbine`/`BattleRifleDmr`. |
 | **`Stock`** | `FoldingCollapsibleStock` | `-21 cm` folded OAL for pack/vehicle concealment; `-1` Recoil | Unavailable on fixed-frame sidearms, bullpups, or AT tubes. |
 
-Mounting **`> 1.2 kg`** forward of the receiver (`InlineThermal` + `SideRail` + `Underbarrel`) shifts Center of Gravity forward (`+1` Snap `TC`).
+Mounting **`> 1.2 kg`** forward of the receiver (`InlineThermal` + `SideRail` + `Underbarrel`) shifts Center of Gravity forward (`+1` Snap `TC`). Examples: a `ServiceSidearm` cleanly mounts **Red Dot + Under-Rail Visible Laser** (`1` Top + `1` Side); an `M-LOK` `Carbine` cleanly mounts **SMASH C-UAS Optic + Laser Pointer + Weapon Light + Vertical Foregrip + Folding Stock** (`1` Top + `2` Side + `1` UB + `1` Stock) with zero slot warnings.
 
 ### 2.3 Man-Portable Anti-Tank & Recoilless Launchers (`evaluate_anti_tank_weapon_design`)
 

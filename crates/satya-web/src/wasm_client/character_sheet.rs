@@ -45,12 +45,11 @@ use satya_engine::{
     CharacterCharacteristics, CharacteristicCode, ConditionImpact, ConditionSource, DebtTier,
     HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
     LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
-    SocialWoundKind, StructuralWoundTier,
-    TacticalPoolEnvelope, TacticalPoolParams, Triad, accumulate_exertion_marks,
-    build_amara_okafor_lifepath, build_linnea_cho_lifepath, build_mateo_vance_lifepath,
-    build_priya_nair_lifepath, compute_lifepath_baseline_from_config, compute_tactical_pool,
-    evaluate_acute_mental_trauma, evaluate_blood_loss_progression, evaluate_fatigue_level,
-    evaluate_loadout_summary, evaluate_physiological_status_conditions,
+    SocialWoundKind, StructuralWoundTier, TacticalPoolEnvelope, TacticalPoolParams, Triad,
+    accumulate_exertion_marks, build_amara_okafor_lifepath, build_linnea_cho_lifepath,
+    build_mateo_vance_lifepath, build_priya_nair_lifepath, compute_lifepath_baseline_from_config,
+    compute_tactical_pool, evaluate_acute_mental_trauma, evaluate_blood_loss_progression,
+    evaluate_fatigue_level, evaluate_loadout_summary, evaluate_physiological_status_conditions,
     initialize_universal_talents, lookup_field_gear_carry_defaults, resolve_hit_location_d20,
 };
 pub use satya_engine::{

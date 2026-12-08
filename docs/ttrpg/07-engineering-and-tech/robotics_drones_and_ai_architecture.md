@@ -11,23 +11,28 @@ In the *Awakened* 2035 setting, autonomous drones, tracked breaching crawlers, A
 
 ![Morphology Systems QPed-590 — Segmented-spine quadruped flexing mid-climb with clawed traction paws, bi-camera stereo optics, and modular harness](../../assets/65_qped590_segmented_quadruped_action.jpg#half)
 
-### 1.1 Drone & UGV Chassis Catalog (`DroneChassisClass`)
+### 1.1 Drone, Counter-UAS & UGV Chassis Catalog (`DroneChassisClass`)
 
-Pick a quadruped, tracked, aerial VTOL, or non-VTOL fixed-wing chassis from the 11-entry catalog, then configure Optics (`DroneOpticsKind`), Control Link (`FlyByWireFiberTether`, `RfEncryptedFhss`, `PointToPointLaserOrDirectional`, `AutonomousOnboardAi`), Powerplant (`DronePowerplantKind`), Cooling (`DroneCoolingSystemKind`), Actuators/Artificial Muscles (`DroneActuatorKind`), and hardpoint modules up to **`Max Payload (kg)`** and optional chassis armor (`+0..+4 PR`):
+Pick a quadruped, tracked, aerial VTOL, tilt-rotor hybrid, fixed-wing prop/delta, automated C-UAS turret, or maritime USV chassis from the 16-entry catalog, then configure Optics (`DroneOpticsKind`), Control Link (`FlyByWireFiberTether`, `RfEncryptedFhss`, `PointToPointLaserOrDirectional`, `AutonomousOnboardAi`), Powerplant (`DronePowerplantKind`), Cooling (`DroneCoolingSystemKind`), Actuators/Artificial Muscles (`DroneActuatorKind`), and hardpoint modules up to **`Max Payload (kg)`** and optional chassis armor (`+0..+4 PR`):
 
 | Chassis (`DroneChassisClass`) | Locomotion | Base Mass | Max Payload | Base Energy | Base Draw | Top Speed | `PR` / `SI` | `HEA` | Hardpoints (`C/U/W`) | Cost | `[Access]` |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`MicroScoutQuadrotor`** | Aerial VTOL | `0.25 kg` | `0.15 kg` | `18 Wh` | `22 W` | `12.0 m/s` | `0 / 1` | **`+2`** | `0 / 0 / 0` | `$650` | Class I |
 | **`TacticalQuadrotorFpv`** | Aerial VTOL | `1.80 kg` | `1.50 kg` | `95 Wh` | `140 W` | `28.0 m/s` | `1 / 2` | `-2` | `1 / 1 / 1` | `$3,200` | Class I |
+| **`CounterUasSprintInterceptor`** | Aerial VTOL | `1.40 kg` | `1.80 kg` | `75 Wh` | `380 W` | **`48.0 m/s`** | `1 / 2` | `-3` | `1 / 1 / 1` | `$4,800` | Class II |
 | **`MediumTacticalHexacopter`** | Aerial VTOL | `6.50 kg` | `4.50 kg` | `380 Wh` | `390 W` | `24.0 m/s` | `1 / 3` | `-3` | `2 / 2 / 1` | `$14,500` | Class II |
 | **`HeavyCargoOrWeaponVtol`** | Aerial VTOL | `18.0 kg` | `12.0 kg` | `850 Wh` | `950 W` | `24.0 m/s` | `2 / 5` | `-6` | `2 / 2 / 2` | `$55,000` | Class III |
-| **`MicroFixedWingGlider`** | Non-VTOL Wing | `1.40 kg` | `0.60 kg` | `110 Wh` | `28 W` | `22.0 m/s` | `0 / 2` | **`+2`** | `1 / 1 / 0` | `$4,200` | Class I |
-| **`FixedWingReconUav`** | Non-VTOL Wing | `4.50 kg` | `2.50 kg` | `240 Wh` | `85 W` | `34.0 m/s` | `1 / 3` | `0` | `2 / 1 / 0` | `$12,000` | Class II |
+| **`InfantryBackpackTiltRotor`** | Tilt-Rotor VTOL | `2.80 kg` | `1.40 kg` | `220 Wh` | `75 W` | `22.0 m/s` | `1 / 2` | **`+1`** | `1 / 1 / 0` | `$18,500` | Class II |
+| **`TacticalTiltRotorVtol`** | Tilt-Rotor VTOL | `9.50 kg` | `5.50 kg` | `680 Wh` | `185 W` | `28.0 m/s` | `2 / 4` | `0` | `2 / 2 / 1` | `$48,000` | Class III |
+| **`MicroFixedWingGlider`** | Non-VTOL Prop | `1.40 kg` | `0.60 kg` | `110 Wh` | `28 W` | `22.0 m/s` | `0 / 2` | **`+2`** | `1 / 1 / 0` | `$4,200` | Class I |
+| **`FixedWingReconUav`** | Non-VTOL Prop | `4.50 kg` | `2.50 kg` | `240 Wh` | `85 W` | `34.0 m/s` | `1 / 3` | `0` | `2 / 1 / 0` | `$12,000` | Class II |
 | **`TacticalLoiteringDelta`** | Non-VTOL Delta | `11.0 kg` | `5.50 kg` | `520 Wh` | `195 W` | `42.0 m/s` | `2 / 4` | `-2` | `2 / 1 / 1` | `$29,000` | Class III |
 | **`LightScoutQuadruped`** | Quadruped | `11.0 kg` | `4.00 kg` | `320 Wh` | `110 W` | `4.8 m/s` | `2 / 4` | `0` | `2 / 1 / 0` | `$26,000` | Class II |
 | **`QuadrupedGroundUgw`** | Quadruped | `28.0 kg` | `14.0 kg` | `680 Wh` | `220 W` | `5.5 m/s` | `3 / 6` | `-1` | `2 / 2 / 1` | `$42,000` | Class II |
 | **`HeavyArmedQuadruped`** | Quadruped | `54.0 kg` | `26.0 kg` | `1,250 Wh` | `360 W` | `4.5 m/s` | `5 / 9` | `-2` | `2 / 3 / 2` | `$88,000` | Class III |
 | **`TrackedBreacherUgw`** | Tracked UGV | `65.0 kg` | `35.0 kg` | `1,400 Wh` | `380 W` | `4.0 m/s` | `6 / 10` | `-4` | `2 / 3 / 2` | `$78,000` | Class III |
+| **`CounterUasMiniTurretRws`** | Automated Turret | `38.0 kg` | `20.0 kg` | `1,200 Wh` | `180 W` | `0.0 m/s` | `4 / 8` | `+1` | `2 / 2 / 2` | `$54,000` | Class III |
+| **`MaritimeStrikeOrReconUsv`** | Maritime USV | `45.0 kg` | `25.0 kg` | `2,400 Wh` | `420 W` | `16.0 m/s` | `3 / 8` | `-2` | `2 / 2 / 2` | `$62,000` | Class III |
 
 ![Fixed-Wing Prop & Tilt-Rotor UAVs — Tactical tilt-rotor VTOL transition drone on an overcast apron beneath a twin-boom pusher-prop endurance recon UAV and a swept-wing pusher-prop loitering delta drone](../../assets/93_prop_and_tiltrotor_aerial_drones_style_b.jpg#half)
 
@@ -50,6 +55,11 @@ Pick a quadruped, tracked, aerial VTOL, or non-VTOL fixed-wing chassis from the 
 | **`AirGapPhysicalTapProbe`** | Utility | `0.45 kg` | `6 W` | `—` | Extendable RJ45 / fiber-bend probe to physically tap air-gapped bays. | `$3,100` | Class II |
 | **`LightweightWeaponMount`** | Weapon | `4.50 kg` | `25 W` | `—` | Gyro-stabilized recoil mount (requires recoil-rated chassis). | `$14,000` | Class III |
 | **`DisposableAtOrLoiterWarhead`** | Weapon | `2.80 kg` | `4 W` | `—` | Shaped-charge / frag loitering warhead. | `$6,500` | Class III |
+| **`CounterUasCaptureNetPod`** | Weapon | `0.55 kg` | `8 W` | `—` | Ballistic Kevlar capture net (`2–18 m`) fouling attacker rotors. | `$1,800` | Class I |
+| **`CounterUasMicroMissilePod`** | Weapon | `3.60 kg` | `12 W` | `—` | Dual `<2 kg` guided C-UAS micro-missiles (*Mark I* class). | `$16,500` | Class III |
+| **`OpticalLaserDazzlerPod`** | Comms/EW | `0.75 kg` | `35 W` | `—` | Speed-of-light CMOS/LWIR seeker dazzler (`0 R_DF`). | `$7,400` | Class II |
+| **`CompactHpmCounterSwarmPod`** | Comms/EW | `6.50 kg` | `420 W` | `—` | Solid-state GaN HPM emitter defeating fiber/AI swarms. | `$42,000` | Class III |
+| **`PassiveAcousticDroneArray`** | Optics | `0.30 kg` | `6 W` | `—` | 3D TinyML rotor-harmonic microphone array (`0 R_DF`). | `$2,200` | Class I |
 
 - **Powerplant & Chemistry (`DronePowerplantKind`)**: Standard `LiPoStandard` (`1.0x Wh`), `SiliconAnodeLiIon` (`1.45x Wh`), fire-resistant `SolidStateLiMetal2035` (`1.9x Wh`), `HydrogenPemFuelCell` (`3.4x Wh`), `MicroIceTwoStrokeGas` (`5.5x Wh` endurance on larger fixed-wing/VTOL/ground frames, **`-6 HEA` loud**, **`+5 LWIR` thermal plume**, `2.4x` waste heat), and `HybridIceGeneratorElectric` (`3.8x Wh` with silent electric sprint).
 - **Thermal Dissipation & Cooling (`DroneCoolingSystemKind`)**: High-draw AI cores, ICE powerplants, and Joule-heated actuators must balance waste heat against chassis cooling (`PassiveHeatsinkAirflow` `1.0x`, `ForcedAirDuctedBlower` `1.65x`, `LiquidMicroChannelLoop` `2.75x`, or baffled `PhaseChangeThermalSinkBaffled` `2.2x` and **`-3 LWIR`** stealth). Thermal deficit throttles top speed (`0.80x`) and adds **`+2 LWIR`** signature.
@@ -82,6 +92,16 @@ Called shots (`+2` to `+4` $\Delta_{\text{ext}}$ depending on chassis size) or r
 | **`ChassisFrame`** | Standard `SI` loss (`remaining_si == 0 => Destroyed`) | Reduces `SI` by `max(1, 1 + floor((RawImpact - PR) / 3))`; `>= PR + 4` blunt deals `1 SI`. |
 
 - **EMP & Directed High-Voltage Arc Surges**: Any EMP grenade or high-voltage arc against an **unshielded** chassis forces an immediate **`40-Tick` (`10.0 s`) reboot** and degrades autonomy; **EMP-hardened** chassis recover in **`8 Ticks` (`2.0 s`)** without losing motor stabilization.
+
+### 2.1 Layered Counter-Drone (`C-UAS`) Doctrine: Infantry, Armor & Maritime
+
+When autonomous onboard AI vision/SLAM or fiber-optic spools defeat classic RF link jamming, 2035 defense shifts to **passive acoustic detection**, **sensor-layer blinding**, and **cost-sustainable point kinetics**:
+
+| Domain | Primary Threat | Layered 2035 Counter-UAS Stack | Key Trade-Off |
+| :--- | :--- | :--- | :--- |
+| **Dismounted Infantry** | Low-altitude FPVs & autonomous quadcopters | - **Personal TinyML Acoustic Detectors** (`0 R_DF` silent rotor warning).<br>- **Smart-Scope Carbines** (*SMASH*-class optical fire-control, `-4` $\Delta_{\text{tool}}$ vs. aerial drones).<br>- **Semi-Auto Shotguns + Tungsten Shot** (`30–60 m` last-ditch spread) & **`40 mm` Programmable Airburst** (`50–400 m`).<br>- **Sprint Interceptor Quads (`48 m/s`)** + **Ballistic Capture Nets** & **Fiber-Snagging Barbed Wire**. | Zero radar signature preserves stealth; shotguns and nets saturate rapidly under multi-drone swarms. |
+| **Vehicles & Armor** | Steep top-attack FPVs & loitering deltas | - **Autonomous Mini-Turrets / RWS** (*Bullfrog* AI `.50`/MG stations & *Inferno* zero-latency multi-barrel arrays).<br>- **Zenith-Upgraded Hard-Kill APS** (*Trophy AI* / *Iron Fist*) + **`30 mm` AHEAD Airburst** (*Skyranger* tungsten clouds).<br>- **Palletized `70 mm` Laser Rockets** (*VAMPIRE* / *APKWS*) + **`<2 kg` Micro-Missiles** (*Frankenburg Mark I*) + **Vehicle `HPM`** (*Leonidas*). | Hard-kill APS carries finite magazines (`4–8` shots/side); HPM requires heavy `400+ W` burst power. |
+| **Naval & Coastal** | Saturation aerial swarms & explosive **USVs** | - **High-Energy Lasers (`HEL`)** (`100 kW` *DragonFire* / *Iron Beam* class, `~$10/shot`).<br>- **Naval AI RWS & Airburst CIWS** + **Shipboard HPM** + **EO/IR-Acoustic Sea-Skimmer Fusion**. | Lasers attenuate sharply in fog, sea spray, or multispectral thermal smoke; kinetic fallback remains mandatory. |
 
 ---
 

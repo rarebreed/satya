@@ -2232,8 +2232,8 @@ fn test_engineering_workshop_custom_firearm_melee_armor_and_quirks() {
 
 #[test]
 fn test_modular_drones_chassis_trauma_ai_codesign_debt_and_cyber_prosthetics() {
-    assert_eq!(canonical_drone_chassis_catalog().len(), 11);
-    assert_eq!(canonical_drone_module_catalog().len(), 13);
+    assert_eq!(canonical_drone_chassis_catalog().len(), 16);
+    assert_eq!(canonical_drone_module_catalog().len(), 18);
     assert_eq!(canonical_ai_architecture_catalog().len(), 5);
     assert_eq!(canonical_cyber_augment_catalog().len(), 8);
 
@@ -2380,9 +2380,9 @@ fn test_modular_drones_chassis_trauma_ai_codesign_debt_and_cyber_prosthetics() {
 fn test_electronic_warfare_surveillance_ecm_eccm_triangulation_and_ew_designer() {
     assert_eq!(canonical_surveillance_node_catalog().len(), 7);
     assert_eq!(NetworkIntrusionPhase::ALL.len(), 4);
-    assert_eq!(canonical_ecm_method_catalog().len(), 6);
-    assert_eq!(canonical_eccm_hardening_catalog().len(), 5);
-    assert_eq!(EwHardwareRole::ALL.len(), 5);
+    assert_eq!(canonical_ecm_method_catalog().len(), 9);
+    assert_eq!(canonical_eccm_hardening_catalog().len(), 6);
+    assert_eq!(EwHardwareRole::ALL.len(), 8);
 
     // Hard Air-Gap enforcement: remote exploit blocked, physical tap succeeds
     let airgap_blocked = evaluate_network_or_sensor_intrusion(NetworkIntrusionInput {
@@ -2469,6 +2469,36 @@ fn test_electronic_warfare_surveillance_ecm_eccm_triangulation_and_ew_designer()
     assert!(!fiber_immune.jam_or_spoof_succeeded);
     assert!(!fiber_immune.target_uplink_severed);
     assert_eq!(fiber_immune.forced_metabolic_mode, None);
+
+    // HPM bypasses fiber-optic RF link immunity; Optical dazzler attacks vision with 0 R_DF
+    let hpm_vs_fiber = evaluate_ecm_vs_eccm_contest(EwContestInput {
+        ecm: EcmMethodId::HighPowerMicrowaveHpmBurst,
+        eccm: EccmHardeningId::OpticalLaserOrFiberTether,
+        distance_m: 40.0,
+        active_duration_min: 1.0,
+        operator_control_c: 15,
+        internal_mod: 0,
+        operator_pairs: &[(16, 15), (15, 14)],
+        gm_pair: (5, 5),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
+    assert!(!hpm_vs_fiber.blocked_by_optical_or_fiber_immunity);
+    assert!(hpm_vs_fiber.jam_or_spoof_succeeded);
+    assert!(hpm_vs_fiber.target_uplink_severed);
+
+    let dazzler_vs_fiber = evaluate_ecm_vs_eccm_contest(EwContestInput {
+        ecm: EcmMethodId::OpticalLaserSeekerDazzler,
+        eccm: EccmHardeningId::FaradayHpmHardenedChassis,
+        distance_m: 120.0,
+        active_duration_min: 1.0,
+        operator_control_c: 15,
+        internal_mod: 0,
+        operator_pairs: &[(16, 15), (15, 14)],
+        gm_pair: (5, 5),
+        tie_rule: ContestedTieRule::HybridSignedMargin,
+    });
+    assert!(!dazzler_vs_fiber.blocked_by_optical_or_fiber_immunity);
+    assert_eq!(dazzler_vs_fiber.triangulation_signature_r_df, 0);
 
     // Ch. 24 Worked Example 3: Custom Baffled PortableJammerPod (CNC Masterwork vs FieldBench Rushed)
     let cnc_pod = evaluate_custom_ew_hardware_design(&CustomEwHardwareBlueprint {
@@ -2729,29 +2759,78 @@ fn test_equipment_builder_weapons_drones_ew_and_portable_computing() {
     assert!(!sidearm_invalid.mount_warnings.is_empty());
     assert_eq!(sidearm_invalid.combined_aim_delta_tool, -2);
 
+    // Pistol + RMR Red Dot + Under-Rail Laser fits cleanly (1 Top + 1 Side); 2nd side-rail accessory warns
+    let sidearm_bp = CustomFirearmBlueprint {
+        name: "Sidearm + Laser",
+        caliber: sidearm_defaults.default_caliber,
+        bullet: BulletConstructionKind::HollowPointJhp,
+        handload_quality_q: 0.0,
+        action_type: sidearm_defaults.default_action,
+        feed_type: sidearm_defaults.default_feed,
+        capacity_rounds: sidearm_defaults.default_capacity,
+        barrel_length_cm: sidearm_defaults.barrel_length_cm,
+        overall_length_cm: sidearm_defaults.overall_length_cm,
+        unloaded_weight_kg: sidearm_defaults.unloaded_weight_kg,
+        barrel_mounting: sidearm_defaults.barrel_mounting,
+        muzzle_device: MuzzleDeviceType::BareCrown,
+        center_of_gravity: sidearm_defaults.center_of_gravity,
+        requested_tolerance_tau: 0.0,
+        requested_barrel_quality_q: 0.5,
+        requested_mfg_quality_q: 0,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    };
+    let sidearm_laser_ok = evaluate_weapon_with_rail_accessories(
+        &sidearm_bp,
+        WeaponPlatformSize::ServiceSidearm,
+        WeaponRailSystemKind::PistolOpticCutAndUnderRail,
+        &[
+            WeaponAccessoryId::MicroRedDotReflex,
+            WeaponAccessoryId::VisibleLaserPointer,
+        ],
+        25.0,
+    );
+    assert!(sidearm_laser_ok.mount_warnings.is_empty());
+    assert_eq!(sidearm_laser_ok.rail_slots_used, [1, 0, 1, 0, 0]);
+
+    let sidearm_overpacked = evaluate_weapon_with_rail_accessories(
+        &sidearm_bp,
+        WeaponPlatformSize::ServiceSidearm,
+        WeaponRailSystemKind::PistolOpticCutAndUnderRail,
+        &[
+            WeaponAccessoryId::MicroRedDotReflex,
+            WeaponAccessoryId::VisibleLaserPointer,
+            WeaponAccessoryId::WeaponLightWhiteIr,
+        ],
+        25.0,
+    );
+    assert!(!sidearm_overpacked.mount_warnings.is_empty());
+
     let carbine_defaults = WeaponPlatformSize::Carbine.defaults();
+    let carbine_bp = CustomFirearmBlueprint {
+        name: "Carbine Kitted",
+        caliber: carbine_defaults.default_caliber,
+        bullet: BulletConstructionKind::ArmorPiercingAp,
+        handload_quality_q: 0.5,
+        action_type: carbine_defaults.default_action,
+        feed_type: carbine_defaults.default_feed,
+        capacity_rounds: carbine_defaults.default_capacity,
+        barrel_length_cm: carbine_defaults.barrel_length_cm,
+        overall_length_cm: carbine_defaults.overall_length_cm,
+        unloaded_weight_kg: carbine_defaults.unloaded_weight_kg,
+        barrel_mounting: carbine_defaults.barrel_mounting,
+        muzzle_device: MuzzleDeviceType::SoundSuppressor,
+        center_of_gravity: carbine_defaults.center_of_gravity,
+        requested_tolerance_tau: 0.5,
+        requested_barrel_quality_q: 1.0,
+        requested_mfg_quality_q: 1,
+        workshop: WorkshopFacilityTier::CommercialCncMachineShop,
+        complexity: ProjectClockComplexity::CustomSubassembly,
+        build_outcome: BuildOutcomeQuality::CleanStandard,
+    };
     let carbine_kitted = evaluate_weapon_with_accessories(
-        &CustomFirearmBlueprint {
-            name: "Carbine Kitted",
-            caliber: carbine_defaults.default_caliber,
-            bullet: BulletConstructionKind::ArmorPiercingAp,
-            handload_quality_q: 0.5,
-            action_type: carbine_defaults.default_action,
-            feed_type: carbine_defaults.default_feed,
-            capacity_rounds: carbine_defaults.default_capacity,
-            barrel_length_cm: carbine_defaults.barrel_length_cm,
-            overall_length_cm: carbine_defaults.overall_length_cm,
-            unloaded_weight_kg: carbine_defaults.unloaded_weight_kg,
-            barrel_mounting: carbine_defaults.barrel_mounting,
-            muzzle_device: MuzzleDeviceType::SoundSuppressor,
-            center_of_gravity: carbine_defaults.center_of_gravity,
-            requested_tolerance_tau: 0.5,
-            requested_barrel_quality_q: 1.0,
-            requested_mfg_quality_q: 1,
-            workshop: WorkshopFacilityTier::CommercialCncMachineShop,
-            complexity: ProjectClockComplexity::CustomSubassembly,
-            build_outcome: BuildOutcomeQuality::CleanStandard,
-        },
+        &carbine_bp,
         WeaponPlatformSize::Carbine,
         &[
             WeaponAccessoryId::Lpvo1To8VariableOptic,
@@ -2763,6 +2842,76 @@ fn test_equipment_builder_weapons_drones_ew_and_portable_computing() {
     assert!(carbine_kitted.mount_warnings.is_empty());
     assert!(carbine_kitted.grants_thermal_flir);
     assert!(carbine_kitted.folded_oal_cm < carbine_kitted.extended_oal_cm);
+
+    // M-LOK Carbine + SMASH Smart C-UAS Optic + Laser + Light + Foregrip + Folding Stock fits with 0 warnings
+    let cuas_carbine = evaluate_weapon_with_rail_accessories(
+        &carbine_bp,
+        WeaponPlatformSize::Carbine,
+        WeaponRailSystemKind::MLokHandguardTopPicatinny,
+        &[
+            WeaponAccessoryId::SmartCounterUasOpticSmash2035,
+            WeaponAccessoryId::VisibleLaserPointer,
+            WeaponAccessoryId::WeaponLightWhiteIr,
+            WeaponAccessoryId::VerticalOrAngledForegrip,
+            WeaponAccessoryId::FoldingCollapsibleStock,
+        ],
+        150.0,
+    );
+    assert!(cuas_carbine.mount_warnings.is_empty());
+    assert!(cuas_carbine.has_smart_cuas_optic);
+    assert_eq!(cuas_carbine.rail_slots_used, [1, 0, 2, 1, 1]);
+
+    // New Tilt-Rotor, C-UAS Interceptor, Mini-Turret RWS & Maritime USV builds
+    let backpack_tilt = evaluate_modular_drone_design(
+        DroneChassisClass::InfantryBackpackTiltRotor,
+        &[
+            DroneModuleId::MeshRelayTransceiver,
+            DroneModuleId::PassiveAcousticDroneArray,
+        ],
+        0,
+        15.0,
+    );
+    assert!(backpack_tilt.airworthy_or_mobile);
+    assert_eq!(
+        backpack_tilt.chassis.spec().locomotion,
+        DroneLocomotionKind::AerialTiltRotorVtol
+    );
+
+    let sprint_interceptor = evaluate_modular_drone_design(
+        DroneChassisClass::CounterUasSprintInterceptor,
+        &[DroneModuleId::CounterUasCaptureNetPod],
+        0,
+        20.0,
+    );
+    assert!(sprint_interceptor.airworthy_or_mobile);
+    assert!(sprint_interceptor.effective_top_speed_mps > 45.0);
+
+    let mini_turret = evaluate_modular_drone_design(
+        DroneChassisClass::CounterUasMiniTurretRws,
+        &[
+            DroneModuleId::LightweightWeaponMount,
+            DroneModuleId::OpticalLaserDazzlerPod,
+            DroneModuleId::PassiveAcousticDroneArray,
+        ],
+        1,
+        40.0,
+    );
+    assert!(mini_turret.airworthy_or_mobile);
+
+    let usv = evaluate_modular_drone_design(
+        DroneChassisClass::MaritimeStrikeOrReconUsv,
+        &[
+            DroneModuleId::SatcomBurstRelay,
+            DroneModuleId::CounterUasMicroMissilePod,
+        ],
+        1,
+        30.0,
+    );
+    assert!(usv.airworthy_or_mobile);
+    assert_eq!(
+        usv.chassis.spec().locomotion,
+        DroneLocomotionKind::MaritimeSurfaceUsv
+    );
 
     let atgm = evaluate_anti_tank_weapon_design(&AntiTankWeaponBlueprint {
         name: "Top-Attack Guided ATGM".to_string(),

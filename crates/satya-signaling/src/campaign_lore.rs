@@ -235,7 +235,11 @@ pub async fn list_public_lore_handler(
     State(state): State<Arc<SignalingAppState>>,
 ) -> Json<CampaignLoreCatalogResponse> {
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
-    Json(build_lore_catalog_response(&pack, campaign_workspace_root(), false))
+    Json(build_lore_catalog_response(
+        &pack,
+        campaign_workspace_root(),
+        false,
+    ))
 }
 
 /// Reads an allow-listed `PUBLIC` campaign lore chapter (`GET /api/campaign/lore/chapter?path=...`).

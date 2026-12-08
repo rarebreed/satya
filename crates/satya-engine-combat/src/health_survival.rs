@@ -18,13 +18,13 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::status_and_triage::StructuralWoundTier;
 use satya_engine_core::characteristics::compute_wound_shock_resistance_score;
 use satya_engine_core::contested_cascade::ContestedTieRule;
 use satya_engine_core::impl_static_catalog;
 use satya_engine_core::primitives::{
     ConditionImpact, ConditionSource, ContestedCheck, StaticCatalog, TieredSaveEval, Triad,
 };
-use crate::status_and_triage::StructuralWoundTier;
 
 // ============================================================================
 // 1. Hit Locations & Called Shots (`docs/ttrpg/06-health-and-survival/health_and_trauma.md` §1.1–§1.2)

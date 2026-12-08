@@ -9,12 +9,12 @@ use std::collections::BTreeMap;
 use satya_schema::SkillId;
 use serde::{Deserialize, Serialize};
 
+pub use crate::lifepath_specialties::*;
+use crate::skills_trees::SkillAccessTier;
 use satya_engine_core::characteristics::{
     CharacterAptitudes, CharacterCharacteristics, compute_academic_study_controller,
 };
 use satya_engine_core::define_coded_enum;
-pub use crate::lifepath_specialties::*;
-use crate::skills_trees::SkillAccessTier;
 
 /// Inputs from prior Lifepath stages used to evaluate Stage 5 Career Term entry & starting echelon.
 #[derive(Debug, Clone, Copy)]

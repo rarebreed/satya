@@ -452,7 +452,12 @@ mod router_assets_tests {
         let h = TestHarness::new("satya_assets").await;
 
         let (status, bytes) = h
-            .json_request("GET", "/assets/textures/map2d/grass_meadow.webp", None, None)
+            .json_request(
+                "GET",
+                "/assets/textures/map2d/grass_meadow.webp",
+                None,
+                None,
+            )
             .await;
         assert_eq!(status, StatusCode::OK);
         assert!(bytes.len() > 128 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP");

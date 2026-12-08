@@ -419,7 +419,10 @@ fn replace_case_insensitive(haystack: &str, needle_lower: &str, replacement: &st
     }
     let mut search_from = 0;
     while search_from <= result.len() {
-        let Some(pos) = result[search_from..].to_ascii_lowercase().find(needle_lower) else {
+        let Some(pos) = result[search_from..]
+            .to_ascii_lowercase()
+            .find(needle_lower)
+        else {
             break;
         };
         let abs_start = search_from + pos;

@@ -17,8 +17,8 @@ use crate::dice_pools::{
 };
 use crate::dice_probabilities::{
     CarryMode, CascadeDpResult, CascadeEventContext, CascadeEventRollSummary, CascadeOutcomeKind,
-    CascadeRollConfig, CascadeRollOutcome, CascadeStepTrace, CascadeTaskParams,
-    MarginAggregation, build_cascade_mechanics_event, evaluate_cascade_roll, run_cascade_dp,
+    CascadeRollConfig, CascadeRollOutcome, CascadeStepTrace, CascadeTaskParams, MarginAggregation,
+    build_cascade_mechanics_event, evaluate_cascade_roll, run_cascade_dp,
 };
 // ---------------------------------------------------------------------------
 // 10. Contested & Hybrid-Contested 2d20xN Cascade Resolution Engine
@@ -357,7 +357,8 @@ pub fn classify_contested_outcome(
 }
 
 fn cascade_joint_outcome_pmf(params: &CascadeTaskParams) -> HashMap<(i32, i32, i32), f64> {
-    let CascadeDpResult { state_probs, .. } = run_cascade_dp(params.skill_level, &params.roll_config());
+    let CascadeDpResult { state_probs, .. } =
+        run_cascade_dp(params.skill_level, &params.roll_config());
 
     let mut joint: HashMap<(i32, i32, i32), f64> = HashMap::new();
     for (&(_mod, succ, raw_botch, min_miss_tier), &prob) in &state_probs {

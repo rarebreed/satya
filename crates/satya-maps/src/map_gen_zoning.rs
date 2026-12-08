@@ -19,9 +19,7 @@ use satya_schema::{
 
 use crate::map_dressing::{make_prop, prop_spec};
 use crate::map_gen_commercial::{StoreUnitRequest, generate_store_unit};
-use crate::map_gen_common::{
-    FloorDraft, FloorStack, PartitionStyle, PlaceSpec, safe_x_span,
-};
+use crate::map_gen_common::{FloorDraft, FloorStack, PartitionStyle, PlaceSpec, safe_x_span};
 use crate::map_gen_residential::{
     CardinalEntry, FloorContent, HomeLotRequest, LotBox, generate_home_in_lot,
 };
@@ -265,21 +263,44 @@ fn dress_compact_apartment_unit(draft: &mut FloorDraft<'_>, bay: LotBox, idx: us
     };
     let y_hi = (bay.y0 + 1).min(bay.y1 - 1);
     let _ = draft.try_place_in_bay(bay, PlaceSpec::at(bed_kind, bay.x0, bay.y0), s + 1);
-    let _ = draft.try_place_in_bay(bay, PlaceSpec::at(PropKind::Toilet, bay.x1 - 1, bay.y0), s + 2);
-    let _ = draft.try_place_in_bay(bay, PlaceSpec::rot(PropKind::BathroomSink, bay.x1 - 1, y_hi, 90), s + 3);
     let _ = draft.try_place_in_bay(
         bay,
-        PlaceSpec::len(PropKind::KitchenCounter, bay.x0, bay.y1 - 1, 0, bay.w().clamp(1, 2)),
+        PlaceSpec::at(PropKind::Toilet, bay.x1 - 1, bay.y0),
+        s + 2,
+    );
+    let _ = draft.try_place_in_bay(
+        bay,
+        PlaceSpec::rot(PropKind::BathroomSink, bay.x1 - 1, y_hi, 90),
+        s + 3,
+    );
+    let _ = draft.try_place_in_bay(
+        bay,
+        PlaceSpec::len(
+            PropKind::KitchenCounter,
+            bay.x0,
+            bay.y1 - 1,
+            0,
+            bay.w().clamp(1, 2),
+        ),
         s + 4,
     );
     if bay.w() >= 4 {
         let _ = draft.try_place_in_bay(
             bay,
-            PlaceSpec::rot(PropKind::Sofa, (bay.x0 + 1).min(bay.x1 - 2), bay.y1 - 1, 180),
+            PlaceSpec::rot(
+                PropKind::Sofa,
+                (bay.x0 + 1).min(bay.x1 - 2),
+                bay.y1 - 1,
+                180,
+            ),
             s + 5,
         );
     }
-    let _ = draft.try_place_in_bay(bay, PlaceSpec::rot(PropKind::Desk, bay.x1 - 1, bay.y1 - 1, 90), s + 6);
+    let _ = draft.try_place_in_bay(
+        bay,
+        PlaceSpec::rot(PropKind::Desk, bay.x1 - 1, bay.y1 - 1, 90),
+        s + 6,
+    );
     let _ = draft.try_place_in_bay(bay, PlaceSpec::at(PropKind::TrashCan, bay.x0, y_hi), s + 7);
 }
 
@@ -298,8 +319,13 @@ fn build_apartment_slab_floor(
 
     // Concrete exterior perimeter with stairwell/courtyard double entries on 1F.
     draft.enclose_rect(slab, MaterialClass::ConcreteBlock, 3, None);
-    let drywall_wood = PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
-    let block_wood = PartitionStyle::solid(MaterialClass::ConcreteBlock, false, MaterialClass::SolidWood);
+    let drywall_wood =
+        PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
+    let block_wood = PartitionStyle::solid(
+        MaterialClass::ConcreteBlock,
+        false,
+        MaterialClass::SolidWood,
+    );
 
     let horiz_corr = slab.w() >= slab.h() && slab.h() >= 6;
     let corr_box = if horiz_corr {
@@ -309,12 +335,20 @@ fn build_apartment_slab_floor(
         if floor_idx == 0 {
             for x in [slab.x0, slab.x1] {
                 for dy in 0..2 {
-                    draft.upsert(x, cy0 + dy, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass);
+                    draft.upsert(
+                        x,
+                        cy0 + dy,
+                        EdgeSide::West,
+                        WallEdgeKind::DoorOpen,
+                        MaterialClass::Glass,
+                    );
                 }
             }
         }
         let n_cols = (slab.w() / 4).clamp(2, 4);
-        let xs: Vec<i32> = (0..=n_cols).map(|i| slab.x0 + (slab.w() * i) / n_cols).collect();
+        let xs: Vec<i32> = (0..=n_cols)
+            .map(|i| slab.x0 + (slab.w() * i) / n_cols)
+            .collect();
         let ndoors: Vec<i32> = xs.windows(2).map(|win| (win[0] + win[1]) / 2).collect();
         let sdoors: Vec<i32> = xs
             .windows(2)
@@ -328,11 +362,30 @@ fn build_apartment_slab_floor(
         }
         let stair_x = slab.x0 + 1;
         let elev_x = (slab.x1 - 3).max(stair_x + 3);
-        draft.props.push(make_prop(PropKind::Stairwell, stair_x, cy0, 90, None, s));
-        draft.props.push(make_prop(PropKind::ElevatorCar, elev_x, cy0, 0, None, s + 1));
+        draft
+            .props
+            .push(make_prop(PropKind::Stairwell, stair_x, cy0, 90, None, s));
+        draft.props.push(make_prop(
+            PropKind::ElevatorCar,
+            elev_x,
+            cy0,
+            0,
+            None,
+            s + 1,
+        ));
         for (i, win) in xs.windows(2).enumerate() {
-            dress_compact_apartment_unit(&mut draft, LotBox::new(win[0], slab.y0, win[1], cy0), i * 2, s + 20 + i as u32 * 13);
-            dress_compact_apartment_unit(&mut draft, LotBox::new(win[0], cy1, win[1], slab.y1), i * 2 + 1, s + 90 + i as u32 * 13);
+            dress_compact_apartment_unit(
+                &mut draft,
+                LotBox::new(win[0], slab.y0, win[1], cy0),
+                i * 2,
+                s + 20 + i as u32 * 13,
+            );
+            dress_compact_apartment_unit(
+                &mut draft,
+                LotBox::new(win[0], cy1, win[1], slab.y1),
+                i * 2 + 1,
+                s + 90 + i as u32 * 13,
+            );
         }
         LotBox::new(slab.x0, cy0, slab.x1, cy1)
     } else {
@@ -342,12 +395,20 @@ fn build_apartment_slab_floor(
         if floor_idx == 0 {
             for y in [slab.y0, slab.y1] {
                 for dx in 0..2 {
-                    draft.upsert(cx0 + dx, y, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
+                    draft.upsert(
+                        cx0 + dx,
+                        y,
+                        EdgeSide::North,
+                        WallEdgeKind::DoorOpen,
+                        MaterialClass::Glass,
+                    );
                 }
             }
         }
         let n_rows = (slab.h() / 4).clamp(2, 4);
-        let ys: Vec<i32> = (0..=n_rows).map(|i| slab.y0 + (slab.h() * i) / n_rows).collect();
+        let ys: Vec<i32> = (0..=n_rows)
+            .map(|i| slab.y0 + (slab.h() * i) / n_rows)
+            .collect();
         let wdoors: Vec<i32> = ys.windows(2).map(|win| (win[0] + win[1]) / 2).collect();
         let edoors: Vec<i32> = ys
             .windows(2)
@@ -361,11 +422,30 @@ fn build_apartment_slab_floor(
         }
         let stair_y = slab.y0 + 1;
         let elev_y = (slab.y1 - 3).max(stair_y + 3);
-        draft.props.push(make_prop(PropKind::Stairwell, cx0, stair_y, 0, None, s));
-        draft.props.push(make_prop(PropKind::ElevatorCar, cx0, elev_y, 0, None, s + 1));
+        draft
+            .props
+            .push(make_prop(PropKind::Stairwell, cx0, stair_y, 0, None, s));
+        draft.props.push(make_prop(
+            PropKind::ElevatorCar,
+            cx0,
+            elev_y,
+            0,
+            None,
+            s + 1,
+        ));
         for (i, win) in ys.windows(2).enumerate() {
-            dress_compact_apartment_unit(&mut draft, LotBox::new(slab.x0, win[0], cx0, win[1]), i * 2, s + 20 + i as u32 * 13);
-            dress_compact_apartment_unit(&mut draft, LotBox::new(cx1, win[0], slab.x1, win[1]), i * 2 + 1, s + 90 + i as u32 * 13);
+            dress_compact_apartment_unit(
+                &mut draft,
+                LotBox::new(slab.x0, win[0], cx0, win[1]),
+                i * 2,
+                s + 20 + i as u32 * 13,
+            );
+            dress_compact_apartment_unit(
+                &mut draft,
+                LotBox::new(cx1, win[0], slab.x1, win[1]),
+                i * 2 + 1,
+                s + 90 + i as u32 * 13,
+            );
         }
         LotBox::new(cx0, slab.y0, cx1, slab.y1)
     };
@@ -694,7 +774,11 @@ fn build_urban_rowhouse_neighborhood(
         // Convert shared neighbor party seams into solid brick fire-walls with zero interior windows.
         for i in 1..count {
             let party_x = sx0 + i * each_w;
-            for edges in [&mut b.edges, &mut stack.f2.wall_edges, &mut stack.b1.wall_edges] {
+            for edges in [
+                &mut b.edges,
+                &mut stack.f2.wall_edges,
+                &mut stack.b1.wall_edges,
+            ] {
                 for e in edges.iter_mut() {
                     if e.x == party_x && e.side == EdgeSide::West && e.y >= lot_y0 && e.y < lot_y1 {
                         e.kind = WallEdgeKind::Wall;

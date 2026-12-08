@@ -174,9 +174,9 @@ pub async fn generate_session_npc_handler(
 ) -> Result<Json<GenerateNpcResponse>, ApiError> {
     let sid = session_id.trim();
     let access = SessionAccess::resolve(&state, sid, &caller).await?;
-    access
-        .require_gm_manager()
-        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+    access.require_gm_manager().map_err(|_| {
+        ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state")
+    })?;
     let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
     let owner_uid = caller
@@ -315,9 +315,9 @@ pub async fn load_starter_npc_handler(
         return Err(ApiError::bad_request("npc_id is required"));
     }
     let access = SessionAccess::resolve(&state, sid, &caller).await?;
-    access
-        .require_gm_manager()
-        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+    access.require_gm_manager().map_err(|_| {
+        ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state")
+    })?;
     let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
     let owner_uid = caller
@@ -408,26 +408,27 @@ pub async fn update_session_npc_handler(
     SessionAccess::resolve(&state, sid, &caller)
         .await?
         .require_gm_manager()
-        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+        .map_err(|_| {
+            ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state")
+        })?;
 
     let owner_uid = caller
         .human()
         .map(|u| u.user_id.as_str())
         .unwrap_or("ai_gm_service");
 
-    let (row_sid, row_ctag, mut entry) = if let Some(found) =
-        load_npc_row_for_edit(state.auth.db_pool(), sid, cid).await
-    {
-        found
-    } else if let Some(starter) = find_pack_starter_npc(Some(state.campaign_pack.as_str()), cid)
-        && let Some(materialized) = materialize_starter_npc_entry(&starter, owner_uid, true)
-    {
-        (sid.to_string(), sid.to_string(), materialized)
-    } else {
-        return Err(ApiError::not_found(format!(
-            "NPC '{cid}' not found in session '{sid}'"
-        )));
-    };
+    let (row_sid, row_ctag, mut entry) =
+        if let Some(found) = load_npc_row_for_edit(state.auth.db_pool(), sid, cid).await {
+            found
+        } else if let Some(starter) = find_pack_starter_npc(Some(state.campaign_pack.as_str()), cid)
+            && let Some(materialized) = materialize_starter_npc_entry(&starter, owner_uid, true)
+        {
+            (sid.to_string(), sid.to_string(), materialized)
+        } else {
+            return Err(ApiError::not_found(format!(
+                "NPC '{cid}' not found in session '{sid}'"
+            )));
+        };
 
     if let Some(d) = req.disposition {
         entry.disposition = Some(d);
@@ -468,16 +469,16 @@ pub async fn update_session_npc_handler(
         now_us,
     )
     .await
-    .map_err(|err| ApiError::internal(format!("Failed to persist updated NPC to session_npcs: {err}")))?;
+    .map_err(|err| {
+        ApiError::internal(format!(
+            "Failed to persist updated NPC to session_npcs: {err}"
+        ))
+    })?;
 
     if let Some(persist) = req.is_persistent {
-        let _ = sync_npc_persistence_by_name(
-            state.auth.db_pool(),
-            sid,
-            &entry.character_name,
-            persist,
-        )
-        .await;
+        let _ =
+            sync_npc_persistence_by_name(state.auth.db_pool(), sid, &entry.character_name, persist)
+                .await;
         let caller_uid = caller.human().map(|u| u.user_id.as_str());
         let _ = state
             .auth
@@ -512,25 +513,24 @@ pub async fn delete_session_npc_handler(
     SessionAccess::resolve(&state, sid, &caller)
         .await?
         .require_gm_manager()
-        .map_err(|_| ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state"))?;
+        .map_err(|_| {
+            ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state")
+        })?;
 
     let target_ids = collect_npc_delete_targets(state.auth.db_pool(), sid, cid).await;
     let caller_uid = caller.human().map(|u| u.user_id.as_str());
     let mut deleted = false;
     for id in target_ids {
-        deleted |= delete_npc_records_by_id(
-            &state.auth,
-            sid,
-            caller_uid,
-            caller.is_ai_service(),
-            &id,
-        )
-        .await;
+        deleted |=
+            delete_npc_records_by_id(&state.auth, sid, caller_uid, caller.is_ai_service(), &id)
+                .await;
     }
 
     if deleted {
         broadcast_npc_roster_updated(&state, sid).await;
     }
 
-    Ok(Json(json!({ "status": "ok", "character_id": cid, "deleted": deleted })))
+    Ok(Json(
+        json!({ "status": "ok", "character_id": cid, "deleted": deleted }),
+    ))
 }

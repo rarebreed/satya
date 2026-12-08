@@ -18,9 +18,9 @@ use satya_campaign::{
     is_public_campaign_lore, resolve_campaign_pack_spec,
 };
 use satya_schema::{
-    CombatTrackerState, GmDocumentRecord, GmLookupHit, GmLookupSourceKind,
-    GmMapUpdateRequest, GmMemoryNoteRecord, GmOmnisearchResponse, MessageVisibility,
-    OmnisearchScope, Participant, SessionNpcEntry, is_campaign_default_id,
+    CombatTrackerState, GmDocumentRecord, GmLookupHit, GmLookupSourceKind, GmMapUpdateRequest,
+    GmMemoryNoteRecord, GmOmnisearchResponse, MessageVisibility, OmnisearchScope, Participant,
+    SessionNpcEntry, is_campaign_default_id,
 };
 use satya_session_store::{
     extract_npc_name_from_memory_title, get_or_init_world_ledger, query_session_npc_rows,
@@ -206,7 +206,11 @@ impl OmnisearchProvider for GmDocsProvider {
                         "GM Doc by {} · {} chars{}",
                         doc.uploader_display_name,
                         doc.char_count,
-                        if doc.is_persistent { " · Persistent" } else { "" }
+                        if doc.is_persistent {
+                            " · Persistent"
+                        } else {
+                            ""
+                        }
                     ),
                     snippet: doc.sanitized_content.chars().take(420).collect(),
                     is_persistent: doc.is_persistent,
@@ -271,7 +275,8 @@ impl OmnisearchProvider for CharacterSheetsProvider {
             .load_session_characters_from_db(ctx.session_id, ctx.roster)
             .await;
         for ch in sheets {
-            if !ctx.access.can_see_secrets && Some(ch.owner_user_id.as_str()) != ctx.caller_user_id {
+            if !ctx.access.can_see_secrets && Some(ch.owner_user_id.as_str()) != ctx.caller_user_id
+            {
                 continue;
             }
             let top_skills: Vec<String> = ch
@@ -333,11 +338,12 @@ impl OmnisearchProvider for CombatAndMapProvider {
         );
 
         if include_combat {
-            let visible_tracker = satya_session_store::AuthAndSessionManager::filter_combat_tracker_for_viewer(
-                ctx.combat_tracker,
-                ctx.active_map,
-                ctx.access.can_see_secrets,
-            );
+            let visible_tracker =
+                satya_session_store::AuthAndSessionManager::filter_combat_tracker_for_viewer(
+                    ctx.combat_tracker,
+                    ctx.active_map,
+                    ctx.access.can_see_secrets,
+                );
             let combat_summary = format!(
                 "Window {} · Tick {} ({:.2}s) | Active: {} | Combatants: {}",
                 visible_tracker.round,
@@ -387,9 +393,7 @@ impl OmnisearchProvider for CombatAndMapProvider {
             let tok_str = map
                 .tokens
                 .iter()
-                .filter(|t| {
-                    ctx.access.can_see_secrets || t.visibility != MessageVisibility::GmOnly
-                })
+                .filter(|t| ctx.access.can_see_secrets || t.visibility != MessageVisibility::GmOnly)
                 .map(|t| format!("{} at ({},{})", t.label, t.x, t.y))
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -532,8 +536,10 @@ impl OmnisearchProvider for SessionNpcsProvider {
             true
         });
 
-        let starter_npcs =
-            crate::campaign_lore::load_pack_starter_npcs(Some(ctx.state.campaign_pack.as_str()), is_gm);
+        let starter_npcs = crate::campaign_lore::load_pack_starter_npcs(
+            Some(ctx.state.campaign_pack.as_str()),
+            is_gm,
+        );
         let mut seen_ids = HashSet::new();
         let mut seen_names = HashSet::new();
         for (is_db, npc) in db_npcs
@@ -620,7 +626,9 @@ impl OmnisearchProvider for WorldLedgerProvider {
             }
             let title = format!("{} — {}", clock.faction_name, clock.clock_title);
             let mut score = ctx.query.score(&title, &body);
-            if ctx.scope == OmnisearchScope::WorldClocks && score == 0 && ctx.query.lowered.is_empty()
+            if ctx.scope == OmnisearchScope::WorldClocks
+                && score == 0
+                && ctx.query.lowered.is_empty()
             {
                 score = 5;
             }
@@ -742,7 +750,9 @@ pub async fn run_omnisearch(
             let tracker = state.auth.load_or_init_combat_tracker(sid, &[]).await;
             (sid.to_string(), Vec::new(), docs, mems, tracker, None)
         } else {
-            return Err(ApiError::not_found(format!("Session '{sid}' does not exist")));
+            return Err(ApiError::not_found(format!(
+                "Session '{sid}' does not exist"
+            )));
         }
     };
 

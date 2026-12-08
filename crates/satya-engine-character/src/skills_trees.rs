@@ -21,8 +21,8 @@ use satya_schema::SkillId;
 use serde::{Deserialize, Serialize};
 
 use satya_engine_core::characteristics::{
-    CharacterAptitudes, CharacterCharacteristics,
-    compute_aptitude_min_c_relief, compute_aptitude_training_time_multiplier,
+    CharacterAptitudes, CharacterCharacteristics, compute_aptitude_min_c_relief,
+    compute_aptitude_training_time_multiplier,
 };
 
 pub use crate::skills_catalog::*;

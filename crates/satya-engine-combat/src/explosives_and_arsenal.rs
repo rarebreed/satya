@@ -9,12 +9,12 @@ use satya_schema::MaterialClass;
 use serde::{Deserialize, Serialize};
 
 use crate::ballistics::material_ballistic_profile;
+use crate::ranged_combat::WeaponDamageType;
 use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
 use satya_engine_core::primitives::{
     BlackMarketRestrictionClass, ConditionImpact, ConditionSource, ContestedCheck,
     PlayerCheckInput, TieredSaveEval, TieredSaveInput, Triad,
 };
-use crate::ranged_combat::WeaponDamageType;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
 // ============================================================================

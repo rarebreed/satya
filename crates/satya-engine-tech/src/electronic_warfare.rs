@@ -16,11 +16,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
 use crate::engineering_design::{
     BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
     apply_workshop_build_outcome,
 };
+use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
 use satya_engine_core::primitives::{
     BlackMarketRestrictionClass, ContestedCheck, PlayerCheckInput, SyntheticMetabolicMode,
     TieredSaveEval, TieredSaveInput,
@@ -299,18 +299,21 @@ pub fn evaluate_network_or_sensor_intrusion(
 // ============================================================================
 
 define_coded_enum! {
-    /// Canonical 6-entry Electronic Countermeasure (`ECM`) Method & Rig Catalog
+    /// Canonical 9-entry Electronic Countermeasure (`ECM`) Method & Rig Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §2.1).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum EcmMethodId [count = 6] {
+    pub enum EcmMethodId [count = 9] {
         BroadbandRfBarrageJammer => { code: "BROADBAND_BARRAGE", label: "Broadband RF Barrage Jammer (80 m)", aliases: ["BARRAGE_JAMMER"] },
         DirectionalTightBeamJammer => { code: "DIRECTIONAL_JAMMER", label: "Directional Tight-Beam Phased Jammer (150 m)", aliases: ["TIGHT_BEAM_JAMMER"] },
         GnssSpooferDeceptionRig => { code: "GNSS_SPOOFER", label: "GPS/Galileo Navigation Spoofer Rig (120 m)", aliases: [] },
         AdversarialVisionPatch2035 => { code: "ADVERSARIAL_PATCH", label: "2035 Adversarial CV Camouflage Pattern (Passive)", aliases: ["ADVERSARIAL_CAMO"] },
         CameraFeedLoopInjector => { code: "FEED_LOOP_INJECTOR", label: "Video/Telemetry Frame Loop Injector", aliases: [] },
         FaradayMeshEnclosureTarp => { code: "FARADAY_ENCLOSURE", label: "Copper-Nickel Faraday Mesh Tarp / Tent (3 m)", aliases: ["FARADAY_TARP"] },
+        HighPowerMicrowaveHpmBurst => { code: "HPM_BURST", label: "High-Power Microwave (HPM) Counter-Swarm Burst (60 m)", aliases: ["HPM", "LEONIDAS"] },
+        OpticalLaserSeekerDazzler => { code: "OPTICAL_DAZZLER", label: "Optical Laser Camera / AI Seeker Dazzler (250 m)", aliases: ["LASER_DAZZLER"] },
+        MultispectralThermalSmoke => { code: "THERMAL_SMOKE", label: "Multispectral Visual + LWIR Obscurant Smoke (30 m)", aliases: ["LWIR_SMOKE"] },
     }
 }
 
@@ -346,8 +349,8 @@ macro_rules! ecm {
     };
 }
 
-/// Canonical 6-entry ECM Countermeasure Catalog.
-pub const ECM_METHOD_CATALOG: [EcmMethodSpec; 6] = [
+/// Canonical 9-entry ECM Countermeasure Catalog.
+pub const ECM_METHOD_CATALOG: [EcmMethodSpec; 9] = [
     ecm!(
         BroadbandRfBarrageJammer,
         "Broadband RF Barrage Jammer",
@@ -420,11 +423,47 @@ pub const ECM_METHOD_CATALOG: [EcmMethodSpec; 6] = [
         950,
         Class1LicensedCivilian
     ),
+    ecm!(
+        HighPowerMicrowaveHpmBurst,
+        "High-Power Microwave (HPM) Counter-Swarm Burst",
+        6,
+        60.0,
+        450.0,
+        6,
+        true,
+        true,
+        38000,
+        Class3MilitaryOrdnanceFullAuto
+    ),
+    ecm!(
+        OpticalLaserSeekerDazzler,
+        "Optical Laser Camera / AI Seeker Dazzler",
+        5,
+        250.0,
+        25.0,
+        0,
+        false,
+        false,
+        4800,
+        Class2LawEnforcementParamilitary
+    ),
+    ecm!(
+        MultispectralThermalSmoke,
+        "Multispectral Visual + LWIR Obscurant Smoke",
+        5,
+        30.0,
+        0.0,
+        0,
+        false,
+        false,
+        350,
+        Class2LawEnforcementParamilitary
+    ),
 ];
 
 impl_static_catalog!(EcmMethodId => EcmMethodSpec : ECM_METHOD_CATALOG);
 
-/// Returns all 6 canonical ECM Method Specifications.
+/// Returns all 9 canonical ECM Method Specifications.
 #[must_use]
 pub const fn canonical_ecm_method_catalog() -> &'static [EcmMethodSpec] {
     &ECM_METHOD_CATALOG
@@ -435,17 +474,18 @@ pub const fn canonical_ecm_method_catalog() -> &'static [EcmMethodSpec] {
 // ============================================================================
 
 define_coded_enum! {
-    /// Canonical 5-entry Electronic Counter-Countermeasure (`ECCM`) Link Hardening Catalog
+    /// Canonical 6-entry Electronic Counter-Countermeasure (`ECCM`) Link Hardening Catalog
     /// (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §3.1).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum EccmHardeningId [count = 5] {
+    pub enum EccmHardeningId [count = 6] {
         UnshieldedCommercialLink => { code: "UNSHIELDED_COMMERCIAL", label: "Unshielded Commercial Wi-Fi / LTE Link", aliases: ["UNSHIELDED"] },
         FhssFrequencyHoppingSpread => { code: "FHSS_SPREAD", label: "FHSS Fast Frequency-Hopping Spread Spectrum", aliases: ["FHSS"] },
         DirectionalPhasedArrayNulling => { code: "PHASED_ARRAY_NULLING", label: "Directional Phased-Array Sidelobe Nulling", aliases: ["NULLING"] },
         OpticalLaserOrFiberTether => { code: "OPTICAL_FIBER_TETHER", label: "Line-of-Sight Optical Laser / Fiber-Optic Tether", aliases: ["FIBER_TETHER", "OPTICAL_LINK"] },
         AiAdaptiveCognitiveRadio2035 => { code: "AI_COGNITIVE_RADIO", label: "2035 AI-Adaptive Cognitive Spectrum Radio", aliases: ["COGNITIVE_RADIO"] },
+        FaradayHpmHardenedChassis => { code: "FARADAY_HPM_SHIELDED", label: "Faraday-Caged & Surge-Arrested HPM-Hardened Avionics", aliases: ["HPM_HARDENED", "FARADAY_CAGE"] },
     }
 }
 
@@ -475,8 +515,8 @@ macro_rules! eccm {
     };
 }
 
-/// Canonical 5-entry ECCM Link Hardening Catalog.
-pub const ECCM_HARDENING_CATALOG: [EccmHardeningSpec; 5] = [
+/// Canonical 6-entry ECCM Link Hardening Catalog.
+pub const ECCM_HARDENING_CATALOG: [EccmHardeningSpec; 6] = [
     eccm!(
         UnshieldedCommercialLink,
         "Unshielded Commercial Wi-Fi / LTE Link",
@@ -522,11 +562,20 @@ pub const ECCM_HARDENING_CATALOG: [EccmHardeningSpec; 5] = [
         18000,
         Class3MilitaryOrdnanceFullAuto
     ),
+    eccm!(
+        FaradayHpmHardenedChassis,
+        "Faraday-Caged & Surge-Arrested HPM-Hardened Avionics",
+        6,
+        true,
+        0,
+        9500,
+        Class3MilitaryOrdnanceFullAuto
+    ),
 ];
 
 impl_static_catalog!(EccmHardeningId => EccmHardeningSpec : ECCM_HARDENING_CATALOG);
 
-/// Returns all 5 canonical ECCM Link Hardening Specifications.
+/// Returns all 6 canonical ECCM Link Hardening Specifications.
 #[must_use]
 pub const fn canonical_eccm_hardening_catalog() -> &'static [EccmHardeningSpec] {
     &ECCM_HARDENING_CATALOG
@@ -563,9 +612,7 @@ pub struct EwContestInput<'a> {
 /// Evaluates an [`EcmMethodId`] engagement against a target protected by [`EccmHardeningId`]
 /// (`electronic_warfare_and_surveillance.md` §3.2).
 #[must_use]
-pub fn evaluate_ecm_vs_eccm_contest(
-    input: EwContestInput<'_>,
-) -> ContestedCheck<EwContestEffect> {
+pub fn evaluate_ecm_vs_eccm_contest(input: EwContestInput<'_>) -> ContestedCheck<EwContestEffect> {
     let EwContestInput {
         ecm,
         eccm,
@@ -602,7 +649,11 @@ pub fn evaluate_ecm_vs_eccm_contest(
         pairs: operator_pairs,
     };
 
-    if eccm_spec.immune_to_rf_jamming && ecm_spec.is_active_rf_emitter {
+    let blocked_by_rf_immunity = eccm_spec.immune_to_rf_jamming
+        && ecm_spec.is_active_rf_emitter
+        && ecm != EcmMethodId::HighPowerMicrowaveHpmBurst;
+
+    if blocked_by_rf_immunity {
         let save = TieredSaveEval::run(TieredSaveInput {
             player: operator,
             hidden_external_difficulty: 16,
@@ -705,12 +756,15 @@ define_coded_enum! {
     /// (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §4.1).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum EwHardwareRole [count = 5] {
+    pub enum EwHardwareRole [count = 8] {
         PortableJammerPod => { code: "JAMMER_POD", label: "Backpack / Vehicle ECM Jammer Pod", aliases: [] },
         DirectionalSpooferRifle => { code: "SPOOFER_RIFLE", label: "Directional Cantenna / Yagi Spoofer", aliases: [] },
         PassiveDfSniffer => { code: "PASSIVE_DF_SNIFFER", label: "Passive Multi-Band RF Direction Finder", aliases: ["DF_SNIFFER"] },
         EccmShieldedTransceiver => { code: "ECCM_TRANSCEIVER", label: "Hardened FHSS / Nulling ECCM Transceiver", aliases: [] },
         AdversarialStealthRig => { code: "ADVERSARIAL_RIG", label: "Active CV / IR-Modulated Adversarial Rig", aliases: [] },
+        PersonalAcousticDroneDetector => { code: "ACOUSTIC_DRONE_DETECTOR", label: "Personal TinyML Acoustic Drone Detector (0 R_DF)", aliases: ["ACOUSTIC_DETECTOR"] },
+        OpticalLaserDazzlerEmitter => { code: "OPTICAL_DAZZLER_RIG", label: "Handheld / Turret Optical Laser Seeker Dazzler (0 R_DF)", aliases: ["DAZZLER_RIG"] },
+        HighPowerMicrowaveArray => { code: "HPM_COUNTER_SWARM", label: "High-Power Microwave (HPM) Counter-Swarm Emitter", aliases: ["HPM_EMITTER", "LEONIDAS_ARRAY"] },
     }
 }
 
@@ -813,6 +867,30 @@ pub fn evaluate_custom_ew_hardware_design(
             false,
             0,
             BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+        ),
+        EwHardwareRole::PersonalAcousticDroneDetector => (
+            3.0,
+            0.25,
+            1100.0,
+            false,
+            0,
+            BlackMarketRestrictionClass::Class1LicensedCivilian,
+        ),
+        EwHardwareRole::OpticalLaserDazzlerEmitter => (
+            28.0,
+            1.6,
+            4600.0,
+            false,
+            0,
+            BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+        ),
+        EwHardwareRole::HighPowerMicrowaveArray => (
+            420.0,
+            14.0,
+            36000.0,
+            true,
+            6,
+            BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
         ),
     };
 
@@ -1200,7 +1278,9 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
     let jam_active = bp.include_active_jammer
         || matches!(
             bp.primary_role,
-            EwHardwareRole::PortableJammerPod | EwHardwareRole::DirectionalSpooferRifle
+            EwHardwareRole::PortableJammerPod
+                | EwHardwareRole::DirectionalSpooferRifle
+                | EwHardwareRole::HighPowerMicrowaveArray
         );
     let jam_tx_w = if jam_active {
         base_ew.power_draw_w * ai_jam_w_mult
@@ -1300,7 +1380,7 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
         .max_of(ai_access);
 
     CommsEwSystemEval {
-        ecm_power: if jam_active {
+        ecm_power: if jam_active || bp.primary_role == EwHardwareRole::OpticalLaserDazzlerEmitter {
             base_ew.effective_ew_power
         } else {
             0

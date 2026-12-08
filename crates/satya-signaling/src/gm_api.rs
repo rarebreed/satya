@@ -49,8 +49,8 @@ pub struct AiGmOpeningSceneResponse {
 }
 
 use crate::ai_client::{ai_config_offline_payload, resolve_session_ai_provider_config};
-use crate::api_auth::{ApiError, AiServiceAuth, AuthUser, SessionAccess};
-use crate::map_handlers::{commit_and_broadcast_map, broadcast_role_filtered_map};
+use crate::api_auth::{AiServiceAuth, ApiError, AuthUser, SessionAccess};
+use crate::map_handlers::{broadcast_role_filtered_map, commit_and_broadcast_map};
 use crate::player_ai_api::{SessionAiPlayerEntry, trigger_ai_player_turn};
 use crate::state::SignalingAppState;
 
@@ -1273,24 +1273,23 @@ pub async fn trigger_ai_gm_chat_reply(state: &SignalingAppState, trigger: AiGmTu
         None => (None, None),
     };
 
-    let operating_mode = ctx_opt
-        .as_ref()
-        .map(|c| c.operating_mode)
-        .unwrap_or_else(|| {
-            if trigger
-                .roster
-                .iter()
-                .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
-            {
-                AiGmOperatingMode::CoPilot
-            } else if trigger.roster.iter().any(|p| {
-                p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm
-            }) {
-                AiGmOperatingMode::SoloCoGm
-            } else {
-                AiGmOperatingMode::Autonomous
-            }
-        });
+    let operating_mode =
+        ctx_opt
+            .as_ref()
+            .map(|c| c.operating_mode)
+            .unwrap_or_else(|| {
+                if trigger.roster.iter().any(|p| {
+                    p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm
+                }) {
+                    AiGmOperatingMode::CoPilot
+                } else if trigger.roster.iter().any(|p| {
+                    p.participant_kind == ParticipantKind::Human && p.role == SessionRole::SoloGm
+                }) {
+                    AiGmOperatingMode::SoloCoGm
+                } else {
+                    AiGmOperatingMode::Autonomous
+                }
+            });
     let human_gm_user_id = ctx_opt
         .as_ref()
         .and_then(|c| c.human_gm_user_id.clone())

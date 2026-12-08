@@ -3,9 +3,8 @@
 use chrono::Utc;
 use satya_maps::sanitize_and_validate_map;
 use satya_schema::{
-    GmMapUpdateRequest, SAVED_MAP_FORMAT_VERSION, SavedMapBundle, SavedMapEvent,
-    SavedMapEventType, SavedMapRecordResponse, SavedMapSummary, SessionMode, SessionRole,
-    subjects,
+    GmMapUpdateRequest, SAVED_MAP_FORMAT_VERSION, SavedMapBundle, SavedMapEvent, SavedMapEventType,
+    SavedMapRecordResponse, SavedMapSummary, SessionMode, SessionRole, subjects,
 };
 use satya_storage::EventLogRouter;
 use sqlx::{Row, SqlitePool};
@@ -175,7 +174,9 @@ pub async fn save_owned_map(
     };
     let local_file_path = serde_json::to_vec_pretty(&bundle)
         .ok()
-        .and_then(|bytes| write_local_bundle(LocalBundleKind::Map, &map.title, &map.map_id, &bytes).ok())
+        .and_then(|bytes| {
+            write_local_bundle(LocalBundleKind::Map, &map.title, &map.map_id, &bytes).ok()
+        })
         .map(|p| p.display().to_string())
         .unwrap_or_default();
 

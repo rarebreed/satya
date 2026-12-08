@@ -249,11 +249,16 @@ pub mod token_stance_wire {
     use super::TokenStanceKind;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(val: &TokenStanceKind, serializer: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        val: &TokenStanceKind,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(val.as_wire_str())
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TokenStanceKind, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<TokenStanceKind, D::Error> {
         let raw = String::deserialize(deserializer)?;
         let trimmed = raw.trim();
         if trimmed.is_empty() {

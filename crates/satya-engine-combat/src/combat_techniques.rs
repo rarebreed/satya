@@ -13,17 +13,17 @@
 
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::action_economy::{
-    ActionTimeFactorParams, CombatActionCostInput, TwoComponentActionCost,
-    evaluate_combat_action_cost,
-};
 use crate::combat::{
     MeleeWeaponId, TacticalPoolEnvelope, TacticalPoolParams, compute_reach_and_clinch_delta_ext,
     compute_tactical_pool, evaluate_tactical_triad,
 };
-use satya_schema::CombatStance;
+use satya_engine_core::action_economy::{
+    ActionTimeFactorParams, CombatActionCostInput, TwoComponentActionCost,
+    evaluate_combat_action_cost,
+};
 use satya_engine_core::primitives::{StaticCatalog, Triad};
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
+use satya_schema::CombatStance;
 
 define_coded_enum! {
     /// Combat engagement domain governing which [`CombatTechniqueId`] moves are legal.

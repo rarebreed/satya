@@ -247,11 +247,7 @@ mod tests {
 
     async fn build_test_app_and_users(
         suffix: &str,
-    ) -> (
-        TestHarness,
-        AuthSuccessResponse,
-        AuthSuccessResponse,
-    ) {
+    ) -> (TestHarness, AuthSuccessResponse, AuthSuccessResponse) {
         let h = TestHarness::new(&format!("satya_sig_{suffix}")).await;
         let (gm, gm_user) = h.authenticate("gm_sean", "satya-truth-2026").await;
         let (p1, p1_user) = h.authenticate("sara_valkyrie", "satya-truth-2026").await;
@@ -273,8 +269,14 @@ mod tests {
             },
         )
         .await;
-        h.join_session(&p1_user, &sid, "room-pass", SessionRole::Player, Some("Sara"))
-            .await;
+        h.join_session(
+            &p1_user,
+            &sid,
+            "room-pass",
+            SessionRole::Player,
+            Some("Sara"),
+        )
+        .await;
 
         (h, gm, p1)
     }
@@ -304,11 +306,13 @@ mod tests {
                 "POST",
                 &format!("/api/sessions/{sid}/world-ledger"),
                 Some(&p1.auth_token),
-                Some(serde_json::to_value(UpdateWorldLedgerRequest {
-                    heat_delta: Some(2),
-                    ..Default::default()
-                })
-                .unwrap()),
+                Some(
+                    serde_json::to_value(UpdateWorldLedgerRequest {
+                        heat_delta: Some(2),
+                        ..Default::default()
+                    })
+                    .unwrap(),
+                ),
             )
             .await;
         assert_eq!(p_mut_status, StatusCode::FORBIDDEN);

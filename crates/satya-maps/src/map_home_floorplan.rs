@@ -617,16 +617,37 @@ fn push_strip_bays(
     compact_budget: &mut i32,
     rng: &mut Rng,
 ) {
-    let StripCtx { wing_id, wing, patio_box, entry_side } = ctx;
-    let StripRect { horizontal, fixed0, fixed1, span0, span1 } = rect;
+    let StripCtx {
+        wing_id,
+        wing,
+        patio_box,
+        entry_side,
+    } = ctx;
+    let StripRect {
+        horizontal,
+        fixed0,
+        fixed1,
+        span0,
+        span1,
+    } = rect;
     let depth = fixed1 - fixed0;
     let segs = slice_strip_segments(span1 - span0, depth, compact_budget, rng);
     let mut cur = span0;
     for (slen, is_compact) in segs {
         let room = if horizontal {
-            Room { x0: cur, y0: fixed0, x1: cur + slen, y1: fixed1 }
+            Room {
+                x0: cur,
+                y0: fixed0,
+                x1: cur + slen,
+                y1: fixed1,
+            }
         } else {
-            Room { x0: fixed0, y0: cur, x1: fixed1, y1: cur + slen }
+            Room {
+                x0: fixed0,
+                y0: cur,
+                x1: fixed1,
+                y1: cur + slen,
+            }
         };
         cur += slen;
         let touches_entry = match entry_side {
@@ -682,7 +703,12 @@ fn partition_wing_bays(
         use_foyer,
         floor_idx,
     } = ctx;
-    let strip_ctx = StripCtx { wing_id, wing, patio_box, entry_side };
+    let strip_ctx = StripCtx {
+        wing_id,
+        wing,
+        patio_box,
+        entry_side,
+    };
     let mut bays = Vec::new();
     let is_main = wing_id == 0;
 
@@ -840,7 +866,13 @@ fn partition_wing_bays(
                         push_strip_bays(
                             &mut bays,
                             strip_ctx,
-                            StripRect { horizontal: true, fixed0: sy0, fixed1: sy1, span0: cur, span1: bx0 },
+                            StripRect {
+                                horizontal: true,
+                                fixed0: sy0,
+                                fixed1: sy1,
+                                span0: cur,
+                                span1: bx0,
+                            },
                             compact_budget,
                             rng,
                         );
@@ -867,7 +899,13 @@ fn partition_wing_bays(
                     push_strip_bays(
                         &mut bays,
                         strip_ctx,
-                        StripRect { horizontal: true, fixed0: sy0, fixed1: sy1, span0: cur, span1: wing.x1 },
+                        StripRect {
+                            horizontal: true,
+                            fixed0: sy0,
+                            fixed1: sy1,
+                            span0: cur,
+                            span1: wing.x1,
+                        },
                         compact_budget,
                         rng,
                     );
@@ -971,7 +1009,13 @@ fn partition_wing_bays(
                         push_strip_bays(
                             &mut bays,
                             strip_ctx,
-                            StripRect { horizontal: false, fixed0: sx0, fixed1: sx1, span0: cur, span1: ey0 },
+                            StripRect {
+                                horizontal: false,
+                                fixed0: sx0,
+                                fixed1: sx1,
+                                span0: cur,
+                                span1: ey0,
+                            },
                             compact_budget,
                             rng,
                         );
@@ -1027,7 +1071,13 @@ fn partition_wing_bays(
                     push_strip_bays(
                         &mut bays,
                         strip_ctx,
-                        StripRect { horizontal: false, fixed0: sx0, fixed1: sx1, span0: cur, span1: strip_y1 },
+                        StripRect {
+                            horizontal: false,
+                            fixed0: sx0,
+                            fixed1: sx1,
+                            span0: cur,
+                            span1: strip_y1,
+                        },
                         compact_budget,
                         rng,
                     );
@@ -1091,7 +1141,13 @@ fn partition_wing_bays(
                     push_strip_bays(
                         &mut bays,
                         strip_ctx,
-                        StripRect { horizontal: false, fixed0: wing.x0 + 2, fixed1: wing.x1, span0: split_y, span1: wing.y1 },
+                        StripRect {
+                            horizontal: false,
+                            fixed0: wing.x0 + 2,
+                            fixed1: wing.x1,
+                            span0: split_y,
+                            span1: wing.y1,
+                        },
                         compact_budget,
                         rng,
                     );
@@ -1133,7 +1189,13 @@ fn partition_wing_bays(
                     push_strip_bays(
                         &mut bays,
                         strip_ctx,
-                        StripRect { horizontal: false, fixed0: wing.x0 + 2, fixed1: wing.x1, span0: wing.y0, span1: split_y },
+                        StripRect {
+                            horizontal: false,
+                            fixed0: wing.x0 + 2,
+                            fixed1: wing.x1,
+                            span0: wing.y0,
+                            span1: split_y,
+                        },
                         compact_budget,
                         rng,
                     );
@@ -1184,7 +1246,13 @@ fn partition_wing_bays(
                     push_strip_bays(
                         &mut bays,
                         strip_ctx,
-                        StripRect { horizontal: false, fixed0: rx0, fixed1: rx1, span0: ry0, span1: wing.y1 },
+                        StripRect {
+                            horizontal: false,
+                            fixed0: rx0,
+                            fixed1: rx1,
+                            span0: ry0,
+                            span1: wing.y1,
+                        },
                         compact_budget,
                         rng,
                     );
@@ -1891,13 +1959,7 @@ fn connect_rooms_with_doors(shell: &mut Shell, tagged: &[(Room, Role, u8)], bp: 
         }
     }
 
-    borders.sort_by_key(|b| {
-        (
-            b.weight,
-            u8::from(!b.same_wing),
-            -(b.end - b.start),
-        )
-    });
+    borders.sort_by_key(|b| (b.weight, u8::from(!b.same_wing), -(b.end - b.start)));
     let mut parent: Vec<usize> = (0..tagged.len()).collect();
     let mut carved = vec![false; borders.len()];
     // Connect each wing internally first (Hall/Foyer spine before fallbacks), then bridge across wings.

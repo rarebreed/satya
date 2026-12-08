@@ -4,11 +4,13 @@
 //! Extracted from `lifepath_economy` so hardcoded character fixtures and narrative walkthroughs
 //! remain cleanly separated from the core Lifepath & Economy engine rules.
 
-use satya_engine_core::characteristics::{AptitudeCode, CharacterAptitudes, CharacterCharacteristics};
 use crate::economy_gear::DebtTier;
 use crate::lifepath_catalog::{RuralYouthArchetype, StreetGangArchetype};
 use crate::lifepath_economy::{LifepathCharacterProfile, insert_skill_ranks};
 use crate::skills_trees::SkillAccessTier;
+use satya_engine_core::characteristics::{
+    AptitudeCode, CharacterAptitudes, CharacterCharacteristics,
+};
 
 /// Build the canonical walkthrough profile for **Mateo Vance — The Gifted Dropout & Gang Enforcer**
 /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §2.1; `docs/ttrpg/05-combat/ranged_combat_and_armor.md` §9.1).

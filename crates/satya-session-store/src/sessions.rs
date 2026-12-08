@@ -6,9 +6,9 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use satya_schema::{
-    AccountRole, AiGmOperatingMode, AiGmProviderConfig, CharacterSheetRecord,
-    CombatTrackerState, GmContextResponse, GmDocumentRecord, GmMapUpdateRequest, Participant,
-    ParticipantKind, SessionMode, SessionRole,
+    AccountRole, AiGmOperatingMode, AiGmProviderConfig, CharacterSheetRecord, CombatTrackerState,
+    GmContextResponse, GmDocumentRecord, GmMapUpdateRequest, Participant, ParticipantKind,
+    SessionMode, SessionRole,
 };
 use sqlx::Row;
 use uuid::Uuid;
@@ -222,7 +222,9 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(t) => Some(validate_title("Session title", t, 128).map_err(|e| anyhow::anyhow!(e))?),
+            Some(t) => {
+                Some(validate_title("Session title", t, 128).map_err(|e| anyhow::anyhow!(e))?)
+            }
             None => None,
         };
         let sid = sid.as_str();
@@ -355,11 +357,9 @@ impl AuthAndSessionManager {
             saved_created_at,
         )) = existing_meta
         {
-            let password_ok = verify_secret_async(
-                params.session_password.to_string(),
-                saved_pw_hash.clone(),
-            )
-            .await;
+            let password_ok =
+                verify_secret_async(params.session_password.to_string(), saved_pw_hash.clone())
+                    .await;
             let saved_role = self.load_saved_participant_role(sid, &user.user_id).await;
             let role_ok = !params.role.is_human_gm_or_co_gm()
                 || saved_role.is_some_and(SessionRole::is_human_gm_or_co_gm)
@@ -378,7 +378,8 @@ impl AuthAndSessionManager {
             )
         };
 
-        let mut self_participant = user.as_participant(params.role, clean_display_override.as_deref());
+        let mut self_participant =
+            user.as_participant(params.role, clean_display_override.as_deref());
         if let Some(bound_cid) = self
             .load_saved_participant_character_id(sid, &user.user_id)
             .await

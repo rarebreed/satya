@@ -59,20 +59,34 @@ fn emit_awakened_lot_surroundings(
         if flooded_corner && lot.h() >= 5 {
             let puddle_x1 = 2.min(lot.x0);
             b.surfaces
-                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2).polygon_feature(west_surface, 0, s + 1));
-            b.surfaces.push(LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1).polygon_feature(
-                SurfaceFeatureKind::FloodedAsphalt,
-                0,
-                s + 12,
-            ));
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1 - 2).polygon_feature(
+                    west_surface,
+                    0,
+                    s + 1,
+                ));
+            b.surfaces.push(
+                LotBox::new(0, lot.y1 - 2, puddle_x1, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::FloodedAsphalt,
+                    0,
+                    s + 12,
+                ),
+            );
             if puddle_x1 < lot.x0 {
                 b.surfaces.push(
-                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1).polygon_feature(west_surface, 0, s + 13),
+                    LotBox::new(puddle_x1, lot.y1 - 2, lot.x0, lot.y1).polygon_feature(
+                        west_surface,
+                        0,
+                        s + 13,
+                    ),
                 );
             }
         } else {
             b.surfaces
-                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1).polygon_feature(west_surface, 0, s + 1));
+                .push(LotBox::new(0, lot.y0, lot.x0, lot.y1).polygon_feature(
+                    west_surface,
+                    0,
+                    s + 1,
+                ));
         }
     }
     if w >= 12 && lot.x1 + 3 <= w {
@@ -89,7 +103,11 @@ fn emit_awakened_lot_surroundings(
         );
         if lot.y1 + 2 <= h {
             b.surfaces
-                .push(LotBox::new(0, lot.y1 + 1, w, h).polygon_feature(SurfaceFeatureKind::AsphaltRoad, 0, s + 4));
+                .push(LotBox::new(0, lot.y1 + 1, w, h).polygon_feature(
+                    SurfaceFeatureKind::AsphaltRoad,
+                    0,
+                    s + 4,
+                ));
         }
     }
 }
@@ -119,10 +137,20 @@ fn make_surveillance_node(
 }
 
 fn safe_interior_lot(w: i32, h: i32, has_south_street: bool) -> LotBox {
-    let lx0 = if w >= 16 { 4 } else if w >= 12 { 3 } else { 1 };
+    let lx0 = if w >= 16 {
+        4
+    } else if w >= 12 {
+        3
+    } else {
+        1
+    };
     let lx1 = w - lx0;
     let ly0 = if h >= 14 { 2 } else { 1 };
-    let ly1 = if has_south_street && h >= 14 { h - 4 } else { h - 1 };
+    let ly1 = if has_south_street && h >= 14 {
+        h - 4
+    } else {
+        h - 1
+    };
     LotBox::new(lx0, ly0, lx1.max(lx0 + 4), ly1.max(ly0 + 4))
 }
 
@@ -170,7 +198,14 @@ struct ClinicLayout {
 }
 
 fn furnish_clinic_intake_lobby(b: &mut OutdoorBuilder, layout: ClinicLayout, s: u32) {
-    let ClinicLayout { lot, split_x, front_door_x, lobby_top_y, has_pharm, .. } = layout;
+    let ClinicLayout {
+        lot,
+        split_x,
+        front_door_x,
+        lobby_top_y,
+        has_pharm,
+        ..
+    } = layout;
     let lobby_w = split_x - lot.x0;
     let lobby_h = lot.y1 - lobby_top_y;
     let mut d = b.as_floor_draft();
@@ -216,7 +251,12 @@ fn furnish_clinic_intake_lobby(b: &mut OutdoorBuilder, layout: ClinicLayout, s: 
             PlaceSpec::at(PropKind::Rug, (lounge_x - 1).max(lot.x0 + 1), lounge_y),
             PlaceSpec::rot(PropKind::Sofa, split_x - 1, lounge_y, 90),
             PlaceSpec::rot(PropKind::CoffeeTable, lounge_x, lounge_y + 1, 90),
-            PlaceSpec::rot(PropKind::Loveseat, lounge_x, (lot.y1 - 3).max(lounge_y + 3), 180),
+            PlaceSpec::rot(
+                PropKind::Loveseat,
+                lounge_x,
+                (lot.y1 - 3).max(lounge_y + 3),
+                180,
+            ),
             PlaceSpec::rot(PropKind::ReclinerChair, lot.x0, lot.y0 + 2, 90),
             PlaceSpec::at(PropKind::ReclinerChair, lounge_x - 1, lounge_y + 2),
             PlaceSpec::at(PropKind::StandingLamp, split_x - 1, lot.y1 - 3),
@@ -797,11 +837,31 @@ fn build_clinic_b1_vault_floor(
     spawn_pads: &[(f32, f32)],
     s: u32,
 ) -> (MapFloorLevel, MapFaradayZone) {
-    let ClinicLayout { lot, split_x, portal_x, portal_y, .. } = layout;
+    let ClinicLayout {
+        lot,
+        split_x,
+        portal_x,
+        portal_y,
+        ..
+    } = layout;
     let mut b1_edges = Vec::new();
     let mut b1_props = vec![
-        make_prop(PropKind::Stairwell, portal_x.max(lot.x0), portal_y, 0, None, s + 40),
-        make_prop(PropKind::ServiceElevator, split_x.min(lot.x1 - 3), lot.y0, 0, None, s + 41),
+        make_prop(
+            PropKind::Stairwell,
+            portal_x.max(lot.x0),
+            portal_y,
+            0,
+            None,
+            s + 40,
+        ),
+        make_prop(
+            PropKind::ServiceElevator,
+            split_x.min(lot.x1 - 3),
+            lot.y0,
+            0,
+            None,
+            s + 41,
+        ),
     ];
     let portal_count = b1_props.len();
     let mut b1_surfaces = vec![
@@ -817,7 +877,14 @@ fn build_clinic_b1_vault_floor(
         ),
     ];
     {
-        let mut d = FloorDraft::new(&mut b1_edges, &mut b1_props, &mut b1_surfaces, spawn_pads, w, h);
+        let mut d = FloorDraft::new(
+            &mut b1_edges,
+            &mut b1_props,
+            &mut b1_surfaces,
+            spawn_pads,
+            w,
+            h,
+        );
         d.enclose_rect(lot, MaterialClass::ReinforcedConcrete, 0, None);
         d.v_partition(
             split_x,
@@ -1005,21 +1072,55 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
 
     {
         let mut d = b.as_floor_draft();
-        let drywall_open = PartitionStyle::solid(MaterialClass::Drywall, true, MaterialClass::SheetSteel);
-        let drywall_closed = PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SheetSteel);
+        let drywall_open =
+            PartitionStyle::solid(MaterialClass::Drywall, true, MaterialClass::SheetSteel);
+        let drywall_closed =
+            PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SheetSteel);
         d.enclose_rect(lot, MaterialClass::Brick, 3, None);
-        d.upsert(front_door_x, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
-        d.upsert(lot.x0, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SheetSteel);
-        d.upsert(lot.x1, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SheetSteel);
+        d.upsert(
+            front_door_x,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::Glass,
+        );
+        d.upsert(
+            lot.x0,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SheetSteel,
+        );
+        d.upsert(
+            lot.x1,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SheetSteel,
+        );
         if has_two_wings {
             if lot.h() >= 10 {
                 let ne_door_y = lot.y0 + (split_y - lot.y0) / 2;
                 let se_door_y = split_y + (lot.y1 - split_y) / 2;
-                d.v_partition(split_x, lot.y0, lot.y1, &[ne_door_y, se_door_y], drywall_open);
+                d.v_partition(
+                    split_x,
+                    lot.y0,
+                    lot.y1,
+                    &[ne_door_y, se_door_y],
+                    drywall_open,
+                );
             } else {
-                d.v_partition(split_x, lot.y0, lot.y1, &[lot.y0 + lot.h() / 2], drywall_open);
+                d.v_partition(
+                    split_x,
+                    lot.y0,
+                    lot.y1,
+                    &[lot.y0 + lot.h() / 2],
+                    drywall_open,
+                );
             }
-            let h_door_x = diag_x.map_or(split_x + (lot.x1 - split_x) / 2, |dx| split_x + (dx - split_x) / 2);
+            let h_door_x = diag_x.map_or(split_x + (lot.x1 - split_x) / 2, |dx| {
+                split_x + (dx - split_x) / 2
+            });
             d.h_partition(split_y, split_x, lot.x1, &[h_door_x], drywall_open);
             if let Some(pharm) = pharm_box {
                 d.v_partition(pharm.x1, pharm.y0, pharm.y1, &[], drywall_open);
@@ -1028,13 +1129,25 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
             }
             if let Some(bath) = bath_box {
                 for y in bath.y0..bath.y1 {
-                    d.upsert(lot.x0, y, EdgeSide::West, WallEdgeKind::Wall, MaterialClass::Brick);
+                    d.upsert(
+                        lot.x0,
+                        y,
+                        EdgeSide::West,
+                        WallEdgeKind::Wall,
+                        MaterialClass::Brick,
+                    );
                 }
                 d.h_partition(bath.y1, bath.x0, bath.x1, &[], drywall_closed);
                 d.v_partition(bath.x1, bath.y0, bath.y1, &[bath.y0 + 1], drywall_closed);
             }
             if let Some(dx) = diag_x {
-                d.v_partition(dx, split_y, lot.y1, &[split_y + (lot.y1 - split_y) / 2], drywall_open);
+                d.v_partition(
+                    dx,
+                    split_y,
+                    lot.y1,
+                    &[split_y + (lot.y1 - split_y) / 2],
+                    drywall_open,
+                );
             }
         }
     }
@@ -1121,7 +1234,10 @@ fn generate_community_clinic_annex(w: i32, h: i32, seed: i64) -> ProceduralSecto
             "Municipal ALPR Street Camera",
             SurveillanceNodeKind::AlprTrafficCamera,
             0,
-            ((lot.x0 * 100 + 50).min(w * 100 - 150), (lot.y1 * 100 + 50).min(h * 100 - 100)),
+            (
+                (lot.x0 * 100 + 50).min(w * 100 - 150),
+                (lot.y1 * 100 + 50).min(h * 100 - 100),
+            ),
             (135, 120, 1600),
             MessageVisibility::Public,
         ),
@@ -1780,9 +1896,27 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
     {
         let mut d = b.as_floor_draft();
         d.enclose_rect(lot, MaterialClass::ReinforcedConcrete, 0, None);
-        d.upsert(lot.x0, lot.y0 + lot.h() / 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
-        d.upsert(lot.x1, lot.y0 + lot.h() / 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
-        d.upsert(lot.x0 + lot.w() / 2, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+        d.upsert(
+            lot.x0,
+            lot.y0 + lot.h() / 2,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::ArmorSteel,
+        );
+        d.upsert(
+            lot.x1,
+            lot.y0 + lot.h() / 2,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::ArmorSteel,
+        );
+        d.upsert(
+            lot.x0 + lot.w() / 2,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
         if has_wings {
             d.v_partition(
                 split_x,
@@ -1797,7 +1931,11 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
                     lot.x0,
                     split_x,
                     &[lot.x0 + (split_x - lot.x0) / 2],
-                    PartitionStyle::solid(MaterialClass::ReinforcedConcrete, false, MaterialClass::SheetSteel),
+                    PartitionStyle::solid(
+                        MaterialClass::ReinforcedConcrete,
+                        false,
+                        MaterialClass::SheetSteel,
+                    ),
                 );
             }
             d.h_partition(
@@ -1846,7 +1984,10 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
             "Mantrap Biometric Gait Scanner",
             SurveillanceNodeKind::BiometricFacialGaitCheckpoint,
             0,
-            ((lot.x0 + 1).min(w - 2) * 100 + 50, (lot.y0 + lot.h() / 2) * 100 + 50),
+            (
+                (lot.x0 + 1).min(w - 2) * 100 + 50,
+                (lot.y0 + lot.h() / 2) * 100 + 50,
+            ),
             (270, 100, 800),
             MessageVisibility::Public,
         ),
@@ -1855,7 +1996,10 @@ fn generate_corporate_server_bunker(w: i32, h: i32, seed: i64) -> ProceduralSect
             "Air-Gapped Chiller SCADA Terminal",
             SurveillanceNodeKind::AirGappedScadaEnclave,
             0,
-            ((lot.x1 - 1).max(lot.x0) * 100 + 50, (lot.y1 - 1).max(lot.y0) * 100 + 50),
+            (
+                (lot.x1 - 1).max(lot.x0) * 100 + 50,
+                (lot.y1 - 1).max(lot.y0) * 100 + 50,
+            ),
             (0, 360, 500),
             MessageVisibility::Public,
         ),
@@ -2319,17 +2463,34 @@ fn build_safehouse_b1_cellar(
     let mut b1_props = Vec::new();
     let mut dummy_surf = Vec::new();
     {
-        let mut d = FloorDraft::new(&mut b1_edges, &mut b1_props, &mut dummy_surf, &b.spawn_pads_m, b.w, b.h);
+        let mut d = FloorDraft::new(
+            &mut b1_edges,
+            &mut b1_props,
+            &mut dummy_surf,
+            &b.spawn_pads_m,
+            b.w,
+            b.h,
+        );
         d.enclose_rect(lot, MaterialClass::ReinforcedConcrete, 0, None);
         d.v_partition(
             split_x,
             lot.y0,
             lot.y1,
             &[lot.y0 + lot.h() / 2],
-            PartitionStyle::solid(MaterialClass::ReinforcedConcrete, false, MaterialClass::SheetSteel),
+            PartitionStyle::solid(
+                MaterialClass::ReinforcedConcrete,
+                false,
+                MaterialClass::SheetSteel,
+            ),
         );
         if lot.h() >= 10 {
-            d.upsert(split_x, lot.y0 + 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::ArmorSteel);
+            d.upsert(
+                split_x,
+                lot.y0 + 2,
+                EdgeSide::West,
+                WallEdgeKind::DoorClosed,
+                MaterialClass::ArmorSteel,
+            );
         }
     }
 
@@ -2535,7 +2696,14 @@ fn build_safehouse_b1_cellar(
     }
 
     let mut b1_props = Vec::new();
-    push_floor_cands(&mut b1_edges, &mut b1_props, &b.spawn_pads_m, b.w, b.h, cands);
+    push_floor_cands(
+        &mut b1_edges,
+        &mut b1_props,
+        &b.spawn_pads_m,
+        b.w,
+        b.h,
+        cands,
+    );
     trim_floor_props_to_connected(b.w, b.h, lot, &b1_edges, &mut b1_props);
 
     let mut b1_surfaces = vec![
@@ -2648,14 +2816,33 @@ fn generate_satyang_safehouse(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let front_door_x = lot.x0 + 1;
     {
         let mut d = b.as_floor_draft();
-        let wood_closed = PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
+        let wood_closed =
+            PartitionStyle::solid(MaterialClass::Drywall, false, MaterialClass::SolidWood);
         d.enclose_rect(lot, MaterialClass::Brick, 3, None);
-        d.upsert(front_door_x, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SolidWood);
-        d.upsert(lot.x0, lot.y0 + 1, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SolidWood);
+        d.upsert(
+            front_door_x,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SolidWood,
+        );
+        d.upsert(
+            lot.x0,
+            lot.y0 + 1,
+            EdgeSide::West,
+            WallEdgeKind::DoorClosed,
+            MaterialClass::SolidWood,
+        );
         if has_wings {
             d.v_partition(split_x, lot.y0, lot.y1, &[mid_y], wood_closed);
             if lot.h() >= 12 {
-                d.upsert(split_x, lot.y0 + 2, EdgeSide::West, WallEdgeKind::DoorClosed, MaterialClass::SolidWood);
+                d.upsert(
+                    split_x,
+                    lot.y0 + 2,
+                    EdgeSide::West,
+                    WallEdgeKind::DoorClosed,
+                    MaterialClass::SolidWood,
+                );
             }
             d.h_partition(mid_y, split_x, lot.x1, &[split_x + 2], wood_closed);
             if let Some(bl) = bath {
@@ -3210,38 +3397,76 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
             b.surfaces
                 .push(off.polygon_feature(SurfaceFeatureKind::LinoleumCheckFloor, 0, s + 12));
             b.surfaces.push(
-                LotBox::new(off.x1, lot.y0, split_x, off.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 13),
+                LotBox::new(off.x1, lot.y0, split_x, off.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 13,
+                ),
             );
             b.surfaces.push(
-                LotBox::new(lot.x0, off.y1, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 14),
+                LotBox::new(lot.x0, off.y1, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 14,
+                ),
             );
         } else {
             b.surfaces.push(
-                LotBox::new(lot.x0, lot.y0, split_x, lot.y1)
-                    .polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 3),
+                LotBox::new(lot.x0, lot.y0, split_x, lot.y1).polygon_feature(
+                    SurfaceFeatureKind::StainedConcreteFloor,
+                    0,
+                    s + 3,
+                ),
             );
         }
         let pad_y1 = lot.y0 + (lot.h() / 2).max(2);
         b.surfaces.push(
-            LotBox::new(split_x, lot.y0, lot.x1, pad_y1)
-                .polygon_feature(SurfaceFeatureKind::SubstationGrating, 0, s + 5),
+            LotBox::new(split_x, lot.y0, lot.x1, pad_y1).polygon_feature(
+                SurfaceFeatureKind::SubstationGrating,
+                0,
+                s + 5,
+            ),
         );
         b.surfaces.push(
-            LotBox::new(split_x, pad_y1, lot.x1, lot.y1)
-                .polygon_feature(SurfaceFeatureKind::GravelRoad, 0, s + 4),
+            LotBox::new(split_x, pad_y1, lot.x1, lot.y1).polygon_feature(
+                SurfaceFeatureKind::GravelRoad,
+                0,
+                s + 4,
+            ),
         );
 
         let door_y = lot.y0 + lot.h() / 2;
         let mut d = b.as_floor_draft();
-        d.enclose_rect(LotBox::new(lot.x0, lot.y0, split_x, lot.y1), MaterialClass::ConcreteBlock, 4, None);
+        d.enclose_rect(
+            LotBox::new(lot.x0, lot.y0, split_x, lot.y1),
+            MaterialClass::ConcreteBlock,
+            4,
+            None,
+        );
         for x in split_x..lot.x1 {
-            d.upsert(x, lot.y0, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
-            d.upsert(x, lot.y1, EdgeSide::North, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            d.upsert(
+                x,
+                lot.y0,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
+            d.upsert(
+                x,
+                lot.y1,
+                EdgeSide::North,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
         for y in lot.y0..lot.y1 {
-            d.upsert(lot.x1, y, EdgeSide::West, WallEdgeKind::FenceWire, MaterialClass::SheetSteel);
+            d.upsert(
+                lot.x1,
+                y,
+                EdgeSide::West,
+                WallEdgeKind::FenceWire,
+                MaterialClass::SheetSteel,
+            );
         }
         for &(px, py, side) in &[
             (lot.x0, door_y, EdgeSide::West),
@@ -3249,10 +3474,17 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
             (lot.x1, door_y, EdgeSide::West),
             (lot.x0 + 2, lot.y1, EdgeSide::North),
         ] {
-            d.upsert(px, py, side, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+            d.upsert(
+                px,
+                py,
+                side,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::SheetSteel,
+            );
         }
         if let Some(off) = office {
-            let drywall = PartitionStyle::solid(MaterialClass::Drywall, true, MaterialClass::SheetSteel);
+            let drywall =
+                PartitionStyle::solid(MaterialClass::Drywall, true, MaterialClass::SheetSteel);
             d.h_partition(off.y1, off.x0, off.x1, &[off.x0 + 3], drywall);
             d.v_partition(off.x1, off.y0, off.y1, &[off.y0 + 2], drywall);
         }
@@ -3261,7 +3493,13 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
             .push(lot.polygon_feature(SurfaceFeatureKind::StainedConcreteFloor, 0, s + 3));
         let mut d = b.as_floor_draft();
         d.enclose_rect(lot, MaterialClass::ConcreteBlock, 4, None);
-        d.upsert(lot.x0 + lot.w() / 2, lot.y1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::SheetSteel);
+        d.upsert(
+            lot.x0 + lot.w() / 2,
+            lot.y1,
+            EdgeSide::North,
+            WallEdgeKind::DoorOpen,
+            MaterialClass::SheetSteel,
+        );
     }
 
     if has_substation {
@@ -3282,7 +3520,11 @@ fn generate_brownout_logistics_depot(w: i32, h: i32, seed: i64) -> ProceduralSec
     trim_floor_props_to_connected(w, h, LotBox::new(0, 0, w, h), &b.edges, &mut b.props);
     prune_occluded_surfaces(&mut b.surfaces, w, h);
 
-    let ac_x = if has_substation { split_x + 1 } else { lot.x0 + 1 };
+    let ac_x = if has_substation {
+        split_x + 1
+    } else {
+        lot.x0 + 1
+    };
     let surveillance_nodes = vec![
         make_surveillance_node(
             "cam-depot-alpr",

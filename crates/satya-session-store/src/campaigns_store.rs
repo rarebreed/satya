@@ -163,10 +163,7 @@ pub async fn allocate_unique_session_id(pool: &SqlitePool, base_raw: &str) -> St
 }
 
 /// Lists all campaigns owned by `owner_user_id` with per-campaign saved session counts.
-pub async fn list_owned_campaigns(
-    pool: &SqlitePool,
-    owner_user_id: &str,
-) -> Vec<CampaignSummary> {
+pub async fn list_owned_campaigns(pool: &SqlitePool, owner_user_id: &str) -> Vec<CampaignSummary> {
     let rows = sqlx::query(
         r#"
         SELECT c.campaign_id, c.owner_user_id, c.slug, c.title, c.description,
@@ -303,13 +300,19 @@ pub async fn decide_join_request_tx(
 
     // Pre-compute Argon2 hash and fetch owner BEFORE opening the SQLite write transaction so the
     // transaction never spans blocking CPU work.
-    let precomputed_provision = if approve && updated_record.request_kind == JoinRequestKind::CreateSession {
+    let precomputed_provision = if approve
+        && updated_record.request_kind == JoinRequestKind::CreateSession
+    {
         let sid = session_id.trim();
         if sid.is_empty() {
-            return Err(StoreError::Validation("session_id cannot be empty".to_string()));
+            return Err(StoreError::Validation(
+                "session_id cannot be empty".to_string(),
+            ));
         }
         if auth.sessions.read().await.contains_key(sid) {
-            return Err(StoreError::Validation(format!("Session '{sid}' already exists")));
+            return Err(StoreError::Validation(format!(
+                "Session '{sid}' already exists"
+            )));
         }
         let cid = campaign_id.clone().ok_or_else(|| {
             StoreError::Validation("Session creation request is missing campaign_id".to_string())
@@ -367,11 +370,14 @@ pub async fn decide_join_request_tx(
 
     let mut provisioned_campaign_slug = None;
     if let Some((cid, owner_acct, password_hash)) = precomputed_provision {
-        let camp_row = sqlx::query("SELECT slug, is_archived FROM campaigns WHERE campaign_id = ?1")
-            .bind(&cid)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(|| StoreError::NotFound(format!("Campaign '{cid}' no longer exists")))?;
+        let camp_row =
+            sqlx::query("SELECT slug, is_archived FROM campaigns WHERE campaign_id = ?1")
+                .bind(&cid)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or_else(|| {
+                    StoreError::NotFound(format!("Campaign '{cid}' no longer exists"))
+                })?;
         if camp_row.get_bool("is_archived", false) {
             return Err(StoreError::Validation(
                 "Cannot create a session in an archived campaign".to_string(),

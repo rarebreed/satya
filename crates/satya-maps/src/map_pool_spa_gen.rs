@@ -213,7 +213,14 @@ pub fn build_pool_surface(
             };
             let xc = -hw + arm_w;
             let yc = hh - arm_h;
-            let mut verts = vec![(-hw, -hh), (-hw, hh), (hw, hh), (hw, yc), (xc, yc), (xc, -hh)];
+            let mut verts = vec![
+                (-hw, -hh),
+                (-hw, hh),
+                (hw, hh),
+                (hw, yc),
+                (xc, yc),
+                (xc, -hh),
+            ];
             for v in &mut verts {
                 v.0 *= fx;
                 v.1 *= fy;

@@ -13,9 +13,7 @@ use axum::Router;
 use axum::body::{Body, Bytes, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
-use satya_schema::{
-    AccountRole, AuthSuccessResponse, Participant, SessionMode, SessionRole,
-};
+use satya_schema::{AccountRole, AuthSuccessResponse, Participant, SessionMode, SessionRole};
 use satya_session_store::{CreateSessionParams, UserAccount};
 use satya_storage::StorageConfig;
 use serde::de::DeserializeOwned;
@@ -109,7 +107,11 @@ impl TestHarness {
 
     /// Authenticates an existing/seeded account (e.g. `gm_sean`, `sara_valkyrie`) and resolves its
     /// [`UserAccount`].
-    pub async fn authenticate(&self, username: &str, password: &str) -> (AuthSuccessResponse, UserAccount) {
+    pub async fn authenticate(
+        &self,
+        username: &str,
+        password: &str,
+    ) -> (AuthSuccessResponse, UserAccount) {
         let auth = self
             .state
             .auth

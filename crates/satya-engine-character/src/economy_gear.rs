@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
-use satya_engine_core::primitives::{ContestedCheck, PlayerCheckInput, TieredSaveEval, TieredSaveInput};
+use satya_engine_core::primitives::{
+    ContestedCheck, PlayerCheckInput, TieredSaveEval, TieredSaveInput,
+};
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
 define_coded_enum! {
@@ -628,7 +630,9 @@ pub fn compute_lifepath_skill_progression(
     aptitude_bonus: i32,
 ) -> LifepathSkillProgression {
     let apt_time_mult =
-        satya_engine_core::characteristics::compute_aptitude_training_time_multiplier(aptitude_bonus);
+        satya_engine_core::characteristics::compute_aptitude_training_time_multiplier(
+            aptitude_bonus,
+        );
     let eff_hours =
         (hours_studied.max(0.0) * instruction_quality.max(0.25)) / apt_time_mult.max(0.25);
     let diff = difficulty_multiplier.max(0.5);

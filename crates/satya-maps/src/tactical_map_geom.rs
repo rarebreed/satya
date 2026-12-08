@@ -110,7 +110,9 @@ impl PropPlacementError {
             Self::InvalidDimensions => "Map dimensions are invalid for prop placement",
             Self::OutsideBounds => "Prop footprint extends outside map bounds",
             Self::OverlapsMiniature => "Prop footprint overlaps an occupied miniature",
-            Self::CrossesWallEdge => "Prop footprint crosses an interior structural wall or closed door",
+            Self::CrossesWallEdge => {
+                "Prop footprint crosses an interior structural wall or closed door"
+            }
             Self::IndexOutOfRange => "Prop index out of range",
         }
     }
@@ -147,9 +149,7 @@ pub(crate) fn edge_is_braced_skip(kind: WallEdgeKind, hit_dist_m: f32) -> bool {
 
 #[inline]
 pub(crate) fn prop_is_braced_skip(obs: PropObstruction, enter_dist_m: f32, t_exit: f32) -> bool {
-    obs != PropObstruction::FullObstacle
-        && enter_dist_m <= BRACED_COVER_DIST_M
-        && t_exit < 0.99
+    obs != PropObstruction::FullObstacle && enter_dist_m <= BRACED_COVER_DIST_M && t_exit < 0.99
 }
 
 fn vehicle_hood_y_min_local(p: &MapPropPlacement) -> f32 {
@@ -170,7 +170,16 @@ fn prop_collision_shapes(p: &MapPropPlacement) -> [Option<LocalShape>; 2] {
             hy: sy,
         })
     };
-    let circle = |r| [Some(LocalShape::Circle { cx: 0.0, cy: 0.0, r }), None];
+    let circle = |r| {
+        [
+            Some(LocalShape::Circle {
+                cx: 0.0,
+                cy: 0.0,
+                r,
+            }),
+            None,
+        ]
+    };
     match p.kind {
         PropKind::DeskL => [shape(0.0, -0.5, 1.0, 0.5), shape(-0.5, 0.5, 0.5, 0.5)],
         PropKind::DeskT => [shape(0.0, -0.5, 1.5, 0.5), shape(0.0, 0.5, 0.5, 0.5)],

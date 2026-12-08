@@ -335,11 +335,10 @@ impl AuthAndSessionManager {
             let session = guard
                 .get_mut(sid)
                 .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
-            let caller = session
-                .roster
-                .get(caller_user_id)
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("Caller is not an active participant in '{sid}'"))?;
+            let caller =
+                session.roster.get(caller_user_id).cloned().ok_or_else(|| {
+                    anyhow::anyhow!("Caller is not an active participant in '{sid}'")
+                })?;
             let is_gm = caller.role.is_human_gm_or_co_gm();
 
             if let Some(tag_override) = campaign_tag
@@ -541,8 +540,9 @@ impl AuthAndSessionManager {
         is_gm_service: bool,
         req: UpsertGmMemoryRequest,
     ) -> anyhow::Result<GmMemoryNoteRecord> {
-        let (clean_title, clean_content, _) = sanitize_and_guard_gm_document(&req.title, &req.content)
-            .map_err(|e| anyhow::anyhow!(e))?;
+        let (clean_title, clean_content, _) =
+            sanitize_and_guard_gm_document(&req.title, &req.content)
+                .map_err(|e| anyhow::anyhow!(e))?;
 
         let sid = session_id.trim();
         let now_us = Utc::now().timestamp_micros();
@@ -1043,8 +1043,7 @@ impl AuthAndSessionManager {
         }
         let idx = tracker.combatants.len() as i32;
         let ooda = (13 - idx).clamp(8, 16);
-        let start_tick =
-            satya_engine_core::compute_starting_tick(ooda, 0, 0, ooda + 1, 12) as u32;
+        let start_tick = satya_engine_core::compute_starting_tick(ooda, 0, 0, ooda + 1, 12) as u32;
         tracker.combatants.push(CombatantTickEntry {
             entity_id: part.user_id.clone(),
             display_name: part.display_name.clone(),

@@ -399,7 +399,9 @@ pub async fn request_account_recovery_handler(
                 &state,
                 AccountSecurityAudit {
                     event_type: AccountSecurityEventType::RecoveryRequested,
-                    actor: issued.account.as_participant(SessionRole::Participant, None),
+                    actor: issued
+                        .account
+                        .as_participant(SessionRole::Participant, None),
                     identifier_sha256,
                     email_sha256: Some(issued.email_sha256),
                     client_ip_sha256,
@@ -657,40 +659,37 @@ pub async fn create_session_handler(
         allow_join_requests: req.allow_join_requests,
     };
 
-    let (join_token, self_participant, mut roster) = match state
-        .auth
-        .create_session_with_params(&user, params)
-        .await
-    {
-        Ok(res) => res,
-        Err(e) => {
-            let msg = e.to_string();
-            if msg.starts_with("Quota exceeded:") {
-                if let Ok(meta) = state.storage.registry().build_metadata(
-                    state.next_seq(),
-                    subjects::SESSION_ACCESS,
-                    1,
-                    &req.session_id,
-                    req.session_mode,
-                ) {
-                    let ev = SessionAccessEvent {
-                        metadata: meta,
-                        event_type: SessionAccessEventType::QuotaRejected,
-                        actor: user.as_participant(req.role, None),
-                        target_participant: None,
-                        request_id: None,
-                        campaign_id: req.campaign_id.clone(),
-                        requested_role: Some(req.role),
-                        delivery_channel: None,
-                        reason: Some(msg.clone()),
-                    };
-                    let _ = state.storage.log_session_access(&ev).await;
+    let (join_token, self_participant, mut roster) =
+        match state.auth.create_session_with_params(&user, params).await {
+            Ok(res) => res,
+            Err(e) => {
+                let msg = e.to_string();
+                if msg.starts_with("Quota exceeded:") {
+                    if let Ok(meta) = state.storage.registry().build_metadata(
+                        state.next_seq(),
+                        subjects::SESSION_ACCESS,
+                        1,
+                        &req.session_id,
+                        req.session_mode,
+                    ) {
+                        let ev = SessionAccessEvent {
+                            metadata: meta,
+                            event_type: SessionAccessEventType::QuotaRejected,
+                            actor: user.as_participant(req.role, None),
+                            target_participant: None,
+                            request_id: None,
+                            campaign_id: req.campaign_id.clone(),
+                            requested_role: Some(req.role),
+                            delivery_channel: None,
+                            reason: Some(msg.clone()),
+                        };
+                        let _ = state.storage.log_session_access(&ev).await;
+                    }
+                    return Err(ApiError::too_many_requests(msg, None));
                 }
-                return Err(ApiError::too_many_requests(msg, None));
+                return Err(ApiError::bad_request(msg));
             }
-            return Err(ApiError::bad_request(msg));
-        }
-    };
+        };
 
     if req.session_mode == SessionMode::Ttrpg && req.enable_ai_gm {
         let ai_defaults = &state.storage.config().ai_gm;
@@ -985,7 +984,9 @@ pub struct RulesCatalogQuery {
 }
 
 /// Returns the canonical Satya TTRPG Rules Book chapter catalog and optional `?q=` search hits at `GET /api/rules`.
-pub async fn list_rules_handler(Query(params): Query<RulesCatalogQuery>) -> Json<RulesBookCatalogResponse> {
+pub async fn list_rules_handler(
+    Query(params): Query<RulesCatalogQuery>,
+) -> Json<RulesBookCatalogResponse> {
     let limit = params.limit.unwrap_or(8).clamp(1, 25);
     Json(build_rules_catalog_response(params.q.as_deref(), limit))
 }

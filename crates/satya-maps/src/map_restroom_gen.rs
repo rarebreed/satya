@@ -29,7 +29,13 @@ fn put_restroom_edge(
         None,
         bay.x1,
         bay.y1,
-        MapWallEdge { x, y, side, kind, material },
+        MapWallEdge {
+            x,
+            y,
+            side,
+            kind,
+            material,
+        },
     );
 }
 
@@ -41,17 +47,65 @@ fn solidify_restroom_perimeter(
     wall_mat: MaterialClass,
     edges: &mut Vec<MapWallEdge>,
 ) {
-    let n_mat = if entry_side == CardinalEntry::North { MaterialClass::Drywall } else { wall_mat };
-    let s_mat = if entry_side == CardinalEntry::South { MaterialClass::Drywall } else { wall_mat };
+    let n_mat = if entry_side == CardinalEntry::North {
+        MaterialClass::Drywall
+    } else {
+        wall_mat
+    };
+    let s_mat = if entry_side == CardinalEntry::South {
+        MaterialClass::Drywall
+    } else {
+        wall_mat
+    };
     for x in bay.x0..bay.x1 {
-        put_restroom_edge(edges, bay, x, bay.y0, EdgeSide::North, WallEdgeKind::Wall, n_mat);
-        put_restroom_edge(edges, bay, x, bay.y1, EdgeSide::North, WallEdgeKind::Wall, s_mat);
+        put_restroom_edge(
+            edges,
+            bay,
+            x,
+            bay.y0,
+            EdgeSide::North,
+            WallEdgeKind::Wall,
+            n_mat,
+        );
+        put_restroom_edge(
+            edges,
+            bay,
+            x,
+            bay.y1,
+            EdgeSide::North,
+            WallEdgeKind::Wall,
+            s_mat,
+        );
     }
-    let w_mat = if entry_side == CardinalEntry::West { MaterialClass::Drywall } else { wall_mat };
-    let e_mat = if entry_side == CardinalEntry::East { MaterialClass::Drywall } else { wall_mat };
+    let w_mat = if entry_side == CardinalEntry::West {
+        MaterialClass::Drywall
+    } else {
+        wall_mat
+    };
+    let e_mat = if entry_side == CardinalEntry::East {
+        MaterialClass::Drywall
+    } else {
+        wall_mat
+    };
     for y in bay.y0..bay.y1 {
-        put_restroom_edge(edges, bay, bay.x0, y, EdgeSide::West, WallEdgeKind::Wall, w_mat);
-        put_restroom_edge(edges, bay, bay.x1, y, EdgeSide::West, WallEdgeKind::Wall, e_mat);
+        put_restroom_edge(
+            edges,
+            bay,
+            bay.x0,
+            y,
+            EdgeSide::West,
+            WallEdgeKind::Wall,
+            w_mat,
+        );
+        put_restroom_edge(
+            edges,
+            bay,
+            bay.x1,
+            y,
+            EdgeSide::West,
+            WallEdgeKind::Wall,
+            e_mat,
+        );
     }
 }
 
@@ -115,7 +169,11 @@ fn put_room_edge_door(
     mat: MaterialClass,
     edges: &mut Vec<MapWallEdge>,
 ) {
-    let kind = if open { WallEdgeKind::DoorOpen } else { WallEdgeKind::DoorClosed };
+    let kind = if open {
+        WallEdgeKind::DoorOpen
+    } else {
+        WallEdgeKind::DoorClosed
+    };
     let (cx, cy) = sub_cell(sub, entry_side, s_idx, d_idx);
     let (ex, ey, side) = match entry_side {
         CardinalEntry::West => (cx, cy, EdgeSide::West),
@@ -198,7 +256,15 @@ fn populate_single_restroom(
     if span <= 0 || depth <= 0 {
         return;
     }
-    put_room_edge_door(suite_bay, sub, entry_side, (0, 0), (seed & 1) == 0, MaterialClass::SolidWood, edges);
+    put_room_edge_door(
+        suite_bay,
+        sub,
+        entry_side,
+        (0, 0),
+        (seed & 1) == 0,
+        MaterialClass::SolidWood,
+        edges,
+    );
 
     let back_d = depth - 1;
     let back_rot = back_wall_prop_rot(entry_side);
@@ -211,7 +277,12 @@ fn populate_single_restroom(
             let (tx, ty) = sub_cell(sub, entry_side, 0, back_d);
             props.push(make_prop(PropKind::Toilet, tx, ty, back_rot, None, vseed));
             if span >= 2 {
-                let (sx, sy) = sub_cell(sub, entry_side, span - 1, if depth >= 2 { 0 } else { back_d });
+                let (sx, sy) = sub_cell(
+                    sub,
+                    entry_side,
+                    span - 1,
+                    if depth >= 2 { 0 } else { back_d },
+                );
                 props.push(make_prop(
                     PropKind::BathroomSink,
                     sx,
@@ -223,24 +294,53 @@ fn populate_single_restroom(
             }
             if span >= 3 && depth >= 2 {
                 let (cx, cy) = sub_cell(sub, entry_side, 1, back_d);
-                props.push(make_prop(PropKind::ChangingTable, cx, cy, back_rot, None, vseed.wrapping_add(2)));
+                props.push(make_prop(
+                    PropKind::ChangingTable,
+                    cx,
+                    cy,
+                    back_rot,
+                    None,
+                    vseed.wrapping_add(2),
+                ));
             }
             if span >= 2 && depth >= 3 {
                 let (bx, by) = sub_cell(sub, entry_side, span - 1, back_d);
-                props.push(make_prop(PropKind::BathroomTrashCan, bx, by, back_rot, None, vseed.wrapping_add(3)));
+                props.push(make_prop(
+                    PropKind::BathroomTrashCan,
+                    bx,
+                    by,
+                    back_rot,
+                    None,
+                    vseed.wrapping_add(3),
+                ));
             }
         }
         RestroomKind::Women => {
             let stall_count = span.clamp(1, 5);
             for i in 0..stall_count {
                 let (tx, ty) = sub_cell(sub, entry_side, i, back_d);
-                props.push(make_prop(PropKind::Toilet, tx, ty, back_rot, None, vseed.wrapping_add(i as u32)));
+                props.push(make_prop(
+                    PropKind::Toilet,
+                    tx,
+                    ty,
+                    back_rot,
+                    None,
+                    vseed.wrapping_add(i as u32),
+                ));
                 if i + 1 < stall_count {
                     put_stall_divider(suite_bay, sub, entry_side, i, back_d, edges);
                 }
                 if has_aisle {
                     let is_open = seed.wrapping_add(i as u64).is_multiple_of(3);
-                    put_room_edge_door(suite_bay, sub, entry_side, (i, back_d), is_open, MaterialClass::SheetSteel, edges);
+                    put_room_edge_door(
+                        suite_bay,
+                        sub,
+                        entry_side,
+                        (i, back_d),
+                        is_open,
+                        MaterialClass::SheetSteel,
+                        edges,
+                    );
                 }
             }
             place_vanity_and_bin(sub, entry_side, span, depth, props, vseed.wrapping_add(10));
@@ -250,19 +350,41 @@ fn populate_single_restroom(
             let n_urinals = (span - n_toilets).clamp(0, 4);
             for i in 0..n_toilets {
                 let (tx, ty) = sub_cell(sub, entry_side, i, back_d);
-                props.push(make_prop(PropKind::Toilet, tx, ty, back_rot, None, vseed.wrapping_add(i as u32)));
+                props.push(make_prop(
+                    PropKind::Toilet,
+                    tx,
+                    ty,
+                    back_rot,
+                    None,
+                    vseed.wrapping_add(i as u32),
+                ));
                 if i + 1 < n_toilets + n_urinals {
                     put_stall_divider(suite_bay, sub, entry_side, i, back_d, edges);
                 }
                 if has_aisle {
                     let is_open = seed.wrapping_add(i as u64).is_multiple_of(2);
-                    put_room_edge_door(suite_bay, sub, entry_side, (i, back_d), is_open, MaterialClass::SheetSteel, edges);
+                    put_room_edge_door(
+                        suite_bay,
+                        sub,
+                        entry_side,
+                        (i, back_d),
+                        is_open,
+                        MaterialClass::SheetSteel,
+                        edges,
+                    );
                 }
             }
             for u in 0..n_urinals {
                 let s_idx = n_toilets + u;
                 let (ux, uy) = sub_cell(sub, entry_side, s_idx, back_d);
-                props.push(make_prop(PropKind::Urinal, ux, uy, back_rot, None, vseed.wrapping_add(20 + u as u32)));
+                props.push(make_prop(
+                    PropKind::Urinal,
+                    ux,
+                    uy,
+                    back_rot,
+                    None,
+                    vseed.wrapping_add(20 + u as u32),
+                ));
                 if u + 1 < n_urinals {
                     put_stall_divider(suite_bay, sub, entry_side, s_idx, back_d, edges);
                 }
@@ -309,19 +431,39 @@ pub fn build_public_restroom_suite_in_lot(
     let (span, depth) = span_depth(bay, entry_side);
     let split_sub = |s0: i32, s1: i32| -> LotBox {
         match entry_side {
-            CardinalEntry::West | CardinalEntry::East => LotBox::new(bay.x0, bay.y0 + s0, bay.x1, bay.y0 + s1),
-            CardinalEntry::North | CardinalEntry::South => LotBox::new(bay.x0 + s0, bay.y0, bay.x0 + s1, bay.y1),
+            CardinalEntry::West | CardinalEntry::East => {
+                LotBox::new(bay.x0, bay.y0 + s0, bay.x1, bay.y0 + s1)
+            }
+            CardinalEntry::North | CardinalEntry::South => {
+                LotBox::new(bay.x0 + s0, bay.y0, bay.x0 + s1, bay.y1)
+            }
         }
     };
     let add_dividing_wall = |s_cut: i32, edges: &mut Vec<MapWallEdge>| match entry_side {
         CardinalEntry::West | CardinalEntry::East => {
             for x in bay.x0..bay.x1 {
-                put_restroom_edge(edges, bay, x, bay.y0 + s_cut, EdgeSide::North, WallEdgeKind::Wall, MaterialClass::Drywall);
+                put_restroom_edge(
+                    edges,
+                    bay,
+                    x,
+                    bay.y0 + s_cut,
+                    EdgeSide::North,
+                    WallEdgeKind::Wall,
+                    MaterialClass::Drywall,
+                );
             }
         }
         CardinalEntry::North | CardinalEntry::South => {
             for y in bay.y0..bay.y1 {
-                put_restroom_edge(edges, bay, bay.x0 + s_cut, y, EdgeSide::West, WallEdgeKind::Wall, MaterialClass::Drywall);
+                put_restroom_edge(
+                    edges,
+                    bay,
+                    bay.x0 + s_cut,
+                    y,
+                    EdgeSide::West,
+                    WallEdgeKind::Wall,
+                    MaterialClass::Drywall,
+                );
             }
         }
     };
@@ -333,19 +475,37 @@ pub fn build_public_restroom_suite_in_lot(
         add_dividing_wall(women_w, edges);
         add_dividing_wall(rem, edges);
         vec![
-            RestroomSubBay { lot: split_sub(0, women_w), kind: RestroomKind::Women },
-            RestroomSubBay { lot: split_sub(women_w, rem), kind: RestroomKind::Men },
-            RestroomSubBay { lot: split_sub(rem, span), kind: RestroomKind::Family },
+            RestroomSubBay {
+                lot: split_sub(0, women_w),
+                kind: RestroomKind::Women,
+            },
+            RestroomSubBay {
+                lot: split_sub(women_w, rem),
+                kind: RestroomKind::Men,
+            },
+            RestroomSubBay {
+                lot: split_sub(rem, span),
+                kind: RestroomKind::Family,
+            },
         ]
     } else if span >= 6 && depth >= 2 {
         let women_w = span / 2;
         add_dividing_wall(women_w, edges);
         vec![
-            RestroomSubBay { lot: split_sub(0, women_w), kind: RestroomKind::Women },
-            RestroomSubBay { lot: split_sub(women_w, span), kind: RestroomKind::Men },
+            RestroomSubBay {
+                lot: split_sub(0, women_w),
+                kind: RestroomKind::Women,
+            },
+            RestroomSubBay {
+                lot: split_sub(women_w, span),
+                kind: RestroomKind::Men,
+            },
         ]
     } else {
-        vec![RestroomSubBay { lot: bay, kind: RestroomKind::Family }]
+        vec![RestroomSubBay {
+            lot: bay,
+            kind: RestroomKind::Family,
+        }]
     };
 
     for (idx, sub) in subs.into_iter().enumerate() {

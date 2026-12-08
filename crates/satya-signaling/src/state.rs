@@ -317,7 +317,8 @@ impl SignalingAppState {
         if !recipient_ids.is_empty()
             && let Ok(payload) = serde_json::to_string(pkt)
         {
-            self.send_to_users(session_id, recipient_ids, &payload).await;
+            self.send_to_users(session_id, recipient_ids, &payload)
+                .await;
         }
     }
 
@@ -375,7 +376,9 @@ impl SignalingAppState {
         target_user_ids: Option<&[String]>,
     ) {
         let _ = self.storage.log_ttrpg_mechanics(event).await;
-        self.auth.record_mechanics_event_to_db(session_id, event).await;
+        self.auth
+            .record_mechanics_event_to_db(session_id, event)
+            .await;
         let mech_pkt = ServerWsPacket::TtrpgMechanicsEvent {
             event: Box::new(event.clone()),
         };
@@ -397,9 +400,11 @@ impl SignalingAppState {
 
     /// Sends an account-scoped `PendingCountSync` packet refreshing pending join-request badge counts.
     pub async fn push_pending_count_sync(&self, owner_user_id: &str) {
-        let count =
-            satya_session_store::count_pending_incoming_requests(self.auth.db_pool(), owner_user_id)
-                .await;
+        let count = satya_session_store::count_pending_incoming_requests(
+            self.auth.db_pool(),
+            owner_user_id,
+        )
+        .await;
         self.send_account_notification(
             owner_user_id,
             &AccountWsPacket::PendingCountSync {

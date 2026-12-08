@@ -603,7 +603,14 @@ impl OutdoorBuilder {
         rot_deg: i32,
         allow_on_pavement: bool,
     ) -> bool {
-        self.try_place_cm(kind, Self::cm(pos_m.0), Self::cm(pos_m.1), rot_deg, None, allow_on_pavement)
+        self.try_place_cm(
+            kind,
+            Self::cm(pos_m.0),
+            Self::cm(pos_m.1),
+            rot_deg,
+            None,
+            allow_on_pavement,
+        )
     }
 
     pub(crate) fn try_place_rot_m(

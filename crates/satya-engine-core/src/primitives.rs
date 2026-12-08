@@ -393,8 +393,7 @@ impl TieredSaveEval {
         );
         let player_tn = task.player.tn_eff();
         let gm_tn = task.gm.tn_eff();
-        let contested_roll =
-            task.evaluate_contested_pairs(input.player.pairs, &[input.gm_pair]);
+        let contested_roll = task.evaluate_contested_pairs(input.player.pairs, &[input.gm_pair]);
         Self {
             player_tn,
             gm_tn,

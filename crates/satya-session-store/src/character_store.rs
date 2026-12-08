@@ -61,10 +61,7 @@ pub fn compute_character_content_sha256(record: &CharacterSheetRecord) -> String
 /// Audits a [`CharacterSheetRecord`] using `satya-engine-character` and either:
 /// - **Signs** it (`sign_as_official = true`) when saved/created via the server API, or
 /// - **Verifies** its existing HMAC signature (`sign_as_official = false`) when imported.
-pub fn audit_and_stamp_character_record(
-    record: &mut CharacterSheetRecord,
-    sign_as_official: bool,
-) {
+pub fn audit_and_stamp_character_record(record: &mut CharacterSheetRecord, sign_as_official: bool) {
     let report = verify_character_sheet_legality(record);
     record.sp_budget_valid = report.sp_budget_valid;
     record.dag_prereqs_valid = report.dag_prereqs_valid;
@@ -291,10 +288,13 @@ pub async fn emit_and_mirror_character_bundle(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or("character-vault");
-    let meta =
-        storage
-            .registry()
-            .build_metadata(seq, subjects::CHARACTER_SHEET, 4, sid, SessionMode::Ttrpg)?;
+    let meta = storage.registry().build_metadata(
+        seq,
+        subjects::CHARACTER_SHEET,
+        4,
+        sid,
+        SessionMode::Ttrpg,
+    )?;
     let mut actor = user.as_participant(SessionRole::Player, None);
     actor.character_id = Some(character.character_id.clone());
 

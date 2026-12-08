@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use satya_schema::{
-    AiPlayerConfig, AiProviderKind, CharacterSheetRecord, ChatMessageEvent,
-    GmMapUpdateRequest, MessageVisibility, Participant, ParticipantKind, ResumeSessionRequest,
-    SavedSessionSummary, SessionHistorySnapshot, SessionMode, SessionRole, TtrpgMechanicsEvent,
+    AiPlayerConfig, AiProviderKind, CharacterSheetRecord, ChatMessageEvent, GmMapUpdateRequest,
+    MessageVisibility, Participant, ParticipantKind, ResumeSessionRequest, SavedSessionSummary,
+    SessionHistorySnapshot, SessionMode, SessionRole, TtrpgMechanicsEvent,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -152,11 +152,7 @@ impl AuthAndSessionManager {
     }
 
     /// Persists an autonomous AI Player's metadata (never secrets) into SQLite `session_ai_players`.
-    pub async fn upsert_session_ai_player_to_db(
-        &self,
-        session_id: &str,
-        cfg: &AiPlayerConfig,
-    ) {
+    pub async fn upsert_session_ai_player_to_db(&self, session_id: &str, cfg: &AiPlayerConfig) {
         let Some(uid) = cfg
             .user_id
             .as_deref()
@@ -201,11 +197,7 @@ impl AuthAndSessionManager {
     }
 
     /// Removes a persisted AI Player configuration from `session_ai_players`.
-    pub async fn delete_session_ai_player_from_db(
-        &self,
-        session_id: &str,
-        player_user_id: &str,
-    ) {
+    pub async fn delete_session_ai_player_from_db(&self, session_id: &str, player_user_id: &str) {
         let _ =
             sqlx::query("DELETE FROM session_ai_players WHERE session_id = ?1 AND user_id = ?2")
                 .bind(session_id.trim())
@@ -215,10 +207,7 @@ impl AuthAndSessionManager {
     }
 
     /// Loads persisted [`AiPlayerConfig`] entries for `session_id` from SQLite `session_ai_players`.
-    pub async fn load_session_ai_players_from_db(
-        &self,
-        session_id: &str,
-    ) -> Vec<AiPlayerConfig> {
+    pub async fn load_session_ai_players_from_db(&self, session_id: &str) -> Vec<AiPlayerConfig> {
         let Ok(rows) = sqlx::query(
             r#"
             SELECT user_id, display_name, character_id, persona_prompt,
@@ -236,7 +225,9 @@ impl AuthAndSessionManager {
         };
         rows.into_iter()
             .filter_map(|r| {
-                let provider = r.get_enum::<AiProviderKind>("provider").or(Some(AiProviderKind::Ollama));
+                let provider = r
+                    .get_enum::<AiProviderKind>("provider")
+                    .or(Some(AiProviderKind::Ollama));
                 Some(AiPlayerConfig {
                     user_id: Some(r.try_get::<String, _>("user_id").ok()?),
                     display_name: r.try_get::<String, _>("display_name").ok(),

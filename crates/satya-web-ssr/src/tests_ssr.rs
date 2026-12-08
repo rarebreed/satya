@@ -799,6 +799,27 @@ fn test_equipment_builder_tab_gm_docs_rename_and_character_sheet_sync() {
     let added_wpn = eq.add_current_to_character_sheet(&mut sheet);
     assert_eq!(added_wpn, ".50 BMG Long-Range Anti-Materiel Rifle");
 
+    eq.apply_preset("wpn_pistol_laser");
+    let pistol_html = satya_web::wasm_client::format_equipment_builder_html(&eq);
+    assert!(pistol_html.contains("equip-wpn-rail-system"));
+    assert!(pistol_html.contains("1/1 slots"));
+
+    eq.apply_preset("wpn_carbine_cuas_smash");
+    let smash_html = satya_web::wasm_client::format_equipment_builder_html(&eq);
+    assert!(smash_html.contains("Smart C-UAS (-4 vs UAV)"));
+
+    eq.apply_preset("drn_infantry_tiltrotor");
+    let tilt_html = satya_web::wasm_client::format_equipment_builder_html(&eq);
+    assert!(tilt_html.contains("Aerial Tilt-Rotor Hybrid VTOL"));
+
+    eq.apply_preset("drn_cuas_net_interceptor");
+    let net_html = satya_web::wasm_client::format_equipment_builder_html(&eq);
+    assert!(net_html.contains("48.0 m/s"));
+
+    eq.apply_preset("ew_hpm_counter_swarm");
+    let hpm_html = satya_web::wasm_client::format_equipment_builder_html(&eq);
+    assert!(hpm_html.contains("High-Power Microwave"));
+
     eq.apply_preset("wpn_atgm_top_attack");
     assert_eq!(
         eq.firearm.mode,

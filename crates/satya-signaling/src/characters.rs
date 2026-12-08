@@ -194,7 +194,12 @@ pub async fn export_character_handler(
     .await
     .map_err(|e| ApiError::internal(e.to_string()))?;
 
-    let slug = slugify(&record.character_name, SlugSeparator::Underscore, 36, "operator");
+    let slug = slugify(
+        &record.character_name,
+        SlugSeparator::Underscore,
+        36,
+        "operator",
+    );
     Ok(attachment_response(
         "application/octet-stream",
         ContentDispositionKind::Attachment,
@@ -217,8 +222,9 @@ pub async fn import_character_handler(
     let mut imported_record: CharacterSheetRecord = match state
         .storage
         .registry()
-        .decode_framed::<CharacterSheetEvent>(&raw_bytes, None)
-    {
+        .decode_framed::<CharacterSheetEvent>(
+        &raw_bytes, None,
+    ) {
         Ok((_, ev)) => ev.character,
         Err(_) => serde_json::from_slice::<CharacterSheetRecord>(&raw_bytes)
             .map_err(|e| ApiError::bad_request(format!("Invalid .satyachar bundle: {e}")))?,
@@ -384,7 +390,10 @@ pub async fn get_character_asset_handler(
     let (mime_str, disp_kind) = match SafeAssetMime::parse(&asset.raw_mime_type) {
         Some(safe) if safe.safe_inline() => (safe.as_str(), ContentDispositionKind::Inline),
         Some(safe) => (safe.as_str(), ContentDispositionKind::Attachment),
-        None => ("application/octet-stream", ContentDispositionKind::Attachment),
+        None => (
+            "application/octet-stream",
+            ContentDispositionKind::Attachment,
+        ),
     };
 
     Ok(attachment_response(

@@ -9,9 +9,10 @@ use crate::wasm_client::equipment_builder::{
 };
 use satya_engine::{
     AiArchitectureParadigm, BuildOutcomeQuality, CodedEnum, DroneModuleId,
-    PhysicalHackingInterfaceId, WeaponAccessoryId, evaluate_anti_tank_weapon_design,
-    evaluate_comms_ew_system_design, evaluate_custom_drone_design,
-    evaluate_portable_compute_design, evaluate_weapon_with_accessories,
+    PhysicalHackingInterfaceId, WeaponAccessoryId, WeaponMountSlot,
+    evaluate_anti_tank_weapon_design, evaluate_comms_ew_system_design,
+    evaluate_custom_drone_design, evaluate_portable_compute_design,
+    evaluate_weapon_with_rail_accessories,
 };
 
 /// Initial SSR HTML for `#equip-builder-stage-container`.
@@ -393,25 +394,83 @@ fn render_weapons_config(out: &mut String, st: &EquipmentBuilderState) {
     );
     out.push_str("</div></div>");
 
-    out.push_str(r#"<div class="equip-section"><h4>Tactical Accessory Mount Rails</h4><div class="equip-chip-grid">"#);
-    for &acc in WeaponAccessoryId::ALL.iter() {
-        let s = acc.spec();
-        let checked = st.firearm.accessories.contains(&acc);
-        render_checkbox_chip(
-            out,
-            "weapon_accessory",
-            acc.code(),
-            &format!(
-                "[{}] {} (${})",
-                s.slot.label().split(' ').next().unwrap_or("Rail"),
-                acc.label(),
-                s.cost_usd
-            ),
-            checked,
-            s.notes,
-        );
+    out.push_str(
+        r#"<div class="equip-section"><h4>Picatinny / M-LOK Rail Architecture &amp; Tactical Accessories</h4><div class="equip-grid">"#,
+    );
+    render_enum_select(
+        out,
+        "equip-wpn-rail-system",
+        "Rail System (Picatinny / M-LOK)",
+        "weapon_rail_system",
+        st.firearm.rail_system,
+    );
+    out.push_str("</div>");
+
+    let slot_limits = st
+        .firearm
+        .rail_system
+        .effective_slot_limits(st.firearm.size);
+    let rail_spec = st.firearm.rail_system.spec();
+    let defaults = st.firearm.size.defaults();
+    let mut slot_used = [0u8; 5];
+    for acc in &st.firearm.accessories {
+        let idx = acc.spec().slot as usize;
+        slot_used[idx] = slot_used[idx].saturating_add(1);
     }
-    out.push_str("</div></div>");
+
+    for &slot in WeaponMountSlot::ALL.iter() {
+        let idx = slot as usize;
+        let used = slot_used[idx];
+        let max_slots = slot_limits[idx];
+        let _ = write!(
+            out,
+            r#"<div class="equip-rail-group"><div class="equip-rail-group-head"><span>{}</span><span class="equip-rail-slot-pill">{}/{} slots</span></div><div class="equip-chip-grid">"#,
+            escape_html(slot.label()),
+            used,
+            max_slots,
+        );
+        for &acc in WeaponAccessoryId::ALL.iter() {
+            let s = acc.spec();
+            if s.slot != slot {
+                continue;
+            }
+            let checked = st.firearm.accessories.contains(&acc);
+            let long_rail_blocked = match slot {
+                WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal => {
+                    s.requires_long_rail
+                        && !(rail_spec.allows_long_rail && defaults.allows_long_rail_thermal)
+                }
+                WeaponMountSlot::SideRail | WeaponMountSlot::Underbarrel => {
+                    s.requires_long_rail && !rail_spec.allows_long_rail
+                }
+                WeaponMountSlot::Stock => false,
+            };
+            let unavailable = max_slots == 0
+                || long_rail_blocked
+                || (s.requires_underbarrel_ordnance && !defaults.allows_underbarrel_ordnance);
+            let chk = if checked { " checked" } else { "" };
+            let cls = if checked {
+                "equip-check-chip active"
+            } else if unavailable {
+                "equip-check-chip disabled-slot"
+            } else {
+                "equip-check-chip"
+            };
+            let _ = write!(
+                out,
+                r#"<label class="{}" title="{}"><input type="checkbox"{} onchange="window.satyaEquipToggleOption('weapon_accessory', '{}')"/><span>{} ({:.2}kg, ${})</span></label>"#,
+                cls,
+                escape_html(s.notes),
+                chk,
+                escape_js_single_quoted_attr(acc.code()),
+                escape_html(acc.label()),
+                s.mass_kg,
+                s.cost_usd,
+            );
+        }
+        out.push_str("</div></div>");
+    }
+    out.push_str("</div>");
 }
 
 fn render_weapons_spec(out: &mut String, st: &EquipmentBuilderState) {
@@ -476,14 +535,33 @@ fn render_weapons_spec(out: &mut String, st: &EquipmentBuilderState) {
     }
 
     let bp = st.firearm_blueprint();
-    let res = evaluate_weapon_with_accessories(
+    let res = evaluate_weapon_with_rail_accessories(
         &bp,
         st.firearm.size,
+        st.firearm.rail_system,
         &st.firearm.accessories,
         st.firearm.eval_range_m,
     );
     let b = &res.base.ballistics;
     render_metric_row(out, "Designation", &st.firearm.name);
+    render_metric_row(out, "Rail System", res.rail_system.label());
+    render_metric_row(
+        out,
+        "Rail Slots Used",
+        &format!(
+            "Top {}/{} · Thm {}/{} · Side {}/{} · UB {}/{} · Stk {}/{}",
+            res.rail_slots_used[0],
+            res.rail_slots_max[0],
+            res.rail_slots_used[1],
+            res.rail_slots_max[1],
+            res.rail_slots_used[2],
+            res.rail_slots_max[2],
+            res.rail_slots_used[3],
+            res.rail_slots_max[3],
+            res.rail_slots_used[4],
+            res.rail_slots_max[4],
+        ),
+    );
     render_metric_row(
         out,
         &format!("Energy @ {:.0} m", st.firearm.eval_range_m),
@@ -513,8 +591,14 @@ fn render_weapons_spec(out: &mut String, st: &EquipmentBuilderState) {
         out,
         "Optic Aim / CQB Snap",
         &format!(
-            "{:+} Aim Δ_tool · {:+} CQB Δ_tool",
-            res.combined_aim_delta_tool, res.combined_cqb_snap_delta_tool
+            "{:+} Aim Δ_tool · {:+} CQB Δ_tool{}",
+            res.combined_aim_delta_tool,
+            res.combined_cqb_snap_delta_tool,
+            if res.has_smart_cuas_optic {
+                " · Smart C-UAS (-4 vs UAV)"
+            } else {
+                ""
+            }
         ),
     );
     render_metric_row(
@@ -929,7 +1013,11 @@ fn render_comms_ew_spec(out: &mut String, st: &EquipmentBuilderState) {
     render_metric_row(
         out,
         "Band / Wall Penetration",
-        &format!("{} · {}", emf_spec.band_label, emf_spec.wall_penetration.label()),
+        &format!(
+            "{} · {}",
+            emf_spec.band_label,
+            emf_spec.wall_penetration.label()
+        ),
     );
     render_metric_row(
         out,

@@ -719,14 +719,8 @@ mod tests {
 
     #[test]
     fn test_passive_movement_perception_triggers_for_observant_pc_near_pin() {
-        let mut map = build_procedural_map_request(
-            "map-pin",
-            SectorPreset::MedLabSector,
-            None,
-            24,
-            18,
-            15,
-        );
+        let mut map =
+            build_procedural_map_request("map-pin", SectorPreset::MedLabSector, None, 24, 18, 15);
         let manifest = extract_sector_narrative_manifest(&map);
         let anchor = &manifest.walkable_anchors[0];
         let tok_id = map.tokens[0].entity_id.clone();

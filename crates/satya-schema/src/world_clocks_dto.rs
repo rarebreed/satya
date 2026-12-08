@@ -91,7 +91,11 @@ pub struct UpdateWorldLedgerRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set_heat: Option<u8>,
     /// Named incident severity (`"loud_firefight"`, `"cyber_breach"`, `"public_spectacle"`, `"minor"`, `"lay_low"`).
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::wire_enum::option_coded_enum_serde")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::wire_enum::option_coded_enum_serde"
+    )]
     pub incident_severity: Option<IncidentSeverity>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub economic_tier: Option<EconomicTier>,

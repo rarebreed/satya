@@ -66,7 +66,14 @@ fn try_hospital_spec(d: &mut FloorDraft<'_>, bay: LotBox, spec: PlaceSpec, seed:
     place_hospital_checked(
         d,
         bay,
-        make_prop(spec.kind, spec.x, spec.y, spec.rot_deg, spec.length_cells, seed),
+        make_prop(
+            spec.kind,
+            spec.x,
+            spec.y,
+            spec.rot_deg,
+            spec.length_cells,
+            seed,
+        ),
     )
 }
 
@@ -129,7 +136,12 @@ fn add_ensuite_bathroom(
     let bath = LotBox::new(bx0, by0, bx1, by1);
     d.v_partition(bx0, by0, by1, &[], HOSPITAL_V_PART);
     d.h_partition(h_wall_y, bx0, bx1, &[bx0], HOSPITAL_H_PART);
-    d.push_rect_surface(bath, SurfaceFeatureKind::CeramicTileFloor, 0, s.wrapping_add(5));
+    d.push_rect_surface(
+        bath,
+        SurfaceFeatureKind::CeramicTileFloor,
+        0,
+        s.wrapping_add(5),
+    );
 
     let (fixture_y, toilet_rot, bin_y) = if corridor_on_south {
         (by0, 0, by1 - 1)
@@ -148,7 +160,12 @@ fn add_ensuite_bathroom(
         ],
     );
     if bath_w >= 3 {
-        let _ = try_hospital_spec(d, bath, PlaceSpec::at(PropKind::ShowerStall, bx0, fixture_y), s + 3);
+        let _ = try_hospital_spec(
+            d,
+            bath,
+            PlaceSpec::at(PropKind::ShowerStall, bx0, fixture_y),
+            s + 3,
+        );
     }
     Some(bath)
 }
@@ -165,7 +182,13 @@ struct PatientRoomSpec {
 /// Dresses an individual hospital patient room (`HospitalBed` / `Cot` / `Gurney`, centered or gently
 /// angled `±8°..±14°`, `TelemetryMonitor`, visitor seating, counter/sink, biohazard & linen bins).
 fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
-    let PatientRoomSpec { room, idx, corridor_on_south, is_upper, s } = spec;
+    let PatientRoomSpec {
+        room,
+        idx,
+        corridor_on_south,
+        is_upper,
+        s,
+    } = spec;
     if room.w() <= 0 || room.h() <= 0 {
         return;
     }
@@ -184,10 +207,20 @@ fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
             LotBox::new(bath.x0, room.y0, room.x1, bath.y0)
         };
         if rem.w() > 0 && rem.h() > 0 {
-            d.push_rect_surface(rem, SurfaceFeatureKind::ClinicalVinylFloor, 0, s.wrapping_add(33));
+            d.push_rect_surface(
+                rem,
+                SurfaceFeatureKind::ClinicalVinylFloor,
+                0,
+                s.wrapping_add(33),
+            );
         }
     } else {
-        d.push_rect_surface(room, SurfaceFeatureKind::ClinicalVinylFloor, 0, s.wrapping_add(31));
+        d.push_rect_surface(
+            room,
+            SurfaceFeatureKind::ClinicalVinylFloor,
+            0,
+            s.wrapping_add(31),
+        );
     }
 
     let bed_kind = match (is_upper, idx % 4) {
@@ -216,7 +249,11 @@ fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
         None,
         s + 10,
     );
-    let fallback_y = if corridor_on_south { room.y1 - 2 } else { room.y0 + 1 };
+    let fallback_y = if corridor_on_south {
+        room.y1 - 2
+    } else {
+        room.y0 + 1
+    };
     let bed_placed = if place_hospital_checked(d, room, centered_bed) {
         Some(centered_bed)
     } else {
@@ -241,8 +278,16 @@ fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
             s + 15,
         );
         if room.w() >= 5 {
-            let curt_y = if corridor_on_south { room.y1 - 2 } else { room.y0 };
-            let curt_alt_y = if corridor_on_south { room.y0 + 1 } else { room.y1 - 3 };
+            let curt_y = if corridor_on_south {
+                room.y1 - 2
+            } else {
+                room.y0
+            };
+            let curt_alt_y = if corridor_on_south {
+                room.y0 + 1
+            } else {
+                room.y1 - 3
+            };
             place_hospital_first(
                 d,
                 room,
@@ -267,8 +312,16 @@ fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
         }
     }
 
-    let counter_y = if corridor_on_south { room.y1 - 1 } else { room.y0 };
-    let seat_y = if corridor_on_south { room.y0 + 2 } else { room.y1 - 2 };
+    let counter_y = if corridor_on_south {
+        room.y1 - 1
+    } else {
+        room.y0
+    };
+    let seat_y = if corridor_on_south {
+        room.y0 + 2
+    } else {
+        room.y1 - 2
+    };
     let seat_kind = if room.w() >= 6 && idx.is_multiple_of(2) {
         PropKind::Loveseat
     } else {
@@ -290,7 +343,11 @@ fn furnish_patient_room(d: &mut FloorDraft<'_>, spec: PatientRoomSpec) {
         &[
             PlaceSpec::rot(seat_kind, room.x0, seat_y.clamp(room.y0, room.y1 - 1), 90),
             PlaceSpec::at(PropKind::BiohazardBin, room.x1 - 1, counter_y),
-            PlaceSpec::at(PropKind::IndoorTrashCan, (room.x0 + 1).min(room.x1 - 1), room.y0),
+            PlaceSpec::at(
+                PropKind::IndoorTrashCan,
+                (room.x0 + 1).min(room.x1 - 1),
+                room.y0,
+            ),
         ],
     );
     place_hospital_first(
@@ -416,8 +473,14 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
 
     let sw_spans = split_wing_spans(lot.x0, tx0, 5, 4);
     let se_spans = split_wing_spans(tx1, lot.x1, 5, 4);
-    let sw_doors: Vec<i32> = sw_spans.iter().map(|&(sx0, sx1)| (sx0 + 1).min(sx1 - 1)).collect();
-    let se_doors: Vec<i32> = se_spans.iter().map(|&(sx0, sx1)| (sx0 + 1).min(sx1 - 1)).collect();
+    let sw_doors: Vec<i32> = sw_spans
+        .iter()
+        .map(|&(sx0, sx1)| (sx0 + 1).min(sx1 - 1))
+        .collect();
+    let se_doors: Vec<i32> = se_spans
+        .iter()
+        .map(|&(sx0, sx1)| (sx0 + 1).min(sx1 - 1))
+        .collect();
     d.h_partition(corr_y1, lot.x0, tx0, &sw_doors, HOSPITAL_H_PART);
     d.h_partition(corr_y1, tx1, lot.x1, &se_doors, HOSPITAL_H_PART);
     d.v_partition(tx0, corr_y1, lot.y1, &[corr_y1], HOSPITAL_V_PART);
@@ -426,29 +489,67 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
         d.v_partition(sx0, corr_y1, lot.y1, &[], HOSPITAL_V_PART);
     }
 
-    d.props.push(make_prop(PropKind::Stairwell, stair_xy.0, stair_xy.1, 0, None, s));
+    d.props.push(make_prop(
+        PropKind::Stairwell,
+        stair_xy.0,
+        stair_xy.1,
+        0,
+        None,
+        s,
+    ));
     for cand in [
-        make_prop(PropKind::ElevatorCar, elev_pass_xy.0, elev_pass_xy.1, 0, None, s + 1),
+        make_prop(
+            PropKind::ElevatorCar,
+            elev_pass_xy.0,
+            elev_pass_xy.1,
+            0,
+            None,
+            s + 1,
+        ),
         make_prop(PropKind::ElevatorCar, nx_a, corr_y0, 0, None, s + 1),
-        make_prop(PropKind::ElevatorCar, (nx_b - 2).max(nx_a), corr_y0, 0, None, s + 1),
+        make_prop(
+            PropKind::ElevatorCar,
+            (nx_b - 2).max(nx_a),
+            corr_y0,
+            0,
+            None,
+            s + 1,
+        ),
     ] {
         if !crate::tactical_map_geom::prop_crosses_wall_edge(&cand, d.edges) {
             d.props.push(cand);
             break;
         }
     }
-    d.props.push(make_prop(PropKind::ServiceElevator, elev_serv_xy.0, elev_serv_xy.1, 0, None, s + 2));
+    d.props.push(make_prop(
+        PropKind::ServiceElevator,
+        elev_serv_xy.0,
+        elev_serv_xy.1,
+        0,
+        None,
+        s + 2,
+    ));
 
     let nw_specs = if is_upper {
         [
             PlaceSpec::at(PropKind::HospitalBed, nw_room.x0, nw_room.y0),
-            PlaceSpec::at(PropKind::TelemetryMonitor, (nw_room.x0 + 2).min(nw_room.x1 - 1), nw_room.y0),
+            PlaceSpec::at(
+                PropKind::TelemetryMonitor,
+                (nw_room.x0 + 2).min(nw_room.x1 - 1),
+                nw_room.y0,
+            ),
             PlaceSpec::rot(PropKind::ReclinerChair, nw_room.x1 - 1, nw_room.y0, 90),
             PlaceSpec::at(PropKind::BiohazardBin, nw_room.x0, nw_room.y1 - 1),
         ]
     } else {
         [
-            PlaceSpec::len(PropKind::CheckoutCounter, nw_room.x0 + 1, nw_room.y0 + 1, 0, 2),
+            PlaceSpec::len(
+                PropKind::CheckoutCounter,
+                nw_room.x0 + 1,
+                nw_room.y0 + 1,
+                0,
+                2,
+            ),
             PlaceSpec::at(PropKind::Sofa, nw_room.x0, nw_room.y0),
             PlaceSpec::rot(PropKind::ReclinerChair, nw_room.x1 - 1, nw_room.y0, 180),
             PlaceSpec::at(PropKind::WaterCooler, nw_room.x0, nw_room.y1 - 1),
@@ -481,7 +582,13 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
                 &[
                     PlaceSpec::at(PropKind::SurgicalTable, sx, sy),
                     PlaceSpec::at(PropKind::TelemetryMonitor, (sx + 2).min(bay.x1 - 1), sy),
-                    PlaceSpec::len(PropKind::MedicalCounter, bay.x0, bay.y1 - 1, 0, bay.w().min(2)),
+                    PlaceSpec::len(
+                        PropKind::MedicalCounter,
+                        bay.x0,
+                        bay.y1 - 1,
+                        0,
+                        bay.w().min(2),
+                    ),
                     PlaceSpec::at(PropKind::BiohazardBin, bay.x1 - 1, bay.y1 - 1),
                 ],
             );
@@ -490,7 +597,13 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
                 bay,
                 s + 44,
                 &[
-                    PlaceSpec::len(PropKind::PrivacyCurtain, (sx + 2).min(bay.x1 - 1), sy, 90, 2),
+                    PlaceSpec::len(
+                        PropKind::PrivacyCurtain,
+                        (sx + 2).min(bay.x1 - 1),
+                        sy,
+                        90,
+                        2,
+                    ),
                     PlaceSpec::len(PropKind::PrivacyCurtain, bay.x0, bay.y0 + 1, 90, 2),
                 ],
             );
@@ -513,8 +626,18 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
         if idx == 0 {
             let ix = bay.x0 + (bay.w() / 2 - 1).max(0);
             let iy = bay.y0 + (bay.h() / 2 - 1).max(0);
-            let _ = try_hospital_spec(d, bay, PlaceSpec::at(PropKind::ImagingScanner, ix, iy), s + 50);
-            if try_hospital_spec(d, bay, PlaceSpec::at(PropKind::Desk, bay.x1 - 2, bay.y0), s + 51) {
+            let _ = try_hospital_spec(
+                d,
+                bay,
+                PlaceSpec::at(PropKind::ImagingScanner, ix, iy),
+                s + 50,
+            );
+            if try_hospital_spec(
+                d,
+                bay,
+                PlaceSpec::at(PropKind::Desk, bay.x1 - 2, bay.y0),
+                s + 51,
+            ) {
                 let _ = try_hospital_spec(
                     d,
                     bay,
@@ -566,7 +689,12 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
     let mut n_idx = 0u32;
     while nx + 3 <= lot.x1 - 2 {
         if !(nx < elev_serv_xy.0 + 3 && nx + 3 > elev_serv_xy.0)
-            && try_hospital_spec(d, corr_bay, PlaceSpec::at(PropKind::NurseStation, nx, corr_y0), s + 700 + n_idx)
+            && try_hospital_spec(
+                d,
+                corr_bay,
+                PlaceSpec::at(PropKind::NurseStation, nx, corr_y0),
+                s + 700 + n_idx,
+            )
         {
             let _ = try_hospital_spec(
                 d,
@@ -590,17 +718,37 @@ fn fill_hospital_floor(d: &mut FloorDraft<'_>, spec: &HospitalFloorSpec) {
         nx += 9;
         n_idx += 1;
     }
-    let _ = try_hospital_spec(d, lot, PlaceSpec::at(PropKind::WaterCooler, tx0, corr_y1), s + 750);
+    let _ = try_hospital_spec(
+        d,
+        lot,
+        PlaceSpec::at(PropKind::WaterCooler, tx0, corr_y1),
+        s + 750,
+    );
     place_hospital_batch(
         d,
         corr_bay,
         s + 752,
         &[
-            PlaceSpec::rot(PropKind::VendingMachine, (tx1 - 1).max(lot.x0), corr_y0, 180),
-            PlaceSpec::rot(PropKind::SnackVendingMachine, (tx1 - 2).max(lot.x0), corr_y0, 180),
+            PlaceSpec::rot(
+                PropKind::VendingMachine,
+                (tx1 - 1).max(lot.x0),
+                corr_y0,
+                180,
+            ),
+            PlaceSpec::rot(
+                PropKind::SnackVendingMachine,
+                (tx1 - 2).max(lot.x0),
+                corr_y0,
+                180,
+            ),
         ],
     );
-    let _ = try_hospital_spec(d, lot, PlaceSpec::at(PropKind::FireExtinguisher, lot.x0, corr_y0), s + 751);
+    let _ = try_hospital_spec(
+        d,
+        lot,
+        PlaceSpec::at(PropKind::FireExtinguisher, lot.x0, corr_y0),
+        s + 751,
+    );
 }
 
 fn generate_hospital(w: i32, h: i32, seed: i64) -> ProceduralSector {
@@ -623,7 +771,11 @@ fn generate_hospital(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let walk_y = by1 as f32 + 0.65;
     b.add_ribbon(
         SurfaceFeatureKind::ConcreteWalk,
-        &[(bx0 as f32 + 1.0, walk_y), (w as f32 * 0.5, walk_y + 0.08), (bx1 as f32 - 1.0, walk_y)],
+        &[
+            (bx0 as f32 + 1.0, walk_y),
+            (w as f32 * 0.5, walk_y + 0.08),
+            (bx1 as f32 - 1.0, walk_y),
+        ],
         115,
     );
 
@@ -640,19 +792,68 @@ fn generate_hospital(w: i32, h: i32, seed: i64) -> ProceduralSector {
         d.push_rect_surface(lot, SurfaceFeatureKind::InteriorFloor, 0, floor_seed);
         d.enclose_rect(lot, MaterialClass::ReinforcedConcrete, 3, None);
         for (px, py, side, kind, mat) in [
-            (er_x, by1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (er_x + 1, by1, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (bx0, corr_y0, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (bx0, corr_y0 + 1, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (bx1, corr_y0, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (bx1, corr_y0 + 1, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass),
-            (bx0 + 1, by0, EdgeSide::North, WallEdgeKind::DoorClosed, MaterialClass::SheetSteel),
+            (
+                er_x,
+                by1,
+                EdgeSide::North,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                er_x + 1,
+                by1,
+                EdgeSide::North,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                bx0,
+                corr_y0,
+                EdgeSide::West,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                bx0,
+                corr_y0 + 1,
+                EdgeSide::West,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                bx1,
+                corr_y0,
+                EdgeSide::West,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                bx1,
+                corr_y0 + 1,
+                EdgeSide::West,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            ),
+            (
+                bx0 + 1,
+                by0,
+                EdgeSide::North,
+                WallEdgeKind::DoorClosed,
+                MaterialClass::SheetSteel,
+            ),
         ] {
             d.upsert(px, py, side, kind, mat);
         }
         fill_hospital_floor(
             &mut d,
-            &HospitalFloorSpec { lot, stair_xy, elev_pass_xy, elev_serv_xy, is_upper: false, seed: seed as u64 },
+            &HospitalFloorSpec {
+                lot,
+                stair_xy,
+                elev_pass_xy,
+                elev_serv_xy,
+                is_upper: false,
+                seed: seed as u64,
+            },
         );
     }
     trim_floor_props_to_connected(w, h, lot, &b.edges, &mut f1_props);
@@ -669,16 +870,37 @@ fn generate_hospital(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let _ = b.place_vehicle_along_ribbon(PropKind::UtilityVan, road_idx, 0.42, 0.0, 5);
     let _ = b.place_vehicle_along_ribbon(PropKind::Car, road_idx, 0.70, 0.0, 6);
     for gx in [2.0, w as f32 - 2.0] {
-        let _ = b.try_add_organic_patch(SurfaceFeatureKind::GardenBedZone, (gx, 2.3), (1.3, 1.1), 0.30, 28);
+        let _ = b.try_add_organic_patch(
+            SurfaceFeatureKind::GardenBedZone,
+            (gx, 2.3),
+            (1.3, 1.1),
+            0.30,
+            28,
+        );
     }
     for (x0, x1) in [(1.2, bx0 as f32 - 0.5), (bx1 as f32 + 0.5, w as f32 - 1.2)] {
-        b.scatter_trees(PropKind::MediumTree, 4, 2.8, RectM { x0, y0: 1.2, x1, y1: by1 as f32 });
+        b.scatter_trees(
+            PropKind::MediumTree,
+            4,
+            2.8,
+            RectM {
+                x0,
+                y0: 1.2,
+                x1,
+                y1: by1 as f32,
+            },
+        );
     }
     b.scatter_turf_prop_rot(
         PropKind::ParkBench,
         2,
         15,
-        RectM { x0: 1.2, y0: 1.2, x1: bx0 as f32 - 0.4, y1: h as f32 - 3.5 },
+        RectM {
+            x0: 1.2,
+            y0: 1.2,
+            x1: bx0 as f32 - 0.4,
+            y1: h as f32 - 3.5,
+        },
     );
 
     let mut f2_edges = Vec::new();
@@ -738,7 +960,11 @@ fn generate_shopping_plaza(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let prom_y = by1 as f32 + 1.05;
     b.add_ribbon(
         SurfaceFeatureKind::ConcreteWalk,
-        &[(1.0, prom_y), (w as f32 * 0.5, prom_y + 0.05), (w as f32 - 1.0, prom_y)],
+        &[
+            (1.0, prom_y),
+            (w as f32 * 0.5, prom_y + 0.05),
+            (w as f32 - 1.0, prom_y),
+        ],
         200,
     );
 
@@ -768,7 +994,11 @@ fn generate_shopping_plaza(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let offset = (seed.unsigned_abs() as usize) % archetypes.len();
     let mut cur_x = bx0;
     for i in 0..store_count {
-        let next_x = if i + 1 == store_count { bx1 } else { bx0 + ((i + 1) * bw) / store_count };
+        let next_x = if i + 1 == store_count {
+            bx1
+        } else {
+            bx0 + ((i + 1) * bw) / store_count
+        };
         let bay = LotBox::new(cur_x, by0, next_x, by1);
         cur_x = next_x;
         let arch = archetypes[(offset + i as usize) % archetypes.len()];
@@ -796,9 +1026,24 @@ fn generate_shopping_plaza(w: i32, h: i32, seed: i64) -> ProceduralSector {
     for (kind, x_cm, y_cm, rot) in [
         (PropKind::MallKiosk, kiosk_cx, prom_cy, 0),
         (PropKind::RoundTable, cm(bx0 as f32 + 2.5), prom_cy, 0),
-        (PropKind::PatioUmbrellaTable, cm(bx0 as f32 + 5.5), patio_cy, 0),
-        (PropKind::PatioUmbrellaTable, cm(bx1 as f32 - 5.5), patio_cy, 0),
-        (PropKind::AtmKiosk, cm((w as f32 * 0.36).max(bx0 as f32 + 8.0)), prom_cy, 0),
+        (
+            PropKind::PatioUmbrellaTable,
+            cm(bx0 as f32 + 5.5),
+            patio_cy,
+            0,
+        ),
+        (
+            PropKind::PatioUmbrellaTable,
+            cm(bx1 as f32 - 5.5),
+            patio_cy,
+            0,
+        ),
+        (
+            PropKind::AtmKiosk,
+            cm((w as f32 * 0.36).max(bx0 as f32 + 8.0)),
+            prom_cy,
+            0,
+        ),
         (PropKind::VendingMachine, cm(vend_x), prom_cy, 0),
         (PropKind::SnackVendingMachine, cm(vend_x + 1.15), prom_cy, 0),
         (PropKind::ParkBench, cm(bx1 as f32 - 2.5), prom_cy, 180),
@@ -818,43 +1063,92 @@ fn generate_shopping_plaza(w: i32, h: i32, seed: i64) -> ProceduralSector {
     }
 
     for (idx, frac) in [0.18_f32, 0.38, 0.62, 0.82].iter().enumerate() {
-        let veh = if idx % 3 == 2 { PropKind::UtilityVan } else { PropKind::Car };
+        let veh = if idx % 3 == 2 {
+            PropKind::UtilityVan
+        } else {
+            PropKind::Car
+        };
         let _ = b.place_vehicle_along_ribbon(veh, road_idx, *frac, 0.0, 22);
     }
 
     for gx in [1.9, w as f32 - 1.9] {
-        let _ = b.try_add_organic_patch(SurfaceFeatureKind::GardenBedZone, (gx, 2.6), (1.3, 1.2), 0.30, 28);
+        let _ = b.try_add_organic_patch(
+            SurfaceFeatureKind::GardenBedZone,
+            (gx, 2.6),
+            (1.3, 1.2),
+            0.30,
+            28,
+        );
     }
     for (x0, x1) in [(1.0, bx0 as f32 - 0.5), (bx1 as f32 + 0.5, w as f32 - 1.0)] {
-        b.scatter_trees(PropKind::MediumTree, 4, 2.5, RectM { x0, y0: 1.0, x1, y1: prom_y - 1.2 });
+        b.scatter_trees(
+            PropKind::MediumTree,
+            4,
+            2.5,
+            RectM {
+                x0,
+                y0: 1.0,
+                x1,
+                y1: prom_y - 1.2,
+            },
+        );
     }
     b.scatter_turf_prop_rot(
         PropKind::Bush,
         4,
         25,
-        RectM { x0: 0.8, y0: 0.8, x1: w as f32 - 0.8, y1: prom_y - 1.0 },
+        RectM {
+            x0: 0.8,
+            y0: 0.8,
+            x1: w as f32 - 0.8,
+            y1: prom_y - 1.0,
+        },
     );
 
     b.finalize_connected()
 }
 
-fn build_mall_concourse_shell(
-    d: &mut FloorDraft<'_>,
-    conc_y0: i32,
-    conc_y1: i32,
-    is_upper: bool,
-) {
+fn build_mall_concourse_shell(d: &mut FloorDraft<'_>, conc_y0: i32, conc_y1: i32, is_upper: bool) {
     let (w, h) = (d.w, d.h);
-    d.enclose_rect(LotBox::new(0, 0, w, h), MaterialClass::ReinforcedConcrete, 3, None);
+    d.enclose_rect(
+        LotBox::new(0, 0, w, h),
+        MaterialClass::ReinforcedConcrete,
+        3,
+        None,
+    );
     if !is_upper {
         for dx in [(w / 2 - 1).max(0), w / 2] {
-            d.upsert(dx, 0, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
-            d.upsert(dx, h, EdgeSide::North, WallEdgeKind::DoorOpen, MaterialClass::Glass);
+            d.upsert(
+                dx,
+                0,
+                EdgeSide::North,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            );
+            d.upsert(
+                dx,
+                h,
+                EdgeSide::North,
+                WallEdgeKind::DoorOpen,
+                MaterialClass::Glass,
+            );
         }
         for dy in [(h / 2 - 1).max(0), h / 2] {
             if dy >= conc_y0 && dy < conc_y1 {
-                d.upsert(0, dy, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass);
-                d.upsert(w, dy, EdgeSide::West, WallEdgeKind::DoorOpen, MaterialClass::Glass);
+                d.upsert(
+                    0,
+                    dy,
+                    EdgeSide::West,
+                    WallEdgeKind::DoorOpen,
+                    MaterialClass::Glass,
+                );
+                d.upsert(
+                    w,
+                    dy,
+                    EdgeSide::West,
+                    WallEdgeKind::DoorOpen,
+                    MaterialClass::Glass,
+                );
             }
         }
     }
@@ -875,7 +1169,12 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
     let floor_seed = (seed as u32).wrapping_add(0x4A11);
     b.add_polygon_surface(
         SurfaceFeatureKind::InteriorFloor,
-        &[(0.0, 0.0), (w as f32, 0.0), (w as f32, h as f32), (0.0, h as f32)],
+        &[
+            (0.0, 0.0),
+            (w as f32, 0.0),
+            (w as f32, h as f32),
+            (0.0, h as f32),
+        ],
         0,
         floor_seed,
     );
@@ -901,10 +1200,22 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
         let qw = qx1 - qx0;
         if qw >= 14 {
             let split = qx0 + qw / 2;
-            wing_lots.push((LotBox::new(qx0, qy0, split, qy1), entry, archetypes[(qi * 2) % archetypes.len()]));
-            wing_lots.push((LotBox::new(split, qy0, qx1, qy1), entry, archetypes[(qi * 2 + 1) % archetypes.len()]));
+            wing_lots.push((
+                LotBox::new(qx0, qy0, split, qy1),
+                entry,
+                archetypes[(qi * 2) % archetypes.len()],
+            ));
+            wing_lots.push((
+                LotBox::new(split, qy0, qx1, qy1),
+                entry,
+                archetypes[(qi * 2 + 1) % archetypes.len()],
+            ));
         } else if qw >= 4 && (qy1 - qy0) >= 4 {
-            wing_lots.push((LotBox::new(qx0, qy0, qx1, qy1), entry, archetypes[qi % archetypes.len()]));
+            wing_lots.push((
+                LotBox::new(qx0, qy0, qx1, qy1),
+                entry,
+                archetypes[qi % archetypes.len()],
+            ));
         }
     }
 
@@ -915,7 +1226,10 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
             if let Some(last) = wing_lots.last_mut() {
                 last.0 = LotBox::new(last_bay.x0, last_bay.y0, split, last_bay.y1);
             }
-            restroom_bay = Some((LotBox::new(split, last_bay.y0, last_bay.x1, last_bay.y1), last_entry));
+            restroom_bay = Some((
+                LotBox::new(split, last_bay.y0, last_bay.x1, last_bay.y1),
+                last_entry,
+            ));
         } else if wing_lots.len() >= 5 && last_bay.w() >= 6 && last_bay.h() >= 4 {
             restroom_bay = Some((last_bay, last_entry));
             let _ = wing_lots.pop();
@@ -970,14 +1284,41 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
 
     let stair_x = (cx0 + 1).clamp(4, (w - 6).max(4));
     let stair_y = conc_y0;
-    b.props.push(make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, floor_seed));
+    b.props.push(make_prop(
+        PropKind::Stairwell,
+        stair_x,
+        stair_y,
+        0,
+        None,
+        floor_seed,
+    ));
 
     let cy_mid_cm = cm((conc_y0 + conc_y1) as f32 * 0.5);
     b.place_cm_batch(&[
-        (PropKind::MallKiosk, cm((cx0 + cx1) as f32 * 0.5 + 1.5), cy_mid_cm, 0),
-        (PropKind::AtmKiosk, cm(cx0 as f32 + 0.8), cm(conc_y0 as f32 + 1.5), 0),
-        (PropKind::VendingMachine, cm(cx1 as f32 - 0.8), cm(conc_y1 as f32 - 0.8), 0),
-        (PropKind::SnackVendingMachine, cm(cx1 as f32 - 1.9), cm(conc_y1 as f32 - 0.8), 0),
+        (
+            PropKind::MallKiosk,
+            cm((cx0 + cx1) as f32 * 0.5 + 1.5),
+            cy_mid_cm,
+            0,
+        ),
+        (
+            PropKind::AtmKiosk,
+            cm(cx0 as f32 + 0.8),
+            cm(conc_y0 as f32 + 1.5),
+            0,
+        ),
+        (
+            PropKind::VendingMachine,
+            cm(cx1 as f32 - 0.8),
+            cm(conc_y1 as f32 - 0.8),
+            0,
+        ),
+        (
+            PropKind::SnackVendingMachine,
+            cm(cx1 as f32 - 1.9),
+            cm(conc_y1 as f32 - 0.8),
+            0,
+        ),
     ]);
     let _ = b.try_place_cm(
         PropKind::PlanterTable,
@@ -991,12 +1332,37 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
         b.place_cm_batch(&[
             (PropKind::MallKiosk, cm(w as f32 * 0.28), cy_mid_cm, 0),
             (PropKind::MallKiosk, cm(w as f32 * 0.72), cy_mid_cm, 0),
-            (PropKind::EspressoCounter, cm(w as f32 * 0.50), cm(conc_y0 as f32 + 1.0), 0),
-            (PropKind::PatioUmbrellaTable, cm(w as f32 * 0.34), cy_mid_cm, 0),
-            (PropKind::PatioUmbrellaTable, cm(w as f32 * 0.66), cy_mid_cm, 0),
+            (
+                PropKind::EspressoCounter,
+                cm(w as f32 * 0.50),
+                cm(conc_y0 as f32 + 1.0),
+                0,
+            ),
+            (
+                PropKind::PatioUmbrellaTable,
+                cm(w as f32 * 0.34),
+                cy_mid_cm,
+                0,
+            ),
+            (
+                PropKind::PatioUmbrellaTable,
+                cm(w as f32 * 0.66),
+                cy_mid_cm,
+                0,
+            ),
             (PropKind::SmallFountain, cm(w as f32 * 0.40), cy_mid_cm, 0),
-            (PropKind::ParkBench, cm(w as f32 * 0.60), cm(conc_y0 as f32 + 0.7), 0),
-            (PropKind::TrashCan, cm(w as f32 * 0.62), cm(conc_y0 as f32 + 0.7), 0),
+            (
+                PropKind::ParkBench,
+                cm(w as f32 * 0.60),
+                cm(conc_y0 as f32 + 0.7),
+                0,
+            ),
+            (
+                PropKind::TrashCan,
+                cm(w as f32 * 0.62),
+                cm(conc_y0 as f32 + 0.7),
+                0,
+            ),
         ]);
     }
     crate::map_room_furnish::place_structural_pillar_grid(
@@ -1034,7 +1400,14 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
         }
         f2_props.extend(unit.props);
     }
-    f2_props.push(make_prop(PropKind::Stairwell, stair_x, stair_y, 0, None, floor_seed + 1));
+    f2_props.push(make_prop(
+        PropKind::Stairwell,
+        stair_x,
+        stair_y,
+        0,
+        None,
+        floor_seed + 1,
+    ));
 
     let mut f2_surfaces = vec![
         full_lot.polygon_feature(SurfaceFeatureKind::InteriorFloor, 0, floor_seed + 7),
@@ -1076,13 +1449,25 @@ fn generate_shopping_mall(w: i32, h: i32, seed: i64) -> ProceduralSector {
             floor_seed + 10,
             &[
                 PlaceSpec::len(PropKind::EspressoCounter, (w / 4).max(2), conc_y0 + 1, 0, 2),
-                PlaceSpec::at(PropKind::PatioUmbrellaTable, (w / 4 + 4).min(cx0 - 2), conc_y0 + 2),
-                PlaceSpec::at(PropKind::PatioUmbrellaTable, (3 * w / 4 - 2).min(w - 4), conc_y0 + 2),
+                PlaceSpec::at(
+                    PropKind::PatioUmbrellaTable,
+                    (w / 4 + 4).min(cx0 - 2),
+                    conc_y0 + 2,
+                ),
+                PlaceSpec::at(
+                    PropKind::PatioUmbrellaTable,
+                    (3 * w / 4 - 2).min(w - 4),
+                    conc_y0 + 2,
+                ),
                 PlaceSpec::at(PropKind::AtmKiosk, cx0, conc_y0 + 3),
                 PlaceSpec::at(PropKind::VendingMachine, cx1 - 1, conc_y1 - 1),
                 PlaceSpec::at(PropKind::ParkBench, (w * 3 / 5).min(w - 4), conc_y0),
                 PlaceSpec::at(PropKind::TrashCan, (w * 3 / 5 + 2).min(w - 2), conc_y0),
-                PlaceSpec::at(PropKind::SnackVendingMachine, (cx1 - 2).max(cx0), conc_y1 - 1),
+                PlaceSpec::at(
+                    PropKind::SnackVendingMachine,
+                    (cx1 - 2).max(cx0),
+                    conc_y1 - 1,
+                ),
             ],
         );
     }

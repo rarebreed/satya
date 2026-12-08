@@ -89,8 +89,14 @@ impl<'a> SpatialObstacleIndex<'a> {
             );
             let hw = hw_cm / 100.0 + 0.08;
             let hh = hh_cm / 100.0 + 0.08;
-            let (bx0, bx1, by0, by1) =
-                bucket_aabb_range(b_cols, b_rows, fp.cx_m - hw, fp.cy_m - hh, fp.cx_m + hw, fp.cy_m + hh);
+            let (bx0, bx1, by0, by1) = bucket_aabb_range(
+                b_cols,
+                b_rows,
+                fp.cx_m - hw,
+                fp.cy_m - hh,
+                fp.cx_m + hw,
+                fp.cy_m + hh,
+            );
 
             let p_idx = idx as u32;
             for by in by0..=by1 {
@@ -216,7 +222,8 @@ impl<'a> SpatialObstacleIndex<'a> {
                     (ey < self.height_cells, EdgeSide::West),
                 ] {
                     if in_range
-                        && let Some((kind, material)) = self.edge_idx.get_with_material(ex, ey, side)
+                        && let Some((kind, material)) =
+                            self.edge_idx.get_with_material(ex, ey, side)
                     {
                         let e = MapWallEdge {
                             x: ex,

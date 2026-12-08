@@ -12,13 +12,13 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::loadout_carry::CarrySlotKind;
 use satya_engine_combat::ballistics::{
     AmmoCaliberId, AmmunitionProfile, BarrelMountingType, CenterOfGravityProfile,
     FirearmActionType, GranularBallisticsEvaluation, GranularFirearmSpec, MuzzleDeviceType,
     WeaponFeedType, evaluate_granular_firearm_ballistics,
 };
 use satya_engine_combat::explosives_and_arsenal::TacticalOpticOrGearId;
-use crate::loadout_carry::CarrySlotKind;
 use satya_engine_core::primitives::BlackMarketRestrictionClass;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
@@ -980,6 +980,7 @@ pub struct WeaponPlatformDefaults {
     pub barrel_mounting: BarrelMountingType,
     pub center_of_gravity: CenterOfGravityProfile,
     pub default_carry_slot: CarrySlotKind,
+    pub default_rail_system: WeaponRailSystemKind,
     pub allows_optic: bool,
     pub allows_long_rail_thermal: bool,
     pub allows_side_rail: bool,
@@ -991,7 +992,7 @@ pub struct WeaponPlatformDefaults {
 macro_rules! platform_defaults {
     (
         $size:ident, $cal:ident, $act:ident, $feed:ident, $cap:expr,
-        $bbl_cm:expr, $oal_cm:expr, $kg:expr, $mnt:ident, $cog:ident, $slot:ident,
+        $bbl_cm:expr, $oal_cm:expr, $kg:expr, $mnt:ident, $cog:ident, $slot:ident, $rail:ident,
         ($opt:expr, $thm:expr, $side:expr, $ub:expr, $ub_ord:expr, $stk:expr)
     ) => {
         WeaponPlatformDefaults {
@@ -1006,6 +1007,7 @@ macro_rules! platform_defaults {
             barrel_mounting: BarrelMountingType::$mnt,
             center_of_gravity: CenterOfGravityProfile::$cog,
             default_carry_slot: CarrySlotKind::$slot,
+            default_rail_system: WeaponRailSystemKind::$rail,
             allows_optic: $opt,
             allows_long_rail_thermal: $thm,
             allows_side_rail: $side,
@@ -1018,17 +1020,171 @@ macro_rules! platform_defaults {
 
 /// Canonical 11-entry baseline platform parameters and rail mount constraints.
 pub const WEAPON_PLATFORM_DEFAULTS: [WeaponPlatformDefaults; 11] = [
-    platform_defaults!(PocketSidearm, Acp380, DelayedBlowback, DetachableBoxMagazine, 7, 8.5, 15.8, 0.56, StandardPistolMount, ChamberNeutral, HolsterIwbAppendix, (true, false, true, false, false, false)),
-    platform_defaults!(ServiceSidearm, Parabellum9x19, StrikerFired, DetachableBoxMagazine, 17, 11.5, 19.5, 0.78, StandardPistolMount, ChamberNeutral, HolsterOwbHipBelt, (true, false, true, false, false, false)),
-    platform_defaults!(PdwSmg, Hk46x30, DelayedBlowback, DetachableBoxMagazine, 30, 18.0, 44.0, 2.05, FreeFloating, ChamberNeutral, SinglePointBungeeSling, (true, false, true, true, false, true)),
-    platform_defaults!(Carbine, Nato556x45, ShortStrokeGasPiston, DetachableBoxMagazine, 30, 36.8, 79.0, 2.95, FreeFloating, ModerateForward, TwoPointTacticalSling, (true, true, true, true, true, true)),
-    platform_defaults!(BullpupCarbine, PolymerTelescoped68x43, ShortStrokeGasPiston, DetachableBoxMagazine, 25, 46.0, 69.0, 3.30, FreeFloating, RearBullpup, TwoPointTacticalSling, (true, true, true, true, false, false)),
-    platform_defaults!(ShotgunBreacher, Gauge12, PumpAction, TubularMagazine, 7, 47.0, 94.0, 3.15, ClampedNonFreeFloated, ModerateForward, BackScabbardOrSling, (true, false, true, true, false, true)),
-    platform_defaults!(BattleRifleDmr, Nato762x51, ShortStrokeGasPiston, DetachableBoxMagazine, 20, 46.0, 95.0, 4.10, FreeFloating, ModerateForward, TwoPointTacticalSling, (true, true, true, true, true, true)),
-    platform_defaults!(PrecisionSniper, Creedmoor65, BoltAction, DetachableBoxMagazine, 10, 61.0, 112.0, 5.20, FreeFloating, ChamberNeutral, BackScabbardOrSling, (true, true, true, true, false, true)),
-    platform_defaults!(SquadAutomaticLmg, Nato556x45, OpenBoltOrAutoSwitch, BeltFed, 150, 46.5, 102.0, 6.80, ClampedNonFreeFloated, ExtremeFrontHeavyOverhung, TwoPointTacticalSling, (true, true, true, true, false, true)),
-    platform_defaults!(AntiMaterielRifle, Bmg50, BoltAction, DetachableBoxMagazine, 5, 73.5, 138.0, 12.60, FreeFloating, ExtremeFrontHeavyOverhung, BackScabbardOrSling, (true, true, true, true, false, true)),
-    platform_defaults!(AntiTankLauncher, Bmg50, BoltAction, SingleOrInternalFixed, 1, 95.0, 108.0, 7.50, ClampedNonFreeFloated, ChamberNeutral, BackScabbardOrSling, (true, false, false, false, false, false)),
+    platform_defaults!(
+        PocketSidearm,
+        Acp380,
+        DelayedBlowback,
+        DetachableBoxMagazine,
+        7,
+        8.5,
+        15.8,
+        0.56,
+        StandardPistolMount,
+        ChamberNeutral,
+        HolsterIwbAppendix,
+        PistolOpticCutAndUnderRail,
+        (true, false, true, false, false, false)
+    ),
+    platform_defaults!(
+        ServiceSidearm,
+        Parabellum9x19,
+        StrikerFired,
+        DetachableBoxMagazine,
+        17,
+        11.5,
+        19.5,
+        0.78,
+        StandardPistolMount,
+        ChamberNeutral,
+        HolsterOwbHipBelt,
+        PistolOpticCutAndUnderRail,
+        (true, false, true, false, false, false)
+    ),
+    platform_defaults!(
+        PdwSmg,
+        Hk46x30,
+        DelayedBlowback,
+        DetachableBoxMagazine,
+        30,
+        18.0,
+        44.0,
+        2.05,
+        FreeFloating,
+        ChamberNeutral,
+        SinglePointBungeeSling,
+        MLokHandguardTopPicatinny,
+        (true, false, true, true, false, true)
+    ),
+    platform_defaults!(
+        Carbine,
+        Nato556x45,
+        ShortStrokeGasPiston,
+        DetachableBoxMagazine,
+        30,
+        36.8,
+        79.0,
+        2.95,
+        FreeFloating,
+        ModerateForward,
+        TwoPointTacticalSling,
+        MLokHandguardTopPicatinny,
+        (true, true, true, true, true, true)
+    ),
+    platform_defaults!(
+        BullpupCarbine,
+        PolymerTelescoped68x43,
+        ShortStrokeGasPiston,
+        DetachableBoxMagazine,
+        25,
+        46.0,
+        69.0,
+        3.30,
+        FreeFloating,
+        RearBullpup,
+        TwoPointTacticalSling,
+        MLokHandguardTopPicatinny,
+        (true, true, true, true, false, false)
+    ),
+    platform_defaults!(
+        ShotgunBreacher,
+        Gauge12,
+        PumpAction,
+        TubularMagazine,
+        7,
+        47.0,
+        94.0,
+        3.15,
+        ClampedNonFreeFloated,
+        ModerateForward,
+        BackScabbardOrSling,
+        MLokHandguardTopPicatinny,
+        (true, false, true, true, false, true)
+    ),
+    platform_defaults!(
+        BattleRifleDmr,
+        Nato762x51,
+        ShortStrokeGasPiston,
+        DetachableBoxMagazine,
+        20,
+        46.0,
+        95.0,
+        4.10,
+        FreeFloating,
+        ModerateForward,
+        TwoPointTacticalSling,
+        MLokHandguardTopPicatinny,
+        (true, true, true, true, true, true)
+    ),
+    platform_defaults!(
+        PrecisionSniper,
+        Creedmoor65,
+        BoltAction,
+        DetachableBoxMagazine,
+        10,
+        61.0,
+        112.0,
+        5.20,
+        FreeFloating,
+        ChamberNeutral,
+        BackScabbardOrSling,
+        PrecisionChassisMLokArca,
+        (true, true, true, true, false, true)
+    ),
+    platform_defaults!(
+        SquadAutomaticLmg,
+        Nato556x45,
+        OpenBoltOrAutoSwitch,
+        BeltFed,
+        150,
+        46.5,
+        102.0,
+        6.80,
+        ClampedNonFreeFloated,
+        ExtremeFrontHeavyOverhung,
+        TwoPointTacticalSling,
+        QuadRailPicatinny1913,
+        (true, true, true, true, false, true)
+    ),
+    platform_defaults!(
+        AntiMaterielRifle,
+        Bmg50,
+        BoltAction,
+        DetachableBoxMagazine,
+        5,
+        73.5,
+        138.0,
+        12.60,
+        FreeFloating,
+        ExtremeFrontHeavyOverhung,
+        BackScabbardOrSling,
+        PrecisionChassisMLokArca,
+        (true, true, true, true, false, true)
+    ),
+    platform_defaults!(
+        AntiTankLauncher,
+        Bmg50,
+        BoltAction,
+        SingleOrInternalFixed,
+        1,
+        95.0,
+        108.0,
+        7.50,
+        ClampedNonFreeFloated,
+        ChamberNeutral,
+        BackScabbardOrSling,
+        NoneSlickFrame,
+        (true, false, false, false, false, false)
+    ),
 ];
 
 impl_static_catalog!(WeaponPlatformSize => WeaponPlatformDefaults : WEAPON_PLATFORM_DEFAULTS);
@@ -1055,25 +1211,132 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Canonical 14-entry firearm accessory mount catalog reusing [`TacticalOpticOrGearId`] specs
+    /// Firearm handguard / receiver accessory rail interface architecture
+    /// (`docs/ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md` §2.2).
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum WeaponRailSystemKind [count = 5] {
+        NoneSlickFrame => { code: "NONE_SLICK", label: "Slick / Legacy Receiver (No Handguard Rails)", aliases: ["SLICK"] },
+        PistolOpticCutAndUnderRail => { code: "PISTOL_RMR_UNDER_RAIL", label: "Pistol Slide Optic Cut (RMR) + Under-Frame Picatinny Rail", aliases: ["PISTOL_RAIL"] },
+        #[default]
+        MLokHandguardTopPicatinny => { code: "MLOK_TOP_PICATINNY", label: "M-LOK Handguard (3/6/9) + Top MIL-STD-1913 Picatinny", aliases: ["MLOK"] },
+        QuadRailPicatinny1913 => { code: "QUAD_RAIL_PICATINNY", label: "Full 4-Sided MIL-STD-1913 Picatinny Quad-Rail", aliases: ["QUAD_RAIL", "PICATINNY"] },
+        PrecisionChassisMLokArca => { code: "PRECISION_MLOK_ARCA", label: "Extended M-LOK + ARCA-Swiss Forend & Top Picatinny Chassis", aliases: ["ARCA_MLOK"] },
+    }
+}
+
+/// Slot capacities, mass, and cost for a [`WeaponRailSystemKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct WeaponRailSystemSpec {
+    pub id: WeaponRailSystemKind,
+    /// Max mount slots indexed by [`WeaponMountSlot`]: `[TopOptic, InlineThermal, SideRail, Underbarrel, Stock]`.
+    pub slot_limits: [u8; 5],
+    pub allows_long_rail: bool,
+    pub rail_mass_kg: f64,
+    pub rail_cost_usd: i32,
+    pub notes: &'static str,
+}
+
+/// Canonical 5-entry Firearm Rail System Catalog.
+pub const WEAPON_RAIL_SYSTEM_CATALOG: [WeaponRailSystemSpec; 5] = [
+    WeaponRailSystemSpec {
+        id: WeaponRailSystemKind::NoneSlickFrame,
+        slot_limits: [0, 0, 0, 0, 0],
+        allows_long_rail: false,
+        rail_mass_kg: 0.0,
+        rail_cost_usd: 0,
+        notes: "Plain irons-only receiver or tube without Picatinny/M-LOK interfaces.",
+    },
+    WeaponRailSystemSpec {
+        id: WeaponRailSystemKind::PistolOpticCutAndUnderRail,
+        slot_limits: [1, 0, 1, 0, 0],
+        allows_long_rail: false,
+        rail_mass_kg: 0.0,
+        rail_cost_usd: 0,
+        notes: "Standard RMR/Acro slide optic cut plus single dust-cover Picatinny slot for pistol light/laser.",
+    },
+    WeaponRailSystemSpec {
+        id: WeaponRailSystemKind::MLokHandguardTopPicatinny,
+        slot_limits: [1, 1, 2, 1, 1],
+        allows_long_rail: true,
+        rail_mass_kg: 0.0,
+        rail_cost_usd: 0,
+        notes: "Lightweight 3/6/9 o'clock M-LOK forend paired with continuous top MIL-STD-1913 rail.",
+    },
+    WeaponRailSystemSpec {
+        id: WeaponRailSystemKind::QuadRailPicatinny1913,
+        slot_limits: [1, 1, 3, 2, 1],
+        allows_long_rail: true,
+        rail_mass_kg: 0.18,
+        rail_cost_usd: 180,
+        notes: "Rigid 4-sided 1913 Picatinny quad-rail supporting triple side/laser mounts + dual underbarrel.",
+    },
+    WeaponRailSystemSpec {
+        id: WeaponRailSystemKind::PrecisionChassisMLokArca,
+        slot_limits: [1, 1, 3, 2, 1],
+        allows_long_rail: true,
+        rail_mass_kg: 0.26,
+        rail_cost_usd: 450,
+        notes: "Free-float precision chassis with full top Picatinny, triple M-LOK, and ARCA tripod/bipod rail.",
+    },
+];
+
+impl_static_catalog!(WeaponRailSystemKind => WeaponRailSystemSpec : WEAPON_RAIL_SYSTEM_CATALOG);
+
+/// Returns all 5 canonical Firearm Rail System Specifications.
+#[must_use]
+pub const fn canonical_weapon_rail_system_catalog() -> &'static [WeaponRailSystemSpec] {
+    &WEAPON_RAIL_SYSTEM_CATALOG
+}
+
+impl WeaponRailSystemKind {
+    /// Intersects rail slot capacities with physical chassis constraints of `platform`.
+    #[must_use]
+    pub const fn effective_slot_limits(self, platform: WeaponPlatformSize) -> [u8; 5] {
+        let d = platform.defaults();
+        let raw = self.spec().slot_limits;
+        [
+            if d.allows_optic {
+                if raw[0] == 0 { 1 } else { raw[0] }
+            } else {
+                0
+            },
+            if d.allows_long_rail_thermal {
+                raw[1]
+            } else {
+                0
+            },
+            if d.allows_side_rail { raw[2] } else { 0 },
+            if d.allows_underbarrel { raw[3] } else { 0 },
+            if d.allows_stock { raw[4] } else { 0 },
+        ]
+    }
+}
+
+define_coded_enum! {
+    /// Canonical 17-entry firearm accessory mount catalog reusing [`TacticalOpticOrGearId`] specs
     /// where applicable with zero duplicate values.
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum WeaponAccessoryId [count = 14] {
+    pub enum WeaponAccessoryId [count = 17] {
         IronSights => { code: "IRON_SIGHTS", label: "Backup / Co-Witness Iron Sights", aliases: ["IRONS"] },
         MicroRedDotReflex => { code: "MICRO_RDS", label: "Micro Red-Dot Reflex Sight (RMR / Acro)", aliases: ["RED_DOT"] },
         HoloMagnifier3x => { code: "HOLO_3X_MAG", label: "Holographic + Flip-to-Side 3x Magnifier", aliases: ["HOLO_3X"] },
         Lpvo1To8VariableOptic => { code: "LPVO_1_8X", label: "1-8x24 Low-Power Variable Optic (LPVO)", aliases: ["LPVO"] },
         PrecisionLongRangeScope5To25 => { code: "SCOPE_5_25X", label: "5-25x56 FFP Precision Scope", aliases: ["LONG_RANGE_SCOPE"] },
         SmartBallisticComputerScope2035 => { code: "BALLISTIC_AI_SCOPE", label: "2035 Smart LRF Ballistic Computer Scope", aliases: ["SMART_SCOPE"] },
+        SmartCounterUasOpticSmash2035 => { code: "SMART_CUAS_OPTIC", label: "SMASH-Class Smart Counter-UAS Fire-Control Optic", aliases: ["SMASH_OPTIC", "CUAS_OPTIC"] },
         ClipOnThermalFlirWeaponSight => { code: "CLIPON_THERMAL_FLIR", label: "Inline Clip-On Cooled Thermal / FLIR Sight", aliases: ["THERMAL_CLIPON"] },
         WeaponLightWhiteIr => { code: "WEAPON_LIGHT", label: "Dual White / IR Tactical Weapon Light", aliases: ["FLASHLIGHT"] },
         IrLaserDesignatorPeq => { code: "IR_LASER_PEQ", label: "IR Aiming Laser & Illuminator (PEQ/NGAL)", aliases: ["PEQ"] },
+        VisibleLaserPointer => { code: "VISIBLE_LASER", label: "Compact Visible / IR Aiming Laser Pointer", aliases: ["LASER_POINTER", "PISTOL_LASER"] },
+        PistolLightLaserCombo => { code: "PISTOL_LIGHT_LASER", label: "Compact Under-Rail Weapon Light + Laser Combo", aliases: ["LIGHT_LASER_COMBO"] },
         OffsetBackupSights => { code: "OFFSET_IRONS", label: "45-Deg Cantilever Offset Backup Sights", aliases: [] },
         VerticalOrAngledForegrip => { code: "FOREGRIP", label: "Vertical / Angled Stabilizer Foregrip", aliases: ["VFG", "AFG"] },
         BipodOrShootingTripod => { code: "BIPOD_TRIPOD", label: "Carbon Lock-Leg Bipod / Tripod", aliases: ["BIPOD"] },
-        Underbarrel40mmLauncher => { code: "UBGL_40MM", label: "Underbarrel 40mm Grenade / Sponge Launcher", aliases: ["M203", "M320"] },
+        Underbarrel40mmLauncher => { code: "UBGL_40MM", label: "Underbarrel 40mm Airburst / HEDP / Sponge Launcher", aliases: ["M203", "M320"] },
         FoldingCollapsibleStock => { code: "FOLDING_STOCK", label: "Folding / Telescoping Chassis Stock", aliases: ["FOLD_STOCK"] },
     }
 }
@@ -1140,8 +1403,8 @@ const fn optic_acc(
     }
 }
 
-/// Canonical 14-entry Weapon Accessory Catalog.
-pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
+/// Canonical 17-entry Weapon Accessory Catalog.
+pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 17] = [
     WeaponAccessorySpec {
         id: WeaponAccessoryId::IronSights,
         slot: WeaponMountSlot::TopOptic,
@@ -1202,6 +1465,24 @@ pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
         TacticalOpticOrGearId::SmartBallisticComputerScope2035,
         true,
     ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::SmartCounterUasOpticSmash2035,
+        slot: WeaponMountSlot::TopOptic,
+        linked_tactical_gear: None,
+        mass_kg: 1.05,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: -3,
+        cqb_snap_delta_mod: -1,
+        recoil_reduction: 0,
+        emp_vulnerable: true,
+        grants_flir: false,
+        requires_long_rail: true,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 6_800,
+        access_class: BlackMarketRestrictionClass::Class2LawEnforcementParamilitary,
+        notes: "Optical fire-control sight gating trigger release on moving Class 1-2 drones (-4 Delta_tool vs aerial drones).",
+    },
     optic_acc(
         WeaponAccessoryId::ClipOnThermalFlirWeaponSight,
         WeaponMountSlot::InlineThermal,
@@ -1232,6 +1513,42 @@ pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
         TacticalOpticOrGearId::IrLaserDesignatorPeq,
         false,
     ),
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::VisibleLaserPointer,
+        slot: WeaponMountSlot::SideRail,
+        linked_tactical_gear: None,
+        mass_kg: 0.06,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -2,
+        recoil_reduction: 0,
+        emp_vulnerable: true,
+        grants_flir: false,
+        requires_long_rail: false,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 240,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "Compact visible/IR aiming laser module (-2 CQB Snap TC within 25m; fits pistol under-rails and M-LOK).",
+    },
+    WeaponAccessorySpec {
+        id: WeaponAccessoryId::PistolLightLaserCombo,
+        slot: WeaponMountSlot::SideRail,
+        linked_tactical_gear: None,
+        mass_kg: 0.11,
+        oal_delta_cm: 0.0,
+        folded_oal_reduction_cm: 0.0,
+        aim_delta_tool_mod: 0,
+        cqb_snap_delta_mod: -2,
+        recoil_reduction: 0,
+        emp_vulnerable: true,
+        grants_flir: false,
+        requires_long_rail: false,
+        requires_underbarrel_ordnance: false,
+        cost_usd: 420,
+        access_class: BlackMarketRestrictionClass::Class1LicensedCivilian,
+        notes: "Single-slot under-frame 800-lumen weapon light + aiming laser combo for sidearms and compact PDWs.",
+    },
     WeaponAccessorySpec {
         id: WeaponAccessoryId::OffsetBackupSights,
         slot: WeaponMountSlot::SideRail,
@@ -1290,7 +1607,7 @@ pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
         requires_underbarrel_ordnance: true,
         cost_usd: 2_400,
         access_class: BlackMarketRestrictionClass::Class3MilitaryOrdnanceFullAuto,
-        notes: "Single-shot 40mm HEDP/Smoke/Sponge module; adds front mass (+2 Snap penalty).",
+        notes: "Single-shot 40mm programmable C-UAS airburst / HEDP / Smoke / Sponge module; adds front mass (+2 Snap penalty).",
     },
     WeaponAccessorySpec {
         id: WeaponAccessoryId::FoldingCollapsibleStock,
@@ -1314,17 +1631,20 @@ pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 14] = [
 
 impl_static_catalog!(WeaponAccessoryId => WeaponAccessorySpec : WEAPON_ACCESSORY_CATALOG);
 
-/// Returns all 14 canonical Weapon Accessory Specifications.
+/// Returns all 17 canonical Weapon Accessory Specifications.
 #[must_use]
 pub const fn canonical_weapon_accessory_catalog() -> &'static [WeaponAccessorySpec] {
     &WEAPON_ACCESSORY_CATALOG
 }
 
-/// Complete firearm + mounted accessory evaluation returned by [`evaluate_weapon_with_accessories`].
+/// Complete firearm + mounted accessory evaluation returned by [`evaluate_weapon_with_rail_accessories`].
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CustomFirearmWithAccessoriesResult {
     pub base: CustomFirearmDesignResult,
     pub platform_size: WeaponPlatformSize,
+    pub rail_system: WeaponRailSystemKind,
+    pub rail_slots_used: [u8; 5],
+    pub rail_slots_max: [u8; 5],
     pub mounted_accessories: Vec<WeaponAccessoryId>,
     pub accessory_mass_kg: f64,
     pub total_loaded_mass_kg: f64,
@@ -1335,23 +1655,44 @@ pub struct CustomFirearmWithAccessoriesResult {
     pub effective_recoil_r: i32,
     pub grants_thermal_flir: bool,
     pub has_emp_vulnerable_optics: bool,
+    pub has_smart_cuas_optic: bool,
     pub total_cost_usd: i32,
     pub access_class: BlackMarketRestrictionClass,
     pub mount_warnings: Vec<String>,
 }
 
-/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size`, validating
-/// rail compatibility, CoG forward shift, folded OAL, combined aim/recoil bonuses, and `[Access]`.
+/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size` using its
+/// default [`WeaponRailSystemKind`].
 pub fn evaluate_weapon_with_accessories(
     bp: &CustomFirearmBlueprint,
     platform_size: WeaponPlatformSize,
     accessories: &[WeaponAccessoryId],
     eval_range_m: f64,
 ) -> CustomFirearmWithAccessoriesResult {
+    evaluate_weapon_with_rail_accessories(
+        bp,
+        platform_size,
+        platform_size.defaults().default_rail_system,
+        accessories,
+        eval_range_m,
+    )
+}
+
+/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size` and
+/// `rail_system`, validating Picatinny/M-LOK slot limits, CoG forward shift, folded OAL, and `[Access]`.
+pub fn evaluate_weapon_with_rail_accessories(
+    bp: &CustomFirearmBlueprint,
+    platform_size: WeaponPlatformSize,
+    rail_system: WeaponRailSystemKind,
+    accessories: &[WeaponAccessoryId],
+    eval_range_m: f64,
+) -> CustomFirearmWithAccessoriesResult {
     let base = build_custom_firearm_design(bp, eval_range_m);
     let defaults = platform_size.defaults();
+    let rail_spec = rail_system.spec();
+    let rail_slots_max = rail_system.effective_slot_limits(platform_size);
 
-    let mut accessory_mass_kg = 0.0;
+    let mut accessory_mass_kg = rail_spec.rail_mass_kg;
     let mut oal_delta_cm = 0.0;
     let mut folded_reduction_cm = 0.0;
     let mut best_top_aim = 0i32;
@@ -1361,8 +1702,9 @@ pub fn evaluate_weapon_with_accessories(
     let mut recoil_reduction = 0i32;
     let mut grants_thermal_flir = false;
     let mut has_emp_vulnerable_optics = false;
-    let mut front_mounted_mass_kg = 0.0;
-    let mut acc_cost = 0i32;
+    let mut has_smart_cuas_optic = false;
+    let mut front_mounted_mass_kg = rail_spec.rail_mass_kg;
+    let mut acc_cost = rail_spec.rail_cost_usd;
     let mut access_class = base.access_class;
     let mut mount_warnings = Vec::new();
     let mut slot_counts = [0u8; 5];
@@ -1371,34 +1713,42 @@ pub fn evaluate_weapon_with_accessories(
         let s = acc_id.spec();
         let slot_idx = s.slot as usize;
         slot_counts[slot_idx] = slot_counts[slot_idx].saturating_add(1);
-        if matches!(
-            s.slot,
-            WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal | WeaponMountSlot::Stock
-        ) && slot_counts[slot_idx] > 1
-        {
+        let max_slots = rail_slots_max[slot_idx];
+        if max_slots == 0 {
             mount_warnings.push(format!(
-                "Duplicate {} mount ({}); only one fits cleanly.",
+                "{} exceeds {} / {} rail limits.",
+                s.id.label(),
+                platform_size.label(),
+                rail_system.label()
+            ));
+        } else if slot_counts[slot_idx] > max_slots {
+            mount_warnings.push(format!(
+                "{} exceeds {} capacity ({}/{} slots used on {}).",
+                s.id.label(),
                 s.slot.label(),
-                s.id.label()
+                slot_counts[slot_idx],
+                max_slots,
+                rail_system.label()
             ));
         }
-        let slot_allowed = match s.slot {
-            WeaponMountSlot::TopOptic => defaults.allows_optic,
-            WeaponMountSlot::InlineThermal => defaults.allows_long_rail_thermal,
-            WeaponMountSlot::SideRail => defaults.allows_side_rail,
-            WeaponMountSlot::Underbarrel => defaults.allows_underbarrel,
-            WeaponMountSlot::Stock => defaults.allows_stock,
+        let long_rail_violation = match s.slot {
+            WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal => {
+                s.requires_long_rail
+                    && !(rail_spec.allows_long_rail && defaults.allows_long_rail_thermal)
+            }
+            WeaponMountSlot::SideRail | WeaponMountSlot::Underbarrel => {
+                s.requires_long_rail && !rail_spec.allows_long_rail
+            }
+            WeaponMountSlot::Stock => false,
         };
-        if !slot_allowed
-            || (s.requires_long_rail
-                && !defaults.allows_long_rail_thermal
-                && s.slot == WeaponMountSlot::TopOptic)
+        if long_rail_violation
             || (s.requires_underbarrel_ordnance && !defaults.allows_underbarrel_ordnance)
         {
             mount_warnings.push(format!(
-                "{} exceeds {} rail/chassis limits.",
+                "{} requires longer chassis/rail support than {} ({}).",
                 s.id.label(),
-                platform_size.label()
+                platform_size.label(),
+                rail_system.label()
             ));
         }
 
@@ -1426,6 +1776,7 @@ pub fn evaluate_weapon_with_accessories(
         recoil_reduction += s.recoil_reduction;
         grants_thermal_flir |= s.grants_flir;
         has_emp_vulnerable_optics |= s.emp_vulnerable;
+        has_smart_cuas_optic |= acc_id == WeaponAccessoryId::SmartCounterUasOpticSmash2035;
         acc_cost += s.cost_usd as i32;
         access_class = access_class.max_of(s.access_class);
     }
@@ -1449,6 +1800,9 @@ pub fn evaluate_weapon_with_accessories(
         total_cost_usd: base.estimated_cost_usd + acc_cost,
         base,
         platform_size,
+        rail_system,
+        rail_slots_used: slot_counts,
+        rail_slots_max,
         mounted_accessories: accessories.to_vec(),
         accessory_mass_kg: (accessory_mass_kg * 100.0).round() / 100.0,
         total_loaded_mass_kg,
@@ -1459,6 +1813,7 @@ pub fn evaluate_weapon_with_accessories(
         effective_recoil_r,
         grants_thermal_flir,
         has_emp_vulnerable_optics,
+        has_smart_cuas_optic,
         access_class,
         mount_warnings,
     }

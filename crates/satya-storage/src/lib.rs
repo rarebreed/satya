@@ -1246,8 +1246,7 @@ mod tests {
 
     #[test]
     fn test_ai_gm_config_omits_ollama_base_url_for_byok() {
-        let temp_path =
-            std::env::temp_dir().join(format!("satya_ai_byok_{}.toml", Uuid::new_v4()));
+        let temp_path = std::env::temp_dir().join(format!("satya_ai_byok_{}.toml", Uuid::new_v4()));
         std::fs::write(
             &temp_path,
             r#"[ai_gm]

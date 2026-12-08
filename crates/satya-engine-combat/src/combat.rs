@@ -17,14 +17,14 @@ use std::ops::Deref;
 use satya_schema::MaterialClass;
 use serde::{Deserialize, Serialize};
 
-use satya_engine_core::action_economy::compute_delta_tc_decide;
 use crate::ballistics::material_ballistic_profile;
+use satya_engine_core::action_economy::compute_delta_tc_decide;
 use satya_engine_core::characteristics::{
     CharacterCharacteristics, compute_d_cog_score, compute_fatigue_threshold_score,
     compute_mmf_momentum_factor, compute_ooda_score, compute_pow_striking_power,
 };
-use satya_engine_core::primitives::{ConditionImpact, StaticCatalog, Triad};
 use satya_engine_core::impl_static_catalog;
+use satya_engine_core::primitives::{ConditionImpact, StaticCatalog, Triad};
 // ============================================================================
 // Combat Tactical Pool ("Envelope & Fill" — Tempo, Control, Force) Calculator
 // ============================================================================
@@ -626,7 +626,6 @@ satya_engine_core::define_coded_enum! {
 }
 
 impl MeleeWeaponId {
-
     /// Canonical carried physical mass in kilograms (`kg`) for encumbrance calculations.
     #[must_use]
     pub const fn mass_kg(self) -> f64 {
