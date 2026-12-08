@@ -4,6 +4,8 @@
 
 To Western readers raised on Tokyo or Hong Kong sci-fi tropes, Maritime Southeast Asia often gets treated as empty background scenery. In reality, **Singapore**, **Johor Bahru (`JB`)**, and **Kuala Lumpur (`KL`)** sit at the crossroads of global subsea cables, `JS-SEZ` gigawatt datacenters, living multi-faith pluralism, and centuries of maritime history—connected by the **`5`-minute Johor–Singapore `RTS Link`** across the Strait of Johor ([Geopolitics §7](geopolitics_and_nations.md#7-the-straits-corridor-singapore-johor-bahru--kuala-lumpur)).
 
+![The Straits Corridor Atlas — Johor Bahru, the 5-minute RTS Link across the Strait of Johor, Singapore's Pax Silica island core, Johor's Sedenak/Kulai JS-SEZ datacenter belt, and the 45-minute Singapore Strait ferry crossing to Batam](../../assets/95_straits_corridor_jb_singapore_map_style_b.jpg#spread)
+
 ---
 
 ## 1. Peoples, Languages & Everyday Street Life
@@ -23,11 +25,15 @@ Everyday scenes across the corridor feel vividly tactile and grounded rather tha
 - **Kopitiams, Hawker Centres & Five-Foot Ways (*Kaki Lima*)**: Pre-war Johor shophouses shade pedestrians beneath continuous covered **five-foot-wide walkways**, opening into open-air *kopitiams* where ceiling fans spin above marble tables, clinking porcelain cups of dark *kopi-O*, pulled *teh tarik*, *nasi lemak*, *roti canai*, and sizzling *char kway teow*. In `2035`, noisy, cash-friendly hawker halls remain one of the best places to talk face-to-face away from directional office microphones.
 - **Equatorial Weather**: Sudden `3:00 PM` monsoon cloudbursts rattle corrugated zinc roofs and flood low drains in minutes before steaming right back into `33 °C` tropical sun.
 
+![Morning at a Singapore Hawker Centre — Multi-ethnic commuters, steaming kopi stalls, QR payment kiosks, and a matte delivery quadrotor beside restored Tiong Bahru/Chinatown Peranakan shophouses and HDB blocks](../../assets/97_singapore_hawker_shophouses_style_c.jpg#half)
+
 ---
 
 ## 2. The Nusantara Palimpsest: Maritime Sultanates, Spice Wars & Colonial Borders
 
 To understand why **Johor Bahru**, **Singapore**, **Mindanao**, and **Indonesia** feel so different from Western or Northeast Asian settings—and why `2035`'s borders feel both ultra-modern and oddly artificial—you have to see **Nusantara** (the Malay–Indonesian–Philippine archipelago) as one connected sea world sliced apart by European rivalries only in recent centuries.
+
+![Greater Nusantara Archipelago — The interconnected sea world spanning Sumatra, the Malay Peninsula, Java, Borneo, Sulawesi, Maluku's Spice Islands, and the Sulu–Mindanao–Luzon corridor across historic maritime trade routes and 2035 Pax Silica fault lines](../../assets/96_greater_nusantara_archipelago_map_style_b.jpg#spread)
 
 ### 2.1 Pre-Colonial Nusantara: Indonesia, Malaya & Singapore
 
@@ -73,6 +79,8 @@ Religion in Singapore and Malaysia is not an abstract museum exhibit—mosques, 
 - **Buddhism (`Mahāyāna`, `Chan` & `Theravāda`) & Taoism**: From towering Chinese Mahāyāna temples and quiet **Chan meditation halls** to Thai/Sri Lankan Theravāda *vihāras* and street-corner Taoist shrines burning sandalwood incense, contemplative practice is deeply woven into daily life. To local residents, **Satyang**'s vocabulary—*Satya*, *Prajñā*, *Karuṇā*, *dukkha*—sounds familiar rather than exotic.
 - **Hinduism, Sikhism & Christianity**: South Indian Mariamman and Murugan temples host vivid lamp-lit rituals and *Thaipusam* processions; **Sikh *gurdwaras*** serve free hot vegetarian meals (*langar*) daily to anyone regardless of class or creed (making them natural allies for *Avalokitesvara* clinic kitchens); and historic Catholic, Methodist, and Anglican churches anchor schools and charity hospitals across Singapore, JB, and KL.
 
+![Brickfields Multi-Faith Arcade, Kuala Lumpur — South Asian flower-garland and goldsmith storefronts standing directly beside a sculpted Hindu temple gopuram and Buddhist vihāra gateway beneath the KL Monorail and distant Petronas/Merdeka 118 skyline](../../assets/102_kuala_lumpur_brickfields_pluralism_style_c.jpg#half)
+
 ### 3.2 Table Etiquette & Real `2035` Fault Lines
 - **Pluralism With Real Boundaries**: People routinely share public holidays and respect each other's spaces—yet sensitive PCs remove shoes before entering mosques, temples, or homes, offer food with the right hand, and keep *halal* dishes strictly separate when dining with Muslim neighbors.
 - **Economic & Resource Strains**: Beneath civic peace simmer real `2035` pressures: Johor residents resenting gigawatt `JS-SEZ` datacenters drinking river water and spiking utility bills; foreign migrant workers crammed into dormitory blocks without Dividend protections; and tight Singaporean meritocratic stress (`SQM` rent squeeze) alongside strict anti-hate-speech and sedition statutes.
@@ -88,6 +96,8 @@ In *Awakened*, regional martial arts are not movie wire-fu—they are living nei
 - **Filipino & Maritime Archipelago Arts (`Kali / Arnis / Escrima`)**: Rattan-stick and edged-weapon sparring (*Kali*—practiced by **Agent Marcus Chen** with his uncles) is widespread across maritime security, shipboard crews, and Singaporean/Malaysian combatives clubs.
 - **South Asian & Modern Combat Gyms**: **Silambam** (whirling rattan-staff footwork practiced in Tamil communities) and **Kalaripayattu** coexist alongside thriving **Muay Thai**, Boxing, and **BJJ** gyms patronized by ex-NSmen, SecOps contractors, and clinic watch escorts.
 
+![Silat Tausug Practitioner at Dawn — A barefoot Tausug martial artist in a royal-blue open-front elbow-sleeve vest, pis syabit headcloth, and shortened sawal trousers executing a low sweeping barong stance along a coastal Sulu–Sabah stilt pier](../../assets/107_silat_tausug_barong_practitioner_style_c.jpg#half)
+
 ---
 
 ## 5. Starter Locations Across the `5`-Minute `RTS Link`
@@ -96,14 +106,40 @@ In *Awakened*, regional martial arts are not movie wire-fu—they are living nei
 1. **Pakcik Razak's *Gelanggang* & Taman Pelangi Mutual-Aid Annex (JB)**: Behind a sun-faded terrace house ten minutes from the Causeway sits a concrete courtyard strung with canvas tarps and *Silat Lian* wooden dummies—beside a quiet solar-`LiFePO4` community clinic and Dr. Bandajara's old signal workbench.
 2. **Bukit Chagar `RTS Link` Terminal & CIQ Complex (JB)**: Handles `10,000` commuters an hour across the Strait in `5` minutes. Biometric passport e-gates, Malaysian Special Branch plainclothes watchers, and smugglers carrying Faraday-pouched NVMe drives blend into morning office crowds.
 3. **Jalan Tan Hiok Nee Heritage Shophouses & Kopitiam Row (JB)**: Pre-war Chinese clan buildings, indie bakeries, and noisy open-front *kopitiams* under five-foot walkways—ideal neutral ground for daytime trade-offs and watching tails pull up along the narrow one-way curb.
+
+![Jalan Tan Hiok Nee, Johor Bahru — Pre-war heritage shophouses, arched five-foot walkways (kaki lima), and open-front kopitiam tables beneath modern JB high-rises](../../assets/100_johor_bahru_tan_hiok_nee_shophouses_style_c.jpg#half)
+
 4. **Sedenak / Kulai `JS-SEZ` Hyperscale Datacenter Corridor (Johor)**: Windowless `500 MW+` concrete chiller campuses rising abruptly out of oil-palm estates beside strained Johor River water intakes—where American cloud tenants and Chinese **Shen** offshore clusters lease halls across the same service road.
+
+![Sedenak / Kulai JS-SEZ Corridor, Johor — Precast-concrete hyperscale datacenter chiller halls and 500 kV substations rising across a red-laterite service road from oil-palm estates and low municipal river-water intake channels](../../assets/101_johor_sedenak_jssez_datacenters_style_b.jpg#spread)
+
 5. **Kuala Lumpur (`Brickfields` / `Cyberjaya` / `KL Sentral`)**: Forty minutes by high-speed rail or a four-hour highway drive north—home to **Malaysian Special Branch** HQ, quiet embassy backchannels, Indian/Buddhist civic hubs in Brickfields, and Cyberjaya tech offices where dissenting **Shen** engineers slip away to meet *Manjusri* couriers.
+
+![Cyberjaya Tech Corridor at Dusk, Greater Kuala Lumpur — A weary researcher with an air-gapped ThinkPad and teh tarik on an open-air terrace overlooking a low windowless regional compute campus under sodium streetlamps](../../assets/103_kuala_lumpur_cyberjaya_dusk_style_b.jpg#half)
 
 ### 5.2 Singapore (`IN` *Pax Silica*) & Batam
 6. **Woodlands North `RTS` Terminal & Northern Photonics Belt (SG)**: Cleanroom optical-metrology subcontractors, automated *Pax Silica* customs lanes, and strict customs scanners checking hardware crossing from Johor.
 7. **One-North (`Fusionopolis` / `Biopolis`) & Tuas/Jurong Cable Landings (SG)**: **Altruist** and **Translucent** APAC labs, fault-tolerant cryogenic `QPU` vaults behind sovereign Singaporean security, and razor-wired submarine fiber landing stations guarded under **Singapore ISD** counter-espionage oversight.
+
+![One-North Pax Silica Campus, Singapore — Terraced tropical sky-garden R&D towers standing directly beside a razor-wired photonics cleanroom annex and quadruped patrol overlooking distant Tuas/Jurong container cranes](../../assets/98_singapore_onenorth_pax_silica_style_b.jpg#spread)
+
 8. **Tiong Bahru, Chinatown & Little India Hawker Centres (SG)**: Steaming, crowded civic commons where multi-dialect chatter, cash QR stalls, and wet-market alleys let informants vanish cleanly between bus stops.
 9. **HarbourFront / Tanah Merah Ferry Terminals (`45` Min to Batam, Indonesia)**: Hydrofoil piers crossing the busy Singapore Strait tanker lanes toward **Batam**'s shipyards, salvaged `2030` GPU e-waste depots, and unmonitored maritime RF relays.
+
+![HarbourFront Ferry Pier & Singapore Strait — Everyday commuters and a technician with a Pelican case boarding a Batam hydrofoil across tanker-crowded Singapore Strait shipping lanes](../../assets/99_singapore_harbourfront_strait_ferry_style_b.jpg#half)
+
+### 5.3 Beyond the Causeway: Penang, Kota Kinabalu & Rural Malaysia
+10. **Penang (`George Town` Clan Jetties & `Bayan Lepas` Semiconductor Belt)**: Heritage Peranakan port alleys and timber clan jetties facing Malaysia's premier chip-packaging and testing corridor across the Penang Bridge—a quiet neutral conduit where dissenting **Shen** engineers and independent hardware auditors meet outside Singapore's *Pax Silica* biometric grid.
+
+![George Town Clan Jetties & Bayan Lepas Coast, Penang — Timber stilt houses, Peranakan shophouses, and moored sampans overlooking the cable-stayed Penang Bridge and Bayan Lepas semiconductor packaging rooftops](../../assets/104_penang_georgetown_bayan_lepas_style_b.jpg#half)
+
+11. **Kota Kinabalu (`Sabah` Waterfront & Sulu–Borneo Maritime Gateway)**: East Malaysia's coastal crossroads beneath Mount Kinabalu, where Kadazan-Dusun, Bajau, and Suluk traders, offshore rig crews, and cross-border archipelago couriers link northern Borneo directly across the Sulu Sea to Zamboanga, Cotabato, and Mindanao.
+
+![Kota Kinabalu Waterfront Dawn, Sabah — Timber fish and maritime market piers, blue-and-white wooden boats, and low coastal civic blocks beneath the granite massif of Mount Kinabalu](../../assets/105_kota_kinabalu_sabah_waterfront_style_b.jpg#spread)
+
+12. **Rural Malaysia (`Kampung` River Valleys & Rainforest Hinterland)**: Elevated timber *kampung* homes, small neighborhood *surau* halls, paddy plots, and jungle-clad limestone karst valleys beyond the highway corridors—offering solar-backed mutual-aid refuges, clear-sky rural radio relays, and quiet sanctuaries far from urban `ALPR` grids.
+
+![Malaysian Countryside Kampung Valley — Misty morning sunlight over elevated timber stilt houses with rooftop solar panels, a wooden surau, emerald paddy plots, and jungle-clad limestone karst hills](../../assets/106_malaysia_countryside_kampung_valley_style_b.jpg#spread)
 
 ---
 

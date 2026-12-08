@@ -22,7 +22,7 @@ Everything should feel like an unsettlingly plausible **2035 photograph from our
 | Everyday human clothing, scuffed drywall, `500 kV` substation transformers, copper Faraday mesh, CAN-bus spoofers, HAM radios, stripped manual getaway hatchbacks | Cyberpunk neon magenta/cyan cityscapes, chrome cyber-arms, flying cars, post-apocalyptic nuclear rubble, or spotless utopian sci-fi corridors |
 | **Diverse weather, seasons & times of day**: humid summer pre-storms, golden-hour arid plains, crisp dry dusk, cool overcast morning interiors | Every scene looking like dark rain-slicked midnight asphalt (*rainy night is reserved selectively, not defaulted*) |
 | **Greenish-grey optical military camo** tactical uniforms on DAISE paramilitary squads/marshals with visors or face masks | Black sci-fi armored riot troopers or futuristic halo-visor space marines |
-| **Zero overlaid text**: bare artwork edges; allow *only* authentic diegetic signage cleanly anchored on physical banners, vest tags, or doors when scripted | Baked-in illustration **title banners, captions, borders, watermarks**, or putting `"titled ..."` inside image prompts |
+| **Zero overlaid text**: bare artwork edges; allow *only* authentic diegetic signage cleanly anchored on physical banners, vest tags, or doors when scripted *(Cartographic atlas plates such as `#95`–`#96` are the intentional exception for crisp geographic place-name labels, compass rose, scale bar, and compact legend.)* | Baked-in illustration **title banners, captions, borders, watermarks**, or putting `"titled ..."` inside image prompts |
 
 ---
 
@@ -125,7 +125,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#94`)
+### Embedded Plates (`#01`–`#107`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -223,3 +223,16 @@ Maintain consistent physical appearance across plates:
 | 92 | [92_lunar_polar_lifeline_2036_jumper_style_b.jpg](assets/92_lunar_polar_lifeline_2036_jumper_style_b.jpg) | B | `3:2` | Double Spread | [five_arc_chronicle.md](campaign/04-chronicle-and-gm/five_arc_chronicle.md) |
 | 93 | [93_prop_and_tiltrotor_aerial_drones_style_b.jpg](assets/93_prop_and_tiltrotor_aerial_drones_style_b.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
 | 94 | [94_infantry_backpack_tiltrotor_uav_style_b.jpg](assets/94_infantry_backpack_tiltrotor_uav_style_b.jpg) | B | `16:9` | Half Page | [robotics_drones_and_ai_architecture.md](ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md) |
+| 95 | [95_straits_corridor_jb_singapore_map_style_b.jpg](assets/95_straits_corridor_jb_singapore_map_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 96 | [96_greater_nusantara_archipelago_map_style_b.jpg](assets/96_greater_nusantara_archipelago_map_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 97 | [97_singapore_hawker_shophouses_style_c.jpg](assets/97_singapore_hawker_shophouses_style_c.jpg) | C | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 98 | [98_singapore_onenorth_pax_silica_style_b.jpg](assets/98_singapore_onenorth_pax_silica_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 99 | [99_singapore_harbourfront_strait_ferry_style_b.jpg](assets/99_singapore_harbourfront_strait_ferry_style_b.jpg) | B | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 100 | [100_johor_bahru_tan_hiok_nee_shophouses_style_c.jpg](assets/100_johor_bahru_tan_hiok_nee_shophouses_style_c.jpg) | C | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 101 | [101_johor_sedenak_jssez_datacenters_style_b.jpg](assets/101_johor_sedenak_jssez_datacenters_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 102 | [102_kuala_lumpur_brickfields_pluralism_style_c.jpg](assets/102_kuala_lumpur_brickfields_pluralism_style_c.jpg) | C | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 103 | [103_kuala_lumpur_cyberjaya_dusk_style_b.jpg](assets/103_kuala_lumpur_cyberjaya_dusk_style_b.jpg) | B | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 104 | [104_penang_georgetown_bayan_lepas_style_b.jpg](assets/104_penang_georgetown_bayan_lepas_style_b.jpg) | B | `16:9` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 105 | [105_kota_kinabalu_sabah_waterfront_style_b.jpg](assets/105_kota_kinabalu_sabah_waterfront_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 106 | [106_malaysia_countryside_kampung_valley_style_b.jpg](assets/106_malaysia_countryside_kampung_valley_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 107 | [107_silat_tausug_barong_practitioner_style_c.jpg](assets/107_silat_tausug_barong_practitioner_style_c.jpg) | C | `3:2` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
