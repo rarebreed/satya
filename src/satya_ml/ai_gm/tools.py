@@ -1146,6 +1146,10 @@ def query_campaign_lore(
         scored_md: list[tuple[int, str, str]] = []
         for lore_dir in get_pack_lore_dirs():
             for md_path in sorted(lore_dir.rglob("*.md")):
+                if md_path.name.upper() == "SUMMARY.MD":
+                    continue
+                if "06-essays-and-comparisons" in md_path.relative_to(lore_dir).parts:
+                    continue
                 try:
                     content = md_path.read_text(encoding="utf-8", errors="ignore")
                 except OSError:

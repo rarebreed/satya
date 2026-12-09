@@ -86,6 +86,16 @@ def set_session_synthetic_substrate(session_id: str, entity_id: str, state: dict
     _SESSION_SYNTHETIC_SUBSTRATES[(session_id or "default", entity_id.strip().lower())] = dict(state)
 
 
+def peek_session_current_arc(session_id: str) -> str:
+    """Read the active campaign arc for `session_id` without lazily seeding the ledger."""
+    sid = session_id or "default"
+    if sid in _SESSION_CONSPIRACY_LEDGERS:
+        raw = str(_SESSION_CONSPIRACY_LEDGERS[sid].get("current_arc") or "").strip().upper()
+        if raw:
+            return raw
+    return "ARC_1"
+
+
 def get_session_conspiracy_ledger(session_id: str) -> dict[str, Any]:
     """Fetch or seed the Five-Arc `CampaignConspiracyLedger` for `session_id`."""
     sid = session_id or "default"

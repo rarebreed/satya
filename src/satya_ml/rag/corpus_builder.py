@@ -9,12 +9,13 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from satya_py.enums import MessageVisibility
 
 MAX_PROSE_CHUNK_CHARS = 1600
 MAX_DIGEST_CHARS = 340
+_EXCLUDED_CAMPAIGN_DIRS: Final[frozenset[str]] = frozenset({"06-essays-and-comparisons"})
 
 CANONICAL_TTRPG_FILES: tuple[tuple[str, str], ...] = (
     ("02-core-mechanics/cascading_d20_and_tasks.md", "Ch. 4: 2d20xN Cascade Engine & Task Resolution"),
@@ -778,6 +779,9 @@ def build_campaign_lore_chunks(repo_root: Path) -> list[dict[str, Any]]:
             continue
         for md_path in sorted(base.rglob("*.md")):
             if md_path.name.upper() == "SUMMARY.MD":
+                continue
+            rel_parts = md_path.relative_to(base).parts
+            if any(part in _EXCLUDED_CAMPAIGN_DIRS for part in rel_parts):
                 continue
             try:
                 text = md_path.read_text(encoding="utf-8", errors="ignore")

@@ -6,10 +6,16 @@ from satya_ml.ai_gm.awakened_systems import (
     intervene_ai_cage_or_hunter_ai,
     manage_polycrisis_grid_and_strain,
     manage_synthetic_substrate_and_embodiment,
+    peek_session_current_arc,
     query_engine_and_rules_rag,
     reset_awakened_systems_state,
     transmit_via_tradecraft_channel,
     update_campaign_arc_and_conspiracies,
+)
+from satya_ml.ai_gm.lore_context import (
+    build_ephemeral_turn_lore_block,
+    get_campaign_canon_map,
+    strip_ephemeral_lore_context,
 )
 from satya_ml.ai_gm.audit_and_first_contact import (
     inspect_synthetic_or_proxy_telemetry,
@@ -75,6 +81,7 @@ __all__ = [
     "GmToolRegistry",
     "OOC_READONLY_TOOL_NAMES",
     "SessionLlmConfig",
+    "build_ephemeral_turn_lore_block",
     "build_gm_chat_model",
     "compute_token_reachable_zone",
     "continue_tactical_map",
@@ -88,6 +95,7 @@ __all__ = [
     "execute_ready_npc_actions",
     "extract_active_human_players",
     "generate_tactical_map",
+    "get_campaign_canon_map",
     "get_persisted_session_npcs",
     "get_session_map",
     "get_session_usage_summary",
@@ -100,6 +108,7 @@ __all__ = [
     "manage_polycrisis_grid_and_strain",
     "manage_synthetic_substrate_and_embodiment",
     "move_map_token",
+    "peek_session_current_arc",
     "query_engine_and_rules_rag",
     "redact_api_key",
     "register_spatial_clue_pin",
@@ -112,6 +121,7 @@ __all__ = [
     "resolve_explosive_vehicle_or_hazard",
     "resolve_stealth_surveillance_or_forensics",
     "set_session_map",
+    "strip_ephemeral_lore_context",
     "switch_tactical_map_floor",
     "sync_map_blackout_from_polycrisis",
     "transmit_via_tradecraft_channel",

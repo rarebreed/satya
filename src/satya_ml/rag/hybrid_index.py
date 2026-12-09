@@ -318,6 +318,15 @@ class SatyaHybridRagIndex:
                         latest_mtime = max(latest_mtime, p.stat().st_mtime)
                     except OSError:
                         pass
+        for indexer_src in (
+            Path(__file__).resolve(),
+            Path(__file__).resolve().with_name("corpus_builder.py"),
+        ):
+            try:
+                if indexer_src.exists():
+                    latest_mtime = max(latest_mtime, indexer_src.stat().st_mtime)
+            except OSError:
+                pass
         return count, latest_mtime
 
     def _load_or_build(self, *, force_rebuild: bool) -> None:
