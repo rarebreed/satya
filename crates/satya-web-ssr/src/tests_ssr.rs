@@ -215,6 +215,26 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
         assert!(html.contains(&format!(r#"id="{}""#, tab.btn_id())));
         assert!(html.contains(&format!(r#"id="{}""#, tab.pane_id())));
     }
+    for expected_label in [
+        "Maps",
+        "Dice",
+        "Models",
+        "Character Sheet",
+        "Character Wizard",
+        "Equipment",
+        "NPCs",
+        "Combat",
+        "Rules",
+        "GM Docs",
+        "Apache Iggy, Topics &amp; PyLance",
+    ] {
+        assert!(
+            html.contains(&format!(
+                r#"<span class="notebook-tab-label">{expected_label}</span>"#
+            )),
+            "missing notebook tab label {expected_label}"
+        );
+    }
 
     let right_rails_idx = html.find(r#"id="right-drawer-rails""#).unwrap();
     let chat_rail_idx = html.find(r#"id="chat-drawer-rail""#).unwrap();
@@ -815,7 +835,7 @@ fn test_equipment_builder_tab_gm_docs_rename_and_character_sheet_sync() {
     assert!(!html.contains("GM Docs (GM_ONLY)"));
     assert!(html.contains(r#"id="tab-btn-equipment""#));
     assert!(html.contains(r#"id="notebook-pane-equipment""#));
-    assert!(html.contains(r#"<span class="notebook-tab-label">Equipment Builder</span>"#));
+    assert!(html.contains(r#"<span class="notebook-tab-label">Equipment</span>"#));
 
     let mut eq = satya_web::wasm_client::EquipmentBuilderState::default();
     let mut sheet = satya_web::wasm_client::CharacterSheetState::default();

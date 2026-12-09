@@ -1,5 +1,5 @@
-//! Left 11-Pane Tabbed Notebook UI (`Maps`, `3D Dice`, `3D Model`, `Character Sheet/Status`,
-//! `Character Wizard`, `Equipment Builder`, `NPC List`, `Combat Tracker`, `Rules Book`,
+//! Left 11-Pane Tabbed Notebook UI (`Maps`, `Dice`, `Models`, `Character Sheet`,
+//! `Character Wizard`, `Equipment`, `NPCs`, `Combat`, `Rules`,
 //! `GM Docs`, and `Apache Iggy`) handlers and HTML formatters.
 
 use crate::wasm_client::chat_and_ttrpg::{append_system_notice, satya_update_cascade_preview};
@@ -112,14 +112,14 @@ impl NotebookTab {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Maps => "Maps",
-            Self::Dice => "3D Dice",
-            Self::Model => "3D Model",
-            Self::Character => "Character Sheet/Status",
+            Self::Dice => "Dice",
+            Self::Model => "Models",
+            Self::Character => "Character Sheet",
             Self::Wizard => "Character Wizard",
-            Self::Equipment => "Equipment Builder",
-            Self::Npcs => "NPC List",
-            Self::Combat => "Combat Tracker",
-            Self::Rules => "Rules & Lore",
+            Self::Equipment => "Equipment",
+            Self::Npcs => "NPCs",
+            Self::Combat => "Combat",
+            Self::Rules => "Rules",
             Self::Docs => "GM Docs",
             Self::Iggy => "Apache Iggy, Topics & PyLance",
         }
