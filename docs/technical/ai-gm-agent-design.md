@@ -1,5 +1,7 @@
 # Satya Autonomous AI Game Master (LangGraph + LangChain + Ollama) — Technical Design
 
+> **User Guide & Persistence Walkthrough**: For players, Solo Co-GMs, and Human GMs looking for a practical walkthrough of table modes, mixed IC/OOC chat syntax, logout/restart state persistence, and Ollama vs. BYOK behavior, see [`docs/manuals/ai-gm-user-guide.md`](../manuals/ai-gm-user-guide.md) (and the full [`docs/manuals/`](../manuals/README.md) suite).
+
 ## 1. Overview & Architectural Context
 
 Satya is a polyglot **Rust + Python** platform combining real-time WebRTC audio/video, Markdown-enabled targeted session chat, Satya `2d20xN` cascade roll-over TTRPG mechanics, and an Apache Iggy + Apache Avro + PyLance event-streaming pipeline.
@@ -10,7 +12,7 @@ The signaling server (`satya-signaling`) and shared wire schemas (`satya-schema`
 - `MessageVisibility::GmOnly` and `ChannelContext::GmNarration`
 - `MechanicEventType::AiGmDecision` in `TtrpgMechanicsEvent`
 
-The **stateful, tool-calling AI Game Master Agent** is implemented with **LangGraph**, **LangChain**, and local **Ollama** or hosted **BYOK** models (`src/satya_ml/ai_gm/`), connected to `satya-signaling` (`crates/satya-signaling/src/{gm_api.rs, ai_bridge.rs, gm_vault.rs}`) through the **Backend GM API**.
+The **stateful, tool-calling AI Game Master Agent** is implemented with **LangGraph**, **LangChain**, and local **Ollama** or hosted **BYOK** models (`src/satya_ml/ai_gm/`), connected to `satya-signaling` (`crates/satya-signaling/src/{gm_api.rs, ai_client.rs, gm_docs.rs, gm_persistence.rs, ws.rs}`) and `satya-session-store` (`crates/satya-session-store/src/{auth.rs, sessions.rs, session_store.rs, gm_vault.rs}`) through the **Backend GM API**.
 
 ### Key Capabilities of the AI GM Agent
 1. **Stateful 7-Node Workflow with Multi-Player Turn Barrier, Proactive Scenario Director, & Autonomous NPC Loop (LangGraph)**:
@@ -24,28 +26,31 @@ The **stateful, tool-calling AI Game Master Agent** is implemented with **LangGr
    - **Multimodal Vision Model** (`llama3.2-vision`, `gemma4`, or multimodal cloud models) for inspecting tactical maps, room layouts, and token positions.
 4. **Authoritative Tool Execution (`@tool`)**:
    - Reading and updating **NPC personalities, abilities, dispositions, and fatigue/wound states**, plus generating new NPCs (`generate_npc_from_description`) and inspecting player character sheets (`lookup_character_sheet`).
-   - Querying **Satya TTRPG rules** (`docs/ttrpg/*.md`), **world lore** (`docs/campaign/**/*.md`), **SQLite GM Memory Vault** (`gm_vault.rs`), and **historical session logs** stored in PyLance (`data/lance/*.lance`).
+   - Querying **Satya TTRPG rules** (`docs/ttrpg/*.md`), **world lore** (`docs/campaign/**/*.md`), **SQLite GM Memory Vault** (`crates/satya-session-store/src/gm_vault.rs`), and **historical session logs** stored in PyLance (`data/lance/*.lance`).
    - **Generating, updating, and visually inspecting tactical maps** pushed to the session UI.
    - Executing authoritative **Satya `2d20xN` cascade roll-over task and combat checks** (`TtrpgMechanicsEvent`), advancing the count-up combat tracker (`advance_combat_tracker`), and sending **public Markdown narrations** (`GM_NARRATION`), **NPC dialogue** (`IN_CHARACTER`), or **targeted private whispers** (`PRIVATE`) back to players via the backend API.
 
-### 1.1 Three TTRPG Operating Topologies: Autonomous AI GM vs. AI GM Assistant (Co-Pilot)
+### 1.1 Four TTRPG Operating Topologies: Autonomous, Solo Co-GM, Co-Pilot, & Human-Only
 
-In addition to `MEETING` mode (`Host + Attendees`), Satya supports **three distinct TTRPG session topologies** in `#session-mode-select`:
+In addition to `MEETING` mode (`Host + Attendees`), Satya supports **four distinct TTRPG session topologies** in `#session-mode-select`:
 
 | Mode Option Value | UI Label | Human Roles Allowed | AI Participant Present? | AI Operating Behavior & Persona |
 | :--- | :--- | :--- | :--- | :--- |
 | `TTRPG` | **TTRPG Mode (GM + Players)** | `GM`, `PLAYER`, `OBSERVER` | No (`enable_ai_gm = false`) | Traditional human-run tabletop session; no AI agent in the roster. |
 | `TTRPG_GM_AI` | **TTRPG Mode (GM + AI + Players)** | `GM`, `PLAYER`, `OBSERVER` | Yes (`enable_ai_gm = true`, **Co-Pilot / MCP Assistant Mode**) | The **Human GM** is the primary storyteller and authority. The AI acts as a **GM Assistant & MCP Tool Operator**: it listens for whispered/directed commands from the Human GM (e.g., *"Look up Captain Vance's stats"*, *"Generate a 20x15 cargo bay map"*, *"Roll 2d20 for the two sentries"*), executes the corresponding MCP tools, and replies privately (`PRIVATE` / `GM_ONLY`) in Markdown to the Human GM unless explicitly asked to broadcast to the table. |
 | `TTRPG_AI_GM` | **TTRPG Mode (AI GM + Players)** | `PLAYER`, `OBSERVER` *(no human GM)* | Yes (`enable_ai_gm = true`, **Autonomous Solo AI GM Mode**) | The **AI GM** is the sole Game Master at the table: it proactively adjudicates player actions and rolls, drives scenario pacing via the **Scenario Director**, controls NPCs (`IN_CHARACTER`), narrates scenes publicly in Markdown (`GM_NARRATION`), and sends private perception whispers (`PRIVATE`) to players. |
+| `TTRPG_SOLO_AI_GM` | **TTRPG Mode (Solo Player / Co-GM + AI GM)** | `SOLO_GM`, `OBSERVER` *(plus optional AI Players)* | Yes (`enable_ai_gm = true`, **Solo Co-GM Mode**) | Tailored for a single human player (`SessionRole::SoloGm`, `AiGmOperatingMode::SoloCoGm`). The AI GM runs the world and Scenario Director while the solo player retains table-level authoring controls plus an optional header **Spoiler Shield** toggle (`spoiler_shield=true`) that hides GM-only NPC secrets, GM notes, hidden map tokens, and spoiler campaign lore while keeping controls active. |
 
-#### How LangGraph Switches Between `TTRPG_GM_AI` (Co-Pilot) and `TTRPG_AI_GM` (Autonomous)
-The LangGraph context and supervisor nodes inspect whether a human participant with `SessionRole::Gm` is present in `roster`:
-- **When a Human GM is present (`TTRPG_GM_AI`)**:
+#### How LangGraph Switches Between `TTRPG_GM_AI` (Co-Pilot), `TTRPG_AI_GM` (Autonomous), and `TTRPG_SOLO_AI_GM` (Solo Co-GM)
+The LangGraph context and supervisor nodes inspect `operating_mode` and whether a human participant with `SessionRole::Gm` is present in `roster`:
+- **When a Human GM is present (`TTRPG_GM_AI` / `CO_PILOT`)**:
   - **Trigger Filter**: The AI Assistant only wakes up when directly addressed (`@satya_ai_gm` or `/msg @satya_ai_gm ...`) or when the Human GM sends a `GM_ONLY` / `PRIVATE` instruction. It does **not** interrupt or overwrite the Human GM on normal public player chat.
   - **Default Output Visibility**: Tool outputs (NPC stat lookups, lore summaries, hidden dice rolls, draft scene descriptions) default to **`MessageVisibility::Private` targeted only at the Human GM**, except when the Human GM asks the AI to perform a table-wide action (such as `generate_tactical_map`, `move_map_token`, or rolling public 3D `wgpu` dice).
-- **When no Human GM is present (`TTRPG_AI_GM`)**:
-  - **Trigger Filter**: The AI GM responds to all `IN_CHARACTER` player actions, `OUT_OF_CHARACTER` rules/table questions, `GM_ONLY` whispers, `TtrpgMechanicsEvent` rolls, and proactive `SCENARIO_BEAT` triggers.
-  - **Channel-Aware Routing (`IN_CHARACTER` vs. `OUT_OF_CHARACTER`)**: `satya-signaling` propagates `channel_context` in `AiGmTurnTriggerRequest` (`POST /internal/ai-gm/events`). When a message is sent on `OUT_OF_CHARACTER` (or detected by `is_ooc_or_rules_query`), `scenario_director_node` suppresses story beat advancement (`turns_since_last_beat` is not incremented) and `publish_gm_response` replies on `ChannelContext::OutOfCharacter` (stripping any echoed `[OUT_OF_CHARACTER ...]` header). General OOC table/lore questions (`not is_mechanics_rules_query`) are tagged `[OUT_OF_CHARACTER TABLE QUESTION]` without rules excerpts, whereas explicit system-mechanics questions (`is_mechanics_rules_query`) are tagged `[OUT_OF_CHARACTER RULES / TABLE QUESTION]` with a pre-fetched `query_satya_rules` excerpt.
+- **When no Human GM is present (`TTRPG_AI_GM` / `AUTONOMOUS` or `TTRPG_SOLO_AI_GM` / `SOLO_CO_GM`)**:
+  - **Trigger Filter**: The AI GM responds to all `IN_CHARACTER` player actions, `OUT_OF_CHARACTER` rules/table questions, mixed IC/OOC prompts, `GM_ONLY` whispers, `TtrpgMechanicsEvent` rolls, and proactive `SCENARIO_BEAT` triggers.
+  - **Channel-Aware & Mixed IC/OOC Routing (`IN_CHARACTER` vs. `OUT_OF_CHARACTER`)**: `satya-signaling` propagates `channel_context` in `AiGmTurnTriggerRequest` (`POST /internal/ai-gm/events`). Players may also mix IC and OOC in one prompt by embedding `> [!OOC]` / ```` ```ooc ```` inside an `IN_CHARACTER` message or `> [!IC]` / ```` ```ic ```` inside an `OUT_OF_CHARACTER` message (parsed by `satya_rules_book::inspect_embedded_chat_channels` in Rust and `parse_chat_channel_segments` in Python).
+    - Pure `OUT_OF_CHARACTER` (or an embedded OOC-only block with no outer IC text) suppresses `scenario_director_node` beat advancement (`turns_since_last_beat` is unchanged) and `publish_gm_response` replies on `ChannelContext::OutOfCharacter` (stripping any echoed `[OUT_OF_CHARACTER ...]` header). General OOC table/lore questions (`not is_mechanics_rules_query`) are tagged `[OUT_OF_CHARACTER TABLE QUESTION]` without rules excerpts, whereas explicit system-mechanics questions (`is_mechanics_rules_query`) are tagged `[OUT_OF_CHARACTER RULES / TABLE QUESTION]` with a pre-fetched `query_satya_rules` excerpt.
+    - Mixed turns (`is_mixed_ic_ooc_turn`) are dispatched as `[MIXED IN_CHARACTER + OUT_OF_CHARACTER TURN]`, instructing the AI GM to resolve the IC action normally and place its OOC answer inside a `> [!OOC]` callout block. Observers are barred from embedding IC blocks (`observer_chat_allowed`).
   - **Default Output Visibility**: World narration defaults to `MessageVisibility::Public` (`ChannelContext::GmNarration` for story beats, or `ChannelContext::OutOfCharacter` for rules Q&A), while secret character observations use `MessageVisibility::Private`.
 
 ---
@@ -66,11 +71,11 @@ flowchart TD
         GmDTOs["GM Backend API DTOs\n(GmContextResponse, GmChatRequest, GmRollRequest, GmMapUpdateRequest)"]
     end
 
-    subgraph Signaling["satya-signaling (Rust Axum HTTP + WebSocket Server)"]
-        WsHub["ws_hub.rs (/ws/session Live Session Hub)"]
+    subgraph Signaling["satya-signaling & satya-session-store (Rust Axum Server + SQLite)"]
+        WsHub["ws.rs (/ws/session Live Session Hub)"]
         GmApi["gm_api.rs (/api/gm/sessions/:id/*)"]
-        GmVault["gm_vault.rs (SQLite GM Memory & Document Vault)"]
-        EventBridge["ai_bridge.rs (Async AI GM Event Dispatcher)"]
+        GmVault["satya-session-store (gm_vault.rs, session_store.rs)\ndata/auth/users.db"]
+        EventBridge["ai_client.rs (Async AI GM Event Dispatcher)"]
     end
 
     subgraph Storage["satya-storage & PyLance Data Lake"]
@@ -81,6 +86,7 @@ flowchart TD
 
     subgraph AiGmService["src/satya_ml/ai_gm (Python LangGraph + Ollama/BYOK Runtime)"]
         FastAPI["server.py (FastAPI Bridge: /events & /scenario-beat)"]
+        Checkpointer["checkpoint_store.py (SqliteCheckpointSaver)\ndata/ai_gm_checkpoints.sqlite"]
         Graph["graph.py + party_coordinator.py (7-Node StateGraph:\nParty Gate, Scenario Director & NPC Loop)"]
         Tools["tools.py (LangChain @tool Suite:\nNPCs, Rules/Lore, Vault, Maps, 2d20 Rolls, Director)"]
         Models[("models.py\nOllama + Gemini / OpenAI / Claude")]
@@ -94,6 +100,7 @@ flowchart TD
     WsHub -->|"Player Chat / Roll Trigger"| EventBridge
     EventBridge -->|"HTTP POST /internal/ai-gm/*"| FastAPI
     FastAPI --> Graph
+    Graph <--> Checkpointer
     Graph <--> Models
     Graph --> Tools
     Tools <-->|"Read Lore & Rules"| LoreDocs
@@ -108,9 +115,9 @@ flowchart TD
 | Layer / Component | Path | Responsibility |
 | :--- | :--- | :--- |
 | **Shared Schemas** | `crates/satya-schema/src/protocol.rs` | Defines `Participant::ai_gm`, `AiAgentInfo`, `MechanicEventType::AiGmDecision`, `AiGmTurnTriggerRequest` (with `channel_context`), `RollTtrpgTask` / `GmRollRequest` (`combat_technique`, `tempo_pool`, `control_pool`, `force_pool`), and `CombatantTickEntry` / `UpdateCombatTrackerRequest` (`grid_x`, `grid_y`, `zone_label`). |
-| **Rust Signaling, Vault & GM API** | `crates/satya-signaling/src/{gm_api.rs,gm_persistence.rs,ws.rs}` | Exposes `/api/gm/sessions/:id/{context,chat,roll,map,combat,memories,documents,trajectory}`, evaluates Combat Technique + `Tempo / Control / Force` Triad rolls (`evaluate_roll_combat_action_and_triad`), synchronizes the Action Mode `CombatTrackerState` and Tactical Map stub (`sync_or_generate_tactical_map_stub`), and routes frames over `/ws/session`. |
-| **Web Client, Markdown Chat & Action Pool Drawer** | `crates/satya-web/src/{views_workspace.rs,wasm_client/{chat_and_ttrpg.rs,ttrpg_drawer_triad.rs}}` | Provides the multi-line Markdown `#chat-input` composer, renders Markdown chat bodies via `satya_engine::render_rules_markdown_to_html`, and hosts the `Task Resolution & Action Pool` (`#ttrpg-drawer`) Combat Technique selector (`#ttrpg-action-technique`) and `Tempo / Control / Force` (`T/C/F`) pool controls with live `Effective TC` preview. |
-| **LangGraph Agent Runtime & Party/NPC Coordinator** | `src/satya_ml/ai_gm/{graph.py,party_coordinator.py}` | Defines `AiGmSessionState`, `is_ooc_or_rules_query`, `format_action_mode_hud_block`, `evaluate_party_turn_gate`, `execute_ready_npc_actions`, and the 7-node LangGraph `StateGraph` (`sync_session_context -> party_turn_gate_node -> scenario_director_node -> npc_action_resolution_node -> gm_supervisor_node <-> tool_execution_node -> publish_gm_response`). |
+| **Rust Signaling, Session Store & GM API** | `crates/satya-signaling/src/{gm_api.rs,gm_persistence.rs,gm_docs.rs,ai_client.rs,ws.rs}` & `crates/satya-session-store/src/{auth.rs,sessions.rs,session_store.rs,gm_vault.rs,npcs_store.rs,session_export.rs}` | Exposes `/api/gm/sessions/:id/{context,chat,roll,map,combat,memories,documents,trajectory}` and `/api/sessions/:id/{gm-config,export,transcript}`, persists SQLite session/vault state (`data/auth/users.db`), evaluates Combat Technique + `Tempo / Control / Force` Triad rolls (`evaluate_roll_combat_action_and_triad`), synchronizes the Action Mode `CombatTrackerState` and Tactical Map stub (`sync_or_generate_tactical_map_stub`), and routes frames over `/ws/session`. |
+| **Web Client, Markdown Chat & Action Pool Drawer** | `crates/satya-web-ssr/src/{views_gate.rs,views_header.rs,views_workspace.rs,views_notebook_gm.rs}` & `crates/satya-web/src/wasm_client/{chat_and_ttrpg.rs,ttrpg_drawer_triad.rs}` | Provides the Lobby mode/BYOK setup, Solo Spoiler Shield toggle, multi-line Markdown `#chat-input` composer, renders Markdown and mixed IC/OOC chat bodies via `satya_rules_book::render_rules_markdown_to_html`, and hosts the `Task Resolution & Action Pool` (`#ttrpg-drawer`) Combat Technique selector (`#ttrpg-action-technique`) and `Tempo / Control / Force` (`T/C/F`) pool controls with live `Effective TC` preview. |
+| **LangGraph Agent Runtime, Checkpointer & Party/NPC Coordinator** | `src/satya_ml/checkpoint_store.py` & `src/satya_ml/ai_gm/{graph.py,party_coordinator.py}` | Persists per-session LangGraph checkpoints (`SqliteCheckpointSaver` -> `data/ai_gm_checkpoints.sqlite`), defines `AiGmSessionState`, `parse_chat_channel_segments`, `is_ooc_or_rules_query`, `compact_messages_for_supervisor`, `format_action_mode_hud_block`, `evaluate_party_turn_gate`, `execute_ready_npc_actions`, and the 7-node LangGraph `StateGraph` (`sync_session_context -> party_turn_gate_node -> scenario_director_node -> npc_action_resolution_node -> gm_supervisor_node <-> tool_execution_node -> publish_gm_response`). |
 | **LangChain Tool Suite & Map Stubs** | `src/satya_ml/ai_gm/{tools.py,maps.py}` | Implements `@tool` functions for NPC lookup/generation, Satya `2d20xN` cascade rules/rolls (with `combat_technique` & `T/C/F` pools), GM Memory Vault, tactical maps/vision, procedural tactical map stub synchronization (`ensure_or_sync_procedural_tactical_map_stub`), combat tracker, and the Scenario Director. |
 | **Model Provider Factory** | `src/satya_ml/ai_gm/models.py` | Configures `ChatOllama` and hosted BYOK (`ChatGoogleGenerativeAI`, `ChatOpenAI`, `ChatAnthropic`) instances for tool-calling reasoning and multimodal map vision. |
 
@@ -142,7 +149,7 @@ class ScenarioDirectorState(TypedDict, total=False):
 class AiGmSessionState(TypedDict, total=False):
     session_id: str
     session_mode: str
-    operating_mode: Literal["autonomous", "co_pilot"]
+    operating_mode: Literal["autonomous", "co_pilot", "solo_co_gm"]
     human_gm_user_id: str | None
     messages: Annotated[list[BaseMessage], add_messages]
     roster: list[dict[str, Any]]
@@ -151,6 +158,7 @@ class AiGmSessionState(TypedDict, total=False):
     combat_tick_clock: dict[str, int]
     active_npcs: dict[str, NpcState]
     active_map: TacticalMapState | None
+    world_ledger: dict[str, Any]
     scenario_director: ScenarioDirectorState
     active_director_mandate: str
     pending_round_actions: dict[str, dict[str, Any]]
@@ -160,12 +168,18 @@ class AiGmSessionState(TypedDict, total=False):
     npc_turn_summaries: list[dict[str, Any]]
     trigger_event: dict[str, Any]
     tool_invocations: list[dict[str, Any]]
+    loaded_tool_packs: list[str]
+    loaded_tool_names: list[str]
     turn_started_ms: float
     final_reply: str
     final_channel: str
     trace_id: str
     turn_logs: list[dict[str, Any]]
 ```
+
+#### 3.1.1 SQLite Checkpointing (`checkpoint_store.py`) & Context Compaction
+- **Durable Per-Session Checkpoints**: `src/satya_ml/ai_gm/server.py` compiles the graph against `SqliteCheckpointSaver` (`data/ai_gm_checkpoints.sqlite`, configurable via `SATYA_AI_GM_CHECKPOINT_DB` / `SATYA_LANGGRAPH_CHECKPOINT_DB`, using `:memory:` under `pytest`). Every turn loads and saves `AiGmSessionState` under `thread_id = session_id`, preserving conversation history and graph state across logouts, `ai_gm.server` restarts, and mid-session model/provider switches. (See [`docs/manuals/ai-gm-user-guide.md`](../manuals/ai-gm-user-guide.md) for the full logout/restart persistence matrix.)
+- **Prompt Compaction (`compact_messages_for_supervisor`)**: Before invoking the LLM, `gm_supervisor_node` strips ephemeral Push-RAG lore blocks from prior `HumanMessage`s, decays prior-turn `ToolMessage` bodies `> 280` chars, and—once history exceeds `32` messages (`MAX_SUPERVISOR_MESSAGES_BEFORE_COMPACT`)—retains the `24` most recent messages (`KEEP_RECENT_SUPERVISOR_MESSAGES`) verbatim while condensing earlier turns into a `[Rolling Session Summary]` (up to `12` snippets of `240` chars).
 
 ### 3.2 Seven-Node LangGraph Topology (`party_turn_gate_node`, `scenario_director_node`, & `npc_action_resolution_node`)
 
@@ -233,7 +247,7 @@ When combat begins (either via a `combat_encounter` Scenario Director beat, `adv
 | `mysterious_stranger` | `intrigue`, `mystery`, `espionage` | `15.0` | A covert informant, observer, or encrypted transmission cuts in with a veiled warning, leverage, or clue. | `lookup_npc_profile`, `whisper_to_player`, `upsert_gm_memory` |
 | `new_npc_arrives` | `social`, `npc`, `intrigue` | `15.0` | A new or recurring NPC physically enters the location with an urgent agenda, shifting the social dynamic. | `generate_npc_from_description`, `lookup_npc_profile`, `update_npc_state` |
 | `dramatic_revelation` | `drama`, `twist`, `emotional` | `15.0` | A sudden plot twist, betrayal, hidden identity reveal, or personal backstory collision raises the emotional stakes. | `lookup_npc_profile`, `search_gm_memory_and_docs`, `upsert_gm_memory` |
-| `thought_provoking_discussion` | `philosophy`, `psyche`, `roleplay` | `10.0` | An NPC poses an ethical or philosophical dilemma testing the character's 7 bipolar Psyche traits (`EGO`, `SLF`, `OPN`, `BLG`, `EXT`, `CNF`, `AGG`). | `lookup_character_sheet`, `lookup_npc_profile`, `upsert_gm_memory` |
+| `thought_provoking_discussion` | `philosophy`, `psyche`, `roleplay` | `10.0` | An NPC poses an ethical or philosophical dilemma testing the character's 9 bipolar Psyche traits (`EGO`, `SLF`, `OPN`, `BLG`, `EXT`, `CNF`, `AGG`, `TRS`, `CPS`). | `lookup_character_sheet`, `lookup_npc_profile`, `upsert_gm_memory` |
 | `discovery_or_clue` | `investigation`, `lore`, `mystery` | `10.0` | A physical clue, forensic trace, encrypted data-slate, or overheard secret surfaces, opening a new investigative lead. | `query_campaign_lore`, `whisper_to_player`, `upsert_gm_memory` |
 | `environmental_hazard` | `survival`, `exploration`, `hazard` | `10.0` | The environment turns volatile (depressurization, radiation spike, structural collapse, power failure), requiring immediate checks. | `roll_satya_d20_check`, `generate_tactical_map`, `narrate_to_session` |
 | `ticking_clock_escalation` | `pacing`, `tension`, `urgency` | `10.0` | An off-screen faction clock or threat visibly advances—reinforcements close in or a rival completes a phase of their plan. | `upsert_gm_memory`, `advance_combat_tracker`, `narrate_to_session` |
@@ -259,8 +273,8 @@ When a session uses a hosted LLM (`Google Gemini`, `OpenAI`, or `Anthropic Claud
 
 1. **Ephemeral In-Memory Session Vault (Default)**:
    - The player submits `{ provider, model_id, api_key }` over HTTPS/localhost to `POST /api/sessions/create` or `POST /api/sessions/:id/gm-config`.
-   - `AuthAndSessionManager` stores the `api_key` **exclusively in memory** inside `ProtectedSession` (`crates/satya-signaling/src/auth.rs`) for the duration of that session.
-   - When the sponsoring player leaves/logs out or the session ends (`remaining_human_count == 0` -> `SESSION_ENDED`), the in-memory key is immediately dropped.
+   - `AuthAndSessionManager` (`crates/satya-session-store/src/{auth.rs,sessions.rs,session_store.rs}`) persists only non-secret provider metadata (`provider`, `model_id`, `vision_model_id`, `temperature`, `persona_id`, `base_url`) in SQLite (`saved_sessions.ai_provider_json`), while storing `api_key` **exclusively in memory** inside `ProtectedSession.ai_gm_vault`.
+   - When the sponsoring player explicitly logs out or leaves (`leave_session` / `logout_user`), or when no humans or AI players remain in the live room, `vault.api_key` is immediately wiped from memory (`None`). On transient WebSocket drops while active AI players remain, key scrubbing is deferred briefly so reconnects do not interrupt active AI turns, then scrubbed if the sponsor remains absent.
 2. **Strict Telemetry & Wire Redaction**:
    - **Never persisted to Avro or PyLance**: `Participant.ai_agent_info` (`AiAgentInfo`) only records the non-sensitive provider and model identifier (e.g., `model_id: "google_genai/gemini-2.5-flash"`, `persona_id: "harsh-reality-arbiter"`, `temperature: 0.35`).
    - **Never broadcast to other players**: `ROSTER_SYNC` and `GET /api/gm/sessions/:id/context` expose `AiAgentInfo` so all players can see *which* model is acting as GM, but never return the `api_key`.
@@ -304,10 +318,10 @@ flowchart TD
 
 ### 4.1 Lazy Tool-Pack Loading (`tool_registry.py` & `lazy_tool_loading = true`)
 
-To prevent binding all 45+ JSON tool schemas on every supervisor LLM call (especially for local Ollama models such as `gemma4:12b` at `num_ctx = 16384`), [`src/satya_ml/ai_gm/tool_registry.py`](../../src/satya_ml/ai_gm/tool_registry.py) partitions the tool suite into an always-on **Core (`10` tools)** plus **6 deferred domain packs (`35` tools)** (`combat`, `tactical_maps`, `social_and_psyche`, `world_and_director`, `tech_and_tradecraft`, and `awakened_campaign`, plus dynamic `mcp_<server>` / `external_mcp` packs for external `MultiServerMCPClient` tools):
+To prevent binding all 47 built-in domain tool schemas on every supervisor LLM call (especially for local Ollama models such as `gemma4:12b` at high `num_ctx`), [`src/satya_ml/ai_gm/tool_registry.py`](../../src/satya_ml/ai_gm/tool_registry.py) partitions the tool suite into an always-on **Core (`12` tools)** plus **6 deferred domain packs (`35` tools)** (`combat`, `tactical_maps`, `social_and_psyche`, `world_and_director`, `tech_and_tradecraft`, and `awakened_campaign`, plus dynamic `mcp_<server>` / `external_mcp` packs for external `MultiServerMCPClient` tools):
 
-- **Default narrative turn (`11` tools):** Binds `CORE_GM_TOOL_NAMES` (`roll_satya_d20_check`, `query_satya_rules`, `lookup_character_sheet`, `lookup_npc_profile`, `update_npc_state`, `search_gm_memory_and_docs`, `read_gm_documents`, `upsert_gm_memory`, `query_campaign_lore`, `whisper_to_player`) + the `load_gm_tools` discovery meta-tool, alongside a compact `[Deferred Tool Packs]` index in the system prompt (omitting `awakened_campaign` when another campaign pack is active).
-- **Zero-round-trip state auto-activation:** When `combat_active = true` (including `combat_encounter` scenario beats), the `combat` pack (`5` tools) is pre-bound automatically (`16` tools total). When `is_ooc_or_rules_query` matches an out-of-character or rules question, only the `7` read-only lookup/rules/RAG tools + `load_gm_tools` (`8` tools total) are bound.
+- **Default narrative turn (`13` tools):** Binds `CORE_GM_TOOL_NAMES` (`lookup_npc_profile`, `update_npc_state`, `load_campaign_npc`, `query_satya_rules`, `query_campaign_lore`, `read_gm_documents`, `lookup_character_sheet`, `upsert_gm_memory`, `delete_gm_memory`, `search_gm_memory_and_docs`, `roll_satya_d20_check`, `whisper_to_player`) + the `load_gm_tools` discovery meta-tool, alongside a compact `[Deferred Tool Packs]` index in the system prompt (omitting `awakened_campaign` when another campaign pack is active).
+- **Zero-round-trip state auto-activation:** When `combat_active = true` (including `combat_encounter` scenario beats), the `combat` pack (`5` tools) is pre-bound automatically (`18` tools total). When `is_ooc_or_rules_query` matches an out-of-character or rules question, only the `7` read-only lookup/rules/RAG tools (`OOC_READONLY_TOOL_NAMES`, including `query_engine_and_rules_rag`) + `load_gm_tools` (`8` tools total) are bound; intent-driven pre-activation (`infer_preactivated_tool_names`) also binds requested authoring/mutation tools when an OOC request explicitly asks to create/update session assets.
 - **Turn-scoped expiry & fair round budget:** `load_gm_tools` discovery rounds do not consume the 3-round execution budget (capped separately at `MAX_TOOL_LOAD_ROUNDS_PER_TURN = 2`), and `sync_session_context` clears `loaded_tool_packs` / `loaded_tool_names` at the start of every new turn so dynamically loaded packs never accumulate across turns. Set `lazy_tool_loading = false` in `config/ai.toml` (or `SATYA_AI_GM_LAZY_TOOLS=0`) to bind all tools eagerly.
 
 ---
@@ -333,7 +347,7 @@ In addition to local markdown files (`docs/campaign/`, `docs/ttrpg/`), the SQLit
 | `lookup_npc_profile` | `npc_name: str, session_id: str = "default"` | `data/npcs/*.toml` / Session State | Retrieves an NPC's personality traits, archetype, attribute TNs, skill levels, disposition, and secrets. |
 | `generate_npc_from_description` | `session_id: str, name: str, description: str, role_or_archetype: str = "operative"` | `satya_ml.ai_gm.tools` | Generates a balanced Satya NPC with 7 attributes, skills, and Psyche traits from a natural-language description and registers them in the session. |
 | `update_npc_state` | `session_id: str, npc_id: str, fatigue_delta: int = 0, wound_shock_delta: int = 0, disposition: str \| None = None` | `AiGmSessionState` | Updates an NPC's accumulated fatigue, wound shock index, or attitude during combat or social encounters. |
-| `lookup_character_sheet` | `session_id: str, character_name_or_id: str` | `AiGmSessionState` / Signaling Context | Retrieves a player character's full Satya sheet (Triad attributes, `TN_P`/`TN_M`, 7 bipolar Psyche traits, skills, equipment, and wounds). |
+| `lookup_character_sheet` | `session_id: str, character_name_or_id: str` | `AiGmSessionState` / Signaling Context | Retrieves a player character's full Satya sheet (Triad attributes, `TN_P`/`TN_M`, 9 bipolar Psyche traits, skills, equipment, and wounds). |
 | `query_satya_rules` | `query: str` | `docs/ttrpg/*.md` | Retrieves authoritative Satya mechanics (`2d20xN` cascade roll-over, `TN_eff = 31 - C + Delta_ext`, `+6` carry, count-up tick economy, ballistics, and medical trauma). |
 | `query_campaign_lore` | `query: str, session_id: str = "default"` | `docs/campaign/**/*.md` / `data/lance/*.lance` | Searches setting lore and prior session `.lance` tables for past player decisions and world events. |
 | `search_gm_memory_and_docs` | `session_id: str, query: str, category: str = ""` | `GET /api/gm/sessions/:id/memories` | Searches the SQLite FTS5 GM Memory Vault and session document headers without bloating the LLM context window. |
@@ -364,19 +378,25 @@ In addition to local markdown files (`docs/campaign/`, `docs/ttrpg/`), the SQLit
 
 ## 7. Backend API Surface (`crates/satya-signaling/src/gm_api.rs` & `src/satya_ml/ai_gm/server.py`)
 
-### 7.1 Rust Signaling GM Endpoints (`satya-signaling`)
+### 7.1 Rust Signaling GM & Session Endpoints (`satya-signaling`)
+- `POST /api/sessions/:session_id/gm-config`, `POST /api/sessions/:session_id/gm-config/verify`, & `GET /api/sessions/:session_id/gm-config/usage` — Configures ephemeral BYOK provider/model credentials, verifies provider reachability at zero token cost, and queries per-session token/spend telemetry.
+- `POST /api/sessions/:session_id/ai-gm/opening-scene` — Triggers an immediate AI GM opening scene narration.
+- `GET /api/sessions/:session_id/transcript`, `GET /api/sessions/:session_id/export`, & `POST /api/sessions/import` — Exports visibility-filtered transcripts and portable `.satyasession` JSON snapshots (excluding BYOK secrets), or imports a snapshot into SQLite.
 - `GET /api/gm/sessions/:session_id/context` — Returns session mode, AI GM participant info, active roster, character sheets, combat tracker state, and compact GM Vault headers.
 - `POST /api/gm/sessions/:session_id/chat` — Emits public Markdown narrations, NPC dialogue, or private whispers (`ChatMessageEvent`).
 - `POST /api/gm/sessions/:session_id/roll` — Evaluates authoritative Satya `2d20xN` cascade checks (`TtrpgMechanicsEvent`) and broadcasts 3D `wgpu` dice physics seeds.
 - `POST /api/gm/sessions/:session_id/map` — Publishes tactical map updates (`TabletopCanvasEvent`).
 - `GET / POST /api/gm/sessions/:session_id/combat` — Reads or mutates the count-up combat tracker state.
-- `GET / POST /api/gm/sessions/:session_id/memories` — Searches or upserts persistent GM Memory Vault entries in SQLite (`gm_vault.rs`).
+- `GET / POST /api/gm/sessions/:session_id/memories` — Searches or upserts persistent GM Memory Vault entries in SQLite (`crates/satya-session-store/src/gm_vault.rs`).
 - `POST /api/gm/sessions/:session_id/trajectory` — Logs `AiGmTrajectoryEvent` records to Topic 8 (`ai-gm-trajectories`).
 
 ### 7.2 Python LangGraph FastAPI Worker Endpoints (`src/satya_ml/ai_gm/server.py`)
-- `GET /health` — Health probe reporting active checkpointer and default LLM provider.
-- `POST /internal/ai-gm/events` — Invokes a reactive or event-driven turn (`CHAT`, `MECHANICS`, ` WHISPER`) on the per-session LangGraph `StateGraph`.
+- `GET /health` — Health probe returning `{"status": "ok", "service": "satya-ai-gm"}`.
+- `POST /internal/ai-gm/events` — Invokes a reactive or event-driven turn (`CHAT`, `MECHANICS`, `WHISPER`) on the per-session LangGraph `StateGraph`.
 - `POST /internal/ai-gm/scenario-beat` — Proactively triggers an out-of-band Scenario Director beat (`trigger_kind = "SCENARIO_BEAT"`), optionally accepting `task_slug`, `flow_mode`, `event_weights`, or `custom_context` overrides to advance the scenario and push an unprompted Markdown event to the session.
+- `POST /internal/ai-gm/verify-provider` — Verifies provider credentials/model reachability at zero token cost.
+- `GET /internal/ai-gm/usage/{session_id}` — Returns last-turn and cumulative token/spend metrics for `session_id`.
+- `GET /internal/ai-gm/ollama-logs` — Returns recent `ollama serve` log lines from `data/logs/ollama.log` and the in-memory ring buffer.
 
 ---
 

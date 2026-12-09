@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tab 5: 6-Step Character Creation Wizard — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="3"
+  data-part-label="Part III: Tabletop Notebook Tabs"
+  data-chapter-num="11"
+  data-chapter-title="Tab 5: 6-Step Character Creation Wizard"
+  data-chapter-id="tab_character_wizard"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part III &middot; Tab 5: 6-Step Character Creation Wizard</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link active">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="tab-5-6-step-character-creation-wizard-notebook-pane-wizard">Tab 5: 6-Step Character Creation Wizard (<code class="rules-inline-code">#notebook-pane-wizard</code>)</h1><p>The <strong>Character Wizard</strong> guides you step-by-step through creating a rules-legal Satya character—enforcing all characteristic pools, correlated height/mass, 9-axis Psyche traits, <code class="rules-inline-code">3d6</code> Domain Aptitudes, chronological 5-stage Lifepaths, and 8-tree DAG skill prerequisites—and lets you sync your finished operator straight into the <strong>Character Sheet</strong> and <strong>Character Vault</strong>.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/12_tab_character_wizard.png" alt="6-Step Character Creation Wizard" loading="lazy"/><figcaption class="rules-figcaption">6-Step Character Creation Wizard</figcaption></figure><hr class="rules-divider"/><h2 id="1-naming-live-telemetry-header">1. Naming &amp; Live Telemetry Header</h2><p>At the top of the Wizard:</p><ul class="rules-list"><li><strong>Character Name (<code class="rules-inline-code">#wiz-char-name-input</code>)</strong>: Enter your operator&#39;s name (updates the live draft immediately).</li><li><strong>Status Pill (<code class="rules-inline-code">#wizard-status-pill</code>)</strong>: Tracks your current step and live derived metrics (<code class="rules-inline-code">Step 1/6 · OODA · D_cog · POW</code>).</li></ul><hr class="rules-divider"/><h2 id="2-the-6-creation-steps">2. The 6 Creation Steps</h2><ol class="rules-list rules-list-ordered"><li><strong>Step 1 — Primary &amp; Sensory Pools + Correlated Height (<code class="rules-inline-code">HGT</code>) &amp; Mass (<code class="rules-inline-code">MAS</code>)</strong><div class="rules-sublist-item">• Allocate or roll your <strong>Physical</strong>, <strong>Mental</strong>, <strong>Sensory</strong>, and <strong>Social</strong> characteristics (<code class="rules-inline-code">1–20</code>, with zero artificial step-bucket cutoffs) and set correlated height and body mass.</div></li><li><strong>Step 2 — 9-Axis Psyche Characteristics</strong><div class="rules-sublist-item">• Configure the 9 behavioral/moral traits: <code class="rules-inline-code">EGO</code> (Self-Interest/Pride), <code class="rules-inline-code">SLF</code> (Selflessness), <code class="rules-inline-code">OPN</code> (Openness), <code class="rules-inline-code">BLG</code> (Belongingness), <code class="rules-inline-code">EXT</code> (Extraversion), <code class="rules-inline-code">CNF</code> (Conformity), <code class="rules-inline-code">AGG</code> (Aggression), <code class="rules-inline-code">TRS</code> (Trust), and <code class="rules-inline-code">CPS</code> (Compassion).</div></li><li><strong>Step 3 — Domain Aptitudes (<code class="rules-inline-code">11 × 3d6</code> Drop 2 Lowest → <code class="rules-inline-code">9</code> Aptitudes)</strong><div class="rules-sublist-item">• Roll or assign your 9 Domain Aptitudes (<code class="rules-inline-code">-2</code> to <code class="rules-inline-code">+3</code>) that shape learning efficiency across skill categories.</div></li><li><strong>Step 4 — Chronological 5-Stage Lifepath</strong><div class="rules-sublist-item">• Step through your character&#39;s chronological background (schooling, adult 4-year career terms, hobbies, <code class="rules-inline-code">2d20</code> life events, and <code class="rules-inline-code">SQM</code> upkeep), which sets starting skill floors and unlocks access gates.</div></li><li><strong>Step 5 — 8-Tree DAG Skills (<code class="rules-inline-code">ALL</code>, <code class="rules-inline-code">TRAINED</code>, <code class="rules-inline-code">UNLOCKABLE</code>)</strong><div class="rules-sublist-item">• Filter across all 8 skill trees (<code class="rules-inline-code">TREE_1</code> through <code class="rules-inline-code">TREE_8</code>) and view modes (<code class="rules-inline-code">ALL</code>, <code class="rules-inline-code">TRAINED</code>, <code class="rules-inline-code">UNLOCKABLE</code>).</div><div class="rules-sublist-item">• Adjust ranks with <code class="rules-inline-code">+1</code> / <code class="rules-inline-code">-1</code>—the engine automatically enforces academic/tree prerequisites (such as <em>Arithmetic</em> → <em>Algebra</em> → <em>Calculus</em>), <code class="rules-inline-code">[Access]</code> class gates, and Stage 1–4 school floors.</div></li><li><strong>Step 6 — Review &amp; Finalize</strong><div class="rules-sublist-item">• Review your complete derived stats, skill roster, and legality audit before transferring the character to your sheet.</div></li></ol><hr class="rules-divider"/><h2 id="3-end-to-end-pipeline-wizard-character-sheet-character-vault-session">3. End-to-End Pipeline: Wizard → Character Sheet → Character Vault → Session</h2><p>Once your character is ready in the Wizard: 1. Click <strong>Apply to Character Sheet</strong> in Step 6 (or switch to the <a class="rules-link" href="tab_character_sheet.html">Character Sheet/Status</a> tab and click <strong>Sync from Character Wizard</strong>). 2. On the <strong>Character Sheet/Status</strong> tab, verify your stats, optionally add custom gear from the <a class="rules-link" href="tab_equipment_builder.html">Equipment Builder</a>, and click <strong>Character Vault</strong> (<code class="rules-inline-code">#btn-char-sheet-vault-toggle</code>). 3. Click <strong>Save to Vault</strong> (<code class="rules-inline-code">#char-sheet-save-vault-btn</code>) to persist the character to SQLite (<code class="rules-inline-code">data/auth/users.db</code>). 4. Click <strong>Bind to Session</strong> (<code class="rules-inline-code">#char-sheet-bind-session-btn</code>)—or select the character later from <code class="rules-inline-code">Operator Dossier</code> and click <strong>Load &amp; Bind</strong>—so the <strong>AI GM</strong>, <strong>Task Roller</strong>, and <strong>Combat Tracker</strong> recognize your character in the active session.</p></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="tab_character_sheet.html">&larr; Previous: Tab 4: Character Sheet / Status &amp; Character Vault</a><a class="book-pager-btn" href="tab_equipment_builder.html">Next: Tab 6: Modular Equipment Builder &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

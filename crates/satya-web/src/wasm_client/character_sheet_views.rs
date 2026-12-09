@@ -2,7 +2,7 @@
 //! - Top Operator Summary & Section Navigation
 //! - All 32 Characteristics (Physical, Mental, Sensory, Social, 9 Psyche), 9 Domain Aptitudes & 10 Derived Stats
 //! - Human-Readable Innate Talents (`TAL`) Table & Trained 8-Tree Skills (`PHY`, `KNO`, `PHY/KNO`) Table
-//! - Section 3 Equipment Loadout re-exported from [`crate::wasm_client::character_sheet_equip_views`].
+//! - Section 4 Equipment Loadout re-exported from [`crate::wasm_client::character_sheet_equip_views`].
 
 use crate::wasm_client::character_sheet::{
     CharacterSheetState, format_character_notes_and_lifepath_html,
@@ -287,7 +287,7 @@ pub fn format_all_characteristics_and_aptitudes_html(sheet: &CharacterSheetState
     format!(
         r#"<section class="char-sheet-section" aria-label="All 35 Characteristics, 9 Domain Aptitudes &amp; 10 Derived Metrics">
             <div class="char-section-header">
-                <h3>1. Complete 35-Characteristic Profile, 9 Domain Aptitudes &amp; 10 Derived Telemetry Metrics</h3>
+                <h3>2. Complete 35-Characteristic Profile, 9 Domain Aptitudes &amp; 10 Derived Telemetry Metrics</h3>
                 <span class="pill pill-iggy">HGT {hgt:.2} m (Scale {hgt_scale}) · MAS {mas:.1} kg (Scale {mas_scale} · BMI {bmi:.1})</span>
             </div>
             <div class="char-sheet-grid">{derived_html}</div>
@@ -437,7 +437,7 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
         r#"<section class="char-sheet-section" aria-label="Innate Talents and Trained 8-Tree Skills Tables">
             <div class="char-section-header">
                 <div>
-                    <h3>2. Innate Talents (`TAL`) &amp; Trained 8-Tree Skills (`PHY`, `KNO`, `PHY/KNO`)</h3>
+                    <h3>3. Innate Talents (`TAL`) &amp; Trained 8-Tree Skills (`PHY`, `KNO`, `PHY/KNO`)</h3>
                     <span class="subtitle">Click any row's <strong>Load 2d20</strong> button to populate the Center-Bottom 2d20xN Cascade Die Roller.</span>
                 </div>
                 <div class="model-controls-row">
@@ -510,54 +510,53 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
 /// Renders the complete inner HTML of `#char-sheet-stage-container` based on [`CharacterSheetState`].
 #[must_use]
 pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
-    if sheet.is_unselected() {
-        let saved_opts: String = if sheet.saved_vault_list.is_empty() {
-            r#"<option value="">-- Click 'Refresh Vault' to list saved characters --</option>"#
-                .to_string()
-        } else {
-            sheet
-                .saved_vault_list
-                .iter()
-                .map(|c| {
-                    format!(
-                        r#"<option value="{id}">{name} ({role})</option>"#,
-                        id = escape_html(&c.character_id),
-                        name = escape_html(&c.character_name),
-                        role = escape_html(&c.callsign_or_role),
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("")
-        };
-        let feedback_html = if sheet.vault_feedback.trim().is_empty() {
-            String::new()
-        } else {
-            format!(
-                r#"<div id="char-sheet-vault-feedback" class="stat-note">{}</div>"#,
-                escape_html(&sheet.vault_feedback)
-            )
-        };
-        return format!(
-            r#"<div class="char-sheet-shell">
-                <div class="char-dossier-banner">
-                    <div>
-                        <div class="char-dossier-title">Choose Character</div>
-                        <div class="subtitle">Select an operator from the Operator Dossier dropdown above, build a new character in the Character Wizard, or load a saved character from your Vault or a <code>.satyachar</code> file below.</div>
-                    </div>
-                    <div class="btn-row-compact">
-                        <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaSelectNotebookTab('wizard')">Open Character Wizard</button>
-                    </div>
-                </div>
-                <section id="char-sheet-vault-bar" class="char-sheet-section" aria-label="Load Character from Vault or .satyachar">
+    if !sheet.is_session_bound() {
+        if sheet.is_unselected() {
+            let saved_opts: String = if sheet.saved_vault_list.is_empty() {
+                r#"<option value="">-- Click 'Refresh Vault' to list saved characters --</option>"#
+                    .to_string()
+            } else {
+                sheet
+                    .saved_vault_list
+                    .iter()
+                    .map(|c| {
+                        format!(
+                            r#"<option value="{id}">{name} ({role})</option>"#,
+                            id = escape_html(&c.character_id),
+                            name = escape_html(&c.character_name),
+                            role = escape_html(&c.callsign_or_role),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("")
+            };
+            let feedback_html = if sheet.vault_feedback.trim().is_empty() {
+                String::new()
+            } else {
+                format!(
+                    r#"<div id="char-sheet-vault-feedback" class="stat-note">{}</div>"#,
+                    escape_html(&sheet.vault_feedback)
+                )
+            };
+            return format!(
+                r#"<div class="char-sheet-shell">
+                <section id="char-sheet-vault-bar" class="char-sheet-section" aria-label="Character Vault">
                     <div class="char-section-header">
-                        <h3>Load Saved Character</h3>
+                        <div>
+                            <h3>Character Vault</h3>
+                            <div class="subtitle">Select a saved character from the Operator Dossier dropdown or below to load and bind it to the active session, import a <code>.satyachar</code> file, or create a new character in the Character Wizard.</div>
+                        </div>
+                        <div class="btn-row-compact">
+                            <span class="pill pill-muted">No Active Character</span>
+                            <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaSelectNotebookTab('wizard')">Open Character Wizard</button>
+                        </div>
                     </div>
                     <div class="model-controls-row">
                         <label class="inline-label" for="char-sheet-vault-select">
                             <span>Saved Vault Characters</span>
                             <select id="char-sheet-vault-select">{saved_opts}</select>
                         </label>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetLoadSaved('')">Load Selected</button>
+                        <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetLoadSaved('')">Load &amp; Bind</button>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetRefreshVault()">Refresh Vault</button>
                     </div>
                     <div class="model-controls-row">
@@ -574,6 +573,11 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
                     {feedback_html}
                 </section>
             </div>"#
+            );
+        }
+        return format!(
+            r#"<div class="char-sheet-shell">{}</div>"#,
+            format_character_vault_and_assets_html(sheet)
         );
     }
 
@@ -596,7 +600,6 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
 
     let sections = [
         ("ALL", "All Sections"),
-        ("VAULT", "Vault & .satyachar"),
         ("STATUS", "Status & Hit Locations"),
         ("STATS", "35 Characteristics & Aptitudes"),
         ("SKILLS", "Skills & Talents Tables"),
@@ -619,7 +622,7 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
         .join("");
 
     let show_all = sheet.section_filter == "ALL";
-    let vault_html = if show_all || sheet.section_filter == "VAULT" {
+    let vault_html = if sheet.vault_panel_open {
         format_character_vault_and_assets_html(sheet)
     } else {
         String::new()
@@ -674,6 +677,7 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
 
     format!(
         r#"<div class="char-sheet-shell">
+            {vault_html}
             <div class="char-dossier-banner">
                 <div>
                     <div class="char-dossier-title">{name} <span class="pill pill-iggy">Age {age} · {origin}</span>{faction_pill_html} {badge_html}</div>
@@ -717,7 +721,6 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
                 </div>
             </div>
 
-            {vault_html}
             {status_html}
             {stats_html}
             {skills_html}

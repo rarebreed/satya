@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tab 4: Character Sheet / Status &amp; Character Vault — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="3"
+  data-part-label="Part III: Tabletop Notebook Tabs"
+  data-chapter-num="10"
+  data-chapter-title="Tab 4: Character Sheet / Status &amp; Character Vault"
+  data-chapter-id="tab_character_sheet"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part III &middot; Tab 4: Character Sheet / Status &amp; Character Vault</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link active">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="tab-4-character-sheet-status-character-vault-notebook-pane-character">Tab 4: Character Sheet / Status &amp; Character Vault (<code class="rules-inline-code">#notebook-pane-character</code>)</h1><p>The <strong>Character Sheet/Status</strong> tab displays your active operator&#39;s complete Satya dossier—stats, 9-axis Psyche, skills, anatomical trauma, and equipment loadout—and manages saving, loading, importing/exporting, and binding characters to your live session via the <strong>Character Vault</strong>.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/13_tab_character_sheet_vault.png" alt="Character Sheet Tab with Character Vault Panel Open" loading="lazy"/><figcaption class="rules-figcaption">Character Sheet Tab with Character Vault Panel Open</figcaption></figure><hr class="rules-divider"/><h2 id="1-loading-a-character-into-the-sheet">1. Loading a Character into the Sheet</h2><p>You can populate the Character Sheet in three ways: 1. <strong>Sync from Character Wizard</strong>: After building or editing a character in the <a class="rules-link" href="tab_character_wizard.html">Character Wizard</a>, click <strong>Sync from Character Wizard</strong> in the toolbar (or click <strong>Apply to Character Sheet</strong> inside the Wizard). 2. <strong>Choose from <code class="rules-inline-code">Operator Dossier</code> (<code class="rules-inline-code">#char-sheet-preset-select</code>)</strong>: Pick any saved character in your Character Vault directly from the dropdown. 3. <strong>Open an NPC</strong>: From the <a class="rules-link" href="tab_npc_list.html">NPC List</a> tab, click <strong>Open Selected NPC in Character Sheet Tab</strong> (GM / Solo mode).</p><hr class="rules-divider"/><h2 id="2-using-the-character-vault-save-load-bind-satyachar-portraits">2. Using the Character Vault (Save, Load &amp; Bind, <code class="rules-inline-code">.satyachar</code>, Portraits)</h2><p>Click <strong>Character Vault</strong> (<code class="rules-inline-code">#btn-char-sheet-vault-toggle</code>) to expand the Vault panel:</p><div class="rules-table-wrap"><table class="rules-table"><thead><tr><th>Action</th><th>Button</th><th>What It Does</th></tr></thead><tbody><tr><td><strong>Save to Vault</strong></td><td><code class="rules-inline-code">#char-sheet-save-vault-btn</code></td><td>Saves the current character sheet to SQLite (<code class="rules-inline-code">data/auth/users.db</code>) with an automatic engine legality audit.</td></tr><tr><td><strong>Bind / Unbind Session</strong></td><td><code class="rules-inline-code">#char-sheet-bind-session-btn</code></td><td>Binds the active character to your user in the current session so the <strong>AI GM</strong>, <strong>Task Roller</strong>, and <strong>Combat Tracker</strong> use their real attributes, skills, and Tactical Pool envelope (<code class="rules-inline-code">P_eff</code>).</td></tr><tr><td><strong>Load &amp; Bind</strong></td><td><code class="rules-inline-code">Load &amp; Bind</code></td><td>Loads the selected Vault character into the sheet and binds them to your active session in one click.</td></tr><tr><td><strong>Refresh Vault</strong></td><td><code class="rules-inline-code">Refresh Vault</code></td><td>Refreshes your saved character list from the server.</td></tr><tr><td><strong>Export <code class="rules-inline-code">.satyachar</code></strong></td><td><code class="rules-inline-code">#char-sheet-export-btn</code></td><td>Downloads a portable <code class="rules-inline-code">.satyachar</code> JSON file to back up or share your character.</td></tr><tr><td><strong>Import <code class="rules-inline-code">.satyachar</code></strong></td><td><code class="rules-inline-code">#char-sheet-import-file-input</code></td><td>Imports a <code class="rules-inline-code">.satyachar</code> JSON character file into your Vault.</td></tr><tr><td><strong>Upload Portrait / Asset</strong></td><td><code class="rules-inline-code">window.satyaCharSheetUploadAsset()</code></td><td>Attaches a portrait or character asset to the Vault record.</td></tr></tbody></table></div><blockquote class="rules-alert rules-alert-tip"><div class="rules-alert-title">TIP</div><p><strong>Always bind after creating a new character</strong>: Creating a character in the Wizard only builds it in memory until you <strong>Sync to Character Sheet → Open Character Vault → Save to Vault → Bind to Session</strong> (or <strong>Load &amp; Bind</strong>). Once bound, logging out and rejoining the same session preserves your character binding automatically.</p></blockquote><hr class="rules-divider"/><h2 id="3-navigating-character-sheet-sections">3. Navigating Character Sheet Sections</h2><p>Use the section tabs rendered inside <code class="rules-inline-code">#char-sheet-stage-container</code> to inspect and roll directly from your sheet:</p><ul class="rules-list"><li><strong>Overview / Attributes</strong>: All Physical, Mental, Social, and Sensory characteristics (<code class="rules-inline-code">1–20</code>), <code class="rules-inline-code">HGT</code>, <code class="rules-inline-code">MAS</code>, and derived metrics (<code class="rules-inline-code">OODA</code>, <code class="rules-inline-code">D_cog</code>, <code class="rules-inline-code">POW</code>, Tactical Pool <code class="rules-inline-code">P_base</code> and <code class="rules-inline-code">T_max / C_max / F_max</code> ceilings).</li><li><strong>9-Axis Psyche</strong>: Bipolar trait scores (<code class="rules-inline-code">EGO</code>, <code class="rules-inline-code">SLF</code>, <code class="rules-inline-code">OPN</code>, <code class="rules-inline-code">BLG</code>, <code class="rules-inline-code">EXT</code>, <code class="rules-inline-code">CNF</code>, <code class="rules-inline-code">AGG</code>, <code class="rules-inline-code">TRS</code>, <code class="rules-inline-code">CPS</code>) and morale/friction posture.</li><li><strong>Skills</strong>: Filterable by <strong>Skill Tree</strong> (<code class="rules-inline-code">#char-sheet-tree-filter</code>) and <strong>All vs. Trained</strong> (<code class="rules-inline-code">#char-sheet-skill-mode</code>), with direct click-to-populate into the <a class="rules-link" href="task_roller.html">Task Roller</a>.</li><li><strong>Status &amp; Trauma</strong>: Anatomical diagram across all 13 hit zones, fatigue, blood volume (<code class="rules-inline-code">10.0</code> units), fractures, and wound shock.</li><li><strong>Equipment</strong>: Equipped weapons, armor (<code class="rules-inline-code">PR</code> vs. <code class="rules-inline-code">BABT</code>), drones, comms, and carried mass (<code class="rules-inline-code">kg</code>), including items added from the <a class="rules-link" href="tab_equipment_builder.html">Equipment Builder</a>.</li></ul></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="tab_3d_model.html">&larr; Previous: Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a class="book-pager-btn" href="tab_character_wizard.html">Next: Tab 5: 6-Step Character Creation Wizard &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

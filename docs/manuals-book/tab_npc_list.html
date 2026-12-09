@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="3"
+  data-part-label="Part III: Tabletop Notebook Tabs"
+  data-chapter-num="13"
+  data-chapter-title="Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator"
+  data-chapter-id="tab_npc_list"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part III &middot; Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link active">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="tab-7-npc-list-starter-catalog-quick-roll-up-generator-notebook-pane-npcs">Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator (<code class="rules-inline-code">#notebook-pane-npcs</code>)</h1><p>The <strong>NPC List</strong> tab lets you inspect active session NPCs, load canonical campaign starter NPCs in one click, and procedurally roll up new rules-legal NPCs from natural-language prompts—with automatic <strong>role-based and Spoiler Shield redaction</strong>.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/15_tab_npc_list.png" alt="NPC List Tab with Starter Catalog &amp; Quick Roll-Up Generator" loading="lazy"/><figcaption class="rules-figcaption">NPC List Tab with Starter Catalog &amp; Quick Roll-Up Generator</figcaption></figure><hr class="rules-divider"/><h2 id="1-role-filtered-visibility-spoiler-shield">1. Role-Filtered Visibility &amp; Spoiler Shield</h2><p>The badge (<code class="rules-inline-code">#npc-list-visibility-badge</code>) indicates what level of detail you see:</p><ul class="rules-list"><li><strong>Players (<code class="rules-inline-code">PLAYER</code> / <code class="rules-inline-code">OBSERVER</code>)</strong>: See only <strong>Public Appearance &amp; Apparent Demeanor</strong>—attribute numbers, full skill trees, hidden 9-axis Psyche values, and secret agendas are redacted.</li><li><strong>Human GM (<code class="rules-inline-code">GM</code>) &amp; Solo Co-GM (<code class="rules-inline-code">SOLO_GM</code>)</strong>: See full stats, <strong>9 Bipolar Psyche Highlights</strong> (<code class="rules-inline-code">EGO</code>, <code class="rules-inline-code">SLF</code>, <code class="rules-inline-code">OPN</code>, <code class="rules-inline-code">BLG</code>, <code class="rules-inline-code">EXT</code>, <code class="rules-inline-code">CNF</code>, <code class="rules-inline-code">AGG</code>, <code class="rules-inline-code">TRS</code>, <code class="rules-inline-code">CPS</code>), and GM-only secrets.</li><li><strong>Spoiler Shield (<code class="rules-inline-code">ON</code> in Solo Co-GM mode)</strong>: Redacts GM-only secrets and hidden Psyche motives so solo players can keep surprises intact while retaining table controls.</li></ul><hr class="rules-divider"/><h2 id="2-inspecting-session-npcs-loading-campaign-starters">2. Inspecting Session NPCs &amp; Loading Campaign Starters</h2><ol class="rules-list rules-list-ordered"><li><strong>Select Session NPC (<code class="rules-inline-code">#npc-roster-select</code>)</strong>: Pick any NPC currently in the session to inspect their card (<code class="rules-inline-code">#npc-selected-card-container</code>). Click <strong>Refresh NPCs</strong> anytime to sync newly generated AI GM NPCs.</li><li><strong>Campaign NPC Catalog (<code class="rules-inline-code">#npc-campaign-catalog-list</code>)</strong>: Lists starter NPCs from the active campaign pack (such as <code class="rules-inline-code">awakened</code>) with <strong>1-click Load into Session</strong>.</li></ol><hr class="rules-divider"/><h2 id="3-quick-npc-roll-up-generator-npc-generator-panel-gm-solo-mode-only">3. Quick NPC Roll-Up Generator (<code class="rules-inline-code">#npc-generator-panel</code>, GM &amp; Solo Mode Only)</h2><p>Create a complete Satya NPC in seconds: 1. <strong>Natural-Language Description (<code class="rules-inline-code">#npc-gen-prompt</code>)</strong>: Describe personality, job, and quirks (e.g., <em>&quot;Terry is a kind general MD, but needs to feel like she belongs&quot;</em>). 2. <strong>Archetype Template (<code class="rules-inline-code">#npc-gen-template</code>)</strong>: Leave on <code class="rules-inline-code">Auto-Infer from Prompt</code> (<code class="rules-inline-code">AUTO</code>), pick a core archetype (<code class="rules-inline-code">MEDICAL_DOCTOR</code>, <code class="rules-inline-code">COMBAT_SOLDIER</code>, <code class="rules-inline-code">DETECTIVE_INVESTIGATOR</code>, <code class="rules-inline-code">SYNDICATE_ENFORCER</code>, <code class="rules-inline-code">STEM_ENGINEER</code>, <code class="rules-inline-code">INTELLIGENCE_OPERATIVE</code>, <code class="rules-inline-code">BLUE_COLLAR_TECH</code>, <code class="rules-inline-code">FRONTIER_RANGER</code>), or choose an <strong>Awakened Campaign Faction Archetype</strong>. 3. <strong>Optional Name Override (<code class="rules-inline-code">#npc-gen-name</code>)</strong> and <strong>Adult 4-Year Career Terms (<code class="rules-inline-code">#npc-gen-terms</code>)</strong> (<code class="rules-inline-code">1</code> to <code class="rules-inline-code">4</code> terms, Ages <code class="rules-inline-code">22</code>–<code class="rules-inline-code">34</code>). 4. <strong>Optional GM-Only Secret Agenda (<code class="rules-inline-code">#npc-gen-secret</code>)</strong>: Never exposed to non-GM players. 5. <strong>Persist Across Sessions (<code class="rules-inline-code">#npc-gen-persist</code>)</strong>: Checked by default so the NPC persists in SQLite (<code class="rules-inline-code">data/auth/users.db</code>). 6. Click <strong>Roll Up NPC &amp; Assign Skills + Psyche</strong> (<code class="rules-inline-code">#btn-generate-npc</code>), or click <strong>Open Selected NPC in Character Sheet Tab</strong> to inspect their full dossier and roll checks for them.</p></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="tab_equipment_builder.html">&larr; Previous: Tab 6: Modular Equipment Builder</a><a class="book-pager-btn" href="tab_combat_tracker.html">Next: Tab 8: Combat Tracker &amp; Count-Up Tick Timeline &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -577,15 +577,9 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
                         <span>"Operator Dossier"</span>
                         <select
                             id="char-sheet-preset-select"
-                            onchange="window.satyaCharSheetLoadPreset(this.value)"
+                            onchange="window.satyaCharSheetSelectVaultCharacter(this.value)"
                         >
                             <option value="" selected>"Choose Character"</option>
-                            <option value="sara_valkyrie">"Sara \"Valkyrie\" Lin (Med-Assault Operator)"</option>
-                            <option value="mateo_vance">"Mateo Vance (Syndicate Enforcer)"</option>
-                            <option value="priya_nair">"Dr. Priya Nair (AI & Robotics Lead)"</option>
-                            <option value="amara_okafor">"Amara Okafor (Frontier Recon Ranger)"</option>
-                            <option value="linnea_cho">"Linnea Cho (Satyang Ethicist & Mediator)"</option>
-                            <option value="custom_wizard">"Custom Character (From Character Wizard)"</option>
                         </select>
                     </label>
                     <button
@@ -594,6 +588,14 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
                         onclick="window.satyaWizardApplyToSheet()"
                     >
                         "Sync from Character Wizard"
+                    </button>
+                    <button
+                        id="btn-char-sheet-vault-toggle"
+                        type="button"
+                        class="btn btn-sm btn-accent"
+                        onclick="window.satyaCharSheetToggleVault()"
+                    >
+                        "Character Vault"
                     </button>
                 </div>
                 <span id="char-sheet-status-pill" class="pill pill-muted">

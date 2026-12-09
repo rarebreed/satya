@@ -289,7 +289,10 @@ pub fn satya_select_notebook_tab(tab_id: String) {
         }
         NotebookTab::Docs => satya_refresh_gm_documents(),
         NotebookTab::Npcs => crate::wasm_client::npcs::satya_refresh_npcs_tab(),
-        NotebookTab::Character => crate::wasm_client::character_sheet::render_character_sheet(),
+        NotebookTab::Character => {
+            crate::wasm_client::character_sheet::render_character_sheet();
+            crate::wasm_client::character_sheet_vault::refresh_character_vault(false);
+        }
         NotebookTab::Wizard => crate::wasm_client::wizard::render_character_wizard(),
         NotebookTab::Equipment => {
             crate::wasm_client::equipment_builder::render_equipment_builder();

@@ -417,6 +417,7 @@ pub(crate) fn apply_auth_success(data: AuthSuccessResponse) {
     crate::wasm_client::campaigns_directory::refresh_account_quotas();
     crate::wasm_client::campaigns_directory::connect_notifications_websocket();
     crate::wasm_client::map_vault::satya_refresh_saved_maps();
+    crate::wasm_client::character_sheet_vault::refresh_character_vault(false);
 
     if is_admin {
         set_display("iggy-non-admin-notice", "none");
@@ -771,9 +772,14 @@ pub fn cleanup_client_session_state() {
         st.self_participant = None;
         st.roster.clear();
         st.selected_recipients.clear();
+        let saved_vault = std::mem::take(&mut st.character_sheet.saved_vault_list);
+        st.character_sheet = crate::wasm_client::character_sheet::CharacterSheetState::empty();
+        st.character_sheet.saved_vault_list = saved_vault;
     });
 
     crate::wasm_client::map_vault::reset_map_vault_client_cache();
+    crate::wasm_client::character_sheet_vault::reset_character_autosave_state();
+    crate::wasm_client::character_sheet::render_character_sheet();
 
     set_text("local-participant-label", "Local Preview");
     set_display("btn-solo-spoiler-shield", "none");
@@ -915,7 +921,10 @@ pub fn satya_logout() {
             st.lobby = crate::wasm_client::state::LobbyUiState::default();
             st.quota_usage = None;
             st.notifications_popover_open = false;
+            st.character_sheet.saved_vault_list.clear();
+            st.character_sheet.vault_feedback.clear();
         });
+        crate::wasm_client::character_sheet::render_character_sheet();
         if let Some(win) = window() {
             let _ = js_sys::Reflect::set(
                 &win,

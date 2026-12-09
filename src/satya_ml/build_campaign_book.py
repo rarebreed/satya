@@ -430,6 +430,7 @@ def _wrap_campaign_page_html(
       <div class="book-brand">SATYA: AWAKENED // 2035</div>
       <div class="book-sub">Earth 2035 Campaign Compendium</div>
       <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
       {"".join(nav_items)}
     </aside>
     <main class="book-workspace">

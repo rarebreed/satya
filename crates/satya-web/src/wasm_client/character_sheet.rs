@@ -21,8 +21,8 @@ pub use crate::wasm_client::character_sheet_vault::*;
 pub use crate::wasm_client::character_sheet_views::*;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 use crate::wasm_client::dom::{
-    get_element, input_value, roll_browser_die_i32, select_value, set_class, set_text,
-    slugify_identifier,
+    escape_html, get_element, input_value, roll_browser_die_i32, select_value, set_class, set_html,
+    set_select_value, set_text, slugify_identifier,
 };
 use crate::wasm_client::dom_tooltip::{
     TooltipClampSpec, reposition_floating_tooltip_dom, sync_floating_tooltip_dom,
@@ -250,6 +250,8 @@ pub struct CharacterSheetState {
     pub assets: Vec<satya_schema::CharacterAssetRef>,
     pub saved_vault_list: Vec<satya_schema::CharacterSheetRecord>,
     pub vault_feedback: String,
+    pub bound_session_id: Option<String>,
+    pub vault_panel_open: bool,
 }
 
 impl Default for CharacterSheetState {
@@ -316,6 +318,8 @@ impl CharacterSheetState {
             assets: Vec::new(),
             saved_vault_list: Vec::new(),
             vault_feedback: String::new(),
+            bound_session_id: None,
+            vault_panel_open: false,
         }
     }
 
@@ -323,6 +327,47 @@ impl CharacterSheetState {
     #[must_use]
     pub fn is_unselected(&self) -> bool {
         self.preset_id.trim().is_empty() && self.character_name.trim().is_empty()
+    }
+
+    /// Returns `true` when a character is loaded and bound to an active session.
+    #[must_use]
+    pub fn is_session_bound(&self) -> bool {
+        !self.is_unselected()
+            && self
+                .bound_session_id
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
+    }
+
+    /// Returns `true` when the Character Vault section should be rendered in the tab.
+    #[must_use]
+    pub fn should_show_vault_panel(&self) -> bool {
+        !self.is_session_bound() || self.vault_panel_open
+    }
+
+    /// Toggles the Character Vault panel when a session-bound character is active.
+    /// Returns `true` when the Vault should refresh its list from the server.
+    pub fn toggle_vault_panel(&mut self) -> bool {
+        if self.is_session_bound() {
+            self.vault_panel_open = !self.vault_panel_open;
+            self.vault_panel_open
+        } else {
+            self.vault_panel_open = false;
+            true
+        }
+    }
+
+    /// Inserts or updates a saved Vault character record in `saved_vault_list`.
+    pub fn upsert_vault_record(&mut self, record: satya_schema::CharacterSheetRecord) {
+        if let Some(existing) = self
+            .saved_vault_list
+            .iter_mut()
+            .find(|c| c.character_id == record.character_id)
+        {
+            *existing = record;
+        } else {
+            self.saved_vault_list.insert(0, record);
+        }
     }
 
     /// Builds a canonical operator preset (`"sara_valkyrie"`, `"mateo_vance"`, `"priya_nair"`,
@@ -637,6 +682,8 @@ impl CharacterSheetState {
                     assets: Vec::new(),
                     saved_vault_list: Vec::new(),
                     vault_feedback: String::new(),
+                    bound_session_id: None,
+                    vault_panel_open: false,
                 };
                 sheet.carry_placements.insert(
                     "ranged:sig_p320_9mm".to_string(),
@@ -732,6 +779,8 @@ impl CharacterSheetState {
             assets: Vec::new(),
             saved_vault_list: Vec::new(),
             vault_feedback: String::new(),
+            bound_session_id: None,
+            vault_panel_open: false,
         }
     }
 
@@ -1124,6 +1173,9 @@ impl CharacterSheetState {
         if self.is_unselected() {
             return "No Character Selected".to_string();
         }
+        if !self.is_session_bound() {
+            return format!("{} · Not Bound to Session", self.character_name);
+        }
         let derived = self.characteristics.compute_derived(0);
         let env = self.compute_live_tactical_envelope();
         let (fat, shock) = (
@@ -1453,7 +1505,82 @@ impl CharacterSheetState {
     }
 }
 
-/// Re-renders `#char-sheet-stage-container` and `#char-sheet-status-pill` from thread-local state.
+/// Formats `<option>` elements for `#char-sheet-preset-select` from `saved_vault_list` only.
+#[must_use]
+pub fn format_character_vault_dropdown_options_html(sheet: &CharacterSheetState) -> String {
+    let has_active_vault_match = !sheet.is_unselected()
+        && sheet
+            .saved_vault_list
+            .iter()
+            .any(|c| c.character_id == sheet.character_id);
+    let default_sel = if has_active_vault_match {
+        ""
+    } else {
+        " selected"
+    };
+    let mut html = format!(r#"<option value=""{default_sel}>Choose Character</option>"#);
+    for c in &sheet.saved_vault_list {
+        let sel = if has_active_vault_match && c.character_id == sheet.character_id {
+            " selected"
+        } else {
+            ""
+        };
+        html.push_str(&format!(
+            r#"<option value="{id}"{sel}>{name} ({role})</option>"#,
+            id = escape_html(&c.character_id),
+            name = escape_html(&c.character_name),
+            role = escape_html(&c.callsign_or_role),
+        ));
+    }
+    html
+}
+
+/// Synchronizes `#char-sheet-status-pill`, `#char-sheet-preset-select`, and
+/// `#btn-char-sheet-vault-toggle` from thread-local state without rebuilding the stage HTML.
+pub fn sync_character_sheet_toolbar_dom() {
+    let (pill_text, is_bound, vault_open, dropdown_opts, selected_id) = with_state(|st| {
+        let sheet = &st.character_sheet;
+        let selected_id = if !sheet.is_unselected()
+            && sheet
+                .saved_vault_list
+                .iter()
+                .any(|c| c.character_id == sheet.character_id)
+        {
+            sheet.character_id.clone()
+        } else {
+            String::new()
+        };
+        (
+            sheet.format_status_pill_text(),
+            sheet.is_session_bound(),
+            sheet.vault_panel_open,
+            format_character_vault_dropdown_options_html(sheet),
+            selected_id,
+        )
+    });
+    set_text("char-sheet-status-pill", &pill_text);
+    set_class(
+        "char-sheet-status-pill",
+        if is_bound {
+            "pill pill-active"
+        } else {
+            "pill pill-muted"
+        },
+    );
+    set_html("char-sheet-preset-select", &dropdown_opts);
+    set_select_value("char-sheet-preset-select", &selected_id);
+    let (vault_btn_text, vault_btn_cls) = if !is_bound {
+        ("Character Vault", "btn btn-sm btn-accent")
+    } else if vault_open {
+        ("Hide Character Vault", "btn btn-sm btn-accent")
+    } else {
+        ("Character Vault", "btn btn-sm btn-secondary")
+    };
+    set_text("btn-char-sheet-vault-toggle", vault_btn_text);
+    set_class("btn-char-sheet-vault-toggle", vault_btn_cls);
+}
+
+/// Re-renders `#char-sheet-stage-container` and the Character Sheet toolbar from thread-local state.
 pub fn render_character_sheet() {
     EQUIP_HOVER_CACHE.with(|c| *c.borrow_mut() = None);
     let notes_dom = input_value("char-sheet-notes-textarea");
@@ -1462,24 +1589,8 @@ pub fn render_character_sheet() {
             st.character_sheet.notes = notes_dom;
         }
     });
-    let (html, pill_text, preset_id, is_unselected) = with_state(|st| {
-        (
-            format_character_sheet_html(&st.character_sheet),
-            st.character_sheet.format_status_pill_text(),
-            st.character_sheet.preset_id.clone(),
-            st.character_sheet.is_unselected(),
-        )
-    });
-    set_text("char-sheet-status-pill", &pill_text);
-    set_class(
-        "char-sheet-status-pill",
-        if is_unselected {
-            "pill pill-muted"
-        } else {
-            "pill pill-active"
-        },
-    );
-    crate::wasm_client::dom::set_select_value("char-sheet-preset-select", &preset_id);
+    let html = with_state(|st| format_character_sheet_html(&st.character_sheet));
+    sync_character_sheet_toolbar_dom();
     if let Some(el) = get_element("char-sheet-stage-container") {
         el.set_inner_html(&html);
     }
@@ -1528,29 +1639,12 @@ pub fn apply_wizard_to_character_sheet(st: &mut crate::wasm_client::state::Satya
     let rec = sheet.to_character_sheet_record("local-operator");
     sheet.verification_status = rec.verification_status;
     sheet.audit_violations = rec.audit_violations;
-}
-
-/// Loads a canonical operator preset (`"sara_valkyrie"`, `"mateo_vance"`, `"priya_nair"`, `"amara_okafor"`) into the Character Sheet.
-#[wasm_bindgen]
-pub fn satya_char_sheet_load_preset(preset_id: String) {
-    let target = if preset_id.trim().is_empty() {
-        select_value("char-sheet-preset-select")
-    } else {
-        preset_id.trim().to_string()
-    };
-    if target == "custom_wizard" {
-        with_state_mut(apply_wizard_to_character_sheet);
-    } else {
-        with_state_mut(|st| {
-            let prev_filter = st.character_sheet.section_filter.clone();
-            let prev_vault = st.character_sheet.saved_vault_list.clone();
-            st.character_sheet = CharacterSheetState::from_preset(&target);
-            st.character_sheet.section_filter = prev_filter;
-            st.character_sheet.saved_vault_list = prev_vault;
-        });
-    }
-    render_character_sheet();
-    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    sheet.bound_session_id = None;
+    sheet.vault_panel_open = false;
+    sheet.vault_feedback = format!(
+        "Synced '{}' from Character Wizard. Bind to the active session (or Save to Vault) to display the full sheet.",
+        sheet.character_name
+    );
 }
 
 /// Switches the visible section filter (`"ALL"`, `"STATS"`, `"SKILLS"`, `"EQUIPMENT"`, `"STATUS"`, `"NOTES"`) on the Character Sheet.

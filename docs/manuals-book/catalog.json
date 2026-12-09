@@ -1,0 +1,272 @@
+{
+  "book_title": "Satya (Satsang) Web Interface & AI GM User Manuals",
+  "using_satya_py": true,
+  "chapter_count": 17,
+  "chapters": [
+    {
+      "chapter_id": "getting_started_and_lobby",
+      "part": "Part I: Getting Started, Settings & AI GM",
+      "title": "Getting Started, Authentication & Campaign Lobby",
+      "relative_path": "getting-started-and-lobby.md",
+      "audience": "ALL",
+      "description": "Launching local servers, account registration/login, recovery, Google drive.file linking, 3-step Campaign Lobby, join requests, and .satyasession backups.",
+      "headings": [
+        "1. Starting the Local Servers",
+        "2. User Authentication (`#auth-card`)",
+        "3. Campaigns & Sessions Lobby (`#session-card`)",
+        "Step 1: Choose a Campaign (`#lobby-step-1`)",
+        "Step 2: Select or Create a Campaign (`#lobby-step-2`)",
+        "Step 3: Create or Configure a Session (`#lobby-step-3`)",
+        "4. Join Requests, Alerts & Session Snapshots"
+      ],
+      "html_file": "getting_started_and_lobby.html"
+    },
+    {
+      "chapter_id": "settings_and_menu",
+      "part": "Part I: Getting Started, Settings & AI GM",
+      "title": "Header Bar, Hamburger Menu & All Settings",
+      "relative_path": "settings-and-menu.md",
+      "audience": "ALL",
+      "description": "Status pills, Solo Spoiler Shield, Alerts bell, pane visibility toggles, Appearance & Theme (13 palettes), Chat filters, AI GM (BYOK), AI Player bots, and Advanced switches.",
+      "headings": [
+        "1. Top Navigation Header Bar",
+        "2. Hamburger Menu Actions",
+        "3. Settings Panel (`#menu-settings-panel`)",
+        "3.1 Appearance & Theme (`#btn-menu-toggle-appearance-settings`)",
+        "3.2 Chat (`#btn-menu-toggle-chat-settings`)",
+        "3.3 AI GM (BYOK) (`#btn-menu-toggle-ai-gm-settings`)",
+        "3.4 AI Player (Test Bot) (`#btn-menu-toggle-ai-player-settings`)",
+        "3.5 Advanced (`#btn-menu-toggle-advanced-settings`)"
+      ],
+      "html_file": "settings_and_menu.html"
+    },
+    {
+      "chapter_id": "ai_gm_user_guide",
+      "part": "Part I: Getting Started, Settings & AI GM",
+      "title": "AI GM User Guide & Session Persistence Walkthrough",
+      "relative_path": "ai-gm-user-guide.md",
+      "audience": "GM / SOLO",
+      "description": "How LangGraph + SQLite checkpointing saves conversation history, context compaction, Ollama vs. BYOK credentials, table modes, and logout/restart persistence.",
+      "headings": [
+        "1. How the AI GM Works (The Big Picture)",
+        "2. Choosing a Table Mode",
+        "3. Step-by-Step Walkthrough: Start, Play, Log Out, Resume",
+        "Step 1: Start the Two Local Services",
+        "Step 2: Log In & Create Your Session",
+        "Step 3: Chatting In-Character, Out-of-Character, or Both in One Prompt",
+        "Step 4: Pause, Log Out, and Resume Later",
+        "4. How Chat History & Session State Are Saved",
+        "How Long-Session Context Window Compaction Works",
+        "5. What Survives Logout, Server Restarts, and Session Deletion?",
+        "6. Local Ollama vs. Hosted BYOK APIs",
+        "7. Exporting Transcripts & Portable `.satyasession` Backups",
+        "8. Troubleshooting & Quick FAQ"
+      ],
+      "html_file": "ai_gm_user_guide.html"
+    },
+    {
+      "chapter_id": "session_chat",
+      "part": "Part II: Core Workspace Panes",
+      "title": "Session Chat (Markdown, IC/OOC, Whispers & Commands)",
+      "relative_path": "workspace/session-chat.md",
+      "audience": "ALL",
+      "description": "Broadcast vs. private recipient whispers, Markdown/LaTeX/Mermaid composer, IC/OOC/GM toggles, Mixed IC+OOC blocks, /msg, /roll, /help, and .md/.json exports.",
+      "headings": [
+        "1. Header Controls",
+        "2. Targeted Recipient Selector Bar",
+        "3. Markdown Composer & Channel Context (`#chat-input`)",
+        "Channel Context Toggles (`IN_CHARACTER`, `OUT_OF_CHARACTER`, `GM_NARRATION`)",
+        "Mixing In-Character and Out-of-Character in One Prompt",
+        "4. Slash Commands"
+      ],
+      "html_file": "session_chat.html"
+    },
+    {
+      "chapter_id": "task_roller",
+      "part": "Part II: Core Workspace Panes",
+      "title": "Task Resolution & Action Pool (2d20xN & T/C/F Triad)",
+      "relative_path": "workspace/task-roller.md",
+      "audience": "ALL",
+      "description": "Searchable skills, 2d20xN cascade inputs, Fatigue/Wound Shock, live odds readout, 30 Combat Techniques, Tempo/Control/Force allocation, and Advanced controls.",
+      "headings": [
+        "1. Header Controls",
+        "2. Core `2d20xN` Cascade Inputs",
+        "3. Combat Techniques & Tactical Triad (`T / C / F`)",
+        "4. Advanced Task Roller Controls (Optional)"
+      ],
+      "html_file": "task_roller.html"
+    },
+    {
+      "chapter_id": "webcams_and_audio",
+      "part": "Part II: Core Workspace Panes",
+      "title": "Web Cams, P2P Audio & Session Roster",
+      "relative_path": "workspace/webcams-and-audio.md",
+      "audience": "ALL",
+      "description": "Enable Cam/Mic, Mute Mic/Video, Log VAD Turn & live RMS readout, 1-col vs. 2-col layout, Float/Collapse rails, Session Roster, and Disconnect.",
+      "headings": [
+        "1. Header Layout Controls",
+        "2. Media & Session Controls",
+        "3. Video Grid & Session Roster"
+      ],
+      "html_file": "webcams_and_audio.html"
+    },
+    {
+      "chapter_id": "tab_maps",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 1: Tactical Maps, Draft Mode & Battlemap Editor",
+      "relative_path": "tabs/01-maps.md",
+      "audience": "ALL",
+      "description": "Procedural sector generation, Draft Mode -> Push to Session, 3D Diorama vs. 2D battlemap, Battlemap Editor (Objects, Walls/Doors, Zones, Ground), Save/Load .satyamap, Cover -> 2d20, and Miniatures.",
+      "headings": [
+        "1. Creating & Loading Fight-Scene Maps into a Session",
+        "Generating a Procedural Map",
+        "Using Draft Mode (Prep Without Disrupting a Live Fight)",
+        "Seamless Multi-Sector & Multi-Floor Expansion",
+        "2. View Modes, Shaders, Lighting & Camera",
+        "3. Battlemap Editor (`Editor [E]`): Adding & Editing Objects, Walls & Zones",
+        "Editor Tools",
+        "Precision, Undo/Redo & Selection Inspector",
+        "4. Save / Load Map Vault (`.satyamap`)",
+        "5. Tactical Movement, Cover Measurement & Miniatures"
+      ],
+      "html_file": "tab_maps.html"
+    },
+    {
+      "chapter_id": "tab_3d_dice",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 2: 3D Dice Tray, Materials & Pair Palette",
+      "relative_path": "tabs/02-3d-dice.md",
+      "audience": "ALL",
+      "description": "Quick polyhedral & 2d20-8d20 rolls, deterministic seed sync, translucent material presets, Multi-2d20 Pair Palette, and 3D camera controls.",
+      "headings": [
+        "1. Rolling Dice",
+        "2. Dice Material & Translucency Controls",
+        "3. Multi-`2d20` Pair Color Palette",
+        "4. Camera Controls"
+      ],
+      "html_file": "tab_3d_dice.html"
+    },
+    {
+      "chapter_id": "tab_3d_model",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 3: 3D Model Viewer & glTF (.glb) Export/Import",
+      "relative_path": "tabs/03-3d-model.md",
+      "audience": "ALL",
+      "description": "Built-in miniature rigs & Airlock scene, 6 shader modes, 5 lighting presets, armor tint, and importing/downloading .glb models for Blender.",
+      "headings": [
+        "1. Selecting or Importing a 3D Asset",
+        "2. Shader Modes, Lighting & Armor Tint"
+      ],
+      "html_file": "tab_3d_model.html"
+    },
+    {
+      "chapter_id": "tab_character_sheet",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 4: Character Sheet / Status & Character Vault",
+      "relative_path": "tabs/04-character-sheet.md",
+      "audience": "ALL",
+      "description": "Operator Dossier picker, Sync from Character Wizard, Character Vault (Save, Load & Bind, .satyachar import/export, portraits), and dossier tabs.",
+      "headings": [
+        "1. Loading a Character into the Sheet",
+        "2. Using the Character Vault (Save, Load & Bind, `.satyachar`, Portraits)",
+        "3. Navigating Character Sheet Sections"
+      ],
+      "html_file": "tab_character_sheet.html"
+    },
+    {
+      "chapter_id": "tab_character_wizard",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 5: 6-Step Character Creation Wizard",
+      "relative_path": "tabs/05-character-wizard.md",
+      "audience": "ALL",
+      "description": "Full 6-step character creation walkthrough (Attributes, 9-Axis Psyche, Aptitudes, 5-Stage Lifepath, 8-Tree DAG Skills, Finalize) and Wizard -> Sheet -> Vault pipeline.",
+      "headings": [
+        "1. Naming & Live Telemetry Header",
+        "2. The 6 Creation Steps",
+        "3. End-to-End Pipeline: Wizard \u2192 Character Sheet \u2192 Character Vault \u2192 Session"
+      ],
+      "html_file": "tab_character_wizard.html"
+    },
+    {
+      "chapter_id": "tab_equipment_builder",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 6: Modular Equipment Builder",
+      "relative_path": "tabs/06-equipment-builder.md",
+      "audience": "ALL",
+      "description": "Designing Weapons, Drones (with AI 2.0 Core), Comms/EW, and Portable Compute; Quick Presets, Build Outcomes, Add to Character Sheet, and Export JSON.",
+      "headings": [
+        "1. Equipment Categories & Quick Presets",
+        "2. Build Outcome, Telemetry & Exporting to Your Sheet"
+      ],
+      "html_file": "tab_equipment_builder.html"
+    },
+    {
+      "chapter_id": "tab_npc_list",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 7: NPC List, Starter Catalog & Quick Roll-Up Generator",
+      "relative_path": "tabs/07-npc-list.md",
+      "audience": "ALL",
+      "description": "Role/Spoiler-Shield visibility, inspecting session NPCs, 1-click Starter Campaign NPC Catalog, Quick NPC Roll-Up Generator, and Open in Character Sheet.",
+      "headings": [
+        "1. Role-Filtered Visibility & Spoiler Shield",
+        "2. Inspecting Session NPCs & Loading Campaign Starters",
+        "3. Quick NPC Roll-Up Generator (`#npc-generator-panel`, GM & Solo Mode Only)"
+      ],
+      "html_file": "tab_npc_list.html"
+    },
+    {
+      "chapter_id": "tab_combat_tracker",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 8: Combat Tracker & Count-Up Tick Timeline",
+      "relative_path": "tabs/08-combat-tracker.md",
+      "audience": "ALL",
+      "description": "0.25s Count-Up Tick clock, +1/+5/Reset controls, Stances & 30 Combat Techniques x TCF Triad reference table, and Active Combatants order.",
+      "headings": [
+        "1. Count-Up Tick Clock Controls",
+        "2. Combat Action / Technique Selector & Active Combatants"
+      ],
+      "html_file": "tab_combat_tracker.html"
+    },
+    {
+      "chapter_id": "tab_rules_and_lore",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 9: Rules Book & Awakened Campaign Lore Reader",
+      "relative_path": "tabs/09-rules-and-lore.md",
+      "audience": "ALL",
+      "description": "Switching TTRPG Rules Book vs. Campaign Lore, jumping chapters, live full-text search, standalone HTML book links, and spoiler gating.",
+      "headings": [
+        "1. Browsing & Searching Rules or Campaign Lore",
+        "2. Opening Standalone HTML Book Views"
+      ],
+      "html_file": "tab_rules_and_lore.html"
+    },
+    {
+      "chapter_id": "tab_gm_docs",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 10: GM Docs, Scenario Director, Omnisearch & Memories",
+      "relative_path": "tabs/10-gm-docs.md",
+      "audience": "GM / SOLO",
+      "description": "Scenario Director flow modes & 12 event dials, GM Archivist Omnisearch, GM_ONLY Docs & Google Drive Picker, and Persistent GM Memory Notes.",
+      "headings": [
+        "1. Scenario & Campaign Director (`#scenario-director-designer-panel`)",
+        "2. GM Archivist Omnisearch",
+        "3. `GM_ONLY` Documents (Local Files & Google Drive Picker)",
+        "4. Persistent GM Memory Notes & Pinned AI GM Facts"
+      ],
+      "html_file": "tab_gm_docs.html"
+    },
+    {
+      "chapter_id": "tab_apache_iggy",
+      "part": "Part III: Tabletop Notebook Tabs",
+      "title": "Tab 11: Apache Iggy, Topics & PyLance (Admin Telemetry)",
+      "relative_path": "tabs/11-apache-iggy.md",
+      "audience": "ADMIN",
+      "description": "Opt-in Settings -> Advanced toggle, Admin-only access notice, live Avro/Iggy topic offsets, CRC-64 fingerprints, and manual batch flushes.",
+      "headings": [
+        "1. Enabling the Tab",
+        "2. Admin Access & Controls"
+      ],
+      "html_file": "tab_apache_iggy.html"
+    }
+  ]
+}

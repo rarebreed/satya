@@ -5,11 +5,13 @@
 //! Pure record conversion and offline `.satyachar` Avro framing live in
 //! [`crate::wasm_client::character_sheet_record`] and are re-exported here.
 
-use crate::wasm_client::character_sheet::{CharacterSheetState, render_character_sheet};
+use crate::wasm_client::character_sheet::{
+    CharacterSheetState, render_character_sheet, sync_character_sheet_toolbar_dom,
+};
 pub use crate::wasm_client::character_sheet_record::*;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 pub use crate::wasm_client::dom::encode_base64_bytes;
-use crate::wasm_client::dom::{escape_html, fetch_json, select_value, slugify_identifier};
+use crate::wasm_client::dom::{escape_html, fetch_json, select_value, set_text, slugify_identifier};
 pub(crate) use crate::wasm_client::dom::{
     prompt_save_bytes as prompt_save_satyachar_bytes, read_first_file_bytes,
 };
@@ -41,9 +43,12 @@ pub fn should_autosave_character_to_session(
     session_id: Option<&str>,
     sheet: &CharacterSheetState,
 ) -> bool {
+    let Some(sid) = session_id.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
     auth_token.is_some_and(|t| !t.trim().is_empty())
-        && session_id.is_some_and(|s| !s.trim().is_empty())
         && !sheet.is_unselected()
+        && sheet.bound_session_id.as_deref() == Some(sid)
 }
 
 /// Resets the coalesced character sheet auto-save state (used on logout or tests).
@@ -146,27 +151,16 @@ pub fn schedule_session_character_autosave() {
                     with_state_mut(|st| {
                         st.character_sheet.local_satya_file_path = Some(resp.local_file_path);
                         st.character_sheet.vault_feedback = feedback.clone();
-                        if let Some(existing) = st
-                            .character_sheet
-                            .saved_vault_list
-                            .iter_mut()
-                            .find(|c| c.character_id == resp.character.character_id)
-                        {
-                            *existing = resp.character;
-                        } else {
-                            st.character_sheet
-                                .saved_vault_list
-                                .insert(0, resp.character);
-                        }
+                        st.character_sheet.upsert_vault_record(resp.character);
                     });
-                    crate::wasm_client::dom::set_text("char-sheet-vault-feedback", &feedback);
+                    set_text("char-sheet-vault-feedback", &feedback);
                 }
                 Err(err) => {
                     let feedback = format!("Session auto-save failed: {err}");
                     with_state_mut(|st| {
                         st.character_sheet.vault_feedback = feedback.clone();
                     });
-                    crate::wasm_client::dom::set_text("char-sheet-vault-feedback", &feedback);
+                    set_text("char-sheet-vault-feedback", &feedback);
                     CHAR_AUTOSAVE_STATE.with(|c| {
                         let mut st = c.borrow_mut();
                         st.in_flight = false;
@@ -320,6 +314,27 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
             .join("")
     };
 
+    let is_bound = sheet.is_session_bound();
+    let staged_pill_html = if is_bound {
+        String::new()
+    } else {
+        format!(
+            r#"<span class="pill pill-muted">Staged: {} · Not Bound to Active Session</span>"#,
+            escape_html(&sheet.character_name)
+        )
+    };
+    let close_btn_html = if is_bound {
+        r#"<button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetToggleVault()">Close Vault</button>"#
+            .to_string()
+    } else {
+        String::new()
+    };
+    let bind_btn_class = if is_bound {
+        "btn btn-sm btn-secondary"
+    } else {
+        "btn btn-sm btn-accent"
+    };
+
     format!(
         r#"<section id="char-sheet-vault-bar" class="char-sheet-section" aria-label="Character Persistence Vault, .satyachar Export/Import &amp; Multimodal Assets">
             <div class="char-section-header">
@@ -327,8 +342,10 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                     <h3>Character Vault</h3>
                 </div>
                 <div class="btn-row-compact">
+                    {staged_pill_html}
                     {badge_html}
                     {local_path_note}
+                    {close_btn_html}
                 </div>
             </div>
 
@@ -347,7 +364,7 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                         <button type="button" id="char-sheet-export-btn" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetExportFile()">
                             Export .satyachar File…
                         </button>
-                        <button type="button" id="char-sheet-bind-session-btn" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetBindSession()">
+                        <button type="button" id="char-sheet-bind-session-btn" class="{bind_btn_class}" onclick="window.satyaCharSheetBindSession()">
                             Bind to Active Session
                         </button>
                     </div>
@@ -367,7 +384,7 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                             <span>Saved Vault Characters</span>
                             <select id="char-sheet-vault-select">{saved_opts}</select>
                         </label>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetLoadSaved('')">Load Selected</button>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetLoadSaved('')">Load &amp; Bind</button>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetRefreshVault()">Refresh Vault</button>
                     </div>
                     {feedback_html}
@@ -469,31 +486,30 @@ pub fn satya_char_sheet_save_to_vault() {
             Ok(resp) => {
                 let name = resp.character.character_name.clone();
                 let path_note = resp.local_file_path.clone();
+                let should_sync_conditions = session_id.is_some();
                 with_state_mut(|st| {
                     st.character_sheet
                         .apply_character_sheet_record(&resp.character);
+                    if let Some(sid) = session_id {
+                        st.character_sheet.bound_session_id = Some(sid);
+                        st.character_sheet.vault_panel_open = false;
+                    }
                     st.character_sheet.local_satya_file_path = Some(resp.local_file_path);
                     st.character_sheet.vault_feedback = format!(
                         "Saved '{}' ({:?}) to Vault & {} · Emitted CharacterSheetEvent to Iggy topic `character-sheets`.",
                         name, resp.character.verification_status, path_note
                     );
-                    if let Some(existing) = st
-                        .character_sheet
-                        .saved_vault_list
-                        .iter_mut()
-                        .find(|c| c.character_id == resp.character.character_id)
-                    {
-                        *existing = resp.character;
-                    } else {
-                        st.character_sheet
-                            .saved_vault_list
-                            .insert(0, resp.character);
-                    }
+                    st.character_sheet.upsert_vault_record(resp.character);
                 });
                 append_system_notice(&format!(
                     "Saved character '{}' ({}) to Vault & {} (logged to Iggy `character-sheets`)",
                     name, user_id, path_note
                 ));
+                if should_sync_conditions {
+                    render_character_sheet();
+                    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+                    return;
+                }
             }
             Err(err) => {
                 with_state_mut(|st| {
@@ -548,6 +564,7 @@ pub fn satya_char_sheet_export_file() {
                     st.character_sheet
                         .apply_character_sheet_record(&saved.character);
                     st.character_sheet.local_satya_file_path = Some(saved.local_file_path);
+                    st.character_sheet.upsert_vault_record(saved.character);
                 });
                 let qs = session_id
                     .as_deref()
@@ -614,11 +631,16 @@ pub fn satya_char_sheet_import_file() {
                     with_state_mut(|st| {
                         st.character_sheet
                             .apply_character_sheet_record(&resp.character);
+                        if session_id.is_some() {
+                            st.character_sheet.bound_session_id = session_id.clone();
+                            st.character_sheet.vault_panel_open = false;
+                        }
                         st.character_sheet.local_satya_file_path = Some(resp.local_file_path);
                         st.character_sheet.vault_feedback = format!(
                             "Imported '{}' from {} ({:?}) · Logged CHARACTER_IMPORTED to Iggy topic `character-sheets`.",
                             name, fname, status
                         );
+                        st.character_sheet.upsert_vault_record(resp.character);
                     });
                     append_system_notice(&format!(
                         "Imported character '{}' from {} (Anti-Cheat: {:?})",
@@ -639,6 +661,7 @@ pub fn satya_char_sheet_import_file() {
         if let Ok(rec) = decode_offline_satyachar_bytes(&bytes) {
             with_state_mut(|st| {
                 st.character_sheet.apply_character_sheet_record(&rec);
+                st.character_sheet.bound_session_id = None;
                 st.character_sheet.vault_feedback = format!(
                     "Imported '{}' locally from {} (Anti-Cheat: {:?}). Log in to sync with Vault & Iggy.",
                     rec.character_name, fname, rec.verification_status
@@ -650,18 +673,20 @@ pub fn satya_char_sheet_import_file() {
     });
 }
 
-/// Fetches the logged-in player's saved characters from `GET /api/characters` (SQLite + `~/Satya/characters/`).
-#[wasm_bindgen]
-pub fn satya_char_sheet_refresh_vault() {
+/// Fetches the logged-in player's saved characters from `GET /api/characters` and updates
+/// the Character Vault list and Operator Dossier dropdown.
+pub(crate) fn refresh_character_vault(show_feedback: bool) {
     spawn_local(async move {
         let tok_opt: Option<String> = with_state(|st| st.auth_token.clone());
         let Some(tok) = tok_opt else {
-            with_state_mut(|st| {
-                st.character_sheet.vault_feedback =
-                    "Log in to list your saved characters from SQLite and ~/Satya/characters/."
-                        .to_string();
-            });
-            render_character_sheet();
+            if show_feedback {
+                with_state_mut(|st| {
+                    st.character_sheet.vault_feedback =
+                        "Log in to list your saved characters from SQLite and ~/Satya/characters/."
+                            .to_string();
+                });
+                render_character_sheet();
+            }
             return;
         };
         if let Ok(resp) =
@@ -670,17 +695,121 @@ pub fn satya_char_sheet_refresh_vault() {
         {
             let count = resp.characters.len();
             let dir_note = resp.local_directory;
-            with_state_mut(|st| {
+            let should_render_stage = with_state_mut(|st| {
                 st.character_sheet.saved_vault_list = resp.characters;
-                st.character_sheet.vault_feedback =
-                    format!("Loaded {count} saved character(s) from Vault & {dir_note}.");
+                if show_feedback {
+                    st.character_sheet.vault_feedback =
+                        format!("Loaded {count} saved character(s) from Vault & {dir_note}.");
+                }
+                st.character_sheet.should_show_vault_panel()
             });
-            render_character_sheet();
+            if should_render_stage {
+                render_character_sheet();
+            } else {
+                sync_character_sheet_toolbar_dom();
+            }
         }
     });
 }
 
-/// Loads a saved character from `saved_vault_list` into the active Character Sheet.
+/// Fetches the logged-in player's saved characters from `GET /api/characters` (SQLite + `~/Satya/characters/`).
+#[wasm_bindgen]
+pub fn satya_char_sheet_refresh_vault() {
+    refresh_character_vault(true);
+}
+
+/// Toggles the Character Vault container when a session-bound character is active.
+#[wasm_bindgen]
+pub fn satya_char_sheet_toggle_vault() {
+    let should_refresh = with_state_mut(|st| st.character_sheet.toggle_vault_panel());
+    render_character_sheet();
+    if should_refresh {
+        refresh_character_vault(false);
+    }
+}
+
+fn load_and_bind_vault_character(target_id: String) {
+    let lookup = with_state(|st| {
+        let found = st
+            .character_sheet
+            .saved_vault_list
+            .iter()
+            .find(|c| c.character_id == target_id)
+            .cloned();
+        (found, st.auth_token.clone(), st.session_id.clone())
+    });
+    let (Some(found), tok_opt, session_opt) = lookup else {
+        sync_character_sheet_toolbar_dom();
+        return;
+    };
+
+    if let (Some(tok), Some(sid)) = (tok_opt, session_opt) {
+        let char_name = found.character_name.clone();
+        set_text(
+            "char-sheet-vault-feedback",
+            &format!("Binding '{char_name}' to active session…"),
+        );
+        spawn_local(async move {
+            let url = format!("/api/characters/{target_id}/bind-session");
+            let req = BindCharacterSessionRequest {
+                session_id: sid.clone(),
+            };
+            match fetch_json::<_, SaveCharacterResponse>("POST", &url, Some(&tok), Some(&req)).await
+            {
+                Ok(resp) => {
+                    let name = resp.character.character_name.clone();
+                    let status = resp.character.verification_status;
+                    with_state_mut(|st| {
+                        st.character_sheet
+                            .apply_character_sheet_record(&resp.character);
+                        st.character_sheet.bound_session_id = Some(sid.clone());
+                        st.character_sheet.vault_panel_open = false;
+                        st.character_sheet.vault_feedback = format!(
+                            "Loaded and bound '{name}' to active session '{sid}'."
+                        );
+                        st.character_sheet.upsert_vault_record(resp.character);
+                    });
+                    append_system_notice(&format!(
+                        "Operator '{name}' bound to session '{sid}' (Anti-Cheat: {status:?})"
+                    ));
+                    render_character_sheet();
+                    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+                }
+                Err(err) => {
+                    with_state_mut(|st| {
+                        st.character_sheet.vault_feedback =
+                            format!("Failed to bind '{char_name}' to active session: {err}");
+                    });
+                    render_character_sheet();
+                }
+            }
+        });
+        return;
+    }
+
+    with_state_mut(|st| {
+        let name = found.character_name.clone();
+        st.character_sheet.apply_character_sheet_record(&found);
+        st.character_sheet.bound_session_id = None;
+        st.character_sheet.vault_feedback = format!(
+            "Loaded '{name}' from Character Vault. Join or create a session to bind it and display the full sheet."
+        );
+    });
+    render_character_sheet();
+}
+
+/// Selects a saved character from the Operator Dossier Vault dropdown and binds it to the active session.
+#[wasm_bindgen]
+pub fn satya_char_sheet_select_vault_character(character_id: String) {
+    let target = character_id.trim().to_string();
+    if target.is_empty() {
+        sync_character_sheet_toolbar_dom();
+        return;
+    }
+    load_and_bind_vault_character(target);
+}
+
+/// Loads a saved character from `saved_vault_list` into the active Character Sheet and binds it to the session.
 #[wasm_bindgen]
 pub fn satya_char_sheet_load_saved(character_id: String) {
     let target = if character_id.trim().is_empty() {
@@ -691,21 +820,7 @@ pub fn satya_char_sheet_load_saved(character_id: String) {
     if target.is_empty() {
         return;
     }
-    with_state_mut(|st| {
-        if let Some(found) = st
-            .character_sheet
-            .saved_vault_list
-            .iter()
-            .find(|c| c.character_id == target)
-            .cloned()
-        {
-            let name = found.character_name.clone();
-            st.character_sheet.apply_character_sheet_record(&found);
-            st.character_sheet.vault_feedback = format!("Loaded '{}' from Character Vault.", name);
-        }
-    });
-    render_character_sheet();
-    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    load_and_bind_vault_character(target);
 }
 
 /// Binds the current character sheet to the active session (`POST /api/characters/{id}/bind-session`)
@@ -713,22 +828,36 @@ pub fn satya_char_sheet_load_saved(character_id: String) {
 #[wasm_bindgen]
 pub fn satya_char_sheet_bind_session() {
     spawn_local(async move {
-        let (tok_opt, session_opt, char_id, char_name): (
+        let (tok_opt, session_opt, char_id, char_name, is_saved_in_vault, record): (
             Option<String>,
             Option<String>,
             String,
             String,
+            bool,
+            CharacterSheetRecord,
         ) = with_state(|st| {
             let cid = if st.character_sheet.character_id.trim().is_empty() {
                 format!("char-{}", st.character_sheet.preset_id)
             } else {
                 st.character_sheet.character_id.clone()
             };
+            let uid = st
+                .user
+                .as_ref()
+                .map(|u| u.user_id.clone())
+                .unwrap_or_else(|| "local-operator".to_string());
+            let in_vault = st
+                .character_sheet
+                .saved_vault_list
+                .iter()
+                .any(|c| c.character_id == cid);
             (
                 st.auth_token.clone(),
                 st.session_id.clone(),
                 cid,
                 st.character_sheet.character_name.clone(),
+                in_vault,
+                st.character_sheet.to_character_sheet_record(&uid),
             )
         });
         let (Some(tok), Some(session_id)) = (tok_opt, session_opt) else {
@@ -741,29 +870,73 @@ pub fn satya_char_sheet_bind_session() {
             return;
         };
 
-        let url = format!("/api/characters/{char_id}/bind-session");
-        let req = BindCharacterSessionRequest {
-            session_id: session_id.clone(),
+        let bind_res = if is_saved_in_vault {
+            let url = format!("/api/characters/{char_id}/bind-session");
+            let req = BindCharacterSessionRequest {
+                session_id: session_id.clone(),
+            };
+            match fetch_json::<_, SaveCharacterResponse>("POST", &url, Some(&tok), Some(&req)).await
+            {
+                Ok(resp) => Ok(resp),
+                Err(_) => {
+                    let save_req = SaveCharacterRequest {
+                        character: record,
+                        session_id: Some(session_id.clone()),
+                        bind_to_session: true,
+                    };
+                    fetch_json::<_, SaveCharacterResponse>(
+                        "POST",
+                        "/api/characters",
+                        Some(&tok),
+                        Some(&save_req),
+                    )
+                    .await
+                }
+            }
+        } else {
+            let save_req = SaveCharacterRequest {
+                character: record,
+                session_id: Some(session_id.clone()),
+                bind_to_session: true,
+            };
+            fetch_json::<_, SaveCharacterResponse>(
+                "POST",
+                "/api/characters",
+                Some(&tok),
+                Some(&save_req),
+            )
+            .await
         };
-        match fetch_json::<_, SaveCharacterResponse>("POST", &url, Some(&tok), Some(&req)).await {
+
+        match bind_res {
             Ok(resp) => {
+                let bound_name = resp.character.character_name.clone();
+                let status = resp.character.verification_status;
                 with_state_mut(|st| {
                     st.character_sheet
                         .apply_character_sheet_record(&resp.character);
+                    st.character_sheet.bound_session_id = Some(session_id.clone());
+                    st.character_sheet.vault_panel_open = false;
+                    if !resp.local_file_path.trim().is_empty() {
+                        st.character_sheet.local_satya_file_path = Some(resp.local_file_path);
+                    }
                     st.character_sheet.vault_feedback = format!(
-                        "Bound '{}' to active session '{}' · Emitted CHARACTER_BOUND_TO_SESSION to Iggy.",
-                        char_name, session_id
+                        "Bound '{bound_name}' to active session '{session_id}' · Emitted CHARACTER_BOUND_TO_SESSION to Iggy."
                     );
+                    st.character_sheet.upsert_vault_record(resp.character);
                 });
                 append_system_notice(&format!(
                     "Operator '{}' bound to session '{}' (Anti-Cheat: {:?})",
-                    char_name, session_id, resp.character.verification_status
+                    char_name, session_id, status
                 ));
+                render_character_sheet();
+                crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+                return;
             }
             Err(err) => {
                 with_state_mut(|st| {
                     st.character_sheet.vault_feedback =
-                        format!("Save the character to Vault first before binding ({err}).");
+                        format!("Could not bind character to session ({err}).");
                 });
             }
         }
@@ -842,6 +1015,7 @@ pub fn satya_char_sheet_upload_asset() {
         };
         match fetch_json::<_, SaveCharacterResponse>("POST", &url, Some(&tok), Some(&req)).await {
             Ok(resp) => {
+                let asset_char_name = resp.character.character_name.clone();
                 with_state_mut(|st| {
                     st.character_sheet
                         .apply_character_sheet_record(&resp.character);
@@ -851,10 +1025,11 @@ pub fn satya_char_sheet_upload_asset() {
                         filename,
                         bytes.len()
                     );
+                    st.character_sheet.upsert_vault_record(resp.character);
                 });
                 append_system_notice(&format!(
                     "Attached multimodal asset '{}' ({:?}) to character '{}'",
-                    filename, asset_kind, resp.character.character_name
+                    filename, asset_kind, asset_char_name
                 ));
             }
             Err(err) => {
@@ -908,36 +1083,102 @@ pub fn satya_open_character_asset(character_id: String, asset_id: String, filena
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wasm_client::character_sheet::format_character_vault_dropdown_options_html;
 
     #[test]
     fn test_should_autosave_character_to_session_guards() {
         let empty = CharacterSheetState::empty();
-        let selected = CharacterSheetState::from_preset("sara_valkyrie");
+        let unbound = CharacterSheetState::from_preset("sara_valkyrie");
+        let mut bound = CharacterSheetState::from_preset("sara_valkyrie");
+        bound.bound_session_id = Some("sess-1".to_string());
 
         assert!(!should_autosave_character_to_session(
             None,
             Some("sess-1"),
-            &selected
+            &bound
         ));
         assert!(!should_autosave_character_to_session(
             Some("tok-1"),
             None,
-            &selected
+            &bound
         ));
         assert!(!should_autosave_character_to_session(
             Some("   "),
             Some("sess-1"),
-            &selected
+            &bound
         ));
         assert!(!should_autosave_character_to_session(
             Some("tok-1"),
             Some("sess-1"),
             &empty
         ));
+        assert!(!should_autosave_character_to_session(
+            Some("tok-1"),
+            Some("sess-1"),
+            &unbound
+        ));
+        assert!(!should_autosave_character_to_session(
+            Some("tok-1"),
+            Some("sess-other"),
+            &bound
+        ));
         assert!(should_autosave_character_to_session(
             Some("tok-1"),
             Some("sess-1"),
-            &selected
+            &bound
         ));
+    }
+
+    #[test]
+    fn test_session_binding_and_vault_toggle_helpers() {
+        let mut sheet = CharacterSheetState::empty();
+        assert!(!sheet.is_session_bound());
+        assert!(sheet.should_show_vault_panel());
+        assert!(sheet.toggle_vault_panel());
+        assert!(!sheet.vault_panel_open);
+
+        sheet = CharacterSheetState::from_preset("sara_valkyrie");
+        assert!(!sheet.is_unselected());
+        assert!(!sheet.is_session_bound());
+        assert!(sheet.should_show_vault_panel());
+        assert!(sheet.toggle_vault_panel());
+
+        sheet.bound_session_id = Some("sess-42".to_string());
+        assert!(sheet.is_session_bound());
+        assert!(!sheet.should_show_vault_panel());
+        assert!(sheet.toggle_vault_panel());
+        assert!(sheet.should_show_vault_panel());
+        assert!(!sheet.toggle_vault_panel());
+        assert!(!sheet.should_show_vault_panel());
+    }
+
+    #[test]
+    fn test_vault_dropdown_options_only_list_vault_records() {
+        let mut sheet = CharacterSheetState::empty();
+        let empty_opts = format_character_vault_dropdown_options_html(&sheet);
+        assert!(empty_opts.contains(r#"<option value="" selected>Choose Character</option>"#));
+        assert!(!empty_opts.contains("sara_valkyrie"));
+        assert!(!empty_opts.contains("custom_wizard"));
+
+        let sara_rec = CharacterSheetState::from_preset("sara_valkyrie")
+            .to_character_sheet_record("usr-1");
+        let mateo_rec = CharacterSheetState::from_preset("mateo_vance")
+            .to_character_sheet_record("usr-1");
+        sheet.upsert_vault_record(mateo_rec.clone());
+        sheet.upsert_vault_record(sara_rec.clone());
+
+        let populated_unselected = format_character_vault_dropdown_options_html(&sheet);
+        assert!(populated_unselected.contains(r#"<option value="" selected>Choose Character</option>"#));
+        assert!(populated_unselected.contains(&format!(r#"value="{}""#, sara_rec.character_id)));
+        assert!(populated_unselected.contains(&format!(r#"value="{}""#, mateo_rec.character_id)));
+        assert!(!populated_unselected.contains("priya_nair"));
+
+        sheet.apply_character_sheet_record(&mateo_rec);
+        let populated_selected = format_character_vault_dropdown_options_html(&sheet);
+        assert!(!populated_selected.contains(r#"<option value="" selected>"#));
+        assert!(populated_selected.contains(&format!(
+            r#"<option value="{}" selected>"#,
+            mateo_rec.character_id
+        )));
     }
 }

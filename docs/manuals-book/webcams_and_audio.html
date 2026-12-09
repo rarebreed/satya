@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Web Cams, P2P Audio &amp; Session Roster — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="2"
+  data-part-label="Part II: Core Workspace Panes"
+  data-chapter-num="6"
+  data-chapter-title="Web Cams, P2P Audio &amp; Session Roster"
+  data-chapter-id="webcams_and_audio"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part II &middot; Web Cams, P2P Audio &amp; Session Roster</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link active">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="web-cams-p2p-audio-session-roster-webrtc-card">Web Cams, P2P Audio &amp; Session Roster (<code class="rules-inline-code">#webrtc-card</code>)</h1><p>The <strong>Web Cams</strong> pane in the right column manages peer-to-peer WebRTC video/audio streams, local Voice Activity Detection (<code class="rules-inline-code">VAD</code>) prosody telemetry, and the live <strong>Session Roster</strong>.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/07_webcams_and_roster.png" alt="Web Cams Pane with Local Preview, VAD Readout &amp; Session Roster" loading="lazy"/><figcaption class="rules-figcaption">Web Cams Pane with Local Preview, VAD Readout &amp; Session Roster</figcaption></figure><hr class="rules-divider"/><h2 id="1-header-layout-controls">1. Header Layout Controls</h2><div class="rules-table-wrap"><table class="rules-table"><thead><tr><th>Button</th><th>ID</th><th>Purpose</th></tr></thead><tbody><tr><td><strong>2 Cols / 1 Col</strong></td><td><code class="rules-inline-code">#btn-toggle-webcam-cols</code></td><td>Switches <code class="rules-inline-code">#video-grid</code> between a single vertical stack (<code class="rules-inline-code">1</code> column) and a compact <code class="rules-inline-code">2</code>-column grid.</td></tr><tr><td><strong>Float</strong></td><td><code class="rules-inline-code">#btn-toggle-webcam-float</code></td><td>Detaches Web Cams into a floating draggable window (drag <code class="rules-inline-code">#webrtc-drag-header</code> or use keyboard arrows when focused).</td></tr><tr><td><strong>Collapse ▸</strong></td><td><code class="rules-inline-code">#btn-toggle-webcam-drawer</code></td><td>Slides Web Cams into the right-edge drawer rail (<code class="rules-inline-code">#webcam-drawer-rail</code>), displaying a live participant count badge (<code class="rules-inline-code">#webcam-drawer-count-badge</code>).</td></tr></tbody></table></div><hr class="rules-divider"/><h2 id="2-media-session-controls">2. Media &amp; Session Controls</h2><div class="rules-table-wrap"><table class="rules-table"><thead><tr><th>Button</th><th>ID</th><th>Behavior</th></tr></thead><tbody><tr><td><strong>Enable Cam/Mic</strong></td><td><code class="rules-inline-code">window.satyaStartCamera()</code></td><td>Requests browser camera and microphone permissions, starts the <code class="rules-inline-code">#local-video</code> preview tile, and negotiates WebRTC peer streams with other session participants.</td></tr><tr><td><strong>Mute Mic</strong></td><td><code class="rules-inline-code">#btn-mute-audio</code></td><td>Toggles your local microphone audio track on/off without tearing down the WebRTC connection.</td></tr><tr><td><strong>Mute Video</strong></td><td><code class="rules-inline-code">#btn-mute-video</code></td><td>Toggles your local camera video track on/off while keeping audio active.</td></tr><tr><td><strong>Log VAD Turn</strong></td><td><code class="rules-inline-code">window.satyaEmitProsodySample()</code></td><td>Emits a Voice Activity Detection / prosody telemetry sample from your microphone (<code class="rules-inline-code">#vad-energy-readout</code> displays live <code class="rules-inline-code">RMS: 0.00</code> energy).</td></tr><tr><td><strong>Disconnect</strong></td><td><code class="rules-inline-code">#btn-workspace-disconnect</code></td><td>Leaves the current session (<code class="rules-inline-code">leave_session</code>) and closes active WebRTC/WebSocket streams while keeping your account logged in.</td></tr></tbody></table></div><hr class="rules-divider"/><h2 id="3-video-grid-session-roster">3. Video Grid &amp; Session Roster</h2><ul class="rules-list"><li><strong>Video Grid (<code class="rules-inline-code">#video-grid</code>)</strong>: Shows your <strong>Local Preview</strong> tile (<code class="rules-inline-code">#local-participant-label</code> + <code class="rules-inline-code">#vad-energy-readout</code>) alongside remote peer tiles as players connect.</li><li><strong>Session Roster (<code class="rules-inline-code">#roster-list</code>)</strong>: Live chips showing every connected participant, their session role (<code class="rules-inline-code">GM</code>, <code class="rules-inline-code">SOLO_GM</code>, <code class="rules-inline-code">PLAYER</code>, <code class="rules-inline-code">OBSERVER</code>, <code class="rules-inline-code">AI_GM</code>, <code class="rules-inline-code">AI_PLAYER</code>), and active presence.</li></ul></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="task_roller.html">&larr; Previous: Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a class="book-pager-btn" href="tab_maps.html">Next: Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

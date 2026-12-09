@@ -184,9 +184,20 @@ pub(crate) fn replay_session_history_snapshot(history: Option<SessionHistorySnap
         if let Some(sheet) = hist.bound_character.as_ref() {
             with_state_mut(|st| {
                 st.character_sheet.apply_character_sheet_record(sheet);
+                st.character_sheet.bound_session_id = st.session_id.clone();
+                st.character_sheet.vault_panel_open = false;
+                st.character_sheet.upsert_vault_record(sheet.clone());
             });
             render_character_sheet();
             crate::wasm_client::combat_tracker::sync_character_sheet_conditions_locally();
+        } else {
+            with_state_mut(|st| {
+                let saved_vault = std::mem::take(&mut st.character_sheet.saved_vault_list);
+                st.character_sheet =
+                    crate::wasm_client::character_sheet::CharacterSheetState::empty();
+                st.character_sheet.saved_vault_list = saved_vault;
+            });
+            render_character_sheet();
         }
 
         if !hist.chat_events.is_empty() || !hist.mechanics_events.is_empty() {
@@ -201,6 +212,7 @@ pub(crate) fn replay_session_history_snapshot(history: Option<SessionHistorySnap
     satya_refresh_gm_documents();
     satya_refresh_gm_memories();
     satya_refresh_npcs_tab();
+    crate::wasm_client::character_sheet_vault::refresh_character_vault(false);
 }
 
 /// Fetches the authenticated user's saved sessions from `GET /api/sessions/saved`,

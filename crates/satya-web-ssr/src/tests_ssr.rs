@@ -442,6 +442,7 @@ fn test_character_wizard_and_sheet_roundtrip() {
         "wiz-char-name-input",
         "wizard-stage-container",
         "char-sheet-preset-select",
+        "btn-char-sheet-vault-toggle",
         "char-sheet-stage-container",
         "char-sheet-status-pill",
         "char-sheet-vault-bar",
@@ -451,15 +452,28 @@ fn test_character_wizard_and_sheet_roundtrip() {
         assert!(html.contains(&format!(r#"id="{id}""#)));
     }
     assert!(html.contains(r#"<option value="" selected>Choose Character</option>"#));
+    assert!(!html.contains(r#"<option value="sara_valkyrie">"#));
     assert!(html.contains("No Character Selected"));
     assert!(!html.contains("Orbital Med-Assault Operator (Valkyrie Exo-Rig)"));
+    assert!(!html.contains(r#"class="char-dossier-banner""#));
+    assert!(!html.contains(r#"id="char-human-hit-svg""#));
 
     let empty_default = satya_web::wasm_client::CharacterSheetState::default();
     assert!(empty_default.is_unselected());
+    assert!(!empty_default.is_session_bound());
     assert!(satya_web::wasm_client::CharacterSheetState::from_preset("").is_unselected());
-    let sara_html = satya_web::wasm_client::format_character_sheet_html(
-        &satya_web::wasm_client::CharacterSheetState::from_preset("sara_valkyrie"),
-    );
+
+    let mut sara_sheet = satya_web::wasm_client::CharacterSheetState::from_preset("sara_valkyrie");
+    assert!(!sara_sheet.is_session_bound());
+    let sara_unbound_html = satya_web::wasm_client::format_character_sheet_html(&sara_sheet);
+    assert!(sara_unbound_html.contains(r#"id="char-sheet-vault-bar""#));
+    assert!(!sara_unbound_html.contains("char-dossier-banner"));
+    assert!(!sara_unbound_html.contains(r#"id="char-human-hit-svg""#));
+
+    sara_sheet.bound_session_id = Some("sess-test".to_string());
+    assert!(sara_sheet.is_session_bound());
+    let sara_html = satya_web::wasm_client::format_character_sheet_html(&sara_sheet);
+    assert!(!sara_html.contains(r#"id="char-sheet-vault-bar""#));
     for id in [
         "char-human-hit-svg",
         "char-equip-carry-svg",
@@ -474,6 +488,21 @@ fn test_character_wizard_and_sheet_roundtrip() {
         "char-sheet-notes-textarea",
     ] {
         assert!(sara_html.contains(&format!(r#"id="{id}""#)));
+    }
+    let idx_s1 = sara_html.find("1. Status Tracker").expect("missing 1. Status Tracker");
+    let idx_s2 = sara_html
+        .find("2. Complete 35-Characteristic Profile")
+        .expect("missing 2. Complete 35-Characteristic Profile");
+    let idx_s3 = sara_html.find("3. Innate Talents").expect("missing 3. Innate Talents");
+    let idx_s4 = sara_html
+        .find("4. Operator Equipment Loadout")
+        .expect("missing 4. Operator Equipment Loadout");
+    let idx_s5 = sara_html
+        .find("5. Operator Field Notes")
+        .expect("missing 5. Operator Field Notes");
+    assert!(idx_s1 < idx_s2 && idx_s2 < idx_s3 && idx_s3 < idx_s4 && idx_s4 < idx_s5);
+    for sub in ["4A.", "4B.", "4C.", "4D.", "4E."] {
+        assert!(sara_html.contains(sub), "missing equipment subsection {sub}");
     }
     assert!(html.contains("Method 1: Roll 2d4 + 3d5 (Drop Lowest d5)"));
     assert!(html.contains("Method 2: Roll 2d4 + 2d5 Pool (Keep Highest)"));
@@ -602,6 +631,8 @@ fn test_character_wizard_and_sheet_roundtrip() {
     assert!(step6_html.contains("OODA Initiative"));
 
     let mut sheet = satya_web::wasm_client::CharacterSheetState::from_preset("mateo_vance");
+    sheet.bound_session_id = Some("sess-mateo".to_string());
+    sheet.vault_panel_open = true;
     assert_eq!(sheet.character_name, "Mateo Vance");
     let zone_idx = satya_engine::HitLocationId::ChestRibcageLungs as usize;
     sheet.hit_zones[zone_idx].wound_tier = 3;

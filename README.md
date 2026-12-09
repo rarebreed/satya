@@ -173,7 +173,7 @@ flowchart LR
 | [`crates/satya-storage`](crates/satya-storage) | Apache Iggy Write-Ahead Log & offset-tracked Avro micro-batch telemetry sink. |
 | [`crates/satya-py`](crates/satya-py) & [`src/satya_ml`](src/satya_ml) | PyO3 native extension + LangGraph stateful AI GM & AI Player services (local Ollama or BYOK cloud LLMs + Vision) + PyLance hybrid BM25/vector RAG. |
 | [`notebooks/`](notebooks/satya_rules_book.py) | Interactive Marimo Rules Book (`satya_rules_book.py`) and live `2d20xN` cascade probability explorer (`dice_probability_distributions.py`). |
-| [`docs/`](docs/ttrpg/SUMMARY.md) | Canonical [18-Chapter TTRPG Rules Book](docs/ttrpg/SUMMARY.md), [**Guided Play Examples**](docs/ttrpg-examples/README.md), [**Awakened Campaign Bible**](docs/campaign/SUMMARY.md), and [Technical Docs](docs/technical/satya-web/README.md). |
+| [`docs/`](docs/ttrpg/SUMMARY.md) | Canonical [18-Chapter TTRPG Rules Book](docs/ttrpg/SUMMARY.md), [**Guided Play Examples**](docs/ttrpg-examples/README.md), [**Awakened Campaign Bible**](docs/campaign/SUMMARY.md), [**User Manuals**](docs/manuals/README.md) ([AI GM User Guide](docs/manuals/ai-gm-user-guide.md)), and [Technical Docs](docs/technical/satya-web/README.md). |
 
 ---
 

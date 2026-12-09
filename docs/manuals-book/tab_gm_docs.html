@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="3"
+  data-part-label="Part III: Tabletop Notebook Tabs"
+  data-chapter-num="16"
+  data-chapter-title="Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories"
+  data-chapter-id="tab_gm_docs"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part III &middot; Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link active">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="tab-10-gm-docs-scenario-director-omnisearch-memories-notebook-pane-docs">Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories (<code class="rules-inline-code">#notebook-pane-docs</code>)</h1><p>The <strong>GM Docs</strong> tab is the Human GM and Solo Co-GM command center for pacing the <strong>AI GM Scenario Director</strong>, searching across every session data source with <strong>GM Archivist Omnisearch</strong>, uploading private <code class="rules-inline-code">GM_ONLY</code> documents (including via <strong>Google Drive Picker</strong>), and pinning persistent <strong>GM Memory Notes</strong>.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/18_tab_gm_docs_director.png" alt="GM Docs Tab — Scenario Director, Omnisearch, Document Vault &amp; Memories" loading="lazy"/><figcaption class="rules-figcaption">GM Docs Tab — Scenario Director, Omnisearch, Document Vault &amp; Memories</figcaption></figure><hr class="rules-divider"/><h2 id="1-scenario-campaign-director-scenario-director-designer-panel">1. Scenario &amp; Campaign Director (<code class="rules-inline-code">#scenario-director-designer-panel</code>)</h2><p>Tune how proactively the AI GM drives story momentum without railroading:</p><ul class="rules-list"><li><strong>Quick Dial Presets</strong>: One-click chips (<code class="rules-inline-code">Balanced Mix</code>, <code class="rules-inline-code">Combat &amp; Tactical Heavy</code>, <code class="rules-inline-code">Intrigue &amp; High Drama</code>, <code class="rules-inline-code">Investigation &amp; Heist</code>).</li><li><strong>Director Flow Mode (<code class="rules-inline-code">#scenario-flow-mode</code>)</strong>:<div class="rules-sublist-item">• <code class="rules-inline-code">Hybrid</code>: Alternates between adapting your planned milestones and sampling emergent weighted events.</div><div class="rules-sublist-item">• <code class="rules-inline-code">Scenario-Driven</code>: Adapts overarching plot milestones organically to player choices and locations.</div><div class="rules-sublist-item">• <code class="rules-inline-code">Free-Form Sandbox</code>: Samples purely from the 12 Event Probability Dials.</div></li><li><strong>Campaign Premise (<code class="rules-inline-code">#scenario-premise</code>)</strong> &amp; <strong>Planned Scenario Milestones (<code class="rules-inline-code">#scenario-planned-beats</code>)</strong> (one beat per line).</li><li><strong>Per-Turn Emergent Beat Probability (<code class="rules-inline-code">#scenario-beat-prob</code>, <code class="rules-inline-code">0–100%</code>)</strong> &amp; <strong>Max Rabbit-Hole Turn Ceiling (<code class="rules-inline-code">#scenario-beat-interval</code>, <code class="rules-inline-code">1–20</code> turns)</strong>.</li><li><strong>12 Event Probability Dials (<code class="rules-inline-code">0–100</code>)</strong>: Raise weights for pillars you want more of, or set any dial to <strong><code class="rules-inline-code">0</code></strong> to disable that event type completely.</li><li><strong>Save &amp; Pin Scenario Director Config (<code class="rules-inline-code">#btn-save-scenario-director</code>)</strong>: Persists configuration to <code class="rules-inline-code">mem-scenario-director</code> in SQLite when <strong>Persist Scenario Director Config</strong> (<code class="rules-inline-code">#scenario-persistent</code>) is checked.</li></ul><hr class="rules-divider"/><h2 id="2-gm-archivist-omnisearch">2. GM Archivist Omnisearch</h2><p>Search across every live and saved source (<code class="rules-inline-code">#gm-omnisearch-input</code>) filtered by <strong>Lookup Scope (<code class="rules-inline-code">#gm-omnisearch-scope</code>)</strong>: <code class="rules-inline-code">ALL</code>, <code class="rules-inline-code">RULES</code>, <code class="rules-inline-code">GM_DOCS</code>, <code class="rules-inline-code">GM_MEMORY</code>, <code class="rules-inline-code">CHARACTERS</code>, <code class="rules-inline-code">NPCS</code>, <code class="rules-inline-code">LORE</code>, <code class="rules-inline-code">COMBAT</code>, or <code class="rules-inline-code">MAP</code>. Click any hit in <code class="rules-inline-code">#gm-omnisearch-results</code> to open the full entry in the <code class="rules-inline-code">#gm-archivist-modal</code> reader.</p><hr class="rules-divider"/><h2 id="3-gm-only-documents-local-files-google-drive-picker">3. <code class="rules-inline-code">GM_ONLY</code> Documents (Local Files &amp; Google Drive Picker)</h2><p>Upload confidential GM briefs, NPC notes, or player backstories (<code class="rules-inline-code">Player -&gt; GM &amp; AI GM Only</code>):</p><ul class="rules-list"><li><strong>Local File (<code class="rules-inline-code">#gm-doc-file-input</code>)</strong>: Upload <code class="rules-inline-code">.txt</code>, <code class="rules-inline-code">.md</code>, <code class="rules-inline-code">.markdown</code>, <code class="rules-inline-code">.csv</code>, or <code class="rules-inline-code">.tsv</code> (<code class="rules-inline-code">&lt;= 32 KB</code>), paste directly into <code class="rules-inline-code">#gm-doc-content</code>, or load the <strong>Demo Presets</strong> (<code class="rules-inline-code">Sara Dossier</code> / <code class="rules-inline-code">Squad Loadout</code>).</li><li><strong>Google Docs / Sheets (<code class="rules-inline-code">drive.file</code> Single-File Scope)</strong>: Switch <code class="rules-inline-code">#gm-doc-source</code> to <code class="rules-inline-code">Google Doc</code> or <code class="rules-inline-code">Google Sheet</code>, paste a file ID/URL or click <strong>Pick from Google Drive (<code class="rules-inline-code">drive.file</code>)...</strong> (<code class="rules-inline-code">#btn-google-picker</code>; configure optional Client ID / Picker API Key via <code class="rules-inline-code">#btn-toggle-google-oauth-cfg</code> if not set in <code class="rules-inline-code">config/storage.toml</code>).</li><li><strong>Persistence &amp; Campaign Tag</strong>: Check <strong>Persist across sessions</strong> (<code class="rules-inline-code">#gm-doc-persistent</code>) and optionally set a <strong>Campaign Tag / Scope</strong> (<code class="rules-inline-code">#gm-doc-campaign-tag</code>) to share documents across multiple sessions in a campaign.</li><li><strong>Sanitization</strong>: HTML, embedded images, and prompt-injection markers are automatically neutralized on ingest.</li></ul><hr class="rules-divider"/><h2 id="4-persistent-gm-memory-notes-pinned-ai-gm-facts">4. Persistent GM Memory Notes &amp; Pinned AI GM Facts</h2><p>Record structured facts (<code class="rules-inline-code">&lt;= 16 KB</code>) shared between Human GMs and the AI GM:</p><ul class="rules-list"><li><strong>Title (<code class="rules-inline-code">#gm-memory-title</code>)</strong>, <strong>Category (<code class="rules-inline-code">#gm-memory-category</code>)</strong> (<code class="rules-inline-code">SCENE_STATE</code>, <code class="rules-inline-code">NPC_SECRET</code>, <code class="rules-inline-code">QUEST_HOOK</code>, <code class="rules-inline-code">RULING</code>, <code class="rules-inline-code">ROLLING_SUMMARY</code>), and <strong>Content (<code class="rules-inline-code">#gm-memory-content</code>)</strong>.</li><li><strong>Pin to AI GM Core Working Memory (<code class="rules-inline-code">#gm-memory-pinned</code>)</strong>: Keeps the note visible inside the AI GM&#39;s <code class="rules-inline-code">[GM Vault &amp; Session Index]</code> on every turn, even after long chat threads are compacted.</li><li><strong>Persist across sessions (<code class="rules-inline-code">#gm-memory-persistent</code>)</strong>: Stores the note permanently in SQLite (<code class="rules-inline-code">data/auth/users.db</code>) so it survives logouts and server restarts.</li></ul></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="tab_rules_and_lore.html">&larr; Previous: Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a class="book-pager-btn" href="tab_apache_iggy.html">Next: Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry) &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

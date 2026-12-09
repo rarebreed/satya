@@ -259,6 +259,14 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                     >
                         "Open Awakened Campaign Book"
                     </a>
+                    <a
+                        href="/manuals-book/index.html"
+                        target="_blank"
+                        rel="noopener"
+                        class="btn btn-sm btn-secondary"
+                    >
+                        "Open User Manuals"
+                    </a>
                 </div>
             </div>
             <div

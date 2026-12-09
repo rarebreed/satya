@@ -680,6 +680,15 @@ pub fn HeaderBar() -> impl IntoView {
                                     <span class="stat-note">"Off by default. Deployment Admin telemetry interface only (not needed for players or GMs)."</span>
                                 </div>
                             </div>
+                            <a
+                                id="link-menu-user-manuals"
+                                href="/manuals-book/index.html"
+                                target="_blank"
+                                rel="noopener"
+                                class="btn btn-sm btn-secondary"
+                            >
+                                "User Manuals ↗"
+                            </a>
                             <button
                                 type="button"
                                 id="btn-menu-logout"

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry) — Satya User Manuals</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="manuals"
+  data-default-theme="tactical-hud"
+  data-book-theme="tactical-hud"
+  data-book-view="spread"
+  data-book-header="SATYA // USER MANUALS"
+  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
+  data-book-footer-right="SATYA // USER MANUALS"
+  data-book-notes-label="Operator Field Manual // Notes"
+  data-part-index="3"
+  data-part-label="Part III: Tabletop Notebook Tabs"
+  data-chapter-num="17"
+  data-chapter-title="Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)"
+  data-chapter-id="tab_apache_iggy"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
+      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
+      <span class="toolbar-crumb">Part III &middot; Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // USER MANUALS</div>
+      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="index.html" class="book-nav-link ">0. Manual Overview &amp; Workspace Tour</a><div class="book-nav-part">Part I: Getting Started, Settings &amp; AI GM</div><a href="getting_started_and_lobby.html" class="book-nav-link">1. Getting Started, Authentication &amp; Campaign Lobby</a><a href="settings_and_menu.html" class="book-nav-link">2. Header Bar, Hamburger Menu &amp; All Settings</a><a href="ai_gm_user_guide.html" class="book-nav-link">3. AI GM User Guide &amp; Session Persistence Walkthrough<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><div class="book-nav-part">Part II: Core Workspace Panes</div><a href="session_chat.html" class="book-nav-link">4. Session Chat (Markdown, IC/OOC, Whispers &amp; Commands)</a><a href="task_roller.html" class="book-nav-link">5. Task Resolution &amp; Action Pool (2d20xN &amp; T/C/F Triad)</a><a href="webcams_and_audio.html" class="book-nav-link">6. Web Cams, P2P Audio &amp; Session Roster</a><div class="book-nav-part">Part III: Tabletop Notebook Tabs</div><a href="tab_maps.html" class="book-nav-link">7. Tab 1: Tactical Maps, Draft Mode &amp; Battlemap Editor</a><a href="tab_3d_dice.html" class="book-nav-link">8. Tab 2: 3D Dice Tray, Materials &amp; Pair Palette</a><a href="tab_3d_model.html" class="book-nav-link">9. Tab 3: 3D Model Viewer &amp; glTF (.glb) Export/Import</a><a href="tab_character_sheet.html" class="book-nav-link">10. Tab 4: Character Sheet / Status &amp; Character Vault</a><a href="tab_character_wizard.html" class="book-nav-link">11. Tab 5: 6-Step Character Creation Wizard</a><a href="tab_equipment_builder.html" class="book-nav-link">12. Tab 6: Modular Equipment Builder</a><a href="tab_npc_list.html" class="book-nav-link">13. Tab 7: NPC List, Starter Catalog &amp; Quick Roll-Up Generator</a><a href="tab_combat_tracker.html" class="book-nav-link">14. Tab 8: Combat Tracker &amp; Count-Up Tick Timeline</a><a href="tab_rules_and_lore.html" class="book-nav-link">15. Tab 9: Rules Book &amp; Awakened Campaign Lore Reader</a><a href="tab_gm_docs.html" class="book-nav-link">16. Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories<span class="book-vis-badge book-vis-badge--arc2">GM / SOLO</span></a><a href="tab_apache_iggy.html" class="book-nav-link active">17. Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry)<span class="book-vis-badge book-vis-badge--gm">ADMIN</span></a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article"><h1 id="tab-11-apache-iggy-topics-pylance-admin-telemetry-notebook-pane-iggy">Tab 11: Apache Iggy, Topics &amp; PyLance (Admin Telemetry, <code class="rules-inline-code">#notebook-pane-iggy</code>)</h1><p>The <strong>Apache Iggy, Topics &amp; PyLance</strong> tab is an <strong>opt-in Deployment Admin telemetry inspector</strong>. It is hidden by default because Players and GMs never need it during normal play.</p><figure class="rules-figure"><img class="rules-image" src="../assets/manuals/19_tab_apache_iggy.png" alt="Apache Iggy, Topics &amp; PyLance Admin Telemetry Tab" loading="lazy"/><figcaption class="rules-figcaption">Apache Iggy, Topics &amp; PyLance Admin Telemetry Tab</figcaption></figure><hr class="rules-divider"/><h2 id="1-enabling-the-tab">1. Enabling the Tab</h2><p>Open <strong>Hamburger Menu → Settings → Advanced</strong> and check <strong><code class="rules-inline-code">Show Apache Iggy, Topics &amp; PyLance Tab</code></strong> (<code class="rules-inline-code">#menu-show-iggy-tab</code>). Your preference is saved in <code class="rules-inline-code">localStorage</code>.</p><hr class="rules-divider"/><h2 id="2-admin-access-controls">2. Admin Access &amp; Controls</h2><ul class="rules-list"><li><strong>Admin Requirement</strong>: Only accounts listed in <code class="rules-inline-code">bootstrap_admins</code> / with <code class="rules-inline-code">ADMIN</code> privileges see the live metrics card (<code class="rules-inline-code">#admin-inspector-card</code>). Non-admin users see <code class="rules-inline-code">#iggy-non-admin-notice</code>.</li><li><strong>Refresh (<code class="rules-inline-code">window.satyaRefreshMetrics()</code>)</strong>: Reloads live topic names, message offsets, and CRC-64-AVRO schema fingerprints in <code class="rules-inline-code">#topic-metrics-table</code>.</li><li><strong>Flush Avro Batches Now (<code class="rules-inline-code">window.satyaFlushBatches()</code>)</strong>: Triggers an immediate <code class="rules-inline-code">.avro</code> micro-batch flush from the <code class="rules-inline-code">satya-storage</code> WAL sink for downstream PyLance ingestion (<code class="rules-inline-code">data/lance/*.lance</code>).</li></ul></article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="tab_gm_docs.html">&larr; Previous: Tab 10: GM Docs, Scenario Director, Omnisearch &amp; Memories</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

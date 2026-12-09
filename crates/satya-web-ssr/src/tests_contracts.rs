@@ -125,10 +125,12 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
     let empty_sheet_html = satya_web::wasm_client::default_character_sheet_html();
     combined_html.push('\n');
     combined_html.push_str(&empty_sheet_html);
-    let sheet = satya_web::wasm_client::CharacterSheetState::from_preset("sara_valkyrie");
+    let mut sheet = satya_web::wasm_client::CharacterSheetState::from_preset("sara_valkyrie");
+    combined_html.push('\n');
+    combined_html.push_str(&satya_web::wasm_client::format_character_sheet_html(&sheet));
+    sheet.bound_session_id = Some("sess-contract".to_string());
     for section in [
         "ALL",
-        "VAULT",
         "STATUS",
         "STATS",
         "SKILLS",
@@ -137,6 +139,9 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
     ] {
         let mut s = sheet.clone();
         s.section_filter = section.to_string();
+        if section == "ALL" {
+            s.vault_panel_open = true;
+        }
         if section == "EQUIPMENT" {
             s.selected_equip_zone = Some("chest".to_string());
         }
@@ -887,6 +892,11 @@ fn test_phase2_psyche_9_linnea_cho_and_faction_templates() {
     assert_eq!(sheet.characteristics.cps, 17);
     assert_eq!(sheet.faction_id.as_deref(), Some("SATYANG"));
     assert_eq!(sheet.faction_archetype.as_deref(), Some("SATYANG_MANJUSRI"));
+    let unbound_html = satya_web::wasm_client::format_character_sheet_html(&sheet);
+    assert!(unbound_html.contains(r#"id="char-sheet-vault-bar""#));
+    assert!(!unbound_html.contains("Psyche Profile"));
+
+    sheet.bound_session_id = Some("sess-linnea".to_string());
     let sheet_html = satya_web::wasm_client::format_character_sheet_html(&sheet);
     assert!(sheet_html.contains("Satyang"));
     assert!(sheet_html.contains("Psyche Profile (9 Bipolar Disposition Traits"));
@@ -953,7 +963,7 @@ fn test_phase2_psyche_9_linnea_cho_and_faction_templates() {
     assert!(step4_html.contains(r#"id="wiz-s3-life-event-choice""#));
 
     let ssr = render_satya_app_html();
-    assert!(ssr.contains(r#"value="linnea_cho""#));
+    assert!(!ssr.contains(r#"value="linnea_cho""#));
     assert!(ssr.contains(r#"value="SATYANG_MANJUSRI""#));
 }
 

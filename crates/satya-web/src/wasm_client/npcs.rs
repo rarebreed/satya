@@ -926,6 +926,8 @@ pub fn satya_load_selected_npc_to_sheet() {
     };
     with_state_mut(|st| {
         st.character_sheet.apply_character_sheet_record(&sheet);
+        st.character_sheet.bound_session_id = st.session_id.clone();
+        st.character_sheet.vault_panel_open = false;
     });
     render_character_sheet();
     satya_select_notebook_tab("character".to_string());

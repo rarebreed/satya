@@ -84,6 +84,7 @@ notebook-rules = { cmd = "marimo edit notebooks/satya_rules_book.py", depends-on
 notebook-rules-app = { cmd = "marimo run notebooks/satya_rules_book.py", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Alias for rules-book-app: launch the Satya TTRPG Rules Book Marimo web app" }
 build-book = { cmd = "python -m satya_ml.build_rules_book", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Generate static HTML Rules Book pages and catalog.json into docs/book/" }
 build-campaign-book = { cmd = "python -m satya_ml.build_campaign_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML Awakened Campaign Book pages and catalog.json into docs/campaign-book/" }
+build-manuals-book = { cmd = "python -m satya_ml.build_manuals_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML User Manuals Book pages and catalog.json into docs/manuals-book/" }
 check-py-ext = { cmd = "cargo check -p satya-py", description = "Type-check the satya-py PyO3 Python extension crate" }
 gen-stubs = { cmd = "python -m satya_py._stubgen", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Auto-generate src/satya_py/_native.pyi from Rust sources and compiled satya_py._native signatures" }
 check-stubs = { cmd = "python -m satya_py._stubgen --check", env = { PYTHONPATH = "src" }, description = "Verify src/satya_py/_native.pyi matches Rust sources and compiled satya_py._native signatures" }
@@ -102,6 +103,7 @@ build-server-e2e = { cmd = "cargo build --profile e2e -p satya-signaling --bin s
 e2e-install = { cmd = "playwright install chromium", description = "Install Playwright Chromium browser binary for E2E tests" }
 test-e2e = { cmd = "python -m pytest e2e -v", depends-on = ["build-wasm-e2e", "build-server-e2e"], env = { PYTHONPATH = "src" }, description = "Build e2e-hooks Wasm bundle + e2e server and run Playwright grey-box E2E tests" }
 test-e2e-fast = { cmd = "python -m pytest e2e -v", env = { PYTHONPATH = "src" }, description = "Run Playwright E2E tests reusing existing pkg-e2e/ and target/e2e/satya-server" }
+capture-manual-screenshots = { cmd = "python -m satya_ml.capture_manual_screenshots", env = { PYTHONPATH = "src" }, description = "Capture headless Playwright UI screenshots for docs/manuals/ into docs/assets/manuals/" }
 
 [environments]
 default = { solve-group = "default" }

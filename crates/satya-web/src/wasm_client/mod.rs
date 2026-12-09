@@ -375,7 +375,8 @@ macro_rules! for_all_window_callbacks {
             "satyaWizardApplyToSheet" => satya_wizard_apply_to_sheet(),
 
             // Interactive Character Sheet & Anatomical/Physiological/Psyche Status Tracker
-            "satyaCharSheetLoadPreset" => satya_char_sheet_load_preset(String),
+            "satyaCharSheetSelectVaultCharacter" => satya_char_sheet_select_vault_character(String),
+            "satyaCharSheetToggleVault" => satya_char_sheet_toggle_vault(),
             "satyaCharSheetSetSection" => satya_char_sheet_set_section(String),
             "satyaCharSheetSetSkillFilter" => satya_char_sheet_set_skill_filter(String, bool),
             "satyaCharSheetSelectZone" => satya_char_sheet_select_zone(usize),

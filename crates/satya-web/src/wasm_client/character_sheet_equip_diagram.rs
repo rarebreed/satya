@@ -1,5 +1,5 @@
 //! Interactive Front + Side Profile Equipment Carry Figure, Hover Pop-Up Cards,
-//! and Pinned Carry Location Inspector for Character Sheet Section 3.
+//! and Pinned Carry Location Inspector for Character Sheet Section 4.
 //!
 //! Pure HTML/SVG formatters and host-testable location-routing helpers backed directly by
 //! `satya_engine` carry slots, load-bearing rigs, and `LoadoutCarrySummary`.
@@ -148,7 +148,7 @@ impl EquipLoadoutDiagramModel {
     }
 }
 
-/// Resolves the active [`CarryPlacementState`] for an equipped firearm, matching Section 3B defaults.
+/// Resolves the active [`CarryPlacementState`] for an equipped firearm, matching Section 4B defaults.
 #[must_use]
 pub fn resolve_ranged_placement(
     sheet: &CharacterSheetState,
@@ -168,7 +168,7 @@ pub fn resolve_ranged_placement(
         .unwrap_or_else(|| CarryPlacementState::new(def_slot, None))
 }
 
-/// Resolves the active [`CarryPlacementState`] for an equipped melee weapon, matching Section 3C defaults.
+/// Resolves the active [`CarryPlacementState`] for an equipped melee weapon, matching Section 4C defaults.
 #[must_use]
 pub fn resolve_melee_placement(
     sheet: &CharacterSheetState,
@@ -190,7 +190,7 @@ pub fn resolve_melee_placement(
         .unwrap_or_else(|| CarryPlacementState::new(def_slot, None))
 }
 
-/// Resolves the active [`CarryPlacementState`] for an equipped armor profile, matching Section 3D defaults.
+/// Resolves the active [`CarryPlacementState`] for an equipped armor profile, matching Section 4D defaults.
 #[must_use]
 pub fn resolve_armor_placement(
     sheet: &CharacterSheetState,
@@ -204,7 +204,7 @@ pub fn resolve_armor_placement(
         .unwrap_or_else(|| CarryPlacementState::new(CarrySlotKind::WornOnBodyOrHead, None))
 }
 
-/// Resolves defaults `(length_cm, link_mode, placement)` for an equipped field gear item, matching Section 3E.
+/// Resolves defaults `(length_cm, link_mode, placement)` for an equipped field gear item, matching Section 4E.
 #[must_use]
 pub fn resolve_gear_placement(
     sheet: &CharacterSheetState,
@@ -220,7 +220,7 @@ pub fn resolve_gear_placement(
     (def_len, link_mode, placement)
 }
 
-/// Resolves the active [`CarryPlacementState`] for a custom item, matching Section 3E defaults.
+/// Resolves the active [`CarryPlacementState`] for a custom item, matching Section 4E defaults.
 #[must_use]
 pub fn resolve_custom_placement(
     sheet: &CharacterSheetState,
@@ -258,7 +258,7 @@ pub const fn rig_body_zone_key(rig: LoadBearingRigId) -> &'static str {
     }
 }
 
-/// Returns the hotspot key used by a rig entry in Section 3A (`"pack:<CODE>"` or body zone key).
+/// Returns the hotspot key used by a rig entry in Section 4A (`"pack:<CODE>"` or body zone key).
 #[must_use]
 pub fn rig_hotspot_key(rig: LoadBearingRigId) -> String {
     if rig.spec().category == LoadBearingCategory::BackpackOrBag {

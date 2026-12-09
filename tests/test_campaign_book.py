@@ -174,6 +174,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
                 continue
             if target.startswith("../book/"):
                 assert target[len("../book/"):] in existing_rules_html, f"{html_file.name}: missing {href}"
+            elif target == "../manuals-book/index.html":
+                continue
             elif target.endswith(".html"):
                 assert target in existing_campaign_html, f"{html_file.name}: missing {href}"
         for src in re.findall(r'src="([^"]+)"', text):

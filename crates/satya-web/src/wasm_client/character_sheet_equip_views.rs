@@ -1,4 +1,4 @@
-//! Pure HTML formatters for Section 3 of the Character Sheet (`#notebook-pane-character`):
+//! Pure HTML formatters for Section 4 of the Character Sheet (`#notebook-pane-character`):
 //! Load-Bearing Rigs/Holsters/Backpacks, Ranged Firearms (with live Ballistics), Melee Weapons,
 //! Armor Profiles, and Field/Tech/Comms/Hacking/Drone/Mundane Gear with per-location carry tracking.
 //!
@@ -856,7 +856,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         r#"<section class="char-sheet-section" aria-label="Equipment, Load-Bearing, Ranged Weapons, Melee Weapons, Armor &amp; Encumbrance">
             <div class="char-section-header">
                 <div>
-                    <h3>3. Operator Equipment Loadout: Carry Locations, Weapons, Armor &amp; 2035 Gear</h3>
+                    <h3>4. Operator Equipment Loadout: Carry Locations, Weapons, Armor &amp; 2035 Gear</h3>
                     <span class="subtitle">Track item weight, holsters/slings/pockets/packs, access timings (Ticks &amp; seconds), concealment vs. overt signature, and pack-drop encumbrance relief.</span>
                 </div>
                 <div class="btn-row-compact">
@@ -886,7 +886,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>3A. Load-Bearing Equipment: Holsters, Ammo Carriers, Armor Plate Rigs &amp; Backpacks</span>
+                    <span>4A. Load-Bearing Equipment: Holsters, Ammo Carriers, Armor Plate Rigs &amp; Backpacks</span>
                     <div class="btn-row-compact">
                         <select id="char-add-rig-select" aria-label="Add Load-Bearing Rig or Pack">{rig_options}</select>
                         <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_rig', '')">+ Equip Rig / Pack</button>
@@ -912,7 +912,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>3B. Ranged Weapons &amp; Granular Ballistics (2035 &amp; Classic Arsenal)</span>
+                    <span>4B. Ranged Weapons &amp; Granular Ballistics (2035 &amp; Classic Arsenal)</span>
                     <div class="model-controls-row">
                         <label class="inline-label" for="char-ballistic-range-select">
                             <span>Target Range</span>
@@ -951,7 +951,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             <div class="char-tables-two-col">
                 <div class="char-table-card">
                     <div class="char-table-title">
-                        <span>3C. Melee &amp; Unarmed Weapons</span>
+                        <span>4C. Melee &amp; Unarmed Weapons</span>
                         <div class="btn-row-compact">
                             <select id="char-add-melee-select" aria-label="Add Melee Weapon">{melee_options}</select>
                             <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_melee', '')">+ Add Melee</button>
@@ -977,7 +977,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
                 <div class="char-table-card">
                     <div class="char-table-title">
-                        <span>3D. Armor Profiles (PR vs. BABT)</span>
+                        <span>4D. Armor Profiles (PR vs. BABT)</span>
                         <div class="btn-row-compact">
                             <select id="char-add-armor-select" aria-label="Add Armor">{armor_options}</select>
                             <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_armor', '')">+ Equip Armor</button>
@@ -1004,7 +1004,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
             <div class="char-table-card">
                 <div class="char-table-title">
-                    <span>3E. Field Tech, Comms, Hacking, Drone Control, Ordnance &amp; Mundane EDC</span>
+                    <span>4E. Field Tech, Comms, Hacking, Drone Control, Ordnance &amp; Mundane EDC</span>
                     <div class="btn-row-compact">
                         <select id="char-add-gear-select" aria-label="Add Field Gear">{gear_options}</select>
                         <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_gear', '')">+ Add Gear</button>
