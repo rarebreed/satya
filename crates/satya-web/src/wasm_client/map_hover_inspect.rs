@@ -14,7 +14,12 @@ use crate::wasm_client::map_2d_art::battlemap_theme_for_preset;
 use crate::wasm_client::map_2d_art_overlay::sync_battlemap_svg_host;
 use crate::wasm_client::map_3d::{
     TacticalMapUiState, format_map_tactical_hud_html, mark_map_wgpu_dirty,
-    refresh_map_wgpu_if_active, with_map_ui, with_map_ui_mut,
+    refresh_map_wgpu_if_active, sync_map_fov_toggle_dom, with_map_ui, with_map_ui_mut,
+};
+use crate::wasm_client::map_3d_input::{
+    arrow_key_bit, build_selected_token_facing_sync_request, compass_facing_from_arrow_mask,
+    facing_deg_toward_point, local_user_is_observer_in_session, post_move_token_if_in_session,
+    satya_toggle_map_fov, set_selected_token_facing_local,
 };
 use satya_maps::tactical_map_geom::{MapHoverCategory, MapHoverInspection, inspect_map_point};
 use wasm_bindgen::JsCast;
@@ -236,6 +241,21 @@ pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32)
         ui.hovered_point_m = Some((x_m, y_m));
         ui.hovered_cell = Some(cell);
         ui.hover_inspection = next_ins;
+        let mut aim_changed = false;
+        if ui.ctrl_aim_held
+            && !crate::wasm_client::map_editor::is_editor_active()
+            && let Some(sel_id) = ui.selected_entity_id.as_deref()
+            && ui.map.token_floor(sel_id) == ui.map.active_floor
+            && let Some(tok) = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)
+        {
+            let origin_m = ui.map.token_pos_m(tok);
+            if let Some(deg) = facing_deg_toward_point(origin_m, (x_m, y_m))
+                && set_selected_token_facing_local(ui, deg).is_some()
+            {
+                ui.ctrl_aim_dirty = true;
+                aim_changed = true;
+            }
+        }
         let significant = prev_ref != next_ref
             || prev_cell != ui.hovered_cell
             || ui.interaction_mode != crate::wasm_client::map_3d::MapInteractionMode::MoveOrSelect;
@@ -243,8 +263,8 @@ pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32)
             ui.recompute_overlays();
         }
         (
-            significant || !ui.view_battlemap,
-            significant && !ui.view_battlemap,
+            significant || aim_changed || !ui.view_battlemap,
+            (significant || aim_changed) && !ui.view_battlemap,
         )
     });
 
@@ -307,9 +327,47 @@ fn is_maps_pane_active() -> bool {
         .is_some_and(|h| h.style().get_property_value("display").unwrap_or_default() != "none")
 }
 
-/// Handles `Alt` hold, `I` inspect toggle, and `R` brush rotation shortcuts while the Map pane is visible.
+fn finish_ctrl_aim_and_sync() {
+    let outcome = with_map_ui_mut(|ui| {
+        let was_aim = ui.ctrl_aim_held;
+        let was_dirty = ui.ctrl_aim_dirty;
+        ui.ctrl_aim_held = false;
+        ui.ctrl_aim_dirty = false;
+        if !was_aim {
+            return None;
+        }
+        let req = if was_dirty {
+            build_selected_token_facing_sync_request(ui)
+        } else {
+            None
+        };
+        ui.recompute_selected_fov();
+        Some((ui.view_battlemap, req))
+    });
+    let Some((battlemap_on, req)) = outcome else {
+        return;
+    };
+    sync_map_fov_toggle_dom();
+    set_html(
+        "tabletop-map-los-hud",
+        &with_map_ui(format_map_tactical_hud_html),
+    );
+    refresh_inspect_popup_if_visible();
+    mark_map_wgpu_dirty();
+    if battlemap_on {
+        sync_battlemap_svg_host();
+    } else {
+        refresh_map_wgpu_if_active();
+    }
+    if let Some(r) = req {
+        post_move_token_if_in_session(r);
+    }
+}
+
+/// Handles `Alt` hold, `Ctrl`-hold cursor aim, 8-way Arrow compass snap, `V` FOV toggle,
+/// `I` inspect toggle, and `R` brush rotation shortcuts while the Map pane is visible.
 pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
-    if is_keyboard_typing_target(ev) {
+    if ev.default_prevented() || is_keyboard_typing_target(ev) {
         return;
     }
     if ev.key() == "Alt" {
@@ -325,10 +383,117 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
     if crate::wasm_client::map_editor::handle_editor_keydown(ev) {
         return;
     }
+    if ev.key() == "Control" {
+        if !crate::wasm_client::map_editor::is_editor_active()
+            && !local_user_is_observer_in_session()
+            && !ev.repeat()
+        {
+            let battlemap_on = with_map_ui_mut(|ui| {
+                ui.ctrl_aim_held = true;
+                ui.ctrl_aim_dirty = false;
+                if let Some((hx, hy)) = ui.hovered_point_m
+                    && let Some(sel_id) = ui.selected_entity_id.as_deref()
+                    && ui.map.token_floor(sel_id) == ui.map.active_floor
+                    && let Some(tok) = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)
+                {
+                    let origin_m = ui.map.token_pos_m(tok);
+                    if let Some(deg) = facing_deg_toward_point(origin_m, (hx, hy))
+                        && set_selected_token_facing_local(ui, deg).is_some()
+                    {
+                        ui.ctrl_aim_dirty = true;
+                    }
+                }
+                ui.recompute_selected_fov();
+                ui.view_battlemap
+            });
+            sync_map_fov_toggle_dom();
+            set_html(
+                "tabletop-map-los-hud",
+                &with_map_ui(format_map_tactical_hud_html),
+            );
+            refresh_inspect_popup_if_visible();
+            mark_map_wgpu_dirty();
+            if battlemap_on {
+                sync_battlemap_svg_host();
+            } else {
+                refresh_map_wgpu_if_active();
+            }
+        }
+        return;
+    }
     if ev.ctrl_key() || ev.meta_key() {
+        if ev.ctrl_key() {
+            let had_aim = with_map_ui_mut(|ui| {
+                let prev = ui.ctrl_aim_held;
+                ui.ctrl_aim_held = false;
+                ui.ctrl_aim_dirty = false;
+                if prev {
+                    ui.recompute_selected_fov();
+                }
+                prev
+            });
+            if had_aim {
+                sync_map_fov_toggle_dom();
+                mark_map_wgpu_dirty();
+                if with_map_ui(|ui| ui.view_battlemap) {
+                    sync_battlemap_svg_host();
+                } else {
+                    refresh_map_wgpu_if_active();
+                }
+            }
+        }
+        return;
+    }
+    let arrow_bit = arrow_key_bit(&ev.key());
+    if arrow_bit != 0 {
+        if !ev.alt_key()
+            && !crate::wasm_client::map_editor::is_editor_active()
+            && !local_user_is_observer_in_session()
+        {
+            let has_sel_on_floor = with_map_ui(|ui| {
+                ui.selected_entity_id.as_deref().is_some_and(|id| {
+                    ui.map.token_floor(id) == ui.map.active_floor
+                        && ui.map.tokens.iter().any(|t| t.entity_id == id)
+                })
+            });
+            if has_sel_on_floor {
+                ev.prevent_default();
+                let (battlemap_on, sync_req, changed) = with_map_ui_mut(|ui| {
+                    ui.held_compass_arrows |= arrow_bit;
+                    if ev.repeat() {
+                        return (ui.view_battlemap, None, false);
+                    }
+                    let req = compass_facing_from_arrow_mask(ui.held_compass_arrows)
+                        .and_then(|deg| set_selected_token_facing_local(ui, deg));
+                    let ch = req.is_some();
+                    (ui.view_battlemap, req, ch)
+                });
+                if changed {
+                    set_html(
+                        "tabletop-map-los-hud",
+                        &with_map_ui(format_map_tactical_hud_html),
+                    );
+                    refresh_inspect_popup_if_visible();
+                    mark_map_wgpu_dirty();
+                    if battlemap_on {
+                        sync_battlemap_svg_host();
+                    } else {
+                        refresh_map_wgpu_if_active();
+                    }
+                    if let Some(req) = sync_req {
+                        post_move_token_if_in_session(req);
+                    }
+                }
+            }
+        }
         return;
     }
     match ev.key().as_str() {
+        "v" | "V" => {
+            if !ev.alt_key() && !crate::wasm_client::map_editor::is_editor_active() {
+                satya_toggle_map_fov();
+            }
+        }
         "i" | "I" => {
             satya_toggle_map_inspect_mode();
         }
@@ -353,7 +518,7 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
     }
 }
 
-/// Releases `Alt`-hold floating tooltip preview cleanly.
+/// Releases `Alt`-hold tooltip preview, `Ctrl`-hold cursor aim, and Arrow compass bitmasks cleanly.
 pub fn handle_map_global_keyup(ev: &web_sys::KeyboardEvent) {
     if ev.key() == "Alt" {
         let was_held = with_map_ui_mut(|ui| {
@@ -364,7 +529,32 @@ pub fn handle_map_global_keyup(ev: &web_sys::KeyboardEvent) {
         if was_held {
             sync_hover_tooltip_dom();
         }
+        return;
     }
+    if ev.key() == "Control" {
+        finish_ctrl_aim_and_sync();
+        return;
+    }
+    let arrow_bit = arrow_key_bit(&ev.key());
+    if arrow_bit != 0 {
+        with_map_ui_mut(|ui| {
+            ui.held_compass_arrows &= !arrow_bit;
+        });
+    }
+}
+
+/// Resets held modifier/arrow keys when the browser window loses focus.
+pub fn handle_map_global_blur() {
+    let was_alt = with_map_ui_mut(|ui| {
+        let prev = ui.alt_inspect_held;
+        ui.alt_inspect_held = false;
+        ui.held_compass_arrows = 0;
+        prev
+    });
+    if was_alt {
+        sync_hover_tooltip_dom();
+    }
+    finish_ctrl_aim_and_sync();
 }
 
 #[cfg(test)]
@@ -442,5 +632,115 @@ mod tests {
         let tip = format_map_hover_tooltip_html(&eng_pt);
         assert!(popup.contains("OBJECT") && popup.contains("map-hover-badge"));
         assert!(tip.contains("Armor") || tip.contains("Car"));
+    }
+
+    #[test]
+    fn miniature_rotation_compass_ctrl_aim_fov_svg_and_hud_awareness() {
+        use crate::wasm_client::map_2d_art_overlay::format_battlemap_overlay_inner;
+        use crate::wasm_client::map_3d_input::{
+            ARROW_MASK_DOWN, ARROW_MASK_LEFT, ARROW_MASK_RIGHT, ARROW_MASK_UP, arrow_key_bit,
+            compass_facing_from_arrow_mask, facing_deg_toward_point,
+            set_selected_token_facing_local,
+        };
+
+        // 1. Arrow key bitmask & 8-way compass snap + opposing cancellation
+        assert_eq!(arrow_key_bit("ArrowUp"), ARROW_MASK_UP);
+        assert_eq!(arrow_key_bit("ArrowRight"), ARROW_MASK_RIGHT);
+        assert_eq!(arrow_key_bit("ArrowDown"), ARROW_MASK_DOWN);
+        assert_eq!(arrow_key_bit("ArrowLeft"), ARROW_MASK_LEFT);
+        assert_eq!(arrow_key_bit("KeyW"), 0);
+
+        assert_eq!(compass_facing_from_arrow_mask(ARROW_MASK_UP), Some(0));
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_UP | ARROW_MASK_RIGHT),
+            Some(45)
+        );
+        assert_eq!(compass_facing_from_arrow_mask(ARROW_MASK_RIGHT), Some(90));
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_RIGHT | ARROW_MASK_DOWN),
+            Some(135)
+        );
+        assert_eq!(compass_facing_from_arrow_mask(ARROW_MASK_DOWN), Some(180));
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_DOWN | ARROW_MASK_LEFT),
+            Some(225)
+        );
+        assert_eq!(compass_facing_from_arrow_mask(ARROW_MASK_LEFT), Some(270));
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_LEFT | ARROW_MASK_UP),
+            Some(315)
+        );
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_UP | ARROW_MASK_DOWN),
+            None
+        );
+        assert_eq!(
+            compass_facing_from_arrow_mask(ARROW_MASK_LEFT | ARROW_MASK_RIGHT),
+            None
+        );
+        assert_eq!(compass_facing_from_arrow_mask(0), None);
+
+        // 2. Cursor-aim compass degrees + 0.04m deadzone
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (5.01, 5.01)), None);
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (5.0, 2.0)), Some(0));
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (7.0, 3.0)), Some(45));
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (8.0, 5.0)), Some(90));
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (5.0, 8.0)), Some(180));
+        assert_eq!(facing_deg_toward_point((5.0, 5.0), (2.0, 5.0)), Some(270));
+
+        // 3. set_selected_token_facing_local + SVG FOV overlay toggle + HUD awareness pills
+        let mut ui = TacticalMapUiState::default();
+        assert!(!ui.show_fov_overlay);
+        assert!(ui.selected_fov.is_none());
+        let svg_off = format_battlemap_overlay_inner(&ui);
+        assert!(!svg_off.contains("map-token-fov-overlay"));
+
+        ui.show_fov_overlay = true;
+        let sync_req = set_selected_token_facing_local(&mut ui, 0)
+            .expect("changing facing from 90° to 0° must produce sync request");
+        assert_eq!(sync_req.facing_deg, Some(0));
+        assert!(ui.selected_fov.is_some());
+        assert!(
+            set_selected_token_facing_local(&mut ui, 0).is_none(),
+            "repeating same facing must no-op"
+        );
+        let svg_on = format_battlemap_overlay_inner(&ui);
+        assert!(svg_on.contains("map-token-fov-overlay"));
+
+        ui.show_fov_overlay = false;
+        ui.ctrl_aim_held = true;
+        set_selected_token_facing_local(&mut ui, 45);
+        let svg_ctrl = format_battlemap_overlay_inner(&ui);
+        assert!(svg_ctrl.contains("map-token-fov-overlay"));
+        assert!(svg_ctrl.contains("045° NE"));
+
+        let sel_id = ui.selected_entity_id.clone().unwrap();
+        let tok = ui
+            .map
+            .tokens
+            .iter()
+            .find(|t| t.entity_id == sel_id)
+            .unwrap()
+            .clone();
+        let (ox, oy) = ui.map.token_pos_m(&tok);
+
+        // Front (facing NE 45° -> point at NE)
+        ui.hovered_point_m = Some((ox + 3.0, oy - 3.0));
+        ui.recompute_overlays();
+        let hud_front = format_map_tactical_hud_html(&ui);
+        assert!(hud_front.contains("045° NE"), "{hud_front}");
+        assert!(hud_front.contains(">Front<"), "{hud_front}");
+
+        // Peripheral (facing NE 45° -> point at SE 135° = 90° off axis)
+        ui.hovered_point_m = Some((ox + 2.0, oy + 2.0));
+        ui.recompute_overlays();
+        let hud_periph = format_map_tactical_hud_html(&ui);
+        assert!(hud_periph.contains(">Peripheral<"), "{hud_periph}");
+
+        // Blindspot (facing NE 45° -> point at SW 225° = 180° behind)
+        ui.hovered_point_m = Some((ox - 2.0, oy + 2.0));
+        ui.recompute_overlays();
+        let hud_rear = format_map_tactical_hud_html(&ui);
+        assert!(hud_rear.contains(">Blindspot<"), "{hud_rear}");
     }
 }

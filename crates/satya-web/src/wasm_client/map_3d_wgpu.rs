@@ -79,6 +79,7 @@ pub fn build_tactical_diorama_layered(
             .last_ballistic
             .as_ref()
             .is_some_and(|b| b.is_blind_fire && b.can_reach_target),
+        token_fov: ui.selected_fov.as_ref(),
         editor: editor.as_ref(),
     };
     build_tactical_diorama_layered_for_scene(&scene)

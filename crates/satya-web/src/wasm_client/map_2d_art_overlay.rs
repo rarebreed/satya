@@ -19,6 +19,7 @@ use crate::wasm_client::map_3d::{
 };
 use satya_map_art::{TokenRenderInput, push_token_2d_svg};
 use satya_maps::map_dressing::make_prop_at_cm;
+use satya_maps::tactical_map::compass_label_for_deg;
 use satya_maps::tactical_map_geom::MapHoverCategory;
 use satya_schema::CoverGrade;
 use std::cell::Cell;
@@ -292,6 +293,7 @@ pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
     }
 
     push_editor_overlay_svg(&mut out, ui, cf);
+    push_token_fov_overlay_svg(&mut out, ui, cf);
 
     if let Some(los) = ui.last_los.as_ref() {
         let (x1, y1) = (los.attacker_m.0 * cf, los.attacker_m.1 * cf);
@@ -367,6 +369,54 @@ pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
         );
     }
     out
+}
+
+fn push_token_fov_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
+    let Some(fov) = ui.selected_fov.as_ref() else {
+        return;
+    };
+    let (ox, oy) = (fov.origin_m.0 * cf, fov.origin_m.1 * cf);
+    let format_poly_points = |arc: &[(f32, f32)]| -> String {
+        let mut pts = String::with_capacity(arc.len() * 14 + 16);
+        let _ = write!(pts, "{ox:.1},{oy:.1}");
+        for &(ax, ay) in arc {
+            let _ = write!(pts, " {:.1},{:.1}", ax * cf, ay * cf);
+        }
+        pts
+    };
+
+    out.push_str(r##"<g class="map-token-fov-overlay" pointer-events="none">"##);
+    if fov.peripheral_arc_m.len() >= 2 {
+        let pts = format_poly_points(&fov.peripheral_arc_m);
+        let _ = write!(
+            out,
+            r##"<polygon points="{pts}" fill="#38bdf8" fill-opacity=".10" stroke="#0284c7" stroke-opacity=".38" stroke-width="1.5" stroke-dasharray="5 4"/>"##
+        );
+    }
+    if fov.focal_arc_m.len() >= 2 {
+        let pts = format_poly_points(&fov.focal_arc_m);
+        let _ = write!(
+            out,
+            r##"<polygon points="{pts}" fill="#22d3ee" fill-opacity=".20" stroke="#06b6d4" stroke-opacity=".70" stroke-width="1.8"/>"##
+        );
+        let mid = fov.focal_arc_m[fov.focal_arc_m.len() / 2];
+        let _ = write!(
+            out,
+            r##"<line x1="{ox:.1}" y1="{oy:.1}" x2="{:.1}" y2="{:.1}" stroke="#06b6d4" stroke-opacity=".80" stroke-width="1.8" stroke-dasharray="6 4"/>"##,
+            mid.0 * cf,
+            mid.1 * cf,
+        );
+    }
+    if ui.ctrl_aim_held {
+        let facing_i = (fov.facing_deg.round() as i32).rem_euclid(360);
+        let compass = compass_label_for_deg(facing_i);
+        let _ = write!(
+            out,
+            r##"<text x="{ox:.1}" y="{:.1}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="700" font-size="14" fill="#0891b2" stroke="#ffffff" stroke-width="4" paint-order="stroke">{facing_i:03}° {compass}</text>"##,
+            oy - 32.0,
+        );
+    }
+    out.push_str("</g>");
 }
 
 /// Full layered battlemap markup for `#tabletop-map-svg-fallback` (static art and interactive overlay).

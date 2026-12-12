@@ -215,6 +215,15 @@ pub fn NotebookMapPane() -> impl IntoView {
                     </button>
                     <button
                         type="button"
+                        id="btn-map-fov-toggle"
+                        class="btn btn-sm btn-secondary"
+                        title="Toggle selected miniature's wall-clipped Field-of-View & awareness cones (hotkey V; also shown while holding Ctrl to aim)"
+                        onclick="window.satyaToggleMapFov()"
+                    >
+                        "FOV: Off [V]"
+                    </button>
+                    <button
+                        type="button"
                         id="btn-map-editor-toggle"
                         class="btn btn-sm btn-secondary"
                         title="Toggle interactive 2D/3D Battlemap Editor Mode (hotkey E)"
@@ -1118,7 +1127,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                 inner_html=satya_web::wasm_client::default_tactical_map_hud_html()
             ></div>
             <div class="roster-bar">
-                <span class="roster-title">"Miniatures (1.0m Grid · Wheel / +/−: Zoom · Drag: Pan [2D] / Orbit [3D] · Click: Select/Move):"</span>
+                <span class="roster-title">"Miniatures (1.0m Grid · Wheel: Zoom · Drag: Pan [2D] / Orbit [3D] · Click: Move · Ctrl+Hover: Aim · Arrows: Compass · V: FOV):"</span>
                 <div
                     id="tabletop-token-list"
                     class="roster-chips"

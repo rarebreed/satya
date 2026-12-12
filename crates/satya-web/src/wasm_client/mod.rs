@@ -262,6 +262,7 @@ macro_rules! for_all_window_callbacks {
             "satyaZoomMapOut" => satya_zoom_map_out(),
             "satyaContinueMapDir" => satya_continue_map_dir(String),
             "satyaToggleMapInspectMode" => satya_toggle_map_inspect_mode(),
+            "satyaToggleMapFov" => satya_toggle_map_fov(),
             "satyaToggleBattlemapView" => satya_toggle_battlemap_view(),
             "satyaToggleBattlemapGrid" => satya_toggle_battlemap_grid(),
             "satyaToggleBattlemapTextures" => satya_toggle_battlemap_textures(),
@@ -504,4 +505,10 @@ pub fn register_window_bindings() {
     });
     let _ = win.add_event_listener_with_callback("keyup", on_keyup.as_ref().unchecked_ref());
     on_keyup.forget();
+
+    let on_blur = Closure::<dyn FnMut(web_sys::Event)>::new(move |_ev: web_sys::Event| {
+        handle_map_global_blur();
+    });
+    let _ = win.add_event_listener_with_callback("blur", on_blur.as_ref().unchecked_ref());
+    on_blur.forget();
 }

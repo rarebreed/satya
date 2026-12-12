@@ -21,7 +21,7 @@ use satya_schema::{
 use serde::{Deserialize, Serialize};
 
 pub use crate::map_continuation::*;
-use crate::map_dressing::PropObstruction;
+use crate::map_dressing::{PropObstruction, effective_obstruction};
 use crate::map_interior_gen::{InteriorStyle, generate_furnished_interior};
 use crate::map_outdoor_gen::{OutdoorStyle, generate_outdoor_sector};
 use crate::map_sector_gen::{FacilitySectorStyle, generate_facility_sector};
@@ -32,7 +32,7 @@ pub use crate::map_world_graph::{
 };
 pub use crate::tactical_map_edges::WallEdgeIndex;
 use crate::tactical_map_geom::{
-    circle_collides_obstacles, edge_is_braced_skip, find_clear_walkable_point,
+    circle_collides_obstacles, edge_endpoints_m, edge_is_braced_skip, find_clear_walkable_point,
     intersect_segment_edge, intersect_segment_prop, prop_is_braced_skip, round_cm_m,
 };
 pub use crate::tactical_map_reach::*;
@@ -1253,6 +1253,213 @@ pub fn evaluate_los_continuous(
         cover_grade: CoverGrade::Blocked,
         recommended_delta_ext: CoverGrade::Blocked.recommended_delta_ext(),
         ray_points_m: vec![attacker_m, target_m],
+    }
+}
+
+/// Default miniature focal vision cone span in degrees (`90°` forward arc).
+pub const DEFAULT_TOKEN_FOCAL_FOV_DEG: f32 = 90.0;
+/// Default miniature focal vision cone range in meters (`12.0m`).
+pub const DEFAULT_TOKEN_FOCAL_RANGE_M: f32 = 12.0;
+/// Default miniature peripheral awareness arc span in degrees (`180°` hemisphere).
+pub const DEFAULT_TOKEN_PERIPHERAL_FOV_DEG: f32 = 180.0;
+/// Default miniature peripheral awareness arc range in meters (`8.5m`).
+pub const DEFAULT_TOKEN_PERIPHERAL_RANGE_M: f32 = 8.5;
+
+/// Awareness sector of a target relative to an observer's facing direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FacingAwarenessArc {
+    FocalFront,
+    PeripheralFlank,
+    RearBlindspot,
+}
+
+impl FacingAwarenessArc {
+    /// Human-readable awareness sector badge label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::FocalFront => "Front",
+            Self::PeripheralFlank => "Peripheral",
+            Self::RearBlindspot => "Blindspot",
+        }
+    }
+}
+
+/// Wall- and obstacle-clipped focal + peripheral Field-of-View fan geometry for a miniature.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TokenFovOverlay {
+    pub entity_id: String,
+    pub origin_m: (f32, f32),
+    pub facing_deg: f32,
+    pub focal_fov_deg: f32,
+    pub focal_range_m: f32,
+    pub focal_arc_m: Vec<(f32, f32)>,
+    pub peripheral_fov_deg: f32,
+    pub peripheral_range_m: f32,
+    pub peripheral_arc_m: Vec<(f32, f32)>,
+}
+
+/// Maps compass degrees (`0° = North`, `90° = East`) to an 8-way compass label (`N..NW`).
+#[must_use]
+pub fn compass_label_for_deg(deg: i32) -> &'static str {
+    const LABELS: [&str; 8] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    let d = deg.rem_euclid(360);
+    LABELS[(((d + 22) / 45) % 8) as usize]
+}
+
+/// Classifies `target_m` into `Front` (`±45°`), `Peripheral` (`±90°`), or `Blindspot` relative to `facing_deg`.
+#[must_use]
+pub fn classify_relative_facing_arc(
+    observer_m: (f32, f32),
+    facing_deg: f32,
+    target_m: (f32, f32),
+) -> FacingAwarenessArc {
+    let dx = target_m.0 - observer_m.0;
+    let dy = target_m.1 - observer_m.1;
+    if dx.hypot(dy) <= 0.05 {
+        return FacingAwarenessArc::FocalFront;
+    }
+    let bearing_deg = (dx.atan2(-dy).to_degrees() + 360.0).rem_euclid(360.0);
+    let diff = ((bearing_deg - facing_deg.rem_euclid(360.0) + 540.0) % 360.0) - 180.0;
+    let abs_diff = diff.abs();
+    if abs_diff <= DEFAULT_TOKEN_FOCAL_FOV_DEG * 0.5 {
+        FacingAwarenessArc::FocalFront
+    } else if abs_diff <= DEFAULT_TOKEN_PERIPHERAL_FOV_DEG * 0.5 {
+        FacingAwarenessArc::PeripheralFlank
+    } else {
+        FacingAwarenessArc::RearBlindspot
+    }
+}
+
+/// Casts `num_rays + 1` sight rays across `[facing_deg - fov_deg/2, facing_deg + fov_deg/2]`
+/// clipped against board edges, sight-blocking walls/closed doors, and `FullObstacle` props.
+#[must_use]
+pub fn compute_fov_fan_points_m(
+    scene: &TacticalSceneView<'_>,
+    origin_m: (f32, f32),
+    facing_deg: f32,
+    fov_deg: f32,
+    range_m: f32,
+    num_rays: usize,
+) -> Vec<(f32, f32)> {
+    let ray_steps = num_rays.max(4);
+    let eff_range = range_m.max(0.25);
+    let eff_fov = fov_deg.clamp(5.0, 360.0);
+    let (ox, oy) = origin_m;
+    let edge_pad = eff_range + 1.5;
+
+    let near_edges: Vec<&MapWallEdge> = scene
+        .edges
+        .iter()
+        .filter(|e| {
+            if !e.kind.blocks_sight() {
+                return false;
+            }
+            let (a, b) = edge_endpoints_m(e);
+            a.0.min(b.0) <= ox + edge_pad
+                && a.0.max(b.0) >= ox - edge_pad
+                && a.1.min(b.1) <= oy + edge_pad
+                && a.1.max(b.1) >= oy - edge_pad
+        })
+        .collect();
+
+    let near_props: Vec<&MapPropPlacement> = scene
+        .props
+        .iter()
+        .filter(|p| {
+            if effective_obstruction(p) != PropObstruction::FullObstacle {
+                return false;
+            }
+            let fp = p.footprint_m();
+            let max_ext = fp.hx_m.max(fp.hy_m) + eff_range + 1.0;
+            (fp.cx_m - ox).abs() <= max_ext && (fp.cy_m - oy).abs() <= max_ext
+        })
+        .collect();
+
+    let start_deg = facing_deg - eff_fov * 0.5;
+    let step_deg = eff_fov / ray_steps as f32;
+    let mut pts = Vec::with_capacity(ray_steps + 1);
+
+    for i in 0..=ray_steps {
+        let angle_deg = start_deg + i as f32 * step_deg;
+        let rad = angle_deg.to_radians();
+        let dir = (rad.sin(), -rad.cos());
+        let dx_r = dir.0 * eff_range;
+        let dy_r = dir.1 * eff_range;
+        let end_m = (ox + dx_r, oy + dy_r);
+
+        let t_x = if dx_r > 1e-6 {
+            ((scene.width_m - ox) / dx_r).max(0.0)
+        } else if dx_r < -1e-6 {
+            (-ox / dx_r).max(0.0)
+        } else {
+            1.0
+        };
+        let t_y = if dy_r > 1e-6 {
+            ((scene.height_m - oy) / dy_r).max(0.0)
+        } else if dy_r < -1e-6 {
+            (-oy / dy_r).max(0.0)
+        } else {
+            1.0
+        };
+        let mut best_t = 1.0_f32.min(t_x).min(t_y);
+
+        for &edge in &near_edges {
+            if let Some(t) = intersect_segment_edge(origin_m, end_m, edge)
+                && t < best_t
+            {
+                best_t = t;
+            }
+        }
+        for &prop in &near_props {
+            if let Some(hit) = intersect_segment_prop(prop, origin_m, end_m)
+                && hit.obstruction == PropObstruction::FullObstacle
+                && hit.t_enter < best_t
+            {
+                best_t = hit.t_enter;
+            }
+        }
+
+        pts.push((ox + dx_r * best_t, oy + dy_r * best_t));
+    }
+    pts
+}
+
+/// Computes wall- and obstacle-clipped focal (`90°`, `12.0m`) and peripheral (`180°`, `8.5m`)
+/// Field-of-View cones for `entity_id` at `origin_m` facing `facing_deg`.
+#[must_use]
+pub fn compute_token_fov_overlay(
+    scene: &TacticalSceneView<'_>,
+    entity_id: &str,
+    origin_m: (f32, f32),
+    facing_deg: f32,
+) -> TokenFovOverlay {
+    let focal_arc_m = compute_fov_fan_points_m(
+        scene,
+        origin_m,
+        facing_deg,
+        DEFAULT_TOKEN_FOCAL_FOV_DEG,
+        DEFAULT_TOKEN_FOCAL_RANGE_M,
+        36,
+    );
+    let peripheral_arc_m = compute_fov_fan_points_m(
+        scene,
+        origin_m,
+        facing_deg,
+        DEFAULT_TOKEN_PERIPHERAL_FOV_DEG,
+        DEFAULT_TOKEN_PERIPHERAL_RANGE_M,
+        48,
+    );
+    TokenFovOverlay {
+        entity_id: entity_id.to_string(),
+        origin_m,
+        facing_deg: facing_deg.rem_euclid(360.0),
+        focal_fov_deg: DEFAULT_TOKEN_FOCAL_FOV_DEG,
+        focal_range_m: DEFAULT_TOKEN_FOCAL_RANGE_M,
+        focal_arc_m,
+        peripheral_fov_deg: DEFAULT_TOKEN_PERIPHERAL_FOV_DEG,
+        peripheral_range_m: DEFAULT_TOKEN_PERIPHERAL_RANGE_M,
+        peripheral_arc_m,
     }
 }
 

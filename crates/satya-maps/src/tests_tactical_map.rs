@@ -2968,3 +2968,135 @@ fn restroom_suites_restaurants_farmstead_plant_and_pillars_generate_cleanly() {
             .any(|e| e.kind == WallEdgeKind::FenceWire)
     );
 }
+
+#[test]
+fn token_fov_overlay_clips_walls_doors_pillars_and_classifies_arcs() {
+    use crate::map_dressing::make_prop_at_cm;
+    use crate::tactical_map::{
+        DEFAULT_TOKEN_FOCAL_RANGE_M, FacingAwarenessArc, classify_relative_facing_arc,
+        compass_label_for_deg, compute_fov_fan_points_m, compute_token_fov_overlay,
+    };
+
+    // 1. Compass labels cover all 8 octants cleanly
+    for (deg, expected) in [
+        (0, "N"),
+        (359, "N"),
+        (45, "NE"),
+        (90, "E"),
+        (135, "SE"),
+        (180, "S"),
+        (225, "SW"),
+        (270, "W"),
+        (315, "NW"),
+    ] {
+        assert_eq!(compass_label_for_deg(deg), expected, "deg={deg}");
+    }
+
+    // 2. Relative facing arc classification including 0/360 wraparound
+    assert_eq!(
+        classify_relative_facing_arc((5.0, 5.0), 355.0, (5.2, 2.0)),
+        FacingAwarenessArc::FocalFront
+    );
+    assert_eq!(
+        classify_relative_facing_arc((5.0, 5.0), 90.0, (5.0, 1.5)),
+        FacingAwarenessArc::PeripheralFlank
+    );
+    assert_eq!(
+        classify_relative_facing_arc((5.0, 5.0), 90.0, (2.0, 5.0)),
+        FacingAwarenessArc::RearBlindspot
+    );
+
+    // 3. Open room casts rays to board bounds or full focal range along compass dirs
+    let open_scene = TacticalSceneView {
+        width_m: 30.0,
+        height_m: 30.0,
+        edges: &[],
+        props: &[],
+        surfaces: &[],
+    };
+    let north_fov = compute_token_fov_overlay(&open_scene, "tok-1", (15.0, 15.0), 0.0);
+    assert_eq!(north_fov.focal_arc_m.len(), 37);
+    assert_eq!(north_fov.peripheral_arc_m.len(), 49);
+    let mid_north = north_fov.focal_arc_m[north_fov.focal_arc_m.len() / 2];
+    assert!((mid_north.0 - 15.0).abs() < 1e-3);
+    assert!((mid_north.1 - (15.0 - DEFAULT_TOKEN_FOCAL_RANGE_M)).abs() < 1e-3);
+
+    let east_pts = compute_fov_fan_points_m(&open_scene, (15.0, 15.0), 90.0, 90.0, 12.0, 8);
+    let mid_east = east_pts[east_pts.len() / 2];
+    assert!((mid_east.0 - 27.0).abs() < 1e-3);
+    assert!((mid_east.1 - 15.0).abs() < 1e-3);
+
+    // 4. Wall & DoorClosed clip sight rays; Window & DoorOpen do not
+    let edges = vec![
+        MapWallEdge {
+            x: 17,
+            y: 15,
+            side: EdgeSide::West,
+            kind: WallEdgeKind::Wall,
+            material: MaterialClass::ConcreteBlock,
+        },
+        MapWallEdge {
+            x: 17,
+            y: 14,
+            side: EdgeSide::West,
+            kind: WallEdgeKind::DoorClosed,
+            material: MaterialClass::SolidWood,
+        },
+        MapWallEdge {
+            x: 15,
+            y: 12,
+            side: EdgeSide::North,
+            kind: WallEdgeKind::Window,
+            material: MaterialClass::Glass,
+        },
+        MapWallEdge {
+            x: 14,
+            y: 12,
+            side: EdgeSide::North,
+            kind: WallEdgeKind::DoorOpen,
+            material: MaterialClass::SolidWood,
+        },
+    ];
+    let mut pillar_decor = make_prop_at_cm(PropKind::StructuralPillar, 1550, 1950, 0, None, 1);
+    pillar_decor.decorative = true;
+    let desk_half = make_prop_at_cm(PropKind::Desk, 1350, 1550, 0, None, 2);
+    let pillar_solid = make_prop_at_cm(PropKind::StructuralPillar, 1550, 1150, 0, None, 3);
+    let props = vec![pillar_decor, desk_half, pillar_solid];
+
+    let blocked_scene = TacticalSceneView {
+        width_m: 30.0,
+        height_m: 30.0,
+        edges: &edges,
+        props: &props,
+        surfaces: &[],
+    };
+    let east_blocked = compute_fov_fan_points_m(&blocked_scene, (15.5, 15.5), 90.0, 30.0, 12.0, 4);
+    assert!(
+        east_blocked[east_blocked.len() / 2].0 <= 17.05,
+        "Solid Wall must clip East ray before x=17.05m (got {:?})",
+        east_blocked[east_blocked.len() / 2]
+    );
+    let north_blocked =
+        compute_fov_fan_points_m(&blocked_scene, (15.5, 15.5), 0.0, 20.0, 12.0, 4);
+    // Window at y=12.0 lets ray pass through to solid StructuralPillar centered at y=11.5m (bottom ~11.05..11.95)
+    assert!(
+        north_blocked[north_blocked.len() / 2].1 >= 11.4
+            && north_blocked[north_blocked.len() / 2].1 < 12.05,
+        "Window should pass ray while solid StructuralPillar clips it (got {:?})",
+        north_blocked[north_blocked.len() / 2]
+    );
+    let south_clear =
+        compute_fov_fan_points_m(&blocked_scene, (15.5, 15.5), 180.0, 20.0, 12.0, 4);
+    assert!(
+        south_clear[south_clear.len() / 2].1 > 27.0,
+        "Decorative pillar must not clip South ray (got {:?})",
+        south_clear[south_clear.len() / 2]
+    );
+    let west_clear =
+        compute_fov_fan_points_m(&blocked_scene, (15.5, 15.5), 270.0, 20.0, 12.0, 4);
+    assert!(
+        west_clear[west_clear.len() / 2].0 < 4.0,
+        "HalfCover OfficeDesk must not clip West sight ray (got {:?})",
+        west_clear[west_clear.len() / 2]
+    );
+}

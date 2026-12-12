@@ -28,9 +28,10 @@ use satya_maps::barrier_ballistics::{
     BallisticShotEvaluation, BallisticShotQuery, BarrierPenetrationVerdict, evaluate_ballistic_shot,
 };
 use satya_maps::tactical_map::{
-    GaitReachQuery, ReachableField, ReachableStrip, SectorPreset, TacticalLosEvaluation,
-    TacticalSceneView, build_procedural_map_request, compute_reachable_continuous,
-    evaluate_los_continuous,
+    FacingAwarenessArc, GaitReachQuery, ReachableField, ReachableStrip, SectorPreset,
+    TacticalLosEvaluation, TacticalSceneView, TokenFovOverlay, build_procedural_map_request,
+    classify_relative_facing_arc, compass_label_for_deg, compute_reachable_continuous,
+    compute_token_fov_overlay, evaluate_los_continuous,
 };
 use satya_maps::tactical_map_geom::{
     MapHoverInspection, TOKEN_PICK_RADIUS_M, migrate_legacy_tiles_to_vector,
@@ -53,6 +54,16 @@ pub struct TacticalMapUiState {
     pub inspect_mode_pinned: bool,
     /// Temporary `Alt`-key hold state for floating inspector card.
     pub alt_inspect_held: bool,
+    /// Persistent toggle showing the selected miniature's wall-clipped FOV & awareness cones (`#btn-map-fov-toggle` / `V`).
+    pub show_fov_overlay: bool,
+    /// Temporary `Ctrl`-key hold state rotating the selected miniature toward the cursor (`Ctrl` [Hold]).
+    pub ctrl_aim_held: bool,
+    /// `true` when `ctrl_aim_held` modified the selected miniature's facing locally and needs session sync on release.
+    pub ctrl_aim_dirty: bool,
+    /// Bitmask of currently held Arrow keys (`UP=1, RIGHT=2, DOWN=4, LEFT=8`) for 8-way compass snap.
+    pub held_compass_arrows: u8,
+    /// Cached wall-clipped focal & peripheral FOV cones for the selected miniature when `show_fov_overlay || ctrl_aim_held`.
+    pub selected_fov: Option<TokenFovOverlay>,
     /// Optional `0.50m` increment snapping when placing props in `edit_terrain` mode.
     pub snap_to_half_meter: bool,
     pub gait: CombatMovementGait,
@@ -106,6 +117,11 @@ impl Default for TacticalMapUiState {
             hover_inspection: None,
             inspect_mode_pinned: false,
             alt_inspect_held: false,
+            show_fov_overlay: false,
+            ctrl_aim_held: false,
+            ctrl_aim_dirty: false,
+            held_compass_arrows: 0,
+            selected_fov: None,
             snap_to_half_meter: false,
             gait: CombatMovementGait::CombatGlideTacticalWalk,
             tick_budget: 8,
@@ -276,6 +292,36 @@ impl TacticalMapUiState {
             self.last_los = None;
             self.last_ballistic = None;
         }
+        self.recompute_selected_fov();
+    }
+
+    /// Recomputes [`Self::selected_fov`] when `show_fov_overlay` or `ctrl_aim_held` is active.
+    pub fn recompute_selected_fov(&mut self) {
+        if !(self.show_fov_overlay || self.ctrl_aim_held) {
+            self.selected_fov = None;
+            return;
+        }
+        let Some(sel_id) = self.selected_entity_id.as_deref() else {
+            self.selected_fov = None;
+            return;
+        };
+        if self.map.token_floor(sel_id) != self.map.active_floor {
+            self.selected_fov = None;
+            return;
+        }
+        let Some(tok) = self.map.tokens.iter().find(|t| t.entity_id == sel_id) else {
+            self.selected_fov = None;
+            return;
+        };
+        let origin_m = self.map.token_pos_m(tok);
+        let (_, _, facing_deg) = resolve_token_visual(&self.map, tok);
+        let scene = TacticalSceneView::from_map(&self.map);
+        self.selected_fov = Some(compute_token_fov_overlay(
+            &scene,
+            &tok.entity_id,
+            origin_m,
+            facing_deg,
+        ));
     }
 }
 
@@ -372,14 +418,26 @@ pub fn resolve_token_visual(
 /// Formats the tactical Range, Line-of-Sight, Cover $\Delta_{\text{ext}}$, and Gait Reach readout bar HTML.
 #[must_use]
 pub fn format_map_tactical_hud_html(ui: &TacticalMapUiState) -> String {
-    let sel_label = ui
+    let sel_tok_info = ui
         .selected_entity_id
         .as_deref()
         .and_then(|id| ui.map.tokens.iter().find(|t| t.entity_id == id))
         .map(|t| {
             let (tx_m, ty_m) = ui.map.token_pos_m(t);
-            format!("{} ({tx_m:.2}m, {ty_m:.2}m)", escape_html(&t.label))
-        })
+            let (_, _, facing_deg) = resolve_token_visual(&ui.map, t);
+            let facing_i = (facing_deg.round() as i32).rem_euclid(360);
+            let compass = compass_label_for_deg(facing_i);
+            (
+                format!(
+                    "{} ({tx_m:.2}m, {ty_m:.2}m · {facing_i:03}° {compass})",
+                    escape_html(&t.label)
+                ),
+                facing_deg,
+            )
+        });
+    let sel_label = sel_tok_info
+        .as_ref()
+        .map(|(lbl, _)| lbl.clone())
         .unwrap_or_else(|| "None selected".to_string());
 
     let Some(los) = ui.last_los.as_ref() else {
@@ -433,8 +491,21 @@ pub fn format_map_tactical_hud_html(ui: &TacticalMapUiState) -> String {
         })
         .unwrap_or_default();
 
+    let arc_html = sel_tok_info
+        .as_ref()
+        .map(|&(_, facing_deg)| {
+            let arc = classify_relative_facing_arc(los.attacker_m, facing_deg, los.target_m);
+            let a_cls = match arc {
+                FacingAwarenessArc::FocalFront => "pill pill-active",
+                FacingAwarenessArc::PeripheralFlank => "pill pill-iggy",
+                FacingAwarenessArc::RearBlindspot => "pill pill-muted",
+            };
+            format!(r#"<span class="{a_cls}">{}</span>"#, arc.label())
+        })
+        .unwrap_or_default();
+
     format!(
-        r#"<span class="map-los-hud-main"><strong>{sel_label}</strong> → <strong>{target_name}</strong> · Range: <span class="mono">{:.2}m</span>{reach_note}</span><span class="map-los-hud-pills"><span class="{pill_cls}">{}</span>{bal_html}</span>"#,
+        r#"<span class="map-los-hud-main"><strong>{sel_label}</strong> → <strong>{target_name}</strong> · Range: <span class="mono">{:.2}m</span>{reach_note}</span><span class="map-los-hud-pills"><span class="{pill_cls}">{}</span>{arc_html}{bal_html}</span>"#,
         los.distance_m,
         los.cover_grade.label()
     )
@@ -574,6 +645,7 @@ pub fn refresh_map_dom_and_wgpu() {
     );
     set_html("tabletop-map-los-hud", &hud_html);
     set_html("tabletop-token-list", &tokens_html);
+    sync_map_fov_toggle_dom();
     crate::wasm_client::map_hover_inspect::refresh_inspect_popup_if_visible();
 
     if battlemap_on || svg_visible {
@@ -586,6 +658,29 @@ pub fn refresh_map_dom_and_wgpu() {
     crate::wasm_client::map_editor::sync_map_editor_dom();
     crate::wasm_client::map_vault::sync_map_vault_dom();
     sync_map_draft_dom();
+}
+
+/// Syncs `#btn-map-fov-toggle` label and highlight state from [`TacticalMapUiState`].
+pub fn sync_map_fov_toggle_dom() {
+    let (show_fov, ctrl_aim) = with_map_ui(|ui| (ui.show_fov_overlay, ui.ctrl_aim_held));
+    set_text(
+        "btn-map-fov-toggle",
+        if show_fov {
+            "FOV: ON [V]"
+        } else if ctrl_aim {
+            "FOV: Aim [Ctrl]"
+        } else {
+            "FOV: Off [V]"
+        },
+    );
+    set_class(
+        "btn-map-fov-toggle",
+        if show_fov || ctrl_aim {
+            "btn btn-sm btn-accent"
+        } else {
+            "btn btn-sm btn-secondary"
+        },
+    );
 }
 
 /// Formats the floating floor switcher pill bar + cross-floor move buttons for multi-floor maps.

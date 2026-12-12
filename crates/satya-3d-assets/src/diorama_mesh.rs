@@ -4,7 +4,7 @@
 
 use crate::glb_model::GlbVertex;
 use crate::math::{cross3, metric_to_world_xz, normalize3};
-use satya_maps::tactical_map::{ReachableStrip, TacticalLosEvaluation};
+use satya_maps::tactical_map::{ReachableStrip, TacticalLosEvaluation, TokenFovOverlay};
 use satya_schema::{CoverGrade, GmMapUpdateRequest, MapEdgeRef, MapPointCm, PropKind};
 
 /// Active pointer interaction mode in the Tactical Map toolbar.
@@ -108,6 +108,7 @@ pub struct DioramaSceneInput<'a> {
     pub reachable_strips: &'a [ReachableStrip],
     pub last_los: Option<&'a TacticalLosEvaluation>,
     pub last_ballistic_blind_pen: bool,
+    pub token_fov: Option<&'a TokenFovOverlay>,
     pub editor: Option<&'a DioramaEditorOverlayInput>,
 }
 
@@ -125,6 +126,7 @@ impl<'a> DioramaSceneInput<'a> {
             reachable_strips: &[],
             last_los: None,
             last_ballistic_blind_pen: false,
+            token_fov: None,
             editor: None,
         }
     }
@@ -543,7 +545,71 @@ pub fn build_tactical_diorama_layered_for_scene(
     let opaque_vcount = verts.len() as u32;
     crate::props_extra::push_translucent_canopies_3d(&mut verts, scene.map, scene.wall_cutaway);
     crate::props_awakened::push_spatial_overlays_3d(&mut verts, scene.map);
+    if let Some(fov) = scene.token_fov {
+        push_token_fov_3d(&mut verts, fov, bw_m, bh_m);
+    }
     (verts, opaque_vcount)
+}
+
+fn push_token_fov_3d(
+    verts: &mut Vec<GlbVertex>,
+    fov: &TokenFovOverlay,
+    bw_m: f32,
+    bh_m: f32,
+) {
+    let ox_xz = metric_to_world_xz(fov.origin_m.0, fov.origin_m.1, bw_m, bh_m);
+    let mut emit_fan = |arc: &[(f32, f32)], y: f32, col: [f32; 4]| {
+        for pair in arc.windows(2) {
+            let p0 = metric_to_world_xz(pair[0].0, pair[0].1, bw_m, bh_m);
+            let p1 = metric_to_world_xz(pair[1].0, pair[1].1, bw_m, bh_m);
+            crate::surfaces_geom::push_tri_up(
+                verts,
+                ox_xz,
+                p0,
+                p1,
+                y,
+                col,
+                crate::math::FLAT_TRANSLUCENT_ZONE,
+            );
+        }
+    };
+    emit_fan(&fov.peripheral_arc_m, 0.032, [0.22, 0.65, 0.90, 0.0]);
+    emit_fan(&fov.focal_arc_m, 0.038, [0.14, 0.86, 0.95, 0.0]);
+    if !fov.focal_arc_m.is_empty() {
+        let mid = fov.focal_arc_m[fov.focal_arc_m.len() / 2];
+        let mid_xz = metric_to_world_xz(mid.0, mid.1, bw_m, bh_m);
+        let dx = mid_xz[0] - ox_xz[0];
+        let dz = mid_xz[1] - ox_xz[1];
+        let len = dx.hypot(dz);
+        if len > 0.05 {
+            let hw = 0.032;
+            let nx = (-dz / len) * hw;
+            let nz = (dx / len) * hw;
+            let a = [ox_xz[0] + nx, ox_xz[1] + nz];
+            let b = [ox_xz[0] - nx, ox_xz[1] - nz];
+            let c = [mid_xz[0] - nx, mid_xz[1] - nz];
+            let d = [mid_xz[0] + nx, mid_xz[1] + nz];
+            let ray_col = [0.40, 0.94, 0.99, 0.0];
+            crate::surfaces_geom::push_tri_up(
+                verts,
+                a,
+                b,
+                c,
+                0.044,
+                ray_col,
+                crate::math::FLAT_TRANSLUCENT_ZONE,
+            );
+            crate::surfaces_geom::push_tri_up(
+                verts,
+                a,
+                c,
+                d,
+                0.044,
+                ray_col,
+                crate::math::FLAT_TRANSLUCENT_ZONE,
+            );
+        }
+    }
 }
 
 /// Builds the static/overlay tactical diorama vertex list for `ui`.
@@ -795,5 +861,42 @@ mod tests {
             );
             assert!(v.position.iter().all(|c| c.is_finite()));
         }
+    }
+
+    #[test]
+    fn token_fov_overlay_emits_translucent_post_opaque_vertices() {
+        use satya_maps::tactical_map::{
+            SectorPreset, TacticalSceneView, build_procedural_map_request,
+            compute_token_fov_overlay,
+        };
+
+        let mut map = build_procedural_map_request(
+            "fov-3d",
+            SectorPreset::OrbitalAirlock,
+            None,
+            20,
+            14,
+            42,
+        );
+        map.surveillance_nodes.clear();
+        map.faraday_zones.clear();
+
+        let base_scene = DioramaSceneInput::for_map(&map, true);
+        let (base_verts, base_opaque) = build_tactical_diorama_layered_for_scene(&base_scene);
+        assert_eq!(base_verts.len() as u32, base_opaque);
+
+        let view = TacticalSceneView::from_map(&map);
+        let fov = compute_token_fov_overlay(&view, "tok-sara", (4.5, 6.5), 90.0);
+        let mut fov_scene = DioramaSceneInput::for_map(&map, true);
+        fov_scene.token_fov = Some(&fov);
+        let (fov_verts, fov_opaque) = build_tactical_diorama_layered_for_scene(&fov_scene);
+        assert_eq!(fov_opaque, base_opaque);
+        assert!(fov_verts.len() > fov_opaque as usize);
+        assert!(fov_verts.len().is_multiple_of(3));
+        assert!(
+            fov_verts[fov_opaque as usize..]
+                .iter()
+                .all(|v| (v.bary_zone[3] + 0.45).abs() < 1e-4 && v.position.iter().all(|c| c.is_finite()))
+        );
     }
 }

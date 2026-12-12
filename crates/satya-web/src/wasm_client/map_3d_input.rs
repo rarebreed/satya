@@ -26,8 +26,156 @@ pub fn satya_click_map_cell(gx: i32, gy: i32) {
     handle_map_grid_cell_clicked(gx, gy);
 }
 
-fn local_user_is_observer_in_session() -> bool {
+pub(crate) fn local_user_is_observer_in_session() -> bool {
     with_state(crate::wasm_client::state::SatyaWasmState::is_active_observer)
+}
+
+/// Bitmask constants for 8-way compass arrow-key miniature rotation.
+pub const ARROW_MASK_UP: u8 = 1 << 0;
+pub const ARROW_MASK_RIGHT: u8 = 1 << 1;
+pub const ARROW_MASK_DOWN: u8 = 1 << 2;
+pub const ARROW_MASK_LEFT: u8 = 1 << 3;
+
+/// Maps `"ArrowUp"` / `"ArrowRight"` / `"ArrowDown"` / `"ArrowLeft"` to a bitmask flag (`0` otherwise).
+#[must_use]
+pub fn arrow_key_bit(key: &str) -> u8 {
+    match key {
+        "ArrowUp" => ARROW_MASK_UP,
+        "ArrowRight" => ARROW_MASK_RIGHT,
+        "ArrowDown" => ARROW_MASK_DOWN,
+        "ArrowLeft" => ARROW_MASK_LEFT,
+        _ => 0,
+    }
+}
+
+/// Resolves an 8-way compass heading (`0° = N`, `45° = NE`, ..., `315° = NW`) from held arrow bits.
+/// Opposing arrows (`Up + Down`, `Left + Right`) cancel cleanly; zero net direction returns `None`.
+#[must_use]
+pub fn compass_facing_from_arrow_mask(mask: u8) -> Option<i32> {
+    let dy = i32::from((mask & ARROW_MASK_DOWN) != 0) - i32::from((mask & ARROW_MASK_UP) != 0);
+    let dx = i32::from((mask & ARROW_MASK_RIGHT) != 0) - i32::from((mask & ARROW_MASK_LEFT) != 0);
+    match (dx, dy) {
+        (0, -1) => Some(0),
+        (1, -1) => Some(45),
+        (1, 0) => Some(90),
+        (1, 1) => Some(135),
+        (0, 1) => Some(180),
+        (-1, 1) => Some(225),
+        (-1, 0) => Some(270),
+        (-1, -1) => Some(315),
+        _ => None,
+    }
+}
+
+/// Computes compass degrees (`0° = North/-y`, `90° = East/+x`) from `origin_m` toward `target_m`,
+/// returning `None` inside a `0.04m` deadzone around `origin_m`.
+#[must_use]
+pub fn facing_deg_toward_point(origin_m: (f32, f32), target_m: (f32, f32)) -> Option<i32> {
+    let dx = target_m.0 - origin_m.0;
+    let dy = target_m.1 - origin_m.1;
+    if !dx.is_finite() || !dy.is_finite() || dx.hypot(dy) < 0.04 {
+        return None;
+    }
+    Some(((dx.atan2(-dy).to_degrees().round() as i32) + 360) % 360)
+}
+
+/// Builds a [`MoveMapTokenRequest`] syncing the selected token's current position, visual style,
+/// and `facing_deg` without altering its placement.
+#[must_use]
+pub fn build_selected_token_facing_sync_request(
+    ui: &crate::wasm_client::map_3d::TacticalMapUiState,
+) -> Option<MoveMapTokenRequest> {
+    let sel_id = ui.selected_entity_id.as_ref()?;
+    let tok = ui.map.tokens.iter().find(|t| &t.entity_id == sel_id)?;
+    let (px_cm, py_cm) = ui.map.token_pos_cm(tok);
+    let (preset, color, facing_f) = resolve_token_visual(&ui.map, tok);
+    let vis = ui.map.visual_for(sel_id);
+    let facing = (facing_f.round() as i32).rem_euclid(360);
+    Some(MoveMapTokenRequest {
+        entity_id: sel_id.clone(),
+        label: Some(tok.label.clone()),
+        to_x: tok.x,
+        to_y: tok.y,
+        to_x_cm: Some(px_cm),
+        to_y_cm: Some(py_cm),
+        to_floor: None,
+        facing_deg: Some(facing),
+        model_preset: Some(preset),
+        color_hex: Some(color),
+        stance_pose: Some(vis.map_or(satya_schema::TokenStanceKind::Standing, |v| v.stance_pose)),
+        portrait_url: vis.and_then(|v| v.portrait_url.clone()),
+        visibility: Some(tok.visibility),
+        remove: false,
+    })
+}
+
+/// Updates the selected active-floor miniature's local `facing_deg`, recomputes its FOV cone, and
+/// returns a [`MoveMapTokenRequest`] if `facing_deg` changed (or no visual override existed yet).
+pub fn set_selected_token_facing_local(
+    ui: &mut crate::wasm_client::map_3d::TacticalMapUiState,
+    facing_deg: i32,
+) -> Option<MoveMapTokenRequest> {
+    let sel_id = ui.selected_entity_id.clone()?;
+    if ui.map.token_floor(&sel_id) != ui.map.active_floor {
+        return None;
+    }
+    let tok = ui
+        .map
+        .tokens
+        .iter()
+        .find(|t| t.entity_id == sel_id)?
+        .clone();
+    let facing = facing_deg.rem_euclid(360);
+    if ui
+        .map
+        .visual_for(&sel_id)
+        .is_some_and(|v| v.facing_deg.rem_euclid(360) == facing)
+    {
+        return None;
+    }
+    let (px_cm, py_cm) = ui.map.token_pos_cm(&tok);
+    if let Some(vis) = ui
+        .map
+        .token_visuals
+        .iter_mut()
+        .find(|v| v.entity_id == sel_id)
+    {
+        vis.facing_deg = facing;
+    } else {
+        let (p_default, c_default, _) = resolve_token_visual(&ui.map, &tok);
+        let tok_fl = ui.map.token_floor(&sel_id);
+        ui.map.token_visuals.push(TokenVisualSpec {
+            entity_id: sel_id,
+            model_preset: p_default,
+            color_hex: c_default,
+            facing_deg: facing,
+            elevation_cm: ui.map.floor_elevation_cm(tok_fl),
+            floor_index: tok_fl,
+            stance_pose: satya_schema::TokenStanceKind::Standing,
+            portrait_url: None,
+            pos_x_cm: Some(px_cm),
+            pos_y_cm: Some(py_cm),
+        });
+    }
+    ui.recompute_selected_fov();
+    build_selected_token_facing_sync_request(ui)
+}
+
+/// Toggles the selected miniature's wall-clipped Field-of-View & awareness cones (`#btn-map-fov-toggle` / `V`).
+#[wasm_bindgen]
+pub fn satya_toggle_map_fov() {
+    let battlemap_on = with_map_ui_mut(|ui| {
+        ui.show_fov_overlay = !ui.show_fov_overlay;
+        ui.recompute_selected_fov();
+        ui.view_battlemap
+    });
+    crate::wasm_client::map_3d::sync_map_fov_toggle_dom();
+    mark_map_wgpu_dirty();
+    if battlemap_on {
+        crate::wasm_client::map_2d_art_overlay::sync_battlemap_svg_host();
+    } else {
+        crate::wasm_client::map_3d::refresh_map_wgpu_if_active();
+    }
 }
 
 fn post_set_active_floor_if_in_session(floor_idx: i32) {
@@ -375,7 +523,7 @@ pub(crate) fn post_generate_map_if_in_session(
     });
 }
 
-fn post_move_token_if_in_session(req: MoveMapTokenRequest) {
+pub(crate) fn post_move_token_if_in_session(req: MoveMapTokenRequest) {
     if crate::wasm_client::map_3d::is_map_draft_mode() {
         return;
     }
