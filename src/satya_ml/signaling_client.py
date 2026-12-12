@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
+from functools import lru_cache
+import logging
 import os
 from pathlib import Path
+import ssl
+import sys
 import tomllib
 from typing import Any, Final
 
 import httpx
 
-from satya_ml.ai_gm.telemetry import current_trace_headers, record_emitted_event_id
+logger = logging.getLogger(__name__)
+
+_MAX_TLS_CERT_B64_CHARS: Final[int] = 12_288
 
 OFFLINE_SIGNALING_VALUES: Final[frozenset[str]] = frozenset(
     {"", "0", "false", "none", "off", "offline", "disabled"}
@@ -20,6 +28,76 @@ OFFLINE_SIGNALING_VALUES: Final[frozenset[str]] = frozenset(
 _OFFLINE_OVERRIDE_VAR: ContextVar[bool | None] = ContextVar(
     "satya_offline_signaling_override", default=None
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _SignalingTransportHint:
+    tls_enabled: bool = False
+    port: int | None = None
+    leaf_cert_der: bytes | None = None
+
+
+_TRANSPORT_HINT_VAR: ContextVar[_SignalingTransportHint | None] = ContextVar(
+    "satya_signaling_transport_hint", default=None
+)
+
+
+def _parse_bool_hint(value: bool | str | None) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return False
+
+
+def _parse_port_hint(value: int | str | None) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        parsed = int(str(value).strip())
+    except ValueError:
+        return None
+    return parsed if 1 <= parsed <= 65535 else None
+
+
+def _parse_leaf_cert_b64(value: str | None) -> bytes | None:
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw or len(raw) > _MAX_TLS_CERT_B64_CHARS:
+        return None
+    try:
+        decoded = base64.b64decode(raw, validate=True)
+    except ValueError:
+        return None
+    return decoded or None
+
+
+@contextmanager
+def signaling_transport_scope(
+    *,
+    tls_enabled: bool | str | None = None,
+    port: int | str | None = None,
+    leaf_cert_b64: str | None = None,
+) -> Iterator[None]:
+    """Scope authenticated loopback HTTPS transport metadata for signaling callbacks in this turn."""
+    parsed_tls = _parse_bool_hint(tls_enabled)
+    parsed_port = _parse_port_hint(port)
+    parsed_der = _parse_leaf_cert_b64(leaf_cert_b64)
+    if not parsed_tls and parsed_port is None and parsed_der is None:
+        yield
+        return
+    tok = _TRANSPORT_HINT_VAR.set(
+        _SignalingTransportHint(
+            tls_enabled=parsed_tls,
+            port=parsed_port,
+            leaf_cert_der=parsed_der,
+        )
+    )
+    try:
+        yield
+    finally:
+        _TRANSPORT_HINT_VAR.reset(tok)
 
 
 @contextmanager
@@ -54,10 +132,31 @@ def signaling_base_url() -> str:
     """Resolve `SATYA_SIGNALING_URL` (`""` when explicitly disabled/offline)."""
     if _OFFLINE_OVERRIDE_VAR.get() is True:
         return ""
-    raw = os.environ.get("SATYA_SIGNALING_URL", "http://127.0.0.1:3000").strip()
-    if raw.lower() in OFFLINE_SIGNALING_VALUES:
-        return ""
-    return raw.rstrip("/")
+    raw_env = os.environ.get("SATYA_SIGNALING_URL")
+    hint = _TRANSPORT_HINT_VAR.get()
+    if raw_env is not None:
+        raw = raw_env.strip()
+        if raw.lower() in OFFLINE_SIGNALING_VALUES:
+            return ""
+        if (
+            hint is not None
+            and hint.tls_enabled
+            and raw.startswith("http://")
+            and is_loopback_url(raw)
+        ):
+            raw = f"https://{raw.removeprefix('http://')}"
+        return raw.rstrip("/")
+
+    env_tls = bool(
+        os.environ.get("SATYA_TLS_CERT", "").strip()
+        and os.environ.get("SATYA_TLS_KEY", "").strip()
+    )
+    use_tls = (hint.tls_enabled if hint is not None else False) or env_tls
+    port = hint.port if (hint is not None and hint.port is not None) else None
+    if port is None:
+        port = _parse_port_hint(os.environ.get("PORT")) or 3000
+    scheme = "https" if use_tls else "http"
+    return f"{scheme}://127.0.0.1:{port}"
 
 
 def is_loopback_url(url: str) -> bool:
@@ -71,8 +170,70 @@ def is_loopback_url(url: str) -> bool:
 def httpx_timeout(url: str, timeout: float) -> Any:
     """Return an `httpx.Timeout` with fast loopback connect failure detection."""
     if is_loopback_url(url):
-        return httpx.Timeout(timeout, connect=min(timeout, 0.25))
+        connect_cap = 1.0 if url.startswith("https://") else 0.25
+        return httpx.Timeout(timeout, connect=min(timeout, connect_cap))
     return timeout
+
+
+@lru_cache(maxsize=8)
+def _cached_ssl_context(
+    ca_file: str,
+    tls_cert_file: str,
+    leaf_cert_der: bytes | None,
+    loopback: bool,
+) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+
+        certifi_bundle = certifi.where()
+        if certifi_bundle and os.path.isfile(certifi_bundle):
+            ctx.load_verify_locations(cafile=certifi_bundle)
+    except ImportError:
+        pass
+
+    if sys.platform == "win32":
+        for cert_bytes, encoding_type, trust in ssl.enum_certificates("ROOT"):
+            if encoding_type != "x509_asn":
+                continue
+            if trust is True or (isinstance(trust, set) and "1.3.6.1.5.5.7.3.1" in trust):
+                try:
+                    ctx.load_verify_locations(cadata=cert_bytes)
+                except ssl.SSLError:
+                    pass
+
+    if ca_file and os.path.isfile(ca_file):
+        ctx.load_verify_locations(cafile=ca_file)
+
+    if loopback:
+        if leaf_cert_der:
+            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+            ctx.load_verify_locations(cadata=leaf_cert_der)
+        elif tls_cert_file and os.path.isfile(tls_cert_file):
+            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+            ctx.load_verify_locations(cafile=tls_cert_file)
+
+    return ctx
+
+
+def build_signaling_ssl_context(url: str) -> ssl.SSLContext | None:
+    """Build a verified `ssl.SSLContext` for `https://` signaling callbacks, or `None` for plain HTTP."""
+    if not url.startswith("https://"):
+        return None
+    ca_file = os.environ.get("SSL_CERT_FILE", "").strip()
+    tls_cert_file = os.environ.get("SATYA_TLS_CERT", "").strip()
+    hint = _TRANSPORT_HINT_VAR.get()
+    leaf_cert_der = hint.leaf_cert_der if hint is not None else None
+    return _cached_ssl_context(ca_file, tls_cert_file, leaf_cert_der, is_loopback_url(url))
+
+
+def signaling_client_kwargs(url: str, timeout: float) -> dict[str, Any]:
+    """Return `httpx.Client` keyword arguments for `url` (including verified SSL context on `https://`)."""
+    kwargs: dict[str, Any] = {"timeout": httpx_timeout(url, timeout)}
+    ssl_ctx = build_signaling_ssl_context(url)
+    if ssl_ctx is not None:
+        kwargs["verify"] = ssl_ctx
+    return kwargs
 
 
 def gm_service_token() -> str:
@@ -92,16 +253,23 @@ def service_auth_headers(*, include_trace: bool = True) -> dict[str, str]:
         "Content-Type": "application/json",
     }
     if include_trace:
+        from satya_ml.ai_gm.telemetry import current_trace_headers
+
         headers.update(current_trace_headers())
     return headers
 
 
 def _extract_and_record_event_id(res_dict: dict[str, Any]) -> None:
     meta = res_dict.get("metadata")
-    if isinstance(meta, dict) and meta.get("event_id"):
-        record_emitted_event_id(str(meta["event_id"]))
-    elif res_dict.get("message_id"):
-        record_emitted_event_id(str(res_dict["message_id"]))
+    event_id = (
+        str(meta["event_id"])
+        if isinstance(meta, dict) and meta.get("event_id")
+        else (str(res_dict["message_id"]) if res_dict.get("message_id") else "")
+    )
+    if event_id:
+        from satya_ml.ai_gm.telemetry import record_emitted_event_id
+
+        record_emitted_event_id(event_id)
 
 
 def http_post_json_detailed(
@@ -119,7 +287,7 @@ def http_post_json_detailed(
     headers = service_auth_headers(include_trace=include_trace)
     eff_client = client_cls or httpx.Client
     try:
-        with eff_client(timeout=httpx_timeout(url, timeout)) as client:
+        with eff_client(**signaling_client_kwargs(url, timeout)) as client:
             resp = client.post(url, headers=headers, json=payload)
             if resp is None:
                 return None, None, None
@@ -129,8 +297,9 @@ def http_post_json_detailed(
                     _extract_and_record_event_id(data)
                 return data, 200, None
             return None, int(resp.status_code), (resp.text or f"HTTP {resp.status_code}")[:400]
-    except Exception:
-        return None, None, None
+    except Exception as exc:
+        logger.debug("Signaling POST failed for %s: %s: %s", url, type(exc).__name__, exc)
+        return None, None, f"{type(exc).__name__}: {exc}"[:400]
 
 
 def http_post_json(
@@ -167,11 +336,12 @@ def http_get_json(
     headers = service_auth_headers(include_trace=include_trace)
     eff_client = client_cls or httpx.Client
     try:
-        with eff_client(timeout=httpx_timeout(url, timeout)) as client:
+        with eff_client(**signaling_client_kwargs(url, timeout)) as client:
             resp = client.get(url, headers=headers)
             if resp is not None and resp.status_code == 200:
                 return dict(resp.json())
-    except Exception:
+    except Exception as exc:
+        logger.debug("Signaling GET failed for %s: %s: %s", url, type(exc).__name__, exc)
         return None
     return None
 
@@ -189,15 +359,16 @@ def http_delete_json_detailed(
     headers = service_auth_headers(include_trace=include_trace)
     eff_client = client_cls or httpx.Client
     try:
-        with eff_client(timeout=httpx_timeout(url, timeout)) as client:
+        with eff_client(**signaling_client_kwargs(url, timeout)) as client:
             resp = client.delete(url, headers=headers)
             if resp is None:
                 return None, None, None
             if resp.status_code == 200:
                 return dict(resp.json()), 200, None
             return None, int(resp.status_code), (resp.text or f"HTTP {resp.status_code}")[:400]
-    except Exception:
-        return None, None, None
+    except Exception as exc:
+        logger.debug("Signaling DELETE failed for %s: %s: %s", url, type(exc).__name__, exc)
+        return None, None, f"{type(exc).__name__}: {exc}"[:400]
 
 
 def http_delete_json(
@@ -219,6 +390,7 @@ def http_delete_json(
 
 __all__ = [
     "OFFLINE_SIGNALING_VALUES",
+    "build_signaling_ssl_context",
     "gm_service_token",
     "http_delete_json",
     "http_delete_json_detailed",
@@ -232,4 +404,6 @@ __all__ = [
     "repo_root",
     "service_auth_headers",
     "signaling_base_url",
+    "signaling_client_kwargs",
+    "signaling_transport_scope",
 ]

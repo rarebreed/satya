@@ -19,14 +19,15 @@ use crate::wasm_client::telemetry::satya_refresh_metrics;
 use js_sys::{Array, Function, Reflect};
 use satya_schema::{
     ClientWsPacket, InteractionTurnType, IssueWsTicketRequest, Participant, ParticipantKind,
-    ResumeSessionRequest, ServerWsPacket, SessionEnterResponse, WebRtcEventKind, WsTicketResponse,
+    ResumeSessionRequest, ServerWsPacket, SessionEnterResponse, WS_CLOSE_SUPERSEDED,
+    WebRtcEventKind, WsTicketResponse,
 };
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    AnalyserNode, AudioContext, HtmlVideoElement, MediaStream, MediaStreamConstraints,
+    AnalyserNode, AudioContext, CloseEvent, HtmlVideoElement, MediaStream, MediaStreamConstraints,
     MessageEvent, RtcConfiguration, RtcDataChannel, RtcDataChannelEvent, RtcIceCandidate,
     RtcIceCandidateInit, RtcOfferOptions, RtcPeerConnection, RtcPeerConnectionIceEvent, RtcSdpType,
     RtcSessionDescriptionInit, RtcTrackEvent, WebSocket,
@@ -65,24 +66,32 @@ pub(crate) fn teardown_active_media_and_peers() {
     }
 }
 
+fn detach_and_close_ws(ws: WebSocket) {
+    ws.set_onopen(None);
+    ws.set_onmessage(None);
+    ws.set_onclose(None);
+    ws.set_onerror(None);
+    let _ = ws.close();
+}
+
 pub(crate) fn connect_signaling_websocket() {
-    let (Some(auth_tok), Some(join_tok), Some(session_id)) = with_state(|st| {
-        (
+    let Some((auth_tok, join_tok, session_id, my_gen)) = with_state_mut(|st| {
+        let (Some(auth_tok), Some(join_tok), Some(session_id)) = (
             st.auth_token.clone(),
             st.join_token.clone(),
             st.session_id.clone(),
-        )
+        ) else {
+            return None;
+        };
+        st.ws_conn.connect_generation = st.ws_conn.connect_generation.wrapping_add(1);
+        st.ws_conn.opened_at_ms = None;
+        if let Some(old_ws) = st.ws_conn.ws.take() {
+            detach_and_close_ws(old_ws);
+        }
+        Some((auth_tok, join_tok, session_id, st.ws_conn.connect_generation))
     }) else {
         return;
     };
-
-    with_state_mut(|st| {
-        if let Some(old_ws) = st.ws_conn.ws.take() {
-            old_ws.set_onclose(None);
-            old_ws.set_onerror(None);
-            let _ = old_ws.close();
-        }
-    });
 
     spawn_local(async move {
         let Ok(ticket_resp) = fetch_json::<_, WsTicketResponse>(
@@ -93,12 +102,15 @@ pub(crate) fn connect_signaling_websocket() {
         )
         .await
         else {
-            schedule_ws_reconnect_with_backoff();
+            if with_state(|st| st.ws_conn.connect_generation == my_gen) {
+                schedule_ws_reconnect_with_backoff();
+            }
             return;
         };
 
         let still_active = with_state(|st| {
-            !st.ws_conn.reconnect_suppressed
+            st.ws_conn.connect_generation == my_gen
+                && !st.ws_conn.reconnect_suppressed
                 && st.session_id.as_deref() == Some(session_id.as_str())
                 && st.join_token.as_deref() == Some(join_tok.as_str())
         });
@@ -111,17 +123,26 @@ pub(crate) fn connect_signaling_websocket() {
             return;
         };
         let Ok(ws) = WebSocket::new(&url) else {
-            schedule_ws_reconnect_with_backoff();
+            if with_state(|st| st.ws_conn.connect_generation == my_gen) {
+                schedule_ws_reconnect_with_backoff();
+            }
             return;
         };
 
         let sid_clone = session_id.clone();
         let onopen = Closure::<dyn FnMut()>::new(move || {
-            with_state_mut(|st| {
-                st.ws_conn.reconnect_attempts = 0;
+            let is_current = with_state_mut(|st| {
+                if st.ws_conn.connect_generation != my_gen {
+                    return false;
+                }
+                st.ws_conn.opened_at_ms = Some(js_sys::Date::now());
                 st.ws_conn.reconnect_scheduled = false;
                 st.ws_conn.reconnect_suppressed = false;
+                true
             });
+            if !is_current {
+                return;
+            }
             append_system_notice(&format!(
                 "Connected to WebRTC Signaling & Apache Iggy Event Hub for '{sid_clone}' (Rust/Wasm client)."
             ));
@@ -131,6 +152,9 @@ pub(crate) fn connect_signaling_websocket() {
         onopen.forget();
 
         let onmessage = Closure::<dyn FnMut(MessageEvent)>::new(move |ev: MessageEvent| {
+            if with_state(|st| st.ws_conn.connect_generation != my_gen) {
+                return;
+            }
             if let Some(text) = ev.data().as_string()
                 && let Ok(pkt) = serde_json::from_str::<ServerWsPacket>(&text)
             {
@@ -140,30 +164,69 @@ pub(crate) fn connect_signaling_websocket() {
         ws.set_onmessage(Some(onmessage.as_ref().unchecked_ref()));
         onmessage.forget();
 
-        let onclose = Closure::<dyn FnMut()>::new(move || {
-            with_state_mut(|st| {
+        let onclose = Closure::<dyn FnMut(CloseEvent)>::new(move |ev: CloseEvent| {
+            let close_outcome = with_state_mut(|st| {
+                if st.ws_conn.connect_generation != my_gen {
+                    return None;
+                }
                 st.ws_conn.ws = None;
+                let opened_duration_ms = st
+                    .ws_conn
+                    .opened_at_ms
+                    .take()
+                    .map(|t0| (js_sys::Date::now() - t0).max(0.0));
+                let (action, notice) = classify_ws_close_event(ev.code(), opened_duration_ms);
+                match action {
+                    WsCloseAction::Superseded => {
+                        st.ws_conn.reconnect_suppressed = true;
+                        st.ws_conn.reconnect_scheduled = false;
+                    }
+                    WsCloseAction::ReconnectResetBackoff => {
+                        st.ws_conn.reconnect_attempts = 0;
+                    }
+                    WsCloseAction::ReconnectKeepBackoff => {}
+                }
+                Some((action, notice))
             });
-            schedule_ws_reconnect_with_backoff();
+            let Some((action, notice)) = close_outcome else {
+                return;
+            };
+            match action {
+                WsCloseAction::Superseded => {
+                    teardown_active_media_and_peers();
+                    if let Some(msg) = notice {
+                        append_system_notice(msg);
+                    }
+                }
+                WsCloseAction::ReconnectResetBackoff | WsCloseAction::ReconnectKeepBackoff => {
+                    schedule_ws_reconnect_with_backoff();
+                }
+            }
         });
         ws.set_onclose(Some(onclose.as_ref().unchecked_ref()));
         onclose.forget();
 
         let onerror = Closure::<dyn FnMut()>::new(move || {
-            schedule_ws_reconnect_with_backoff();
+            if with_state(|st| st.ws_conn.connect_generation == my_gen) {
+                schedule_ws_reconnect_with_backoff();
+            }
         });
         ws.set_onerror(Some(onerror.as_ref().unchecked_ref()));
         onerror.forget();
 
-        with_state_mut(|st| {
-            if st.session_id.as_deref() == Some(session_id.as_str())
+        let stale_ws = with_state_mut(|st| {
+            if st.ws_conn.connect_generation == my_gen
+                && st.session_id.as_deref() == Some(session_id.as_str())
                 && !st.ws_conn.reconnect_suppressed
             {
-                st.ws_conn.ws = Some(ws);
+                st.ws_conn.ws.replace(ws)
             } else {
-                let _ = ws.close();
+                Some(ws)
             }
         });
+        if let Some(to_close) = stale_ws {
+            detach_and_close_ws(to_close);
+        }
     });
 }
 
@@ -380,6 +443,42 @@ fn handle_server_packet(pkt: ServerWsPacket) {
                 handle_webrtc_signal(from_participant, signal_kind, payload).await;
             });
         }
+    }
+}
+
+/// Minimum duration (`ms`) a WebSocket must remain `OPEN` before a subsequent close resets reconnect backoff.
+pub const WS_STABLE_OPEN_THRESHOLD_MS: f64 = 10_000.0;
+
+/// Action to take after a session signaling WebSocket closes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WsCloseAction {
+    /// Superseded by a newer connection (e.g., another tab or device); stop auto-reconnecting.
+    Superseded,
+    /// Connection was stable long enough to reset exponential backoff before reconnecting.
+    ReconnectResetBackoff,
+    /// Connection closed quickly or never opened; preserve exponential backoff counter.
+    ReconnectKeepBackoff,
+}
+
+/// Classifies a session WebSocket close event using its RFC 6455 close code and open duration.
+#[must_use]
+pub fn classify_ws_close_event(
+    close_code: u16,
+    opened_duration_ms: Option<f64>,
+) -> (WsCloseAction, Option<&'static str>) {
+    if close_code == WS_CLOSE_SUPERSEDED {
+        return (
+            WsCloseAction::Superseded,
+            Some(
+                "Session connection moved to another tab or device — auto-reconnect paused here. Send a message or resume the session to reconnect.",
+            ),
+        );
+    }
+    let was_stable = opened_duration_ms.is_some_and(|ms| ms >= WS_STABLE_OPEN_THRESHOLD_MS);
+    if was_stable {
+        (WsCloseAction::ReconnectResetBackoff, None)
+    } else {
+        (WsCloseAction::ReconnectKeepBackoff, None)
     }
 }
 
@@ -1120,5 +1219,28 @@ mod tests {
         assert_eq!(act_trig, WsDisconnectedAction::TriggerReconnect);
         assert!(msg_trig.contains("Attempting to reconnect now"));
         assert!(msg_trig.contains("input was kept"));
+    }
+
+    #[test]
+    fn test_classify_ws_close_event() {
+        let (sup_act, sup_msg) = classify_ws_close_event(WS_CLOSE_SUPERSEDED, Some(60_000.0));
+        assert_eq!(sup_act, WsCloseAction::Superseded);
+        assert!(
+            sup_msg.is_some_and(|m| m.contains("another tab or device")),
+            "expected superseded notice, got {sup_msg:?}"
+        );
+
+        let (flap_act, flap_msg) = classify_ws_close_event(1006, Some(1_500.0));
+        assert_eq!(flap_act, WsCloseAction::ReconnectKeepBackoff);
+        assert_eq!(flap_msg, None);
+
+        let (unopened_act, unopened_msg) = classify_ws_close_event(1006, None);
+        assert_eq!(unopened_act, WsCloseAction::ReconnectKeepBackoff);
+        assert_eq!(unopened_msg, None);
+
+        let (stable_act, stable_msg) =
+            classify_ws_close_event(1006, Some(WS_STABLE_OPEN_THRESHOLD_MS));
+        assert_eq!(stable_act, WsCloseAction::ReconnectResetBackoff);
+        assert_eq!(stable_msg, None);
     }
 }

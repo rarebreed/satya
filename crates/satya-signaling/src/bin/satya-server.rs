@@ -40,14 +40,6 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let tls_paths = satya_signaling::tls::resolve_tls_paths_from_env()?;
-    let mut state = SignalingAppState::new(storage_cfg, &data_base_dir).await?;
-    if tls_paths.is_some()
-        && let Some(mut_state) = std::sync::Arc::get_mut(&mut state)
-    {
-        mut_state.tls_enabled = true;
-    }
-    let app = build_router(state);
-
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|s| s.parse().ok())
@@ -58,12 +50,28 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|s| s.trim().parse().ok())
         .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
     let addr = SocketAddr::new(host_ip, port);
+
+    let tls_bundle = if let Some(paths) = tls_paths.as_ref() {
+        Some(satya_signaling::tls::build_tls_acceptor_bundle(paths)?)
+    } else {
+        None
+    };
+
+    let mut state = SignalingAppState::new(storage_cfg, &data_base_dir).await?;
+    if let Some(bundle) = tls_bundle.as_ref()
+        && let Some(mut_state) = std::sync::Arc::get_mut(&mut state)
+    {
+        mut_state.tls_enabled = true;
+        mut_state
+            .ai_client
+            .set_signaling_tls_hint(port, bundle.leaf_cert_der_b64.clone());
+    }
+    let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
-    if let Some(paths) = tls_paths {
-        let acceptor = satya_signaling::tls::build_tls_acceptor(&paths)?;
+    if let Some(bundle) = tls_bundle {
         info!("Satya WebRTC & Apache Iggy Event Server listening on https://{addr}");
-        satya_signaling::tls::serve_https(listener, app, acceptor).await?;
+        satya_signaling::tls::serve_https(listener, app, bundle.acceptor).await?;
     } else {
         info!("Satya WebRTC & Apache Iggy Event Server listening on http://{addr}");
         axum::serve(

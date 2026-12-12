@@ -617,6 +617,8 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
         st.ws_conn.reconnect_suppressed = false;
         st.ws_conn.reconnect_attempts = 0;
         st.ws_conn.reconnect_scheduled = false;
+        st.ws_conn.connect_generation = st.ws_conn.connect_generation.wrapping_add(1);
+        st.ws_conn.opened_at_ms = None;
         st.combat_combatants.clear();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = initial_can_see_secrets;
@@ -745,6 +747,8 @@ pub fn cleanup_client_session_state() {
     crate::wasm_client::webrtc::teardown_active_media_and_peers();
     with_state_mut(|st| {
         if let Some(ws) = st.ws_conn.ws.take() {
+            ws.set_onopen(None);
+            ws.set_onmessage(None);
             ws.set_onclose(None);
             ws.set_onerror(None);
             let _ = ws.close();
@@ -752,6 +756,8 @@ pub fn cleanup_client_session_state() {
         st.ws_conn.reconnect_suppressed = true;
         st.ws_conn.reconnect_attempts = 0;
         st.ws_conn.reconnect_scheduled = false;
+        st.ws_conn.connect_generation = st.ws_conn.connect_generation.wrapping_add(1);
+        st.ws_conn.opened_at_ms = None;
         st.combat_combatants.clear();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = false;

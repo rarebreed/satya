@@ -1,6 +1,7 @@
 //! WebSocket session handler (`/ws/session`), real-time chat routing, WebRTC signaling relay,
 //! interaction dynamics ingestion, and live TTRPG task resolution.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,7 +10,7 @@ use axum::{
     Json,
     extract::{
         Query, State,
-        ws::{Message as WsMessage, WebSocket, WebSocketUpgrade},
+        ws::{CloseFrame, Message as WsMessage, WebSocket, WebSocketUpgrade},
     },
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
@@ -18,8 +19,8 @@ use futures::{SinkExt, StreamExt};
 use satya_schema::{
     AiTurnTriggerKind, ChannelContext, ChatMessageEvent, ClientWsPacket, IceCandidateType,
     InteractionDynamicsEvent, IssueWsTicketRequest, LifecycleEventType, MessageVisibility,
-    ParticipantKind, ServerWsPacket, SessionMode, SessionRole, WebRtcTelemetryEvent, WsTicketKind,
-    WsTicketResponse, subjects,
+    ParticipantKind, ServerWsPacket, SessionMode, SessionRole, WS_CLOSE_SUPERSEDED,
+    WebRtcTelemetryEvent, WsTicketKind, WsTicketResponse, subjects,
 };
 use satya_session_store::JoinTokenClaims;
 use serde::Deserialize;
@@ -186,23 +187,46 @@ async fn handle_ws_client(
 
     {
         let mut guard = state.active_sockets.write().await;
-        guard
+        let replaced_old = guard
             .entry(session_id.clone())
             .or_default()
-            .insert(user_id.clone(), (conn_id, tx));
+            .insert(user_id.clone(), (conn_id, tx))
+            .is_some();
+        if replaced_old {
+            tracing::debug!(
+                session_id = %session_id,
+                user_id = %user_id,
+                conn_id,
+                "Replaced existing session WebSocket for user"
+            );
+        }
     }
 
     let roster = state.auth.get_session_roster(&session_id).await;
     state.broadcast_roster_sync(&session_id, &roster).await;
 
     let (closed_tx, mut closed_rx) = tokio::sync::oneshot::channel::<()>();
+    let state_for_close = state.clone();
+    let sid_for_close = session_id.clone();
+    let uid_for_close = user_id.clone();
     let forward_task = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
             if ws_tx.send(WsMessage::Text(msg)).await.is_err() {
                 break;
             }
         }
-        let _ = ws_tx.send(WsMessage::Close(None)).await;
+        let close_frame = if state_for_close
+            .has_active_ws_socket(&sid_for_close, &uid_for_close)
+            .await
+        {
+            Some(CloseFrame {
+                code: WS_CLOSE_SUPERSEDED,
+                reason: Cow::Borrowed("Superseded by a newer connection to this session"),
+            })
+        } else {
+            None
+        };
+        let _ = ws_tx.send(WsMessage::Close(close_frame)).await;
         let _ = closed_tx.send(());
     });
 

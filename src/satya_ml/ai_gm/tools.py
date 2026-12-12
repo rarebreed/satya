@@ -66,6 +66,7 @@ from satya_ml.signaling_client import (
     repo_root as _repo_root,
     service_auth_headers,
     signaling_base_url,
+    signaling_client_kwargs,
 )
 
 
@@ -482,7 +483,7 @@ def update_npc_state(
             encoded_key = urllib.parse.quote(target_key, safe="")
             url = f"{base}/api/gm/sessions/{encoded_sid}/npcs/{encoded_key}"
             try:
-                with httpx.Client(timeout=_httpx_timeout(url, 1.5)) as client:
+                with httpx.Client(**signaling_client_kwargs(url, 1.5)) as client:
                     client.patch(
                         url,
                         headers=_gm_headers(),
@@ -1700,7 +1701,7 @@ def search_gm_memory_and_docs(
     if base:
         url = f"{base}/api/gm/sessions/{session_id}/lookup"
         try:
-            with httpx.Client(timeout=_httpx_timeout(url, 2.5)) as client:
+            with httpx.Client(**signaling_client_kwargs(url, 2.5)) as client:
                 resp = client.get(
                     url,
                     params={"q": query_str, "scope": norm_scope},

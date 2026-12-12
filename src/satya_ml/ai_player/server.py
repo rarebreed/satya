@@ -30,7 +30,7 @@ from satya_ml.ai_player.graph import build_ai_player_graph
 from satya_ml.campaign_config import get_pack_default_ai_player
 from satya_ml.checkpoint_store import build_default_checkpointer
 from satya_ml.debug_dashboard import debug_router, is_debug_ui_enabled, run_observed_graph
-from satya_ml.signaling_client import load_ai_gm_toml_config
+from satya_ml.signaling_client import load_ai_gm_toml_config, signaling_transport_scope
 
 logger = logging.getLogger("satya_ml.ai_player.server")
 
@@ -105,9 +105,33 @@ def handle_ai_player_event(
     x_satya_provider_key: str | None = Header(default=None),
     traceparent: str | None = Header(default=None),
     x_satya_lineage_id: str | None = Header(default=None),
+    x_satya_signaling_tls: str | None = Header(default=None),
+    x_satya_signaling_port: str | None = Header(default=None),
+    x_satya_signaling_cert_b64: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Execute one isolated LangGraph AI Player turn for `(payload.session_id, payload.player_user_id)`."""
     _verify_service_auth(authorization)
+
+    with signaling_transport_scope(
+        tls_enabled=x_satya_signaling_tls,
+        port=x_satya_signaling_port,
+        leaf_cert_b64=x_satya_signaling_cert_b64,
+    ):
+        return _execute_ai_player_event(
+            payload,
+            x_satya_provider_key=x_satya_provider_key,
+            traceparent=traceparent,
+            x_satya_lineage_id=x_satya_lineage_id,
+        )
+
+
+def _execute_ai_player_event(
+    payload: AiPlayerTurnEventPayload,
+    *,
+    x_satya_provider_key: str | None,
+    traceparent: str | None,
+    x_satya_lineage_id: str | None,
+) -> dict[str, Any]:
 
     llm_cfg, _file_cfg = resolve_turn_llm_config(
         payload,

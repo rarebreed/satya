@@ -2129,6 +2129,12 @@ pub(crate) fn connect_notifications_websocket() {
         onmessage.forget();
 
         with_state_mut(|st| {
+            if let Some(prev) = st.notifications_ws.take() {
+                prev.set_onmessage(None);
+                prev.set_onclose(None);
+                prev.set_onerror(None);
+                let _ = prev.close();
+            }
             if st.auth_token.as_deref() == Some(tok.as_str()) {
                 st.notifications_ws = Some(ws);
             } else {

@@ -514,6 +514,10 @@ pub fn is_campaign_default_id(id: &str) -> bool {
     id.starts_with("default_") || id.starts_with("campaign_default_")
 }
 
+/// Application WebSocket close code sent by `satya-signaling` when a newer `/ws/session`
+/// connection for the same `(session_id, user_id)` supersedes this socket (e.g., another tab or device).
+pub const WS_CLOSE_SUPERSEDED: u16 = 4001;
+
 /// Target WebSocket stream requested from `POST /api/ws/ticket`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

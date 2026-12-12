@@ -67,6 +67,7 @@ wgpu = { version = "24.0", default-features = false, features = ["webgpu", "wgsl
 web-sys = { version = "0.3", features = [
     "AnalyserNode",
     "AudioContext",
+    "CloseEvent",
     "CssStyleDeclaration",
     "Document",
     "DomRect",

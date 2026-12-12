@@ -37,7 +37,7 @@ from satya_ml.ai_gm.telemetry import (
     turn_telemetry_scope,
 )
 from satya_ml.ai_gm.tools import set_session_scenario_director
-from satya_ml.signaling_client import load_ai_gm_toml_config
+from satya_ml.signaling_client import load_ai_gm_toml_config, signaling_transport_scope
 
 logger = logging.getLogger("satya_ml.ai_gm.server")
 
@@ -264,9 +264,33 @@ def handle_ai_gm_event(
     x_satya_provider_key: str | None = Header(default=None),
     traceparent: str | None = Header(default=None),
     x_satya_lineage_id: str | None = Header(default=None),
+    x_satya_signaling_tls: str | None = Header(default=None),
+    x_satya_signaling_port: str | None = Header(default=None),
+    x_satya_signaling_cert_b64: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Execute one LangGraph AI GM turn for `payload.session_id`."""
     _verify_service_auth(authorization)
+
+    with signaling_transport_scope(
+        tls_enabled=x_satya_signaling_tls,
+        port=x_satya_signaling_port,
+        leaf_cert_b64=x_satya_signaling_cert_b64,
+    ):
+        return _execute_ai_gm_event(
+            payload,
+            x_satya_provider_key=x_satya_provider_key,
+            traceparent=traceparent,
+            x_satya_lineage_id=x_satya_lineage_id,
+        )
+
+
+def _execute_ai_gm_event(
+    payload: AiGmTurnEventPayload,
+    *,
+    x_satya_provider_key: str | None,
+    traceparent: str | None,
+    x_satya_lineage_id: str | None,
+) -> dict[str, Any]:
 
     llm_cfg, file_cfg = resolve_turn_llm_config(
         payload,
@@ -409,9 +433,30 @@ def handle_scenario_beat(
     authorization: str | None = Header(default=None),
     x_satya_provider_key: str | None = Header(default=None),
     traceparent: str | None = Header(default=None),
+    x_satya_signaling_tls: str | None = Header(default=None),
+    x_satya_signaling_port: str | None = Header(default=None),
+    x_satya_signaling_cert_b64: str | None = Header(default=None),
 ) -> dict[str, Any]:
     """Proactively trigger a Scenario Director world beat for `payload.session_id`."""
     _verify_service_auth(authorization)
+    with signaling_transport_scope(
+        tls_enabled=x_satya_signaling_tls,
+        port=x_satya_signaling_port,
+        leaf_cert_b64=x_satya_signaling_cert_b64,
+    ):
+        return _execute_scenario_beat(
+            payload,
+            x_satya_provider_key=x_satya_provider_key,
+            traceparent=traceparent,
+        )
+
+
+def _execute_scenario_beat(
+    payload: ScenarioBeatRequestPayload,
+    *,
+    x_satya_provider_key: str | None,
+    traceparent: str | None,
+) -> dict[str, Any]:
     updates: dict[str, Any] = {}
     if payload.flow_mode is not None:
         updates["flow_mode"] = payload.flow_mode

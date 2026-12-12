@@ -1929,7 +1929,7 @@ def build_ai_gm_graph(
                 )
                 base = _signaling_base_url()
                 if base:
-                    _, status_code, _ = http_post_json_detailed(
+                    _, status_code, err_detail = http_post_json_detailed(
                         f"{base}/api/gm/sessions/{session_id}/chat",
                         {
                             "visibility": visibility,
@@ -1951,7 +1951,9 @@ def build_ai_gm_graph(
                         )
                     else:
                         logger.warning(
-                            "[publish_gm_response] Could not post GM reply to satya-signaling"
+                            "[publish_gm_response] Could not post GM reply to satya-signaling (%s): %s",
+                            base,
+                            err_detail or "unreachable",
                         )
 
             started_ms = state.get("turn_started_ms") or (time.perf_counter() * 1000.0)

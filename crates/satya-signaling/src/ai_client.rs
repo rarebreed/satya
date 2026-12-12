@@ -13,11 +13,21 @@ use thiserror::Error;
 
 use crate::state::SignalingAppState;
 
+/// Authenticated loopback TLS metadata advertised by `satya-server` on internal AI bridge requests.
+#[derive(Clone, Debug)]
+pub struct SignalingTlsHint {
+    /// Listening TCP port of `satya-server` on loopback (`127.0.0.1`).
+    pub port: u16,
+    /// Base64-encoded public DER bytes of the server's leaf TLS certificate.
+    pub leaf_cert_der_b64: String,
+}
+
 /// Reusable HTTP connection-pooled client for calling Python FastAPI AI GM / AI Player endpoints
 /// and Google Workspace REST APIs without rebuilding TLS pools per request.
 #[derive(Clone)]
 pub struct AiServiceClient {
     http: Client,
+    signaling_tls: Option<SignalingTlsHint>,
 }
 
 impl Default for AiServiceClient {
@@ -45,7 +55,18 @@ impl AiServiceClient {
             .pool_idle_timeout(Duration::from_secs(90))
             .build()
             .unwrap_or_else(|_| Client::new());
-        Self { http }
+        Self {
+            http,
+            signaling_tls: None,
+        }
+    }
+
+    /// Configures loopback native TLS callback metadata advertised on internal AI service requests.
+    pub fn set_signaling_tls_hint(&mut self, port: u16, leaf_cert_der_b64: String) {
+        self.signaling_tls = Some(SignalingTlsHint {
+            port,
+            leaf_cert_der_b64,
+        });
     }
 
     /// Returns a reference to the shared pooled `reqwest::Client`.
@@ -90,6 +111,14 @@ impl AiServiceClient {
             }
             if !lid.is_empty() {
                 builder = builder.header("X-Satya-Lineage-Id", lid);
+            }
+        }
+        if let Some(tls) = self.signaling_tls.as_ref() {
+            builder = builder
+                .header("X-Satya-Signaling-Tls", "1")
+                .header("X-Satya-Signaling-Port", tls.port.to_string());
+            if !tls.leaf_cert_der_b64.is_empty() && tls.leaf_cert_der_b64.len() <= 12_288 {
+                builder = builder.header("X-Satya-Signaling-Cert-B64", &tls.leaf_cert_der_b64);
             }
         }
 
@@ -354,4 +383,62 @@ pub fn ai_config_offline_payload(
         "key_source": if has_api_key { "session_byok" } else { "none" },
         "detail": detail.into(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    async fn capture_request_headers(client: &AiServiceClient) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind ephemeral listener");
+        let addr = listener.local_addr().expect("local addr");
+
+        let server_task = tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.expect("accept conn");
+            let mut buf = [0u8; 4096];
+            let n = sock.read(&mut buf).await.expect("read request");
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let resp = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+            let _ = sock.write_all(resp.as_bytes()).await;
+            req
+        });
+
+        let url = format!("http://{addr}");
+        let body = json!({ "ping": true });
+        client
+            .post_internal_json(
+                &InternalPostOptions {
+                    service_url: &url,
+                    path: "/internal/ai-gm/events",
+                    service_token: "tok",
+                    ephemeral_api_key: None,
+                    trace_headers: None,
+                    timeout: Duration::from_secs(5),
+                },
+                &body,
+            )
+            .await
+            .expect("post_internal_json succeeds");
+
+        server_task.await.expect("server task finishes")
+    }
+
+    #[tokio::test]
+    async fn post_internal_json_emits_tls_hint_headers_only_when_configured() {
+        let plain_client = AiServiceClient::new();
+        let plain_req = capture_request_headers(&plain_client).await.to_lowercase();
+        assert!(!plain_req.contains("x-satya-signaling-tls:"));
+        assert!(!plain_req.contains("x-satya-signaling-port:"));
+        assert!(!plain_req.contains("x-satya-signaling-cert-b64:"));
+
+        let mut tls_client = AiServiceClient::new();
+        tls_client.set_signaling_tls_hint(3443, "AQID".to_string());
+        let tls_req = capture_request_headers(&tls_client).await.to_lowercase();
+        assert!(tls_req.contains("x-satya-signaling-tls: 1\r\n"));
+        assert!(tls_req.contains("x-satya-signaling-port: 3443\r\n"));
+        assert!(tls_req.contains("x-satya-signaling-cert-b64: aqid\r\n"));
+    }
 }

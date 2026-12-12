@@ -3,10 +3,11 @@
 use anyhow::{Context, anyhow};
 use axum::Router;
 use axum::body::Body;
+use base64::Engine;
 use hyper::Request;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
 use rustls::ServerConfig;
 use rustls_pki_types::pem::PemObject;
@@ -59,8 +60,16 @@ fn resolve_tls_paths(cert: Option<&str>, key: Option<&str>) -> anyhow::Result<Op
     }
 }
 
-/// Loads the PEM certificate chain and private key and constructs a [`TlsAcceptor`].
-pub fn build_tls_acceptor(paths: &TlsPaths) -> anyhow::Result<TlsAcceptor> {
+/// Loaded native TLS acceptor paired with the base64-encoded DER bytes of its public leaf certificate.
+pub struct TlsAcceptorBundle {
+    /// Native rustls TLS acceptor for incoming HTTPS connections.
+    pub acceptor: TlsAcceptor,
+    /// Base64-encoded public leaf certificate DER bytes for authenticated loopback peer pinning.
+    pub leaf_cert_der_b64: String,
+}
+
+/// Loads the PEM certificate chain and private key and constructs a [`TlsAcceptorBundle`].
+pub fn build_tls_acceptor_bundle(paths: &TlsPaths) -> anyhow::Result<TlsAcceptorBundle> {
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(&paths.cert_path)
@@ -85,6 +94,8 @@ pub fn build_tls_acceptor(paths: &TlsPaths) -> anyhow::Result<TlsAcceptor> {
         ));
     }
 
+    let leaf_cert_der_b64 = base64::engine::general_purpose::STANDARD.encode(certs[0].as_ref());
+
     let key = PrivateKeyDer::from_pem_file(&paths.key_path).with_context(|| {
         format!(
             "Failed to load TLS private key from {}",
@@ -98,7 +109,25 @@ pub fn build_tls_acceptor(paths: &TlsPaths) -> anyhow::Result<TlsAcceptor> {
         .context("Invalid TLS certificate chain or private key")?;
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
 
-    Ok(TlsAcceptor::from(Arc::new(config)))
+    Ok(TlsAcceptorBundle {
+        acceptor: TlsAcceptor::from(Arc::new(config)),
+        leaf_cert_der_b64,
+    })
+}
+
+/// Loads the PEM certificate chain and private key and constructs a [`TlsAcceptor`].
+pub fn build_tls_acceptor(paths: &TlsPaths) -> anyhow::Result<TlsAcceptor> {
+    Ok(build_tls_acceptor_bundle(paths)?.acceptor)
+}
+
+fn build_auto_server_builder(executor: TokioExecutor) -> AutoServerBuilder<TokioExecutor> {
+    let mut builder = AutoServerBuilder::new(executor);
+    builder
+        .http1()
+        .timer(TokioTimer::new())
+        .header_read_timeout(Duration::from_secs(HTTP_HEADER_READ_TIMEOUT_SECS));
+    builder.http2().timer(TokioTimer::new());
+    builder
 }
 
 /// Accepts incoming TCP connections, terminates TLS with `acceptor`, and serves `app`
@@ -160,10 +189,7 @@ pub async fn serve_https(
                 async move { svc.call(req.map(Body::new)).await }
             });
 
-            let mut builder = AutoServerBuilder::new(executor);
-            builder
-                .http1()
-                .header_read_timeout(Duration::from_secs(HTTP_HEADER_READ_TIMEOUT_SECS));
+            let builder = build_auto_server_builder(executor);
 
             if let Err(err) = builder
                 .serve_connection_with_upgrades(TokioIo::new(tls_stream), hyper_svc)
@@ -218,5 +244,48 @@ mod tests {
         let res = build_tls_acceptor(&empty);
         let _ = std::fs::remove_file(&empty_cert_path);
         assert!(res.is_err());
+    }
+
+    #[tokio::test]
+    async fn auto_server_builder_serves_http1_with_header_read_timeout_without_panicking() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let (mut client_io, server_io) = tokio::io::duplex(4096);
+        let app = Router::new().route("/ping", axum::routing::get(|| async { "pong" }));
+
+        let server_task = tokio::spawn(async move {
+            let hyper_svc = service_fn(move |req: Request<Incoming>| {
+                let mut svc = app.clone();
+                async move { svc.call(req.map(Body::new)).await }
+            });
+            build_auto_server_builder(TokioExecutor::new())
+                .serve_connection_with_upgrades(TokioIo::new(server_io), hyper_svc)
+                .await
+        });
+
+        client_io
+            .write_all(b"GET /ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await
+            .expect("write HTTP/1.1 request");
+        client_io.flush().await.expect("flush HTTP/1.1 request");
+
+        let mut response = Vec::new();
+        client_io
+            .read_to_end(&mut response)
+            .await
+            .expect("read HTTP/1.1 response");
+        let response_text = String::from_utf8(response).expect("valid UTF-8 HTTP response");
+
+        assert!(
+            response_text.starts_with("HTTP/1.1 200 OK"),
+            "unexpected status line: {response_text}"
+        );
+        assert!(
+            response_text.ends_with("pong"),
+            "unexpected response body: {response_text}"
+        );
+
+        let server_res = server_task.await.expect("server task should not panic");
+        assert!(server_res.is_ok(), "server returned error: {server_res:?}");
     }
 }

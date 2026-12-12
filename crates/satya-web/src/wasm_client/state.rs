@@ -248,6 +248,10 @@ pub struct WsConnectionState {
     pub reconnect_suppressed: bool,
     /// Prevents scheduling duplicate overlapping WebSocket reconnect timers.
     pub reconnect_scheduled: bool,
+    /// Monotonic connection generation counter preventing stale sockets or ticket fetches from clobbering newer connections.
+    pub connect_generation: u64,
+    /// Timestamp (`js_sys::Date::now()`) when the active socket reached `OPEN`, used to detect rapid disconnect flapping.
+    pub opened_at_ms: Option<f64>,
 }
 
 /// Browser-side Google OAuth (`drive.file`) & Picker credentials.
