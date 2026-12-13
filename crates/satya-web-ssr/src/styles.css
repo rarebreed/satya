@@ -1448,3 +1448,17 @@ body.tutorial-mode-active #workspace-panel textarea,
 body.tutorial-mode-active #workspace-panel button {
     opacity: 0.88;
 }
+
+body.tutorial-mode-active #btn-map-zoom-in,
+body.tutorial-mode-active #btn-map-zoom-out,
+body.tutorial-mode-active #btn-map-reset-cam {
+    opacity: 1;
+}
+
+body.tutorial-mode-active #battlemap-overlay {
+    cursor: grab;
+}
+
+body.tutorial-mode-active #battlemap-overlay:active {
+    cursor: grabbing;
+}

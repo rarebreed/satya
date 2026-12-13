@@ -712,6 +712,9 @@ pub fn handle_map_grid_cell_clicked(gx: i32, gy: i32) {
 
 /// Handles point-and-click at metric `(x_m, y_m)` across `move_or_select`, `measure_los`, and `edit_terrain`.
 pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
+    if crate::wasm_client::tutorial::is_tutorial_mode_active() {
+        return;
+    }
     if !local_user_is_observer_in_session() {
         let spawn_req = with_map_ui_mut(|ui| {
             let pending = ui.pending_token_spawn.take()?;

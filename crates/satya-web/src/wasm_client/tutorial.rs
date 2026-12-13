@@ -9,8 +9,9 @@
 //!   `Character` (`STATUS` 13-zone trauma / fatigue / blood loss and `EQUIPMENT` hover diagram),
 //! - Synchronizes `#ttrpg-drawer` (`T/C/F` pool & `2d20xN` cascade preview),
 //! - Locks workspace clicks/edits via a document capture-phase event shield while keeping
-//!   **hover tooltips**, **scrolling**, the **Tutorial Wizard Modal**, and the **Settings / Logout
-//!   Hamburger Menu** 100% responsive.
+//!   **hover tooltips**, **scrolling**, **read-only 2D battlemap pan/zoom**, the **Tutorial Wizard
+//!   Modal**, and the **Settings / Logout Hamburger Menu** 100% responsive, and collapses the Web
+//!   Cams column so the battlemap and chat have maximum room.
 
 use crate::wasm_client::character_sheet::{CharacterSheetState, render_character_sheet};
 use crate::wasm_client::chat_and_ttrpg::{
@@ -24,16 +25,17 @@ use crate::wasm_client::dom::{
     document, escape_html, get_element, set_display, set_html, set_input_value, set_select_value,
     set_text,
 };
+use crate::wasm_client::map_2d_art_overlay::apply_battlemap_view_chrome;
 use crate::wasm_client::map_3d::{mark_map_wgpu_dirty, refresh_map_dom_and_wgpu, with_map_ui_mut};
 use crate::wasm_client::map_hover_inspect::refresh_inspect_popup_if_visible;
 use crate::wasm_client::notebook::{NotebookTab, satya_select_notebook_tab};
 use crate::wasm_client::state::{
-    PlannedCombatActionState, SECONDS_PER_TICK, with_state, with_state_mut,
+    PlannedCombatActionState, SECONDS_PER_TICK, WorkspaceLayoutState, with_state, with_state_mut,
 };
 use crate::wasm_client::ttrpg_drawer_triad::satya_update_drawer_triad_preview;
 use crate::wasm_client::tutorial_scripts::build_tutorial_track;
 use crate::wasm_client::workspace_drawers::{
-    clamp_floating_pane_position, extract_pointer_xy, is_interactive_drag_target,
+    FloatingPaneKind, clamp_floating_pane_position, extract_pointer_xy, is_interactive_drag_target,
     sync_workspace_drawers_dom, viewport_size_px,
 };
 use satya_schema::{
@@ -174,9 +176,11 @@ pub struct SavedWorkspaceSnapshot {
     pub chat_log_html: String,
     pub chat_drawer_collapsed: bool,
     pub ttrpg_drawer_collapsed: bool,
+    pub webcam_drawer_collapsed: bool,
     pub map_snapshot: GmMapUpdateRequest,
     pub map_selected_entity_id: Option<String>,
     pub map_view_battlemap: bool,
+    pub map_camera_2d: satya_map_art::BattlemapCamera2d,
     pub map_inspect_mode_pinned: bool,
     pub map_show_fov_overlay: bool,
 }
@@ -212,17 +216,33 @@ pub fn is_passive_hover_or_scroll_event(event_type: &str) -> bool {
     )
 }
 
+const TUTORIAL_ALLOWED_TARGET_IDS: &[&str] = &[
+    "tutorial-wizard-modal",
+    "btn-hamburger-menu",
+    "hamburger-menu-dropdown",
+    "battlemap-overlay",
+    "btn-map-zoom-in",
+    "btn-map-zoom-out",
+    "btn-map-reset-cam",
+];
+
+const TUTORIAL_ALLOWED_TARGET_SELECTOR: &str = "#tutorial-wizard-modal, #btn-hamburger-menu, #hamburger-menu-dropdown, #battlemap-overlay, #btn-map-zoom-in, #btn-map-zoom-out, #btn-map-reset-cam";
+
+/// Applies the Guided Tutorial workspace drawer layout: expand Session Chat & Task Roller and
+/// collapse the Web Cams column so the battlemap gets maximum horizontal room.
+pub(crate) fn apply_tutorial_drawer_layout(layout: &mut WorkspaceLayoutState) {
+    layout.pane_mut(FloatingPaneKind::Chat).collapsed = false;
+    layout.pane_mut(FloatingPaneKind::Ttrpg).collapsed = false;
+    layout.pane_mut(FloatingPaneKind::Webcam).collapsed = true;
+}
+
 /// Pure host-testable allowlist predicate checking whether an ancestor chain of element IDs
-/// permits click/input interaction during Tutorial Mode (`#tutorial-wizard-modal`,
-/// `#btn-hamburger-menu`, `#hamburger-menu-dropdown`).
+/// permits click/input interaction during Tutorial Mode.
 #[must_use]
 pub fn is_tutorial_allowed_target_id_chain(ancestor_ids: &[&str]) -> bool {
-    ancestor_ids.iter().any(|id| {
-        matches!(
-            *id,
-            "tutorial-wizard-modal" | "btn-hamburger-menu" | "hamburger-menu-dropdown"
-        )
-    })
+    ancestor_ids
+        .iter()
+        .any(|id| TUTORIAL_ALLOWED_TARGET_IDS.contains(id))
 }
 
 /// Computes bounded step cursor moves (`delta = -1` or `+1`) cleanly without underflow/overflow.
@@ -351,7 +371,7 @@ pub fn format_tutorial_wizard_html(track: &TutorialTrack, st: &TutorialPlaybackS
         </div>
         <div class="tutorial-wizard-footer">
             <button type="button" id="btn-tutorial-prev" class="btn btn-sm btn-secondary" onclick="window.satyaTutorialPrev()"{prev_disabled}>← Back</button>
-            <span class="subtitle">Read-only simulation · Hover objects for tooltips · Menu ☰ for Appearance/Logout</span>
+            <span class="subtitle">Read-only simulation · Drag/Wheel to pan & zoom map · Hover objects for tooltips · Menu ☰ for Appearance/Logout</span>
             <button type="button" id="btn-tutorial-next" class="btn btn-sm btn-accent" onclick="{next_onclick}">{next_label}</button>
         </div>"#,
         step_num = idx + 1,
@@ -416,6 +436,7 @@ fn capture_workspace_snapshot() -> SavedWorkspaceSnapshot {
         map_snapshot,
         map_selected_entity_id,
         map_view_battlemap,
+        map_camera_2d,
         map_inspect_mode_pinned,
         map_show_fov_overlay,
     ) = with_map_ui_mut(|ui| {
@@ -423,6 +444,7 @@ fn capture_workspace_snapshot() -> SavedWorkspaceSnapshot {
             ui.map.clone(),
             ui.selected_entity_id.clone(),
             ui.view_battlemap,
+            ui.camera_2d.clone(),
             ui.inspect_mode_pinned,
             ui.show_fov_overlay,
         )
@@ -440,11 +462,13 @@ fn capture_workspace_snapshot() -> SavedWorkspaceSnapshot {
         planned_combat_action: st.planned_combat_action.clone(),
         viewer_can_see_gm_secrets: st.viewer_can_see_gm_secrets,
         chat_log_html,
-        chat_drawer_collapsed: st.layout.panes[0].collapsed,
-        ttrpg_drawer_collapsed: st.layout.panes[1].collapsed,
+        chat_drawer_collapsed: st.layout.pane(FloatingPaneKind::Chat).collapsed,
+        ttrpg_drawer_collapsed: st.layout.pane(FloatingPaneKind::Ttrpg).collapsed,
+        webcam_drawer_collapsed: st.layout.pane(FloatingPaneKind::Webcam).collapsed,
         map_snapshot,
         map_selected_entity_id,
         map_view_battlemap,
+        map_camera_2d,
         map_inspect_mode_pinned,
         map_show_fov_overlay,
     })
@@ -453,6 +477,7 @@ fn capture_workspace_snapshot() -> SavedWorkspaceSnapshot {
 fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
     let restore_tab = snap.active_notebook_tab;
     let restore_chat_html = snap.chat_log_html.clone();
+    let restore_view_battlemap = snap.map_view_battlemap;
     let auth_disp = if snap.auth_card_display.is_empty() {
         "block".to_string()
     } else {
@@ -473,8 +498,9 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
         st.character_sheet = snap.character_sheet;
         st.planned_combat_action = snap.planned_combat_action.clone();
         st.viewer_can_see_gm_secrets = snap.viewer_can_see_gm_secrets;
-        st.layout.panes[0].collapsed = snap.chat_drawer_collapsed;
-        st.layout.panes[1].collapsed = snap.ttrpg_drawer_collapsed;
+        st.layout.pane_mut(FloatingPaneKind::Chat).collapsed = snap.chat_drawer_collapsed;
+        st.layout.pane_mut(FloatingPaneKind::Ttrpg).collapsed = snap.ttrpg_drawer_collapsed;
+        st.layout.pane_mut(FloatingPaneKind::Webcam).collapsed = snap.webcam_drawer_collapsed;
     });
     set_select_value("ttrpg-combat-posture", snap.planned_combat_action.posture.code());
     set_select_value("ttrpg-melee-measure", snap.planned_combat_action.measure.code());
@@ -491,6 +517,8 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
         ui.map = snap.map_snapshot;
         ui.selected_entity_id = snap.map_selected_entity_id;
         ui.view_battlemap = snap.map_view_battlemap;
+        ui.camera_2d = snap.map_camera_2d;
+        ui.camera_2d.clear_drag();
         ui.inspect_mode_pinned = snap.map_inspect_mode_pinned;
         ui.show_fov_overlay = snap.map_show_fov_overlay;
         ui.hover_inspection = None;
@@ -515,6 +543,7 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
     render_combat_tracker();
     render_character_sheet();
     sync_character_sheet_conditions_locally();
+    apply_battlemap_view_chrome(restore_view_battlemap);
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
     refresh_inspect_popup_if_visible();
@@ -523,6 +552,10 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
 /// Applies the current `(track_id, step_index)` snapshot across Map, Tabs, Character Sheet,
 /// Combat Tracker, Task Drawer, Chat, and the Wizard Modal.
 pub(crate) fn apply_current_tutorial_step() {
+    apply_tutorial_step(false);
+}
+
+fn apply_tutorial_step(reset_camera: bool) {
     let (active, track_id, step_idx) =
         with_state(|st| (st.tutorial.active, st.tutorial.track_id, st.tutorial.step_index));
     if !active {
@@ -559,9 +592,20 @@ pub(crate) fn apply_current_tutorial_step() {
         }
     });
 
-    // Ensure illustrated 2D battlemap + auto-pinned hover inspection so hovering objects works immediately.
+    // Ensure illustrated 2D battlemap + auto-pinned hover inspection so hovering/panning/zooming works immediately.
     with_map_ui_mut(|ui| {
+        let prev_board = ui.map.board_size_m();
         ui.map = step.map_snapshot.clone();
+        let next_board = ui.map.board_size_m();
+        if reset_camera
+            || (prev_board.0 - next_board.0).abs() > 1e-3
+            || (prev_board.1 - next_board.1).abs() > 1e-3
+        {
+            ui.camera_2d.reset_for_board(next_board);
+        } else {
+            ui.camera_2d.clamp_pan(next_board);
+            ui.camera_2d.clear_drag();
+        }
         ui.selected_entity_id = step.selected_token_id.clone();
         ui.view_battlemap = true;
         ui.inspect_mode_pinned = true;
@@ -569,6 +613,7 @@ pub(crate) fn apply_current_tutorial_step() {
         ui.hover_inspection = None;
         ui.recompute_overlays();
     });
+    apply_battlemap_view_chrome(true);
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
     refresh_inspect_popup_if_visible();
@@ -664,9 +709,7 @@ pub fn satya_start_tutorial(track_slug: String) {
         st.tutorial.step_index = 0;
         st.tutorial.minimized = false;
         st.tutorial.dragging = false;
-        // Expand Chat & Task Roller during tutorial playback so users see both live.
-        st.layout.panes[0].collapsed = false;
-        st.layout.panes[1].collapsed = false;
+        apply_tutorial_drawer_layout(&mut st.layout);
     });
 
     set_body_tutorial_class(true);
@@ -679,7 +722,7 @@ pub fn satya_start_tutorial(track_slug: String) {
     }
     set_display("workspace-panel", "grid");
     sync_workspace_drawers_dom();
-    apply_current_tutorial_step();
+    apply_tutorial_step(true);
 }
 
 /// Advances one step forward inside the active Tutorial track.
@@ -734,7 +777,7 @@ pub fn satya_tutorial_select_track(track_slug: String) {
         st.tutorial.track_id = next_track;
         st.tutorial.step_index = 0;
     });
-    apply_current_tutorial_step();
+    apply_tutorial_step(true);
 }
 
 /// Collapses or expands `#tutorial-wizard-modal` body so the underlying canvas is easier to inspect.
@@ -852,7 +895,7 @@ fn event_target_is_allowlisted(ev: &web_sys::Event) -> bool {
     ev.target()
         .and_then(|t| t.dyn_into::<Element>().ok())
         .is_some_and(|el| {
-            el.closest("#tutorial-wizard-modal, #btn-hamburger-menu, #hamburger-menu-dropdown")
+            el.closest(TUTORIAL_ALLOWED_TARGET_SELECTOR)
                 .ok()
                 .flatten()
                 .is_some()
@@ -939,6 +982,9 @@ pub(crate) fn install_tutorial_interaction_shield(doc: &web_sys::Document) {
             if event_target_is_allowlisted(&ev) {
                 return;
             }
+            if matches!(kind, "mouseup" | "pointerup") {
+                with_map_ui_mut(|ui| ui.camera_2d.clear_drag());
+            }
             ev.prevent_default();
             ev.stop_propagation();
         });
@@ -985,6 +1031,13 @@ mod tests {
             "menu-theme-select",
             "hamburger-menu-dropdown"
         ]));
+        assert!(is_tutorial_allowed_target_id_chain(&[
+            "token-ring",
+            "battlemap-overlay"
+        ]));
+        assert!(is_tutorial_allowed_target_id_chain(&["btn-map-zoom-in"]));
+        assert!(is_tutorial_allowed_target_id_chain(&["btn-map-zoom-out"]));
+        assert!(is_tutorial_allowed_target_id_chain(&["btn-map-reset-cam"]));
         assert!(!is_tutorial_allowed_target_id_chain(&[
             "chat-input",
             "chat-card",
@@ -994,6 +1047,77 @@ mod tests {
             "tab-btn-character",
             "tabletop-canvas-card"
         ]));
+        assert!(!is_tutorial_allowed_target_id_chain(&[
+            "btn-expand-webcam-drawer",
+            "webrtc-card"
+        ]));
+        assert!(!is_tutorial_allowed_target_id_chain(&["btn-map-generate"]));
+        assert!(!is_tutorial_allowed_target_id_chain(&[
+            "btn-map-editor-toggle"
+        ]));
+
+        let selector_parts: Vec<&str> = TUTORIAL_ALLOWED_TARGET_SELECTOR
+            .split(',')
+            .map(str::trim)
+            .collect();
+        assert_eq!(selector_parts.len(), TUTORIAL_ALLOWED_TARGET_IDS.len());
+        for id in TUTORIAL_ALLOWED_TARGET_IDS {
+            assert!(
+                selector_parts.contains(&format!("#{id}").as_str()),
+                "missing #{id} in TUTORIAL_ALLOWED_TARGET_SELECTOR"
+            );
+        }
+    }
+
+    #[test]
+    fn tutorial_drawer_layout_collapses_webcam_and_expands_chat_and_ttrpg() {
+        let mut layout = WorkspaceLayoutState::default();
+        layout.pane_mut(FloatingPaneKind::Chat).collapsed = true;
+        layout.pane_mut(FloatingPaneKind::Ttrpg).collapsed = true;
+        layout.pane_mut(FloatingPaneKind::Webcam).collapsed = false;
+
+        apply_tutorial_drawer_layout(&mut layout);
+
+        assert!(!layout.pane(FloatingPaneKind::Chat).collapsed);
+        assert!(!layout.pane(FloatingPaneKind::Ttrpg).collapsed);
+        assert!(layout.pane(FloatingPaneKind::Webcam).collapsed);
+
+        let spec = crate::wasm_client::workspace_drawers::compute_workspace_layout_classes(
+            layout.pane(FloatingPaneKind::Chat).floating,
+            layout.pane(FloatingPaneKind::Chat).collapsed,
+            layout.pane(FloatingPaneKind::Ttrpg).floating,
+            layout.pane(FloatingPaneKind::Ttrpg).collapsed,
+            layout.pane(FloatingPaneKind::Webcam).floating,
+            layout.pane(FloatingPaneKind::Webcam).collapsed,
+            false,
+        );
+        assert_eq!(spec.workspace_classes, "workspace-columns webcam-collapsed");
+        assert_eq!(spec.webrtc_col_class, "col-webcams is-collapsed");
+    }
+
+    #[test]
+    fn tutorial_mode_disables_map_authoring() {
+        struct TutorialResetGuard;
+        impl Drop for TutorialResetGuard {
+            fn drop(&mut self) {
+                with_state_mut(|st| st.tutorial.active = false);
+            }
+        }
+
+        let _guard = TutorialResetGuard;
+        with_state_mut(|st| {
+            st.session_id = None;
+            st.tutorial.active = true;
+        });
+        assert!(
+            !crate::wasm_client::map_2d_camera::local_user_can_author_map(),
+            "tutorial mode must disable map authoring & boundary continuation"
+        );
+        with_state_mut(|st| st.tutorial.active = false);
+        assert!(
+            crate::wasm_client::map_2d_camera::local_user_can_author_map(),
+            "local map authoring should resume once tutorial mode ends"
+        );
     }
 
     #[test]

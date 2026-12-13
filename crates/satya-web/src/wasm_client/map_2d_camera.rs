@@ -24,7 +24,9 @@ use wasm_bindgen::prelude::*;
 #[must_use]
 pub fn local_user_can_author_map() -> bool {
     with_state(|st| {
-        if st.session_id.is_none() {
+        if st.tutorial.active {
+            false
+        } else if st.session_id.is_none() {
             true
         } else {
             can_author_map(st.self_participant.as_ref(), &st.roster)
@@ -229,6 +231,10 @@ pub fn satya_battlemap_mouse_move(buttons: i32, client_x: f32, client_y: f32) {
 /// Finishes 2D SVG pointer interaction and dispatches left-click map action when not dragged.
 #[wasm_bindgen]
 pub fn satya_battlemap_mouse_up(button: i32, client_x: f32, client_y: f32) {
+    if crate::wasm_client::tutorial::is_tutorial_mode_active() {
+        with_map_ui_mut(|ui| ui.camera_2d.clear_drag());
+        return;
+    }
     let rect = overlay_rect_dims();
     if button == 0
         && crate::wasm_client::map_editor::is_editor_active()
