@@ -1,6 +1,6 @@
 # Guide 05: Close-Quarters Melee & The Tactical Triad (`Tempo · Control · Force`)
 
-> **Reference Chapters**: [Combat Architecture, Tactical Triad & Pools](../ttrpg/05-combat/tactical_triad_and_pools.md) · [Melee Combat & Close-Quarters Tactics](../ttrpg/05-combat/melee_combat.md)
+> **Reference Chapters**: [Combat Architecture, Tactical Triad & Pools](../ttrpg/05-combat/tactical_triad_and_pools.md) · [Melee Combat & Close-Quarters Tactics](../ttrpg/05-combat/melee_combat.md) · [Hierarchical Skill Trees 5–8 (Combat & Martial Styles)](../ttrpg/03-character/skills_trees_tactical_and_social.md#36-tree-5-combat--unarmed-melee-firearms--heavy-ordnance-combat-athletic-technical)
 
 ---
 
@@ -8,13 +8,13 @@
 
 Linnea clutches the cold-storage cartridge against her chest as the crew pushes through the stairwell fire door toward the underground garage.
 
-Halfway down the concrete landing stands **Kovacs**, a broad-shouldered *Translucent* night-shift supervisor (`91 kg`), blocking the iron handrail with a heavy **expandable steel baton (`Reach 2`)** drawn at his side. He sees three silhouettes in the stairwell red glow and slams his hand onto the security lock behind him.
+Halfway down the concrete landing stands **Kovacs**, a tall, broad-shouldered *Translucent* night-shift supervisor (`1.90 m`, `91 kg`), blocking the iron handrail with a heavy **expandable steel baton (`Reach 2`)** held forward at his side. He sees three silhouettes in the stairwell red glow and slams his hand onto the security lock behind him.
 
 Sam immediately reaches for Mateo's holster. "I pull my `9mm` and shoot him!"
 
 "Hold on," Elena whispers urgently, pointing to the concrete ceiling. "Fire an unsuppressed gunshot inside an echo-chamber concrete stairwell and every security unit on the block hears it—plus your `Heat 2` jumps straight to a police tactical manhunt!"
 
-"Good catch," Maya nods. "And Kovacs isn't pulling a pistol either—he wants to keep things quiet until backup arrives, or drop Mateo cleanly. Sam, let's learn *Satya*'s **Tactical Triad (`Tempo`, `Control`, `Force`)** right here in close quarters."
+"Good catch," Maya nods. "And Kovacs isn't pulling a pistol either—he wants to drop Mateo cleanly before backup unlocks the lower door. Sam, instead of trading static 'I swing, you swing' turns, let's walk through *Satya*'s full melee system right here at **`OuterEdge` (*Maai*)**: **Style Curricula**, **Effective Reach**, **Combat Postures**, **Probing for *Suki* Openings**, **Commitment Exposure**, and the **Tactical Triad (`Tempo`, `Control`, `Force`)**."
 
 ---
 
@@ -24,7 +24,7 @@ Sam blinks at the combat section of his sheet. "Wait—do I have to calculate `P
 
 "No!" Maya laughs. "You compute your **Envelope** *once* at Session Zero and write it at the top of your scratchpad. It only changes if you get tired or wounded."
 
-Let's watch Sam verify **Mateo Vance's** Unarmed Strike Envelope (*Boxing, Kickboxing & Striking* `N = 3`, governed by **Speed / Kinesthesis**):
+Let's watch Sam verify **Mateo Vance's** primary Striking Envelope (*Boxing, Kickboxing & Striking* `N = 3`, governed by **Speed / Kinesthesis**, `HGT = 1.78 m`, `MAS = 77 kg`):
 
 1. **Skill Controller ($C_{\text{skill}}$)**:
    $$C_{\text{skill}} = \left\lfloor \frac{\text{SPD } 14 + \text{KIN } 12}{2} \right\rfloor = \mathbf{13}$$
@@ -42,174 +42,261 @@ Let's watch Sam verify **Mateo Vance's** Unarmed Strike Envelope (*Boxing, Kickb
    - **Striking Power ([POW](../ttrpg/03-character/characteristics_and_aptitudes.md "Power — striking impact factor: (Force × Speed) / 10"))**: $(\text{FOR } 11 \times \text{SPD } 14) / 10 = \mathbf{15.4}$
    - **Rooted Momentum ([MMF](../ttrpg/05-combat/melee_combat.md "Rooted Momentum Factor — weight-adjusted stability against throws and shoves"))**: $(77\text{ kg} / 70\text{ kg}) \times 14 = \mathbf{15.4}$
    - **Fatigue Threshold ([FT](../ttrpg/05-combat/tactical_triad_and_pools.md "Fatigue Threshold — exertion marks before Fatigue sets in"))**: $\text{FIT } 12 + \lfloor \text{DIS } 11 / 2 \rfloor = \mathbf{17}$
+   - **Quick Thinking ([D_cog](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Quick Thinking — average of highest Analysis/Creativity and Focus, shaving Decide Ticks"))**: $\lfloor(\text{ANA } 13 + \text{FOC } 12) / 2\rfloor = \mathbf{12}$
 
-Behind her screen, Maya writes down **Kovacs** (*Riot Batons & Impact Weapons* `N = 2`, `FOR 14 / KIN 11 -> C_skill = 12`, `OODA 10 -> C_combat = 11`, **`P_base = 17`**, **`B = 5`**, Ceilings **`T_max 10 / C_max 11 / F_max 14`**, `POW = 14.0`, `MMF = 13.0`, `FT = 16`).
+*(Mateo also cross-trained **Wrestling, Judo & BJJ Grappling `N = 2`**, which uses `KIN 12 / FOR 11 -> C_skill = 11`, `C_combat = 11`, **`P_base = 17`**, **`B = 5`**, `TN_P = 20` whenever he switches to dedicated grappling techniques.)*
 
-### 2.1 Technique (*What* You Do) vs. Triad (*How* You Do It)
+Behind her screen, Maya writes down **Kovacs** (*Riot Batons & Impact Weapons* `N = 2`, `FOR 14 / KIN 11 -> C_skill = 12`, `OODA 10 -> C_combat = 11`, **`P_base = 17`**, **`B = 5`**, Ceilings **`T_max 10 / C_max 11 / F_max 14`**, `POW = 14.0`, `MMF = 13.0`, `FT = 16`, `DIS 10`, `AGG 15`, `EGO 14`, `HGT = 1.90 m`, `MAS = 91 kg`).
 
-"Notice why *Satya* doesn't have forty confusing feats like *Power Attack*, *Defensive Expertise*, or *Flurry of Blows*," Maya explains. "Every exchange splits into **two clean choices**:
+---
 
-1. **Pick a Combat Technique**: *What* biomechanics you use (`Punch`, `Kick`, `Elbow`, `Swing`, `Thrust`, `Parry`, `Block`, `Grab`, `Throw`, `Dodge`, `Root`). That sets your `Reach`, Base Time Cost ([TC](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Time Cost — 0.25-second Ticks an action takes")), and `POW` multiplier.
-2. **Split Your `21` Pool Points Across `T / C / F`**: *How* you throw it!
-   - Throw a **`Punch`** (`Base TC 7`, `1.00× POW`) with **`11 Tempo / 8 Control / 2 Force` (`TC`)** and it becomes a lightning-fast, guarded range-finding **jab**!
-   - Throw that *exact same* **`Punch`** with **`3 Tempo / 4 Control / 11 Force` (`Pure F`)** and it becomes a wide-open, bone-rattling **haymaker**!"
+### 2.1 Martial Style Curricula & Skill-Level (`N`) Technique Constraints
+
+Before picking a move, Sam asks a smart question: "Wait—can Mateo just throw a flying armbar (`Lock`) or strip Kovacs's baton (`Disarm`) whenever he wants?"
+
+"Not automatically," Maya answers, tapping the **[Tree 5 Combat Skill Table](../ttrpg/03-character/skills_trees_tactical_and_social.md#36-tree-5-combat--unarmed-melee-firearms--heavy-ordnance-combat-athletic-technical)** and the **[11-Style Curriculum Matrix](../ttrpg/05-combat/melee_combat.md#42-martial-arts-style-curricula--skill-level-n-prerequisites)**. "In *Satya*, advancing a Tree 5 melee skill means training in real-world **Martial Style Curricula (`MartialStyleId`)**, and your Skill Level **`N = 1..3`** decides which techniques you have actually drilled:"
+
+- **`Unlocked` (`skill_n >= req_n`)**: Clean, full-speed execution (`0` penalty), and at `N >= 4` / `N >= 6` you start compressing decision ticks too.
+- **`Improvised` (`+4 Δ_ext`, `+2 TC_decide`, `+2 Commitment Exposure`)**: Basic physical moves outside your style or above your rank (`Punch`, `Kick`, `Elbow`, `Knee`, `HeadButt`, `Grab`, `Push`, `Takedown`, `Block`, `Dodge`, `Escape`, `Root`, `Probe`, `Thrust`, `Swing`) can still be attempted clumsily—but you telegraph the wind-up and expose your chin.
+- **`Locked` (Hard Technical Gate)**: Technical mastery moves—**`Parry`**, **`Feint`**, **`Throw`**, **`Trap`**, **`Lock`**, and **`Disarm`**—*cannot be improvised* without style training at the required `N`.
+
+Here is how cross-training shapes the stairwell matchup:
+
+- **Mateo** *(Cross-trained union across three styles)*:
+  - **`MuayThaiKickboxing`** (*Striking* `N = 3`): Unlocks `Punch`, `Kick`, `Block`, `Probe` (`N=1`); `Knee`, `Elbow`, `Grab`, `Parry`, `Dodge`, `Feint` (`N=2`); and `Throw`, `Push`, `Trap`, `Root` (`N=3`).
+  - **`WrestlingFolkstyleGreco`** (*Grappling* `N = 2`): Adds `Takedown`, `Escape` (`N=1`), and the **`Ground Trained`** perk (waives the standard `-4` Prone `Tempo Cap` penalty when fighting in `GroundNeutral` or `GroundAdvantage`).
+  - **`BrawlingStreet`** *(Lifepath `N = 2`)*: Adds `HeadButt`.
+  - *Still **`Locked`** for Mateo*: **`Disarm`** (needs `Wrestling N = 3`) and **`Lock`** (not in Muay Thai or Wrestling; requires `BJJ N = 2` or `Judo / Silat / Dumog / MMA N = 3`).
+- **Kovacs** *(Security baton + street brawler)*:
+  - **`ArmedFencingBlades`** (*Riot Batons* `N = 2`): Unlocks `Thrust`, `Swing`, `Block`, `Probe`, `Dodge`, `Parry`, `Feint`, `Root` (`Trap`, `Disarm`, `Push` stay `Locked` at `N = 3`), plus **`BrawlingStreet`** (`N = 2`). **Not `Ground Trained`!**
+- **Linnea** *(Zero formal combat training — universal `Brawling N = 1` Talent)*:
+  - Cleanly knows `Punch`, `Push`, `Grab`, `HeadButt`, `Block`, `Dodge`, `Escape`, `Root`. If Linnea ever tries a `Kick` (`N = 2`), she eats the **`Improvised`** penalty (`+4 Δ_ext`, `+2 TC_decide`, `+2 Exposure`), and `Parry` or `Throw` are **`Locked`**.
+
+---
+
+### 2.2 Effective Reach ($R_{\text{eff}}$), Measure Ladder, Combat Postures & Commitment Exposure
+
+Maya draws a seven-step line across the scratchpad. "Forget 'everyone starts 5 feet apart.' Here are the **four rules** that turn melee into real fencing, boxing, and grappling:"
+
+1. **Effective Reach ($R_{\text{eff}}$)**: Height (`HGT`), body awareness (`KIN`), and elevation feed straight into reach:
+   $$R_{\text{eff}} = (2 \times R_{\text{tier}}) + \text{height\_reach\_edge} + \text{kin\_reach\_edge} + \text{elevation\_bonus}$$
+   where $\text{height\_reach\_edge} = \text{trunc}((\text{HGT} - 1.75\text{ m}) / 0.15\text{ m})$ and $\text{kin\_reach\_edge} = \lfloor(\text{KIN} - 10)/4\rfloor$.
+   - **Kovacs** (`1.90 m -> +1 HGT`, `KIN 11 -> 0`) holding an expandable baton (`Reach 2`): **$R_{\text{eff}} = 2(2) + 1 + 0 = \mathbf{5}$**.
+   - **Mateo** (`1.78 m -> 0 HGT`, `KIN 12 -> 0`): `Punch` (`Reach 1`) gives **$R_{\text{eff}} = \mathbf{2}$**, while a `Kick` (`Reach 2`) reaches **$R_{\text{eff}} = \mathbf{4}$**.
+2. **7-State Standing + Ground Measure Ladder (`MeasureBand`)**: Every melee pair sits on one shared rung:
+   `OutOfMeasure` $\leftrightarrow$ **`OuterEdge` (*Maai*)** $\leftrightarrow$ **`Pocket`** $\leftrightarrow$ **`Clinch`** $\leftrightarrow$ **`GroundNeutral`** *(Guard / Scramble)* $\leftrightarrow$ **`GroundAdvantage`** *(Side Control / Pin)* $\leftrightarrow$ **`GroundDominant`** *(Full Mount / Back Control)*.
+3. **Active Combat Postures (`CombatPostureMode`)**: Fighters don't swing blindly—they adopt one of four Postures (folded **free (`0 Ticks`)** into any `Maneuver`, or **`2 Ticks`** standalone, `1 Tick` if $D_{\text{cog}} \ge 14$ or $N \ge 4$):
+   - **`Neutral`** *(Mateo's starting stance)*: `+1 Guard`, `+2 Probe/Feint` Engagement, **`0` Exertion** on `Probe`/`Feint`, and holds an **Armed Reflex Counter**.
+   - **`Aggressive`** *(Kovacs's starting stance)*: `+2 Engage`, `-1 Attack TC`, `+1 Root`, **`-2 Guard`**, **`+1` Exertion** on Strikes/Controls, and **no Reflex Counter** *(forced in `Rage`)*.
+   - **`Defensive`**: `+3 Guard`, `+2 Root`, `+2 Attack TC`, **`-1` Exertion** *(recovers `1` Mark on clean defense)*, and holds an **Armed Reflex Counter**.
+   - **`Disengaging`**: `+3 Disengage`, `+1 Guard` (`0` in `Panic`), `-1 Root`, strikes disallowed *(forced in `Panic`)*.
+4. **Technique (*What*) vs. Triad (*How*) & Commitment Exposure**:
+   Every exchange splits into **two choices**—picking your **`CombatTechniqueId`** (`Punch`, `Probe`, `Parry`, `Throw`, `Swing`, etc., which sets `Base TC = TC_decide + TC_act`, `POW` multiplier, and `BaseCommit`) and splitting $P_{\text{eff}}$ across **`T / C / F`**:
+   $$\text{Exposure} = \text{BaseCommit}(\text{Tech}) + \max(0,\; F - B) + \Delta_{\text{naked}} \qquad (\text{halved on }\texttt{Clean}\text{ Opening; }\mathbf{0}\text{ for Intercept/Maneuver})$$
+   $$\text{Post-Action Guard} = \max\big(0,\; C + \text{Guard}_{\text{tech}} + \text{Guard}_{\text{wpn}} + \text{Guard}_{\text{posture}} - \text{Exposure}\big)$$
+   That single equation stops "high-`Control` haymakers" from granting free defense: offensive `Control` helps you *land*, while overcommitting `Force` (`F > B`) or swinging **Naked** (`+2` $\Delta_{\text{naked}}$ with `OpeningTier::None` against a poised defender) strips your `Post-Action Guard` toward **`0`**!
 
 > [!TIP]
 > **GM Coaching — Secret Simultaneous Allocation**
-> In a duel, both the player and the GM privately scribble three numbers (`T / C / F`) on scrap paper (or click three sliders in the [CARPG](../ttrpg/SUMMARY.md "Computer-Assisted Roleplaying Game — optional digital companion")) before flipping them over on the Tick clock! That single habit creates thrilling mind-games: *"Is he going all-out Force so I can parry-trap him, or throwing a fast jab to interrupt my wind-up?"*
+> In a duel, both the player and the GM privately scribble three numbers (`T / C / F`) on scrap paper (or click three sliders in the [CARPG](../ttrpg/SUMMARY.md "Computer-Assisted Roleplaying Game — optional digital companion")) before flipping them over on the Tick clock! That single habit creates thrilling mind-games: *"Is he probing calmly in `Neutral`, or throwing an `Aggressive` haymaker whose `Post-Action Guard` collapses to `0`?"*
 
 ---
 
 ## 3. Four Stairwell Exchanges (Every Melee Rule in Action)
 
-Maya drops the red bead (`Mateo`: `OODA 12 -> Tick 3`) and a black bead (`Kovacs`: `OODA 10 -> Tick 5`) onto the paper Tick strip. Linnea and Amara hold the upper stair landing to keep clear of Kovacs's baton arc.
+Maya drops the red bead (`Mateo`: `OODA 12 -> Tick 3`, **`Neutral`**) and a black bead (`Kovacs`: `OODA 10 -> Tick 5`, **`Aggressive`**) onto the paper Tick strip at **`OuterEdge` (*Maai*)**. Linnea and Amara hold the upper stair landing clear of Kovacs's baton arc.
 
-### 3.1 Exchange 1: Interrupting a Telegraphed Wind-Up on the Clock
+### 3.1 Exchange 1: Probing at `OuterEdge`, *Suki* (`Clean` Opening) & Commitment Exposure Collapse
 
-- **Tick 3 (Mateo)**: Sam steps down two concrete stairs into engagement edge (`Reach 2`, baton distance) and sizes up Kovacs (`Probe` / ready step: **`3 Ticks`**, moving Mateo's bead to **`Tick 6`**).
-- **Tick 5 (Kovacs — Goes Big Early!)**: Kovacs sees an "alley punk" stepping down toward him and tries to end the fight in one brutal baton crack!
-  - Maya secretly writes Kovacs's allocation for an armed **`Swing`** (`Base TC = Baton 8 + 1 Swing = 9`, `1.25× POW`, **`-1 Guard`**):
-    **`2 Tempo / 4 Control / 11 Force`** (`2 + 4 + 11 = 17`).
-  - Look at the Tick math! Kovacs dumped `Tempo` down to `2` (`-3` below his neutral baseline `B = 5`):
-    $$\text{Effective TC} = 9 - (2 - 5) = 9 + 3 = \mathbf{12\text{ Ticks}}$$
-  - Kovacs begins pulling his heavy steel baton way back over his shoulder on `Tick 5`—**his blow won't actually land until `Tick 5 + 12 = Tick 17`!** Maya pushes the black bead to `17`.
+Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in and throw a knockout `Punch` (`R_eff = 2`) right on `Tick 3`?"
 
-- **Tick 6 (Mateo — Interrupts Mid-Wind-Up!)**:
-  - Sam's eyes go wide when Maya announces `Tick 17`. "Wait—Kovacs won't finish swinging for another *eleven ticks* (`2.75 seconds`)?! And he only put `4` in Control (`-1` for `Swing` = `3` effective Guard)!"
-  - "Exactly!" Maya grins. "Because he telegraphed a massive haymaker, Mateo's clock lands on **`Tick 6`** while Kovacs's arm is still cocked back behind his ear! What do you commit?"
-  - Sam scribbles **`11 Tempo / 8 Control / 2 Force`** (`11 + 8 + 2 = 21`) on a fast **`Punch` (`Jab`, `Base TC 7`, `1.00× POW`)** stepping cleanly into `Reach 1`!
-  - Compute Mateo's `Effective TC` (baseline `B = 7`):
-    $$\text{Effective TC} = \max\big(2,\; 7 - (11 - 7)\big) = 7 - 4 = \mathbf{3\text{ Ticks}}\text{ (`0.75s`)!}$$
-  - **Resolution on `Tick 6 + 3 = Tick 9` (`8` Ticks BEFORE `Tick 17`!)**:
-    - Control Differential: Mateo's `C_att = 8` vs. Kovacs's exposed `C_def = 3` (`4 - 1 Swing`) gives Mateo **`-5` $\Delta_{\text{ext}}$** (`TN_GM = 21 - (-5) = 26`, though stepping inside a `Reach 2` baton adds `+2` Reach step = net `-3 -> TN_GM = 24`)!
-    - Sam rolls `3` pairs (`C_skill = 13 -> TN_P = 31 - 13 = 18`): `13 + 9 = 22 > 18` (`+6`), `10 + 7 + 6 = 23 > 18` (`+6`), `8 + 7 + 6 = 21 > 18` -> **`S_P = 3` Successes!** Maya rolls `17 <= 24` (`S_GM = 0`).
-    - **Result (Extraordinary Success, `ΔM = +3`)**: Because Sam only put `2` into `Force`, Strike Impact is light:
-      $$\text{Strike Impact} = 15.4 \times 1.00 \times \left(\frac{2}{7}\right) = \mathbf{4.4}$$
-      *(Plus `+1` for `ΔM = 3`: snaps Kovacs's head back into the concrete wall for a **`Tier 2` Facial Bruise / `Stunned` Check**—interrupting Kovacs's telegraphed swing completely and bumping the black bead to `Tick 14` with **Wound Shock `+1`**, reducing his effective pool to $P_{\text{eff}} = 15$!)*
+"You *can* try," Maya smiles, "but at `OuterEdge` your shorter `Punch` (`2 < 5`) triggers a **`ReachBlitzStopHit`**—Kovacs gets an immediate interrupting `Clean` Counter-Opening (`TC_decide = 0`, `-2 TC`) straight onto your jaw before your fist arrives, and `Elbow`/`Knee`/`Grab`/`Throw` can't even reach from `OuterEdge`! What do trained boxers actually do at the edge of range?"
 
----
+"Snap a **Probe**!" Sam grins.
 
-### 3.2 Exchange 2: `Parry` & Seizing the Initiative (`C_def > C_att`)
+- **Tick 3 (Mateo — `Neutral` `Probe` at `OuterEdge`)**:
+  - `Probe` (`Base TC 5`: `2 Decide + 3 Act`, `Guard +2`, `0.35× POW`, **`BaseCommit 0`**) is `Unlocked` via `MuayThaiKickboxing N = 1` and costs **`0` Exertion Marks** in `Neutral` (as long as `Tempo` and `Force` stay at or below `75%` of cap).
+  - Sam allocates **`8 Tempo / 11 Control / 2 Force`** (`8 + 11 + 2 = 21`).
+  - Quick Thinking ($D_{\text{cog}} = 12 \implies \Delta\text{TC}_{\text{decide}} = -1$) trims `Decide` from `2 -> 1`, and `Tempo 8 - B 7 = +1` trims `Act` from `3 -> 2`:
+    $$\text{Effective TC} = \max(2,\; 1 + 2) = \mathbf{3\text{ Ticks}}\text{ (`Tick 3 -> Tick 6`)}$$
+  - **`Post-Action Guard`**: `11 (C) + 2 (Probe) + 1 (Neutral) - 0 (Exposure) =` **`14`**!
+  - Sam rolls `3` pairs (`TN_P = 18`) against Kovacs's awkward baton check (`2` net successes vs. `0`): Mateo steps cleanly past the baton tip into **`Pocket`**, tags Kovacs's lead shoulder, and creates a **`Clean` Opening (*Suki*)**!
 
-"Whoa, that felt just like an actual boxing match!" Sam grins.
+- **Tick 5 (Kovacs — `Aggressive` Naked Baton `Swing`)**:
+  - Stung at `OuterEdge`, Kovacs (`Aggressive`: `-2 Guard, -1 Attack TC, +1 Exertion`) tries to end the fight in one brutal overhead **`Swing`** (`Base TC = Baton 8 + 1 Swing = 9` [`2 Decide + 7 Act`], `1.20 × 1.25 = 1.50× POW`, `Guard -1`, Baton `Guard +2`, `BaseCommit 3`) with **`OpeningTier::None`** (a **Naked Attack**)!
+  - Maya secretly writes **`2 Tempo / 4 Control / 11 Force`** (`2 + 4 + 11 = 17`, `B = 5`):
+    $$\text{Effective TC} = 2\text{ Decide} + \big(7 - (2 - 5)\big)\text{ Act} - 1\text{ (Aggressive)} = \mathbf{11\text{ Ticks}}\text{ (`Tick 5 -> Tick 16`!)}$$
+  - Look at Kovacs's **Commitment Exposure**:
+    - Pre-exposure Guard: `4 (C) - 1 (Swing) + 2 (Baton) - 2 (Aggressive) = 3`.
+    - $\text{Exposure} = 3\text{ (Swing)} + (11 - 5)\text{ (Force overextension)} + 2\text{ (Naked vs. poised)} = \mathbf{11}$.
+    - **`Post-Action Guard`** $= \max(0,\; 3 - 11) = \mathbf{0}$! Kovacs's chin and ribs are wide open while his baton sits cocked behind his ear until **`Tick 16`**.
 
-"Wait until you see what happens when the heavier guy tries to bully back," Maya warns.
-
-- **Tick 14 (Kovacs — Reckless `TF` Blitz)**: Embarrassed and bleeding from a split lip (**Wound Shock `1`** -> $P_{\text{eff}} = 15$, `B = 5`, **`1.25×` action slowdown**), Kovacs lunges straight down the steps with a desperate **`Tempo + Force` (`TF`) `Swing`** (`Base TC = 9 × 1.25 ≈ 11` Ticks):
-  **`6 Tempo / 3 Control / 6 Force`** (`6 + 3 + 6 = 15`; `11 - (6 - 5) = 10 Ticks` -> lands `Tick 24`, with effective Attack Control `3 - 1 Swing = 2`!).
-- **Mateo (`Tick 9` $\to$ Ready / Counter on `Tick 14`)**: Sam sees Kovacs lunging straight down the stairs with his elbow flying wide (`Low Control = 2`). Instead of trading punches with a `91 kg` guard, Sam picks an **Intercept `Parry`** (`Base TC 6`, **`+3 Guard`**, **`2×` Seize-the-Initiative ticks**!):
-  Sam allocates **`6 Tempo / 12 Control / 3 Force`** (`6 + 12 + 3 = 21`).
-  - Mateo's Defense Control = `12 + 3 (Parry) =` **`15`**!
-- **Resolution at `Tick 24`**:
-  - Kovacs (`N = 2`, `C = 12 -> TN_P = 19`) suffers a brutal **`+13` Control penalty** (`15 - 2 = +13 -> TN_GM = 21 - 13 = 8` on Maya's defense/parry, or opposed `S_P = 0` vs. Mateo's `S_def = 3`!). Kovacs whiffs completely as Mateo slaps the forearm inside the baton's handle and redirects Kovacs's momentum straight past him!
-  - **Seizing the Initiative (`C_def > C_att`)**:
-    Look at the rule when an attacker misses a defender with higher `Control`:
-    - Control Advantage: `C_def 15 - C_att 2 = 13` (applied by exchange scale—and **`Parry` DOUBLES (`2×`) the recovery ticks** Kovacs suffers on the clock!).
-    - Kovacs stumbles past Mateo with his back half-turned against the stair landing—pushed forward **`+8` extra recovery ticks** (all the way to `Tick 32`) while Mateo is already free on **`Tick 20`** (`14 + 6`)!
+- **Tick 6 (Mateo — Reflex Cash-In on `Clean` Opening *Suki*)**:
+  - Mateo's bead lands on **`Tick 6`** with a **`Clean` Opening**: reflexes take over (**`TC_decide -> 0`**, **`-2 Total TC`**, **`-4 Δ_ext`**, and **Exposure halved**!).
+  - Sam commits **`9 Tempo / 9 Control / 3 Force`** (`21` pts) into a `Punch` (`Base TC 7`: `1 Decide + 6 Act`, `1.00× POW`, `BaseCommit 2`):
+    $$\text{TC}_{\text{act}} = 6 - (9 - 7) = 4,\qquad \text{Effective TC} = \max\big(2,\; (1 + 4) - 2\text{ (Clean)}\big) = \mathbf{3\text{ Ticks}}\text{ (`Tick 6 -> Tick 9`!)}$$
+    $$\text{Exposure} = \left\lfloor \frac{2\text{ (Punch)} + 0 + 0}{2} \right\rfloor = \mathbf{1} \implies \text{Post-Action Guard} = 9 + 1\text{ (Neutral)} - 1 = \mathbf{9}$$
+  - **Resolution on `Tick 9` (`7` Ticks BEFORE `Tick 16`!)**:
+    - Against Kovacs's `Post-Action Guard 0` (`C_att 9` gap!) and `-4` $\Delta_{\text{ext}}$ (`Clean` Opening), Sam rolls `3` pairs (`TN_P = 18`): `13 + 9 = 22` (`+6`), `10 + 7 + 6 = 23` (`+6`), `8 + 7 + 6 = 21` -> **`3` Successes vs. `0` (Extraordinary Success, `ΔM = +3`)**!
+    - Light impact ($\text{Strike Impact} = 15.4 \times 1.00 \times (3 / 7) = \mathbf{6.6}$, plus `+1` for `ΔM = 3`) snaps Kovacs's head back into the cinderblock wall: **`Tier 2` Facial Bruise / `Stunned` Check**, **`+1` Wound Shock** (`Pool 17 -> 15`, `1.25×` slowdown), spoiling Kovacs's `Tick 16` swing and bumping him to **`Tick 14`**!
 
 ---
 
-### 3.3 Exchange 3: Clinch Polarity Flip (`Reach 0`) & *Kuzushi* `Throw` vs. `Root`
+### 3.2 Exchange 2: `Parry`, Armed `Reflex Counter` & Seizing the Initiative (`C_def > C_att`)
 
-"Kovacs's back is practically facing you on the landing," Maya narrates, "and his baton is jammed awkwardly behind your hip!"
+"Whoa—because I probed first, I didn't eat a Stop-Hit, *and* my `Clean` Opening turned a `3`-Force jab into a clean interrupt while keeping `Guard 9`!" Sam grins.
 
-- **Remember the Reach Polarity Flip**: When Kovacs held `Reach 2` at standoff distance, Mateo had to step inside (`+2 Δ_ext`). **Now that Mateo is chest-to-chest in `Reach 0` Clinch**, the polarity **flips**: Kovacs's long `Reach 2` steel baton is crowded uselessly (`+4 Δ_ext` to Kovacs!), while unarmed elbows, knees, and throws work at `100%` efficiency!
-- **Tick 20 (Mateo — `Grab` into *Kuzushi* `Throw`)**:
-  - Sam switches to **Wrestling, Judo & [BJJ](../ttrpg/05-combat/melee_combat.md "Brazilian Jiu-Jitsu — close-range grappling and joint-lock martial art") Grappling (`N = 2`, `KIN 12 / FOR 11 -> C_skill = 11`, `C_combat = floor((11+12)/2) = 11`, `P_base = 11 + 6 = 17`, `B = 5`)** to execute a **`Throw`** (`Base TC 9`, `0.85× POW`, `Guard +1`, `Root +1`).
-  - Sam allocates **`4 Tempo / 8 Control / 5 Force`** (`4 + 8 + 5 = 17`; `Effective TC = 9 - (4 - 5) = 10 Ticks`).
-  - *"Wait—Kovacs weighs `91 kg` (`MMF = 13.0`)," Sam checks. "Can Mateo actually throw a guy fourteen kilos heavier than him?"*
-  - "Let's check **Effective Root**!" Maya points out:
+"Now watch what happens when the heavier guy loses his temper," Maya warns.
+
+- **Tick 14 (Kovacs — `Rage` Morale $\to$ Forced `Aggressive` Naked `TF` Blitz)**:
+  - Humiliated and spitting blood (`EGO 14`, `AGG 15`), Kovacs fails a `DIS 10` Morale Check and enters **`Rage`** (`+2` Pool -> `15 + 2 = 17`, **forced `Aggressive` posture**, must allocate $F \ge \lfloor 17 / 2 \rfloor = 8$ and $C \le \lfloor 17 / 4 \rfloor = 4$!).
+  - With `WS 1` (`1.25×` slowdown), Kovacs lunges with a Naked **`Swing`** at **`6 Tempo / 3 Control / 8 Force`** (`17` pts):
+    - `Effective TC`: `2 Decide + (round(7 × 1.25) - (6 - 5) = 8 Act) - 1 Aggressive = 9 Ticks` (`Tick 14 -> Tick 23`).
+    - `Exposure`: `3 (Swing) + (8 - 5) + 2 (Naked) = 8` vs. pre-exposure Guard `3 - 1 + 2 - 2 = 2` $\implies$ **`Post-Action Guard = 0`**!
+- **Tick 14 (Mateo — `Neutral` Intercept `Parry`)**:
+  - `Parry` (`Base TC 6`: `2 Decide + 4 Act`, **`Guard +3`**, `BaseCommit 0`, **`2×` Seize-the-Initiative ticks**) is **`Unlocked`** via `MuayThaiKickboxing N = 2`.
+  - Sam allocates **`7 Tempo / 12 Control / 2 Force`** (`21` pts, **`0` Exertion Marks**, `Effective TC = 6 Ticks -> Tick 20`). Mateo's Defense Guard = `12 + 3 (Parry) + 1 (Neutral) =` **`16`**!
+- **Resolution**:
+  - Kovacs (`N = 2`, `TN_P = 19`) crashes straight into Mateo's `Guard 16` (`Δ_ext = +13`) and whiffs completely (`0` vs. `3` Successes).
+  - That triggers **two simultaneous payoffs**:
+    1. **Seizing the Initiative (`Parry 2×`)**: `Guard_def 16 > PostActionGuard_att 0` with **`Parry`'s `2×` multiplier** sends Kovacs stumbling forward **`+8` extra recovery ticks** (`Tick 23 -> Tick 31`)!
+    2. **Armed Reflex Counter (`NakedAttackCounter`)**: Because Kovacs threw a Naked Attack (`OpeningTier::None`) into an armed `Neutral` defender and missed, Mateo automatically earns an immediate **`Clean` Reflex Counter-Opening (`TC_decide = 0`, `-2 TC`, `-4 Δ_ext`, halved Exposure)**!
+    - *(GM Note — **Check-Counter on Grazes**: Even if a reckless naked attack grazes by `1` net success with `Exposure >= 4` and `Guard_def > PostActionGuard_att`, an armed `Neutral` or `Defensive` defender STILL earns a `Minor` Counter-Opening to fire an immediate check-hook!)*
+
+---
+
+### 3.3 Exchange 3: Clinch Polarity Flip, Curriculum Gates, *Kuzushi* `Throw` & Ground Measure
+
+"Kovacs just stumbled past you with his back half-turned against the stair landing," Maya narrates, "so you step straight inside into **`Clinch`**!"
+
+- **Clinch Measure Rules & Reach Polarity Flip**: Inside chest-to-chest **`Clinch`**, the reach advantage flips completely: standing **`Kick`** is disallowed, Reach `3+` **`Swing`** is disallowed (`Thrust` takes `+4` crowding $\Delta_{\text{ext}}$), while **`Elbow`, `Knee`, `HeadButt`, `Throw`, `Lock`**, and knives dominate.
+- **Checking the Curriculum Gate (`Disarm` / `Lock` vs. `Throw`)**:
+  - *"Can I strip his baton (`Disarm`) or sink a standing rear-naked choke (`Lock`)?"* Sam asks.
+  - Maya taps Mateo's style sheet: "**`Disarm`** requires **`Wrestling N = 3`** (currently **`Locked`** at your `N = 2`), and **`Lock`** isn't in Muay Thai or Wrestling at all (you'd need `BJJ N = 2` or `Judo / Silat / Dumog / MMA N = 3`!). **`Throw`**, though, is **`Unlocked`** in *both* `Wrestling N = 2` and `MuayThaiKickboxing N = 3`!"
+- **Tick 20 (Mateo — `Clean` Counter-Opening *Kuzushi* `Throw`)**:
+  - Sam switches to **Wrestling (`N = 2`, `P_base = 17`, `B = 5`, `TN_P = 20`)** to execute a **`Throw`** (`Base TC 9`: `2 Decide + 7 Act`, `0.85× POW`, `Guard +1`, `Root +1`, `BaseCommit 3`) using his **`Clean` Counter-Opening**:
+  - Sam allocates **`4 Tempo / 8 Control / 5 Force`** (`4 + 8 + 5 = 17`, `0` Exertion Marks). `Clean` Opening collapses `TC_decide -> 0`, `TC_act = 7 - (4 - 5) = 8`, and shaves `-2` Total TC $\implies$ **`Effective TC = 8 Ticks` (`Tick 20 -> Tick 28`)** with Exposure halved (`3 / 2 = 1`)!
+  - *"Wait—Kovacs weighs `91 kg` (`MMF = 13.0`)," Sam checks. "Can Mateo throw a guy fourteen kilos heavier?"*
+  - "Check **Effective Root**!" Maya points out:
     $$\text{Effective Root} = F_{\text{def}} + \text{MMF}_{\text{def}}$$
-    - If Kovacs had planted his feet in a **`Root` maneuver (`+4 Root + floor(C/2)`)** with `Force 6`, his Effective Root would be a brick-wall `6 + 13 + 4 = 23+`!
-    - **Instead**, Kovacs just stumbled forward off-balance from his `Control 2` lunge (`Effective Control = 2`, compromised Root!). Mateo's **`Control 8` (*Kuzushi* leverage!) + `Force 5`** converts the `+6` Control gap into pure rotational torque!
-  - Sam rolls `N = 2` pairs (`TN_P = 31 - 11 = 20`) against Maya's staggered defense (`-6` Control edge -> `TN_GM = 27`): `15 + 11 = 26 > 20` (`+6`), `10 + 6 + 6 = 22 > 20` (`2` Successes vs. `0`) -> **Clean Success**!
-  - **Result**: Mateo pivots his hip under Kovacs's center of mass and slams all `91 kg` of the supervisor flat onto the concrete steps (`0.85 × 15.4 × (5/5) ≈ 13.1` Blunt Impact -> **Tier 2/3 Rib & Back Shock**, **`Prone` (`-4 T_max`, `8 Ticks` just to stand up)**, and the baton skitters down the stairwell)!
+    If Kovacs had braced in a **`Root` maneuver (`+4 + floor(C/2)`)**, his Root would be an unmovable `23+`. Instead, Kovacs stumbled out of an overcommitted `Control 3` (`Post-Action Guard 0`) blitz! Mateo's **`Control 8` (*Kuzushi* leverage) + `Force 5`** + **`Clean` Opening (`-4 Δ_ext`)** converts that gap into pure rotational torque.
+  - Sam rolls `N = 2` pairs (`15 + 11 = 26 > 20`, `10 + 6 + 6 = 22 > 20` -> **`2` vs. `0` Clean Success**): Mateo pivots his hip under Kovacs's center of mass and slams all `91 kg` flat onto the concrete (`0.85 × 15.4 × (5 / 5) ≈ 13.1` Blunt Impact -> **Tier 2/3 Rib & Back Shock**, baton skitters down the steps)!
+- **Unified Ground Measure & `Ground Trained` Perk**:
+  - The `Throw` drops the fight from **`Clinch` $\to$ `GroundNeutral` (`Prone`)**:
+    - **Kovacs** has `ArmedFencingBlades` + `BrawlingStreet` (**not `Ground Trained`**), so he suffers the full **`-4` Prone `Tempo Cap` penalty** (`T_max 10 -> 6`) plus `+1` ground strike penalty!
+    - **Mateo** holds **`WrestlingFolkstyleGreco` (`Ground Trained`)**, which **waives that `-4` Prone `Tempo Cap` penalty** in **`GroundNeutral`** (Guard / Scramble, where `Escape` stands up to `Pocket`) and **`GroundAdvantage`** (Side Control / Pin: `-2` $\Delta_{\text{ext}}$ Top, `+2` Bottom, restricting Bottom to `Escape`, `Root`, `Trap`, `Grab`, `Push`, `Maneuver`/`Intercept`, or `Lock` only off a Counter-Opening). One pass further into **`GroundDominant`** (Full Mount / Back Control: `-4/+4`) gives Top a persistent **`Clean` Opening** while Bottom cannot strike or `Lock` until `Escape` downgrades position!
 
 ---
 
 ### 3.4 Exchange 4: Watching `Exertion Marks` vs. `Fatigue Threshold`
 
-Before Mateo grabs the baton and leaps down the last flight of stairs, Maya asks Sam to check one final column on his scratchpad: **Exertion Marks**.
+Before Mateo scoops the baton and sprints for the garage, Maya asks Sam to check one final column on his scratchpad: **Exertion Marks**, including how **Combat Posture** shapes stamina!
 
-"Look back at the three allocations Sam just ran," Maya says:
-- **Exchange 1 (`11 Tempo / 8 Control / 2 Force`)**: Mateo's `Tempo 11` exceeded **`50%` of his Tempo Cap (`14 / 2 = 7`)**, while his `Force 2` stayed below `50%` of `F_max 11` (`5.5`). That adds **`+1` Exertion Mark** (`1 / 17 FT`).
-- **Exchange 2 (`6 Tempo / 12 Control / 3 Force`)**: Neither `Tempo` (`6 <= 7`) nor `Force` (`3 <= 5.5`) exceeded `50%` of ceiling! Investing into **Control** cost **`0` Exertion Marks**—you conserved breath!
-- **All-Out Blitz Warning**: If Sam had redlined *both* `Tempo > 7` AND `Force > 5.5` (say `10 Tempo / 2 Control / 9 Force`), every swing would pile on **`+2` Exertion Marks**! Once Marks hit **`FT = 17`**, Mateo gains **`+1` Fatigue Level** (`-2 Pool`, `+10% TC`, `+2 Δ_int`)—slowly draining his pool until an opponent with lower raw strength takes him apart cleanly!
+- **`Neutral` `Probe` (`Tick 3`, `8T / 11C / 2F`)**: Because `Probe` and `Feint` stay in `Neutral` with `Tempo <= 75%` of `T_max` and `Force <= 75%` of `F_max`, it adds **`0` Exertion Marks** (`0 / 17 FT`).
+- **`Clean` `Punch` (`Tick 6`, `9T / 9C / 3F`)**: `Tempo 9` exceeded `50%` of `T_max 14` (`7`), while `Force 3` stayed below `5.5` $\implies$ **`+1` Exertion Mark** (`1 / 17 FT`).
+- **`Neutral` `Parry` (`Tick 14`, `7T / 12C / 2F`) & `Throw` (`Tick 20`, `4T / 8C / 5F`)**: Investing into **Control** kept both `Tempo` and `Force` at or below `50%` of cap $\implies$ **`0` Exertion Marks**!
+- **Why `Aggressive` Burns Fighters Out**: Look at Kovacs's raging `TF` swing (`6T / 3C / 8F`): `Tempo 6 > 5` (`+1`), `Force 8 > 7` (`+1`), **plus `+1` from `Aggressive` Strikes/Controls** = **`+3` Exertion Marks** in a single lunge! By contrast, shifting into **`Defensive`** trims **`-1` Exertion** (and recovers `1` Mark on a clean defense). Once Marks hit **`FT`** (`17` for Mateo, `16` for Kovacs), the fighter takes **`Fatigue Level 1`** (`-2 Pool`, `+10% TC`, `+2 Δ_int`).
 
-### 3.5 Fighting Outnumbered, Shields, High Ground & Smashing Objects
+---
 
-"Quick question before we hit the garage," Devon checks. "What if *two* more guards had piled down into that stairwell behind Kovacs?"
+### 3.5 Fighting Outnumbered, Cornered, Shields, High Ground & Smashing Objects
 
-Maya flips open her Tactical Triad summary card to show four close-quarters modifiers:
+"Quick question before we hit the garage," Devon checks. "What if *two* more guards had piled onto that landing behind Kovacs?"
+
+Maya flips open her Tactical Triad summary card to show five close-quarters modifiers:
 
 - **Fighting Outnumbered (Attention Tax)**: Facing `M >= 2` active foes at once trims **`-2` Tactical Pool per extra attacker** (capped at **`-6`** against `4+` foes)—*unless* you pin your back to a wall or hold a narrow doorway chokepoint, which cuts the tax by **`+2`** (so two foes in a narrow stairwell impose **`0` tax**!). You split whatever pool remains into separate `T / C / F` stacks against each foe.
-- **Flanking (`> 90°`) & High Ground (`±1.5 m`)**: Catching someone from their blind side slashes their **`Control Cap` by `-4`** and adds **`+4` $\Delta_{\text{ext}}$** against active parries or dodges. Fighting from **1.5+ meters uphill** (like the upper stair steps!) grants **`-2` $\Delta_{\text{ext}}$** and **`+1` melee Reach** striking downward—while fighting uphill costs **`+2` $\Delta_{\text{ext}}$**.
+- **Cornered / On the Ropes**: Backing a defender into a concrete wall or stairwell rail prevents them from **`Disengage`**-ing outward from `Pocket` or `Clinch` and imposes **`-2` evasive mobility**!
+- **Flanking (`> 90°`) & High Ground (`±1.5 m`)**: Catching someone from their blind side slashes their **`Control Cap` by `-4`** and adds **`+4` $\Delta_{\text{ext}}$** against active parries or dodges. Fighting from **1.5+ meters uphill** (like the upper stair steps!) grants **`-2` $\Delta_{\text{ext}}$** and **`+1` Reach edge** inside $R_{\text{eff}}$—while fighting uphill costs **`+2` $\Delta_{\text{ext}}$**.
 - **Riot Shields, `Keep-Out` Polearms & Icepicks**:
   - A **Clear Riot Shield (`3.2 kg`)** (`Guard +4, Block +4`) stops fists, bricks, and knives (**`PR 5` Edged**, [Protection Rating](../ttrpg/05-combat/ranged_combat_and_armor.md "Protection Rating — armor resistance value that blocks attacks with lower Penetration")) but lets `9mm` bullets punch right through (**`PR 1` Ballistic**). A heavy **Ballistic Breacher Shield (`9.8 kg`)** (`Guard +4, Block +6`) stops handguns and standard rifle ball (**`PR 6` Ballistic**) while letting you fire a pistol one-handed past the viewport.
   - Trying to close past a **`Keep-Out` polearm** (like a long Bo Staff) imposes **at least `+4` $\Delta_{\text{ext}}$** unless you beat the defender's `Tempo`—whereas a narrow **Stiletto / Icepick (`+3 Pen`)** slips straight through soft Kevlar weave gaps (**`PR_Icepick`**)!
 - **Smashing Locks, Cameras & Doors (Structural Integrity, [SI](../ttrpg/05-combat/tactical_triad_and_pools.md "Structural Integrity — durability points on inanimate objects before they break"))**:
-  - Instead of arbitrary "object Hit Points," inanimate targets sit in four size tiers: **Small (`+4` to hit, `SI 2` — padlock, camera lens)**, **Medium (`+2`, `SI 4` — deadbolt, door hinge, drone rotor)**, **Large (`+0`, `SI 8` — timber door, car panel)**, and **Fortified (`-2`, `SI 14` — concrete pillar, engine block)**. Any hit whose Penetration beats the barrier's `PR` chips off `max(1, Impact - PR)` points of `SI`.
-
-"No wonder boxing coaches tell you to stop throwing wild haymakers in Round 1," Sam says, sliding his red bead off the stairwell strip as Mateo scoops Kovacs's keycard and races toward the parking garage.
+  - Inanimate targets sit in four size tiers: **Small (`+4` to hit, `SI 2` — padlock, camera lens)**, **Medium (`+2`, `SI 4` — deadbolt, door hinge, drone rotor)**, **Large (`+0`, `SI 8` — timber door, car panel)**, and **Fortified (`-2`, `SI 14` — concrete pillar, engine block)**. Any hit whose Penetration beats the barrier's `PR` chips off `max(1, Impact - PR)` points of `SI`.
 
 ---
 
-## 4. Pocket Cheat Sheet: The Six Tactical Triad Archetypes
+## 4. Pocket Cheat Sheets: Postures, Openings, Style Gates & Tactical Triad Archetypes
 
-Keep this mini-card by your dice whenever splitting $P_{\text{eff}} = T + C + F$ in melee:
+> [!TIP]
+> **Printable 3-Page Tabletop Melee Kit (`tabletop-melee-kit.html`)**
+> Playing around a physical kitchen table? Open **[Satya Tabletop Melee Kit](tabletop-melee-kit.html)** in any browser and print at 100% scale (US Letter or A4) for a shared `1–40` Tick Strip + 7-Rung Measure Ladder, foldable two-sided *Suki* and Morale tokens, a per-fighter `T / C / F` Bead Mat & Posture Pad, a 2-disc brass-brad **Satya Melee Wheel**, and a highlighter-ready 21-Technique card.
+
+Keep these three quick-reference tables by your dice whenever running close-quarters melee:
+
+### 4.1 Active Combat Postures (`CombatPostureMode`)
+
+| Posture | Guard / Root | Engage / Disengage | Attack `TC` | Exertion Mod | Armed Reflex Counter | Morale Rule |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`Aggressive`** | `-2` / `+1` | `+2` / `-1` | `-1` | `+1` on Strikes/Controls | No | `High`, `Steady`, `Rage` (**Forced** in `Rage`) |
+| **`Neutral`** | `+1` / `0` | `0` / `0` (`+2` `Probe`/`Feint`) | `0` | `0` on `Probe`/`Feint` | **Yes** *(Stop-Hit & Naked Counter)* | `High`, `Steady`, `Wavering` |
+| **`Defensive`** | `+3` / `+2` | `-2` / `+1` | `+2` | `-1` *(recovers `1` on clean defense)* | **Yes** *(amplifies Counter)* | `High`, `Steady`, `Wavering`, `Broken` |
+| **`Disengaging`** | `+1` (`0` Panic) / `-1` | `-3` / `+3` | Strikes disallowed | `0` | No | All except `Rage` (**Forced** in `Panic`) |
+
+### 4.2 Openings (*Suki*) & Martial Style Access Gates
+
+| State / Tier | How You Earn / Trigger It | Mechanical Effect |
+| :--- | :--- | :--- |
+| **Opening: `None`** | Default vs. poised foe | Throwing a `Strike`/`Control` incurs **`+2` $\Delta_{\text{ext}}$**, **`+2` Exposure**, and arms defender's **`NakedAttackCounter`**. |
+| **Opening: `Minor`** | `1` net success on `Probe`/`Feint`, Engagement `+2..+3`, or Check-Counter | Removes Naked penalty; grants **`-1` `TC`** and **`-2` $\Delta_{\text{ext}}$**. |
+| **Opening: `Clean` (*Suki*)** | `2+` net successes on `Probe`/`Feint`, Engagement `+4+`, `GroundDominant` Top, or `ReachBlitz`/`NakedAttack` miss | Reflexes take over: **`TC_decide -> 0`**, **`-2` Total `TC`**, **`-4` $\Delta_{\text{ext}}$**, **halves Exposure**. |
+| **Style: `Unlocked`** | Style matches and `skill_n >= req_n` | Full clean execution (`0` penalty). |
+| **Style: `Improvised`** | Basic physical move outside style or below `N` | Legal with **`+4` $\Delta_{\text{ext}}$**, **`+2` `TC_decide`**, **`+2` Exposure**. |
+| **Style: `Locked`** | `Parry`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm` without required style `N` | **Hard Technical Gate**—cannot be attempted until trained. |
+
+### 4.3 The Six Tactical Triad Archetypes ($P_{\text{eff}} = T + C + F$)
 
 | Triad Stance | Pool Bias | Classic Real-World Move | Signature Strength & Vulnerability |
 | :--- | :--- | :--- | :--- |
-| **`TC` (The Probe)** | High **Tempo + Control**, Low Force | Fast boxing jab, stop-thrust, parry-riposte | Finishes fast (`Low TC`), tight `Guard`, `0`–`1` Exertion—but light impact and low `Root`. |
-| **`TF` (The Blitz)** | High **Tempo + Force**, Low Control | Lunging overhand, flying knee, bull-rush | Beats slow foes with full `POW`—but exposes `Guard` (`Low C`), begging to get parried (`2×`)! |
-| **`CF` (The Finisher)** | High **Control + Force**, Low Tempo | Planted liver hook, hip throw, joint lock | High precision, devastating `POW`, unshakable `Root`—slow on the clock (`High TC`). |
+| **`TC` (The Probe)** | High **Tempo + Control**, Low Force | Fast boxing jab, `Probe`, parry-riposte | Finishes fast (`Low TC`), keeps high `Post-Action Guard`, `0`–`1` Exertion—light impact and low `Root`. |
+| **`TF` (The Blitz)** | High **Tempo + Force**, Low Control | Lunging overhand, flying knee, bull-rush | Beats slow foes with full `POW`—high `Exposure` collapses `Post-Action Guard`, begging for a `Parry` (`2×`) + `Reflex Counter`! |
+| **`CF` (The Finisher)** | High **Control + Force**, Low Tempo | Planted liver hook, *Kuzushi* throw, joint lock | High precision, devastating `POW`, unshakable `Root`—slow on the clock (`High TC`). |
 | **Pure `T`** | `60%+` **Tempo** | Full disengage, desperate sprint, snap dodge | Maximum evasion (`+floor(T/2)` vs. hits) and speed—zero stopping power. |
-| **Pure `C`** | `60%+` **Control** | Tight high-guard shell, counter-trap wait | Virtually untouchable (`0` Exertion); forces careless attackers to Seize-Initiative stumble. |
-| **Pure `F`** | `60%+` **Force** | Telegraphing haymaker, heavy shield slam | Crushes static blocks—wildly slow and wide open to fast counter-jabs. |
+| **Pure `C`** | `60%+` **Control** | Tight high-guard shell, counter-trap wait | Virtually untouchable (`0` Exertion); punishes naked attacks with Seize-Initiative & Counters. |
+| **Pure `F`** | `60%+` **Force** | Telegraphing haymaker, heavy shield slam | Crushes static blocks—wildly slow and strips `Post-Action Guard` to `0`. |
 
 ---
 
 ## 5. Bonus Live Play-Through: Watching the Stairwell Fight on a Battlemap (`Tick 0` $\to$ `Tick 44`)
 
-If you want to see **every single moving piece working together at once**—[OODA](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Observe, Orient, Decide, Act — reaction score setting starting Tick") entry, battlemap positions, live `Exertion Marks` crossing into `Fatigue Level 1`, bruised limbs, and a backup guard bursting through the door—here is how Maya's table actually played out the full `11`-second brawl on the St. Jude B1 Stairwell map (`12m × 8m`).
+If you want to see **every single moving piece working together at once**—`OODA` entry, `OuterEdge` probing, `Commitment Exposure`, live `Exertion Marks` crossing into `Fatigue Level 1`, `Rage` Morale, `NakedAttackCounter`, `GroundNeutral`, and a backup guard bursting through the door—here is how Maya's table played out the full `11`-second brawl on the St. Jude B1 Stairwell map (`12m × 8m`).
 
-*(For this full run, imagine Mateo and Kovacs both enter the stairwell already breathing hard from the corridor chase—so Mateo starts at `Exertion 14 / 17` and Kovacs starts at `Exertion 14 / 16` instead of `0`, letting us watch Fatigue hit live mid-fight!)*
+*(For this full run, imagine Mateo and Kovacs both enter the stairwell already breathing hard from the corridor chase—so Mateo starts at `Exertion 14 / 17` and Kovacs starts at `Exertion 14 / 16` instead of `0`, letting us watch Fatigue trigger live mid-fight!)*
 
 ### Setting the Map & Opening Beads (`Tick 0` $\to$ `Tick 6`)
 
 Maya unfolds the **St. Jude Annex B1 Stairwell Landing** map: on the left sits the open steel fire door leading out of the cryogenic server vault (`x = 4m`), in the center runs the concrete stairwell flight, and on the right (`x = 9m`) sits a locked steel service door down to the parking garage.
 
 - **Linnea (`OODA 13 -> Tick 2`)** and **Amara (`OODA 11 -> Tick 4`)** kneel near the top of the landing (`(4.8, 2.3)` and `(4.8, 5.6)`), keeping the cold-storage cartridge safe and holding Amara's loud rifle silent unless things turn lethal.
-- **Mateo (`OODA 12 -> Tick 3`)** steps down two concrete steps from `(6.5, 3.8)` to `(7.3, 3.8)` on **`Tick 3`** to measure Kovacs's baton range (`Probe`, `3 Ticks -> Tick 6`).
-- **Kovacs (`OODA 10 -> Tick 5`)** sees an unarmed "street kid" stepping into his space and decides to end the fight right there with one crushing overhead baton **Swing** (`Base TC 9`). He commits **`2 Tempo / 4 Control / 11 Force`** (dumping his `Guard` down to `3` and stretching his wind-up to **`12 Ticks`**, landing on **`Tick 17`**!). Because `Force 11` exceeds half his `14` cap, Kovacs ticks up to **`Exertion 15 / 16`**.
+- **Mateo (`OODA 12 -> Tick 3`, `Neutral` Posture)** steps down two concrete steps from `(6.5, 3.8)` to `(7.3, 3.8)` at **`OuterEdge`** (`R_eff = 2` vs. Kovacs's baton `R_eff = 5`). Rather than eating a `ReachBlitzStopHit`, Sam snaps a `0`-Exertion **`Probe`** (`8T / 11C / 2F`, `Effective TC = 3 -> Tick 6`, `Post-Action Guard = 14`), scoring `2` net successes to slip into **`Pocket`** with a **`Clean` Opening (*Suki*)**!
+- **Kovacs (`OODA 10 -> Tick 5`, `Aggressive` Posture)** tries to end the brawl immediately with an **`Aggressive` Naked Baton `Swing`** (`2T / 4C / 11F`, `Effective TC = 11 -> Tick 16`). His **`Commitment Exposure = 11`** collapses his **`Post-Action Guard` to `0`**, while `Force 11` (`+1`) + `Aggressive` (`+1`) pushes him to **`16 / 16` Exertion**—triggering **`Fatigue Level 1`** (`Pool 17 -> 15`, `1.10×` slowdown, Exertion resets `0 / 16`)!
 
-At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6`—Kovacs's baton is still pulled way back behind his ear until `Tick 17`!"* Sam immediately commits **`11 Tempo / 8 Control / 2 Force`** (`+1` Exertion -> `15 / 17`) on a snapping **`3-Tick` Jab**, driving forward inside Kovacs's baton reach to land on **`Tick 9`**.
+At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6` with a `Clean` Opening—and Kovacs's `Post-Action Guard` is `0` with his baton still cocked behind his ear until `Tick 16`!"* Sam immediately commits **`9 Tempo / 9 Control / 3 Force`** (`+1` Exertion -> `15 / 17`) on a `Clean`-Opening **`3-Tick` Jab** (`TC_decide -> 0`, `-2` TC, Exposure halved to `1` -> `Guard 9`), landing on **`Tick 9`**.
 
 ![Guide 05 Tick 6 Battlemap — Mateo steps inside Kovacs's baton wind-up for a 3-Tick interrupt jab](../assets/playthroughs/guide05_tick06_interrupt.png)
 
-### Ticks `9` $\to$ `20`: Bloodied Lip, Forearm Bruise & Double Fatigue!
+### Ticks `9` $\to$ `20`: Bloodied Lip, Forearm Bruise, `Rage` & Armed `Reflex Counter`
 
-- **`Tick 9` (Mateo's Jab Lands!)**: Sam rolls `3` pairs (`TN_P = 18`): `13 + 9 = 22` (`+6`), `10 + 7 + 6 = 23` (`+6`), and `8 + 7 + 6 = 21` (`3` Successes vs. Maya's `0` -> **Extraordinary Success**!). Even with light `Force 2`, the crisp interrupt (`5.4` Impact) snaps Kovacs's head back against the cinderblock wall—inflicting a **`Tier 2` Facial Shock**, **`+1` Wound Shock** (`Pool 17 -> 15`, `1.25×` slowdown), and **spoiling Kovacs's `Tick 17` haymaker**, bumping him to **`Tick 14`**.
+- **`Tick 9` (Mateo's Jab Lands!)**: Against `Post-Action Guard 0` and `-4` $\Delta_{\text{ext}}$ (`Clean`), Sam rolls `3` pairs (`TN_P = 18`): `13 + 9 = 22` (`+6`), `10 + 7 + 6 = 23` (`+6`), and `8 + 7 + 6 = 21` (`3` vs. `0` -> **Extraordinary Success**!). The crisp interrupt (`6.6 + 1 = 7.6` Impact) snaps Kovacs's head into the cinderblock wall—inflicting a **`Tier 2` Facial Shock**, **`+1` Wound Shock** (`Pool 15 -> 13`, `1.35×` combined slowdown), and **spoiling Kovacs's `Tick 16` haymaker**, bumping him to **`Tick 14`**.
 - **`Tick 9 -> Tick 13` (Mateo Presses — And Pays for Overextending)**:
-  - Seeing Kovacs rocked, Sam pushes for a quick follow-up body hook (`10 Tempo / 8 Control / 3 Force`, **`4 Ticks`**, landing **`Tick 13`**; `Tempo 10 > 7` adds `+1` Exertion -> `16 / 17`).
-  - Desperate, Kovacs jams the steel shaft of his baton across his ribs in a **Grazing Tie (`1` vs. `1`)**! Mateo's hook lands lightly, *but* the baton shaft cracks painfully across Mateo's blocking left forearm (`Raw 3`, `1d20 = 16`):
-    - **Damage Taken (Mateo)**: **Tier 1 Forearm Bruise**, trimming **`F_max` by `-2` (`11 -> 9`)**. Mateo passes his [WSR](../ttrpg/06-health-and-survival/health_and_trauma.md "Wound Shock Resistance — saving roll against trauma shock") save cleanly (`14 + 9 = 23 > 14`), taking `0` Wound Shock.
-    - **Live Fatigue Trigger (Mateo hits `17 / 17`!)**: That bruising collision adds Mateo's `17th` Exertion Mark—triggering **`Fatigue Level 1`**! His Tactical Pool drops **`-2` (`21 -> 19`)**, actions slow **`1.10×`**, stumble carry widens by `+2` (`-6 -> -8`), and his Exertion tracker resets to **`0 / 17`**.
-- **`Tick 14` (Kovacs's Reckless Blitz & Fatigue Trigger)**:
-  - Furious and spitting blood (`WS 1`, `Pool 15`, `1.25×` slowdown), Kovacs lunges down the steps with **`6 Tempo / 3 Control / 6 Force`** (`10` Ticks -> lands **`Tick 24`**, `Attack Control = 2`).
-  - That fast lunge (`Tempo 6 > 5`) pushes Kovacs to **`16 / 16` Exertion**—hitting **`Fatigue Level 1`** too! His Pool drops to **`13 / 17`**, slowdown climbs to **`1.35×`**, and Exertion resets **`0 / 16`**.
-- **`Tick 14 -> Tick 20` (Mateo's `Parry` Trap)**:
-  - Sam sees Kovacs barreling in with sloppy `Control 2` and a bruised arm of his own (`Pool 19`, `F_max 9`). Instead of burning more stamina, Sam puts **`5 Tempo / 12 Control / 2 Force`** (`5 + 12 + 2 = 19`, **`0` Exertion Marks!**) into a **`Parry`** (`6 Ticks -> Tick 20`, **`Guard = 12 + 3 = 15`**!).
-  - At `Tick 20`, Kovacs's `Attack 2` collides with Mateo's `Guard 15`. Mateo cleanly deflects the baton past his shoulder—and **`Parry`'s `2×` Seize-the-Initiative rule** sends Kovacs stumbling forward **`+8` extra Ticks (`Tick 24 -> Tick 32`)**, off-balance with his back exposed in `Reach 0` Clinch!
+  - Seeing Kovacs rocked, Sam pushes a quick follow-up body hook (`10T / 8C / 3F`, `4 Ticks -> Tick 13`; `Tempo 10 > 7` adds `+1` Exertion -> `16 / 17`).
+  - Desperate, Kovacs jams the steel baton shaft across his ribs in a **Grazing Tie (`1` vs. `1`)**! Mateo's hook lands lightly, *but* the baton cracks across Mateo's blocking left forearm (`Raw 3`, `1d20 = 16`):
+    - **Damage Taken (Mateo)**: **Tier 1 Forearm Bruise**, trimming **`F_max` by `-2` (`11 -> 9`)**. Mateo passes his [WSR](../ttrpg/06-health-and-survival/health_and_trauma.md "Wound Shock Resistance — saving roll against trauma shock") save (`14 + 9 = 23 > 14`, `0` Wound Shock).
+    - **Live Fatigue Trigger (Mateo hits `17 / 17`!)**: That collision adds Mateo's `17th` Exertion Mark—triggering **`Fatigue Level 1`** (`Pool 21 -> 19`, `1.10×` slowdown, `+2 Δ_int`, Exertion resets `0 / 17`).
+- **`Tick 14` (Kovacs Enters `Rage`)**:
+  - Furious (`EGO 14`, `AGG 15`), Kovacs fails `DIS 10` and slips into **`Rage`** (`+2` Pool -> `13 + 2 = 15`, **forced `Aggressive`**, must put `F >= 7, C <= 3`). He lunges down the steps with **`5 Tempo / 2 Control / 8 Force`** (`1.35×` slowdown -> `10 Ticks -> Tick 24`, `Post-Action Guard = 0`, `+2` Exertion -> `2 / 16`).
+- **`Tick 14 -> Tick 20` (Mateo's `Neutral` `Parry` Trap)**:
+  - Sam keeps Mateo in **`Neutral`** (`Pool 19`, `F_max 9`) and spends **`7 Tempo / 10 Control / 2 Force`** (`0` Exertion Marks!) on a **`Parry`** (`6 Ticks -> Tick 20`, **`Guard = 10 + 3 + 1 = 14`**).
+  - Kovacs whiffs completely against `Guard 14`. Mateo triggers **both** **`Parry`'s `2×` Seize-the-Initiative** (staggering Kovacs `+8` ticks to `Tick 32`) **and `NakedAttackCounter`**—granting Mateo a fresh **`Clean` Reflex Counter-Opening** as they crash chest-to-chest into **`Clinch`**!
 
-![Guide 05 Tick 20 Battlemap — Mateo's Guard 15 Parry redirects Kovacs past him into Clinch](../assets/playthroughs/guide05_tick20_parry_clinch.png)
+![Guide 05 Tick 20 Battlemap — Mateo's Guard 14 Parry redirects Kovacs past him into Clinch](../assets/playthroughs/guide05_tick20_parry_clinch.png)
 
-### Ticks `20` $\to$ `44`: *Kuzushi* Hip Throw & Backup at the Door
+### Ticks `20` $\to$ `44`: *Kuzushi* Hip Throw into `GroundNeutral` & Backup at the Door
 
 - **`Tick 20 -> Tick 30` (Clinch & *Kuzushi* `Throw`)**:
-  - Chest-to-chest in `Reach 0`, Kovacs's long baton is jammed uselessly (`+4` penalty). Sam switches to **Grappling** (`P_base 17 - 2 Fatigue = 15`, `B = 5`, `TN_P = 20`) and allocates **`4 Tempo / 7 Control / 4 Force`** (`0` Exertion Marks, `Effective TC = 10 -> Tick 30`) for a hip **`Throw`**.
+  - Inside `Clinch`, Kovacs's baton is crowded, while `Disarm` and `Lock` are `Locked` by Mateo's style gates—so Sam switches to **Wrestling (`N = 2`, `P_base 17 - 2 Fatigue = 15`, `B = 5`, `TN_P = 20`, `Ground Trained`)** and cashes in his **`Clean` Counter-Opening** on a **`Throw`** (`3 Tempo / 8 Control / 4 Force`, `0` Exertion Marks, `Effective TC = 10 -> Tick 30`, Exposure halved to `1`).
   - On `Tick 30`, Sam rolls `2` pairs (`15 + 11 = 26 > 20`, `10 + 6 + 6 = 22 > 20` -> **`2` vs. `0` Clean Success**). Mateo pivots his hip under Kovacs's center of gravity and slams all `91 kg` flat onto the concrete (`10.5` Blunt Impact -> **`Tier 3` Rib & Lumbar Shock**)!
-  - **Kovacs Drops Hard**: **Wound Shock jumps to `3`** (`Pool 9 / 17`), he hits the deck **`Prone`** (`-4 T_max`, `8` Ticks just to stand), fails his `WSR` save (`Stunned` `8` Ticks), and his baton clatters across the floor to `(9.8, 5.5)`.
+  - **Kovacs Drops into `GroundNeutral` (`Prone`)**: **Wound Shock jumps to `3`** (`Pool 9 / 17`), not being `Ground Trained` imposes the full **`-4` Prone `T_max` penalty**, he fails `WSR` (`Stunned` `8` Ticks), and his baton clatters across the floor to `(9.8, 5.5)`.
 
 ![Guide 05 Tick 30 Battlemap — Mateo throws Kovacs Prone onto the landing as backup guard Bauer arrives](../assets/playthroughs/guide05_tick30_kuzushi_throw.png)
 
@@ -219,8 +306,8 @@ At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6`—Kovacs's b
 
 | Combatant | Starting State | End State (`Tick 44`) | Injuries, Ceilings & Fatigue |
 | :--- | :--- | :--- | :--- |
-| **Mateo Vance** | `21/21` Pool · `Exert 14/17` · `WS 0` | **`19/21` Pool** · `Fatigue 1` (`0/17`) · `WS 0` | **Tier 1 Left Forearm Bruise** (`F_max 11 -> 9`), `1.10×` slowdown, `+2 Δ_int`. Zero `Heat` added! |
-| **Kovacs** *(SecOps)* | `17/17` Pool · `Exert 14/16` · `WS 0` | **`9/17` Pool** · `Fatigue 1` · **`WS 3 · Prone`** | **Tier 2 Jaw + Tier 3 Rib/Back Shock**, `Stunned`, baton dropped, out of fight. |
+| **Mateo Vance** | `21/21` Pool · `Neutral` · `Exert 14/17` | **`19/21` Pool** · `Fatigue 1` (`0/17`) · `WS 0` | **Tier 1 Left Forearm Bruise** (`F_max 11 -> 9`), `1.10×` slowdown, `+2 Δ_int`. Zero `Heat` added! |
+| **Kovacs** *(SecOps)* | `17/17` Pool · `Aggressive` · `Exert 14/16` | **`9/17` Pool** · `Fatigue 1` · **`WS 3 · GroundNeutral`** | **Tier 2 Jaw + Tier 3 Rib/Back Shock**, `-4 T_max` Prone (untrained), `Stunned`, baton dropped. |
 | **Amara & Linnea** | `21` / `13` Pool · Fresh | Full Pools · `0` Shots Fired | Cold-storage cartridge secured; zero gunshots fired indoors. |
 
 ---

@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Satya Tabletop Melee Kit — 3-Page Printable Pen-and-Paper Aid</title>
+  <style>
+    :root {
+      --ink: #141619;
+      --muted: #4b5563;
+      --line: #22262b;
+      --soft-line: #9ca3af;
+      --tint: #f3f4f6;
+      --tint-dark: #e5e7eb;
+      --accent: #1f2937;
+      --paper: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #dfe3e8;
+      color: var(--ink);
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.28;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Screen toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #111827;
+      color: #f9fafb;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid #374151;
+      font-size: 9.5pt;
+    }
+
+    .toolbar-title {
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .toolbar-sub {
+      color: #d1d5db;
+      font-size: 8.5pt;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid #9ca3af;
+      background: #1f2937;
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 9pt;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #374151;
+    }
+
+    .btn-primary {
+      background: #f9fafb;
+      color: #111827;
+      border-color: #f9fafb;
+    }
+
+    .btn-primary:hover {
+      background: #e5e7eb;
+    }
+
+    /* Sheet / Page container */
+    .sheet {
+      width: 8.5in;
+      min-height: 10.7in;
+      margin: 14px auto;
+      padding: 0.32in 0.36in;
+      background: var(--paper);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 3px;
+    }
+
+    .sheet-header h1 {
+      margin: 0;
+      font-size: 13pt;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .sheet-tag {
+      font-size: 8pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    h2 {
+      margin: 0 0 4px 0;
+      font-size: 9.5pt;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-left: 3.5px solid var(--ink);
+      padding-left: 6px;
+    }
+
+    .small-note {
+      font-size: 7.7pt;
+      color: var(--muted);
+    }
+
+    .mono {
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    /* Page 1: Tick Strip */
+    .tick-grid {
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      border-top: 1.5px solid var(--ink);
+      border-left: 1.5px solid var(--ink);
+    }
+
+    .tick-cell {
+      border-right: 1px solid var(--soft-line);
+      border-bottom: 1.5px solid var(--ink);
+      height: 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 1px;
+      font-weight: 700;
+      font-size: 8.5pt;
+      position: relative;
+    }
+
+    .tick-cell.sec-end {
+      border-right: 2px solid var(--ink);
+      background: var(--tint);
+    }
+
+    .tick-sec {
+      font-size: 6.5pt;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* Page 1: 7-Rung Measure Ladder */
+    .measure-ladder {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .measure-rung {
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 118px;
+      background: #fff;
+    }
+
+    .measure-rung.ground {
+      background: var(--tint);
+    }
+
+    .rung-head {
+      font-weight: 800;
+      font-size: 7.4pt;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--ink);
+      padding-bottom: 2px;
+      text-align: center;
+    }
+
+    .rung-sub {
+      font-size: 6.8pt;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .rung-body {
+      font-size: 6.8pt;
+      line-height: 1.22;
+    }
+
+    .reach-banner {
+      border: 1px solid var(--ink);
+      background: var(--tint);
+      padding: 4px 7px;
+      font-size: 7.6pt;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Page 1: Cutout Tokens */
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .cut-token {
+      border: 1.5px dashed var(--ink);
+      padding: 4px 5px;
+      border-radius: 3px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 78px;
+    }
+
+    .cut-suki {
+      min-height: 92px;
+      padding: 0;
+    }
+
+    .suki-half {
+      padding: 4px 5px;
+      font-size: 7pt;
+      line-height: 1.18;
+      text-align: center;
+    }
+
+    .suki-half.top {
+      transform: rotate(180deg);
+      border-bottom: 1px dotted var(--soft-line);
+      background: var(--tint);
+    }
+
+    .suki-half.bottom {
+      background: #fff;
+    }
+
+    .token-title {
+      font-weight: 800;
+      font-size: 7.8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .token-meta {
+      font-size: 6.9pt;
+      line-height: 1.2;
+    }
+
+    .morale-chip {
+      border: 1.5px dashed var(--ink);
+      padding: 4px 6px;
+      border-radius: 3px;
+      background: #fff;
+      min-height: 62px;
+    }
+
+    .morale-chip.dark {
+      background: var(--tint-dark);
+    }
+
+    /* Page 2: Player Battle Mat */
+    .envelope-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .fill-box {
+      border: 1px solid var(--ink);
+      padding: 3px 5px;
+      min-height: 31px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .fill-box.span-2 {
+      grid-column: span 2;
+    }
+
+    .fill-box.span-3 {
+      grid-column: span 3;
+    }
+
+    .fill-label {
+      font-size: 6.7pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .fill-write {
+      font-size: 8.5pt;
+      border-bottom: 1px dotted var(--soft-line);
+      min-height: 13px;
+    }
+
+    .bead-mat {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      flex: 1;
+    }
+
+    .bead-col {
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      min-height: 280px;
+    }
+
+    .bead-col-head {
+      background: var(--ink);
+      color: #fff;
+      padding: 4px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 9.5pt;
+      letter-spacing: 0.04em;
+    }
+
+    .bead-caps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--ink);
+      background: var(--tint);
+      font-size: 7pt;
+      text-align: center;
+    }
+
+    .bead-caps div {
+      padding: 3px 2px;
+      border-right: 1px solid var(--soft-line);
+    }
+
+    .bead-caps div:last-child {
+      border-right: none;
+    }
+
+    .bead-zone {
+      flex: 1;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .threshold-line {
+      border-top: 1.5px dashed var(--soft-line);
+      padding-top: 2px;
+      font-size: 6.9pt;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .bead-rules {
+      font-size: 7pt;
+      line-height: 1.24;
+      border-top: 1px solid var(--soft-line);
+      padding-top: 4px;
+    }
+
+    .posture-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .posture-pad {
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      padding: 4px 5px;
+      font-size: 7pt;
+      line-height: 1.22;
+    }
+
+    .posture-pad.default-stance {
+      background: var(--tint);
+      border-width: 2px;
+    }
+
+    .posture-name {
+      font-weight: 800;
+      font-size: 8pt;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--soft-line);
+      margin-bottom: 3px;
+      padding-bottom: 1px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .exertion-track {
+      display: grid;
+      grid-template-columns: repeat(21, 1fr);
+      border: 1.5px solid var(--ink);
+    }
+
+    .exert-cell {
+      border-right: 1px solid var(--soft-line);
+      text-align: center;
+      padding: 3px 0;
+      font-size: 7.5pt;
+      font-weight: 700;
+    }
+
+    .exert-cell:last-child {
+      border-right: none;
+    }
+
+    .exert-cell.mark-5 {
+      background: var(--tint-dark);
+    }
+
+    .footer-boxes {
+      display: grid;
+      grid-template-columns: 1.2fr 2fr;
+      gap: 6px;
+    }
+
+    .mini-panel {
+      border: 1px solid var(--ink);
+      padding: 4px 6px;
+      font-size: 7.2pt;
+      line-height: 1.25;
+    }
+
+    /* Page 3: Wheel & Technique Card */
+    .wheel-stage {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--soft-line);
+      padding: 6px 8px;
+      border-radius: 4px;
+    }
+
+    .wheel-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .wheel-svg-base {
+      width: 110mm;
+      height: 110mm;
+      max-width: 100%;
+    }
+
+    .wheel-svg-top {
+      width: 100mm;
+      height: 100mm;
+      max-width: 100%;
+    }
+
+    .preview-box {
+      border: 1px solid var(--ink);
+      background: var(--tint);
+      padding: 8px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-stack {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      flex-shrink: 0;
+    }
+
+    .preview-stack svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 260px;
+      height: 260px;
+    }
+
+    .preview-stack svg.top-preview {
+      width: 236px;
+      height: 236px;
+      top: 12px;
+      left: 12px;
+      transition: transform 0.25s ease;
+      transform-origin: center center;
+    }
+
+    .tech-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    table.tech-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 6.7pt;
+      line-height: 1.15;
+    }
+
+    table.tech-table th,
+    table.tech-table td {
+      border: 1px solid var(--soft-line);
+      padding: 2px 3px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.tech-table th {
+      background: var(--ink);
+      color: #fff;
+      font-size: 6.6pt;
+      text-transform: uppercase;
+    }
+
+    table.tech-table tr.cat-row td {
+      background: var(--tint-dark);
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 6.5pt;
+      letter-spacing: 0.04em;
+    }
+
+    .gate-tag {
+      font-weight: 800;
+      border: 1px solid var(--ink);
+      padding: 0 2px;
+      font-size: 6pt;
+      border-radius: 2px;
+    }
+
+    @page {
+      size: letter portrait;
+      margin: 0.32in;
+    }
+
+    @media print {
+      html, body {
+        background: #fff;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .sheet {
+        width: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .sheet:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCREEN-ONLY TOOLBAR -->
+  <div class="toolbar no-print">
+    <div>
+      <div class="toolbar-title">SATYA TTRPG — TABLETOP MELEE KIT (3 PAGES)</div>
+      <div class="toolbar-sub">Print at 100% scale (Letter or A4) with Background Graphics ON. Print Page 2 once per fighter + GM.</div>
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn" type="button" onclick="rotateWheel(-60)">Rotate Wheel -60°</button>
+      <button class="btn" type="button" onclick="rotateWheel(60)">Rotate Wheel +60°</button>
+      <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 1: SHARED TABLE CENTERPIECE — TICK STRIP, MEASURE & TOKENS      -->
+  <!-- ===================================================================== -->
+  <section class="sheet">
+    <div class="sheet-header">
+      <h1>Page 1 · Shared Table Centerpiece (Clock, Measure &amp; Cut-Out Tokens)</h1>
+      <span class="sheet-tag">Satya Melee Kit · Cut &amp; Place Center-Table</span>
+    </div>
+
+    <!-- 1. Continuous 0.25s Tick Strip -->
+    <div>
+      <h2>1. Continuous 0.25s Count-Up Tick Strip (Ticks 1–40)</h2>
+      <div class="small-note" style="margin-bottom:3px;">
+        <strong>Entry:</strong> <span class="mono">Start Tick = max(1, 15 - OODA)</span> · Always resolve the <strong>lowest Tick bead</strong> · Wind-up finishes at <span class="mono">Start + Effective TC</span> · Keep a spare bead on <span class="mono">Tick + Effective TC</span> for slow swings.
+      </div>
+      <div class="tick-grid" aria-label="Ticks 1 to 20">
+        <div class="tick-cell"><span>1</span></div>
+        <div class="tick-cell"><span>2</span></div>
+        <div class="tick-cell"><span>3</span></div>
+        <div class="tick-cell sec-end"><span>4</span><span class="tick-sec">1.0s</span></div>
+        <div class="tick-cell"><span>5</span></div>
+        <div class="tick-cell"><span>6</span></div>
+        <div class="tick-cell"><span>7</span></div>
+        <div class="tick-cell sec-end"><span>8</span><span class="tick-sec">2.0s</span></div>
+        <div class="tick-cell"><span>9</span></div>
+        <div class="tick-cell"><span>10</span></div>
+        <div class="tick-cell"><span>11</span></div>
+        <div class="tick-cell sec-end"><span>12</span><span class="tick-sec">3.0s</span></div>
+        <div class="tick-cell"><span>13</span></div>
+        <div class="tick-cell"><span>14</span></div>
+        <div class="tick-cell"><span>15</span></div>
+        <div class="tick-cell sec-end"><span>16</span><span class="tick-sec">4.0s</span></div>
+        <div class="tick-cell"><span>17</span></div>
+        <div class="tick-cell"><span>18</span></div>
+        <div class="tick-cell"><span>19</span></div>
+        <div class="tick-cell sec-end"><span>20</span><span class="tick-sec">5.0s</span></div>
+      </div>
+      <div class="tick-grid" style="border-top:none;" aria-label="Ticks 21 to 40">
+        <div class="tick-cell"><span>21</span></div>
+        <div class="tick-cell"><span>22</span></div>
+        <div class="tick-cell"><span>23</span></div>
+        <div class="tick-cell sec-end"><span>24</span><span class="tick-sec">6.0s</span></div>
+        <div class="tick-cell"><span>25</span></div>
+        <div class="tick-cell"><span>26</span></div>
+        <div class="tick-cell"><span>27</span></div>
+        <div class="tick-cell sec-end"><span>28</span><span class="tick-sec">7.0s</span></div>
+        <div class="tick-cell"><span>29</span></div>
+        <div class="tick-cell"><span>30</span></div>
+        <div class="tick-cell"><span>31</span></div>
+        <div class="tick-cell sec-end"><span>32</span><span class="tick-sec">8.0s</span></div>
+        <div class="tick-cell"><span>33</span></div>
+        <div class="tick-cell"><span>34</span></div>
+        <div class="tick-cell"><span>35</span></div>
+        <div class="tick-cell sec-end"><span>36</span><span class="tick-sec">9.0s</span></div>
+        <div class="tick-cell"><span>37</span></div>
+        <div class="tick-cell"><span>38</span></div>
+        <div class="tick-cell"><span>39</span></div>
+        <div class="tick-cell sec-end"><span>40</span><span class="tick-sec">10.0s</span></div>
+      </div>
+    </div>
+
+    <!-- 2. 7-Rung Measure Ladder -->
+    <div>
+      <h2>2. Standing + Ground Measure Ladder (Move 1 Shared Token per Pair)</h2>
+      <div class="measure-ladder">
+        <div class="measure-rung">
+          <div class="rung-head">0 · Out of Measure</div>
+          <div class="rung-sub">Standoff</div>
+          <div class="rung-body">
+            <strong>Allowed:</strong> Maneuver, Intercept, Ranged only.<br/>
+            Must win <strong>Engage</strong> (+1 step) before melee strikes.
+          </div>
+        </div>
+        <div class="measure-rung">
+          <div class="rung-head">1 · Outer Edge</div>
+          <div class="rung-sub">Maai / Perimeter</div>
+          <div class="rung-body">
+            Clean hit if <span class="mono">R_eff &ge; Def R_eff</span>.<br/>
+            <strong>Shorter attack:</strong> triggers <strong>ReachBlitzStopHit</strong> (<span class="mono">Clean</span> counter)!<br/>
+            <strong>No:</strong> Elbow, Knee, Grab, Throw, HeadButt, Lock.
+          </div>
+        </div>
+        <div class="measure-rung">
+          <div class="rung-head">2 · Pocket</div>
+          <div class="rung-sub">Standing Exchange</div>
+          <div class="rung-body">
+            Standard standing duel distance.<br/>
+            <strong>No:</strong> HeadButt, Lock.<br/>
+            <span class="mono">Grab</span> hit &rarr; Clinch.<br/>
+            <span class="mono">Push</span> / <span class="mono">Escape</span> &rarr; Outer Edge.
+          </div>
+        </div>
+        <div class="measure-rung">
+          <div class="rung-head">3 · Clinch</div>
+          <div class="rung-sub">Chest-to-Chest</div>
+          <div class="rung-body">
+            <strong>No:</strong> Kick, Reach 3+ Swing.<br/>
+            <strong>Reach 3+ Thrust:</strong> <span class="mono">+4 &Delta;_ext</span>.<br/>
+            Elbow, Knee, HeadButt, Throw, Lock, Knife shine!
+          </div>
+        </div>
+        <div class="measure-rung ground">
+          <div class="rung-head">4 · Ground Neutral</div>
+          <div class="rung-sub">Guard / Scramble</div>
+          <div class="rung-body">
+            <strong>No:</strong> Kick, Takedown, Reach 3+.<br/>
+            <span class="mono">Escape</span> stands &rarr; Pocket.<br/>
+            <strong>Untrained:</strong> <span class="mono">-4 T_max</span>, <span class="mono">+1 &Delta;_ext</span> on Strikes/Controls.
+          </div>
+        </div>
+        <div class="measure-rung ground">
+          <div class="rung-head">5 · Ground Adv.</div>
+          <div class="rung-sub">Side Control / Pin</div>
+          <div class="rung-body">
+            <strong>Top:</strong> <span class="mono">-2 &Delta;_ext</span>.<br/>
+            <strong>Bottom (<span class="mono">+2 &Delta;_ext</span>):</strong> Escape, Root, Trap, Grab, Push, Man./Int. only (Lock off Counter).
+          </div>
+        </div>
+        <div class="measure-rung ground">
+          <div class="rung-head">6 · Ground Dom.</div>
+          <div class="rung-sub">Mount / Back</div>
+          <div class="rung-body">
+            <strong>Top:</strong> <span class="mono">-4 &Delta;_ext</span> + persistent <strong>Clean Opening</strong>!<br/>
+            <strong>Bottom (<span class="mono">+4 &Delta;_ext</span>):</strong> Escape, Root, Trap, Push, Man./Int. only. No Strikes/Lock.
+          </div>
+        </div>
+      </div>
+      <div class="reach-banner" style="margin-top:4px;">
+        <span><strong>Effective Reach:</strong> <span class="mono">R_eff = (2 &times; Tier) + trunc((HGT - 1.75m)/0.15m) + floor((KIN - 10)/4) [+1 if &ge;1.5m uphill]</span></span>
+        <span><strong>Cornered:</strong> Cannot Disengage from Pocket/Clinch; <span class="mono">-2</span> Evasion</span>
+      </div>
+    </div>
+
+    <!-- 3. Cut-Out Tokens -->
+    <div>
+      <h2>3. Cut-Out Table Tokens (Cut Dashed Lines · Fold Suki Chips on Dotted Line)</h2>
+      <div class="token-grid">
+        <!-- 4 Suki tokens row 1 -->
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+
+        <!-- 2 more Suki + Top Arrow + Cornered -->
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+        <div class="cut-token cut-suki">
+          <div class="suki-half top">
+            <div class="token-title">Clean Opening (Suki)</div>
+            <div class="token-meta"><strong>TC_decide &rarr; 0</strong> · -2 TC<br/>-4 &Delta;_ext · <strong>&frac12; Exposure</strong></div>
+          </div>
+          <div class="suki-half bottom">
+            <div class="token-title">Minor Opening</div>
+            <div class="token-meta">No Naked Penalty<br/>-1 TC · -2 &Delta;_ext</div>
+          </div>
+        </div>
+        <div class="cut-token" style="text-align:center; background:var(--tint);">
+          <div class="token-title" style="font-size:9pt;">&uarr; GROUND TOP &uarr;</div>
+          <div class="token-meta">Point arrow at fighter on <strong>TOP</strong> in Ground Adv. / Dom.<br/><strong>Outnumbered:</strong> -2 Pool/extra foe (max -6; +2 wall/door)</div>
+        </div>
+        <div class="cut-token" style="text-align:center;">
+          <div class="token-title">CORNERED / ON ROPES</div>
+          <div class="token-meta">Cannot <strong>Disengage</strong> outward from Pocket or Clinch.<br/><strong>-2</strong> Evasive Mobility.</div>
+        </div>
+
+        <!-- 4 Morale Chips -->
+        <div class="morale-chip dark">
+          <div class="token-title">Morale: RAGE</div>
+          <div class="token-meta">+2 Pool · <strong>Forced AGGRESSIVE</strong><br/><span class="mono">F &ge; floor(P/2)</span> · <span class="mono">C &le; floor(P/4)</span></div>
+        </div>
+        <div class="morale-chip">
+          <div class="token-title">Morale: WAVERING</div>
+          <div class="token-meta">-2 Pool · No Aggressive<br/><span class="mono">F &le; C</span> (Caution cap)</div>
+        </div>
+        <div class="morale-chip">
+          <div class="token-title">Morale: BROKEN</div>
+          <div class="token-meta">-4 Pool · <strong>F = 0</strong><br/>Defensive / Disengaging only</div>
+        </div>
+        <div class="morale-chip dark">
+          <div class="token-title">Morale: PANIC</div>
+          <div class="token-meta">-4 Pool · <strong>100% Tempo</strong><br/>Forced DISENGAGING (Guard 0)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 2: PLAYER BATTLE MAT (T/C/F BEADS, POSTURE PAD & EXERTION)       -->
+  <!-- ===================================================================== -->
+  <section class="sheet">
+    <div class="sheet-header">
+      <h1>Page 2 · Fighter Battle Mat (T / C / F Bead Staging &amp; Posture)</h1>
+      <span class="sheet-tag">Print 1 Per Fighter · Place Beads = P_eff</span>
+    </div>
+
+    <!-- 1. Envelope & Fill Header -->
+    <div>
+      <h2>1. Envelope &amp; Fill (Write Once in Pencil)</h2>
+      <div class="envelope-grid">
+        <div class="fill-box span-2"><span class="fill-label">Fighter Name</span><span class="fill-write"></span></div>
+        <div class="fill-box span-3"><span class="fill-label">Martial Styles &amp; Rank N (&#9744; Ground Trained: waives -4 Prone T_max)</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">P_base / B=floor(P/3)</span><span class="fill-write"></span></div>
+
+        <div class="fill-box"><span class="fill-label">TN_P (31 - C_skill)</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">POW / MMF</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">D_cog / &Delta;TC_dec</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">OODA / Start Tick</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">R_eff (Punch/Kick/Wpn)</span><span class="fill-write"></span></div>
+        <div class="fill-box"><span class="fill-label">FT (FIT + floor(DIS/2))</span><span class="fill-write"></span></div>
+      </div>
+    </div>
+
+    <!-- 2. 3-Column Bead Mat -->
+    <div style="display:flex; flex-direction:column; flex:1;">
+      <h2>2. Secret Bead Allocation Mat (Hide Behind Hand &rarr; Split P_eff Beads &rarr; Reveal)</h2>
+      <div class="bead-mat">
+        <!-- TEMPO -->
+        <div class="bead-col">
+          <div class="bead-col-head"><span>TEMPO (T)</span><span>SPEED</span></div>
+          <div class="bead-caps">
+            <div><strong>T_max</strong><br/>____</div>
+            <div><strong>50% Cap</strong><br/>____</div>
+            <div><strong>Baseline B</strong><br/>____</div>
+          </div>
+          <div class="bead-zone">
+            <div class="small-note" style="text-align:center;">Place <strong>T</strong> beads here<br/>(Subtract <span class="mono">T - B</span> from Act TC)</div>
+            <div class="threshold-line">--- 50% T_max Line: Above = +1 Exertion ---</div>
+            <div class="bead-rules">
+              <strong>&bull; Speed:</strong> Beats slow wind-ups on Tick Strip.<br/>
+              <strong>&bull; Engage/Disengage:</strong> <span class="mono">T + C + Posture</span>.<br/>
+              <strong>&bull; Dodge:</strong> Adds <span class="mono">+floor(T / 2)</span> to attacker <span class="mono">&Delta;_ext</span>.<br/>
+              <strong>&bull; Neutral Probe/Feint:</strong> 0 Exert if <span class="mono">T &le; 75% T_max</span>.
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTROL -->
+        <div class="bead-col">
+          <div class="bead-col-head"><span>CONTROL (C)</span><span>PRECISION &amp; GUARD</span></div>
+          <div class="bead-caps">
+            <div><strong>C_max</strong><br/>____</div>
+            <div><strong>0 Exert!</strong><br/>FREE</div>
+            <div><strong>Baseline B</strong><br/>____</div>
+          </div>
+          <div class="bead-zone">
+            <div class="small-note" style="text-align:center;">Place <strong>C</strong> beads here<br/>(<strong>0 Exertion Marks</strong> at any amount!)</div>
+            <div class="threshold-line">--- Precision &amp; Guard Reserve ---</div>
+            <div class="bead-rules">
+              <strong>&bull; Offense:</strong> Drives hit precision &amp; <em>Kuzushi</em> (<span class="mono">&Delta;_control</span>).<br/>
+              <strong>&bull; Post-Action Guard:</strong> <span class="mono">C + Tech + Wpn + Posture - Exposure</span>.<br/>
+              <strong>&bull; Parry:</strong> <span class="mono">+3 Guard</span> &amp; <strong>2&times; Seize-Initiative</strong> ticks.<br/>
+              <strong>&bull; Feint:</strong> Strips <span class="mono">-2 Guard</span> per net success.
+            </div>
+          </div>
+        </div>
+
+        <!-- FORCE -->
+        <div class="bead-col">
+          <div class="bead-col-head"><span>FORCE (F)</span><span>POWER &amp; ROOT</span></div>
+          <div class="bead-caps">
+            <div><strong>F_max</strong><br/>____</div>
+            <div><strong>50% Cap</strong><br/>____</div>
+            <div><strong>Baseline B</strong><br/>____</div>
+          </div>
+          <div class="bead-zone">
+            <div class="small-note" style="text-align:center;">Place <strong>F</strong> beads here<br/>(Each bead above <span class="mono">B</span> adds <strong>+1 Exposure</strong>!)</div>
+            <div class="threshold-line">--- 50% F_max Line: Above = +1 Exertion ---</div>
+            <div class="bead-rules">
+              <strong>&bull; Impact:</strong> <span class="mono">POW &times; Tech &times; Wpn &times; (F / B)</span>.<br/>
+              <strong>&bull; Root:</strong> <span class="mono">F + MMF</span> (+mods) resists Throws/Shoves.<br/>
+              <strong>&bull; Block:</strong> Absorbs <span class="mono">floor(F / 2) + Wpn Block</span>.<br/>
+              <strong>&bull; Overextension:</strong> <span class="mono">max(0, F - B)</span> drops Guard!
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 4-Quadrant Active Posture Pad -->
+    <div>
+      <h2>3. Active Combat Posture Pad (Place Token &middot; Switch: 0 Ticks in Maneuver / 2 Ticks Standalone [1 if D_cog&ge;14 or N&ge;4])</h2>
+      <div class="posture-grid">
+        <div class="posture-pad">
+          <div class="posture-name"><span>Aggressive</span><span>Press</span></div>
+          <strong>Guard -2</strong> · Root +1<br/>
+          Engage <strong>+2</strong> / Disengage -1<br/>
+          Attack TC <strong>-1</strong><br/>
+          <strong>+1 Exertion</strong> on Strikes/Controls<br/>
+          <em>No Reflex Counter · Forced: Rage</em>
+        </div>
+        <div class="posture-pad default-stance">
+          <div class="posture-name"><span>Neutral</span><span>Default</span></div>
+          <strong>Guard +1</strong> · Root 0<br/>
+          <strong>+2</strong> on Probe / Feint<br/>
+          Attack TC 0 · <strong>0 Exert</strong> Probe/Feint<br/>
+          <strong>ARMED REFLEX COUNTER</strong><br/>
+          <em>Allowed: High, Steady, Wavering</em>
+        </div>
+        <div class="posture-pad">
+          <div class="posture-name"><span>Defensive</span><span>Shell</span></div>
+          <strong>Guard +3</strong> · <strong>Root +2</strong><br/>
+          Engage -2 / Disengage +1<br/>
+          Attack TC +2 · <strong>-1 Exertion</strong><br/>
+          <em>Recovers 1 Mark on clean defense</em><br/>
+          <strong>ARMED REFLEX COUNTER</strong>
+        </div>
+        <div class="posture-pad">
+          <div class="posture-name"><span>Disengaging</span><span>Escape</span></div>
+          Guard +1 (0 Panic) · Root -1<br/>
+          Engage -3 / <strong>Disengage +3</strong><br/>
+          <strong>Strikes Disallowed</strong><br/>
+          <em>No Reflex Counter · Forced: Panic</em>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Exertion Track & 3-Step Math Footer -->
+    <div>
+      <h2>4. Exertion Marks (Paperclip Track &rarr; Hit FT = +1 Fatigue Level) &amp; 3-Step Resolution</h2>
+      <div class="exertion-track" style="margin-bottom:5px;">
+        <div class="exert-cell">0</div><div class="exert-cell">1</div><div class="exert-cell">2</div><div class="exert-cell">3</div><div class="exert-cell">4</div>
+        <div class="exert-cell mark-5">5</div><div class="exert-cell">6</div><div class="exert-cell">7</div><div class="exert-cell">8</div><div class="exert-cell">9</div>
+        <div class="exert-cell mark-5">10</div><div class="exert-cell">11</div><div class="exert-cell">12</div><div class="exert-cell">13</div><div class="exert-cell">14</div>
+        <div class="exert-cell mark-5">15</div><div class="exert-cell">16</div><div class="exert-cell">17</div><div class="exert-cell">18</div><div class="exert-cell">19</div>
+        <div class="exert-cell mark-5">20</div>
+      </div>
+      <div class="footer-boxes">
+        <div class="mini-panel">
+          <strong>Trauma &amp; Slowdown Checkboxes:</strong><br/>
+          Fatigue: &#9744;1 &#9744;2 &#9744;3 <em>(-2 Pool, +10% TC, +2 &Delta;_int / lvl)</em><br/>
+          Shock: &#9744;1 &#9744;2 &#9744;3 <em>(-2 Pool, +25% TC / tier)</em><br/>
+          Limb Caps: T____ C____ F____
+        </div>
+        <div class="mini-panel">
+          <strong>1. TC:</strong> <span class="mono">max(2, round(Base&times;Slow) - (T-B) + &Delta;Dec + Post - Open)</span><br/>
+          <strong>2. Exposure:</strong> <span class="mono">BaseCommit + max(0, F-B) + [2 Naked]</span> (0 Int/Man; &divide;2 Clean) &rarr; <span class="mono">PAG = max(0, Guard - Exp)</span><br/>
+          <strong>3. Counters:</strong> Reach Blitz &rarr; <strong>Clean</strong> &middot; Naked Miss vs Armed &rarr; <strong>Clean</strong> &middot; Naked Graze (&Delta;M=1, Exp&ge;4, G_def&gt;PAG) &rarr; <strong>Minor</strong> &middot; Miss vs Higher Guard &rarr; Seize Init (<strong>2&times; Parry</strong>).
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 3: SATYA MELEE WHEEL (2-DISC SVG) & HIGHLIGHTER TECHNIQUE CARD   -->
+  <!-- ===================================================================== -->
+  <section class="sheet">
+    <div class="sheet-header">
+      <h1>Page 3 · Cut-Out "Satya Melee Wheel" &amp; Highlighter Technique Card</h1>
+      <span class="sheet-tag">Assemble Wheel with Brass Brad &middot; Highlight Unlocked Moves</span>
+    </div>
+
+    <!-- Screen-Only Interactive Preview -->
+    <div class="preview-box no-print">
+      <div class="preview-stack">
+        <svg viewBox="-130 -130 260 260" id="previewBaseSvg"></svg>
+        <svg viewBox="-118 -118 236 236" id="previewTopSvg" class="top-preview"></svg>
+      </div>
+      <div style="font-size:8.5pt; line-height:1.35;">
+        <strong>Interactive Wheel Preview (Screen Only — Prints as Separate Cut-Out Discs Below):</strong><br/>
+        Use the toolbar buttons above to rotate the top disc 60&deg; per click. Align the top notch to your <strong>Triad Archetype</strong> to check strengths/counters and read your <strong>Commitment Exposure</strong> (<span class="mono">F - B</span>) directly in the inner window. On paper, cut both dashed circles below and pin them through the center <span class="mono">&oplus;</span> mark with a small brass fastener.
+      </div>
+    </div>
+
+    <!-- Cut-Out 2-Disc Wheel -->
+    <div>
+      <h2>1. Cut-Out 2-Disc Satya Melee Wheel (Cut Dashed Circles &middot; Pin at &oplus;)</h2>
+      <div class="wheel-stage">
+        <div class="wheel-card">
+          <svg viewBox="-130 -130 260 260" class="wheel-svg-base" id="printBaseSvg" aria-label="Satya Melee Base Wheel"></svg>
+          <div class="small-note"><strong>DISC 1 (BOTTOM BASE):</strong> Outer Ring = 6 Triad Stances &middot; Inner Ring = Exposure (<span class="mono">F - B = 0..+5</span>)</div>
+        </div>
+        <div class="wheel-card">
+          <svg viewBox="-118 -118 236 236" class="wheel-svg-top" id="printTopSvg" aria-label="Satya Melee Top Pointer Wheel"></svg>
+          <div class="small-note"><strong>DISC 2 (TOP OVERLAY):</strong> Cut along outer dashed circle &amp; open the top wedge window, then pin at <span class="mono">&oplus;</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Highlighter-Ready 21-Technique Card -->
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <h2>2. Highlighter "My Style" Technique Card (Highlight Your Style's Unlocked Moves at Session Zero)</h2>
+      <div class="tech-columns">
+        <table class="tech-table">
+          <thead>
+            <tr>
+              <th>Technique</th>
+              <th>Rch</th>
+              <th>TC (D+A)</th>
+              <th>POW&times;</th>
+              <th>G / R</th>
+              <th>Cmt</th>
+              <th>Mechanical Effect</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="cat-row"><td colspan="7">Control / Grapple Techniques (7)</td></tr>
+            <tr><td><strong>Grab</strong></td><td>0–1</td><td>7 (1+6)</td><td>0.00&times;</td><td>+0 / +1</td><td>1</td><td>Establishes Clinch; target suffers -2 T_max.</td></tr>
+            <tr><td><strong>Disarm</strong> <span class="gate-tag">G</span></td><td>0–2</td><td>8 (2+6)</td><td>0.00&times;</td><td>+0 / +0</td><td>2</td><td>Contests C+&lfloor;F/2&rfloor; vs C+F to strip weapon.</td></tr>
+            <tr><td><strong>Takedown</strong></td><td>1–2</td><td>9 (2+7)</td><td>0.50&times;</td><td>-1 / +1</td><td>3</td><td>F+&Delta;T+&Delta;C vs Root &rarr; GroundNeutral (Prone).</td></tr>
+            <tr><td><strong>Throw</strong> <span class="gate-tag">G</span></td><td>0–1</td><td>9 (2+7)</td><td>0.85&times;</td><td>+1 / +1</td><td>3</td><td>Kuzushi &Delta;C + F vs Root &rarr; Blunt + Ground.</td></tr>
+            <tr><td><strong>Trap</strong> <span class="gate-tag">G</span></td><td>0–2</td><td>7 (2+5)</td><td>0.00&times;</td><td>+1 / +0</td><td>1</td><td>Binds limb/weapon 1 exch; slashes C_max.</td></tr>
+            <tr><td><strong>Lock</strong> <span class="gate-tag">G</span></td><td>0</td><td>9 (2+7)</td><td>0.75&times;</td><td>+0 / +0</td><td>2</td><td>Clinch/Ground sub; +4 Pen bypass; slashes cap.</td></tr>
+            <tr><td><strong>Push</strong></td><td>0–1</td><td>7 (1+6)</td><td>0.25&times;</td><td>+0 / +1</td><td>2</td><td>Root+&Delta;C vs Root; breaks Clinch (+1..2 step).</td></tr>
+            <tr class="cat-row"><td colspan="7">Unarmed &amp; Armed Strike Techniques (7)</td></tr>
+            <tr><td><strong>Punch</strong></td><td>1</td><td>7 (1+6)</td><td>1.00&times;</td><td>+0 / +0</td><td>2</td><td>Baseline strike; high T = jab, high F = hook.</td></tr>
+            <tr><td><strong>Elbow</strong></td><td>0–1</td><td>6 (1+5)</td><td>1.15&times;</td><td>+1 / +0</td><td>1</td><td>Close/Clinch (+1 Guard); +1 daze on head hit.</td></tr>
+            <tr><td><strong>Knee</strong></td><td>0–1</td><td>7 (1+6)</td><td>1.25&times;</td><td>+0 / -1</td><td>2</td><td>Heavy piston (+2 bonus trauma in Clinch).</td></tr>
+            <tr><td><strong>Kick</strong></td><td>1–2</td><td>9 (2+7)</td><td>1.35&times;</td><td>-1 / -2</td><td>3</td><td>Longest unarmed Rch (2) &amp; POW; -2 Root.</td></tr>
+          </tbody>
+        </table>
+
+        <table class="tech-table">
+          <thead>
+            <tr>
+              <th>Technique</th>
+              <th>Rch</th>
+              <th>TC (D+A)</th>
+              <th>POW&times;</th>
+              <th>G / R</th>
+              <th>Cmt</th>
+              <th>Mechanical Effect</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="cat-row"><td colspan="7">Armed Strikes, Intercepts &amp; Maneuvers (10)</td></tr>
+            <tr><td><strong>Head Butt</strong></td><td>0</td><td>5 (1+4)</td><td>0.95&times;</td><td>+0 / +1</td><td>1</td><td>Clinch only; +2 Daze &Delta;_int; ignores traps.</td></tr>
+            <tr><td><strong>Thrust</strong> <em>(Arm)</em></td><td>Wpn</td><td>W-1 (1+A)</td><td>1.00&times;</td><td>+1 / +0</td><td>1</td><td>-1 faster Base TC; +1 Guard; +1 Pen vs gaps.</td></tr>
+            <tr><td><strong>Swing</strong> <em>(Arm)</em></td><td>Wpn</td><td>W+1 (2+A)</td><td>1.25&times;</td><td>-1 / +0</td><td>3</td><td>1.25&times; Wpn POW &amp; +1 crush; slow &amp; exposed.</td></tr>
+            <tr><td><strong>Block</strong></td><td>0–4</td><td>6 (1+5)</td><td>0.00&times;</td><td>+2 / +1</td><td>0</td><td>Absorbs &lfloor;F/2&rfloor; + Wpn Block incoming trauma.</td></tr>
+            <tr><td><strong>Parry</strong> <span class="gate-tag">G</span></td><td>0–4</td><td>6 (2+4)</td><td>0.00&times;</td><td>+3 / +0</td><td>0</td><td>+3 Guard + <strong>2&times; Seize-Initiative</strong> ticks!</td></tr>
+            <tr><td><strong>Feint</strong> <span class="gate-tag">G</span></td><td>1–4</td><td>5 (3+2)</td><td>0.00&times;</td><td>+1 / +0</td><td>0</td><td>Strips -2 Guard/hit; opens Minor/Clean Suki.</td></tr>
+            <tr><td><strong>Dodge</strong></td><td>0–4</td><td>6 (2+4)</td><td>0.00&times;</td><td>+1 / -1</td><td>0</td><td>Adds +&lfloor;T/2&rfloor; to attacker &Delta;_ext; &plusmn;1 Measure.</td></tr>
+            <tr><td><strong>Escape</strong></td><td>0–2</td><td>7 (2+5)</td><td>0.00&times;</td><td>+1 / +0</td><td>0</td><td>max(T,F)+C breaks Grab/Lock/Pin &rarr; +1 step.</td></tr>
+            <tr><td><strong>Probe</strong></td><td>1–4</td><td>5 (2+3)</td><td>0.35&times;</td><td>+2 / +0</td><td>0</td><td>0 Exert in Neutral; -2 &Delta;_ext; opens Suki!</td></tr>
+            <tr><td><strong>Root</strong></td><td>0–4</td><td>6 (1+5)</td><td>0.00&times;</td><td>+1 / +4</td><td>0</td><td>Adds +4 + &lfloor;C/2&rfloor; to Effective Root vs throws.</td></tr>
+            <tr class="cat-row"><td colspan="7">Highlighter Rules &amp; Exposure Quick Key</td></tr>
+            <tr>
+              <td colspan="7" style="font-size:6.8pt; line-height:1.25;">
+                &bull; <strong>Highlighted Move = Unlocked (0 penalty)</strong> &nbsp;&middot;&nbsp; <strong>Unhighlighted = Improvised (+4 &Delta;_ext, +2 TC_decide, +2 Exposure)</strong> &nbsp;&middot;&nbsp; <strong>Unhighlighted <span class="gate-tag">G</span> = LOCKED (Requires Style Training!)</strong><br/>
+                &bull; <strong>Weapon Reach/TC Ref:</strong> Unarmed Jab (1/8), Knife (1/7), Baton (2/8, G+2), Machete (2–3/9), Bo Staff (3–4/9, G+3 Keep-Out), Riot Shield (1–2/9, G+4 B+4).
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const ARCHETYPES = [
+        {
+          title: "TC · PROBE",
+          bias: "High T+C · Low F",
+          line1: "Fast Jab / Stop-Hit",
+          line2: "Safe Guard · 0–1 Exert",
+          weak: "Weak vs: Heavy CF / F",
+          expLabel: "F-B = 0",
+          expLine1: "Cmt 1/2/3 -> 1/2/3",
+          expLine2: "Naked +2 | Clean ÷2"
+        },
+        {
+          title: "TF · BLITZ",
+          bias: "High T+F · Low C",
+          line1: "Lunging Overhand / Rush",
+          line2: "Fast Full POW · Guard 0!",
+          weak: "Weak vs: Parry 2× / Pure C",
+          expLabel: "F-B = +1",
+          expLine1: "Cmt 1/2/3 -> 2/3/4",
+          expLine2: "Naked: 4/5/6 | Cln: 1/1/2"
+        },
+        {
+          title: "CF · FINISHER",
+          bias: "High C+F · Low T",
+          line1: "Liver Hook / Hip Throw",
+          line2: "Max Root & Precision · Slow",
+          weak: "Weak vs: TC / Pure T",
+          expLabel: "F-B = +2",
+          expLine1: "Cmt 1/2/3 -> 3/4/5",
+          expLine2: "Naked: 5/6/7 | Cln: 1/2/2"
+        },
+        {
+          title: "PURE T · EVADE",
+          bias: "60%+ Tempo",
+          line1: "Slip / Disengage / Sprint",
+          line2: "Dodge +floor(T/2) · 0 POW",
+          weak: "Weak vs: Pure C / Corner",
+          expLabel: "F-B = +3",
+          expLine1: "Cmt 1/2/3 -> 4/5/6",
+          expLine2: "Naked: 6/7/8 | Cln: 2/2/3"
+        },
+        {
+          title: "PURE C · SHELL",
+          bias: "60%+ Control",
+          line1: "High Guard / Parry Trap",
+          line2: "0 Exert · Punishes Naked",
+          weak: "Weak vs: CF / Aggressive",
+          expLabel: "F-B = +4",
+          expLine1: "Cmt 1/2/3 -> 5/6/7",
+          expLine2: "Naked: 7/8/9 | Cln: 2/3/3"
+        },
+        {
+          title: "PURE F · HAYMAKER",
+          bias: "60%+ Force",
+          line1: "Wild Swing / Shield Slam",
+          line2: "Crushes Blocks · Guard 0",
+          weak: "Weak vs: TC Interrupt",
+          expLabel: "F-B = +5",
+          expLine1: "Cmt 1/2/3 -> 6/7/8",
+          expLine2: "Naked: 8/9/10 | Cln: 3/3/4"
+        }
+      ];
+
+      function polar(r, deg) {
+        const rad = (deg - 90) * Math.PI / 180;
+        return [r * Math.cos(rad), r * Math.sin(rad)];
+      }
+
+      function sectorPath(rIn, rOut, a0, a1) {
+        const [x0, y0] = polar(rOut, a0);
+        const [x1, y1] = polar(rOut, a1);
+        const [x2, y2] = polar(rIn, a1);
+        const [x3, y3] = polar(rIn, a0);
+        return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rOut} ${rOut} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)} A ${rIn} ${rIn} 0 0 0 ${x3.toFixed(2)} ${y3.toFixed(2)} Z`;
+      }
+
+      function buildBaseSvg(svg) {
+        const parts = [];
+        parts.push('<circle cx="0" cy="0" r="126" fill="#ffffff" stroke="#141619" stroke-width="1.5" stroke-dasharray="4 3"/>');
+        ARCHETYPES.forEach((item, idx) => {
+          const centerDeg = idx * 60;
+          const a0 = centerDeg - 30;
+          const a1 = centerDeg + 30;
+          const fillOuter = idx % 2 === 0 ? "#ffffff" : "#f3f4f6";
+          const fillInner = idx % 2 === 0 ? "#e5e7eb" : "#f9fafb";
+
+          parts.push(`<path d="${sectorPath(68, 122, a0, a1)}" fill="${fillOuter}" stroke="#141619" stroke-width="1.1"/>`);
+          parts.push(`<path d="${sectorPath(26, 68, a0, a1)}" fill="${fillInner}" stroke="#141619" stroke-width="1.0"/>`);
+
+          parts.push(`<g transform="rotate(${centerDeg})">`);
+          parts.push(`<text x="0" y="-108" text-anchor="middle" font-size="7.6" font-weight="800" fill="#141619">${item.title}</text>`);
+          parts.push(`<text x="0" y="-99" text-anchor="middle" font-size="5.6" font-weight="700" fill="#374151">${item.bias}</text>`);
+          parts.push(`<text x="0" y="-89" text-anchor="middle" font-size="5.4" fill="#141619">${item.line1}</text>`);
+          parts.push(`<text x="0" y="-81" text-anchor="middle" font-size="5.4" fill="#141619">${item.line2}</text>`);
+          parts.push(`<text x="0" y="-73" text-anchor="middle" font-size="5.1" font-weight="700" fill="#141619">${item.weak}</text>`);
+
+          parts.push(`<text x="0" y="-56" text-anchor="middle" font-size="6.4" font-weight="800" fill="#141619">${item.expLabel}</text>`);
+          parts.push(`<text x="0" y="-47" text-anchor="middle" font-size="4.8" font-weight="700" fill="#141619">${item.expLine1}</text>`);
+          parts.push(`<text x="0" y="-39" text-anchor="middle" font-size="4.4" fill="#374151">${item.expLine2}</text>`);
+          parts.push("</g>");
+        });
+
+        parts.push('<circle cx="0" cy="0" r="26" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<text x="0" y="-12" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619">SATYA</text>');
+        parts.push('<text x="0" y="16" text-anchor="middle" font-size="4.8" font-weight="700" fill="#374151">PIN BRAD</text>');
+        parts.push('<circle cx="0" cy="0" r="5" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<line x1="-6" y1="0" x2="6" y2="0" stroke="#141619" stroke-width="1"/>');
+        parts.push('<line x1="0" y1="-6" x2="0" y2="6" stroke="#141619" stroke-width="1"/>');
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildTopSvg(svg, transparentWindow) {
+        const parts = [];
+        // Outer disc r=114 with a 56-deg cutout wedge at top (-28 to +28 deg) from r=26 to r=114
+        const [nx0, ny0] = polar(114, 28);
+        const [nx1, ny1] = polar(114, -28);
+        const [ix0, iy0] = polar(26, -28);
+        const [ix1, iy1] = polar(26, 28);
+
+        const discPath = [
+          `M ${nx0.toFixed(2)} ${ny0.toFixed(2)}`,
+          `A 114 114 0 1 1 ${nx1.toFixed(2)} ${ny1.toFixed(2)}`,
+          `L ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
+          `A 26 26 0 0 1 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+
+        parts.push(`<path d="${discPath}" fill="${transparentWindow ? "rgba(255,255,255,0.93)" : "#ffffff"}" stroke="#141619" stroke-width="1.6" stroke-dasharray="4 3"/>`);
+        parts.push(`<path d="${sectorPath(26, 114, -28, 28)}" fill="none" stroke="#141619" stroke-width="1.3" stroke-dasharray="3 2"/>`);
+
+        parts.push('<text x="0" y="-96" text-anchor="middle" font-size="6.4" font-weight="800" fill="#141619">CUT OUT WEDGE</text>');
+        parts.push('<text x="0" y="-87" text-anchor="middle" font-size="5.2" font-weight="700" fill="#374151">(STANCE + EXP)</text>');
+
+        // Posture triangle & quick rules on the lower half of the top disc
+        parts.push('<text x="0" y="42" text-anchor="middle" font-size="7.4" font-weight="800" fill="#141619">POSTURE COUNTER LOOP</text>');
+        parts.push('<text x="0" y="55" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">NEUTRAL beats AGGRESSIVE</text>');
+        parts.push('<text x="0" y="66" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">AGGRESSIVE pressures DEFENSIVE</text>');
+        parts.push('<text x="0" y="77" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">DEFENSIVE outlasts NEUTRAL</text>');
+        parts.push('<text x="0" y="92" text-anchor="middle" font-size="5.4" fill="#374151">Switch: 0 Ticks in Maneuver · 2 Ticks standalone</text>');
+
+        parts.push('<text x="-68" y="4" text-anchor="middle" font-size="5.8" font-weight="800" fill="#141619" transform="rotate(-90 -68 4)">CLEAN OPENING: DECIDE=0 · -2 TC · &frac12; EXP</text>');
+        parts.push('<text x="68" y="4" text-anchor="middle" font-size="5.8" font-weight="800" fill="#141619" transform="rotate(90 68 4)">NAKED ATTACK: +2 &Delta;_ext · +2 EXP · COUNTER</text>');
+
+        parts.push('<circle cx="0" cy="0" r="16" fill="#f3f4f6" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<circle cx="0" cy="0" r="5" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<line x1="-6" y1="0" x2="6" y2="0" stroke="#141619" stroke-width="1"/>');
+        parts.push('<line x1="0" y1="-6" x2="0" y2="6" stroke="#141619" stroke-width="1"/>');
+        svg.innerHTML = parts.join("");
+      }
+
+      buildBaseSvg(document.getElementById("printBaseSvg"));
+      buildTopSvg(document.getElementById("printTopSvg"), false);
+      buildBaseSvg(document.getElementById("previewBaseSvg"));
+      buildTopSvg(document.getElementById("previewTopSvg"), true);
+
+      let angle = 0;
+      window.rotateWheel = function (delta) {
+        angle += delta;
+        document.getElementById("previewTopSvg").style.transform = `rotate(${angle}deg)`;
+      };
+    })();
+  </script>
+</body>
+</html>

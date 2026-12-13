@@ -1,6 +1,6 @@
 # Satya TTRPG Melee Combat, Close-Quarters Tactics & The Tactical Triad
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/combat.rs`](../../../crates/satya-engine/src/combat.rs) (`TacticalPoolEnvelope`, `evaluate_tactical_triad_contest`, `canonical_melee_weapons`), [`crates/satya-engine/src/combat_techniques.rs`](../../../crates/satya-engine/src/combat_techniques.rs) (`CombatDomain`, `CombatMoveCategory`, `CombatTechniqueId`, `COMBAT_TECHNIQUE_CATALOG`, `evaluate_technique_with_triad`, `resolve_technique_exchange`), [`crates/satya-engine-combat/src/melee_engagement.rs`](../../../crates/satya-engine-combat/src/melee_engagement.rs) (`CombatPostureMode`, `MeasureBand`, `GroundRole`, `OpeningTier`, `compute_effective_melee_reach`, `evaluate_technique_measure_legality`, `compute_commitment_exposure`, `resolve_engagement_contest`, `evaluate_reflex_counter_window`, `resolve_melee_engagement_beat`), [`crates/satya-engine-combat/src/martial_styles.rs`](../../../crates/satya-engine-combat/src/martial_styles.rs) (`MartialStyleId`, `MARTIAL_STYLE_CURRICULA`, `evaluate_technique_skill_access`), and [`crates/satya-engine/src/walkthroughs.rs`](../../../crates/satya-engine/src/walkthroughs.rs) (`simulate_viktor_vs_elena_melee`).  
+> **Rust Engine Implementation**: [`crates/satya-engine/src/combat.rs`](../../../crates/satya-engine/src/combat.rs) (`TacticalPoolEnvelope`, `evaluate_tactical_triad_contest`, `canonical_melee_weapons`), [`crates/satya-engine/src/combat_techniques.rs`](../../../crates/satya-engine/src/combat_techniques.rs) (`CombatDomain`, `CombatMoveCategory`, `CombatTechniqueId`, `COMBAT_TECHNIQUE_CATALOG`, `evaluate_technique_with_triad`, `resolve_technique_exchange`), [`crates/satya-engine-combat/src/melee_engagement.rs`](../../../crates/satya-engine-combat/src/melee_engagement.rs) (`CombatPostureMode`, `MeasureBand`, `GroundRole`, `OpeningTier`, `compute_effective_melee_reach`, `evaluate_technique_measure_legality`, `compute_commitment_exposure`, `resolve_engagement_contest`, `evaluate_reflex_counter_window`, `resolve_melee_engagement_beat`), and [`crates/satya-engine-combat/src/martial_styles.rs`](../../../crates/satya-engine-combat/src/martial_styles.rs) (`MartialStyleId`, `MARTIAL_STYLE_CURRICULA`, `evaluate_technique_skill_access`).  
 > **Guided Play Example**: See [Guide 05: Close-Quarters Melee & The Tactical Triad](../../ttrpg-examples/05-melee-and-tactical-triad.md).
 
 Melee combat in **Satya** is fundamentally different from ranged firefights—not only in its physical mechanics of reach, leverage, balance (`Root`), and structural defense (`Guard`), but also in its psychological immediacy. This chapter builds directly upon the core combat engine, **[Mathematical Notation, Variables & Formula Glossary](../01-foundation/mathematical_notation_glossary.md)**, **[Count-Up Action Clock](../02-core-mechanics/action_economy_and_ooda.md)**, **[Morale System](../04-psyche-and-social/psyche_morale_and_social_combat.md)**, and **["Envelope & Fill" Tactical Pool Architecture ($P_{\text{base}} = C_{\text{combat}} + 3N$)](tactical_triad_and_pools.md)**.
@@ -61,7 +61,7 @@ How quickly you pull off a maneuver and how rapidly you cover or yield ground is
 
 **Control** (`Ceiling:` $C_{\max} = \max(\text{KIN}, \text{DEX}) - \text{Arm/Head Wounds}$) combines two inseparable halves of martial discipline: **Precision (Accuracy)** and **Guard (Structural Protection)**.
 
-> **See this in play**: [Guide 05 — Exchange 2: `Parry` & Seizing the Initiative (`C_def > C_att`)](../../ttrpg-examples/05-melee-and-tactical-triad.md#32-exchange-2-parry--seizing-the-initiative-c_def--c_att).
+> **See this in play**: [Guide 05 — Exchange 2: `Parry`, Armed `Reflex Counter` & Seizing the Initiative (`C_def > C_att`)](../../ttrpg-examples/05-melee-and-tactical-triad.md#32-exchange-2-parry-armed-reflex-counter--seizing-the-initiative-c_def--c_att).
 
 1. **Precision & Technical Leverage**:
    - Targeting anatomical weak points (chin, liver, carotid, unarmored joints; see **[Hit Locations](../06-health-and-survival/health_and_trauma.md#1-hit-locations--specificity-of-damage-effects)**) or threading a blade thrust past a shield.
@@ -77,7 +77,7 @@ How quickly you pull off a maneuver and how rapidly you cover or yield ground is
 
 **Force** (`Ceiling:` $F_{\max} = \text{FOR} - \text{Arm/Shoulder/Torso Wounds}$) measures how much physical mass, kinetic energy (`POW`), and grounded stability (`Root`) are committed to the action:
 
-> **See this in play**: [Guide 05 — Exchange 3: Clinch Polarity Flip (`Reach 0`) & *Kuzushi* `Throw` vs. `Root`](../../ttrpg-examples/05-melee-and-tactical-triad.md#33-exchange-3-clinch-polarity-flip-reach-0--kuzushi-throw-vs-root).
+> **See this in play**: [Guide 05 — Exchange 3: Clinch Polarity Flip, Curriculum Gates, *Kuzushi* `Throw` & Ground Measure](../../ttrpg-examples/05-melee-and-tactical-triad.md#33-exchange-3-clinch-polarity-flip-curriculum-gates-kuzushi-throw--ground-measure).
 
 1. **Impact & Stopping Power (`Magnitude`)**:
    - Scales the character's derived **Power ($\text{POW} = \frac{\text{FOR} \times \text{SPD}}{10}$)** according to commitment relative to baseline $B$:
@@ -302,47 +302,6 @@ Training in a specific martial style (`MartialStyleId`) determines which techniq
 
 ---
 
-## 5. Complete Worked Examples
+## 5. Worked Play Examples
 
-### 5.1 Worked Example 1: Heavy Street Bruiser (Viktor) vs. Trained Kickboxer (Elena)
-
-This example illustrates how the **Envelope & Fill** model, the **Count-Up Clock**, and **Psyche/Morale Constraints** create a realistic fight flow—showing why a skilled lighter fighter uses `Tempo + Control` probes to dismantle a heavier opponent before committing `Force`.
-
-#### The Combatants
-1. **Viktor ("The Hammer") — Heavy Street Enforcer (`1.90 m`, `height_reach_edge = +1`)**:
-   - **Characteristics**: `FOR 15`, `SPD 8`, `KIN 9`, `DEX 9`, `INS 10`, `ITU 9`, `ANA 9`, `FOC 9` ($D_{\text{cog}} = 9$), `DIS 9`, `HGT 1.90 m` (`+1` reach edge), `Mass 102 kg` ($\text{POW} = 12.0$, $\text{OODA} = 9$).
-   - **Psyche**: `AGG 16` *(Combative hothead)*, `EGO 15` *(Easily baited)*, `SLF 12`.
-   - **Skill & Style**: *Brawling* (`BrawlingStreet`, `FOR/SPD`, $C_{\text{skill}} = 11$, **`N = 2`**) — starts in **`Aggressive`** posture.
-   - **Tactical Pool ($P_{\text{base}}$)**: $C_{\text{combat}} = \lfloor(11 + 9)/2\rfloor = 10 \implies P_{\text{base}} = 10 + 3(2) = \mathbf{16}$ points (Neutral baseline $B = 5$).
-   - **Aspect Ceilings (The Envelope)**: **`Tempo Cap = 8`**, **`Control Cap = 9`**, **`Force Cap = 15`**. Unarmed `Punch` Reach $R_{\text{eff}} = 2(1) + 1 - 1 = \mathbf{2}$.
-
-2. **Elena — Trained Kickboxer & Close-Protection Operative (`1.68 m`, `height_reach_edge = 0`)**:
-   - **Characteristics**: `FOR 10`, `SPD 13`, `KIN 13`, `DEX 12`, `INS 12`, `ITU 13`, `ANA 12`, `FOC 12` ($D_{\text{cog}} = 12$), `DIS 13`, `HGT 1.68 m` (`0` reach edge), `Mass 65 kg` ($\text{POW} = 13.0$, $\text{OODA} = 12$).
-   - **Psyche**: `AGG 10` *(Measured)*, `EGO 10`, `DIS 13` *(Cool under pressure)*.
-   - **Skill & Style**: *Boxing, Kickboxing & Striking* (`MuayThaiKickboxing`, `SPD/KIN`, $C_{\text{skill}} = 13$, **`N = 4`**) — starts in **`Neutral`** posture (`+1` Guard, Armed Reflex Counter).
-   - **Tactical Pool ($P_{\text{base}}$)**: $C_{\text{combat}} = \lfloor(13 + 12)/2\rfloor = 12 \implies P_{\text{base}} = 12 + 3(4) = \mathbf{24}$ points (Neutral baseline $B = 8$).
-   - **Aspect Ceilings (The Envelope)**: **`Tempo Cap = 13`**, **`Control Cap = 13`**, **`Force Cap = 10`**. Unarmed `Punch` $R_{\text{eff}} = 2(1) + 0 + 0 = \mathbf{2}$, while her `Kick` ($R_{\text{tier}} = 2$) reaches **$R_{\text{eff}} = 4$**, out-reaching Viktor at `OuterEdge`!
-
-#### Tick-by-Tick Exchange (Measure, Probing, Exposure & Reflex Counter)
-- **Tick 1 — Brisk Opening `Probe` (`Base TC 5`, `0` Exertion in `Neutral`)**:
-  - Starting at `OuterEdge`, Elena (`Tick 1`, `OODA 12`) doesn't trade raw power with a `102 kg` bruiser. From `Neutral`, she snaps a **`Base TC 5` `Probe` (low calf check + feint, `TC: 11 Tempo / 11 Control / 2 Force`)**:
-    - Because `Probe` has `Base TC 5` and her `Tempo 11` is `+3` above $B = 8$ (plus $N=4$ reflex compression), it finishes in just **`2–3 ticks`** with **`0` Exertion Marks** and keeps her `Post-Action Guard` completely intact (`14`)!
-  - Viktor (`Tick 3`) defends awkwardly (`5 / 6 / 5`). Elena scores `3` successes—creating a **`Clean` Opening (*Suki*)**, stepping into `Pocket`, and nicking Viktor's lead calf (`Minor Leg Wound: -2 Tempo Cap` $\implies T_{\max} = 6$).
-- **Tick 3 — Viktor Loses His Cool (`Psyche` Rage $\to$ Forced `Aggressive` Naked Haymaker)**:
-  - Stung and embarrassed (`EGO 15`, `AGG 16`), Viktor fails `DIS 9` and enters **Rage** (`+2` Pool $= 18$, $F \ge 9$, $C \le 4$, **forced `Aggressive` posture**: `-2` Guard, `-1` Attack TC, `+1` Exertion).
-  - Viktor throws a **Naked Haymaker (`Pure F`: `3 Tempo / 3 Control / 12 Force`)** with `OpeningTier::None`:
-    - `Commitment Exposure` $= 2\text{ (Punch)} + (12 - 5)\text{ (Force overextension)} + 2\text{ (Naked vs. poised)} = \mathbf{11}$, collapsing Viktor's **`Post-Action Guard` to `0`**! His low `Tempo 3` means the swing won't land until **Tick 14**.
-- **Tick 4 — Reflexive Cash-In (`Clean` Opening) & Putting Viktor "On the Ropes"**:
-  - Elena's reflexes take over on her `Clean` Opening (`TC_decide -> 0`, `-2` TC, `-4` $\Delta_{\text{ext}}$, Exposure halved!). She slips inside the wide arc and fires a **`CF` Liver Hook (`6 Tempo / 10 Control / 8 Force`)**:
-    - Against Viktor's `0` `Post-Action Guard` and wide-open `Control 3`, Elena scores `4` successes (`Wound Shock 2: -4 Pool`), interrupts his haymaker before Tick 14, and triggers **`NakedAttackCounter`** recovery ticks—leaving Viktor gassed (`Fatigue 1`) and collapsed to `P_eff = 10`!
-
----
-
-### 5.2 Worked Example 2: Clinch, Off-Balancing (`Kuzushi`) & Hip Throw vs. `Root`
-
-What happens when a grappler (*Wrestling, Judo & Grappling* `KIN/FOR`) faces an opponent who tries to blitz or bull-rush them?
-
-- Suppose an attacker charges Elena with a **Knife Blitz (`TF`: `9 Tempo / 2 Control / 7 Force`)**, sacrificing structure (`Control 2`) for speed and stabbing power.
-- Elena (`Grappling N = 3`, $P_{\text{eff}} = 21$) responds with a **Deflecting Wrist-Trap & Hip Throw (`CF`: `5 Tempo / 9 Control / 7 Force`)**:
-  1. **Control Differential ($\Delta_{\text{control}}$)**: Elena's `Control 9` crushes the knife attacker's `Control 2` by **`+7`**, trapping the knife wrist off-line (`-7` to Elena's $\text{TN}_{\text{eff}}$) and breaking the attacker's balance (*Kuzushi*).
-  2. **Overcoming `Root`**: Because the attacker spent `9 Tempo` rushing forward and left their structure open (`Control 2`), their effective `Root` against a redirection throw is shattered by Elena's `Control 9 + Force 7`, slamming the attacker onto the pavement (`Blunt Impact` + disarm + prone `-4` `Tempo Cap` penalty)!
+For step-by-step table dialogue, exact `2d20xN` dice math, and a full `Tick 0` $\to$ `Tick 44` battlemap play-through demonstrating **Envelope & Fill**, **Martial Style Curriculum gates** (`Unlocked` / `Improvised` / `Locked`), **Effective Reach ($R_{\text{eff}}$)**, the **Standing + Ground Measure ladder**, **Combat Postures**, **Probing for *Suki* Openings**, **Commitment Exposure & Reflex Counters**, **`Parry` Seizing the Initiative**, ***Kuzushi* `Throw` into Ground Measure**, and **Exertion / Fatigue**, see **[Guide 05: Close-Quarters Melee & The Tactical Triad](../../ttrpg-examples/05-melee-and-tactical-triad.md)**.
