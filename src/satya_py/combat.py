@@ -8,12 +8,14 @@ from typing import Any, Final, TypedDict, cast
 from satya_py._native import (
     TacticalPoolEnvelope,
     TacticalTriadEvaluation,
+    build_martial_style,
     compute_effective_melee_reach,
     compute_ooda_reset_pivot_ticks,
     compute_starting_tick,
     compute_tactical_pool,
     compute_tactical_pool_envelope,
     evaluate_combat_technique_triad,
+    evaluate_custom_style_access,
     evaluate_health_fatigue_and_bleed,
     evaluate_movement_and_encumbrance,
     evaluate_ranged_recoil_and_suppression,
@@ -26,6 +28,7 @@ from satya_py._native import (
     resolve_canonical_armor_impact,
     resolve_hit_location_d20,
     resolve_melee_engagement_beat,
+    resolve_melee_wound,
 )
 
 _COMBAT_SKILL_TOKENS: Final[tuple[str, ...]] = (
@@ -234,6 +237,7 @@ __all__ = [
     "TacticalPoolDict",
     "TacticalPoolEnvelope",
     "TacticalTriadEvaluation",
+    "build_martial_style",
     "compute_character_tactical_envelope",
     "compute_effective_melee_reach",
     "compute_ooda_reset_pivot_ticks",
@@ -242,6 +246,7 @@ __all__ = [
     "compute_tactical_pool_dict",
     "compute_tactical_pool_envelope",
     "evaluate_combat_technique_triad",
+    "evaluate_custom_style_access",
     "evaluate_health_fatigue_and_bleed",
     "evaluate_movement_and_encumbrance",
     "evaluate_ranged_recoil_and_suppression",
@@ -254,4 +259,5 @@ __all__ = [
     "resolve_canonical_armor_impact",
     "resolve_hit_location_d20",
     "resolve_melee_engagement_beat",
+    "resolve_melee_wound",
 ]

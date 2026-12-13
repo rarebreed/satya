@@ -415,6 +415,10 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
             skill_n: 3,
             fatigue_level: 0,
             wound_shock_index: 0.0,
+            posture: satya_engine::CombatPostureMode::Neutral,
+            measure: satya_engine::MeasureBand::Pocket,
+            opening: satya_engine::OpeningTier::None,
+            martial_style: None,
         },
     )
     .drawer_warning_html

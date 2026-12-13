@@ -770,13 +770,12 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
         false,
         AptKin
     ),
-    sn!(T5, "martial_arts_striking", "Martial Arts (Striking — Boxing, Muay Thai, Karate)", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted, Illicit], None, true, AptKin),
-    sn!(T5, "grappling_wrestling_submissions", "Grappling, Wrestling & Submissions (Judo, BJJ, Sambo)", (2, 3, Phy), [Combat, Athletic], (FOR, Some(KIN)), [(FOR, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted, Illicit], None, true, AptKin),
-    sn!(T5, "systematized_martial_arts", "Systematized Martial Arts (Silat Harimau/Buaya, Dumog/FMA, MMA)", (3, 4, Phy), [Combat, Athletic], (KIN, Some(DIS)), [(KIN, 10), (DIS, 10), (SPD, 10)], AnyOf [("martial_arts_striking", 2), ("grappling_wrestling_submissions", 2)], [Universal, VocationalLicensed], None, true, AptKin),
-    sn!(T5, "lethal_cqc", "Lethal Close-Quarters Combat (CQC)", (3, 4, Phy), [Combat], (SPD, Some(KIN)), [(SPD, 11), (KIN, 11), (DIS, 11)], AnyOf [("martial_arts_striking", 2), ("grappling_wrestling_submissions", 2), ("short_blades_knife_fighting", 2)], [Restricted], Situational, true, AptKin),
-    sn!(T5, "short_blades_knife_fighting", "Short Blades & Knife Fighting", (1, 2, Phy), [Combat], (SPD, Some(DEX)), [(SPD, 8), (DEX, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 1)], [Universal, Restricted, Illicit], Mandatory, true, AptKin),
-    sn!(T5, "swords_fencing_long_blades", "Swords, Fencing & Long Blades", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("short_blades_knife_fighting", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted], Mandatory, true, AptKin),
-    sn!(T5, "blunt_impact_weapons_polearms", "Blunt / Impact Weapons & Polearms", (2, 2, Phy), [Combat], (FOR, Some(SPD)), [(FOR, 9), (KIN, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 2)], [Universal, Restricted], Mandatory, true, AptKin),
+    sn!(T5, "street_fighting_dirty_tricks", "Street Fighting & Dirty Tricks", (2, 2, Phy), [Combat, Fieldcraft], (SPD, Some(CRE)), [], AllOf [("brawling_unarmed_striking", 2)], [Illicit], Situational, true, AptKin),
+    sn!(T5, "martial_arts_striking", "Martial Arts (Striking — Boxing, Muay Thai, Karate)", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 1)], [Universal, VocationalLicensed, Restricted, Illicit], None, true, AptKin),
+    sn!(T5, "grappling_wrestling_submissions", "Grappling, Wrestling & Submissions (Judo, BJJ, Sambo, Dumog)", (2, 3, Phy), [Combat, Athletic], (FOR, Some(KIN)), [(FOR, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 1)], [Universal, VocationalLicensed, Restricted, Illicit], None, true, AptKin),
+    sn!(T5, "armed_melee_weaponry", "Armed Melee & Weapon Arts (Fencing, Kendo, Blades, Sticks & Polearms)", (1, 2, Phy), [Combat, Athletic], (SPD, Some(DEX)), [(SPD, 9), (DEX, 9)], AllOf [("balance_footwork", 1)], [Universal, VocationalLicensed, Restricted, Illicit], Mandatory, true, AptKin),
+    sn!(T5, "systematized_martial_arts", "Systematized Martial Arts (Silat, Kali/Eskrima, Savate, HEMA, MMA)", (3, 4, Phy), [Combat, Athletic], (KIN, Some(DIS)), [(KIN, 10), (DIS, 10), (SPD, 10)], AllOf [("balance_footwork", 1)], [Universal, VocationalLicensed], None, true, AptKin),
+    sn!(T5, "lethal_cqc", "Lethal Close-Quarters Combat (CQC)", (3, 4, Phy), [Combat], (SPD, Some(KIN)), [(SPD, 11), (KIN, 11), (DIS, 11)], AnyOf [("martial_arts_striking", 2), ("grappling_wrestling_submissions", 2), ("armed_melee_weaponry", 2), ("systematized_martial_arts", 2)], [Restricted], Situational, true, AptKin),
     sn!(T5, "scuba_combat_diving", "SCUBA, Saturation & Combat Diving", (2, 3, PhyKno), [Athletic, Fieldcraft, Combat], (FIT, Some(DIS)), [(FIT, 10), (DIS, 10), (KIN, 9)], AllOf [("swimming_diving", 2), ("general_physical_science", 1)], [VocationalLicensed, Restricted], Mandatory, false, AptKin),
     // === Tree6MarksmanshipGunneryTactical ===
     sn!(T6, "throwing_lobbing", "Throwing & Lobbing", (0, 1, Tal), [Athletic, Combat], (DEX, Some(KIN)), [], AllOf [], [Universal], None, true, AptFin),
@@ -962,11 +961,25 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
         AptBio
     ),
 ];
+/// Maps legacy Tree 5 melee weapon skill IDs to unified [`armed_melee_weaponry`].
+#[must_use]
+pub fn canonicalize_skill_id(id: &str) -> &str {
+    let trimmed = id.trim();
+    if trimmed.eq_ignore_ascii_case("short_blades_knife_fighting")
+        || trimmed.eq_ignore_ascii_case("swords_fencing_long_blades")
+        || trimmed.eq_ignore_ascii_case("blunt_impact_weapons_polearms")
+    {
+        "armed_melee_weaponry"
+    } else {
+        trimmed
+    }
+}
+
 #[must_use]
 pub fn lookup_skill_node(id_or_name: &str) -> Option<&'static SkillNodeSpec> {
-    let trimmed = id_or_name.trim();
+    let canonical = canonicalize_skill_id(id_or_name);
     CANONICAL_SKILL_TREES.iter().find(|node| {
-        node.id.eq_ignore_ascii_case(trimmed) || node.name.eq_ignore_ascii_case(trimmed)
+        node.id.eq_ignore_ascii_case(canonical) || node.name.eq_ignore_ascii_case(canonical)
     })
 }
 

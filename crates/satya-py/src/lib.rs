@@ -2085,10 +2085,13 @@ struct MartialStyleEntryDict {
     name: &'static str,
     governing_skill_id: &'static str,
     ground_trained: bool,
+    weapon_families: Vec<&'static str>,
+    weapon_balance_focus: Vec<(&'static str, &'static str)>,
+    broad_family_mastery_at_n3: bool,
     techniques: Vec<(&'static str, usize)>,
 }
 
-/// Lists all 11 canonical Martial Arts Style Curricula (`MartialStyleId`) and their technique unlock levels `N`.
+/// Lists all 17 canonical Martial Arts Style Curricula (`MartialStyleId`), trained weapon families, balance profiles, and technique unlock levels `N`.
 #[pyfunction]
 pub fn list_martial_styles(py: Python<'_>) -> PyResult<Vec<PyJsonDict>> {
     satya_engine::canonical_martial_styles()
@@ -2099,6 +2102,16 @@ pub fn list_martial_styles(py: Python<'_>) -> PyResult<Vec<PyJsonDict>> {
                 .iter()
                 .map(|(t, req_n)| (t.as_str(), *req_n))
                 .collect();
+            let weapon_families = spec
+                .weapon_families
+                .iter()
+                .map(|f| f.as_str())
+                .collect();
+            let weapon_balance_focus = spec
+                .weapon_balance_focus
+                .iter()
+                .map(|(f, b)| (f.as_str(), b.as_str()))
+                .collect();
             to_py_object(
                 py,
                 &MartialStyleEntryDict {
@@ -2106,11 +2119,61 @@ pub fn list_martial_styles(py: Python<'_>) -> PyResult<Vec<PyJsonDict>> {
                     name: spec.name,
                     governing_skill_id: spec.governing_skill_id,
                     ground_trained: spec.ground_trained,
+                    weapon_families,
+                    weapon_balance_focus,
+                    broad_family_mastery_at_n3: spec.broad_family_mastery_at_n3,
                     techniques,
                 },
             )
         })
         .collect()
+}
+
+/// Compiles and validates a custom Pillar-Driven Martial Style Builder [`MartialStyleDefinition`].
+#[pyfunction]
+pub fn build_martial_style(py: Python<'_>, definition: PyJsonInput<'_>) -> PyResult<PyJsonDict> {
+    let val = py_to_json_value(&definition, "martial_style_definition")?;
+    let def: satya_engine::MartialStyleDefinition =
+        merge_object_defaults(Some(&val), &[], "martial_style_definition")?;
+    let compiled = satya_engine::build_martial_style(&def);
+    to_py_object(py, &compiled)
+}
+
+/// Evaluates whether a custom [`MartialStyleDefinition`] at skill level `N` unlocks `technique_id`
+/// and checks weapon ergonomic familiarity when `weapon_id` is supplied.
+#[pyfunction]
+#[pyo3(signature = (definition, skill_n, technique_id, weapon_id=None, weapon_grip=None))]
+pub fn evaluate_custom_style_access(
+    py: Python<'_>,
+    definition: PyJsonInput<'_>,
+    skill_n: usize,
+    technique_id: PyEnum<satya_engine::CombatTechniqueId>,
+    weapon_id: Option<PyEnum<satya_engine::MeleeWeaponId>>,
+    weapon_grip: Option<PyEnum<satya_engine::WeaponGripMode>>,
+) -> PyResult<PyJsonDict> {
+    let val = py_to_json_value(&definition, "martial_style_definition")?;
+    let def: satya_engine::MartialStyleDefinition =
+        merge_object_defaults(Some(&val), &[], "martial_style_definition")?;
+    let compiled = satya_engine::build_martial_style(&def);
+    let res = satya_engine::evaluate_compiled_style_access(
+        &compiled,
+        skill_n,
+        technique_id.0,
+        weapon_id.map(|PyEnum(w)| w),
+        weapon_grip.map(|PyEnum(g)| g),
+    );
+    to_py_object(py, &res)
+}
+
+/// Resolves a melee strike's damage type (`Cutting`, `Impaling`, `IcepickOrFlechette`, `Blunt`)
+/// through Armor `PR`/`BABT` and Satya's Zero-HP anatomical trauma/hemorrhage/fracture tracks.
+#[pyfunction]
+pub fn resolve_melee_wound(py: Python<'_>, params: PyJsonInput<'_>) -> PyResult<PyJsonDict> {
+    let val = py_to_json_value(&params, "melee_wound_input")?;
+    let input: satya_engine::MeleeWoundInput =
+        merge_object_defaults(Some(&val), &[], "melee_wound_input")?;
+    let out = satya_engine::resolve_melee_wound(&input);
+    to_py_object(py, &out)
 }
 
 /// Evaluates whether a martial style at skill level `N` unlocks a specific `CombatTechniqueId`.
@@ -2210,8 +2273,11 @@ pub fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_combat_technique_triad, m)?)?;
     m.add_function(wrap_pyfunction!(compute_effective_melee_reach, m)?)?;
     m.add_function(wrap_pyfunction!(list_martial_styles, m)?)?;
+    m.add_function(wrap_pyfunction!(build_martial_style, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_custom_style_access, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_technique_skill_access, m)?)?;
     m.add_function(wrap_pyfunction!(resolve_melee_engagement_beat, m)?)?;
+    m.add_function(wrap_pyfunction!(resolve_melee_wound, m)?)?;
     tactical_map_py::register_tactical_map_functions(m)?;
     hooks_and_npc_py::register_hooks_and_npc_functions(m)?;
     psyche_social_py::register_psyche_social_functions(m)?;

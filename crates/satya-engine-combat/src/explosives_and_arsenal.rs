@@ -205,7 +205,7 @@ pub struct NonFirearmWeaponSpec {
 const NON_FIREARM_WEAPON_CATALOG_ARRAY: [NonFirearmWeaponSpec; 6] = [
     NonFirearmWeaponSpec {
         id: NonFirearmWeaponId::CompoundBow70Lb,
-        damage_type: WeaponDamageType::Edged,
+        damage_type: WeaponDamageType::Impaling,
         raw_impact: 7,
         base_pen: 3,
         effective_range_m: 65.0,

@@ -14,18 +14,20 @@
 use serde::{Deserialize, Serialize};
 
 use crate::combat::{
-    MeleeWeaponId, TacticalPoolEnvelope, TacticalPoolParams, compute_reach_and_clinch_delta_ext,
-    compute_tactical_pool, evaluate_tactical_triad,
+    MeleeWeaponId, TacticalPoolEnvelope, TacticalPoolParams, WeaponFamiliarityStatus,
+    WeaponGripMode, compute_reach_and_clinch_delta_ext, compute_tactical_pool,
+    evaluate_tactical_triad,
 };
 use crate::martial_styles::{
-    MartialStyleId, TechniqueAccessStatus, TechniqueSkillAccessResult,
-    evaluate_technique_skill_access,
+    MartialStyleDefinition, MartialStyleId, TechniqueAccessStatus, TechniqueSkillAccessResult,
+    build_martial_style, evaluate_compiled_style_access, evaluate_preset_style_access,
 };
 use crate::melee_engagement::{
     CombatPostureMode, GroundRole, MeasureBand, OpeningTier, ReflexCounterInput,
     ReflexCounterTrigger, TechniqueMeasureLegalityInput, compute_commitment_exposure,
     evaluate_reflex_counter_window, evaluate_technique_measure_legality,
 };
+use crate::ranged_combat::WeaponDamageType;
 use satya_engine_core::action_economy::{
     ActionTimeFactorParams, CombatActionCostInput, TwoComponentActionCost,
     evaluate_combat_action_cost,
@@ -126,11 +128,11 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Canonical 30-entry Combat Technique identifier (`docs/ttrpg/05-combat/melee_combat.md` §3, `ranged_combat_and_armor.md` §2.1).
+    /// Canonical 31-entry Combat Technique identifier (`docs/ttrpg/05-combat/melee_combat.md` §3, `ranged_combat_and_armor.md` §2.1).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
     #[repr(usize)]
-    pub enum CombatTechniqueId [count = 30] {
+    pub enum CombatTechniqueId [count = 31] {
         // === 1. Control Techniques (0..=6) ===
         Grab => { code: "grab", label: "Grab (Clinch / Grip Entry)", aliases: ["clinch_grab"] },
         Disarm => { code: "disarm", label: "Disarm (Weapon Strip)", aliases: ["weapon_strip"] },
@@ -151,9 +153,14 @@ define_coded_enum! {
         Thrust => { code: "thrust", label: "Thrust (Linear Point / Lunge / Stab)", aliases: ["stab", "lunge", "point_thrust"] },
         Swing => { code: "swing", label: "Swing (Arcing Cut / Cleave / Bludgeon)", aliases: ["cut", "cleave", "slash", "power_strike"] },
 
-        // === 4. Intercept Techniques (14..=15) ===
+        // === 4. Intercept Techniques (14..=16) ===
         Block => { code: "block", label: "Block (Hard Structural Frame / Shield Check)", aliases: ["hard_block", "shield_block"] },
         Parry => { code: "parry", label: "Parry (Deflection / Redirection)", aliases: ["deflect", "active_parry", "stability"] },
+        Counter => {
+            code: "counter",
+            label: "Counter (Counter-Bind / Counter-Disarm / Reversal)",
+            aliases: ["counter_bind", "counter_disarm", "reversal", "winden"]
+        },
 
         // === 5. Maneuver Techniques (16..=20) ===
         Feint => { code: "feint", label: "Feint (Deceptive Setup / Second Intention)", aliases: ["deceptive_feint"] },
@@ -256,8 +263,8 @@ macro_rules! tech {
     };
 }
 
-/// Canonical 30-entry Combat Technique Catalog (`docs/ttrpg/05-combat/melee_combat.md` §3, `ranged_combat_and_armor.md` §2.1).
-pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
+/// Canonical 31-entry Combat Technique Catalog (`docs/ttrpg/05-combat/melee_combat.md` §3, `ranged_combat_and_armor.md` §2.1).
+pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 31] = [
     // === 1. Control Techniques (7) ===
     tech!(
         Grab, Control, "Grab (Clinch / Grip Entry)",
@@ -373,7 +380,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         focus: (true, true, true),
         "Arcing edge or blunt strike: +1 Base TC and -1 Guard, but multiplies weapon POW by 1.25x with +1 guard-crush"
     ),
-    // === 4. Intercept Techniques (2) ===
+    // === 4. Intercept Techniques (3) ===
     tech!(
         Block, Intercept, "Block (Hard Structural Frame / Shield Check)",
         domains: (true, true, false), reach: (0, 4), tc: (1, 5, 2),
@@ -389,6 +396,14 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         skill: (2, true),
         focus: (true, true, false),
         "Control + Tempo deflection: +3 Guard (plus weapon Guard) and 2x recovery ticks inflicted when Seizing the Initiative"
+    ),
+    tech!(
+        Counter, Intercept, "Counter (Counter-Bind / Counter-Disarm / Reversal)",
+        domains: (true, true, false), reach: (0, 4), tc: (2, 4, 2),
+        mods: (pow: 0.0, guard: 2, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
+        focus: (true, true, false),
+        "Active technical reversal (Winden / Counter-Bind / Counter-Disarm): contests Control + Tempo vs. Trap/Disarm/Grab to strip the bind and earn a Clean Opening"
     ),
     // === 5. Maneuver Techniques (5) ===
     tech!(
@@ -636,6 +651,12 @@ pub struct TechniqueTriadEvalParams {
     pub waives_ground_prone_penalty: bool,
     /// Optional positional/crowding $\Delta_{\text{ext}}$ override from `evaluate_technique_measure_legality`.
     pub positional_delta_ext_override: Option<i32>,
+    /// Optional canonical melee weapon ID (resolves base TC, Guard, attack modes, and ergonomic familiarity).
+    pub weapon_id: Option<MeleeWeaponId>,
+    /// Optional active grip override (`OneHanded` katate-uchi/bastard or `HalfSwordRicasso`).
+    pub weapon_grip: Option<WeaponGripMode>,
+    /// Optional custom Martial Style Builder definition (takes precedence over `martial_style` when set).
+    pub custom_style: Option<MartialStyleDefinition>,
 }
 
 impl Default for TechniqueTriadEvalParams {
@@ -665,6 +686,9 @@ impl Default for TechniqueTriadEvalParams {
             ground_role: GroundRole::Standing,
             waives_ground_prone_penalty: false,
             positional_delta_ext_override: None,
+            weapon_id: None,
+            weapon_grip: None,
+            custom_style: None,
         }
     }
 }
@@ -715,6 +739,10 @@ pub struct TechniqueTriadResolution {
     pub opening_tc_reduction: i32,
     pub opening_delta_ext_bonus: i32,
     pub style_access_status: TechniqueAccessStatus,
+    pub active_damage_type: Option<WeaponDamageType>,
+    pub weapon_trap_bind_bonus: i32,
+    pub weapon_disarm_bonus: i32,
+    pub weapon_familiarity: WeaponFamiliarityStatus,
     pub exertion_marks_gained: i32,
     pub archetype_label: String,
 }
@@ -727,10 +755,93 @@ pub fn evaluate_technique_with_triad(
 ) -> TechniqueTriadResolution {
     let spec = params.technique.spec();
     let is_ranged = params.domain == CombatDomain::Ranged;
+
+    let mut pre_violations = Vec::new();
+    let weapon_eff = match params.weapon_id {
+        Some(wid) => match wid.spec().resolve_for_grip(params.weapon_grip) {
+            Ok(eff) => Some(eff),
+            Err(err) => {
+                pre_violations.push(err);
+                None
+            }
+        },
+        None => None,
+    };
+
+    let active_mode = match (&weapon_eff, params.technique) {
+        (Some(eff), CombatTechniqueId::Thrust) => {
+            if eff.thrust_mode.is_none() {
+                pre_violations.push(format!(
+                    "'{}' cannot execute a Thrust/Stab in {} grip; use Swing or Trap.",
+                    params.weapon_id.map_or("Weapon", |w| w.label()),
+                    eff.grip.label()
+                ));
+            }
+            eff.thrust_mode
+        }
+        (Some(eff), CombatTechniqueId::Swing) => {
+            if eff.swing_mode.is_none() {
+                pre_violations.push(format!(
+                    "'{}' cannot execute a Swing/Cut in {} grip; use Thrust or Trap.",
+                    params.weapon_id.map_or("Weapon", |w| w.label()),
+                    eff.grip.label()
+                ));
+            }
+            eff.swing_mode
+        }
+        _ => None,
+    };
+    let active_damage_type = active_mode.map(|m| m.damage_type);
+
+    let effective_wpn_base_tc = if params.armed_weapon_base_tc > 0 {
+        params.armed_weapon_base_tc
+    } else {
+        weapon_eff.map_or(0, |eff| eff.base_tc)
+    };
+    let effective_wpn_guard = weapon_eff.map_or(params.weapon_guard_bonus, |eff| {
+        if params.weapon_guard_bonus != 0 {
+            params.weapon_guard_bonus
+        } else {
+            eff.guard_bonus
+        }
+    });
+    let effective_wpn_block_bonus = weapon_eff.map_or(params.weapon_block_force_bonus, |eff| {
+        if params.weapon_block_force_bonus != 0 {
+            params.weapon_block_force_bonus
+        } else {
+            eff.block_sweep_force_bonus
+        }
+    });
+    let weapon_trap_bind_bonus = weapon_eff.map_or(0, |eff| eff.trap_bind_bonus);
+    let weapon_disarm_bonus = weapon_eff.map_or(0, |eff| eff.disarm_bonus);
+
+    let compiled_custom = params.custom_style.as_ref().map(build_martial_style);
+    let style_access = params.style_access_override.clone().or_else(|| {
+        if let Some(compiled) = &compiled_custom {
+            Some(evaluate_compiled_style_access(
+                compiled,
+                params.skill_level_n,
+                params.technique,
+                params.weapon_id,
+                params.weapon_grip,
+            ))
+        } else {
+            params.martial_style.map(|s| {
+                evaluate_preset_style_access(
+                    s,
+                    params.skill_level_n,
+                    params.technique,
+                    params.weapon_id,
+                    params.weapon_grip,
+                )
+            })
+        }
+    });
+
     let mut base_act = spec.base_tc_act;
-    if params.domain == CombatDomain::ArmedMelee && params.armed_weapon_base_tc > 0 {
+    if params.domain == CombatDomain::ArmedMelee && effective_wpn_base_tc > 0 {
         // Armed Thrust is 1 tick faster than weapon Base TC; Armed Swing is 1 tick slower.
-        let wpn_act = (params.armed_weapon_base_tc - spec.base_tc_decide).max(3);
+        let wpn_act = (effective_wpn_base_tc - spec.base_tc_decide).max(3);
         base_act = match params.technique {
             CombatTechniqueId::Thrust => (wpn_act - 1).max(3),
             CombatTechniqueId::Swing => wpn_act + 1,
@@ -738,9 +849,43 @@ pub fn evaluate_technique_with_triad(
         };
     }
 
+    let (style_access_status, style_dext, style_tc_pen, style_tc_act_pen, style_exp_pen, weapon_familiarity) =
+        match &style_access {
+            Some(acc) => (
+                acc.status,
+                acc.delta_ext_penalty,
+                acc.tc_decide_penalty,
+                acc.tc_act_penalty,
+                acc.exposure_penalty,
+                acc.weapon_familiarity,
+            ),
+            None => (
+                TechniqueAccessStatus::Unlocked,
+                0,
+                0,
+                0,
+                0,
+                WeaponFamiliarityStatus::Trained,
+            ),
+        };
+    base_act += style_tc_act_pen;
+
     let base_total_tc = spec.base_tc_decide + base_act;
     let triad_eval = evaluate_tactical_triad(&params.envelope, base_total_tc, params.alloc);
-    let mut violations = triad_eval.violations.clone();
+    let mut violations = pre_violations;
+    violations.extend(triad_eval.violations.iter().cloned());
+
+    if let Some(compiled) = &compiled_custom
+        && !compiled.valid
+    {
+        violations.extend(compiled.violations.iter().cloned());
+    }
+    if let Some(acc) = &style_access
+        && !acc.allowed
+        && let Some(reason) = &acc.reason
+    {
+        violations.push(reason.clone());
+    }
 
     if !is_technique_allowed_in_domain(params.technique, params.domain) {
         violations.push(format!(
@@ -776,28 +921,6 @@ pub fn evaluate_technique_with_triad(
         }
     }
 
-    let style_access = params.style_access_override.clone().or_else(|| {
-        params
-            .martial_style
-            .map(|s| evaluate_technique_skill_access(s, params.skill_level_n, params.technique))
-    });
-    let (style_access_status, style_dext, style_tc_pen, style_exp_pen) = match &style_access {
-        Some(acc) => {
-            if !acc.allowed
-                && let Some(reason) = &acc.reason
-            {
-                violations.push(reason.clone());
-            }
-            (
-                acc.status,
-                acc.delta_ext_penalty,
-                acc.tc_decide_penalty,
-                acc.exposure_penalty,
-            )
-        }
-        None => (TechniqueAccessStatus::Unlocked, 0, 0, 0),
-    };
-
     if let Some(measure) = params.measure {
         let legality = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
             technique: params.technique,
@@ -805,7 +928,7 @@ pub fn evaluate_technique_with_triad(
             ground_role: params.ground_role,
             attacker_tech_reach_index: params.envelope.unarmed_reach_index,
             defender_outer_reach_index: params.envelope.unarmed_reach_index,
-            weapon_max_reach: spec.max_reach,
+            weapon_max_reach: weapon_eff.map_or(spec.max_reach, |eff| eff.max_reach),
             opening_tier: params.opening_tier,
         });
         if !legality.legal
@@ -884,7 +1007,7 @@ pub fn evaluate_technique_with_triad(
 
     let effective_guard = (params.alloc.control
         + spec.guard_mod
-        + params.weapon_guard_bonus
+        + effective_wpn_guard
         + melee_posture_guard_mod)
         .max(0);
     let exposure_res = compute_commitment_exposure(crate::melee_engagement::CommitmentExposureInput {
@@ -893,7 +1016,7 @@ pub fn evaluate_technique_with_triad(
         force_allocated: params.alloc.force,
         neutral_baseline_b: params.envelope.neutral_baseline_b,
         tech_guard_mod: spec.guard_mod,
-        weapon_guard_bonus: params.weapon_guard_bonus,
+        weapon_guard_bonus: effective_wpn_guard,
         posture_guard_mod: melee_posture_guard_mod,
         opening_tier: params.opening_tier,
         is_against_poised_opponent: !is_ranged && params.is_against_poised_opponent,
@@ -912,9 +1035,16 @@ pub fn evaluate_technique_with_triad(
         + root_stance_bonus)
         .max(0.0);
 
-    let wpn_pow = if params.domain == CombatDomain::ArmedMelee && params.armed_weapon_pow_mult > 0.0
-    {
-        params.armed_weapon_pow_mult
+    let wpn_pow = if params.domain == CombatDomain::ArmedMelee {
+        if let Some(mode_pow) = active_mode.and_then(|m| m.pow_multiplier_override) {
+            mode_pow
+        } else if (params.armed_weapon_pow_mult - 1.0).abs() > f64::EPSILON
+            && params.armed_weapon_pow_mult > 0.0
+        {
+            params.armed_weapon_pow_mult
+        } else {
+            weapon_eff.map_or(1.0, |eff| eff.pow_multiplier)
+        }
     } else {
         1.0
     };
@@ -927,9 +1057,10 @@ pub fn evaluate_technique_with_triad(
     } else {
         0.0
     };
+    let effective_pen_mod = spec.pen_mod + active_mode.map_or(0, |m| m.base_pen);
 
     let block_damage_reduction = if params.technique == CombatTechniqueId::Block {
-        params.alloc.force.max(0).div_euclid(2) + params.weapon_block_force_bonus.max(0)
+        params.alloc.force.max(0).div_euclid(2) + effective_wpn_block_bonus.max(0)
     } else {
         0
     };
@@ -1063,7 +1194,7 @@ pub fn evaluate_technique_with_triad(
         post_action_guard: exposure_res.post_action_guard,
         effective_root,
         strike_impact,
-        effective_pen_mod: spec.pen_mod,
+        effective_pen_mod,
         block_damage_reduction,
         parry_counter_multiplier,
         feint_guard_strip_per_success,
@@ -1077,6 +1208,10 @@ pub fn evaluate_technique_with_triad(
         opening_tc_reduction,
         opening_delta_ext_bonus,
         style_access_status,
+        active_damage_type,
+        weapon_trap_bind_bonus,
+        weapon_disarm_bonus,
+        weapon_familiarity,
         exertion_marks_gained,
         archetype_label: triad_eval.archetype_label,
     }
@@ -1152,6 +1287,7 @@ pub struct TechniqueExchangeOutcome {
     pub reflex_counter_triggered: bool,
     pub reflex_counter_trigger: Option<ReflexCounterTrigger>,
     pub counter_opening_awarded: OpeningTier,
+    pub defender_counter_reversal_succeeded: bool,
     pub attacker_next_opening: OpeningTier,
     pub defender_exertion_recovered: i32,
     pub outcome_summary: String,
@@ -1220,7 +1356,7 @@ pub fn resolve_technique_exchange(
 
     let defender_seizes_initiative =
         !attack_succeeded && defender.effective_guard > attacker.post_action_guard;
-    let attacker_recovery_tick_penalty = if defender_seizes_initiative {
+    let mut attacker_recovery_tick_penalty = if defender_seizes_initiative {
         (defender.effective_guard - attacker.post_action_guard) * defender.parry_counter_multiplier
     } else {
         0
@@ -1255,29 +1391,32 @@ pub fn resolve_technique_exchange(
         )
         && leveraged_force >= defender.effective_root;
 
-    let target_knocked_prone = root_overcome
+    let mut target_knocked_prone = root_overcome
         && matches!(
             attacker.technique,
             CombatTechniqueId::Throw | CombatTechniqueId::Takedown
         );
 
-    let target_disarmed = attack_succeeded
+    let mut target_disarmed = attack_succeeded
         && attacker.technique == CombatTechniqueId::Disarm
-        && (attacker.alloc.control + attacker.alloc.force.div_euclid(2))
+        && (attacker.alloc.control
+            + attacker.alloc.force.div_euclid(2)
+            + attacker.weapon_disarm_bonus)
             >= (defender.effective_guard + defender.alloc.force.div_euclid(2));
 
-    let target_trapped_or_grabbed = attack_succeeded
+    let mut target_trapped_or_grabbed = attack_succeeded
         && matches!(
             attacker.technique,
             CombatTechniqueId::Grab | CombatTechniqueId::Trap | CombatTechniqueId::Lock
         );
 
-    let target_control_cap_slash = if !attack_succeeded {
+    let mut target_control_cap_slash = if !attack_succeeded {
         0
     } else {
         match attacker.technique {
             CombatTechniqueId::Trap => {
-                (attacker.alloc.control - defender.alloc.control).clamp(1, 6)
+                (attacker.alloc.control + attacker.weapon_trap_bind_bonus - defender.alloc.control)
+                    .clamp(1, 6)
             }
             CombatTechniqueId::Lock => (attacker.alloc.force.div_euclid(3) + net_s).clamp(2, 10),
             CombatTechniqueId::Grab => 2,
@@ -1285,7 +1424,7 @@ pub fn resolve_technique_exchange(
         }
     };
 
-    let next_exchange_defender_guard_strip = if !attack_succeeded {
+    let mut next_exchange_defender_guard_strip = if !attack_succeeded {
         0
     } else {
         match attacker.technique {
@@ -1294,6 +1433,33 @@ pub fn resolve_technique_exchange(
             _ => 0,
         }
     };
+
+    let mut counter_opening_awarded = counter_window.counter_opening;
+    let mut defender_counter_reversal_succeeded = false;
+    if defender.technique == CombatTechniqueId::Counter
+        && matches!(
+            attacker.technique,
+            CombatTechniqueId::Trap
+                | CombatTechniqueId::Disarm
+                | CombatTechniqueId::Grab
+                | CombatTechniqueId::Throw
+        )
+    {
+        let def_counter_score =
+            defender.alloc.control + defender.alloc.tempo + defender.weapon_trap_bind_bonus;
+        let att_control_score =
+            attacker.alloc.control + attacker.alloc.force + attacker.weapon_trap_bind_bonus;
+        if !attack_succeeded || def_counter_score >= att_control_score {
+            target_disarmed = false;
+            target_trapped_or_grabbed = false;
+            target_knocked_prone = false;
+            target_control_cap_slash = 0;
+            next_exchange_defender_guard_strip = 0;
+            defender_counter_reversal_succeeded = true;
+            counter_opening_awarded = OpeningTier::Clean;
+            attacker_recovery_tick_penalty = attacker_recovery_tick_penalty.max(2);
+        }
+    }
 
     let attacker_next_opening = if !attack_succeeded {
         OpeningTier::None
@@ -1345,7 +1511,14 @@ pub fn resolve_technique_exchange(
         0.0
     };
 
-    let outcome_summary = if target_knocked_prone {
+    let outcome_summary = if defender_counter_reversal_succeeded {
+        format!(
+            "Defender {} breaks {} and earns Clean Reversal Opening (+{} recovery ticks)!",
+            defender.technique.label(),
+            attacker.technique.label(),
+            attacker_recovery_tick_penalty
+        )
+    } else if target_knocked_prone {
         format!(
             "{} overcomes Defender Root ({:.1} >= {:.1}) -> Target Prone (+6 Ticks)",
             attacker.technique.label(),
@@ -1409,7 +1582,8 @@ pub fn resolve_technique_exchange(
         reach_blitz_triggered,
         reflex_counter_triggered: counter_window.triggered,
         reflex_counter_trigger: counter_window.trigger,
-        counter_opening_awarded: counter_window.counter_opening,
+        counter_opening_awarded,
+        defender_counter_reversal_succeeded,
         attacker_next_opening,
         defender_exertion_recovered,
         outcome_summary,

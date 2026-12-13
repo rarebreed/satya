@@ -471,11 +471,21 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
         st.combat_combatants = snap.combat_combatants;
         st.session_npcs = snap.session_npcs;
         st.character_sheet = snap.character_sheet;
-        st.planned_combat_action = snap.planned_combat_action;
+        st.planned_combat_action = snap.planned_combat_action.clone();
         st.viewer_can_see_gm_secrets = snap.viewer_can_see_gm_secrets;
         st.layout.panes[0].collapsed = snap.chat_drawer_collapsed;
         st.layout.panes[1].collapsed = snap.ttrpg_drawer_collapsed;
     });
+    set_select_value("ttrpg-combat-posture", snap.planned_combat_action.posture.code());
+    set_select_value("ttrpg-melee-measure", snap.planned_combat_action.measure.code());
+    set_select_value("ttrpg-melee-opening", snap.planned_combat_action.opening.code());
+    set_select_value(
+        "ttrpg-martial-style",
+        snap.planned_combat_action
+            .martial_style
+            .map(|s| s.code())
+            .unwrap_or(""),
+    );
 
     with_map_ui_mut(|ui| {
         ui.map = snap.map_snapshot;
@@ -592,6 +602,13 @@ pub(crate) fn apply_current_tutorial_step() {
         if let Some(tech) = planned.technique {
             set_select_value("ttrpg-action-technique", tech.code());
         }
+        set_select_value("ttrpg-combat-posture", planned.posture.code());
+        set_select_value("ttrpg-melee-measure", planned.measure.code());
+        set_select_value("ttrpg-melee-opening", planned.opening.code());
+        set_select_value(
+            "ttrpg-martial-style",
+            planned.martial_style.map(|s| s.code()).unwrap_or(""),
+        );
         set_input_value("ttrpg-pool-tempo", &planned.triad.tempo.to_string());
         set_input_value("ttrpg-pool-control", &planned.triad.control.to_string());
         set_input_value("ttrpg-pool-force", &planned.triad.force.to_string());

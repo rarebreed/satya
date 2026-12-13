@@ -177,6 +177,45 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
             "missing canonical combat technique option '{code}' in SSR HTML"
         );
     }
+    for id in [
+        "ttrpg-combat-posture",
+        "ttrpg-melee-measure",
+        "ttrpg-melee-opening",
+        "ttrpg-martial-style",
+    ] {
+        assert!(
+            html.contains(&format!(r#"id="{id}""#)),
+            "missing melee engagement selector id=\"{id}\" in SSR HTML"
+        );
+    }
+    for posture in satya_engine::CombatPostureMode::ALL {
+        assert!(
+            html.contains(&format!(r#"value="{}""#, posture.as_str())),
+            "missing CombatPostureMode option '{}' in SSR HTML",
+            posture.as_str()
+        );
+    }
+    for measure in satya_engine::MeasureBand::ALL {
+        assert!(
+            html.contains(&format!(r#"value="{}""#, measure.as_str())),
+            "missing MeasureBand option '{}' in SSR HTML",
+            measure.as_str()
+        );
+    }
+    for opening in satya_engine::OpeningTier::ALL {
+        assert!(
+            html.contains(&format!(r#"value="{}""#, opening.as_str())),
+            "missing OpeningTier option '{}' in SSR HTML",
+            opening.as_str()
+        );
+    }
+    for style in satya_engine::canonical_martial_styles() {
+        assert!(
+            html.contains(&format!(r#"value="{}""#, style.id.as_str())),
+            "missing MartialStyleId option '{}' in SSR HTML",
+            style.id.as_str()
+        );
+    }
     assert!(html.contains("container: ttrpg-card / inline-size"));
     assert!(html.contains("@container ttrpg-card"));
     assert!(!html.contains(r#"id="ttrpg-tn""#));

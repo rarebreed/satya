@@ -46,7 +46,7 @@ Let's watch Sam verify **Mateo Vance's** primary Striking Envelope (*Boxing, Kic
 
 *(Mateo also cross-trained **Wrestling, Judo & BJJ Grappling `N = 2`**, which uses `KIN 12 / FOR 11 -> C_skill = 11`, `C_combat = 11`, **`P_base = 17`**, **`B = 5`**, `TN_P = 20` whenever he switches to dedicated grappling techniques.)*
 
-Behind her screen, Maya writes down **Kovacs** (*Riot Batons & Impact Weapons* `N = 2`, `FOR 14 / KIN 11 -> C_skill = 12`, `OODA 10 -> C_combat = 11`, **`P_base = 17`**, **`B = 5`**, Ceilings **`T_max 10 / C_max 11 / F_max 14`**, `POW = 14.0`, `MMF = 13.0`, `FT = 16`, `DIS 10`, `AGG 15`, `EGO 14`, `HGT = 1.90 m`, `MAS = 91 kg`).
+Behind her screen, Maya writes down **Kovacs** (*Armed Melee Weaponry* `N = 2`, `FOR 14 / KIN 11 -> C_skill = 12`, `OODA 10 -> C_combat = 11`, **`P_base = 17`**, **`B = 5`**, Ceilings **`T_max 10 / C_max 11 / F_max 14`**, `POW = 14.0`, `MMF = 13.0`, `FT = 16`, `DIS 10`, `AGG 15`, `EGO 14`, `HGT = 1.90 m`, `MAS = 91 kg`).
 
 ---
 
@@ -54,23 +54,25 @@ Behind her screen, Maya writes down **Kovacs** (*Riot Batons & Impact Weapons* `
 
 Before picking a move, Sam asks a smart question: "Wait—can Mateo just throw a flying armbar (`Lock`) or strip Kovacs's baton (`Disarm`) whenever he wants?"
 
-"Not automatically," Maya answers, tapping the **[Tree 5 Combat Skill Table](../ttrpg/03-character/skills_trees_tactical_and_social.md#36-tree-5-combat--unarmed-melee-firearms--heavy-ordnance-combat-athletic-technical)** and the **[11-Style Curriculum Matrix](../ttrpg/05-combat/melee_combat.md#42-martial-arts-style-curricula--skill-level-n-prerequisites)**. "In *Satya*, advancing a Tree 5 melee skill means training in real-world **Martial Style Curricula (`MartialStyleId`)**, and your Skill Level **`N = 1..3`** decides which techniques you have actually drilled:"
+"Not automatically," Maya answers, tapping the **[Tree 5 Combat Skill Table](../ttrpg/03-character/skills_trees_tactical_and_social.md#36-tree-5-combat--unarmed-melee-firearms--heavy-ordnance-combat-athletic-technical)** and the **[Pillar-Driven Style Builder & 17-Preset Matrix](../ttrpg/05-combat/melee_combat.md#43-pillar-driven-martial-style-builder-weapon-ergonomic-familiarity--n--13-curricula)**. "In *Satya*, advancing a Tree 5 melee skill means training either one of the **17 canonical Martial Style Curricula (`MartialStyleId`)** or a custom style compiled with the **6-Pillar Builder (`MartialStyleDefinition`)**, and your Skill Level **`N = 1..3`** decides which techniques you have actually drilled:"
 
 - **`Unlocked` (`skill_n >= req_n`)**: Clean, full-speed execution (`0` penalty), and at `N >= 4` / `N >= 6` you start compressing decision ticks too.
 - **`Improvised` (`+4 Δ_ext`, `+2 TC_decide`, `+2 Commitment Exposure`)**: Basic physical moves outside your style or above your rank (`Punch`, `Kick`, `Elbow`, `Knee`, `HeadButt`, `Grab`, `Push`, `Takedown`, `Block`, `Dodge`, `Escape`, `Root`, `Probe`, `Thrust`, `Swing`) can still be attempted clumsily—but you telegraph the wind-up and expose your chin.
-- **`Locked` (Hard Technical Gate)**: Technical mastery moves—**`Parry`**, **`Feint`**, **`Throw`**, **`Trap`**, **`Lock`**, and **`Disarm`**—*cannot be improvised* without style training at the required `N`.
+- **`Locked` (Hard Technical Gate)**: Technical mastery moves—**`Parry`**, **`Counter`**, **`Feint`**, **`Throw`**, **`Trap`**, **`Lock`**, and **`Disarm`**—*cannot be improvised* without style training at the required `N`.
 
 Here is how cross-training shapes the stairwell matchup:
 
 - **Mateo** *(Cross-trained union across three styles)*:
-  - **`MuayThaiKickboxing`** (*Striking* `N = 3`): Unlocks `Punch`, `Kick`, `Block`, `Probe` (`N=1`); `Knee`, `Elbow`, `Grab`, `Parry`, `Dodge`, `Feint` (`N=2`); and `Throw`, `Push`, `Trap`, `Root` (`N=3`).
-  - **`WrestlingFolkstyleGreco`** (*Grappling* `N = 2`): Adds `Takedown`, `Escape` (`N=1`), and the **`Ground Trained`** perk (waives the standard `-4` Prone `Tempo Cap` penalty when fighting in `GroundNeutral` or `GroundAdvantage`).
-  - **`BrawlingStreet`** *(Lifepath `N = 2`)*: Adds `HeadButt`.
-  - *Still **`Locked`** for Mateo*: **`Disarm`** (needs `Wrestling N = 3`) and **`Lock`** (not in Muay Thai or Wrestling; requires `BJJ N = 2` or `Judo / Silat / Dumog / MMA N = 3`).
-- **Kovacs** *(Security baton + street brawler)*:
-  - **`ArmedFencingBlades`** (*Riot Batons* `N = 2`): Unlocks `Thrust`, `Swing`, `Block`, `Probe`, `Dodge`, `Parry`, `Feint`, `Root` (`Trap`, `Disarm`, `Push` stay `Locked` at `N = 3`), plus **`BrawlingStreet`** (`N = 2`). **Not `Ground Trained`!**
+  - **`MuayThaiKickboxing`** (*Striking* `N = 3`): Unlocks `Punch`, `Knee`, `Kick`, `Block`, `Dodge`, `Probe` (`N=1`); `Grab`, `Takedown`, `Push`, `Elbow`, `Escape`, `Root` (`N=2`); and `Throw`, `Parry`, `Feint` (`N=3`).
+  - **`WrestlingFolkstyleGreco`** (*Grappling* `N = 2`): Reinforces `Grab`, `Takedown`, `Push`, `Root`, `Escape` (`N=1`), adds `Throw`, `Feint` (`N=2`), and grants the **`Ground Trained`** perk (`GroundFighting` pillar — waives the standard `-4` Prone `Tempo Cap` penalty when fighting in `GroundNeutral` or `GroundAdvantage`).
+  - **`BrawlingStreet`** *(Lifepath `N = 2`)*: Adds `HeadButt` (`N=1`).
+  - *Still **`Locked`** for Mateo*: **`Disarm`** and **`Counter`** (require an `ArmedWeaponry` or `TrappingAndCounters` style such as `Kali`, `Silat`, `Fencing`, `Kendo`, `HEMA`, or `Dumog N = 3`) and **`Lock`** (requires `BJJ N = 1` or `Judo / Dumog / Silat Harimau / MMA N = 2`; upright `SilatUpright` omits `Lock`).
+- **Kovacs** *(Custom SecOps Baton & Shield + street brawler)*:
+  - **Custom *SecOps Baton & Shield* Style** (*Armed Melee Weaponry* `N = 2`, compiled via the 6-Pillar Builder with `ArmedWeaponry` Primary + `SticksAndBatons` & `Shields` trained at `Neutral` balance): Unlocks `Thrust`, `Swing`, `Block`, `Parry`, `Probe`, `Dodge` (`N=1`) and `Feint`, `Trap`, `Counter`, `Disarm`, `Push`, `Root` (`N=2`), plus **`BrawlingStreet`** (`N = 2`). **Not `Ground Trained`!**
 - **Linnea** *(Zero formal combat training — universal `Brawling N = 1` Talent)*:
-  - Cleanly knows `Punch`, `Push`, `Grab`, `HeadButt`, `Block`, `Dodge`, `Escape`, `Root`. If Linnea ever tries a `Kick` (`N = 2`), she eats the **`Improvised`** penalty (`+4 Δ_ext`, `+2 TC_decide`, `+2 Exposure`), and `Parry` or `Throw` are **`Locked`**.
+  - Cleanly knows `Grab`, `Push`, `Takedown`, `Root`, `Escape`, `Punch`, `HeadButt`, `Block`, `Dodge`, `Probe`. If Linnea ever tries a `Kick` (`N = 3`), she eats the **`Improvised`** penalty (`+4 Δ_ext`, `+2 TC_decide`, `+2 Exposure`), and `Parry` or `Throw` are **`Locked`**.
+
+*(**2-Axis Weapon Familiarity — `WeaponErgonomicFamily` × `WeaponBalanceProfile`**: Armed styles also track what weapon balance they trained — `Thruster`, `Slasher`, `Chopper`, `HybridCutThrust`, or `Neutral`. Picking up an unfamiliar balance inside a trained family incurs **`BalanceShift`** [`+1 Δ_ext`, plus `+1 TC_act` when shifting to/from a forward-heavy `Chopper`], waived at **`N >= 3`** in broad arts like FMA, Silat, HEMA, Savate, and MMA/CQC while remaining permanent in narrow sport styles like Foil/Épée, Sabre, and Kendo; adjacent families trigger **`ErgonomicCousin`** [`+2 Δ_ext`, `+1 TC_act`], and unrelated classes trigger **`Foreign`** [`+4 Δ_ext`, `+2 TC_decide`, `+1 Exposure`].)*
 
 ---
 
@@ -154,7 +156,7 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
     - `Effective TC`: `2 Decide + (round(7 × 1.25) - (6 - 5) = 8 Act) - 1 Aggressive = 9 Ticks` (`Tick 14 -> Tick 23`).
     - `Exposure`: `3 (Swing) + (8 - 5) + 2 (Naked) = 8` vs. pre-exposure Guard `3 - 1 + 2 - 2 = 2` $\implies$ **`Post-Action Guard = 0`**!
 - **Tick 14 (Mateo — `Neutral` Intercept `Parry`)**:
-  - `Parry` (`Base TC 6`: `2 Decide + 4 Act`, **`Guard +3`**, `BaseCommit 0`, **`2×` Seize-the-Initiative ticks**) is **`Unlocked`** via `MuayThaiKickboxing N = 2`.
+  - `Parry` (`Base TC 6`: `2 Decide + 4 Act`, **`Guard +3`**, `BaseCommit 0`, **`2×` Seize-the-Initiative ticks**) is **`Unlocked`** via `MuayThaiKickboxing N = 3`.
   - Sam allocates **`7 Tempo / 12 Control / 2 Force`** (`21` pts, **`0` Exertion Marks**, `Effective TC = 6 Ticks -> Tick 20`). Mateo's Defense Guard = `12 + 3 (Parry) + 1 (Neutral) =` **`16`**!
 - **Resolution**:
   - Kovacs (`N = 2`, `TN_P = 19`) crashes straight into Mateo's `Guard 16` (`Δ_ext = +13`) and whiffs completely (`0` vs. `3` Successes).
@@ -172,7 +174,7 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
 - **Clinch Measure Rules & Reach Polarity Flip**: Inside chest-to-chest **`Clinch`**, the reach advantage flips completely: standing **`Kick`** is disallowed, Reach `3+` **`Swing`** is disallowed (`Thrust` takes `+4` crowding $\Delta_{\text{ext}}$), while **`Elbow`, `Knee`, `HeadButt`, `Throw`, `Lock`**, and knives dominate.
 - **Checking the Curriculum Gate (`Disarm` / `Lock` vs. `Throw`)**:
   - *"Can I strip his baton (`Disarm`) or sink a standing rear-naked choke (`Lock`)?"* Sam asks.
-  - Maya taps Mateo's style sheet: "**`Disarm`** requires **`Wrestling N = 3`** (currently **`Locked`** at your `N = 2`), and **`Lock`** isn't in Muay Thai or Wrestling at all (you'd need `BJJ N = 2` or `Judo / Silat / Dumog / MMA N = 3`!). **`Throw`**, though, is **`Unlocked`** in *both* `Wrestling N = 2` and `MuayThaiKickboxing N = 3`!"
+  - Maya taps Mateo's style sheet: "**`Disarm`** requires an `ArmedWeaponry` or `TrappingAndCounters` style such as `Kali`, `Silat`, `Fencing`, `Kendo`, `HEMA`, or `Dumog N = 3`, and **`Lock`** isn't in Muay Thai or Wrestling (you'd need `BJJ N = 1` or `Judo / Dumog / Silat Harimau / MMA N = 2`!). **`Throw`**, though, is **`Unlocked`** in *both* `Wrestling N = 2` and `MuayThaiKickboxing N = 3`!"
 - **Tick 20 (Mateo — `Clean` Counter-Opening *Kuzushi* `Throw`)**:
   - Sam switches to **Wrestling (`N = 2`, `P_base = 17`, `B = 5`, `TN_P = 20`)** to execute a **`Throw`** (`Base TC 9`: `2 Decide + 7 Act`, `0.85× POW`, `Guard +1`, `Root +1`, `BaseCommit 3`) using his **`Clean` Counter-Opening**:
   - Sam allocates **`4 Tempo / 8 Control / 5 Force`** (`4 + 8 + 5 = 17`, `0` Exertion Marks). `Clean` Opening collapses `TC_decide -> 0`, `TC_act = 7 - (4 - 5) = 8`, and shaves `-2` Total TC $\implies$ **`Effective TC = 8 Ticks` (`Tick 20 -> Tick 28`)** with Exposure halved (`3 / 2 = 1`)!
@@ -183,7 +185,7 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
   - Sam rolls `N = 2` pairs (`15 + 11 = 26 > 20`, `10 + 6 + 6 = 22 > 20` -> **`2` vs. `0` Clean Success**): Mateo pivots his hip under Kovacs's center of mass and slams all `91 kg` flat onto the concrete (`0.85 × 15.4 × (5 / 5) ≈ 13.1` Blunt Impact -> **Tier 2/3 Rib & Back Shock**, baton skitters down the steps)!
 - **Unified Ground Measure & `Ground Trained` Perk**:
   - The `Throw` drops the fight from **`Clinch` $\to$ `GroundNeutral` (`Prone`)**:
-    - **Kovacs** has `ArmedFencingBlades` + `BrawlingStreet` (**not `Ground Trained`**), so he suffers the full **`-4` Prone `Tempo Cap` penalty** (`T_max 10 -> 6`) plus `+1` ground strike penalty!
+    - **Kovacs** has `SecOps Baton & Shield (ArmedWeaponry)` + `BrawlingStreet` (**not `Ground Trained`**), so he suffers the full **`-4` Prone `Tempo Cap` penalty** (`T_max 10 -> 6`) plus `+1` ground strike penalty!
     - **Mateo** holds **`WrestlingFolkstyleGreco` (`Ground Trained`)**, which **waives that `-4` Prone `Tempo Cap` penalty** in **`GroundNeutral`** (Guard / Scramble, where `Escape` stands up to `Pocket`) and **`GroundAdvantage`** (Side Control / Pin: `-2` $\Delta_{\text{ext}}$ Top, `+2` Bottom, restricting Bottom to `Escape`, `Root`, `Trap`, `Grab`, `Push`, `Maneuver`/`Intercept`, or `Lock` only off a Counter-Opening). One pass further into **`GroundDominant`** (Full Mount / Back Control: `-4/+4`) gives Top a persistent **`Clean` Opening** while Bottom cannot strike or `Lock` until `Escape` downgrades position!
 
 ---
@@ -210,7 +212,10 @@ Maya flips open her Tactical Triad summary card to show five close-quarters modi
 - **Flanking (`> 90°`) & High Ground (`±1.5 m`)**: Catching someone from their blind side slashes their **`Control Cap` by `-4`** and adds **`+4` $\Delta_{\text{ext}}$** against active parries or dodges. Fighting from **1.5+ meters uphill** (like the upper stair steps!) grants **`-2` $\Delta_{\text{ext}}$** and **`+1` Reach edge** inside $R_{\text{eff}}$—while fighting uphill costs **`+2` $\Delta_{\text{ext}}$**.
 - **Riot Shields, `Keep-Out` Polearms & Icepicks**:
   - A **Clear Riot Shield (`3.2 kg`)** (`Guard +4, Block +4`) stops fists, bricks, and knives (**`PR 5` Edged**, [Protection Rating](../ttrpg/05-combat/ranged_combat_and_armor.md "Protection Rating — armor resistance value that blocks attacks with lower Penetration")) but lets `9mm` bullets punch right through (**`PR 1` Ballistic**). A heavy **Ballistic Breacher Shield (`9.8 kg`)** (`Guard +4, Block +6`) stops handguns and standard rifle ball (**`PR 6` Ballistic**) while letting you fire a pistol one-handed past the viewport.
-  - Trying to close past a **`Keep-Out` polearm** (like a long Bo Staff) imposes **at least `+4` $\Delta_{\text{ext}}$** unless you beat the defender's `Tempo`—whereas a narrow **Stiletto / Icepick (`+3 Pen`)** slips straight through soft Kevlar weave gaps (**`PR_Icepick`**)!
+  - Trying to close past a **`Keep-Out` polearm** (like a long Bo Staff or Spear) imposes **at least `+4` $\Delta_{\text{ext}}$** unless you beat the defender's `Tempo`—whereas a narrow **Stiletto / Icepick (`+3 Pen`)** slips straight through soft Kevlar weave gaps (**`PR_Icepick`**)!
+- **Grip Switching & Cut / Impale / Crush Damage Profiles**:
+  - **Grip Modes (`0 Ticks` inside a `Maneuver` / `1 Tick` standalone)**: Drop a hand-and-a-half *Katana* or *Bastard Longsword* to **`OneHanded`** (`-0.25× POW`, `+1 TC`, `-1 Guard`), brace a *Dadao / Kampilan* **`TwoHanded`** (`+0.15× POW`, `+1 Guard`), or choke onto a *Longsword*'s ricasso (**`HalfSwordRicasso`**: Reach `3 -> 2`, `Thruster` balance, `Icepick Pen 4` thrust, `+1 Guard`, `+2 Trap`).
+  - **Anatomical Wound Tracks (`resolve_melee_wound`)**: **`Cutting`** (`Cut`) drives tendon/arterial bleed (`-2` Limb Cap; forward-heavy Choppers transfer full `BABT`), **`Impaling` / `Icepick`** drives **`+2` Core/Vital Trauma + Organ Perforation**, and **`Blunt`** (`Crush`) deals **`0` bleed** while slamming **full `BABT`** and **Fracture / Neurogenic Shock (`+1` Shock)** through soft vests!
 - **Smashing Locks, Cameras & Doors (Structural Integrity, [SI](../ttrpg/05-combat/tactical_triad_and_pools.md "Structural Integrity — durability points on inanimate objects before they break"))**:
   - Inanimate targets sit in four size tiers: **Small (`+4` to hit, `SI 2` — padlock, camera lens)**, **Medium (`+2`, `SI 4` — deadbolt, door hinge, drone rotor)**, **Large (`+0`, `SI 8` — timber door, car panel)**, and **Fortified (`-2`, `SI 14` — concrete pillar, engine block)**. Any hit whose Penetration beats the barrier's `PR` chips off `max(1, Impact - PR)` points of `SI`.
 
@@ -220,7 +225,7 @@ Maya flips open her Tactical Triad summary card to show five close-quarters modi
 
 > [!TIP]
 > **Printable 3-Page Tabletop Melee Kit (`tabletop-melee-kit.html`)**
-> Playing around a physical kitchen table? Open **[Satya Tabletop Melee Kit](tabletop-melee-kit.html)** in any browser and print at 100% scale (US Letter or A4) for a shared `1–40` Tick Strip + 7-Rung Measure Ladder, foldable two-sided *Suki* and Morale tokens, a per-fighter `T / C / F` Bead Mat & Posture Pad, a 2-disc brass-brad **Satya Melee Wheel**, and a highlighter-ready 21-Technique card.
+> Playing around a physical kitchen table? Open **[Satya Tabletop Melee Kit](tabletop-melee-kit.html)** in any browser and print at 100% scale (US Letter or A4) for a shared `1–40` Tick Strip + 7-Rung Measure Ladder, foldable two-sided *Suki* and Morale tokens, a per-fighter `T / C / F` Bead Mat & Posture Pad, a 2-disc brass-brad **Satya Melee Wheel**, and a highlighter-ready 22-Technique card.
 
 Keep these three quick-reference tables by your dice whenever running close-quarters melee:
 
@@ -242,7 +247,10 @@ Keep these three quick-reference tables by your dice whenever running close-quar
 | **Opening: `Clean` (*Suki*)** | `2+` net successes on `Probe`/`Feint`, Engagement `+4+`, `GroundDominant` Top, or `ReachBlitz`/`NakedAttack` miss | Reflexes take over: **`TC_decide -> 0`**, **`-2` Total `TC`**, **`-4` $\Delta_{\text{ext}}$**, **halves Exposure**. |
 | **Style: `Unlocked`** | Style matches and `skill_n >= req_n` | Full clean execution (`0` penalty). |
 | **Style: `Improvised`** | Basic physical move outside style or below `N` | Legal with **`+4` $\Delta_{\text{ext}}$**, **`+2` `TC_decide`**, **`+2` Exposure**. |
-| **Style: `Locked`** | `Parry`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm` without required style `N` | **Hard Technical Gate**—cannot be attempted until trained. |
+| **Style: `Locked`** | `Parry`, `Counter`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm` without required style `N` | **Hard Technical Gate**—cannot be attempted until trained. |
+| **Weapon: `BalanceShift`** | Same trained family, unfamiliar `BalanceProfile` (`N < 3` or narrow sport style) | **`+1` $\Delta_{\text{ext}}$** (plus **`+1` `TC_act`** if either trained/held is a `Chopper`); waived at **`N >= 3`** in broad arts. |
+| **Weapon: `ErgonomicCousin`** | Untrained adjacent `WeaponErgonomicFamily` | **`+2` $\Delta_{\text{ext}}$**, **`+1` `TC_act`**. |
+| **Weapon: `Foreign`** | Unrelated `WeaponErgonomicFamily` | **`+4` $\Delta_{\text{ext}}$**, **`+2` `TC_decide`**, **`+1` Exposure**. |
 
 ### 4.3 The Six Tactical Triad Archetypes ($P_{\text{eff}} = T + C + F$)
 

@@ -10,9 +10,10 @@ use crate::wasm_client::state::{
     PlannedCombatActionState, SECONDS_PER_TICK, with_state, with_state_mut,
 };
 use satya_engine::{
-    ActionTimeFactorParams, CombatDomain, CombatTechniqueId, TacticalPoolEnvelope,
-    TacticalPoolParams, TechniqueTriadEvalParams, Triad, compute_tactical_pool,
-    evaluate_technique_with_triad,
+    ActionTimeFactorParams, CombatDomain, CombatPostureMode, CombatTechniqueId, GroundRole,
+    MartialStyleId, MeasureBand, OpeningTier, TacticalPoolEnvelope, TacticalPoolParams,
+    TechniqueAccessStatus, TechniqueTriadEvalParams, Triad, compute_tactical_pool,
+    evaluate_technique_with_triad, style_waives_prone_tempo_penalty,
 };
 use wasm_bindgen::prelude::*;
 
@@ -28,6 +29,10 @@ pub struct DrawerTriadInputs<'a> {
     pub skill_n: usize,
     pub fatigue_level: i32,
     pub wound_shock_index: f32,
+    pub posture: CombatPostureMode,
+    pub measure: MeasureBand,
+    pub opening: OpeningTier,
+    pub martial_style: Option<MartialStyleId>,
 }
 
 /// Pure output of [`evaluate_drawer_triad_preview`] for Combat Tracker display,
@@ -226,9 +231,23 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
                 effective_tc: None,
                 valid: true,
                 archetype_label: None,
+                posture: inputs.posture,
+                measure: inputs.measure,
+                opening: inputs.opening,
+                martial_style: inputs.martial_style,
+                ..Default::default()
             },
         };
     };
+
+    let ground_role = if inputs.measure.is_ground() {
+        GroundRole::NeutralGround
+    } else {
+        GroundRole::Standing
+    };
+    let waives_ground_prone_penalty = inputs
+        .martial_style
+        .is_some_and(|s| style_waives_prone_tempo_penalty(s, inputs.measure));
 
     let eval_params = TechniqueTriadEvalParams {
         technique: tech_id,
@@ -242,6 +261,17 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
             ..Default::default()
         },
         weapon_recoil_r: if domain == CombatDomain::Ranged { 4 } else { 0 },
+        posture: inputs.posture,
+        opening_tier: inputs.opening,
+        is_against_poised_opponent: true,
+        martial_style: inputs.martial_style,
+        measure: if domain == CombatDomain::Ranged {
+            None
+        } else {
+            Some(inputs.measure)
+        },
+        ground_role,
+        waives_ground_prone_penalty,
         ..Default::default()
     };
     let res = evaluate_technique_with_triad(&eval_params);
@@ -256,7 +286,7 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         )
     } else {
         format!(
-            r#"<span class="pill pill-danger">Pool Violation ({sum}/{}): {}</span>"#,
+            r#"<span class="pill pill-danger">Violation ({sum}/{}): {}</span>"#,
             env.p_eff,
             escape_html(&res.violations.join(" "))
         )
@@ -271,6 +301,30 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         format!("<strong>{}</strong>", res.effective_guard)
     };
 
+    let engagement_line_html = if domain != CombatDomain::Ranged {
+        let style_label = match inputs.martial_style {
+            Some(style) => {
+                let gate = match res.style_access_status {
+                    TechniqueAccessStatus::Unlocked => "Unlocked",
+                    TechniqueAccessStatus::ImprovisedPenalty => {
+                        "Improvised (+4 Δ_ext, +2 TC_decide, +2 Exp)"
+                    }
+                    TechniqueAccessStatus::LockedRequiresTraining => "LOCKED (Requires Training)",
+                };
+                format!(" · <strong>Style:</strong> {} [{}]", escape_html(style.label()), gate)
+            }
+            None => String::new(),
+        };
+        format!(
+            r#"<br/><strong>Melee State:</strong> Posture=<strong>{}</strong> · Measure=<strong>{}</strong> · Opening=<strong>{}</strong>{style_label}"#,
+            escape_html(inputs.posture.label()),
+            escape_html(inputs.measure.label()),
+            escape_html(inputs.opening.label()),
+        )
+    } else {
+        String::new()
+    };
+
     let combat_tracker_html = format!(
         r#"<div class="cascade-summary-header">
             <span><strong>Action:</strong> {} <span class="mono">[{}]</span></span>
@@ -279,7 +333,7 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         <div class="mono" style="font-size:0.79rem;line-height:1.45;">
             <strong>Clock &amp; Tick Cost:</strong> Base <strong>{} TC</strong> (Decide {} + Act {}) &rarr; <strong>Effective {} Ticks ({eff_secs:.2}s)</strong> (Wind-Up {}t / Recovery {}t) ·
             <strong>Triad:</strong> T=<strong>{tempo}</strong> (&le;{}) · C=<strong>{control}</strong> (&le;{}) · F=<strong>{force}</strong> (&le;{}) [Neutral B={}]<br/>
-            <strong>Combat Output:</strong> Tech &Delta;_ext=<strong>{:+}</strong> · Guard={guard_display} · Root=<strong>{:.1}</strong> · Strike Impact=<strong>{:.1}</strong> · Recoil R_eff=<strong>{}</strong> (Unbraced &Delta;_ext={:+}) · Exertion=<strong>+{}</strong>
+            <strong>Combat Output:</strong> Tech &Delta;_ext=<strong>{:+}</strong> · Guard={guard_display} · Root=<strong>{:.1}</strong> · Strike Impact=<strong>{:.1}</strong> · Recoil R_eff=<strong>{}</strong> (Unbraced &Delta;_ext={:+}) · Exertion=<strong>+{}</strong>{engagement_line_html}
         </div>"#,
         escape_html(spec.name),
         escape_html(domain.label()),
@@ -316,6 +370,13 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         effective_tc: Some(res.effective_tc),
         valid: res.valid,
         archetype_label: Some(res.archetype_label),
+        posture: inputs.posture,
+        measure: inputs.measure,
+        opening: inputs.opening,
+        martial_style: inputs.martial_style,
+        style_access: res.style_access_status,
+        post_action_guard: Some(res.post_action_guard),
+        commitment_exposure: res.commitment_exposure,
     };
 
     DrawerTriadPreviewOutput {
@@ -346,6 +407,10 @@ pub fn format_drawer_triad_readout(
         skill_n,
         fatigue_level,
         wound_shock_index,
+        posture: CombatPostureMode::Neutral,
+        measure: MeasureBand::Pocket,
+        opening: OpeningTier::None,
+        martial_style: None,
     })
     .combat_tracker_html
 }
@@ -410,10 +475,15 @@ pub(crate) struct TtrpgDrawerInputs {
     pub control_c: i32,
     pub fatigue: i32,
     pub wound_shock: f32,
+    pub posture: CombatPostureMode,
+    pub measure: MeasureBand,
+    pub opening: OpeningTier,
+    pub martial_style: Option<MartialStyleId>,
 }
 
 impl TtrpgDrawerInputs {
     pub(crate) fn read_from_dom() -> Self {
+        let style_raw = select_value("ttrpg-martial-style");
         Self {
             technique_raw: select_value("ttrpg-action-technique"),
             tempo: input_value("ttrpg-pool-tempo").parse::<i32>().ok(),
@@ -431,6 +501,17 @@ impl TtrpgDrawerInputs {
             wound_shock: input_value("ttrpg-wound-shock")
                 .parse::<f32>()
                 .unwrap_or(0.0),
+            posture: CombatPostureMode::from_code_str(&select_value("ttrpg-combat-posture"))
+                .unwrap_or(CombatPostureMode::Neutral),
+            measure: MeasureBand::from_code_str(&select_value("ttrpg-melee-measure"))
+                .unwrap_or(MeasureBand::Pocket),
+            opening: OpeningTier::from_code_str(&select_value("ttrpg-melee-opening"))
+                .unwrap_or(OpeningTier::None),
+            martial_style: if style_raw.trim().is_empty() {
+                None
+            } else {
+                MartialStyleId::from_code_str(&style_raw)
+            },
         }
     }
 }
@@ -486,6 +567,10 @@ pub fn satya_update_drawer_triad_preview() {
         skill_n: inputs.skill_n,
         fatigue_level: inputs.fatigue,
         wound_shock_index: inputs.wound_shock,
+        posture: inputs.posture,
+        measure: inputs.measure,
+        opening: inputs.opening,
+        martial_style: inputs.martial_style,
     });
     set_html("combat-action-mode-readout", &out.combat_tracker_html);
     if let Some(warn) = out.drawer_warning_html {
@@ -555,7 +640,7 @@ mod tests {
         assert!(punch_ok.contains("Ticks ("));
 
         let punch_over = format_drawer_triad_readout("punch", 30, 30, 30, 12, 3, 0, 0.0);
-        assert!(punch_over.contains("Pool Violation"));
+        assert!(punch_over.contains("Violation"));
     }
 
     #[test]
@@ -584,6 +669,10 @@ mod tests {
             skill_n: 3,
             fatigue_level: 0,
             wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Pocket,
+            opening: OpeningTier::None,
+            martial_style: None,
         });
         assert!(non_combat_out.drawer_warning_html.is_none());
         assert_eq!(non_combat_out.planned_action.technique, None);
@@ -600,6 +689,10 @@ mod tests {
             skill_n: 3,
             fatigue_level: 0,
             wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Pocket,
+            opening: OpeningTier::None,
+            martial_style: None,
         });
         assert!(valid_out.drawer_warning_html.is_none());
         assert_eq!(valid_out.planned_action.technique_code(), Some("punch"));
@@ -615,6 +708,10 @@ mod tests {
             skill_n: 3,
             fatigue_level: 0,
             wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Pocket,
+            opening: OpeningTier::None,
+            martial_style: None,
         });
         let warn = bad_out
             .drawer_warning_html
@@ -622,5 +719,92 @@ mod tests {
         assert!(warn.contains("T/C/F Violation"));
         assert!(warn.contains("window.satyaSelectNotebookTab('combat')"));
         assert!(!bad_out.planned_action.valid);
+    }
+
+    #[test]
+    fn test_melee_engagement_posture_measure_opening_and_style_gates() {
+        // Note: Default thread-local CharacterSheetState::empty() has 10 across base characteristics
+        // (T_max=10, C_max=10, F_max=10, OODA=10 -> for C=13, N=3: C_combat=11, P_eff=20, B=6).
+        // 1. Neutral Probe at OuterEdge costs 0 Exertion and builds high Post-Action Guard
+        let probe_out = evaluate_drawer_triad_preview(&DrawerTriadInputs {
+            technique_raw: "probe",
+            tempo: 7,
+            control: 10,
+            force: 3,
+            skill_c: 13,
+            skill_n: 3,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::OuterEdge,
+            opening: OpeningTier::None,
+            martial_style: Some(MartialStyleId::MuayThaiKickboxing),
+        });
+        assert!(probe_out.planned_action.valid);
+        assert!(probe_out.combat_tracker_html.contains("Exertion=<strong>+0</strong>"));
+        assert_eq!(probe_out.planned_action.commitment_exposure, 0);
+        assert_eq!(
+            probe_out.planned_action.style_access,
+            TechniqueAccessStatus::Unlocked
+        );
+
+        // 2. Kick in Clinch triggers a Measure legality violation
+        let clinch_kick = evaluate_drawer_triad_preview(&DrawerTriadInputs {
+            technique_raw: "kick",
+            tempo: 7,
+            control: 7,
+            force: 6,
+            skill_c: 12,
+            skill_n: 3,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Clinch,
+            opening: OpeningTier::None,
+            martial_style: Some(MartialStyleId::MuayThaiKickboxing),
+        });
+        assert!(!clinch_kick.planned_action.valid);
+        assert!(clinch_kick.combat_tracker_html.contains("Clinch"));
+
+        // 3. Lock under MuayThaiKickboxing N=3 is LockedRequiresTraining
+        let locked_lock = evaluate_drawer_triad_preview(&DrawerTriadInputs {
+            technique_raw: "lock",
+            tempo: 5,
+            control: 9,
+            force: 6,
+            skill_c: 12,
+            skill_n: 3,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Clinch,
+            opening: OpeningTier::Clean,
+            martial_style: Some(MartialStyleId::MuayThaiKickboxing),
+        });
+        assert!(!locked_lock.planned_action.valid);
+        assert_eq!(
+            locked_lock.planned_action.style_access,
+            TechniqueAccessStatus::LockedRequiresTraining
+        );
+        assert!(locked_lock.combat_tracker_html.contains("LOCKED"));
+
+        // 4. Clean Opening halves Commitment Exposure on Punch
+        let clean_punch = evaluate_drawer_triad_preview(&DrawerTriadInputs {
+            technique_raw: "punch",
+            tempo: 9,
+            control: 9,
+            force: 2,
+            skill_c: 13,
+            skill_n: 3,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Pocket,
+            opening: OpeningTier::Clean,
+            martial_style: Some(MartialStyleId::MuayThaiKickboxing),
+        });
+        assert!(clean_punch.planned_action.valid);
+        assert_eq!(clean_punch.planned_action.commitment_exposure, 1);
+        assert_eq!(clean_punch.planned_action.post_action_guard, Some(9));
     }
 }

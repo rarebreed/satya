@@ -99,6 +99,7 @@ class WireEnumName(StrEnum):
     MAP_HOVER_CATEGORY = "MapHoverCategory"
     MAP_SCALE_PRESET = "MapScalePreset"
     MARGIN_AGGREGATION = "MarginAggregation"
+    MARTIAL_STYLE_ID = "MartialStyleId"
     MATERIAL_CLASS = "MaterialClass"
     MCP_SERVER_TIER = "McpServerTier"
     MELEE_CHASSIS_CLASS = "MeleeChassisClass"
@@ -142,6 +143,8 @@ class WireEnumName(StrEnum):
     STAGE4_PATH = "Stage4Path"
     STORE_ARCHETYPE = "StoreArchetype"
     STREET_GANG_ARCHETYPE = "StreetGangArchetype"
+    STYLE_PILLAR_ID = "StylePillarId"
+    STYLE_PILLAR_TIER = "StylePillarTier"
     SUBSTRATE_COUNTERPLAY_ACTION = "SubstrateCounterplayAction"
     SURFACE_FEATURE_KIND = "SurfaceFeatureKind"
     SURFACE_SHAPE_KIND = "SurfaceShapeKind"
@@ -157,7 +160,12 @@ class WireEnumName(StrEnum):
     VEHICLE_CLASS = "VehicleClass"
     VEHICLE_ID = "VehicleId"
     WALL_EDGE_KIND = "WallEdgeKind"
+    WEAPON_BALANCE_PROFILE = "WeaponBalanceProfile"
     WEAPON_DAMAGE_TYPE = "WeaponDamageType"
+    WEAPON_ERGONOMIC_FAMILY = "WeaponErgonomicFamily"
+    WEAPON_FAMILIARITY_STATUS = "WeaponFamiliarityStatus"
+    WEAPON_GRIP_MODE = "WeaponGripMode"
+    WEAPON_RAIL_SYSTEM_KIND = "WeaponRailSystemKind"
     WORKSHOP_FACILITY_TIER = "WorkshopFacilityTier"
     ZONING_CONTEXT = "ZoningContext"
 
@@ -329,6 +337,25 @@ class MarginAggregation(StrEnum):
     PIECEWISE_ZERO_FLOOR = "piecewise_zero_floor"
     NET_DIFFERENCE = "net_difference"
 
+class MartialStyleId(StrEnum):
+    BRAWLING_STREET = "brawling_street"
+    BOXING = "boxing"
+    KARATE_TAEKWONDO = "karate_taekwondo"
+    MUAY_THAI_KICKBOXING = "muay_thai_kickboxing"
+    SAVATE_LA_CANNE = "savate_la_canne"
+    WRESTLING_FOLKSTYLE_GRECO = "wrestling_folkstyle_greco"
+    JUDO_SAMBO = "judo_sambo"
+    BRAZILIAN_JIU_JITSU = "brazilian_jiu_jitsu"
+    DUMOG_FILIPINO_GRAPPLING = "dumog_filipino_grappling"
+    KALI_ESKRIMA_FMA = "kali_eskrima_fma"
+    SILAT_UPRIGHT = "silat_upright"
+    SILAT_HARIMAU_BUAYA = "silat_harimau_buaya"
+    FENCING_CLASSICAL_SPORT = "fencing_classical_sport"
+    FENCING_SABRE = "fencing_sabre"
+    KENDO_KENJUTSU = "kendo_kenjutsu"
+    HEMA_LONGSWORD_RINGEN = "hema_longsword_ringen"
+    MMA_CQC_HYBRID = "mma_cqc_hybrid"
+
 class MaterialClass(StrEnum):
     DRYWALL = "DRYWALL"
     BRICK = "BRICK"
@@ -442,6 +469,7 @@ class NonSolidPropKind(StrEnum):
     WHEELBARROW = "WHEELBARROW"
     INDOOR_TRASH_CAN = "INDOOR_TRASH_CAN"
     BATHROOM_TRASH_CAN = "BATHROOM_TRASH_CAN"
+    SWITCHBACK_STAIRWELL = "SWITCHBACK_STAIRWELL"
 
 class OutcomeTier(StrEnum):
     CRITICAL_FAILURE = "CRITICAL_FAILURE"
@@ -647,6 +675,10 @@ class PropKind(StrEnum):
     WHEELBARROW = "WHEELBARROW"
     INDOOR_TRASH_CAN = "INDOOR_TRASH_CAN"
     BATHROOM_TRASH_CAN = "BATHROOM_TRASH_CAN"
+    SWITCHBACK_STAIRWELL = "SWITCHBACK_STAIRWELL"
+    FIRE_ESCAPE_STAIRS = "FIRE_ESCAPE_STAIRS"
+    WIRING_JUNCTION_BOX = "WIRING_JUNCTION_BOX"
+    PAD_TRANSFORMER = "PAD_TRANSFORMER"
 
 class PsycheTraitId(StrEnum):
     OPN = "OPN"
@@ -692,6 +724,8 @@ class SectorPreset(StrEnum):
     CORPORATE_SERVER_BUNKER = "corporate_server_bunker"
     SATYANG_SAFEHOUSE = "satyang_safehouse"
     BROWNOUT_LOGISTICS_DEPOT = "brownout_logistics_depot"
+    URBAN_BACK_ALLEY = "urban_back_alley"
+    PARKING_GARAGE = "parking_garage"
 
 class SessionMode(StrEnum):
     TTRPG = "TTRPG"
@@ -720,6 +754,19 @@ class StoreArchetype(StrEnum):
     ELECTRONICS = "ELECTRONICS"
     CONVENIENCE_BODEGA = "CONVENIENCE_BODEGA"
     DEPARTMENT_ANCHOR = "DEPARTMENT_ANCHOR"
+
+class StylePillarId(StrEnum):
+    HAND_STRIKING = "hand_striking"
+    KICKING_FULL_LIMB = "kicking_full_limb"
+    CLINCH_AND_THROWS = "clinch_and_throws"
+    GROUND_FIGHTING = "ground_fighting"
+    TRAPPING_AND_COUNTERS = "trapping_and_counters"
+    ARMED_WEAPONRY = "armed_weaponry"
+
+class StylePillarTier(StrEnum):
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+    TERTIARY = "tertiary"
 
 class SubstrateCounterplayAction(StrEnum):
     SEVER_FIBER_OR_FARADAY = "SEVER_FIBER_OR_FARADAY"
@@ -818,11 +865,41 @@ class WallEdgeKind(StrEnum):
     LOW_WALL_STONE = "LOW_WALL_STONE"
     STALL_PARTITION = "STALL_PARTITION"
 
+class WeaponBalanceProfile(StrEnum):
+    NEUTRAL = "neutral"
+    THRUSTER = "thruster"
+    SLASHER = "slasher"
+    CHOPPER = "chopper"
+    HYBRID_CUT_THRUST = "hybrid_cut_thrust"
+
 class WeaponDamageType(StrEnum):
-    EDGED = "edged"
+    CUTTING = "cutting"
+    IMPALING = "impaling"
     ICEPICK_OR_FLECHETTE = "icepick_or_flechette"
     BALLISTIC = "ballistic"
     BLUNT = "blunt"
+
+class WeaponErgonomicFamily(StrEnum):
+    UNARMED = "unarmed"
+    SHORT_BLADES = "short_blades"
+    STICKS_AND_BATONS = "sticks_and_batons"
+    ONE_HANDED_HAFTED = "one_handed_hafted"
+    ONE_HANDED_SWORDS = "one_handed_swords"
+    TWO_HANDED_SWORDS = "two_handed_swords"
+    TWO_HANDED_HEAVY_HAFTED = "two_handed_heavy_hafted"
+    POLEARMS_AND_STAVES = "polearms_and_staves"
+    SHIELDS = "shields"
+
+class WeaponFamiliarityStatus(StrEnum):
+    TRAINED = "trained"
+    BALANCE_SHIFT = "balance_shift"
+    ERGONOMIC_COUSIN = "ergonomic_cousin"
+    FOREIGN = "foreign"
+
+class WeaponGripMode(StrEnum):
+    ONE_HANDED = "one_handed"
+    TWO_HANDED = "two_handed"
+    HALF_SWORD_RICASSO = "half_sword_ricasso"
 
 class ZoningContext(StrEnum):
     URBAN_RESIDENTIAL = "URBAN_RESIDENTIAL"

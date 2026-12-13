@@ -397,23 +397,37 @@ pub const fn canonical_armor_catalog() -> &'static [ArmorProfile] {
 }
 
 satya_engine_core::define_coded_enum! {
-    /// Incoming weapon damage type for Armor `PR` vs. `BABT` resolution
-    /// (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §8.2).
+    /// Incoming weapon damage type for Armor `PR` vs. `BABT` and anatomical wound resolution
+    /// (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §8.2, `docs/ttrpg/05-combat/melee_combat.md` §4.2).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
-    pub enum WeaponDamageType [count = 4] {
-        /// Standard Edged / Slashing / Stabbing weapon (`PR_Edged`).
-        Edged => { code: "edged", label: "Edged / Slashing", aliases: ["slash", "stab"] },
-        /// Narrow-point Icepick thrust or Flechette needle (`pr_icepick_flechette`).
+    pub enum WeaponDamageType [count = 5] {
+        /// Cutting / Slashing edge (`PR_Edged`; laceration & escalated bleed on penetration).
+        Cutting => {
+            code: "cutting",
+            label: "Cutting / Slashing",
+            aliases: ["edged", "slash", "slashing", "cut"]
+        },
+        /// Broad-blade Impaling / Stabbing thrust (`PR_Edged`; deep core cavity trauma on penetration).
+        Impaling => {
+            code: "impaling",
+            label: "Impaling / Stabbing",
+            aliases: ["stab", "stabbing", "pierce", "piercing", "thrust"]
+        },
+        /// Narrow-point Icepick thrust, Rapier/Foil point, or Flechette needle (`pr_icepick_flechette`).
         IcepickOrFlechette => {
             code: "icepick_or_flechette",
-            label: "Icepick / Flechette",
-            aliases: ["icepick", "flechette"]
+            label: "Narrow Impaling / Icepick / Flechette",
+            aliases: ["icepick", "flechette", "narrow_pierce"]
         },
         /// Ballistic firearm projectile or high-velocity fragment (`PR_Ballistic`).
         Ballistic => { code: "ballistic", label: "Ballistic / Fragment", aliases: ["bullet"] },
-        /// Pure Blunt impact (`BABT = max(0, Effective Raw Impact - BTD)`).
-        Blunt => { code: "blunt", label: "Blunt Trauma" },
+        /// Pure Crushing / Blunt impact (`BABT = max(0, Effective Raw Impact - BTD)`).
+        Blunt => {
+            code: "blunt",
+            label: "Crushing / Blunt Impact",
+            aliases: ["crush", "crushing", "impact"]
+        },
     }
 }
 
@@ -446,7 +460,7 @@ pub fn resolve_armor_impact(
     let effective_pen = base_pen + bonus_margin;
     let effective_raw_impact = raw_impact + bonus_margin;
     let active_armor_pr = match damage_type {
-        WeaponDamageType::Edged => armor.pr_edged,
+        WeaponDamageType::Cutting | WeaponDamageType::Impaling => armor.pr_edged,
         WeaponDamageType::IcepickOrFlechette => armor.pr_icepick_flechette,
         WeaponDamageType::Ballistic => {
             if hits_visor_weak_spot {
@@ -459,7 +473,14 @@ pub fn resolve_armor_impact(
     };
 
     if damage_type == WeaponDamageType::Blunt || effective_pen <= active_armor_pr {
-        let babt_trauma = (effective_raw_impact - armor.blunt_trauma_dampening_btd).max(0);
+        let backface_impulse = match damage_type {
+            WeaponDamageType::Blunt | WeaponDamageType::Ballistic => effective_raw_impact,
+            WeaponDamageType::Cutting => effective_raw_impact.div_euclid(2),
+            WeaponDamageType::Impaling | WeaponDamageType::IcepickOrFlechette => {
+                effective_raw_impact.div_euclid(3)
+            }
+        };
+        let babt_trauma = (backface_impulse - armor.blunt_trauma_dampening_btd).max(0);
         let armor_pr_degradation = if damage_type != WeaponDamageType::Blunt
             && armor.id == ArmorProfileId::TacticalPlateCarrierLevel4
             && raw_impact >= 6

@@ -462,7 +462,7 @@ def _select_npc_combat_technique_and_triad(
     melee_keys = (
         "close_combat",
         "brawling_unarmed_striking",
-        "short_blades_knife_fighting",
+        "armed_melee_weaponry",
         "grappling_wrestling_clinch",
     )
     best_ranged_skill = "small_arms"

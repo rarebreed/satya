@@ -228,13 +228,47 @@ fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
         } else {
             ("pill-danger", " · Pool Violation")
         };
-        format!(
+        let mut html = format!(
             r#"<span class="pill {cls}">Planned: {} (T{}/C{}/F{}{tc_part}{violation_tag})</span>"#,
             escape_html(tech_name),
             planned.triad.tempo,
             planned.triad.control,
             planned.triad.force,
-        )
+        );
+        let has_melee_state = planned.post_action_guard.is_some()
+            || planned.posture != satya_engine::CombatPostureMode::Neutral
+            || planned.measure != satya_engine::MeasureBand::Pocket
+            || planned.opening != satya_engine::OpeningTier::None
+            || planned.style_access != satya_engine::TechniqueAccessStatus::Unlocked;
+        if has_melee_state {
+            let mut parts = vec![
+                planned.posture.label().to_string(),
+                planned.measure.label().to_string(),
+            ];
+            if planned.opening != satya_engine::OpeningTier::None {
+                parts.push(format!("{} Opening", planned.opening.label()));
+            }
+            if let Some(pag) = planned.post_action_guard {
+                if planned.commitment_exposure > 0 {
+                    parts.push(format!("PAG {pag} (Exp -{})", planned.commitment_exposure));
+                } else {
+                    parts.push(format!("PAG {pag}"));
+                }
+            }
+            let state_cls = match planned.style_access {
+                satya_engine::TechniqueAccessStatus::Unlocked => "pill-muted",
+                satya_engine::TechniqueAccessStatus::ImprovisedPenalty => {
+                    parts.push("Improvised".to_string());
+                    "pill-warn"
+                }
+                satya_engine::TechniqueAccessStatus::LockedRequiresTraining => {
+                    parts.push("Locked".to_string());
+                    "pill-danger"
+                }
+            };
+            html.push_str(&format_pill(state_cls, &parts.join(" · ")));
+        }
+        html
     } else if planned.p_eff > 0 {
         format!(
             r#"<span class="pill pill-muted">T{}/C{}/F{}</span>"#,
@@ -787,6 +821,12 @@ mod tests {
             effective_tc: Some(7),
             valid: true,
             archetype_label: Some("Balanced".to_string()),
+            posture: satya_engine::CombatPostureMode::Neutral,
+            measure: satya_engine::MeasureBand::Pocket,
+            opening: satya_engine::OpeningTier::Clean,
+            post_action_guard: Some(5),
+            commitment_exposure: 1,
+            ..Default::default()
         };
 
         // 1. GM / Solo view exposes exact NPC Fatigue/Shock/Wounds + both inspect buttons
@@ -806,6 +846,7 @@ mod tests {
         assert!(gm_html.contains("1 Wound (T2)"));
         assert!(gm_html.contains("Bleed G2"));
         assert!(gm_html.contains("Planned: Punch (Jab / Cross / Hook / Uppercut) (T8/C6/F5 · 7t)"));
+        assert!(gm_html.contains("PAG 5 (Exp -1)"));
         assert!(gm_html.contains("window.satyaOpenCombatantDetails('self', '')"));
         assert!(gm_html.contains("Fatigue L3/5"));
         assert!(gm_html.contains("Shock 2/5"));

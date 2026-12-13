@@ -210,6 +210,8 @@ class TacticalPoolEnvelope:
     max_control_allowed: int
     max_force_allowed: int
     force_must_not_exceed_control: bool
+    height_reach_edge: int
+    unarmed_reach_index: int
     def evaluate_triad(
         self,
         base_weapon_tc: int,
@@ -250,6 +252,7 @@ def audit_canonical_lifepath_character(
     skill_id: str,
     target_level: int,
 ) -> dict[str, Any]: ...
+def build_martial_style(definition: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def center_distance_selection_pmf(
     pool_size: int,
     sides: int,
@@ -278,6 +281,12 @@ def compute_contested_cascade_odds(
     gm_over_tier_step: int = 4,
 ) -> dict[str, Any]: ...
 def compute_dual_skill_pool(skill_n1: int, skill_n2: int) -> int: ...
+def compute_effective_melee_reach(
+    hgt_m: float = 1.75,
+    kin: int = 10,
+    weapon_or_tech_reach_tier: int = 1,
+    elevation_diff_m: float = 0.0,
+) -> dict[str, Any]: ...
 def compute_lifepath_skill_progression(
     hours_studied: float,
     difficulty_multiplier: float = 1.0,
@@ -324,6 +333,7 @@ def compute_tactical_pool(
     ana: int = 10,
     cre: int = 10,
     foc: int = 10,
+    hgt_m: float = 1.75,
 ) -> TacticalPoolEnvelope: ...
 def compute_tactical_pool_envelope(
     control_c: int,
@@ -377,8 +387,19 @@ def evaluate_combat_technique_triad(
     foc: int = 10,
     mas_kg: float = 70.0,
     morale_state: str | None = None,
+    hgt_m: float = 1.75,
+    posture: str | None = None,
+    opening_tier: str | None = None,
+    martial_style: str | None = None,
 ) -> dict[str, Any]: ...
 def evaluate_complementary_setup_synergy(setup_total_successes: int, setup_signed_margin: int) -> ComplementarySynergyResult: ...
+def evaluate_custom_style_access(
+    definition: Mapping[str, Any] | str,
+    skill_n: int,
+    technique_id: str,
+    weapon_id: str | None = None,
+    weapon_grip: str | None = None,
+) -> dict[str, Any]: ...
 def evaluate_educational_advancement_roll(
     dis: int,
     c_mental: int,
@@ -441,6 +462,7 @@ def evaluate_tactical_triad_from_dict(
     control: int,
     force: int,
 ) -> dict[str, Any]: ...
+def evaluate_technique_skill_access(style: str, skill_n: int, technique_id: str) -> dict[str, Any]: ...
 def evaluate_two_component_action_cost(
     base_tc_decide: int,
     base_tc_act: int,
@@ -464,6 +486,7 @@ def exploding_pool_keep_highest_pmf(
 ) -> dict[int, float]: ...
 def get_rules_chapter(chapter_id: str) -> RulesChapterDocument | None: ...
 def list_combat_techniques(domain: str | None = None, category: str | None = None) -> list[dict[str, Any]]: ...
+def list_martial_styles() -> list[dict[str, Any]]: ...
 def list_rules_chapters() -> list[RulesChapterSummary]: ...
 def median_gated_bimodal_pmf(
     pool_size: int,
@@ -510,6 +533,8 @@ def resolve_hit_location_d20(
     attacker_control: int = 10,
     defender_control: int = 10,
 ) -> dict[str, Any]: ...
+def resolve_melee_engagement_beat(params: Mapping[str, Any] | str) -> dict[str, Any]: ...
+def resolve_melee_wound(params: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def resolve_task_gate_and_tools(
     gate_class: str = "class_a",
     trained_skill_n: int = 0,

@@ -64,6 +64,34 @@ pub struct SkillAdvancementValidation {
     pub failures: Vec<SkillValidationFailure>,
 }
 
+fn skill_level_from_map(current_skills: &BTreeMap<SkillId, usize>, skill_id: &str) -> usize {
+    let canonical = canonicalize_skill_id(skill_id);
+    let direct = current_skills.get(canonical).copied().unwrap_or(0);
+    if canonical == "armed_melee_weaponry" {
+        direct
+            .max(
+                current_skills
+                    .get("short_blades_knife_fighting")
+                    .copied()
+                    .unwrap_or(0),
+            )
+            .max(
+                current_skills
+                    .get("swords_fencing_long_blades")
+                    .copied()
+                    .unwrap_or(0),
+            )
+            .max(
+                current_skills
+                    .get("blunt_impact_weapons_polearms")
+                    .copied()
+                    .unwrap_or(0),
+            )
+    } else {
+        direct
+    }
+}
+
 /// Validate whether a character meets all 4 canonical gates to learn or advance `skill_id` to `target_level`
 /// (`docs/ttrpg/03-character/skills_and_trees.md` Â§1.5, Â§2.1â€“Â§2.3):
 /// 1. **Academic Tree Freeze / `[Access]` Gate**: Character must hold at least one of the node's `allowed_access` tags
@@ -115,7 +143,7 @@ pub fn validate_skill_advancement(
     }
 
     // 1. Access Tag Gate & Academic Tree Freeze check
-    let current_level = current_skills.get(spec.id).copied().unwrap_or(0);
+    let current_level = skill_level_from_map(current_skills, spec.id);
     let is_universal = spec.allowed_access.contains(&SkillAccessTier::Universal);
     let has_matching_access = is_universal
         || spec.allowed_access.iter().any(|req| {
@@ -159,7 +187,7 @@ pub fn validate_skill_advancement(
         match spec.parent_mode {
             PrerequisiteMode::AllOf => {
                 for &(parent_id, min_parent_n) in spec.parent_prereqs {
-                    let parent_n = current_skills.get(parent_id).copied().unwrap_or(0);
+                    let parent_n = skill_level_from_map(current_skills, parent_id);
                     if parent_n < min_parent_n {
                         failures.push(SkillValidationFailure {
                             code: SkillValidationErrorCode::ParentPrereqShortfall,
@@ -184,7 +212,7 @@ pub fn validate_skill_advancement(
                     .parent_prereqs
                     .iter()
                     .any(|&(parent_id, min_parent_n)| {
-                        current_skills.get(parent_id).copied().unwrap_or(0) >= min_parent_n
+                        skill_level_from_map(current_skills, parent_id) >= min_parent_n
                     });
                 if !any_meets_min {
                     failures.push(SkillValidationFailure {
@@ -199,7 +227,7 @@ pub fn validate_skill_advancement(
                         .parent_prereqs
                         .iter()
                         .filter_map(|&(parent_id, min_parent_n)| {
-                            let n = current_skills.get(parent_id).copied().unwrap_or(0);
+                            let n = skill_level_from_map(current_skills, parent_id);
                             if n >= min_parent_n { Some(n) } else { None }
                         })
                         .max()
@@ -266,7 +294,7 @@ pub fn resolve_skill_tree_default(
         };
     };
 
-    let direct_n = current_skills.get(spec.id).copied().unwrap_or(0);
+    let direct_n = skill_level_from_map(current_skills, spec.id);
     if direct_n >= 1 {
         return SkillDefaultResolution {
             target_skill_id: spec.id.to_string(),
@@ -295,7 +323,7 @@ pub fn resolve_skill_tree_default(
     // 1. Check immediate parents (1 tier step -> +4 Delta_ext)
     let mut best_parent: Option<(&str, usize)> = None;
     for &(parent_id, _) in spec.parent_prereqs {
-        let p_n = current_skills.get(parent_id).copied().unwrap_or(0);
+        let p_n = skill_level_from_map(current_skills, parent_id);
         if p_n >= 1 && best_parent.is_none_or(|(_, best_n)| p_n > best_n) {
             best_parent = Some((parent_id, p_n));
         }
@@ -305,7 +333,7 @@ pub fn resolve_skill_tree_default(
     let mut best_sibling: Option<(&str, usize)> = None;
     for node in CANONICAL_SKILL_TREES {
         if node.tree == spec.tree && node.id != spec.id {
-            let sib_n = current_skills.get(node.id).copied().unwrap_or(0);
+            let sib_n = skill_level_from_map(current_skills, node.id);
             if sib_n >= 1 {
                 let shares_parent = node
                     .parent_prereqs
@@ -368,7 +396,7 @@ pub fn resolve_skill_tree_default(
     for &(parent_id, _) in spec.parent_prereqs {
         if let Some(parent_spec) = lookup_skill_node(parent_id) {
             for &(gp_id, _) in parent_spec.parent_prereqs {
-                let gp_n = current_skills.get(gp_id).copied().unwrap_or(0);
+                let gp_n = skill_level_from_map(current_skills, gp_id);
                 if gp_n >= 1 {
                     return SkillDefaultResolution {
                         target_skill_id: spec.id.to_string(),

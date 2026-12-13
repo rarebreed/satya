@@ -16,14 +16,16 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::combat::{TacticalPoolEnvelope, compute_tactical_pool};
+use crate::combat::{MeleeWeaponId, TacticalPoolEnvelope, WeaponGripMode, compute_tactical_pool};
 use crate::combat_techniques::{
     CombatDomain, CombatMoveCategory, CombatTechniqueId, TechniqueExchangeContext,
     TechniqueExchangeOutcome, TechniqueTriadEvalParams, TechniqueTriadResolution,
     evaluate_technique_with_triad, resolve_technique_exchange,
 };
 use crate::martial_styles::{
-    MartialStyleId, evaluate_cross_trained_technique_access, style_waives_prone_tempo_penalty,
+    MartialStyleDefinition, MartialStyleId, TechniqueAccessStatus, TechniqueSkillAccessResult,
+    build_martial_style, evaluate_compiled_style_access, evaluate_preset_style_access,
+    style_waives_prone_tempo_penalty,
 };
 use satya_engine_core::action_economy::ActionTimeFactorParams;
 use satya_engine_core::characteristics::{compute_height_reach_edge, compute_kin_reach_edge};
@@ -668,6 +670,7 @@ pub const fn technique_base_commitment(technique: CombatTechniqueId) -> i32 {
     match technique {
         CombatTechniqueId::Block
         | CombatTechniqueId::Parry
+        | CombatTechniqueId::Counter
         | CombatTechniqueId::Feint
         | CombatTechniqueId::Dodge
         | CombatTechniqueId::Escape
@@ -1047,6 +1050,9 @@ pub struct MeleeBeatCombatant {
     pub armor_dr: i32,
     pub elevation_m: f64,
     pub styles: Vec<(MartialStyleId, usize)>,
+    pub weapon_id: Option<MeleeWeaponId>,
+    pub weapon_grip: Option<WeaponGripMode>,
+    pub custom_styles: Vec<(MartialStyleDefinition, usize)>,
 }
 
 impl Default for MeleeBeatCombatant {
@@ -1069,6 +1075,9 @@ impl Default for MeleeBeatCombatant {
             armor_dr: 0,
             elevation_m: 0.0,
             styles: Vec::new(),
+            weapon_id: None,
+            weapon_grip: None,
+            custom_styles: Vec::new(),
         }
     }
 }
@@ -1154,12 +1163,53 @@ fn combatant_domain(c: &MeleeBeatCombatant) -> CombatDomain {
         c.technique,
         CombatTechniqueId::Thrust | CombatTechniqueId::Swing
     ) || !spec.allowed_unarmed
-        || (c.weapon_reach_tier >= 2 && spec.allowed_armed_melee)
+        || ((c.weapon_id.is_some() || c.weapon_reach_tier >= 2) && spec.allowed_armed_melee)
     {
         CombatDomain::ArmedMelee
     } else {
         CombatDomain::UnarmedMartialArts
     }
+}
+
+fn select_best_style_access(
+    iter: impl IntoIterator<Item = TechniqueSkillAccessResult>,
+) -> Option<TechniqueSkillAccessResult> {
+    let rank = |r: &TechniqueSkillAccessResult| -> (u8, i32) {
+        let tier = match r.status {
+            TechniqueAccessStatus::Unlocked => 0,
+            TechniqueAccessStatus::ImprovisedPenalty => 1,
+            TechniqueAccessStatus::LockedRequiresTraining => 2,
+        };
+        (tier, r.delta_ext_penalty + r.tc_act_penalty)
+    };
+    iter.into_iter().min_by_key(rank)
+}
+
+fn resolve_combatant_style_access(c: &MeleeBeatCombatant) -> Option<TechniqueSkillAccessResult> {
+    if !c.custom_styles.is_empty() {
+        return select_best_style_access(c.custom_styles.iter().map(|(def, n)| {
+            let compiled = build_martial_style(def);
+            evaluate_compiled_style_access(&compiled, *n, c.technique, c.weapon_id, c.weapon_grip)
+        }));
+    }
+    select_best_style_access(c.styles.iter().map(|(s, n)| {
+        evaluate_preset_style_access(*s, *n, c.technique, c.weapon_id, c.weapon_grip)
+    }))
+}
+
+fn combatant_waives_prone(c: &MeleeBeatCombatant, measure: MeasureBand) -> bool {
+    if !matches!(
+        measure,
+        MeasureBand::GroundNeutral | MeasureBand::GroundAdvantage
+    ) {
+        return false;
+    }
+    c.styles
+        .iter()
+        .any(|(s, _)| style_waives_prone_tempo_penalty(*s, measure))
+        || c.custom_styles
+            .iter()
+            .any(|(def, _)| build_martial_style(def).ground_trained)
 }
 
 /// Resolves one full melee beat with Posture, Standing/Ground Measure, Effective Reach,
@@ -1168,10 +1218,32 @@ fn combatant_domain(c: &MeleeBeatCombatant) -> CombatDomain {
 pub fn resolve_melee_engagement_beat(
     params: &MeleeEngagementBeatParams,
 ) -> MeleeEngagementBeatOutcome {
-    let att_tech_tier = effective_combatant_reach_tier(&params.attacker);
-    let def_tech_tier = params
+    let att_wpn_eff = params
+        .attacker
+        .weapon_id
+        .and_then(|wid| wid.spec().resolve_for_grip(params.attacker.weapon_grip).ok());
+    let def_wpn_eff = params
         .defender
-        .weapon_reach_tier
+        .weapon_id
+        .and_then(|wid| wid.spec().resolve_for_grip(params.defender.weapon_grip).ok());
+
+    let att_reach_tier_base = att_wpn_eff.map_or(params.attacker.weapon_reach_tier, |w| w.max_reach);
+    let def_reach_tier_base = def_wpn_eff.map_or(params.defender.weapon_reach_tier, |w| w.max_reach);
+
+    let att_tech_tier = if att_wpn_eff.is_some()
+        && (matches!(
+            params.attacker.technique.spec().category,
+            CombatMoveCategory::Intercept | CombatMoveCategory::Maneuver
+        ) || matches!(
+            params.attacker.technique,
+            CombatTechniqueId::Thrust | CombatTechniqueId::Swing
+        ) || !params.attacker.technique.spec().allowed_unarmed)
+    {
+        att_reach_tier_base.clamp(1, 4)
+    } else {
+        effective_combatant_reach_tier(&params.attacker)
+    };
+    let def_tech_tier = def_reach_tier_base
         .max(effective_combatant_reach_tier(&params.defender))
         .max(1);
 
@@ -1193,7 +1265,7 @@ pub fn resolve_melee_engagement_beat(
         ground_role: params.attacker_ground_role,
         attacker_tech_reach_index: att_eff_reach,
         defender_outer_reach_index: def_eff_reach,
-        weapon_max_reach: params.attacker.weapon_reach_tier,
+        weapon_max_reach: att_reach_tier_base,
         opening_tier: params.attacker_opening,
     });
     if !att_legality.legal
@@ -1202,30 +1274,15 @@ pub fn resolve_melee_engagement_beat(
         legality_violations.push(reason.clone());
     }
 
-    let att_style_access = if params.attacker.styles.is_empty() {
-        None
-    } else {
-        let access = evaluate_cross_trained_technique_access(
-            &params.attacker.styles,
-            params.attacker.technique,
-        );
-        if let Some(reason) = &access.reason
-            && !access.allowed
-        {
-            legality_violations.push(reason.clone());
-        }
-        Some(access)
-    };
-    let att_waives_prone = params
-        .attacker
-        .styles
-        .iter()
-        .any(|(s, _)| style_waives_prone_tempo_penalty(*s, params.measure));
-    let def_waives_prone = params
-        .defender
-        .styles
-        .iter()
-        .any(|(s, _)| style_waives_prone_tempo_penalty(*s, params.measure));
+    let att_style_access = resolve_combatant_style_access(&params.attacker);
+    if let Some(access) = &att_style_access
+        && !access.allowed
+        && let Some(reason) = &access.reason
+    {
+        legality_violations.push(reason.clone());
+    }
+    let att_waives_prone = combatant_waives_prone(&params.attacker, params.measure);
+    let def_waives_prone = combatant_waives_prone(&params.defender, params.measure);
 
     let effective_opening = if att_legality.persistent_clean_opening {
         OpeningTier::Clean
@@ -1258,6 +1315,9 @@ pub fn resolve_melee_engagement_beat(
         positional_delta_ext_override: Some(
             att_legality.crowding_delta_ext + att_legality.positional_delta_ext,
         ),
+        weapon_id: params.attacker.weapon_id,
+        weapon_grip: params.attacker.weapon_grip,
+        custom_style: params.attacker.custom_styles.first().map(|(d, _)| d.clone()),
         ..Default::default()
     });
 
@@ -1266,14 +1326,7 @@ pub fn resolve_melee_engagement_beat(
         GroundRole::Bottom => GroundRole::Top,
         other => other,
     };
-    let def_style_access = if params.defender.styles.is_empty() {
-        None
-    } else {
-        Some(evaluate_cross_trained_technique_access(
-            &params.defender.styles,
-            params.defender.technique,
-        ))
-    };
+    let def_style_access = resolve_combatant_style_access(&params.defender);
     let defender_resolution = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
         technique: params.defender.technique,
         domain: def_domain,
@@ -1293,6 +1346,9 @@ pub fn resolve_melee_engagement_beat(
         measure: Some(params.measure),
         ground_role: def_role,
         waives_ground_prone_penalty: def_waives_prone,
+        weapon_id: params.defender.weapon_id,
+        weapon_grip: params.defender.weapon_grip,
+        custom_style: params.defender.custom_styles.first().map(|(d, _)| d.clone()),
         ..Default::default()
     });
 
@@ -1303,7 +1359,8 @@ pub fn resolve_melee_engagement_beat(
             attacker_reach: att_tech_tier,
             defender_reach: def_tech_tier,
             in_clinch: params.measure == MeasureBand::Clinch,
-            defender_has_keep_out_weapon: params.defender.weapon_has_keep_out,
+            defender_has_keep_out_weapon: def_wpn_eff
+                .map_or(params.defender.weapon_has_keep_out, |w| w.has_keep_out_property),
             attacker_net_successes: params.attacker_net_successes,
             defender_armor_dr: params.defender.armor_dr,
             measure: params.measure,

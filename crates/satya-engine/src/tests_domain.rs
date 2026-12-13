@@ -212,7 +212,7 @@ fn test_universal_childhood_talents_and_8_trees() {
     assert_eq!(talents.get("brawling_unarmed_striking"), Some(&1));
     assert_eq!(talents.get("alertness_situational_awareness"), Some(&1));
     assert_eq!(talents.len(), 21);
-    assert_eq!(CANONICAL_SKILL_TREES.len(), 143);
+    assert_eq!(CANONICAL_SKILL_TREES.len(), 142);
 }
 
 #[test]
@@ -939,7 +939,7 @@ fn test_environmental_survival_dehydration_starvation_thermal_sleep_vacuum() {
 
 #[test]
 fn test_combat_techniques_catalog_and_tcf_orthogonality() {
-    assert_eq!(canonical_combat_technique_catalog().len(), 30);
+    assert_eq!(canonical_combat_technique_catalog().len(), 31);
     assert_eq!(
         combat_techniques_for_category(CombatMoveCategory::Control).len(),
         7
@@ -950,7 +950,7 @@ fn test_combat_techniques_catalog_and_tcf_orthogonality() {
     );
     assert_eq!(
         combat_techniques_for_category(CombatMoveCategory::Intercept).len(),
-        2
+        3
     );
     assert_eq!(
         combat_techniques_for_category(CombatMoveCategory::Maneuver).len(),
@@ -965,7 +965,7 @@ fn test_combat_techniques_catalog_and_tcf_orthogonality() {
         4
     );
 
-    // Armed Melee allows Disarm, Push, Trap (Control), Thrust, Swing (Strike), Block, Parry (Intercept), and all 5 Maneuvers
+    // Armed Melee allows Disarm, Push, Trap (Control), Thrust, Swing (Strike), Block, Parry, Counter (Intercept), and all 5 Maneuvers
     for allowed_armed in [
         CombatTechniqueId::Disarm,
         CombatTechniqueId::Push,
@@ -974,6 +974,7 @@ fn test_combat_techniques_catalog_and_tcf_orthogonality() {
         CombatTechniqueId::Swing,
         CombatTechniqueId::Block,
         CombatTechniqueId::Parry,
+        CombatTechniqueId::Counter,
         CombatTechniqueId::Feint,
         CombatTechniqueId::Dodge,
         CombatTechniqueId::Escape,
@@ -1864,8 +1865,8 @@ fn test_contacts_favors_cover_identities_and_safehouse_compromise() {
 fn test_multi_opponent_pool_split_flanking_elevation_objects_and_22_melee_catalog() {
     use satya_schema::MaterialClass;
 
-    assert_eq!(canonical_melee_weapon_catalog().len(), 22);
-    assert_eq!(MeleeWeaponId::ALL.len(), 22);
+    assert_eq!(canonical_melee_weapon_catalog().len(), 33);
+    assert_eq!(MeleeWeaponId::ALL.len(), 33);
     assert_eq!(
         MeleeWeaponId::PolycarbonateRiotShield.shield_ballistic_protection(),
         Some((5, 1, 4))
@@ -3361,7 +3362,7 @@ fn test_melee_posture_measure_reach_exposure_and_reflex_openings() {
 
 #[test]
 fn test_martial_style_curricula_and_ground_position_ladder() {
-    assert_eq!(canonical_martial_styles().len(), 11);
+    assert_eq!(canonical_martial_styles().len(), 17);
 
     // 1. Range-constrained technique legality: Kick disallowed in Clinch & Ground; HeadButt/Lock disallowed in Pocket;
     //    Bottom of GroundDominant (Mount/Back Control) blocks offensive strikes/locks until Escape downgrades position.
@@ -3437,7 +3438,7 @@ fn test_martial_style_curricula_and_ground_position_ladder() {
     assert_eq!(box2_parry.status, TechniqueAccessStatus::Unlocked);
 
     //    - Cross-training union: Boxing N=3 + BJJ N=2 unlocks both Boxing Trap and BJJ Lock
-    let cross = [(MartialStyleId::Boxing, 3), (MartialStyleId::BrazilianJiuJitsu, 2)];
+    let cross = [(MartialStyleId::Boxing, 2), (MartialStyleId::BrazilianJiuJitsu, 2)];
     assert_eq!(
         evaluate_cross_trained_technique_access(&cross, CombatTechniqueId::Trap).status,
         TechniqueAccessStatus::Unlocked
@@ -3447,7 +3448,8 @@ fn test_martial_style_curricula_and_ground_position_ladder() {
         TechniqueAccessStatus::Unlocked
     );
 
-    // 3. Ground training Prone Tempo Cap waiver: BJJ / Silat Harimau-Buaya / Dumog waive on GroundNeutral/GroundAdvantage; Karate does not
+    // 3. Ground training Prone Tempo Cap waiver: BJJ / Silat Harimau-Buaya / Dumog waive on GroundNeutral/GroundAdvantage;
+    //    Karate, Kali/Eskrima, and Upright Silat do not
     assert!(style_waives_prone_tempo_penalty(
         MartialStyleId::BrazilianJiuJitsu,
         MeasureBand::GroundNeutral
@@ -3457,7 +3459,15 @@ fn test_martial_style_curricula_and_ground_position_ladder() {
         MeasureBand::GroundAdvantage
     ));
     assert!(style_waives_prone_tempo_penalty(
-        MartialStyleId::DumogKaliFma,
+        MartialStyleId::DumogFilipinoGrappling,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(!style_waives_prone_tempo_penalty(
+        MartialStyleId::KaliEskrimaFma,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(!style_waives_prone_tempo_penalty(
+        MartialStyleId::SilatUpright,
         MeasureBand::GroundNeutral
     ));
     assert!(!style_waives_prone_tempo_penalty(
@@ -3468,4 +3478,506 @@ fn test_martial_style_curricula_and_ground_position_ladder() {
         MartialStyleId::BrazilianJiuJitsu,
         MeasureBand::GroundDominant
     ));
+}
+
+#[test]
+fn test_pillar_style_builder_presets_and_day1_unlocks() {
+    use std::collections::BTreeMap;
+
+    // 1. Every one of the 16 canonical presets must compile cleanly via build_martial_style
+    //    and match its static MARTIAL_STYLE_CURRICULA entry identically.
+    for preset in MartialStyleId::ALL {
+        let def = preset.to_definition();
+        let compiled = build_martial_style(&def);
+        assert!(
+            compiled.valid,
+            "Preset {:?} failed style builder validation: {:?}",
+            preset, compiled.violations
+        );
+        let static_spec = preset.spec();
+        assert_eq!(compiled.ground_trained, static_spec.ground_trained);
+        assert_eq!(
+            compiled.trained_weapon_families.as_slice(),
+            static_spec.weapon_families,
+            "Weapon families mismatch for {preset:?}"
+        );
+        assert_eq!(
+            compiled.weapon_balance_focus.as_slice(),
+            static_spec.weapon_balance_focus,
+            "Weapon balance focus mismatch for {preset:?}"
+        );
+        assert_eq!(
+            compiled.broad_family_mastery_at_n3,
+            static_spec.broad_family_mastery_at_n3,
+            "Broad family mastery flag mismatch for {preset:?}"
+        );
+        let compiled_map: BTreeMap<CombatTechniqueId, usize> =
+            compiled.techniques.iter().copied().collect();
+        let static_map: BTreeMap<CombatTechniqueId, usize> =
+            static_spec.techniques.iter().copied().collect();
+        assert_eq!(
+            compiled_map, static_map,
+            "Techniques mismatch between builder and static curriculum for {preset:?}"
+        );
+    }
+
+    // 2. Day-1 (N=1) unlocks reflect authentic art baselines:
+    //    - Fencing (Weapons-Only): Thrust + Parry @ N=1
+    assert_eq!(
+        evaluate_technique_skill_access(
+            MartialStyleId::FencingClassicalSport,
+            1,
+            CombatTechniqueId::Parry
+        )
+        .status,
+        TechniqueAccessStatus::Unlocked
+    );
+    assert_eq!(
+        evaluate_technique_skill_access(
+            MartialStyleId::FencingClassicalSport,
+            1,
+            CombatTechniqueId::Thrust
+        )
+        .status,
+        TechniqueAccessStatus::Unlocked
+    );
+    //    - Judo: Throw @ N=1
+    assert_eq!(
+        evaluate_technique_skill_access(MartialStyleId::JudoSambo, 1, CombatTechniqueId::Throw)
+            .status,
+        TechniqueAccessStatus::Unlocked
+    );
+    //    - Kali/Eskrima & Upright Silat: Armed Thrust/Swing/Parry @ N=1 without ground fighting
+    for style in [MartialStyleId::KaliEskrimaFma, MartialStyleId::SilatUpright] {
+        assert!(!style.spec().ground_trained);
+        assert_eq!(
+            evaluate_technique_skill_access(style, 1, CombatTechniqueId::Swing).status,
+            TechniqueAccessStatus::Unlocked
+        );
+        assert_eq!(
+            evaluate_technique_skill_access(style, 1, CombatTechniqueId::Thrust).status,
+            TechniqueAccessStatus::Unlocked
+        );
+    }
+
+    // 3. Custom Style Builder: valid custom upright Silat + budget/pillar rejection checks
+    let custom_upright_silat = MartialStyleDefinition {
+        id: "silat_cimande_custom".to_string(),
+        name: "Custom Silat Cimande".to_string(),
+        governing_skill_id: "systematized_martial_arts".to_string(),
+        primary_pillars: vec![StylePillarId::HandStriking, StylePillarId::ArmedWeaponry],
+        secondary_pillars: vec![StylePillarId::TrappingAndCounters],
+        tertiary_pillars: Vec::new(),
+        weapon_families: vec![
+            WeaponErgonomicFamily::ShortBlades,
+            WeaponErgonomicFamily::PolearmsAndStaves,
+        ],
+        weapon_balance_focus: vec![(
+            WeaponErgonomicFamily::PolearmsAndStaves,
+            WeaponBalanceProfile::Neutral,
+        )],
+        broad_family_mastery_at_n3: true,
+        signature_n1_promotions: Vec::new(),
+        excluded_techniques: Vec::new(),
+    };
+    let compiled_custom = build_martial_style(&custom_upright_silat);
+    assert!(compiled_custom.valid);
+    assert!(!compiled_custom.ground_trained);
+    assert_eq!(compiled_custom.budget_points, 9);
+
+    let over_budget = MartialStyleDefinition {
+        governing_skill_id: "martial_arts_striking".to_string(),
+        primary_pillars: vec![
+            StylePillarId::HandStriking,
+            StylePillarId::KickingFullLimb,
+            StylePillarId::ClinchAndThrows,
+        ],
+        ..Default::default()
+    };
+    let compiled_over = build_martial_style(&over_budget);
+    assert!(!compiled_over.valid);
+    assert!(compiled_over.budget_points > compiled_over.budget_cap);
+
+    let missing_armed_pillar = MartialStyleDefinition {
+        primary_pillars: vec![StylePillarId::HandStriking],
+        weapon_families: vec![WeaponErgonomicFamily::OneHandedSwords],
+        ..Default::default()
+    };
+    assert!(!build_martial_style(&missing_armed_pillar).valid);
+}
+
+#[test]
+fn test_weapon_ergonomic_families_grips_mode_legality_and_armed_counter() {
+    // 1. Ergonomic transfer matrix: Sabre <-> Katana = Cousin; RattanStick <-> 1H Mace = Cousin; Katana <-> Sledge = Foreign
+    let kendo_fams = MartialStyleId::KendoKenjutsu.spec().weapon_families;
+    let sabre_fam = evaluate_weapon_family_familiarity(kendo_fams, WeaponErgonomicFamily::OneHandedSwords);
+    assert_eq!(sabre_fam.status, WeaponFamiliarityStatus::ErgonomicCousin);
+    assert_eq!((sabre_fam.delta_ext_penalty, sabre_fam.tc_act_penalty), (2, 1));
+
+    let sledge_fam =
+        evaluate_weapon_family_familiarity(kendo_fams, WeaponErgonomicFamily::TwoHandedHeavyHafted);
+    assert_eq!(sledge_fam.status, WeaponFamiliarityStatus::Foreign);
+    assert_eq!(
+        (
+            sledge_fam.delta_ext_penalty,
+            sledge_fam.tc_decide_penalty,
+            sledge_fam.exposure_penalty
+        ),
+        (4, 2, 1)
+    );
+
+    let kali_fams = MartialStyleId::KaliEskrimaFma.spec().weapon_families;
+    let mace_fam = evaluate_weapon_family_familiarity(kali_fams, WeaponErgonomicFamily::OneHandedHafted);
+    assert_eq!(mace_fam.status, WeaponFamiliarityStatus::ErgonomicCousin);
+
+    // 2. Hand-and-a-half ("Bastard") & Half-Sword / Ricasso Grip modes
+    let katana_1h = MeleeWeaponId::KatanaLongsword
+        .spec()
+        .resolve_for_grip(Some(WeaponGripMode::OneHanded))
+        .expect("Katana supports katate-uchi 1H grip");
+    assert_eq!(katana_1h.family, WeaponErgonomicFamily::OneHandedSwords);
+    assert!((katana_1h.pow_multiplier - 1.05).abs() < 1e-6);
+    assert_eq!(katana_1h.base_tc, 10);
+    assert_eq!(katana_1h.guard_bonus, 1);
+
+    let bastard_half = MeleeWeaponId::BastardLongswordRicasso
+        .spec()
+        .resolve_for_grip(Some(WeaponGripMode::HalfSwordRicasso))
+        .expect("Bastard longsword supports HalfSwordRicasso");
+    assert_eq!((bastard_half.min_reach, bastard_half.max_reach), (1, 2));
+    assert_eq!(
+        bastard_half.thrust_mode.expect("thrust mode").damage_type,
+        WeaponDamageType::IcepickOrFlechette
+    );
+    assert_eq!(bastard_half.thrust_mode.expect("thrust").base_pen, 4);
+    assert_eq!(
+        bastard_half.swing_mode.expect("swing mordhau").damage_type,
+        WeaponDamageType::Blunt
+    );
+    assert_eq!(bastard_half.trap_bind_bonus, 3);
+
+    // 3. Weapon Attack-Mode Legality: Karambit cannot Thrust (+2 Trap bonus); Rapier/Stiletto cannot Swing
+    let env = compute_tactical_pool(&TacticalPoolParams {
+        chars: CharacterCharacteristics {
+            spd: 12,
+            for_stat: 11,
+            kin: 13,
+            dex: 13,
+            ..Default::default()
+        },
+        skill_c: 13,
+        skill_n: 3,
+        ..Default::default()
+    });
+    let b = env.neutral_baseline_b;
+
+    let karambit_thrust = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Thrust,
+        domain: CombatDomain::ArmedMelee,
+        envelope: env.clone(),
+        alloc: Triad::new(b, b, b),
+        skill_level_n: 3,
+        martial_style: Some(MartialStyleId::SilatUpright),
+        weapon_id: Some(MeleeWeaponId::KarambitCurvedClaw),
+        ..Default::default()
+    });
+    assert!(!karambit_thrust.valid);
+
+    let karambit_swing = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Swing,
+        domain: CombatDomain::ArmedMelee,
+        envelope: env.clone(),
+        alloc: Triad::new(b, b, b),
+        skill_level_n: 3,
+        martial_style: Some(MartialStyleId::SilatUpright),
+        weapon_id: Some(MeleeWeaponId::KarambitCurvedClaw),
+        ..Default::default()
+    });
+    assert!(karambit_swing.valid);
+    assert_eq!(karambit_swing.active_damage_type, Some(WeaponDamageType::Cutting));
+    assert_eq!(karambit_swing.weapon_trap_bind_bonus, 2);
+    assert_eq!(karambit_swing.weapon_disarm_bonus, 1);
+
+    let rapier_swing = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Swing,
+        domain: CombatDomain::ArmedMelee,
+        envelope: env.clone(),
+        alloc: Triad::new(b, b, b),
+        skill_level_n: 3,
+        martial_style: Some(MartialStyleId::FencingClassicalSport),
+        weapon_id: Some(MeleeWeaponId::RapierFoilEpee),
+        ..Default::default()
+    });
+    assert!(!rapier_swing.valid);
+
+    // 4. Armed Counter breaks an incoming Bind (Trap) / Disarm and earns Clean Reversal Opening
+    let att_trap = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Trap,
+        domain: CombatDomain::ArmedMelee,
+        envelope: env.clone(),
+        alloc: Triad::new(b - 1, b + 1, b),
+        skill_level_n: 3,
+        martial_style: Some(MartialStyleId::HemaLongswordRingen),
+        weapon_id: Some(MeleeWeaponId::BastardLongswordRicasso),
+        ..Default::default()
+    });
+    let def_counter = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Counter,
+        domain: CombatDomain::ArmedMelee,
+        envelope: env,
+        alloc: Triad::new(b + 1, b + 1, b - 2),
+        skill_level_n: 3,
+        martial_style: Some(MartialStyleId::FencingClassicalSport),
+        weapon_id: Some(MeleeWeaponId::SabreArmingSword),
+        ..Default::default()
+    });
+    let ex = resolve_technique_exchange(
+        &att_trap,
+        &def_counter,
+        &TechniqueExchangeContext {
+            attacker_net_successes: 1,
+            ..Default::default()
+        },
+    );
+    assert!(ex.defender_counter_reversal_succeeded);
+    assert!(!ex.target_trapped_or_grabbed);
+    assert_eq!(ex.counter_opening_awarded, OpeningTier::Clean);
+}
+
+#[test]
+fn test_cut_impale_crush_melee_wounds_and_legacy_skill_aliases() {
+    // 1. Cutting on unarmored forearm escalates hemorrhage & adds -2 tendon limb cap penalty
+    let cut_mode = MeleeWeaponId::SabreArmingSword
+        .spec()
+        .swing_mode
+        .expect("sabre swing");
+    let cut_res = resolve_melee_wound(&MeleeWoundInput {
+        strike_impact: 3.0,
+        mode: cut_mode,
+        technique_pen_mod: 0,
+        net_successes: 2,
+        hit_location: HitLocationId::UpperArmElbowForearm,
+        armor: None,
+        hits_visor_weak_spot: false,
+        target_wsr: 10,
+    });
+    assert_eq!(cut_res.damage_type, WeaponDamageType::Cutting);
+    assert_eq!(cut_res.extra_limb_ceiling_penalty, 2);
+    assert_eq!(cut_res.hemorrhage_grade, HemorrhageGrade::Grade4ArterialSeverance);
+
+    // 2. Impaling / Icepick defeats soft Kevlar & perforates core organs (+2 Core Trauma)
+    let rapier_mode = MeleeWeaponId::RapierFoilEpee
+        .spec()
+        .thrust_mode
+        .expect("rapier thrust");
+    let impale_res = resolve_melee_wound(&MeleeWoundInput {
+        strike_impact: 3.0,
+        mode: rapier_mode,
+        technique_pen_mod: 1,
+        net_successes: 2,
+        hit_location: HitLocationId::AbdomenGutLiverSpleen,
+        armor: Some(ArmorProfileId::ConcealableSoftKevlarVestNij3a),
+        hits_visor_weak_spot: false,
+        target_wsr: 10,
+    });
+    assert!(impale_res.armor_outcome.penetrated);
+    assert!(impale_res.internal_organ_perforation);
+    assert!(impale_res.hemorrhage_grade >= HemorrhageGrade::Grade3MajorVenousVisceral);
+
+    // 3. Crushing / Blunt vs Soft Kevlar transfers full BABT, 0 external bleed, +1 Shock, Fracture & Nausea
+    let mace_mode = MeleeWeaponId::MaceWarHammer
+        .spec()
+        .swing_mode
+        .expect("mace swing");
+    let crush_res = resolve_melee_wound(&MeleeWoundInput {
+        strike_impact: 4.0,
+        mode: mace_mode,
+        technique_pen_mod: 0,
+        net_successes: 2,
+        hit_location: HitLocationId::AbdomenGutLiverSpleen,
+        armor: Some(ArmorProfileId::ConcealableSoftKevlarVestNij3a),
+        hits_visor_weak_spot: false,
+        target_wsr: 10,
+    });
+    assert!(!crush_res.armor_outcome.penetrated);
+    assert_eq!(crush_res.hemorrhage_grade, HemorrhageGrade::Grade0None);
+    assert!(crush_res.fracture_or_dislocation);
+    assert_eq!(crush_res.wound_shock_added, 3);
+    assert!(crush_res
+        .triggered_conditions
+        .iter()
+        .any(|c| c.contains("Nausea")));
+
+    // 4. Legacy Tree 5 skill ID aliasing resolves to unified armed_melee_weaponry
+    assert_eq!(
+        canonicalize_skill_id("short_blades_knife_fighting"),
+        "armed_melee_weaponry"
+    );
+    assert_eq!(
+        canonicalize_skill_id("swords_fencing_long_blades"),
+        "armed_melee_weaponry"
+    );
+    assert_eq!(
+        canonicalize_skill_id("blunt_impact_weapons_polearms"),
+        "armed_melee_weaponry"
+    );
+    assert_eq!(
+        lookup_skill_node("swords_fencing_long_blades").map(|s| s.id),
+        Some("armed_melee_weaponry")
+    );
+}
+
+#[test]
+fn test_weapon_balance_profiles_and_4tier_familiarity() {
+    use WeaponBalanceProfile as B;
+    use WeaponErgonomicFamily as F;
+
+    // 1. Narrow Sport Fencer (FencingSabre: Slasher focus, broad_family_mastery_at_n3 = false)
+    //    vs Foil (Thruster) incurs BalanceShift (+1 Δ_ext, 0 TC_act) even at N=3;
+    //    FencingClassicalSport (Thruster focus) vs Sabre (Slasher) also incurs BalanceShift.
+    let sabre_spec = MartialStyleId::FencingSabre.spec();
+    assert!(!sabre_spec.broad_family_mastery_at_n3);
+    let sabre_with_sabre = evaluate_weapon_familiarity(
+        sabre_spec.weapon_families,
+        sabre_spec.weapon_balance_focus,
+        sabre_spec.broad_family_mastery_at_n3,
+        1,
+        F::OneHandedSwords,
+        B::Slasher,
+    );
+    assert_eq!(sabre_with_sabre.status, WeaponFamiliarityStatus::Trained);
+
+    let sabre_with_foil_n3 = evaluate_weapon_familiarity(
+        sabre_spec.weapon_families,
+        sabre_spec.weapon_balance_focus,
+        sabre_spec.broad_family_mastery_at_n3,
+        3,
+        F::OneHandedSwords,
+        B::Thruster,
+    );
+    assert_eq!(
+        sabre_with_foil_n3.status,
+        WeaponFamiliarityStatus::BalanceShift
+    );
+    assert_eq!(
+        (
+            sabre_with_foil_n3.delta_ext_penalty,
+            sabre_with_foil_n3.tc_act_penalty,
+            sabre_with_foil_n3.tc_decide_penalty
+        ),
+        (1, 0, 0)
+    );
+
+    // 2. Broad-family art (KaliEskrimaFma: HybridCutThrust focus, broad_family_mastery_at_n3 = true)
+    //    At N=1: Kris (Hybrid) is Trained; Kampilan/Bolo (Chopper) incurs BalanceShift (+1 Δ_ext, +1 TC_act).
+    //    At N=3: BalanceShift is waived across OneHandedSwords!
+    let kali_spec = MartialStyleId::KaliEskrimaFma.spec();
+    let kali_n1_kris = evaluate_weapon_familiarity(
+        kali_spec.weapon_families,
+        kali_spec.weapon_balance_focus,
+        kali_spec.broad_family_mastery_at_n3,
+        1,
+        MeleeWeaponId::KrisKerisWaveBlade.spec().family,
+        MeleeWeaponId::KrisKerisWaveBlade.spec().balance_profile,
+    );
+    assert_eq!(kali_n1_kris.status, WeaponFamiliarityStatus::Trained);
+
+    let kali_n1_kampilan = evaluate_weapon_familiarity(
+        kali_spec.weapon_families,
+        kali_spec.weapon_balance_focus,
+        kali_spec.broad_family_mastery_at_n3,
+        1,
+        MeleeWeaponId::FalchionDadaoKampilan.spec().family,
+        MeleeWeaponId::FalchionDadaoKampilan.spec().balance_profile,
+    );
+    assert_eq!(kali_n1_kampilan.status, WeaponFamiliarityStatus::BalanceShift);
+    assert_eq!(
+        (
+            kali_n1_kampilan.delta_ext_penalty,
+            kali_n1_kampilan.tc_act_penalty
+        ),
+        (1, 1)
+    );
+
+    let kali_n3_kampilan = evaluate_weapon_familiarity(
+        kali_spec.weapon_families,
+        kali_spec.weapon_balance_focus,
+        kali_spec.broad_family_mastery_at_n3,
+        3,
+        MeleeWeaponId::FalchionDadaoKampilan.spec().family,
+        MeleeWeaponId::FalchionDadaoKampilan.spec().balance_profile,
+    );
+    assert_eq!(kali_n3_kampilan.status, WeaponFamiliarityStatus::Trained);
+    assert_eq!(
+        (
+            kali_n3_kampilan.delta_ext_penalty,
+            kali_n3_kampilan.tc_act_penalty
+        ),
+        (0, 0)
+    );
+
+    // 3. SilatUpright PolearmsAndStaves (Neutral staff focus):
+    //    N=1 Spear (Thruster) -> BalanceShift (+1, 0); N=1 Naginata (Chopper) -> (+1, +1); N=3 -> Trained!
+    let silat_spec = MartialStyleId::SilatUpright.spec();
+    let silat_n1_spear = evaluate_weapon_familiarity(
+        silat_spec.weapon_families,
+        silat_spec.weapon_balance_focus,
+        silat_spec.broad_family_mastery_at_n3,
+        1,
+        MeleeWeaponId::SpearLongThrust.spec().family,
+        MeleeWeaponId::SpearLongThrust.spec().balance_profile,
+    );
+    assert_eq!(silat_n1_spear.status, WeaponFamiliarityStatus::BalanceShift);
+    assert_eq!(
+        (silat_n1_spear.delta_ext_penalty, silat_n1_spear.tc_act_penalty),
+        (1, 0)
+    );
+
+    let silat_n1_naginata = evaluate_weapon_familiarity(
+        silat_spec.weapon_families,
+        silat_spec.weapon_balance_focus,
+        silat_spec.broad_family_mastery_at_n3,
+        1,
+        MeleeWeaponId::NaginataPoleaxeHalberd.spec().family,
+        MeleeWeaponId::NaginataPoleaxeHalberd.spec().balance_profile,
+    );
+    assert_eq!(
+        silat_n1_naginata.status,
+        WeaponFamiliarityStatus::BalanceShift
+    );
+    assert_eq!(
+        (
+            silat_n1_naginata.delta_ext_penalty,
+            silat_n1_naginata.tc_act_penalty
+        ),
+        (1, 1)
+    );
+
+    let silat_n3_naginata = evaluate_weapon_familiarity(
+        silat_spec.weapon_families,
+        silat_spec.weapon_balance_focus,
+        silat_spec.broad_family_mastery_at_n3,
+        3,
+        MeleeWeaponId::NaginataPoleaxeHalberd.spec().family,
+        MeleeWeaponId::NaginataPoleaxeHalberd.spec().balance_profile,
+    );
+    assert_eq!(silat_n3_naginata.status, WeaponFamiliarityStatus::Trained);
+
+    // 4. Grip modes preserve or shift balance profiles cleanly:
+    //    - Falchion/Dadao/Kampilan supports 2H brace (TwoHandedSwords, +0.15 POW, +1 Guard, Chopper)
+    //    - HalfSwordRicasso shifts balance profile to Thruster
+    let kampilan_2h = MeleeWeaponId::FalchionDadaoKampilan
+        .spec()
+        .resolve_for_grip(Some(WeaponGripMode::TwoHanded))
+        .expect("Falchion/Dadao/Kampilan supports 2H grip");
+    assert_eq!(kampilan_2h.family, F::TwoHandedSwords);
+    assert_eq!(kampilan_2h.balance_profile, B::Chopper);
+    assert!((kampilan_2h.pow_multiplier - 1.50).abs() < 1e-6);
+    assert_eq!(kampilan_2h.guard_bonus, 2);
+
+    let half_sword = MeleeWeaponId::BastardLongswordRicasso
+        .spec()
+        .resolve_for_grip(Some(WeaponGripMode::HalfSwordRicasso))
+        .expect("Bastard longsword supports HalfSwordRicasso");
+    assert_eq!(half_sword.balance_profile, B::Thruster);
 }

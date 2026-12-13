@@ -15,7 +15,10 @@
 
 use crate::wasm_client::notebook::{NotebookTab, ReaderSourceMode};
 use crate::wasm_client::workspace_drawers::FloatingPaneKind;
-use satya_engine::{CombatTechniqueId, Triad};
+use satya_engine::{
+    CombatPostureMode, CombatTechniqueId, MartialStyleId, MeasureBand, OpeningTier,
+    TechniqueAccessStatus, Triad,
+};
 use satya_schema::{
     AccountQuotaUsage, AuthSuccessResponse, CampaignLoreChapterSummary, CampaignSummary,
     ChannelContext, DirectorySearchResponse, GmDocumentRecord, GmLookupHit, GmMemoryNoteRecord,
@@ -99,10 +102,24 @@ pub struct PlannedCombatActionState {
     pub p_eff: i32,
     /// Effective Count-Up Tick cost (`effective_tc`) when a combat technique is active.
     pub effective_tc: Option<i32>,
-    /// Whether the planned `T / C / F` split respects `P_eff` and all aspect caps.
+    /// Whether the planned `T / C / F` split respects `P_eff`, aspect caps, Measure, and Style Curriculum.
     pub valid: bool,
     /// Tactical Triad archetype descriptor (e.g. `"Balanced"`, `"Blitz Tempo"`).
     pub archetype_label: Option<String>,
+    /// Active close-quarters [`CombatPostureMode`] (`Neutral` default).
+    pub posture: CombatPostureMode,
+    /// Active Standing + Ground [`MeasureBand`] (`Pocket` default).
+    pub measure: MeasureBand,
+    /// Active Opening (*Suki*) tier (`None` default).
+    pub opening: OpeningTier,
+    /// Optional [`MartialStyleId`] curriculum validating technique access (`None` = unrestricted).
+    pub martial_style: Option<MartialStyleId>,
+    /// Curriculum access status (`Unlocked`, `ImprovisedPenalty`, or `LockedRequiresTraining`).
+    pub style_access: TechniqueAccessStatus,
+    /// Remaining Guard after Commitment Exposure (`post_action_guard`) when a combat technique is active.
+    pub post_action_guard: Option<i32>,
+    /// Structural Commitment Exposure incurred by the planned strike/control (`0` for Intercept/Maneuver).
+    pub commitment_exposure: i32,
 }
 
 impl PlannedCombatActionState {
@@ -128,6 +145,13 @@ impl Default for PlannedCombatActionState {
             effective_tc: None,
             valid: true,
             archetype_label: None,
+            posture: CombatPostureMode::Neutral,
+            measure: MeasureBand::Pocket,
+            opening: OpeningTier::None,
+            martial_style: None,
+            style_access: TechniqueAccessStatus::Unlocked,
+            post_action_guard: None,
+            commitment_exposure: 0,
         }
     }
 }

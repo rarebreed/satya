@@ -566,11 +566,41 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             } else {
                 "Standard"
             };
+            let mut mode_tags = Vec::new();
+            if let Some(sw) = spec.swing_mode {
+                mode_tags.push(format!("Swing: {}", sw.damage_type.label()));
+            }
+            if let Some(th) = spec.thrust_mode {
+                mode_tags.push(format!("Thrust: {}", th.damage_type.label()));
+            }
+            let modes_str = mode_tags.join(" · ");
+            let mut geom_tags = Vec::new();
+            if spec.trap_bind_bonus > 0 {
+                geom_tags.push(format!("+{} Trap", spec.trap_bind_bonus));
+            }
+            if spec.disarm_bonus > 0 {
+                geom_tags.push(format!("+{} Disarm", spec.disarm_bonus));
+            }
+            let geom_str = if geom_tags.is_empty() {
+                String::new()
+            } else {
+                format!(" · {}", geom_tags.join(" · "))
+            };
+            let fam_str = if spec.balance_profile == satya_engine::combat::WeaponBalanceProfile::Neutral {
+                escape_html(spec.family.label())
+            } else {
+                format!(
+                    "{} ({})",
+                    escape_html(spec.family.label()),
+                    escape_html(spec.balance_profile.label()),
+                )
+            };
             Some(format!(
                 r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>
-                        <div class="stat-note">Reach {min_r}–{max_r} (Tot {total_reach:+}) · {keep_out} · +{blk} Sweep</div>
+                        <div class="stat-note">{fam_str} · Reach {min_r}–{max_r} (Tot {total_reach:+}) · {keep_out} · +{blk} Sweep{geom_str}</div>
+                        <div class="stat-note">{modes_str}</div>
                     </td>
                     <td>{carry_cell}</td>
                     <td>{access_cell}</td>

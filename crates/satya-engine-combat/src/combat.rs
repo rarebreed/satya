@@ -18,6 +18,8 @@ use satya_schema::MaterialClass;
 use serde::{Deserialize, Serialize};
 
 use crate::ballistics::material_ballistic_profile;
+use crate::melee_damage::MeleeAttackModeSpec;
+use crate::ranged_combat::WeaponDamageType;
 use satya_engine_core::action_economy::compute_delta_tc_decide;
 use satya_engine_core::characteristics::{
     CharacterCharacteristics, compute_d_cog_score, compute_fatigue_threshold_score,
@@ -588,15 +590,243 @@ pub fn accumulate_exertion_marks(
 pub type CombatEngagementMode = crate::melee_engagement::CombatPostureMode;
 
 satya_engine_core::define_coded_enum! {
-    /// Canonical Melee Weapon / Unarmed Strike identifier
+    /// Biomechanical mass-distribution and grip-fulcrum class for melee weapons
+    /// (`docs/ttrpg/05-combat/melee_combat.md` §4.3).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "snake_case")]
+    #[repr(usize)]
+    pub enum WeaponErgonomicFamily [count = 9] {
+        /// Natural limbs, boxing wraps, brass knuckles, sap gloves.
+        #[default]
+        Unarmed => { code: "unarmed", label: "Unarmed / Fist-Loaded", aliases: ["fists"] },
+        /// Mass inside the hand; wrist-axis cuts, thrusts, and close traps (knives, karambit, stiletto).
+        ShortBlades => { code: "short_blades", label: "Short Blades & Knives", aliases: ["knives", "knife"] },
+        /// Uniformly distributed 1H shaft; rapid wrist snaps & redirection (rattan stick, baton, tonfa, la canne).
+        SticksAndBatons => { code: "sticks_and_batons", label: "Sticks, Batons & Canes", aliases: ["sticks", "batons", "canes"] },
+        /// Tip-weighted 1H head on a haft; rotational inertia and impact/hooking (1H mace, war hammer, tomahawk, wrench).
+        OneHandedHafted => { code: "one_handed_hafted", label: "1H Hafted (Mace / Hatchet)", aliases: ["mace", "hatchet", "1h_hafted"] },
+        /// Extended 1H blade balanced near guard/lower third; edge alignment & point control (sabre, rapier, machete, wakizashi, kukri).
+        OneHandedSwords => { code: "one_handed_swords", label: "1H Swords & Blades", aliases: ["1h_swords", "sabre", "rapier", "machete"] },
+        /// Balanced 2H blade (`1.1–1.5 kg`, fulcrum near guard); agile point/bind/winding control (katana, bastard longsword).
+        TwoHandedSwords => { code: "two_handed_swords", label: "2H Balanced Swords (Katana / Longsword)", aliases: ["2h_swords", "katana", "longsword"] },
+        /// Tip-weighted or heavy 2H hafted/club; high kinetic inertia and guard-crush (2H axe, sledgehammer, war club, bat, crowbar).
+        TwoHandedHeavyHafted => { code: "two_handed_heavy_hafted", label: "2H Heavy Hafted & War Clubs", aliases: ["2h_heavy", "heavy_clubs", "sledge", "fire_axe"] },
+        /// Long sliding 2H grip; two-ended leverage and Keep-Out measure (bo/jo staff, spear, polearm).
+        PolearmsAndStaves => { code: "polearms_and_staves", label: "Polearms & Staves", aliases: ["staff", "polearm", "spear"] },
+        /// Strapped or center-grip defensive wall & bash (riot shield, ballistic breacher shield).
+        Shields => { code: "shields", label: "Riot & Ballistic Shields", aliases: ["shield"] },
+    }
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Active gripping mode for melee weapons supporting hand-and-a-half ("bastard") or ricasso (*Halbschwert*) handling
+    /// (`docs/ttrpg/05-combat/melee_combat.md` §4).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WeaponGripMode [count = 3] {
+        /// Single-handed grip (also *katate-uchi* / bastard one-handed handling, leaving off-hand free).
+        #[default]
+        OneHanded => { code: "one_handed", label: "One-Handed Grip", aliases: ["1h", "katate_uchi"] },
+        /// Standard two-handed grip for balanced or heavy two-handed weapons.
+        TwoHanded => { code: "two_handed", label: "Two-Handed Grip", aliases: ["2h"] },
+        /// Choked forward grip on the dull ricasso / *Parierhaken* lugs (*Halbschwert* / half-swording).
+        HalfSwordRicasso => {
+            code: "half_sword_ricasso",
+            label: "Half-Sword / Ricasso Grip (Halbschwert)",
+            aliases: ["half_sword", "ricasso", "halbschwert"]
+        },
+    }
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Weight distribution and ergonomic purpose sub-profile within a weapon family
+    /// (`docs/ttrpg/05-combat/melee_combat.md` §4.3).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WeaponBalanceProfile [count = 5] {
+        /// Balanced / uniform hafted, unarmed, shield, or symmetric staff handling (no sub-profile drift).
+        #[default]
+        Neutral => { code: "neutral", label: "Neutral / Uniform Balance", aliases: ["uniform", "standard"] },
+        /// Guard/hilt-balanced point control for linear lunges and armor-gap thrusts (foil, rapier, jian, longsword, spear).
+        Thruster => { code: "thruster", label: "Thruster (Hilt-Balanced Point Control)", aliases: ["thrust", "point"] },
+        /// Agile curved blade tuned for fast draw cuts and sweeping parries (sabre, scimitar, karambit).
+        Slasher => { code: "slasher", label: "Slasher (Agile Curved Edge)", aliases: ["slash", "cut"] },
+        /// Forward-weighted heavy cleaver/blade trading draw speed (`+1 TC_act`) for chopping momentum (machete, falchion, dadao, kampilan, naginata).
+        Chopper => { code: "chopper", label: "Chopper (Forward-Weighted Cleaver)", aliases: ["chop", "heavy_blade"] },
+        /// Harmonized cut-and-thrust blade geometry agile enough for both fluid slashes and committed thrusts (katana, miaodao, kris/keris, combat knife).
+        HybridCutThrust => { code: "hybrid_cut_thrust", label: "Hybrid Cut-and-Thrust", aliases: ["hybrid", "cut_and_thrust"] },
+    }
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Biomechanical balance & weight familiarity status between a style's trained weapon families and a held weapon
+    /// (`docs/ttrpg/05-combat/melee_combat.md` §4.3).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WeaponFamiliarityStatus [count = 4] {
+        #[default]
+        Trained => { code: "trained", label: "Trained Family & Balance (0 Penalty)" },
+        BalanceShift => { code: "balance_shift", label: "Trained Family / Unfamiliar Balance (+1 Δ_ext)" },
+        ErgonomicCousin => { code: "ergonomic_cousin", label: "Ergonomic Cousin (+2 Δ_ext, +1 TC_act)" },
+        Foreign => { code: "foreign", label: "Foreign Balance Class (+4 Δ_ext, +2 TC_decide, +1 Exposure)" },
+    }
+}
+
+/// Evaluation of weight, balance, and grip familiarity for a [`WeaponErgonomicFamily`] and [`WeaponBalanceProfile`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponFamiliarityResult {
+    pub weapon_family: WeaponErgonomicFamily,
+    pub balance_profile: WeaponBalanceProfile,
+    pub status: WeaponFamiliarityStatus,
+    pub delta_ext_penalty: i32,
+    pub tc_act_penalty: i32,
+    pub tc_decide_penalty: i32,
+    pub exposure_penalty: i32,
+}
+
+#[must_use]
+const fn is_ergonomic_cousin(a: WeaponErgonomicFamily, b: WeaponErgonomicFamily) -> bool {
+    use WeaponErgonomicFamily as F;
+    matches!(
+        (a, b),
+        (F::ShortBlades, F::OneHandedSwords)
+            | (F::OneHandedSwords, F::ShortBlades)
+            | (F::SticksAndBatons, F::OneHandedSwords)
+            | (F::OneHandedSwords, F::SticksAndBatons)
+            | (F::SticksAndBatons, F::OneHandedHafted)
+            | (F::OneHandedHafted, F::SticksAndBatons)
+            | (F::OneHandedHafted, F::TwoHandedHeavyHafted)
+            | (F::TwoHandedHeavyHafted, F::OneHandedHafted)
+            | (F::OneHandedHafted, F::OneHandedSwords)
+            | (F::OneHandedSwords, F::OneHandedHafted)
+            | (F::OneHandedSwords, F::TwoHandedSwords)
+            | (F::TwoHandedSwords, F::OneHandedSwords)
+            | (F::TwoHandedSwords, F::PolearmsAndStaves)
+            | (F::PolearmsAndStaves, F::TwoHandedSwords)
+            | (F::TwoHandedHeavyHafted, F::PolearmsAndStaves)
+            | (F::PolearmsAndStaves, F::TwoHandedHeavyHafted)
+    )
+}
+
+/// Evaluates weapon family + [`WeaponBalanceProfile`] familiarity (`docs/ttrpg/05-combat/melee_combat.md` §4.3):
+/// - Same family and matching balance (or `broad_family_mastery_at_n3 && skill_n >= 3`): `Trained` (`0` penalty).
+/// - Same family with unfamiliar `balance_profile` while narrow or `skill_n < 3`: `BalanceShift` (`+1 Δ_ext`, plus `+1 TC_act` if either trained or wielded balance is `Chopper`).
+/// - Adjacent ergonomic family: `ErgonomicCousin` (`+2 Δ_ext, +1 TC_act`).
+/// - Unrelated family: `Foreign` (`+4 Δ_ext, +2 TC_decide, +1 Exposure`).
+#[must_use]
+pub fn evaluate_weapon_familiarity(
+    trained_families: &[WeaponErgonomicFamily],
+    trained_balance_focus: &[(WeaponErgonomicFamily, WeaponBalanceProfile)],
+    broad_family_mastery_at_n3: bool,
+    skill_n: i32,
+    weapon_family: WeaponErgonomicFamily,
+    balance_profile: WeaponBalanceProfile,
+) -> WeaponFamiliarityResult {
+    if weapon_family == WeaponErgonomicFamily::Unarmed {
+        return WeaponFamiliarityResult {
+            weapon_family,
+            balance_profile,
+            status: WeaponFamiliarityStatus::Trained,
+            delta_ext_penalty: 0,
+            tc_act_penalty: 0,
+            tc_decide_penalty: 0,
+            exposure_penalty: 0,
+        };
+    }
+    if trained_families.contains(&weapon_family) {
+        let mut has_focus_for_family = false;
+        let mut matched_exact = false;
+        let mut trained_chopper_in_family = false;
+        for &(fam, bal) in trained_balance_focus {
+            if fam == weapon_family {
+                has_focus_for_family = true;
+                if bal == balance_profile {
+                    matched_exact = true;
+                }
+                if bal == WeaponBalanceProfile::Chopper {
+                    trained_chopper_in_family = true;
+                }
+            }
+        }
+        if !has_focus_for_family || matched_exact || (broad_family_mastery_at_n3 && skill_n >= 3) {
+            return WeaponFamiliarityResult {
+                weapon_family,
+                balance_profile,
+                status: WeaponFamiliarityStatus::Trained,
+                delta_ext_penalty: 0,
+                tc_act_penalty: 0,
+                tc_decide_penalty: 0,
+                exposure_penalty: 0,
+            };
+        }
+        let chopper_shift =
+            balance_profile == WeaponBalanceProfile::Chopper || trained_chopper_in_family;
+        return WeaponFamiliarityResult {
+            weapon_family,
+            balance_profile,
+            status: WeaponFamiliarityStatus::BalanceShift,
+            delta_ext_penalty: 1,
+            tc_act_penalty: if chopper_shift { 1 } else { 0 },
+            tc_decide_penalty: 0,
+            exposure_penalty: 0,
+        };
+    }
+    if trained_families
+        .iter()
+        .any(|&f| is_ergonomic_cousin(f, weapon_family))
+    {
+        return WeaponFamiliarityResult {
+            weapon_family,
+            balance_profile,
+            status: WeaponFamiliarityStatus::ErgonomicCousin,
+            delta_ext_penalty: 2,
+            tc_act_penalty: 1,
+            tc_decide_penalty: 0,
+            exposure_penalty: 0,
+        };
+    }
+    WeaponFamiliarityResult {
+        weapon_family,
+        balance_profile,
+        status: WeaponFamiliarityStatus::Foreign,
+        delta_ext_penalty: 4,
+        tc_act_penalty: 0,
+        tc_decide_penalty: 2,
+        exposure_penalty: 1,
+    }
+}
+
+/// Evaluates pure [`WeaponErgonomicFamily`] familiarity without balance sub-profile penalties
+/// (wrapper around [`evaluate_weapon_familiarity`]).
+#[must_use]
+pub fn evaluate_weapon_family_familiarity(
+    trained_families: &[WeaponErgonomicFamily],
+    weapon_family: WeaponErgonomicFamily,
+) -> WeaponFamiliarityResult {
+    evaluate_weapon_familiarity(
+        trained_families,
+        &[],
+        true,
+        3,
+        weapon_family,
+        WeaponBalanceProfile::Neutral,
+    )
+}
+
+satya_engine_core::define_coded_enum! {
+    /// Canonical Melee Weapon / Unarmed Strike identifier (`33` entries)
     /// (`docs/ttrpg/05-combat/melee_combat.md` §4–§4.1).
     #[repr(usize)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "snake_case")]
-    pub enum MeleeWeaponId [count = 22] {
+    pub enum MeleeWeaponId [count = 33] {
         UnarmedJabLowKickClinchKnee => { code: "unarmed_jab_low_kick_clinch_knee", label: "Unarmed (Jab / Low Kick / Clinch Knee)" },
         UnarmedHaymakerHighKickThrow => { code: "unarmed_haymaker_high_kick_throw", label: "Unarmed (Haymaker / High Kick / Throw)" },
-        CombatKnifeKarambitShiv => { code: "combat_knife_karambit_shiv", label: "Combat Knife / Karambit / Shiv" },
+        CombatKnifeKarambitShiv => {
+            code: "combat_knife_karambit_shiv",
+            label: "Combat Knife / Tactical Dagger / Shiv",
+            aliases: ["combat_knife", "dagger"]
+        },
         ExpandableBatonTonfaClub => { code: "expandable_baton_tonfa_club", label: "Expandable Baton / Tonfa / Club" },
         MacheteWakizashiTacticalBlade => { code: "machete_wakizashi_tactical_blade", label: "Machete / Wakizashi / Tactical Blade" },
         TwoHandedStaffSpearRiotShield => { code: "two_handed_staff_spear_riot_shield", label: "Two-Handed Staff / Spear / Riot Shield" },
@@ -610,12 +840,71 @@ satya_engine_core::define_coded_enum! {
         CrowbarPrybar => { code: "crowbar_prybar", label: "Steel Crowbar / Prybar" },
         TwoHandedSledgehammerFireAxe => { code: "two_handed_sledgehammer_fire_axe", label: "Two-Handed Sledgehammer / Fire Axe" },
         HalliganBreachingBar => { code: "halligan_breaching_bar", label: "Halligan Entry & Breaching Bar" },
-        KatanaLongsword => { code: "katana_longsword", label: "Katana / Tactical Longsword" },
+        KatanaLongsword => {
+            code: "katana_longsword",
+            label: "Katana / Miaodao (Hand-and-a-Half Curved Blade)",
+            aliases: ["katana", "miaodao"]
+        },
         KukriBoloChopper => { code: "kukri_bolo_chopper", label: "Heavy Kukri / Bolo Field Chopper" },
         StunBatonShockProd => { code: "stun_baton_shock_prod", label: "High-Voltage Stun Baton / Shock Prod" },
         BoStaffSteelPipeLong => { code: "bo_staff_steel_pipe_long", label: "Bo Staff / Long Steel Pole" },
         PolycarbonateRiotShield => { code: "polycarbonate_riot_shield", label: "Clear Polycarbonate Riot Shield" },
         BallisticBreacherShieldNij3 => { code: "ballistic_breacher_shield_nij3", label: "NIJ III Ballistic Breacher Shield" },
+        KarambitCurvedClaw => {
+            code: "karambit_curved_claw",
+            label: "Karambit (Curved Claw Retention Knife)",
+            aliases: ["karambit", "kerambit"]
+        },
+        RattanStickEskrimaCane => {
+            code: "rattan_stick_eskrima_cane",
+            label: "Rattan Eskrima Stick / La Canne Walking Stick",
+            aliases: ["rattan_stick", "eskrima_stick", "la_canne", "cane"]
+        },
+        MaceWarHammer => {
+            code: "mace_war_hammer",
+            label: "1H Tactical Mace / War Hammer",
+            aliases: ["mace", "war_hammer", "morningstar"]
+        },
+        SabreArmingSword => {
+            code: "sabre_arming_sword",
+            label: "Sabre / Scimitar / Cutlass (Slasher)",
+            aliases: ["sabre", "saber", "scimitar", "cutlass"]
+        },
+        RapierFoilEpee => {
+            code: "rapier_foil_epee",
+            label: "Rapier / Foil / Épée (Thrusting Blade)",
+            aliases: ["rapier", "foil", "epee", "smallsword"]
+        },
+        BastardLongswordRicasso => {
+            code: "bastard_longsword_ricasso",
+            label: "European Bastard / Longsword (w/ Ricasso & Lugs)",
+            aliases: ["longsword", "bastard_sword", "halbschwert"]
+        },
+        JianStraightSword => {
+            code: "jian_straight_sword",
+            label: "Chinese Jian / Straight Arming Sword (Thruster)",
+            aliases: ["jian", "arming_sword"]
+        },
+        KrisKerisWaveBlade => {
+            code: "kris_keris_wave_blade",
+            label: "Kris / Keris / Ginunting (Hybrid Cut-and-Thrust)",
+            aliases: ["kris", "keris", "ginunting"]
+        },
+        FalchionDadaoKampilan => {
+            code: "falchion_dadao_kampilan",
+            label: "Falchion / Chinese Dadao / Filipino Kampilan (Chopper)",
+            aliases: ["falchion", "dadao", "kampilan"]
+        },
+        SpearLongThrust => {
+            code: "spear_long_thrust",
+            label: "Tactical / Winged Spear (Thruster Polearm)",
+            aliases: ["spear", "yari", "sibat"]
+        },
+        NaginataPoleaxeHalberd => {
+            code: "naginata_poleaxe_halberd",
+            label: "Naginata / Poleaxe / Halberd (Chopper Polearm)",
+            aliases: ["naginata", "poleaxe", "halberd"]
+        },
     }
 }
 
@@ -638,11 +927,36 @@ impl MeleeWeaponId {
     }
 }
 
+/// Resolved weapon handling stats after applying an active [`WeaponGripMode`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct EffectiveMeleeWeaponStats {
+    pub family: WeaponErgonomicFamily,
+    pub balance_profile: WeaponBalanceProfile,
+    pub grip: WeaponGripMode,
+    pub min_reach: i32,
+    pub max_reach: i32,
+    pub base_tc: i32,
+    pub guard_bonus: i32,
+    pub pow_multiplier: f64,
+    pub swing_mode: Option<MeleeAttackModeSpec>,
+    pub thrust_mode: Option<MeleeAttackModeSpec>,
+    pub trap_bind_bonus: i32,
+    pub disarm_bonus: i32,
+    pub block_sweep_force_bonus: i32,
+    pub has_keep_out_property: bool,
+}
+
 /// Canonical profile for a Melee Weapon or Unarmed Attack (`docs/ttrpg/05-combat/melee_combat.md` §4).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MeleeWeaponProfile {
     pub id: MeleeWeaponId,
     pub name: &'static str,
+    pub family: WeaponErgonomicFamily,
+    pub balance_profile: WeaponBalanceProfile,
+    pub default_grip: WeaponGripMode,
+    pub allows_one_handed_grip: bool,
+    pub allows_two_handed_grip: bool,
+    pub allows_half_sword_ricasso: bool,
     pub min_reach: i32,
     pub max_reach: i32,
     pub base_tc: i32,
@@ -652,6 +966,10 @@ pub struct MeleeWeaponProfile {
     pub pow_multiplier: f64,
     /// Flat bonus added to base trauma or bleed (`+2` knife bleed, `+4` tactical blade trauma).
     pub flat_trauma_or_bleed_bonus: i32,
+    pub swing_mode: Option<MeleeAttackModeSpec>,
+    pub thrust_mode: Option<MeleeAttackModeSpec>,
+    pub trap_bind_bonus: i32,
+    pub disarm_bonus: i32,
     pub block_sweep_force_bonus: i32,
     /// Whether this weapon imposes a `+4` $\Delta_{\text{ext}}$ keep-out penalty on shorter-reach attackers.
     pub has_keep_out_property: bool,
@@ -659,17 +977,164 @@ pub struct MeleeWeaponProfile {
     pub mass_kg: f64,
 }
 
+impl MeleeWeaponProfile {
+    /// Resolves effective weapon statistics under an optional [`WeaponGripMode`] override
+    /// (`OneHanded` *katate-uchi*/bastard handling, `TwoHanded` heavy chopper brace, or `HalfSwordRicasso` *Halbschwert*).
+    pub fn resolve_for_grip(
+        &self,
+        grip: Option<WeaponGripMode>,
+    ) -> Result<EffectiveMeleeWeaponStats, String> {
+        let active_grip = grip.unwrap_or(self.default_grip);
+        if active_grip == self.default_grip {
+            return Ok(EffectiveMeleeWeaponStats {
+                family: self.family,
+                balance_profile: self.balance_profile,
+                grip: active_grip,
+                min_reach: self.min_reach,
+                max_reach: self.max_reach,
+                base_tc: self.base_tc,
+                guard_bonus: self.guard_bonus,
+                pow_multiplier: self.pow_multiplier,
+                swing_mode: self.swing_mode,
+                thrust_mode: self.thrust_mode,
+                trap_bind_bonus: self.trap_bind_bonus,
+                disarm_bonus: self.disarm_bonus,
+                block_sweep_force_bonus: self.block_sweep_force_bonus,
+                has_keep_out_property: self.has_keep_out_property,
+            });
+        }
+        match active_grip {
+            WeaponGripMode::OneHanded
+                if self.default_grip == WeaponGripMode::TwoHanded && self.allows_one_handed_grip =>
+            {
+                Ok(EffectiveMeleeWeaponStats {
+                    family: WeaponErgonomicFamily::OneHandedSwords,
+                    balance_profile: self.balance_profile,
+                    grip: active_grip,
+                    min_reach: self.min_reach,
+                    max_reach: self.max_reach,
+                    base_tc: self.base_tc + 1,
+                    guard_bonus: self.guard_bonus - 1,
+                    pow_multiplier: (self.pow_multiplier - 0.25).max(0.85),
+                    swing_mode: self.swing_mode,
+                    thrust_mode: self.thrust_mode,
+                    trap_bind_bonus: self.trap_bind_bonus,
+                    disarm_bonus: self.disarm_bonus,
+                    block_sweep_force_bonus: self.block_sweep_force_bonus,
+                    has_keep_out_property: self.has_keep_out_property,
+                })
+            }
+            WeaponGripMode::TwoHanded
+                if self.default_grip == WeaponGripMode::OneHanded && self.allows_two_handed_grip =>
+            {
+                Ok(EffectiveMeleeWeaponStats {
+                    family: if self.family == WeaponErgonomicFamily::OneHandedSwords {
+                        WeaponErgonomicFamily::TwoHandedSwords
+                    } else {
+                        self.family
+                    },
+                    balance_profile: self.balance_profile,
+                    grip: active_grip,
+                    min_reach: self.min_reach,
+                    max_reach: self.max_reach,
+                    base_tc: self.base_tc,
+                    guard_bonus: self.guard_bonus + 1,
+                    pow_multiplier: self.pow_multiplier + 0.15,
+                    swing_mode: self.swing_mode,
+                    thrust_mode: self.thrust_mode,
+                    trap_bind_bonus: self.trap_bind_bonus,
+                    disarm_bonus: self.disarm_bonus,
+                    block_sweep_force_bonus: self.block_sweep_force_bonus,
+                    has_keep_out_property: self.has_keep_out_property,
+                })
+            }
+            WeaponGripMode::HalfSwordRicasso if self.allows_half_sword_ricasso => {
+                Ok(EffectiveMeleeWeaponStats {
+                    family: self.family,
+                    balance_profile: WeaponBalanceProfile::Thruster,
+                    grip: active_grip,
+                    min_reach: 1,
+                    max_reach: 2,
+                    base_tc: self.base_tc,
+                    guard_bonus: self.guard_bonus + 1,
+                    pow_multiplier: self.pow_multiplier,
+                    swing_mode: Some(MeleeAttackModeSpec {
+                        damage_type: WeaponDamageType::Blunt,
+                        pow_multiplier_override: Some(0.95),
+                        base_pen: 0,
+                        trauma_bonus: 2,
+                        bleed_grade_bonus: 0,
+                        heavy_chopper_babt: false,
+                    }),
+                    thrust_mode: Some(MeleeAttackModeSpec {
+                        damage_type: WeaponDamageType::IcepickOrFlechette,
+                        pow_multiplier_override: Some(1.00),
+                        base_pen: 4,
+                        trauma_bonus: 3,
+                        bleed_grade_bonus: 0,
+                        heavy_chopper_babt: false,
+                    }),
+                    trap_bind_bonus: self.trap_bind_bonus + 2,
+                    disarm_bonus: self.disarm_bonus + 1,
+                    block_sweep_force_bonus: self.block_sweep_force_bonus,
+                    has_keep_out_property: false,
+                })
+            }
+            _ => Err(format!(
+                "Weapon '{}' does not support {} grip.",
+                self.name,
+                active_grip.label()
+            )),
+        }
+    }
+}
+
+const fn m_mode(
+    damage_type: WeaponDamageType,
+    pow_override: Option<f64>,
+    base_pen: i32,
+    trauma_bonus: i32,
+    bleed_grade_bonus: i32,
+    heavy_chopper_babt: bool,
+) -> MeleeAttackModeSpec {
+    MeleeAttackModeSpec {
+        damage_type,
+        pow_multiplier_override: pow_override,
+        base_pen,
+        trauma_bonus,
+        bleed_grade_bonus,
+        heavy_chopper_babt,
+    }
+}
+
 macro_rules! mw {
-    ($id:ident, $name:literal, $min_r:expr, $max_r:expr, $tc:expr, $guard:expr, $pow:expr, $flat:expr, $blk:expr, $keep:expr, $mass:expr) => {
+    (
+        $id:ident, $name:literal, $fam:ident, $bal:ident,
+        grip: ($def_grip:ident, $one_h:expr, $two_h:expr, $half:expr),
+        reach: ($min_r:expr, $max_r:expr), $tc:expr, $guard:expr, $pow:expr, $flat:expr,
+        modes: ($swing:expr, $thrust:expr),
+        geom: (trap: $trap:expr, disarm: $disarm:expr, blk: $blk:expr, keep: $keep:expr),
+        mass: $mass:expr
+    ) => {
         MeleeWeaponProfile {
             id: MeleeWeaponId::$id,
             name: $name,
+            family: WeaponErgonomicFamily::$fam,
+            balance_profile: WeaponBalanceProfile::$bal,
+            default_grip: WeaponGripMode::$def_grip,
+            allows_one_handed_grip: $one_h,
+            allows_two_handed_grip: $two_h,
+            allows_half_sword_ricasso: $half,
             min_reach: $min_r,
             max_reach: $max_r,
             base_tc: $tc,
             guard_bonus: $guard,
             pow_multiplier: $pow,
             flat_trauma_or_bleed_bonus: $flat,
+            swing_mode: $swing,
+            thrust_mode: $thrust,
+            trap_bind_bonus: $trap,
+            disarm_bonus: $disarm,
             block_sweep_force_bonus: $blk,
             has_keep_out_property: $keep,
             mass_kg: $mass,
@@ -677,294 +1142,284 @@ macro_rules! mw {
     };
 }
 
-/// Canonical 22-entry Melee Weapon, Breaching Tool & Shield Catalog
+/// Canonical 33-entry Melee Weapon, Breaching Tool & Shield Catalog
 /// (`docs/ttrpg/05-combat/melee_combat.md` §4–§4.1).
-pub const MELEE_WEAPON_CATALOG: [MeleeWeaponProfile; 22] = [
+pub const MELEE_WEAPON_CATALOG: [MeleeWeaponProfile; 33] = [
     mw!(
-        UnarmedJabLowKickClinchKnee,
-        "Unarmed (Jab / Low Kick / Clinch Knee)",
-        1,
-        1,
-        8,
-        0,
-        1.0,
-        0,
-        0,
-        false,
-        0.0
+        UnarmedJabLowKickClinchKnee, "Unarmed (Jab / Low Kick / Clinch Knee)", Unarmed, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 8, 0, 1.0, 0,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.0
     ),
     mw!(
-        UnarmedHaymakerHighKickThrow,
-        "Unarmed (Haymaker / High Kick / Throw)",
-        1,
-        2,
-        10,
-        -1,
-        1.25,
-        0,
-        0,
-        false,
-        0.0
+        UnarmedHaymakerHighKickThrow, "Unarmed (Haymaker / High Kick / Throw)", Unarmed, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 2), 10, -1, 1.25, 0,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.0
     ),
     mw!(
-        CombatKnifeKarambitShiv,
-        "Combat Knife / Karambit / Shiv",
-        1,
-        1,
-        7,
-        -1,
-        1.0,
-        2,
-        0,
-        false,
-        0.35
+        CombatKnifeKarambitShiv, "Combat Knife / Tactical Dagger / Shiv", ShortBlades, HybridCutThrust,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 7, -1, 1.0, 2,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 2, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.35
     ),
     mw!(
-        ExpandableBatonTonfaClub,
-        "Expandable Baton / Tonfa / Club",
-        2,
-        2,
-        8,
-        2,
-        1.2,
-        0,
-        0,
-        false,
-        0.65
+        ExpandableBatonTonfaClub, "Expandable Baton / Tonfa / Club", SticksAndBatons, Neutral,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 8, 2, 1.2, 0,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.65), 0, 0, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 0, keep: false), mass: 0.65
     ),
     mw!(
-        MacheteWakizashiTacticalBlade,
-        "Machete / Wakizashi / Tactical Blade",
-        2,
-        3,
-        9,
-        1,
-        1.15,
-        4,
-        0,
-        false,
-        0.95
+        MacheteWakizashiTacticalBlade, "Machete / Wakizashi / Tactical Blade", OneHandedSwords, Chopper,
+        grip: (OneHanded, true, false, false), reach: (2, 3), 9, 1, 1.15, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 4, 1, true)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.95), 2, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.95
     ),
     mw!(
-        TwoHandedStaffSpearRiotShield,
-        "Two-Handed Staff / Spear / Riot Shield",
-        4,
-        4,
-        10,
-        3,
-        1.2,
-        0,
-        2,
-        true,
-        3.40
+        TwoHandedStaffSpearRiotShield, "Two-Handed Staff / Spear / Riot Shield", PolearmsAndStaves, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (4, 4), 10, 3, 1.2, 0,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 2, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 2, keep: true), mass: 3.40
     ),
     mw!(
-        BrassKnucklesSapGloves,
-        "Brass Knuckles / Weighted Sap Gloves",
-        1,
-        1,
-        7,
-        0,
-        1.15,
-        1,
-        0,
-        false,
-        0.25
+        BrassKnucklesSapGloves, "Brass Knuckles / Weighted Sap Gloves", Unarmed, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 7, 0, 1.15, 1,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 1, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.25
     ),
     mw!(
-        ImprovisedBottleBrickWrench,
-        "Improvised Bottle / Brick / Mechanic Wrench",
-        1,
-        1,
-        8,
-        -1,
-        1.10,
-        1,
-        0,
-        false,
-        0.70
+        ImprovisedBottleBrickWrench, "Improvised Bottle / Brick / Mechanic Wrench", OneHandedHafted, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 8, -1, 1.10, 1,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 1, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.70
     ),
     mw!(
-        FoldingPocketKnifeBoxCutter,
-        "Folding Pocket Knife / Box Cutter",
-        1,
-        1,
-        6,
-        -1,
-        0.90,
-        1,
-        0,
-        false,
-        0.12
+        FoldingPocketKnifeBoxCutter, "Folding Pocket Knife / Box Cutter", ShortBlades, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 6, -1, 0.90, 1,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 0, 1, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.75), 1, 1, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.12
     ),
     mw!(
-        StilettoIcepickDirk,
-        "Stiletto / Icepick / Narrow Armor-Gap Dirk",
-        1,
-        1,
-        6,
-        -1,
-        0.95,
-        3,
-        0,
-        false,
-        0.22
+        StilettoIcepickDirk, "Stiletto / Icepick / Armor-Gap Dirk", ShortBlades, Thruster,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 6, -1, 0.95, 3,
+        modes: (
+            None,
+            Some(m_mode(WeaponDamageType::IcepickOrFlechette, None, 3, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.22
     ),
     mw!(
-        TacticalTomahawkHatchet,
-        "Tactical Tomahawk / Camp Hatchet",
-        2,
-        2,
-        9,
-        0,
-        1.30,
-        3,
-        1,
-        false,
-        0.85
+        TacticalTomahawkHatchet, "Tactical Tomahawk / Camp Hatchet", OneHandedHafted, Neutral,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 9, 0, 1.30, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 3, 1, true)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.90), 2, 2, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 1, keep: false), mass: 0.85
     ),
     mw!(
-        HeavyFlashlightMaglite,
-        "Heavy Aircraft-Aluminum Flashlight / D-Cell Torch",
-        1,
-        2,
-        8,
-        0,
-        1.15,
-        1,
-        0,
-        false,
-        0.85
+        HeavyFlashlightMaglite, "Heavy Aircraft-Aluminum Flashlight / D-Cell Torch", SticksAndBatons, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 2), 8, 0, 1.15, 1,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 1, 0, false)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.65), 0, 0, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.85
     ),
     mw!(
-        BaseballBatLeadPipe,
-        "Aluminum Baseball Bat / Lead Pipe",
-        2,
-        2,
-        9,
-        0,
-        1.30,
-        2,
-        1,
-        false,
-        1.10
+        BaseballBatLeadPipe, "Aluminum Baseball Bat / Lead Pipe", TwoHandedHeavyHafted, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (2, 2), 9, 0, 1.30, 2,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 2, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 1, keep: false), mass: 1.10
     ),
     mw!(
-        CrowbarPrybar,
-        "Hardened Steel Crowbar / Wrecking Prybar",
-        2,
-        2,
-        9,
-        1,
-        1.25,
-        2,
-        1,
-        false,
-        1.80
+        CrowbarPrybar, "Hardened Steel Crowbar / Wrecking Prybar", TwoHandedHeavyHafted, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (2, 2), 9, 1, 1.25, 2,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 2, 0, false)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.85), 1, 1, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 1, keep: false), mass: 1.80
     ),
     mw!(
-        TwoHandedSledgehammerFireAxe,
-        "Two-Handed Sledgehammer / Fire Axe",
-        2,
-        3,
-        12,
-        -1,
-        1.60,
-        4,
-        1,
-        false,
-        4.50
+        TwoHandedSledgehammerFireAxe, "Two-Handed Sledgehammer / Fire Axe", TwoHandedHeavyHafted, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (2, 3), 12, -1, 1.60, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 4, 1, true)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(1.00), 0, 4, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 1, keep: false), mass: 4.50
     ),
     mw!(
-        HalliganBreachingBar,
-        "Halligan Entry & Breaching Bar",
-        2,
-        3,
-        11,
-        1,
-        1.45,
-        3,
-        2,
-        false,
-        4.20
+        HalliganBreachingBar, "Halligan Entry & Breaching Bar", TwoHandedHeavyHafted, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (2, 3), 11, 1, 1.45, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 3, 0, false)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.90), 3, 2, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 2, keep: false), mass: 4.20
     ),
     mw!(
-        KatanaLongsword,
-        "Katana / Tactical Longsword (Two-Handed Edge)",
-        3,
-        3,
-        9,
-        2,
-        1.30,
-        4,
-        1,
-        false,
-        1.25
+        KatanaLongsword, "Katana / Miaodao (Hand-and-a-Half Curved Blade)", TwoHandedSwords, HybridCutThrust,
+        grip: (TwoHanded, true, true, false), reach: (3, 3), 9, 2, 1.30, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 4, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 3, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 1, keep: false), mass: 1.25
     ),
     mw!(
-        KukriBoloChopper,
-        "Heavy Kukri / Bolo Field Chopper",
-        2,
-        2,
-        8,
-        0,
-        1.25,
-        3,
-        0,
-        false,
-        0.75
+        KukriBoloChopper, "Heavy Kukri / Bolo Field Chopper", OneHandedSwords, Chopper,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 8, 0, 1.25, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 3, 1, true)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.85), 1, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.75
     ),
     mw!(
-        StunBatonShockProd,
-        "High-Voltage Stun Baton / Shock Prod",
-        2,
-        2,
-        8,
-        1,
-        1.05,
-        2,
-        0,
-        false,
-        0.75
+        StunBatonShockProd, "High-Voltage Stun Baton / Shock Prod", SticksAndBatons, Neutral,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 8, 1, 1.05, 2,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 2, 0, false)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.75), 0, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 0, keep: false), mass: 0.75
     ),
     mw!(
-        BoStaffSteelPipeLong,
-        "Bo Staff / 1.8m Long Steel Rebar Pole",
-        3,
-        4,
-        9,
-        3,
-        1.15,
-        0,
-        2,
-        true,
-        1.40
+        BoStaffSteelPipeLong, "Bo Staff / 1.8m Long Steel Rebar Pole", PolearmsAndStaves, Neutral,
+        grip: (TwoHanded, false, true, false), reach: (3, 4), 9, 3, 1.15, 0,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.85), 0, 0, 0, false))
+        ),
+        geom: (trap: 1, disarm: 1, blk: 2, keep: true), mass: 1.40
     ),
     mw!(
-        PolycarbonateRiotShield,
-        "Clear Polycarbonate Riot Shield (PR 5 Edged / PR 1 Ballistic)",
-        1,
-        2,
-        9,
-        4,
-        0.90,
-        0,
-        4,
-        false,
-        3.20
+        PolycarbonateRiotShield, "Clear Polycarbonate Riot Shield (PR 5 Edged / PR 1 Ballistic)", Shields, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 2), 9, 4, 0.90, 0,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 0, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 4, keep: false), mass: 3.20
     ),
     mw!(
-        BallisticBreacherShieldNij3,
-        "NIJ III/RF1 Ballistic Breacher Shield (PR 6 Ballistic / BTD 6)",
-        1,
-        2,
-        11,
-        4,
-        1.05,
-        1,
-        6,
-        false,
-        9.80
+        BallisticBreacherShieldNij3, "NIJ III/RF1 Ballistic Breacher Shield (PR 6 Ballistic / BTD 6)", Shields, Neutral,
+        grip: (OneHanded, true, false, false), reach: (1, 2), 11, 4, 1.05, 1,
+        modes: (Some(m_mode(WeaponDamageType::Blunt, None, 0, 1, 0, false)), None),
+        geom: (trap: 0, disarm: 0, blk: 6, keep: false), mass: 9.80
+    ),
+    mw!(
+        KarambitCurvedClaw, "Karambit (Curved Claw Retention Knife)", ShortBlades, Slasher,
+        grip: (OneHanded, true, false, false), reach: (1, 1), 6, 0, 0.95, 2,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 2, 1, false)),
+            None
+        ),
+        geom: (trap: 2, disarm: 1, blk: 0, keep: false), mass: 0.24
+    ),
+    mw!(
+        RattanStickEskrimaCane, "Rattan Eskrima Stick / La Canne Walking Stick", SticksAndBatons, Neutral,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 7, 2, 1.10, 1,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 1, 0, false)),
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.65), 0, 0, 0, false))
+        ),
+        geom: (trap: 1, disarm: 1, blk: 0, keep: false), mass: 0.38
+    ),
+    mw!(
+        MaceWarHammer, "1H Tactical Mace / War Hammer", OneHandedHafted, Neutral,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 9, 0, 1.35, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, None, 0, 3, 0, false)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.85), 2, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 1, keep: false), mass: 1.25
+    ),
+    mw!(
+        SabreArmingSword, "Sabre / Scimitar / Cutlass (Slasher)", OneHandedSwords, Slasher,
+        grip: (OneHanded, true, false, false), reach: (2, 3), 8, 2, 1.20, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 3, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 2, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 0, keep: false), mass: 0.85
+    ),
+    mw!(
+        RapierFoilEpee, "Rapier / Foil / Épée (Thrusting Blade)", OneHandedSwords, Thruster,
+        grip: (OneHanded, true, false, false), reach: (3, 3), 7, 2, 1.00, 2,
+        modes: (
+            None,
+            Some(m_mode(WeaponDamageType::IcepickOrFlechette, None, 3, 2, 0, false))
+        ),
+        geom: (trap: 1, disarm: 1, blk: 0, keep: false), mass: 0.95
+    ),
+    mw!(
+        BastardLongswordRicasso, "European Bastard / Longsword (w/ Ricasso & Lugs)", TwoHandedSwords, Thruster,
+        grip: (TwoHanded, true, true, true), reach: (3, 3), 9, 2, 1.30, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 4, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 3, 0, false))
+        ),
+        geom: (trap: 1, disarm: 1, blk: 1, keep: false), mass: 1.40
+    ),
+    mw!(
+        JianStraightSword, "Chinese Jian / Straight Arming Sword (Thruster)", OneHandedSwords, Thruster,
+        grip: (OneHanded, true, false, false), reach: (2, 3), 7, 2, 1.10, 2,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 2, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 3, 0, false))
+        ),
+        geom: (trap: 1, disarm: 1, blk: 0, keep: false), mass: 0.90
+    ),
+    mw!(
+        KrisKerisWaveBlade, "Kris / Keris / Ginunting (Hybrid Cut-and-Thrust)", OneHandedSwords, HybridCutThrust,
+        grip: (OneHanded, true, false, false), reach: (2, 2), 7, 1, 1.15, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 1, 3, 1, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 2, 3, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 0, keep: false), mass: 0.75
+    ),
+    mw!(
+        FalchionDadaoKampilan, "Falchion / Chinese Dadao / Filipino Kampilan (Chopper)", OneHandedSwords, Chopper,
+        grip: (OneHanded, true, true, false), reach: (2, 3), 10, 1, 1.35, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 4, 1, true)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.85), 1, 2, 0, false))
+        ),
+        geom: (trap: 0, disarm: 0, blk: 1, keep: false), mass: 1.35
+    ),
+    mw!(
+        SpearLongThrust, "Tactical / Winged Spear (Thruster Polearm)", PolearmsAndStaves, Thruster,
+        grip: (TwoHanded, false, true, false), reach: (4, 5), 9, 2, 1.25, 3,
+        modes: (
+            Some(m_mode(WeaponDamageType::Blunt, Some(0.80), 0, 1, 0, false)),
+            Some(m_mode(WeaponDamageType::Impaling, None, 3, 3, 0, false))
+        ),
+        geom: (trap: 1, disarm: 0, blk: 2, keep: true), mass: 1.90
+    ),
+    mw!(
+        NaginataPoleaxeHalberd, "Naginata / Poleaxe / Halberd (Chopper Polearm)", PolearmsAndStaves, Chopper,
+        grip: (TwoHanded, false, true, false), reach: (4, 5), 11, 2, 1.45, 4,
+        modes: (
+            Some(m_mode(WeaponDamageType::Cutting, None, 2, 4, 1, true)),
+            Some(m_mode(WeaponDamageType::Impaling, Some(0.95), 2, 3, 0, false))
+        ),
+        geom: (trap: 2, disarm: 1, blk: 2, keep: true), mass: 2.60
     ),
 ];
 

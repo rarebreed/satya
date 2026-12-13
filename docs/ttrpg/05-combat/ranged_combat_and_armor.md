@@ -169,12 +169,15 @@ Every piece of protective gear is defined by **six granular attributes**:
 When an attack hits an armored Hit Location with $\text{Net Successes } \Delta M \ge 1$:
 
 > **See this in play**: [Guide 06 — Hit 1: Stopped by Kevlar, Cracked by `BABT`](../../ttrpg-examples/06-firefights-trauma-and-survival.md#41-hit-1-stopped-by-kevlar-cracked-by-babt).
-1. **Compute Effective Penetration and Effective Raw Impact**:
+1. **Damage Type Routing (`WeaponDamageType`)**:
+   - **`Cutting`** *(Slashes / Heavy Chops)* and **`Impaling`** *(Broad-Blade Thrusts)* test against **`PR_Edged`**; **`IcepickOrFlechette`** *(Stiletto, Rapier, Icepick, Flechette)* tests against **`PR_Icepick`** (parting soft Kevlar fibers); **`Ballistic`** tests against **`PR_Ballistic`**; and **`Blunt`** *(Crushing Impact)* never penetrates (`0` Bleed) and transfers full kinetic impulse to **`BABT`**.
+2. **Compute Effective Penetration and Effective Raw Impact**:
    $$\text{Effective Pen} = \text{Base Pen} + \left\lfloor \frac{\Delta M}{2} \right\rfloor, \qquad \text{Effective Raw Impact} = \text{Raw Impact} + \left\lfloor \frac{\Delta M}{2} \right\rfloor$$
-2. **Compare $\text{Effective Pen}$ against the Struck Zone's Active $\text{PR}$**:
-   - **Case A — Armor Stops Penetration ($\text{Effective Pen} \le \text{PR}$)**:
-     The blade or bullet does **not** perforate the skin (**Zero Bleed, `causes_bleed = false`**). However, the kinetic momentum deforms the backface of the armor, inflicting **Behind-Armor Blunt Trauma (`BABT`)**:
-     $$\text{Blunt Trauma (BABT)} = \max(0,\; \text{Effective Raw Impact} - \text{BTD})$$
+3. **Compare $\text{Effective Pen}$ against the Struck Zone's Active $\text{PR}$**:
+   - **Case A — Armor Stops Penetration ($\text{Effective Pen} \le \text{PR}$ or `Blunt`)**:
+     The blade or bullet does **not** perforate the skin (**Zero Bleed, `causes_bleed = false`**). However, kinetic momentum deforms the backface of the armor, inflicting **Behind-Armor Blunt Trauma (`BABT`)**:
+     $$\text{Blunt Trauma (BABT)} = \max(0,\; \text{Impulse} - \text{BTD})$$
+     where $\text{Impulse} = \text{Effective Raw Impact}$ for `Ballistic`, `Blunt`, and heavy choppers (`Axe`/`Kukri`/`Machete`), $\lfloor \text{Effective Raw Impact} / 2 \rfloor$ for stopped balanced `Cutting` blades, and $\lfloor \text{Effective Raw Impact} / 3 \rfloor$ for stopped `Impaling` thrusts. See **[Melee Combat §4.2 — Cutting, Impaling & Crushing Mechanics](melee_combat.md#42-cutting--slashing-impaling--stabbing--crushing--impact-mechanics)** for melee tissue/bleed/fracture resolution.
      - *Example*: Taking a **`7.62×39mm` AKM hit** (`Raw Impact = 9`, `Base Pen = 5`) on the chest of a **Level IV Ceramic Plate Carrier (`PR = 8, BTD = 5`)** with $\Delta M = 2$ (`Effective Pen = 6 <= 8`, `Effective Raw Impact = 10`):
        - The ceramic plate **stops the bullet** (`Zero Bleed` — saving the wearer from a fatal pierced heart/lung!).
        - However, the wearer suffers $\text{BABT} = 10 - 5 = \mathbf{5}$ (**Tier 2 Blunt Chest Trauma**: cracked rib, `-5` to `Force Cap`, `+1` `wound_shock_index`, and the ceramic plate cracks by `-1 PR` down to `PR 7`).

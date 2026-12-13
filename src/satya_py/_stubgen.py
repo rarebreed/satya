@@ -571,6 +571,7 @@ _STUBBED_WIRE_ENUMS: Final[tuple[str, ...]] = (
     "MapHoverCategory",
     "MapScalePreset",
     "MarginAggregation",
+    "MartialStyleId",
     "MaterialClass",
     "McpServerTier",
     "MessageVisibility",
@@ -590,6 +591,8 @@ _STUBBED_WIRE_ENUMS: Final[tuple[str, ...]] = (
     "SessionRole",
     "SpatialSensoryChannel",
     "StoreArchetype",
+    "StylePillarId",
+    "StylePillarTier",
     "SubstrateCounterplayAction",
     "SurfaceFeatureKind",
     "SurfaceShapeKind",
@@ -600,7 +603,11 @@ _STUBBED_WIRE_ENUMS: Final[tuple[str, ...]] = (
     "ToolDependency",
     "TradecraftChannelKind",
     "WallEdgeKind",
+    "WeaponBalanceProfile",
     "WeaponDamageType",
+    "WeaponErgonomicFamily",
+    "WeaponFamiliarityStatus",
+    "WeaponGripMode",
     "ZoningContext",
 )
 

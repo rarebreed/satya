@@ -25,7 +25,8 @@
         "5.8 Quantified Psyche, Behavioral Friction, and Social Combat",
         "5.9 Lifepath Grounding and Hierarchical Skill Prerequisites",
         "5.10 Anatomical Trauma, Wound Shock, and Fatigue Over Hit Points",
-        "5.11 The Tactical Triad (Tempo, Control, Force) Over Feat Bloat"
+        "5.11 The Tactical Triad (Tempo, Control, Force) Over Feat Bloat",
+        "5.12 Living Melee Engagement: Postures, Measure, Openings (*Suki*), Commitment Exposure & Martial Styles"
       ],
       "html_file": "design_philosophy.html"
     },
@@ -344,16 +345,18 @@
         "2.1 Tempo *(Speed, Footwork & Reach)*",
         "2.2 Control *(Precision, Limb Traps & Guard)*",
         "2.3 Force *(Kinetic Impact & Grounded Root)*",
+        "2.4 Guard-Retention vs. Commitment Exposure (`post_action_guard`)",
         "3. Canonical Unarmed Martial Arts & Armed Melee Techniques (`CombatTechniqueId`)",
         "3.1 Unarmed & Armed Melee Technique Catalog (`Control`, `Strike`, `Intercept`, `Maneuver`)",
         "3.2 The Six Core Tactical Triad Allocations (`TC`, `TF`, `CF`, `Pure T/C/F`)",
         "3.2 Focused Allocations (All-In Commitment)",
-        "3.3 Starting Combat Modes",
-        "4. Melee Weapons, Reach Tiers & Shields (`22`-Entry Catalog)",
+        "3.3 Active Combat Postures (`CombatPostureMode`) & Engagement",
+        "3.4 Probing, Openings (*Suki*) & Reflex Counters",
+        "4. Effective Reach ($R_{\\text{eff}}$), Standing + Ground Measure & Melee Weapons (`28`-Entry Catalog)",
         "4.1 Riot & Ballistic Shields (`shield_ballistic_protection`)",
-        "5. Complete Worked Examples",
-        "5.1 Worked Example 1: Heavy Street Bruiser (Viktor) vs. Trained Kickboxer (Elena)",
-        "5.2 Worked Example 2: Clinch, Off-Balancing (`Kuzushi`) & Hip Throw vs. `Root`"
+        "4.2 Cutting / Slashing, Impaling / Stabbing & Crushing / Impact Mechanics",
+        "4.3 Pillar-Driven Martial Style Builder, Weapon Ergonomic Familiarity & `N = 1..3` Curricula",
+        "5. Worked Play Examples"
       ],
       "html_file": "melee_combat.html"
     },

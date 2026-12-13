@@ -14,14 +14,11 @@ flowchart TD
     subgraph UnarmedMelee["Unarmed & Melee Combat Branch"]
         Brawl["<b>Brawling</b><br/>(TAL | FOR/SPD | Tier 0 — Starts N=1)<br/>[Access: Universal]"]
         StreetFight["<b>Street Fighting & Dirty Tricks</b><br/>(PHY | SPD/CRE | Tier 2)<br/>[Access: Illicit/Street]"]
-        Striking["<b>Boxing, Kickboxing & Striking</b><br/>(PHY | SPD/KIN | Tier 2)"]
-        Grapple["<b>Wrestling, Judo & BJJ Grappling</b><br/>(PHY | KIN/FOR | Tier 2)"]
-        Martial["<b>Systematized Martial Arts</b><br/>(PHY | KIN/DIS ≥ 10 | Tier 3)"]
+        Striking["<b>Martial Arts — Striking</b><br/>(PHY | SPD/KIN | Tier 2)"]
+        Grapple["<b>Grappling, Wrestling & Submissions</b><br/>(PHY | KIN/FOR | Tier 2)"]
+        ArmedWpn["<b>Armed Melee & Weapon Arts</b><br/>(PHY | SPD/DEX | Tier 1)<br/>Fencing, Kendo, Blades, Sticks & Polearms"]
+        Martial["<b>Systematized Martial Arts</b><br/>(PHY | KIN/DIS ≥ 10 | Tier 3)<br/>Silat, Kali/FMA, Savate, HEMA, MMA"]
         CQC["<b>Lethal Close-Quarters Combat (CQC)</b><br/>(PHY | SPD/KIN, Min DIS ≥ 11 | Tier 3)<br/>[Access: Restricted]"]
-        MeleeBasic["<b>Simple Melee Weapons (Club/Knife)</b><br/>(PHY | SPD/DEX | Tier 1)"]
-        KnifeFight["<b>Knife Fighting & Close Blades</b><br/>(PHY | SPD/DEX ≥ 10 | Tier 2)<br/>[Access: Illicit/Restricted]"]
-        Bludgeon["<b>Riot Batons & Impact Weapons</b><br/>(PHY | FOR/KIN | Tier 2)"]
-        Sword["<b>Fencing & Long Blades</b><br/>(PHY | SPD/KIN ≥ 10 | Tier 2)"]
     end
 
     subgraph RangedOrdnance["Ranged Weapons & Heavy Ordnance Branch"]
@@ -43,14 +40,10 @@ flowchart TD
     Brawl --> StreetFight
     Brawl --> Striking
     Brawl --> Grapple
-    Striking --> Martial
-    Grapple --> Martial
     Striking --> CQC
     Grapple --> CQC
-    MeleeBasic --> KnifeFight
-    MeleeBasic --> Bludgeon
-    MeleeBasic --> Sword
-    KnifeFight --> CQC
+    ArmedWpn --> CQC
+    Martial --> CQC
 
     Throw --> Grenade
     Pistol --> StreetShoot
@@ -69,14 +62,11 @@ flowchart TD
 | :--- | :---: | :--- | :---: | :---: | :--- | :--- | :---: |
 | **Brawling** | `TAL` | `Combat`, `Athletic` | `FOR/SPD` | — | None *(Starts at `N = 1`)* | `Universal` | `None` |
 | **Street Fighting & Dirty Tricks** | `PHY` | `Combat`, `Fieldcraft` | `SPD/CRE` | — | *Brawling* $\ge 2$ | `Illicit` | `Situational` |
-| **Boxing, Kickboxing & Striking** | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Brawling* $\ge 1$ | `Universal` | `Situational` |
-| **Wrestling, Judo & BJJ Grappling** | `PHY` | `Combat`, `Athletic` | `KIN/FOR` | `KIN 9, FOR 9` | *Brawling* $\ge 1$ | `Universal` | `None` |
-| **Systematized Martial Arts** | `PHY` | `Combat`, `Athletic` | `KIN/DIS` | `KIN 10, DIS 10, SPD 10` | *Striking* $\ge 2$ or *Grappling* $\ge 2$ | `Universal` | `None` |
-| **Lethal Close-Quarters Combat (CQC)** | `PHY` | `Combat` | `SPD/KIN` | `SPD 11, KIN 11, DIS 11` | *Striking* $\ge 2$, *Grappling* $\ge 2$, or *Knife Fighting* $\ge 2$ | `Restricted` | `Situational` |
-| **Simple Melee Weapons (Club/Knife)** | `PHY` | `Combat` | `SPD/DEX` | — | *Brawling* $\ge 1$ | `Universal` | `Mandatory` |
-| **Knife Fighting & Close Blades** | `PHY` | `Combat` | `SPD/DEX` | `DEX 10, SPD 10` | *Simple Melee Weapons* $\ge 2$ | `Illicit` / `Restricted` | `Mandatory` |
-| **Riot Batons & Impact Weapons** | `PHY` | `Combat` | `FOR/KIN` | `FOR 9` | *Simple Melee Weapons* $\ge 1$ | `Restricted` / `Illicit` | `Mandatory` |
-| **Fencing & Long Blades** | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 10, KIN 10, DEX 10` | *Simple Melee Weapons* $\ge 1$ | `Universal` | `Mandatory` |
+| **Martial Arts (Striking)** | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Situational` |
+| **Grappling, Wrestling & Submissions** | `PHY` | `Combat`, `Athletic` | `FOR/KIN` | `FOR 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Armed Melee & Weapon Arts** | `PHY` | `Combat`, `Athletic` | `SPD/DEX` | `SPD 9, DEX 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
+| **Systematized Martial Arts** | `PHY` | `Combat`, `Athletic` | `KIN/DIS` | `KIN 10, DIS 10, SPD 10` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` | `None` / `Situational` |
+| **Lethal Close-Quarters Combat (CQC)** | `PHY` | `Combat` | `SPD/KIN` | `SPD 11, KIN 11, DIS 11` | *Striking* $\ge 2$, *Grappling* $\ge 2$, *Armed Melee* $\ge 2$, or *Systematized* $\ge 2$ | `Restricted` | `Situational` |
 | **Throwing** | `TAL` | `Combat`, `Athletic` | `DEX/FOR` | — | None *(Starts at `N = 1`)* | `Universal` | `Situational` |
 | **Grenades & Thrown Explosives** | `PHY` | `Combat` | `DEX/DIS` | `DIS 9, FOR 8` | *Throwing* $\ge 2$ | `Restricted` / `Illicit` | `Mandatory` |
 | **Pistols & Revolvers (Semi-Auto/Manual)** | `PHY` | `Combat` | `DEX/SIG` | — | None | `Universal` / `Licensed` / `Illicit` | `Mandatory` |
@@ -95,9 +85,12 @@ flowchart TD
 > **Why *Precision Rifle / Sniping* Uses `DEX/FOC` (with `SIG >= 12, DIS >= 11` and *Trigonometry* $\ge 2$)**:
 > Shooting a rifle at 50 meters uses *Long Guns* (`DEX/SIG`). Engaging a target at 1,200 meters requires **Sight (`SIG >= 12`)** to resolve the target, **Trigonometry & Pre-Calculus (`N >= 2`)** (`ANA/INS`) to compute milliradian holdovers, Coriolis drift, and high-angle cosine corrections, **Discipline (`DIS >= 11`)** to remain motionless for hours, and **Dexterity + Focus (`DEX/FOC`)** to break the trigger between heartbeats. Similarly, controlling an automatic rifle or sear-modified machine pistol requires **Force (`FOR >= 10`)** (`DEX/FOR`) and `[Access: Restricted or Illicit]`.
 
-#### Martial Arts Style Specializations & Technique Unlock (`N = 1..3`)
+#### Pillar-Driven Martial Style Builder, Weapon Ergonomic Families & `N = 1..3` Curricula
 
-When a character advances a Tree 5 unarmed or melee skill (*Brawling*, *Boxing/Kickboxing/Striking*, *Wrestling/Judo/BJJ Grappling*, *Systematized Martial Arts*, *Lethal CQC*, or *Fencing/Blades/Polearms*), they select one or more **Martial Style Curricula (`MartialStyleId`)** (`Boxing`, `Karate/Taekwondo`, `Muay Thai`, `Wrestling`, `Judo/Sambo`, `BJJ`, `Silat Harimau/Buaya`, `Dumog/Kali FMA`, `MMA/CQC`, or `Armed Fencing/Blades`). Skill Level **`N`** governs which techniques are cleanly unlocked (`N = 1` fundamentals, `N = 2` core trained, `N = 3` advanced technical); technical mastery moves (`Parry`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm`) require style training, basic out-of-style physical moves suffer an Improvised penalty (`+4` $\Delta_{\text{ext}}$, `+2` `TC_decide`, `+2` Exposure), and ground-trained styles waive the `-4` Prone `Tempo Cap` penalty on the ground. See **[Melee Combat §4.2 — Martial Arts Style Curricula](../05-combat/melee_combat.md#42-martial-arts-style-curricula--skill-level-n-prerequisites)** for the complete 11-style curriculum matrix.
+When a character acquires a Tree 5 melee skill (*Brawling*, *Martial Arts — Striking*, *Grappling, Wrestling & Submissions*, *Armed Melee & Weapon Arts*, *Systematized Martial Arts*, or *Lethal CQC*), the skill's rank **`N`** sets their `2d20xN` dice pool and `Tactical Pool` ($P_{\text{base}} = C_{\text{combat}} + 3N$), while their **Martial Style Curriculum (`MartialStyleId` or custom `MartialStyleDefinition`)** defines which **Training Pillars** (`HandStriking`, `KickingFullLimb`, `ClinchAndThrows`, `GroundFighting`, `TrappingAndCounters`, `ArmedWeaponry`) and **Weapon Ergonomic Families** (`ShortBlades`, `SticksAndBatons`, `OneHandedHafted`, `OneHandedSwords`, `TwoHandedSwords`, `TwoHandedHeavyHafted`, `PolearmsAndStaves`, `Shields`) are unlocked at **`N = 1..3`**:
+- **Day-1 Pillar Fundamentals (`N = 1`)**: Primary pillars unlock their defining core moves immediately at `N = 1` (e.g., *Fencing* and *Kendo* unlock `Thrust`, `Swing`, and `Parry` at `N = 1` without unarmed prerequisites; *Kali/Eskrima* and *Silat* unlock blades/sticks/staves at `N = 1`; *Judo* unlocks `Throw` at `N = 1`).
+- **Separated Presets & Opt-In Ground Training**: *Dumog* (`Clinch + Trapping + Ground`) is separated from *Kali/Eskrima* (`Weapons-First + Trapping + Hands`, upright), and *Silat (Upright Cimande/Setia Hati)* is separated from *Silat Harimau/Buaya* (`Ground-Trained`).
+- **Weapon Weight & Balance Transfer**: Handling a weapon outside your style's trained **Ergonomic Families** incurs `+2` $\Delta_{\text{ext}}$ / `+1` `TC_act` for an **Ergonomic Cousin** (e.g., `Sabre` $\leftrightarrow$ `Katana`, or `Rattan Stick` $\leftrightarrow$ `1H Mace`), or `+4` $\Delta_{\text{ext}}$ / `+2` `TC_decide` / `+1` Exposure for a **Foreign** balance class. See **[Melee Combat §4.3 — Pillar-Driven Martial Style Builder & 16 Canonical Presets](../05-combat/melee_combat.md#43-pillar-driven-martial-style-builder-weapon-ergonomic-familiarity--n--13-curricula)** for the complete builder rules, budget, and preset matrix.
 
 ---
 

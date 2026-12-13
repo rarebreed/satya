@@ -241,7 +241,7 @@ impl StreetGangArchetype {
         let grants: &[(&str, usize)] = match self {
             Self::ShooterEnforcer => &[
                 ("pistols_handguns", 2),
-                ("short_blades_knife_fighting", 2),
+                ("armed_melee_weaponry", 2),
                 ("intimidation_coercion", 2),
             ],
             Self::BoostWheelman => {

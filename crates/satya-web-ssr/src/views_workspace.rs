@@ -471,6 +471,81 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                             TRIAD_POOL_NUMBER_INPUTS,
                             "window.satyaUpdateDrawerTriadPreview()",
                         )}
+                        <label class="ttrpg-advanced-control">
+                            <span>"Combat Posture"</span>
+                            <select
+                                id="ttrpg-combat-posture"
+                                onchange="window.satyaUpdateDrawerTriadPreview()"
+                            >
+                                {satya_engine::CombatPostureMode::ALL
+                                    .iter()
+                                    .copied()
+                                    .map(|p| {
+                                        let code = p.as_str();
+                                        let label = p.label();
+                                        let is_def = p == satya_engine::CombatPostureMode::Neutral;
+                                        view! { <option value=code selected=is_def>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="ttrpg-advanced-control">
+                            <span>"Measure Band"</span>
+                            <select
+                                id="ttrpg-melee-measure"
+                                onchange="window.satyaUpdateDrawerTriadPreview()"
+                            >
+                                {satya_engine::MeasureBand::ALL
+                                    .iter()
+                                    .copied()
+                                    .map(|m| {
+                                        let code = m.as_str();
+                                        let label = m.label();
+                                        let is_def = m == satya_engine::MeasureBand::Pocket;
+                                        view! { <option value=code selected=is_def>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="ttrpg-advanced-control">
+                            <span>"Opening (Suki)"</span>
+                            <select
+                                id="ttrpg-melee-opening"
+                                onchange="window.satyaUpdateDrawerTriadPreview()"
+                            >
+                                {satya_engine::OpeningTier::ALL
+                                    .iter()
+                                    .copied()
+                                    .map(|o| {
+                                        let code = o.as_str();
+                                        let label = o.label();
+                                        let is_def = o == satya_engine::OpeningTier::None;
+                                        view! { <option value=code selected=is_def>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="ttrpg-advanced-control">
+                            <span>"Martial Style"</span>
+                            <select
+                                id="ttrpg-martial-style"
+                                onchange="window.satyaUpdateDrawerTriadPreview()"
+                            >
+                                <option value="" selected>"Any / Unrestricted"</option>
+                                {satya_engine::canonical_martial_styles()
+                                    .iter()
+                                    .map(|s| {
+                                        let code = s.id.as_str();
+                                        let label = if s.ground_trained {
+                                            format!("{} [Ground]", s.name)
+                                        } else {
+                                            s.name.to_string()
+                                        };
+                                        view! { <option value=code>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
                     </div>
                     <div
                         id="ttrpg-triad-warning"

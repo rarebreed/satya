@@ -1125,9 +1125,9 @@ mod tests {
         assert!(bad.error.as_deref().is_some_and(|e| e.contains("CYBER")));
         assert_eq!(bad.valid_categories.as_ref().map(Vec::len), Some(10));
 
-        // Sheet-less lookup returns all 143 when queried by empty/category
+        // Sheet-less lookup returns all 142 when queried by empty/category
         let catalog = query_character_skills_digest(None, "", "");
-        assert_eq!(catalog.skill_count, 143);
+        assert_eq!(catalog.skill_count, 142);
         assert_eq!(
             catalog.available_categories.as_ref().map(BTreeMap::len),
             Some(10)
