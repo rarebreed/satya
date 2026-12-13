@@ -258,6 +258,16 @@ pub async fn get_session_gm_usage_handler(
         .await
     {
         Ok(mut body) => {
+            if let Some(cost_usd) = body
+                .get("session_total")
+                .and_then(|s| s.get("cost_usd"))
+                .and_then(|v| v.as_f64())
+            {
+                state
+                    .ai_guardrails
+                    .record_spend_usd(&session_id, cost_usd, true)
+                    .await;
+            }
             if let Some(obj) = body.as_object_mut() {
                 obj.insert("ok".to_string(), json!(true));
             }
@@ -1304,6 +1314,37 @@ pub async fn trigger_ai_gm_chat_reply(state: &SignalingAppState, trigger: AiGmTu
         });
 
     let resolved = resolve_session_ai_provider_config(state, vault_opt.as_ref());
+    let has_byok_key = resolved
+        .ephemeral_api_key_str()
+        .is_some_and(|k| !k.trim().is_empty());
+    let is_orchestrator = matches!(
+        trigger.triggering_player.role,
+        SessionRole::Gm | SessionRole::Host | SessionRole::SoloGm
+    );
+    if let Err(block) = state
+        .ai_guardrails
+        .check_and_record_turn(
+            trigger.session_id,
+            &trigger.triggering_player.user_id,
+            is_orchestrator,
+            has_byok_key,
+        )
+        .await
+    {
+        let notice = block.notice_message();
+        let target_ids = vec![trigger.triggering_player.user_id.clone()];
+        state
+            .send_private_system_notice(
+                trigger.session_id,
+                trigger.session_mode,
+                trigger.ai_gm,
+                &target_ids,
+                &notice,
+            )
+            .await;
+        return;
+    }
+
     let trace_id = Uuid::now_v7().simple().to_string();
     let root_span_id = Uuid::now_v7().simple().to_string()[..16].to_string();
 
@@ -1329,6 +1370,34 @@ pub async fn trigger_ai_gm_chat_reply(state: &SignalingAppState, trigger: AiGmTu
         parent_span_id: Some(root_span_id.clone()),
         lineage_id: Some(trigger.trigger_event_id.to_string()),
     };
+
+    if let Some(bridge_res) = state
+        .ai_agent_bridge
+        .dispatch_turn_if_connected(trigger.session_id, &trigger_payload)
+        .await
+    {
+        match bridge_res {
+            Ok(()) => return,
+            Err(err_msg) => {
+                tracing::warn!(
+                    session_id = %trigger.session_id,
+                    trace_id = %trace_id,
+                    "Local AI GM bridge dispatch failed: {err_msg}"
+                );
+                let target_ids = vec![trigger.triggering_player.user_id.clone()];
+                state
+                    .send_private_system_notice(
+                        trigger.session_id,
+                        trigger.session_mode,
+                        trigger.ai_gm,
+                        &target_ids,
+                        &format!("[Local AI GM Bridge Error] {err_msg}"),
+                    )
+                    .await;
+                return;
+            }
+        }
+    }
 
     let service_token = resolve_effective_gm_service_token(state).unwrap_or_default();
     let dispatch_res = if service_token.is_empty() {

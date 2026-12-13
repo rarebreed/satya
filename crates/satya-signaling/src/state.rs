@@ -1,8 +1,10 @@
 //! Shared application state (`SignalingAppState`), message target routing, WebSocket fanout,
 //! and session disconnect lifecycle processing for the Satya signaling server.
 
+use crate::ai_agent_bridge::AiAgentBridgeHub;
 use crate::ai_client::AiServiceClient;
 use crate::email_notifier::{EmailNotifier, build_email_notifier};
+use crate::gm_guardrails::AiGmGuardrailsManager;
 use crate::player_ai_api::SessionAiPlayerEntry;
 use crate::rate_limit::RateLimiter;
 use satya_schema::{
@@ -103,6 +105,10 @@ pub struct SignalingAppState {
     pub email_notifier: Arc<dyn EmailNotifier>,
     /// Shared pooled internal HTTP client for AI GM, AI Player, and Google Workspace calls.
     pub ai_client: AiServiceClient,
+    /// Session-scoped outbound reverse WebSocket bridge for user-hosted local AI GM servers.
+    pub ai_agent_bridge: AiAgentBridgeHub,
+    /// Per-session BYOK anti-abuse guardrails (pause switch, cooldowns, turn/spend caps).
+    pub ai_guardrails: AiGmGuardrailsManager,
     /// Configured AI Player agents per `session_id -> (player_user_id -> SessionAiPlayerEntry)`.
     pub ai_players: RwLock<HashMap<String, HashMap<String, SessionAiPlayerEntry>>>,
     /// Per-session autonomous AI rally scheduler state (`session_id -> SessionRallyState`).
@@ -142,6 +148,8 @@ impl SignalingAppState {
             rate_limiter: RateLimiter::new(),
             email_notifier,
             ai_client,
+            ai_agent_bridge: AiAgentBridgeHub::new(),
+            ai_guardrails: AiGmGuardrailsManager::new(),
             ai_players: RwLock::new(HashMap::new()),
             ai_rally_counters: RwLock::new(HashMap::new()),
         });

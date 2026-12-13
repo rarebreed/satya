@@ -441,6 +441,8 @@ async fn purge_session_records(state: &SignalingAppState, sid: &str) {
     state.active_sockets.write().await.remove(sid);
     state.ai_players.write().await.remove(sid);
     state.ai_rally_counters.write().await.remove(sid);
+    let _ = state.ai_agent_bridge.revoke_session(sid).await;
+    state.ai_guardrails.clear_session(sid).await;
     purge_saved_session_rows(state.auth.db_pool(), sid).await;
 }
 

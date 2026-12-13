@@ -240,6 +240,7 @@ pub async fn logout_all_handler(
     let disconnected_sessions = state.auth.revoke_all_user_tokens(&user.user_id).await;
     state.disconnect_account_sockets(&user.user_id).await;
     state.disconnect_user_session_sockets(&user.user_id).await;
+    state.ai_agent_bridge.revoke_user_tokens(&user.user_id).await;
 
     let mut disconnected_ids = Vec::with_capacity(disconnected_sessions.len());
     for summary in &disconnected_sessions {

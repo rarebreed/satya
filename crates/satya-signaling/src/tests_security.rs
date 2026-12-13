@@ -1640,6 +1640,68 @@ async fn test_phase1_httponly_cookie_auth_and_csrf_protection() {
         .unwrap();
     assert_eq!(valid_post.status(), StatusCode::OK);
 
+    // 5b. HTTP/2 `:authority` (no Host header) over HTTPS with matching Origin succeeds, including :443 normalization.
+    let h2_same_origin = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("https://192.168.1.50:3000/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .header(header::ORIGIN, "https://192.168.1.50:3000")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_same_origin.status(), StatusCode::OK);
+
+    let h2_default_port = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("https://app.satya.example:443/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .header(header::ORIGIN, "https://app.satya.example")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_default_port.status(), StatusCode::OK);
+
+    let h2_cross_origin = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("https://192.168.1.50:3000/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .header(header::ORIGIN, "https://evil.example")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(h2_cross_origin.status(), StatusCode::FORBIDDEN);
+    let h2_cross_body =
+        String::from_utf8(to_bytes(h2_cross_origin.into_body(), 1024 * 1024).await.unwrap().to_vec())
+            .unwrap();
+    assert!(h2_cross_body.contains("Cross-origin request rejected"));
+
     // 6. Logout via cookie clears Set-Cookie (Max-Age=0) and revokes the token.
     let logout_resp = app
         .clone()
@@ -1677,6 +1739,421 @@ async fn test_phase1_httponly_cookie_auth_and_csrf_protection() {
         .await
         .unwrap();
     assert_eq!(me_after.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_phase2_ai_agent_bridge_session_isolation_and_turn_dispatch() {
+    let h = TestHarness::with_config("satya_phase2_bridge", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+        // Intentionally point service_url to an unreachable port to prove bridge dispatch intercepts it.
+        cfg.ai_gm.service_url = "http://127.0.0.1:59997".to_string();
+        cfg.ai_gm.fail_fast_when_offline = true;
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+
+    let gm_a = state
+        .auth
+        .register_user("bridge_gm_a", "strong-pass-a-1", "Bridge GM A")
+        .await
+        .unwrap();
+    let gm_b = state
+        .auth
+        .register_user("bridge_gm_b", "strong-pass-b-1", "Bridge GM B")
+        .await
+        .unwrap();
+    let player_a = state
+        .auth
+        .register_user("bridge_player_a", "strong-pass-p-1", "Bridge Player A")
+        .await
+        .unwrap();
+
+    for (gm_tok, sid) in [
+        (&gm_a.auth_token, "bridge-sess-a"),
+        (&gm_b.auth_token, "bridge-sess-b"),
+    ] {
+        let cr = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/sessions/create")
+                    .header("Authorization", format!("Bearer {gm_tok}"))
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_vec(&json!({
+                            "session_id": sid,
+                            "session_password": "room-pw-1",
+                            "session_mode": "TTRPG",
+                            "role": "GM",
+                            "display_name": null,
+                            "enable_ai_gm": true
+                        }))
+                        .unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(cr.status(), StatusCode::OK);
+    }
+
+    // Player joins bridge-sess-a and cannot mint a bridge token (403).
+    let pj = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/join")
+                .header("Authorization", format!("Bearer {}", player_a.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "session_id": "bridge-sess-a",
+                        "session_password": "room-pw-1",
+                        "role": "PLAYER",
+                        "display_name": null
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pj.status(), StatusCode::OK);
+
+    let player_mint = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/bridge-sess-a/ai-agent/token")
+                .header("Authorization", format!("Bearer {}", player_a.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(player_mint.status(), StatusCode::FORBIDDEN);
+
+    // GM A mints a session-scoped agent token for bridge-sess-a.
+    let mint_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/bridge-sess-a/ai-agent/token")
+                .header("Authorization", format!("Bearer {}", gm_a.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(mint_resp.status(), StatusCode::OK);
+    let mint_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(mint_resp.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    let agent_tok = mint_json["token"].as_str().unwrap().to_string();
+    assert!(agent_tok.starts_with("satya_agent_") && agent_tok.len() >= 55);
+
+    // Token A accesses bridge-sess-a GM endpoints -> 200 OK.
+    let ctx_a = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/gm/sessions/bridge-sess-a/context")
+                .header("Authorization", format!("Bearer {agent_tok}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ctx_a.status(), StatusCode::OK);
+
+    // Token A CANNOT access bridge-sess-b GM endpoints -> 403 Forbidden.
+    let ctx_b = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/gm/sessions/bridge-sess-b/context")
+                .header("Authorization", format!("Bearer {agent_tok}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ctx_b.status(), StatusCode::FORBIDDEN);
+
+    let chat_b = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/gm/sessions/bridge-sess-b/chat")
+                .header("Authorization", format!("Bearer {agent_tok}"))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "visibility": "PUBLIC",
+                        "body": "hijack attempt"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(chat_b.status(), StatusCode::FORBIDDEN);
+
+    // Connected bridge socket receives TURN_TRIGGER without dialing HTTP service_url.
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(8);
+    let (cancel_tx, _cancel_rx) = tokio::sync::oneshot::channel::<()>();
+    let _conn_id = state
+        .ai_agent_bridge
+        .register_socket("bridge-sess-a", tx, cancel_tx)
+        .await;
+
+    let status_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/sessions/bridge-sess-a/ai-agent/status")
+                .header("Authorization", format!("Bearer {}", gm_a.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(status_resp.status(), StatusCode::OK);
+    let status_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(status_resp.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(status_json["has_token"], true);
+    assert_eq!(status_json["connected"], true);
+
+    let (ctx, _) = state
+        .auth
+        .get_session_gm_context("bridge-sess-a")
+        .await
+        .unwrap();
+    let ai_gm_part = ctx.ai_gm_participant.unwrap();
+    let player_part = ctx
+        .roster
+        .iter()
+        .find(|p| p.user_id == player_a.user_id)
+        .unwrap()
+        .clone();
+    crate::gm_api::trigger_ai_gm_chat_reply(
+        state,
+        crate::gm_api::AiGmTurnTrigger {
+            session_id: "bridge-sess-a",
+            session_mode: SessionMode::Ttrpg,
+            ai_gm: &ai_gm_part,
+            triggering_player: &player_part,
+            trigger_event_id: "ev-bridge-1",
+            trigger_kind: satya_schema::AiTurnTriggerKind::Chat,
+            visibility: satya_schema::MessageVisibility::Public,
+            channel_context: Some(satya_schema::ChannelContext::InCharacter),
+            context_text: "I inspect the vault door.",
+            roster: &ctx.roster,
+        },
+    )
+    .await;
+
+    let pushed = rx.recv().await.expect("expected TURN_TRIGGER frame on bridge");
+    let pushed_json: serde_json::Value = serde_json::from_str(&pushed).unwrap();
+    assert_eq!(pushed_json["type"], "TURN_TRIGGER");
+    assert_eq!(pushed_json["payload"]["session_id"], "bridge-sess-a");
+    assert_eq!(pushed_json["payload"]["trigger_event_id"], "ev-bridge-1");
+
+    // Revoking the token immediately rejects subsequent GM requests (401).
+    let del_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri("/api/sessions/bridge-sess-a/ai-agent/token")
+                .header("Authorization", format!("Bearer {}", gm_a.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(del_resp.status(), StatusCode::OK);
+
+    let ctx_after = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/gm/sessions/bridge-sess-a/context")
+                .header("Authorization", format!("Bearer {agent_tok}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ctx_after.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_phase2_byok_guardrails_pause_cooldown_turn_and_spend_caps() {
+    let h = TestHarness::with_config("satya_phase2_guardrails", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+
+    let gm = state
+        .auth
+        .register_user("guard_gm", "strong-pass-g-1", "Guard GM")
+        .await
+        .unwrap();
+    let player = state
+        .auth
+        .register_user("guard_player", "strong-pass-p-1", "Guard Player")
+        .await
+        .unwrap();
+
+    let cr = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/create")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "session_id": "guard-room-1",
+                        "session_password": "room-pw-1",
+                        "session_mode": "TTRPG",
+                        "role": "GM",
+                        "display_name": null,
+                        "enable_ai_gm": true
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cr.status(), StatusCode::OK);
+
+    // 1. Pause switch blocks dispatches.
+    let pause_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/guard-room-1/gm-config/guardrails")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "paused": true })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(pause_resp.status(), StatusCode::OK);
+    assert_eq!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &player.user_id, false, true)
+            .await,
+        Err(crate::gm_guardrails::AiGmGuardrailBlock::Paused)
+    );
+
+    // 2. Unpause + set max_turns=2, cooldown=60s, max_spend=0.50 USD.
+    let cfg_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/guard-room-1/gm-config/guardrails")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "paused": false,
+                        "per_player_cooldown_secs": 60,
+                        "max_turns_per_session": 2,
+                        "max_spend_usd": 0.50
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cfg_resp.status(), StatusCode::OK);
+
+    // First player trigger succeeds; immediate second player trigger hits cooldown.
+    assert!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &player.user_id, false, true)
+            .await
+            .is_ok()
+    );
+    assert!(matches!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &player.user_id, false, true)
+            .await,
+        Err(crate::gm_guardrails::AiGmGuardrailBlock::PlayerCooldown { .. })
+    ));
+
+    // GM (orchestrator) bypasses player cooldown and uses turn 2, then turn 3 hits TurnCapReached.
+    assert!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &gm.user_id, true, true)
+            .await
+            .is_ok()
+    );
+    assert_eq!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &gm.user_id, true, true)
+            .await,
+        Err(crate::gm_guardrails::AiGmGuardrailBlock::TurnCapReached { limit: 2 })
+    );
+
+    // 3. Raise turn cap, record 0.60 USD spend -> SpendCapReached blocks turn.
+    let raise_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/guard-room-1/gm-config/guardrails")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "max_turns_per_session": 100 })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(raise_resp.status(), StatusCode::OK);
+    state
+        .ai_guardrails
+        .record_spend_usd("guard-room-1", 0.60, true)
+        .await;
+    assert!(matches!(
+        state
+            .ai_guardrails
+            .check_and_record_turn("guard-room-1", &gm.user_id, true, true)
+            .await,
+        Err(crate::gm_guardrails::AiGmGuardrailBlock::SpendCapReached { .. })
+    ));
 }
 
 #[allow(dead_code)]

@@ -19,11 +19,13 @@ pub use satya_session_store::{
     UserAccount,
 };
 
+pub mod ai_agent_bridge;
 pub mod ai_client;
 pub mod api_auth;
 pub mod campaign_lore;
 pub mod campaigns;
 pub mod email_notifier;
+pub mod gm_guardrails;
 pub mod world_clocks;
 pub use world_clocks::*;
 pub mod characters;
@@ -47,11 +49,13 @@ pub mod tls;
 pub mod ws;
 pub mod ws_notifications;
 
+pub use ai_agent_bridge::*;
 pub use campaigns::*;
 pub use characters::*;
 pub use email_notifier::*;
 pub use gm_api::*;
 pub use gm_docs::*;
+pub use gm_guardrails::*;
 pub use gm_persistence::*;
 pub use http_handlers::*;
 pub use map_handlers::*;
@@ -214,6 +218,19 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             "/api/sessions/:session_id/gm-config/usage",
             get(get_session_gm_usage_handler),
         )
+        .route(
+            "/api/sessions/:session_id/gm-config/guardrails",
+            get(get_session_gm_guardrails_handler).post(update_session_gm_guardrails_handler),
+        )
+        .route(
+            "/api/sessions/:session_id/ai-agent/token",
+            post(issue_ai_agent_token_handler).delete(revoke_ai_agent_token_handler),
+        )
+        .route(
+            "/api/sessions/:session_id/ai-agent/status",
+            get(get_ai_agent_status_handler),
+        )
+        .route("/ws/ai-agent", get(ws_ai_agent_handler))
         .route(
             "/api/sessions/:session_id/docs",
             get(list_session_gm_docs_handler).post(submit_session_gm_doc_handler),

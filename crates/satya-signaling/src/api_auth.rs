@@ -214,7 +214,11 @@ fn is_mutating_method(method: &Method) -> bool {
     !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
 }
 
-fn verify_cookie_csrf(method: Option<&Method>, headers: &HeaderMap) -> Result<(), ApiError> {
+fn verify_cookie_csrf(
+    method: Option<&Method>,
+    headers: &HeaderMap,
+    uri_authority: Option<&str>,
+) -> Result<(), ApiError> {
     let requires_csrf = method.is_none_or(is_mutating_method);
     if !requires_csrf {
         return Ok(());
@@ -228,7 +232,7 @@ fn verify_cookie_csrf(method: Option<&Method>, headers: &HeaderMap) -> Result<()
             "Missing CSRF header for cookie-authenticated request",
         ));
     }
-    if let Err((_, msg)) = crate::security::verify_ws_origin(headers) {
+    if let Err((_, msg)) = crate::security::verify_http_same_origin(headers, uri_authority) {
         return Err(ApiError::forbidden(msg));
     }
     Ok(())
@@ -238,6 +242,7 @@ async fn verify_auth_from_parts(
     state: &SignalingAppState,
     method: Option<&Method>,
     headers: &HeaderMap,
+    uri_authority: Option<&str>,
 ) -> Result<(UserAccount, String, AuthTransport), ApiError> {
     if let Some(auth_hdr) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()) {
         let user = state
@@ -249,7 +254,7 @@ async fn verify_auth_from_parts(
     }
 
     if let Some(cookie_tok) = extract_cookie_token(headers) {
-        verify_cookie_csrf(method, headers)?;
+        verify_cookie_csrf(method, headers, uri_authority)?;
         let user = state
             .auth
             .verify_auth_token(&cookie_tok)
@@ -266,7 +271,7 @@ pub async fn verify_bearer_user(
     state: &SignalingAppState,
     headers: &HeaderMap,
 ) -> Result<UserAccount, ApiError> {
-    verify_auth_from_parts(state, None, headers)
+    verify_auth_from_parts(state, None, headers, None)
         .await
         .map(|(u, _, _)| u)
 }
@@ -289,6 +294,56 @@ pub fn verify_ai_service_headers(
     Ok(())
 }
 
+/// Extracts the target `session_id` from session-scoped `/api/gm/sessions/:id/...`
+/// or `/api/sessions/:id/...` paths (excluding non-session verbs like `create` or `resume`).
+#[must_use]
+pub fn extract_session_id_from_api_path(path: &str) -> Option<&str> {
+    if let Some(rest) = path.strip_prefix("/api/gm/sessions/") {
+        let sid = rest.split('/').next().unwrap_or("").trim();
+        return (!sid.is_empty()).then_some(sid);
+    }
+    if let Some(rest) = path.strip_prefix("/api/sessions/") {
+        let sid = rest.split('/').next().unwrap_or("").trim();
+        if !sid.is_empty()
+            && !matches!(
+                sid,
+                "create" | "join" | "leave" | "saved" | "resume" | "import"
+            )
+        {
+            return Some(sid);
+        }
+    }
+    None
+}
+
+/// Verifies either the global internal AI service token OR a session-scoped `satya_agent_*`
+/// local AI GM bridge token strictly bound to the session ID in `path`.
+pub async fn verify_ai_service_or_agent_headers(
+    state: &SignalingAppState,
+    headers: &HeaderMap,
+    path: &str,
+) -> Result<(), ApiError> {
+    if verify_ai_service_headers(state, headers).is_ok() {
+        return Ok(());
+    }
+    let auth_hdr = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .ok_or_else(|| ApiError::unauthorized("Missing Authorization header for GM service"))?;
+    let clean = auth_hdr.strip_prefix("Bearer ").unwrap_or(auth_hdr).trim();
+    if !clean.starts_with("satya_agent_") {
+        return Err(ApiError::unauthorized("Invalid AI GM service_token"));
+    }
+    let target_sid = extract_session_id_from_api_path(path).ok_or_else(|| {
+        ApiError::forbidden("AI agent token can only access its bound session endpoints")
+    })?;
+    state
+        .ai_agent_bridge
+        .verify_token_for_session(clean, target_sid)
+        .await?;
+    Ok(())
+}
+
 /// Axum extractor authenticating any registered user via `Authorization: Bearer <token>`.
 pub struct AuthUser(pub UserAccount);
 
@@ -300,8 +355,9 @@ impl FromRequestParts<Arc<SignalingAppState>> for AuthUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
+        let uri_auth = parts.uri.authority().map(|a| a.as_str());
         let (user, _, _) =
-            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers, uri_auth).await?;
         Ok(Self(user))
     }
 }
@@ -324,8 +380,9 @@ impl FromRequestParts<Arc<SignalingAppState>> for AuthBearer {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
+        let uri_auth = parts.uri.authority().map(|a| a.as_str());
         let (user, header_value, transport) =
-            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers, uri_auth).await?;
         Ok(Self {
             user,
             header_value,
@@ -345,8 +402,9 @@ impl FromRequestParts<Arc<SignalingAppState>> for AdminUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
+        let uri_auth = parts.uri.authority().map(|a| a.as_str());
         let (user, _, _) =
-            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers, uri_auth).await?;
         if user.account_role != AccountRole::Admin {
             return Err(ApiError::forbidden("Admin privilege required"));
         }
@@ -365,8 +423,9 @@ impl FromRequestParts<Arc<SignalingAppState>> for HostUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
+        let uri_auth = parts.uri.authority().map(|a| a.as_str());
         let (user, _, _) =
-            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers, uri_auth).await?;
         if !user.account_role.can_host_sessions() {
             return Err(ApiError::forbidden(
                 "GM or Admin account role required to perform this action",
@@ -387,7 +446,7 @@ impl FromRequestParts<Arc<SignalingAppState>> for AiServiceAuth {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        verify_ai_service_headers(state, &parts.headers)?;
+        verify_ai_service_or_agent_headers(state, &parts.headers, parts.uri.path()).await?;
         Ok(Self)
     }
 }
@@ -444,11 +503,15 @@ impl FromRequestParts<Arc<SignalingAppState>> for CallerIdentity {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        if verify_ai_service_headers(state, &parts.headers).is_ok() {
+        if verify_ai_service_or_agent_headers(state, &parts.headers, parts.uri.path())
+            .await
+            .is_ok()
+        {
             return Ok(Self::AiService);
         }
+        let uri_auth = parts.uri.authority().map(|a| a.as_str());
         let (user, _, _) =
-            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers, uri_auth).await?;
         Ok(Self::Human(user))
     }
 }

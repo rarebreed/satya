@@ -28,6 +28,9 @@ OFFLINE_SIGNALING_VALUES: Final[frozenset[str]] = frozenset(
 _OFFLINE_OVERRIDE_VAR: ContextVar[bool | None] = ContextVar(
     "satya_offline_signaling_override", default=None
 )
+_BRIDGE_OVERRIDE_VAR: ContextVar[tuple[str, str] | None] = ContextVar(
+    "satya_agent_bridge_override", default=None
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +113,20 @@ def offline_signaling_scope(enabled: bool = True) -> Iterator[None]:
         _OFFLINE_OVERRIDE_VAR.reset(tok)
 
 
+@contextmanager
+def signaling_agent_scope(base_url: str, agent_token: str) -> Iterator[None]:
+    """Scope outbound signaling HTTP callbacks and bearer auth to a cloud bridge `(base_url, agent_token)`."""
+    clean_url = (base_url or "").strip().rstrip("/")
+    clean_tok = (agent_token or "").strip()
+    if not clean_url or not clean_tok:
+        raise ValueError("Both base_url and agent_token are required for signaling_agent_scope")
+    tok = _BRIDGE_OVERRIDE_VAR.set((clean_url, clean_tok))
+    try:
+        yield
+    finally:
+        _BRIDGE_OVERRIDE_VAR.reset(tok)
+
+
 def repo_root() -> Path:
     """Return the workspace repository root directory."""
     return Path(__file__).resolve().parent.parent.parent
@@ -132,6 +149,9 @@ def signaling_base_url() -> str:
     """Resolve `SATYA_SIGNALING_URL` (`""` when explicitly disabled/offline)."""
     if _OFFLINE_OVERRIDE_VAR.get() is True:
         return ""
+    bridge = _BRIDGE_OVERRIDE_VAR.get()
+    if bridge is not None:
+        return bridge[0]
     raw_env = os.environ.get("SATYA_SIGNALING_URL")
     hint = _TRANSPORT_HINT_VAR.get()
     if raw_env is not None:
@@ -238,6 +258,9 @@ def signaling_client_kwargs(url: str, timeout: float) -> dict[str, Any]:
 
 def gm_service_token() -> str:
     """Resolve the shared internal GM/Player signaling service bearer token (empty if unconfigured)."""
+    bridge = _BRIDGE_OVERRIDE_VAR.get()
+    if bridge is not None:
+        return bridge[1]
     for env_key in ("SATYA_AI_GM_SERVICE_TOKEN", "SATYA_GM_SERVICE_TOKEN"):
         env_tok = os.environ.get(env_key, "").strip()
         if env_tok:

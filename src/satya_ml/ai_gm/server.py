@@ -570,6 +570,16 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Run standalone without satya-signaling (`SATYA_SIGNALING_URL=offline`)",
     )
+    parser.add_argument(
+        "--connect-cloud",
+        default=os.environ.get("SATYA_CLOUD_URL", ""),
+        help="Connect outbound via wss:// reverse bridge to a cloud Satya server instead of listening locally",
+    )
+    parser.add_argument(
+        "--agent-token",
+        default=os.environ.get("SATYA_AI_AGENT_TOKEN", ""),
+        help="Session-scoped satya_agent_* token for --connect-cloud mode",
+    )
     args = parser.parse_args(argv)
     if args.standalone:
         os.environ["SATYA_SIGNALING_URL"] = "offline"
@@ -587,6 +597,25 @@ def main(argv: list[str] | None = None) -> None:
             file_cfg=file_cfg,
             restart_if_running=bool(args.restart_ollama),
         )
+    cloud_url = (args.connect_cloud or "").strip()
+    if cloud_url:
+        import asyncio
+        from satya_ml.ai_gm.bridge_client import run_cloud_bridge
+
+        agent_token = (args.agent_token or "").strip()
+        if not agent_token:
+            parser.error("--agent-token (or SATYA_AI_AGENT_TOKEN) is required with --connect-cloud")
+        logger.info(
+            "Starting Satya AI GM in outbound cloud bridge mode -> %s (default_model=%s/%s)",
+            cloud_url,
+            default_provider,
+            file_cfg.get("reasoning_model", "gemma4:12b"),
+        )
+        try:
+            asyncio.run(run_cloud_bridge(cloud_url, agent_token))
+        except KeyboardInterrupt:
+            logger.info("Local AI GM cloud bridge stopped.")
+        return
     logger.info(
         "Starting Satya AI GM server on http://%s:%d (log_level=%s, default_model=%s/%s, checkpointer=%s)",
         host,

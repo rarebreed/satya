@@ -30,33 +30,87 @@ pub const MAX_WS_CHAT_BODY_BYTES: usize = 16 * 1024;
 /// Maximum byte length for a WebRTC SDP/ICE relay payload (64 KiB).
 pub const MAX_WS_WEBRTC_PAYLOAD_BYTES: usize = 64 * 1024;
 
-/// Extracts `host[:port]` authority (lowercased) from an HTTP `Origin` header value.
-fn origin_authority(origin_hdr: &str) -> Option<String> {
+/// Extracts `(scheme, host[:port])` (lowercased) from an HTTP `Origin` header value.
+fn origin_scheme_and_authority(origin_hdr: &str) -> Option<(&'static str, String)> {
     let trimmed = origin_hdr.trim().trim_end_matches('/');
-    let rest = trimmed
-        .strip_prefix("https://")
-        .or_else(|| trimmed.strip_prefix("http://"))?;
+    let (scheme, rest) = if let Some(r) = trimmed.strip_prefix("https://") {
+        ("https", r)
+    } else {
+        ("http", trimmed.strip_prefix("http://")?)
+    };
     let auth = rest.split('/').next()?;
     if auth.is_empty() || auth.contains('@') {
         None
     } else {
-        Some(auth.to_ascii_lowercase())
+        Some((scheme, auth.to_ascii_lowercase()))
     }
 }
 
-/// Validates the `Origin` header on WebSocket upgrades against the request `Host` header
-/// and optional `SATYA_ALLOWED_ORIGINS` allowlist.
-pub fn verify_ws_origin(headers: &HeaderMap) -> Result<(), (StatusCode, &'static str)> {
+/// Normalizes an HTTP `host[:port]` authority for `scheme`, stripping redundant default ports
+/// (`:443` for `https`, `:80` for `http`).
+fn normalize_authority_for_scheme(authority: &str, scheme: &str) -> String {
+    let lower = authority.trim().to_ascii_lowercase();
+    match scheme {
+        "https" => lower.strip_suffix(":443").unwrap_or(&lower).to_string(),
+        "http" => lower.strip_suffix(":80").unwrap_or(&lower).to_string(),
+        _ => lower,
+    }
+}
+
+fn resolve_request_authority(headers: &HeaderMap, uri_authority: Option<&str>) -> String {
+    if crate::rate_limit::trusted_proxy_hops() > 0
+        && let Some(xfh) = headers
+            .get("x-forwarded-host")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(',').next())
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+    {
+        return xfh;
+    }
+    if let Some(host) = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .map(|h| h.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+    {
+        return host;
+    }
+    uri_authority
+        .map(|a| a.trim().to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+struct OriginCheckMessages {
+    null_origin: &'static str,
+    invalid_origin: &'static str,
+    rejected: &'static str,
+}
+
+const WS_ORIGIN_MESSAGES: OriginCheckMessages = OriginCheckMessages {
+    null_origin: "WebSocket Origin 'null' is forbidden",
+    invalid_origin: "Invalid WebSocket Origin header",
+    rejected: "Cross-origin WebSocket upgrade rejected",
+};
+
+const HTTP_ORIGIN_MESSAGES: OriginCheckMessages = OriginCheckMessages {
+    null_origin: "Origin 'null' is forbidden",
+    invalid_origin: "Invalid Origin header",
+    rejected: "Cross-origin request rejected",
+};
+
+fn verify_origin_with_authority(
+    headers: &HeaderMap,
+    uri_authority: Option<&str>,
+    msgs: &OriginCheckMessages,
+) -> Result<(), (StatusCode, &'static str)> {
     let Some(raw_origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else {
         // Non-browser clients (CLI/tests) typically omit `Origin`; when present, it must match.
         return Ok(());
     };
     let origin_clean = raw_origin.trim().trim_end_matches('/');
     if origin_clean.eq_ignore_ascii_case("null") {
-        return Err((
-            StatusCode::FORBIDDEN,
-            "WebSocket Origin 'null' is forbidden",
-        ));
+        return Err((StatusCode::FORBIDDEN, msgs.null_origin));
     }
 
     if let Ok(allowed_env) = std::env::var("SATYA_ALLOWED_ORIGINS") {
@@ -70,28 +124,41 @@ pub fn verify_ws_origin(headers: &HeaderMap) -> Result<(), (StatusCode, &'static
         }
     }
 
-    let Some(origin_auth) = origin_authority(origin_clean) else {
-        return Err((StatusCode::FORBIDDEN, "Invalid WebSocket Origin header"));
+    let Some((origin_scheme, origin_auth)) = origin_scheme_and_authority(origin_clean) else {
+        return Err((StatusCode::FORBIDDEN, msgs.invalid_origin));
     };
-    let host_auth = headers
-        .get(header::HOST)
-        .and_then(|v| v.to_str().ok())
-        .map(|h| h.trim().to_ascii_lowercase())
-        .unwrap_or_default();
+    let host_auth = resolve_request_authority(headers, uri_authority);
 
-    if !host_auth.is_empty() && origin_auth == host_auth {
+    if !host_auth.is_empty()
+        && normalize_authority_for_scheme(&origin_auth, origin_scheme)
+            == normalize_authority_for_scheme(&host_auth, origin_scheme)
+    {
         Ok(())
     } else {
-        Err((
-            StatusCode::FORBIDDEN,
-            "Cross-origin WebSocket upgrade rejected",
-        ))
+        Err((StatusCode::FORBIDDEN, msgs.rejected))
     }
+}
+
+/// Validates the `Origin` header on WebSocket upgrades against the request `Host` / HTTP/2
+/// `:authority` and optional `SATYA_ALLOWED_ORIGINS` allowlist.
+pub fn verify_ws_origin(headers: &HeaderMap) -> Result<(), (StatusCode, &'static str)> {
+    verify_origin_with_authority(headers, None, &WS_ORIGIN_MESSAGES)
+}
+
+/// Validates a cookie-authenticated HTTP request's `Origin` header against `Host`, HTTP/2
+/// `:authority`, or trusted `X-Forwarded-Host` and optional `SATYA_ALLOWED_ORIGINS`.
+pub fn verify_http_same_origin(
+    headers: &HeaderMap,
+    uri_authority: Option<&str>,
+) -> Result<(), (StatusCode, &'static str)> {
+    verify_origin_with_authority(headers, uri_authority, &HTTP_ORIGIN_MESSAGES)
 }
 
 /// Route-level Axum middleware rejecting cross-origin WebSocket upgrades before `WebSocketUpgrade` extraction.
 pub async fn ws_origin_guard_middleware(req: Request, next: Next) -> Response {
-    if let Err(err_resp) = verify_ws_origin(req.headers()) {
+    let uri_auth = req.uri().authority().map(|a| a.as_str());
+    if let Err(err_resp) = verify_origin_with_authority(req.headers(), uri_auth, &WS_ORIGIN_MESSAGES)
+    {
         return err_resp.into_response();
     }
     next.run(req).await

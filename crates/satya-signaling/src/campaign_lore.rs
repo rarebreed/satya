@@ -261,18 +261,14 @@ async fn authorize_session_lore_viewer(
     if sid.is_empty() {
         return Err(ApiError::bad_request("session_id cannot be empty"));
     }
-    let caller = if crate::api_auth::verify_ai_service_headers(state, headers).is_ok() {
+    let lore_path = format!("/api/sessions/{sid}/lore");
+    let caller = if crate::api_auth::verify_ai_service_or_agent_headers(state, headers, &lore_path)
+        .await
+        .is_ok()
+    {
         CallerIdentity::AiService
     } else {
-        let auth_hdr = headers
-            .get(axum::http::header::AUTHORIZATION)
-            .and_then(|h| h.to_str().ok())
-            .ok_or_else(|| ApiError::unauthorized("Missing Authorization header"))?;
-        let user = state
-            .auth
-            .verify_auth_token(auth_hdr)
-            .await
-            .ok_or_else(|| ApiError::unauthorized("Invalid or expired auth token"))?;
+        let user = crate::api_auth::verify_bearer_user(state, headers).await?;
         CallerIdentity::Human(user)
     };
     let access = SessionAccess::resolve(state, sid, &caller).await?;

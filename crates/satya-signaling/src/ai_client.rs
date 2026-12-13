@@ -2,9 +2,13 @@
 //! resolution for FastAPI LangGraph services (`/internal/ai-gm/*`, `/internal/ai-player/*`) and
 //! Google Workspace API fetches.
 
+use std::collections::HashSet;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::Client;
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use satya_schema::{AiGmTurnTriggerRequest, AiPlayerTurnTriggerRequest, AiProviderKind};
 use satya_session_store::{SessionAiGmVault, validation::parse_http_origin};
 use serde::Serialize;
@@ -20,6 +24,125 @@ pub struct SignalingTlsHint {
     pub port: u16,
     /// Base64-encoded public DER bytes of the server's leaf TLS certificate.
     pub leaf_cert_der_b64: String,
+}
+
+/// Returns `true` if `host` is a known cloud instance metadata hostname (GCP, AWS, Azure, etc.).
+#[must_use]
+pub fn is_blocked_metadata_hostname(host: &str) -> bool {
+    let clean = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    matches!(
+        clean.as_str(),
+        "metadata" | "metadata.google.internal" | "metadata.goog" | "instance-data"
+    ) || clean.ends_with(".google.internal")
+}
+
+/// Returns `true` if `ip` (after canonicalizing IPv4-mapped IPv6 addresses) must be blocked
+/// by outbound SSRF protections.
+#[must_use]
+pub fn is_ssrf_blocked_ip(ip: IpAddr, allow_loopback: bool) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => {
+            let oct = v4.octets();
+            let is_cgnat = oct[0] == 100 && (64..=127).contains(&oct[1]);
+            if v4.is_unspecified()
+                || v4.is_link_local()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+                || is_cgnat
+            {
+                return true;
+            }
+            if !allow_loopback && (v4.is_loopback() || v4.is_private()) {
+                return true;
+            }
+            false
+        }
+        IpAddr::V6(v6) => {
+            let seg0 = v6.segments()[0];
+            let is_link_local = (seg0 & 0xffc0) == 0xfe80;
+            let is_ula = (seg0 & 0xfe00) == 0xfc00;
+            if v6.is_unspecified() || v6.is_multicast() || is_link_local {
+                return true;
+            }
+            if !allow_loopback && (v6.is_loopback() || is_ula) {
+                return true;
+            }
+            false
+        }
+    }
+}
+
+/// DNS-rebinding-resistant resolver attached to [`AiServiceClient`].
+///
+/// Validates all resolved socket IP addresses at connect time so hostnames cannot pass URL
+/// validation on a public IP and then rebind to `169.254.169.254` or internal VPC addresses.
+#[derive(Debug, Clone)]
+pub struct SafeDnsResolver {
+    allowed_private_hosts: Arc<HashSet<String>>,
+}
+
+impl SafeDnsResolver {
+    /// Builds a [`SafeDnsResolver`] allowing loopback and any hosts listed in
+    /// `SATYA_ALLOW_PRIVATE_AI_HOSTS` (comma-separated).
+    #[must_use]
+    pub fn from_env() -> Self {
+        let mut hosts = HashSet::from([
+            "localhost".to_string(),
+            "127.0.0.1".to_string(),
+            "::1".to_string(),
+        ]);
+        if let Ok(extra) = std::env::var("SATYA_ALLOW_PRIVATE_AI_HOSTS") {
+            for entry in extra.split(',') {
+                let clean = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+                if !clean.is_empty() && !is_blocked_metadata_hostname(&clean) {
+                    hosts.insert(clean);
+                }
+            }
+        }
+        Self {
+            allowed_private_hosts: Arc::new(hosts),
+        }
+    }
+}
+
+impl Resolve for SafeDnsResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().trim().trim_end_matches('.').to_ascii_lowercase();
+        let allowed_private = self.allowed_private_hosts.clone();
+        Box::pin(async move {
+            if is_blocked_metadata_hostname(&host) {
+                return Err(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("SSRF blocked cloud metadata host '{host}'"),
+                )) as Box<dyn std::error::Error + Send + Sync>);
+            }
+            let allow_loopback = allowed_private.contains(&host);
+            let resolved: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), 0))
+                .await
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?
+                .collect();
+            if resolved.is_empty() {
+                return Err(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    format!("DNS resolution returned no addresses for '{host}'"),
+                )) as Box<dyn std::error::Error + Send + Sync>);
+            }
+            for addr in &resolved {
+                if is_ssrf_blocked_ip(addr.ip(), allow_loopback) {
+                    return Err(Box::new(std::io::Error::new(
+                        std::io::ErrorKind::PermissionDenied,
+                        format!(
+                            "SSRF blocked resolved address '{}' for host '{host}'",
+                            addr.ip()
+                        ),
+                    )) as Box<dyn std::error::Error + Send + Sync>);
+                }
+            }
+            let iter: Addrs = Box::new(resolved.into_iter());
+            Ok(iter)
+        })
+    }
 }
 
 /// Reusable HTTP connection-pooled client for calling Python FastAPI AI GM / AI Player endpoints
@@ -47,10 +170,11 @@ pub struct InternalPostOptions<'a> {
 }
 
 impl AiServiceClient {
-    /// Builds the pooled HTTP/1.1+TLS client once at server startup.
+    /// Builds the pooled HTTP/1.1+TLS client once at server startup with DNS-rebinding SSRF protection.
     #[must_use]
     pub fn new() -> Self {
         let http = Client::builder()
+            .dns_resolver(Arc::new(SafeDnsResolver::from_env()))
             .pool_max_idle_per_host(16)
             .pool_idle_timeout(Duration::from_secs(90))
             .build()
@@ -464,5 +588,35 @@ mod tests {
         assert!(tls_req.contains("x-satya-signaling-tls: 1\r\n"));
         assert!(tls_req.contains("x-satya-signaling-port: 3443\r\n"));
         assert!(tls_req.contains("x-satya-signaling-cert-b64: aqid\r\n"));
+    }
+
+    #[test]
+    fn ssrf_guard_blocks_metadata_link_local_cgnat_and_ipv4_mapped_addresses() {
+        let metadata: IpAddr = "169.254.169.254".parse().unwrap();
+        let mapped_metadata: IpAddr = "::ffff:169.254.169.254".parse().unwrap();
+        let v6_ll: IpAddr = "fe80::1".parse().unwrap();
+        let cgnat: IpAddr = "100.64.0.1".parse().unwrap();
+        let unspec: IpAddr = "0.0.0.0".parse().unwrap();
+        let priv_10: IpAddr = "10.0.0.5".parse().unwrap();
+        let mapped_priv: IpAddr = "::ffff:192.168.1.10".parse().unwrap();
+        let loopback: IpAddr = "127.0.0.1".parse().unwrap();
+        let public_ip: IpAddr = "142.250.80.46".parse().unwrap();
+
+        assert!(is_ssrf_blocked_ip(metadata, true));
+        assert!(is_ssrf_blocked_ip(mapped_metadata, true));
+        assert!(is_ssrf_blocked_ip(v6_ll, true));
+        assert!(is_ssrf_blocked_ip(cgnat, true));
+        assert!(is_ssrf_blocked_ip(unspec, true));
+
+        assert!(is_ssrf_blocked_ip(priv_10, false));
+        assert!(is_ssrf_blocked_ip(mapped_priv, false));
+        assert!(is_ssrf_blocked_ip(loopback, false));
+        assert!(!is_ssrf_blocked_ip(loopback, true));
+        assert!(!is_ssrf_blocked_ip(public_ip, false));
+
+        assert!(is_blocked_metadata_hostname("metadata.google.internal"));
+        assert!(is_blocked_metadata_hostname("foo.google.internal."));
+        assert!(is_blocked_metadata_hostname("metadata"));
+        assert!(!is_blocked_metadata_hostname("api.openai.com"));
     }
 }
