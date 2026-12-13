@@ -6,6 +6,8 @@
 
 ## 1. Scene Opening: The Service Alley Behind St. Jude Annex
 
+![Service Alley Behind St. Jude Annex — Mateo picking the loading-bay deadbolt under a dim amber sodium lamp while Linnea watches the alley corner and Amara checks the fire-escape ladder](../assets/159_st_jude_alley_brownout_lock_style_c.jpg)
+
 Rain slicks the cracked asphalt behind the closed St. Jude Diagnostic Clinic Annex (`11:40 PM`, Seattle South End). A rolling grid brownout has knocked out the alley streetlights, leaving only the dull amber glow of a backup diesel generator behind a chain-link fence.
 
 Inside the annex basement sits a cold-storage diagnostic rack that *Satyang* suspects holds un-clamped AI patient logs—evidence that *Translucent* contractors quietly silenced before a federal inspection.
@@ -161,6 +163,8 @@ Maya flips her notebook to show how ties work:
 
 ### 4.3 Vignette C: **Floor Breach** (`Y_n < 2`)
 
+![Floor Breach: Snapped Hook Pick — Rain-wet gloved hands freezing as a steel hook pick tip snaps inside a commercial deadbolt under red penlight](../assets/160_floor_breach_snapped_pick_style_c.jpg)
+
 "Hold on," Sam says, pointing at the cascade table. "What is a **Floor Breach (`Y_n < 2`)**?"
 
 "Watch what happens when an exhausted or unlucky character pushes through a terrible stumble," Maya explains:
@@ -213,6 +217,8 @@ Devon stares. "Wait—*my* miss turns into a **success**?!"
 ---
 
 ## 5. Teamwork (`KNO -> PHY`), Snowball Stakes & Extended Clocks
+
+![Teamwork (KNO to PHY) Keypad Relay Bypass — Linnea tracing the schematic on her ruggedized tablet while Mateo clips a micro-jumper inside the open alarm box](../assets/161_teamwork_keypad_relay_bypass_style_c.jpg)
 
 Before they slip inside the unlocked steel door, Elena checks the interior keypad alarm box humming faintly by the doorframe. "Wait—what if I use *Cybersecurity* ([KNO](../ttrpg/03-character/skills_and_trees.md "Knowledge Skill — analytical, technical, or academic skills")) to map the relay pinout first so Mateo's bypass ([PHY](../ttrpg/03-character/skills_and_trees.md "Physical Skill — hands-on motor and field skills")) gets an easier shot?"
 

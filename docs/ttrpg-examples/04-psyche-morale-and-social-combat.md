@@ -48,6 +48,8 @@ Elena immediately decides Linnea hands the terrified kid a bottled water, waves 
 
 ## 2. Social Combat: Fighting With Proof, Empathy & Cognitive Dissonance
 
+![Social Combat at the Wipe Console — Linnea sliding un-clamped telemetry across the desk toward Dr. Marcus Hale while Amara covers the frost-free cryogenic vault door](../assets/164_social_combat_wipe_button_style_c.jpg)
+
 The senior engineer slams his palm over the emergency wipe button—then freezes when he sees Amara covering the doorway and Linnea raising both empty hands calmly in front of her chest.
 
 His name badge reads **DR. MARCUS HALE — CRYOGENIC SYSTEMS LEAD**. He's sweating, breathing shallowly, and staring at the wipe confirmation prompt on his screen.
@@ -152,6 +154,8 @@ Look at what happens to the **Psyche Filter** now:
 ---
 
 ## 3. Conviction Surges: Pushing Past Exhaustion on Principle
+
+![Conviction Surge Under Lockdown Strobes — Exhausted Linnea lunging forward in crimson strobe light to pull the cold-storage cartridge clear before the steel shutter drops](../assets/165_conviction_surge_red_strobe_style_c.jpg)
 
 Just as the token clicks into Linnea's reader, red strobes flash above the bay doors—Dr. Hale's automatic deadman timer trips the perimeter silent relay! Thick fire shutters begin whining downward, while exhausted footsteps echo up from the backup stairwell.
 

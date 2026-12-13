@@ -358,6 +358,7 @@ def _wrap_manual_page_html(
       <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
       <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
       <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="../ttrpg-examples-book/index.html" class="book-cross-link">Guided Play Examples &rarr;</a>
       {"".join(nav_items)}
     </aside>
     <main class="book-workspace">

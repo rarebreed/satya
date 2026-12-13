@@ -19,6 +19,8 @@ This chapter details the mathematical foundation and calibration rationale behin
 
 ## 1. Mathematical Structure of the `2d20xN` Cascade Process
 
+![Cascading 2d20 Momentum Roll — Two contrasting pairs of matte 20-sided dice resting across olive-grey felt beside stacked brass tally tokens and an analog stopwatch](../../assets/113_cascading_2d20_momentum_style_b.jpg#half)
+
 Instead of rolling a single die or summing an independent pool, a task roll in Satya consists of $N$ sequential **pairs** of 20-sided dice (`K = 20`), where **$N \in [1, 8]$ is the character's Skill Level**:
 $$\text{List A} = (A_1, A_2, \dots, A_N), \qquad \text{List B} = (B_1, B_2, \dots, B_N)$$
 
@@ -64,6 +66,8 @@ Satya supports two primary state-transition modes in [`paired_list_signed_margin
 ---
 
 ## 2. Eliminating the "Skilled Botch Paradox"
+
+![Watchmaker Mastery — Steady weathered hands seating a delicate brass escapement wheel under a jeweler's loupe without random catastrophic slips](../../assets/114_watchmaker_mastery_no_botch_style_c.jpg#quarter-left)
 
 In many dice-pool RPGs (such as classic *World of Darkness* or *Shadowrun* variants), rolling more dice for higher skill accidentally increases the probability of rolling `1`s—penalizing masters for rolling more dice. Satya eliminates this paradox through two complementary mathematical properties of `BotchRule`:
 
@@ -175,6 +179,8 @@ A foundational design question is how natural capability (**Controlling Characte
 ---
 
 ## 6. Always-Contested Task Resolution & The 1-Pair Tiered GM Resistance Rule
+
+![Epistemic Fog of War — Player rolling known 2d20 pairs in warm lamp light opposite a matte referee screen concealing the GM's single opposing roll](../../assets/115_fog_of_war_gm_screen_style_c.jpg#half)
 
 A core pillar of Satya's design philosophy is **Epistemic Fog of War**: a player knows their own capability ($N_P, C_P$), internal state ($\Delta_{\text{int}}$), and equipment ($\Delta_{\text{tool}}$), so they can feel how smoothly or clumsily their own execution went—but they should **never know for certain whether a high roll was enough to beat an unknown obstacle, or whether a `0`-success miss was rescued by an environmental flaw**.
 

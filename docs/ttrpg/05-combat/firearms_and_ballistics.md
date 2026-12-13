@@ -71,6 +71,8 @@ flowchart TD
 
 ## 3. Ammunition Architecture & Internal/External Ballistics
 
+![Caliber Spectrum Lineup — Ascending cartridges from .22 LR through 9mm, 5.56mm, .300 BLK, 6.5 Creedmoor, hybrid 6.8x51mm, and 12-gauge beside brass calipers and powder scale](../../assets/137_caliber_spectrum_bench_style_b.jpg#half)
+
 Every cartridge in Satya is defined by **six physical and operational parameters** that drive both kinetic energy and weapon handling:
 
 1. **Caliber ($d_{\text{cal}}$ in $\text{mm}$ / inches)**: The bore diameter and frontal cross-section of the projectile (e.g., `9×19mm`, `.45 ACP` [`11.43mm`], `5.56×45mm`, `6.5mm Creedmoor` [`6.72mm`], `7.62×39mm`, `7.62×51mm NATO`, `12-Gauge` [`18.5mm`]).
@@ -176,6 +178,8 @@ How a weapon stores and feeds cartridges directly affects its **Capacity**, **Re
 ---
 
 ## 4. Terminal Ballistics: How Kinetic Energy, Caliber & Inverse Accuracy Determine Damage
+
+![Terminal Ballistics Gel & Barrier Test Bench — Translucent gelatin blocks showing distinct cavity tracks flanked by perforated steel and concrete coupons](../../assets/138_terminal_ballistics_gel_test_style_b.jpg#half)
 
 When a projectile strikes a target, **Satya** computes **Raw Ballistic Impact (`Raw Impact`)** and **Base Armor Penetration (`Pen`)** directly from three physical inputs:
 1. **Impact Kinetic Energy ($E_k(d)$ $\to$ KE Index $I_{\text{KE}}$)**

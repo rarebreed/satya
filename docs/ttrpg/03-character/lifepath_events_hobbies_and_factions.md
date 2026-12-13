@@ -27,6 +27,8 @@ flowchart LR
 
 ## 1. Beyond School & Work: Personal Hobbies, Clubs & Subcultures
 
+![Hobbies & Subcultures Workbench — Amateur HAM radio transceiver, half-soldered circuit board, worn boxing hand wraps, botanical field sketches, and mechanical field watch](../../assets/127_hobbies_subcultures_desk_style_b.jpg#half)
+
 Whereas career tracks spend **Formal Training SP**, human identity flourishes in what people do when nobody is paying them. Hobbies explain why a soft-spoken biotech Ph.D. knows *SERE Meditation* and *Fencing*, why a municipal clerk maintains an encrypted *HAM Radio* relay in their closet, or why a corporate auditor can trace a deepfake faster than DAISE forensics.
 
 ### 1.1 Hobby Acquisition Mechanics (`Experience SP`)
@@ -82,6 +84,8 @@ Roll `2d20` (or select deliberately with the GM) **once during Stage 3–4 Adole
 ---
 
 ## 3. Tailoring Lifepaths, 9-Trait Psyche & NPC Templates to the 6 *Awakened* Factions
+
+![Six Awakened Factions in a Municipal Plaza — Clinic volunteer, union steward, corporate SecOps escort, and DAISE investigator crossing paths at ordinary 2035 human scale](../../assets/128_six_factions_civic_plaza_style_c.jpg#half)
 
 Having an NPC—or a player concept—belong to one of the six *Awakened* factions ([Factions of 2035](../../campaign/03-minds-and-factions/factions_of_2035.md)) provides an instant, grounded blueprint combining **Origin**, **Career Tracks**, **Hobbies**, **9-Axis Psyche Priors**, and a **built-in Dual-Psyche Social Combat Wedge**.
 

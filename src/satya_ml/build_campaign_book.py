@@ -281,6 +281,21 @@ def _build_campaign_link_pairs() -> list[tuple[str, str]]:
         pairs.append((f"../{rel}", dst))
         pairs.append((rel, dst))
         pairs.append((Path(rel).name, dst))
+    for ex_src, ex_dst in (
+        ("README.md", "index.html"),
+        ("01-lifepath-session-zero.md", "01_lifepath_session_zero.html"),
+        ("02-cascading-dice-and-tasks.md", "02_cascading_dice_and_tasks.html"),
+        ("03-ooda-clock-and-stealth.md", "03_ooda_clock_and_stealth.html"),
+        ("04-psyche-morale-and-social-combat.md", "04_psyche_morale_and_social_combat.html"),
+        ("05-melee-and-tactical-triad.md", "05_melee_and_tactical_triad.html"),
+        ("06-firefights-trauma-and-survival.md", "06_firefights_trauma_and_survival.html"),
+        ("07-tradecraft-contacts-cover-and-investigation.md", "07_tradecraft_contacts_cover_and_investigation.html"),
+        ("08-engineering-workshops-and-custom-gear.md", "08_engineering_workshops_and_custom_gear.html"),
+        ("09-electronic-warfare-and-surveillance.md", "09_electronic_warfare_and_surveillance.html"),
+    ):
+        dst = f"../ttrpg-examples-book/{ex_dst}"
+        pairs.append((f"../../ttrpg-examples/{ex_src}", dst))
+        pairs.append((f"../ttrpg-examples/{ex_src}", dst))
     pairs.sort(key=lambda item: len(item[0]), reverse=True)
     return pairs
 
@@ -430,6 +445,7 @@ def _wrap_campaign_page_html(
       <div class="book-brand">SATYA: AWAKENED // 2035</div>
       <div class="book-sub">Earth 2035 Campaign Compendium</div>
       <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../ttrpg-examples-book/index.html" class="book-cross-link">Guided Play Examples &rarr;</a>
       <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
       {"".join(nav_items)}
     </aside>

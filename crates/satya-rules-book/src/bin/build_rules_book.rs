@@ -427,6 +427,45 @@ fn rewrite_chapter_links(rendered_html: &str) -> String {
         out = out.replace(&format!("href=\"{src}\""), &format!("href=\"{dst}\""));
         out = out.replace(&format!("href=\"{src}#"), &format!("href=\"{dst}#"));
     }
+    for (src, dst) in [
+        ("README.md", "index.html"),
+        ("01-lifepath-session-zero.md", "01_lifepath_session_zero.html"),
+        ("02-cascading-dice-and-tasks.md", "02_cascading_dice_and_tasks.html"),
+        ("03-ooda-clock-and-stealth.md", "03_ooda_clock_and_stealth.html"),
+        (
+            "04-psyche-morale-and-social-combat.md",
+            "04_psyche_morale_and_social_combat.html",
+        ),
+        ("05-melee-and-tactical-triad.md", "05_melee_and_tactical_triad.html"),
+        (
+            "06-firefights-trauma-and-survival.md",
+            "06_firefights_trauma_and_survival.html",
+        ),
+        (
+            "07-tradecraft-contacts-cover-and-investigation.md",
+            "07_tradecraft_contacts_cover_and_investigation.html",
+        ),
+        (
+            "08-engineering-workshops-and-custom-gear.md",
+            "08_engineering_workshops_and_custom_gear.html",
+        ),
+        (
+            "09-electronic-warfare-and-surveillance.md",
+            "09_electronic_warfare_and_surveillance.html",
+        ),
+    ] {
+        for prefix in ["../../ttrpg-examples/", "../ttrpg-examples/"] {
+            out = out
+                .replace(
+                    &format!("href=\"{prefix}{src}\""),
+                    &format!("href=\"../ttrpg-examples-book/{dst}\""),
+                )
+                .replace(
+                    &format!("href=\"{prefix}{src}#"),
+                    &format!("href=\"../ttrpg-examples-book/{dst}#"),
+                );
+        }
+    }
     out.replace("href=\"../../ttrpg-examples/", "href=\"../ttrpg-examples/")
         .replace(
             "href=\"../../campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md",
@@ -603,6 +642,8 @@ fn wrap_book_page_html(
       <div class="book-brand">SATYA // RULES BOOK</div>
       <div class="book-sub">2d20xN Cascade &amp; Tactical Triad</div>
       <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="../ttrpg-examples-book/index.html" class="book-cross-link">Guided Play Examples &rarr;</a>
+      <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
       {nav_items}
     </aside>
     <main class="book-workspace">

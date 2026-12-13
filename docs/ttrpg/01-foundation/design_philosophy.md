@@ -9,6 +9,8 @@ So, what's so special about **Satya**? Is this some old-school OD&D clone? To ex
 
 ## 1. My Gaming Background
 
+![Analog Table & Living 2035 World — Topographical maps, notebooks, and 2d20 dice on a sunlit kitchen table overlooking suburban rooftops and a distant precast datacenter](../../assets/108_analog_table_living_world_style_b.jpg#spread)
+
 I actually haven't played a role-playing session in close to 30 years now. My gaming career technically started back
 around 1980 at the ripe old age of 8. My father was an avid historical miniatures gamer, and my older brother had
 started to play some games including this newfangled D&D. I was more curious about what my father and older brother were
@@ -394,6 +396,8 @@ Prerequisites** (e.g., *Arithmetic* $\to$ *Algebra* $\to$ *Trigonometry* $\to$ *
 **Institutional Access Tags** (`[Access: Academic]`, `[Access: Restricted]`, `[Access: Illicit]`).
 
 ### 5.10 Anatomical Trauma, Wound Shock, and Fatigue Over Hit Points
+
+![Mortal Consequences — Ordinary clinic responder wrapping a scraped forearm on a scuffed hallway bench beside a worn field notebook](../../assets/109_mortal_consequences_hallway_style_c.jpg#half)
 
 Ablative Hit Points treat a human body like a progress bar: a fighter with 80 HP fights at 100% peak efficiency at 1 HP
 until the final point is depleted, and healing rules absurdly take longer to restore "luck and grit."

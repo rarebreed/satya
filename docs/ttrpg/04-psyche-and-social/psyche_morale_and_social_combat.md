@@ -70,6 +70,8 @@ Just as violating one's Psyche imposes friction, acting as a pure vessel of one'
 
 ## 3. Psychological State of Combat, Aggression & Morale
 
+![Discipline Under Fire — Exhausted medic gripping a trembling volunteer's shoulder behind an industrial forklift under flickering amber hazard lamps](../../assets/133_discipline_under_fire_morale_style_c.jpg#half)
+
 Combat is greatly affected by the psychological state of the fighters. A combatant's mind and will to fight will often be defeated before their body.
 
 ### 3.1 Psychological Drives (`Harm:Other` vs. `Self:Protect`)
@@ -178,8 +180,6 @@ $$\text{TN}_P = 31 - C_{\text{morale}}, \qquad \text{TN}_{GM} = 21 - \Delta_{\te
 
 ![Warrant at St. Jude Annex — Social combat standoff pitting duty against protecting bystanders](../../assets/03_warrant_at_st_jude_annex.jpg#full)
 
-![Ideological Wedge — Cliff Reed challenging Dr. Bandajara's thesis while corporate security lead Jose Dominguez watches closely](../../assets/44_reed_bandajara_conference_clash.jpg#half)
-
 Satya treats high-stakes debates, ideological arguments, courtroom cross-examinations, boardroom takeovers, and interrogations with the same tactical depth as physical firefights. Just as physical combat targets a body's structural integrity and blood volume, **Social Combat** targets a character's **Psyche** to inflict **Doubt**, **Ego Wounds**, and **Cognitive Dissonance**.
 
 > **See this in play**: [Guide 04 — Social Combat: Fighting With Proof, Empathy & Cognitive Dissonance](../../ttrpg-examples/04-psyche-morale-and-social-combat.md#2-social-combat-fighting-with-proof-empathy--cognitive-dissonance).
@@ -270,6 +270,8 @@ $$\text{CMP} = \left\lfloor \frac{\text{DIS} + \text{FOC} + \text{BEA}}{6} \righ
 ---
 
 ### 4.4 Worked Example of Cognitive Dissonance: High `Openness` vs. High `Belongingness`
+
+![Ideological Wedge — Cliff Reed challenging Dr. Bandajara's thesis while corporate security lead Jose Dominguez watches closely](../../assets/44_reed_bandajara_conference_clash.jpg#half)
 
 Consider an NPC scientist or mid-level syndicate lieutenant, **Marcus**:
 - **Marcus's Relevant Psyche Profile**:

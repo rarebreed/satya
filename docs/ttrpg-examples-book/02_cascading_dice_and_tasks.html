@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks — Satya Guided Examples of Play</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="examples"
+  data-default-theme="chan-sanctuary"
+  data-book-theme="chan-sanctuary"
+  data-book-view="spread"
+  data-book-header="SATYA // PLAY EXAMPLES"
+  data-book-footer-left="GUIDED EXAMPLES OF PLAY"
+  data-book-footer-right="SATYA // PLAY EXAMPLES"
+  data-book-notes-label="Table Walkthrough // GM Coaching"
+  data-part-index="1"
+  data-part-label="Part I: Session Zero, Dice &amp; Action Clock"
+  data-chapter-num="2"
+  data-chapter-title="Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks"
+  data-chapter-id="02_cascading_dice_and_tasks"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Guides (T)">&#9776; Guides</button>
+      <a href="index.html" class="toolbar-brand">SATYA // PLAY EXAMPLES</a>
+      <span class="toolbar-crumb">Part I &middot; Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="chan-sanctuary">Chan Wood</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="tactical-hud">Tactical HUD</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // PLAY EXAMPLES</div>
+      <div class="book-sub">Friday-Night Table &amp; GM Coaching Walkthroughs</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
+      <a href="tabletop-melee-kit.html" target="_blank" rel="noopener" class="book-cross-link">Printable Melee Kit &#8599;</a>
+      <a href="index.html" class="book-nav-link ">0. Cast, Mental Models &amp; Guide Index</a><div class="book-nav-part">Part I: Session Zero, Dice &amp; Action Clock</div><a href="01_lifepath_session_zero.html" class="book-nav-link">1. Guide 01: Session Zero — Lifepaths, Characteristics, Economy &amp; Heat</a><a href="02_cascading_dice_and_tasks.html" class="book-nav-link active">2. Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks</a><a href="03_ooda_clock_and_stealth.html" class="book-nav-link">3. Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth</a><div class="book-nav-part">Part II: Psyche, Melee &amp; Firefights</div><a href="04_psyche_morale_and_social_combat.html" class="book-nav-link">4. Guide 04: Psyche, Friction, Morale &amp; Social Combat</a><a href="05_melee_and_tactical_triad.html" class="book-nav-link">5. Guide 05: Close-Quarters Melee &amp; The Tactical Triad (Tempo · Control · Force)</a><a href="06_firefights_trauma_and_survival.html" class="book-nav-link">6. Guide 06: Firefights, Ballistics, Zero-HP Trauma &amp; Survival</a><div class="book-nav-part">Part III: Tradecraft, Workshops &amp; 2035 Electronic Warfare</div><a href="07_tradecraft_contacts_cover_and_investigation.html" class="book-nav-link">7. Guide 07: Contacts, Cover Identities, Safehouses, Urban Tails &amp; Forensics</a><a href="08_engineering_workshops_and_custom_gear.html" class="book-nav-link">8. Guide 08: Workshops, Custom Hardware, Drones, AI Co-Design &amp; Cyber-Prosthetics</a><a href="09_electronic_warfare_and_surveillance.html" class="book-nav-link">9. Guide 09: 2035 Surveillance, Air-Gapped Hacking, Jamming &amp; Counter-AI Electronic Warfare</a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article">
+<h1 class="rules-h1">Guide 02: Cascading <code class="rules-inline-code">2d20xN</code> Dice, Fog of War &amp; Always-Contested Tasks</h1>
+<blockquote class="rules-blockquote">
+<p><strong>Reference Chapters</strong>: <a href="../book/design_philosophy.html" class="rules-link">Design Philosophy</a> · <a href="../book/probability.html" class="rules-link">Probability &amp; Calibration</a> · <a href="../book/tasks.html" class="rules-link">Cascading <code class="rules-inline-code">2d20xN</code> Engine &amp; Task Resolution</a> · <a href="../book/task_requirements_catalog.html" class="rules-link">Master Task Requirements Catalog</a></p>
+</blockquote>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">1. Scene Opening: The Service Alley Behind St. Jude Annex</h2>
+<figure class="rules-figure"><img class="rules-image" src="../assets/159_st_jude_alley_brownout_lock_style_c.jpg" alt="Service Alley Behind St. Jude Annex — Mateo picking the loading-bay deadbolt under a dim amber sodium lamp while Linnea watches the alley corner and Amara checks the fire-escape ladder" loading="lazy"/><figcaption class="rules-figcaption">Service Alley Behind St. Jude Annex — Mateo picking the loading-bay deadbolt under a dim amber sodium lamp while Linnea watches the alley corner and Amara checks the fire-escape ladder</figcaption></figure>
+<p>Rain slicks the cracked asphalt behind the closed St. Jude Diagnostic Clinic Annex (<code class="rules-inline-code">11:40 PM</code>, Seattle South End). A rolling grid brownout has knocked out the alley streetlights, leaving only the dull amber glow of a backup diesel generator behind a chain-link fence.</p>
+<p>Inside the annex basement sits a cold-storage diagnostic rack that <em>Satyang</em> suspects holds un-clamped AI patient logs—evidence that <em>Translucent</em> contractors quietly silenced before a federal inspection.</p>
+<p>&quot;Okay,&quot; Sam says, shifting his dice in his palm. &quot;Mateo hops the four-foot chain-link fence. Do I roll <em>Climbing</em>?&quot;</p>
+<p>Maya shakes her head before Sam even picks up a die. &quot;Four-foot chain-link with sneakers and dry gloves? No stakes, no sniper watching, plenty of time—you just swing your leg over and land quietly in the puddles. Don&#x27;t roll.&quot;</p>
+<p>Devon blinks. &quot;Wait, we <em>don&#x27;t</em> roll for climbing a fence?&quot;</p>
+<p>&quot;Only roll when <strong>two things are true at once</strong>: the outcome is uncertain <em>and</em> failing or stalling changes the scene,&quot; Maya explains. &quot;If there&#x27;s zero pressure, let competent people look competent. Save the dice for moments where failure costs time, noise, broken gear, or blood.&quot;</p>
+<blockquote class="rules-alert rules-alert-tip">
+<div class="rules-alert-title">TIP</div>
+<p><strong>GM Coaching — The Golden Rule of When to Roll</strong> Never call for a <a href="../book/tasks.html" title="2d20xN Cascade — Satya&#x27;s sequential dice mechanic: roll N pairs of d20 in order, carrying +6 after a hit or stumble drag after a miss" class="rules-link">2d20xN Cascade</a> on routine competence. Keep dice off the table when a character opens an unlocked door, climbs a dry ladder, or drives on an empty highway. Bring the dice out the second <strong>noise, a ticking patrol, darkness, injury, or active opposition</strong> makes failure meaningful.</p>
+</blockquote>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">2. Step 1 of Every Task: Gates (<code class="rules-inline-code">Class A / B / C</code>) &amp; Tools</h2>
+<p>Now the crew stands at the back concrete loading apron, facing two ways into the basement:</p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>A reinforced glass-and-steel main service door</strong> guarded by a <strong>2033 encrypted <a href="../book/task_requirements_catalog.html" title="Radio-Frequency Identification — contactless badge and proximity lock" class="rules-link">RFID</a> + biometric smart-lock</strong>.</li>
+<li><strong>A heavy steel side utility door</strong> fastened with a <strong>weathered mechanical pin-tumbler deadbolt</strong> (plus an unpowered manual roof hatch one story up).</li>
+</ol>
+<p>Elena taps the biometric reader. &quot;Can Linnea spoof the smart-lock with her laptop and hardware logic probe?&quot;</p>
+<p>Sam points at the mechanical deadbolt. &quot;Or can Amara just pry open that rusted deadbolt with a screwdriver if I stand watch?&quot;</p>
+<p>Maya smiles—this is the exact moment to teach <strong>Task Gate Classifications (<code class="rules-inline-code">Class A / B / C</code>)</strong> and <strong>Tool Tiers (<span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span>)</strong>.</p>
+<h3 class="rules-h3">2.1 Checking Who May Attempt What (<code class="rules-inline-code">Class A / B / C</code>)</h3>
+<p>Maya walks through the three Gate tiers:</p>
+<ul class="rules-list">
+<li><strong>Class A (<code class="rules-inline-code">Open / Talent Task</code>)</strong>: Anyone can try! Uses an innate <strong>Talent (<a href="../book/skills_and_trees.html" title="Talent — innate universal abilities like Climbing, Running, Observation, and Persuasion" class="rules-link">TAL</a>)</strong> like <em>Climbing</em>, <em>Running</em>, <em>Observation</em>, or <em>Persuasion</em> at <code class="rules-inline-code">N &gt;= 1</code>—or a basic <strong>Physical (<a href="../book/skills_and_trees.html" title="Physical Skill — trained motor and field skills" class="rules-link">PHY</a>)</strong> skill untrained (<code class="rules-inline-code">N = 1</code> pair with <code class="rules-inline-code">Δ_tool = +4</code> penalty).</li>
+<li><strong>Class B (<code class="rules-inline-code">Trained / Defaultable Task</code>)</strong>: Like <strong>picking a mechanical pin-tumbler lock</strong> (<em>Lockpicking &amp; Physical Security Bypass</em>).</li>
+<li>Mateo has <em>Lockpicking</em> <code class="rules-inline-code">N = 3</code>, so he rolls his full <code class="rules-inline-code">3</code> pairs with normal tool rules.</li>
+<li>Amara does <em>not</em> have <em>Lockpicking</em> (<code class="rules-inline-code">N = 0</code>). Could she try anyway? Yes, <strong>if</strong> she has an immediate Parent or Sibling skill at <code class="rules-inline-code">N &gt;= 2</code> (like <em>Manual Dexterity &amp; Tinkering</em> <code class="rules-inline-code">N = 2</code> or <em>Basic Tool Use</em> <code class="rules-inline-code">N = 2</code>).</li>
+<li>Defaulting lets her roll <strong><span class="rules-math-inline" role="math">\max(1, N<sub><span class="math-text">parent</span></sub> - 1) = 1</span> pair</strong> while suffering <strong><code class="rules-inline-code">+4</code> to <code class="rules-inline-code">+6</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span></strong>!</li>
+<li>Without <em>either</em> the skill <em>or</em> a qualifying parent skill, she can&#x27;t pick the tumbler—she&#x27;d have to crowbar the whole frame (<em>Force/Mass</em> brute break, loud as thunder!).</li>
+<li><strong>Class C (<code class="rules-inline-code">Hard-Gated Specialist Task [Locked]</code>)</strong>: Like <strong>bypassing a 2033 encrypted RFID smart-lock</strong>, <strong>Trauma Surgery</strong>, or <strong>Kernel Privilege Escalation</strong>.</li>
+<li><strong>Zero defaulting allowed.</strong> You <em>must</em> have the exact skill at <span class="rules-math-inline" role="math">N ≥ N<sub><span class="math-text">min</span></sub></span> (here, <em>Cybersecurity</em> <code class="rules-inline-code">N &gt;= 2</code> or <em>Lockpicking</em> <code class="rules-inline-code">N &gt;= 2</code>) <strong>AND</strong> the <strong>Mandatory Tools</strong> (an RFID/<a href="../book/electronic_warfare.html" title="Bluetooth Low Energy — short-range wireless proximity protocol" class="rules-link">BLE</a> signal spoofer or hardware logic probe).</li>
+<li>Because Linnea trained <em>Cybersecurity</em> <code class="rules-inline-code">N = 2</code> and brought her diagnostic rig, she <em>can</em> attempt the RFID door—whereas Sam&#x27;s Mateo (who never studied network cryptography) cannot &quot;luckily roll a natural 20&quot; to hack an encrypted <a href="../book/electronic_warfare.html" title="Advanced Encryption Standard — symmetric cipher used in secure locks and radios" class="rules-link">AES</a> handshake!</li>
+</ul>
+<h3 class="rules-h3">2.2 Known Tool Modifier (<span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span>)</h3>
+<p>&quot;Look at your gear,&quot; Maya tells Sam and Elena. &quot;Tools fall into three buckets: <strong><code class="rules-inline-code">[Tool: None]</code></strong> (sprinting, singing, grappling), <strong><code class="rules-inline-code">[Tool: Situational]</code></strong> (First Aid barehanded works, though a real tourniquet avoids penalties), and <strong><code class="rules-inline-code">[Tool: Mandatory]</code></strong> (you simply cannot pick a pin-tumbler cylinder with bare fingernails!).&quot;</p>
+<p>Maya reads off the <strong>Known Tool Modifiers (<span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span>)</strong> they know before rolling:</p>
+<ul class="rules-list">
+<li><strong>No Tools on <code class="rules-inline-code">[Tool: Mandatory]</code></strong>: Impossible.</li>
+<li><strong>Improvised / Street-Scavenged Kit</strong> (bent paperclips): <strong><code class="rules-inline-code">+4</code> to <code class="rules-inline-code">+8</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span></strong> (harder target!).</li>
+<li><strong>Standard Professional Kit</strong> (tension wrench + hook picks): <strong><code class="rules-inline-code">0</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span></strong>.</li>
+<li><strong>Precision / Masterwork Kit</strong>: <strong><code class="rules-inline-code">-2</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span></strong> (easier target!).</li>
+<li><strong>2035 AI-Assisted / Smart-Linked Rig</strong>: <strong><code class="rules-inline-code">-4</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">tool</span></sub></span></strong> (e.g., an augmented-reality ballistic optic or hardware exploit rig).</li>
+</ul>
+<p>Sam checks Mateo&#x27;s belt pouch: <em>&quot;Standard tension wrench and pick set (<code class="rules-inline-code">Δ_tool = 0</code>).&quot;</em></p>
+<p>Elena checks her backpack: <em>&quot;Standard logic probe (<code class="rules-inline-code">Δ_tool = 0</code>)—and Linnea is fresh (<code class="rules-inline-code">Δ_int = 0</code>).&quot;</em></p>
+<p>&quot;Mateo goes for the mechanical deadbolt,&quot; Sam decides. &quot;It&#x27;s quieter than risking an RFID audit log.&quot;</p>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">3. The Heart of Satya: Known <code class="rules-inline-code">TN_P</code> vs. Hidden <code class="rules-inline-code">TN_GM</code></h2>
+<p>Sam picks up three pairs of <code class="rules-inline-code">2d20</code> (or rolls one pair three times in sequence). &quot;Okay, Maya. How hard is this lock?&quot;</p>
+<p>Maya taps her cardboard <a href="../book/design_philosophy.html" title="Game Master — the referee who handles hidden resistance rolls" class="rules-link">GM</a> screen and smiles. <strong>&quot;You don&#x27;t know yet.&quot;</strong></p>
+<p>Sam pauses. &quot;Wait—how can I roll dice if I don&#x27;t know the Target Number?&quot;</p>
+<p>&quot;That&#x27;s the trick that fixes twenty years of tabletop metagaming,&quot; Maya says. &quot;In <em>Satya</em>, <strong>you always know your own Personal Target Number (<a href="../book/tasks.html" title="Player Personal Target Number — always printed on your sheet: 31 minus your attribute plus tool modifier" class="rules-link">TN_P</a>)</strong>, because it only depends on <strong>your hands</strong> and <strong>your tools</strong>. You never know the lock&#x27;s internal difficulty—that lives behind my screen on <strong><a href="../book/tasks.html" title="Hidden GM Resistance Target — 21 minus the obstacle&#x27;s hidden external difficulty" class="rules-link">TN_GM</a></strong>.&quot;</p>
+<h3 class="rules-h3">3.1 Sam Computes Mateo&#x27;s Personal Target (<span class="rules-math-inline" role="math"><span class="math-text">TN</span><sub>P</sub></span>)</h3>
+<p>Maya points to Sam&#x27;s sheet for <em>Lockpicking</em> (<a href="../book/characteristics.html" title="Dexterity — fine hand-eye and finger control" class="rules-link">DEX</a> / <a href="../book/characteristics.html" title="Tactile — sense of touch" class="rules-link">TAC</a>, <code class="rules-inline-code">N = 3</code>):</p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Controlling Characteristic (<span class="rules-math-inline" role="math">C<sub>P</sub></span>)</strong>: Average Mateo&#x27;s two listed attributes (rounding down):</li>
+</ol>
+<div class="rules-math-block" role="math">C<sub>P</sub> = ≤ft⌊ <span class="math-frac"><span class="math-num"><span class="math-text">DEX </span> 13 + <span class="math-text">TAC </span> 10</span><span class="math-den">2</span></span> ⌋ = ≤ft⌊ <span class="math-frac"><span class="math-num">23</span><span class="math-den">2</span></span> ⌋ = \mathbf{11}</div>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Player Personal Target (<span class="rules-math-inline" role="math"><span class="math-text">TN</span><sub>P</sub></span>)</strong>:</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">TN</span><sub>P</sub> = 31 - C<sub>P</sub> + Δ<sub><span class="math-text">tool</span></sub> = 31 - 11 + 0 = \mathbf{20}</div>
+<p><em>&quot;To score a success on any pair, your modified roll (<span class="rules-math-inline" role="math">Y<sub>n</sub></span>) must land <strong>strictly above <code class="rules-inline-code">20</code></strong>—meaning <strong><code class="rules-inline-code">21</code> or higher</strong> on <code class="rules-inline-code">2d20</code>!&quot;</em></p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Internal Stumble Penalty (<span class="rules-math-inline" role="math">Δ<sub><span class="math-text">int</span></sub></span>)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Maya notes: &quot;Wait—remember Mateo spent the last ten minutes climbing a slick retaining wall and sprinting two blocks from the bus drop to beat the rain? Let&#x27;s say you&#x27;re currently slightly winded (<strong>Fatigue Level <code class="rules-inline-code">1</code></strong> -&gt; <strong><code class="rules-inline-code">Δ_int = +2</code></strong>).&quot;</li>
+<li>Sam groans. &quot;Does that raise my target from <code class="rules-inline-code">20</code> to <code class="rules-inline-code">22</code>?&quot;</li>
+<li><strong>&quot;No!&quot;</strong> Maya grins. &quot;Look at what happens instead:</li>
+<li>Your <strong>Pair 1</strong> has <strong><code class="rules-inline-code">Carry_1 = 0</code></strong>—zero penalty! Trained muscle memory still starts clean!</li>
+<li>Your <strong>positive momentum carry (<span class="rules-math-inline" role="math">δ<sub><span class="math-text">over</span></sub></span>)</strong> stays <strong><code class="rules-inline-code">+6</code></strong> after any success.</li>
+<li>Your <strong>failure stumble carry (<span class="rules-math-inline" role="math">δ<sub><span class="math-text">under</span></sub></span>)</strong> widens from <code class="rules-inline-code">-6</code> to <strong><code class="rules-inline-code">-(6 + Δ_int) = -(6 + 2) = -8</code></strong> after any missed pair! So if your breathing throws off your first pin, recovering on Pair 2 gets tougher.&quot;</li>
+</ul>
+<h3 class="rules-h3">3.2 Behind Maya&#x27;s Screen: The Hidden GM Resistance Roll</h3>
+<p>While Sam lines up his dice, here is what <strong>Maya does privately behind her screen</strong> (without telling the players):</p>
+<ol class="rules-list rules-list-ordered">
+<li>She decides how nasty the deadbolt actually is:</li>
+</ol>
+<ul class="rules-list">
+<li>Standard commercial pin-tumbler (<code class="rules-inline-code">Δ_ext = 0</code>).</li>
+<li>Wait—St. Jude Annex holds cold-storage medical/AI hardware, so it has a <strong>hidden anti-pick security spool pin (<code class="rules-inline-code">+2</code>)</strong>, plus the rain-darkened alley gives zero overhead light (<strong><code class="rules-inline-code">+2</code></strong>).</li>
+<li>Total <strong>Hidden External Difficulty</strong>: <strong><code class="rules-inline-code">Δ_ext = +4</code> (Challenging)</strong>.</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li>She calculates her <strong>Hidden GM Resistance Target (<span class="rules-math-inline" role="math"><span class="math-text">TN</span><sub>GM</sub></span>)</strong>:</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">TN</span><sub>GM</sub> = 21 - Δ<sub><span class="math-text">ext</span></sub> = 21 - 4 = \mathbf{17}</div>
+<ol class="rules-list rules-list-ordered">
+<li>Maya picks up <strong>just ONE pair of <code class="rules-inline-code">2d20</code></strong> (<span class="rules-math-inline" role="math">X<sub>GM</sub> = A<sub>GM</sub> + B<sub>GM</sub></span>):</li>
+</ol>
+<ul class="rules-list">
+<li>If <span class="rules-math-inline" role="math">X<sub>GM</sub> &gt; 17</span>: the lock scores <strong><code class="rules-inline-code">1</code> base resistance success plus <code class="rules-inline-code">+1</code> per <code class="rules-inline-code">4</code> full points above <code class="rules-inline-code">17</code></strong> (<code class="rules-inline-code">18–21</code> = <code class="rules-inline-code">1</code>, <code class="rules-inline-code">22–25</code> = <code class="rules-inline-code">2</code>, <code class="rules-inline-code">26–29</code> = <code class="rules-inline-code">3</code>, etc.):</li>
+</ul>
+<div class="rules-math-block" role="math">S<sub>GM</sub> = 1 + ≤ft⌊ \frac{X<sub>GM</sub> - <span class="math-text">TN</span><sub>GM</sub> - 1}{4} ⌋</div>
+<ul class="rules-list">
+<li>If <span class="rules-math-inline" role="math">X<sub>GM</sub> ≤ 17</span>: the lock scores <strong><code class="rules-inline-code">0</code> successes</strong>—and if it falls <strong><code class="rules-inline-code">4+</code> points below <code class="rules-inline-code">17</code></strong> (<code class="rules-inline-code">13</code> or less), it scores an <strong>Environmental Botch (<span class="rules-math-inline" role="math">M<sub>GM</sub> = -1</span> to <span class="rules-math-inline" role="math">-5</span>)</strong>:</li>
+</ul>
+<div class="rules-math-block" role="math">B<sub>GM</sub> = \min\!≤ft(5,\; ≤ft⌊ \frac{<span class="math-text">TN</span><sub>GM</sub> - X<sub>GM</sub>}{4} ⌋),    M<sub>GM</sub> = -B<sub>GM</sub></div>
+<blockquote class="rules-alert rules-alert-tip">
+<div class="rules-alert-title">TIP</div>
+<p><strong>GM Coaching — Why <code class="rules-inline-code">1</code>-Pair Tiered GM Resistance Is Fast at the Table</strong> You do <strong>not</strong> roll <code class="rules-inline-code">3</code> or <code class="rules-inline-code">4</code> sequential cascades for locks, weather, or computers! You roll <strong>one single <code class="rules-inline-code">2d20</code> pair</strong> behind the screen and read the <code class="rules-inline-code">4</code>-point steps off <code class="rules-inline-code">21 - Δ_ext</code>. It takes two seconds, keeps the obstacle&#x27;s true quality (<code class="rules-inline-code">Δ_ext</code>) completely secret, and creates dramatic &quot;Wait—did <code class="rules-inline-code">2</code> successes beat it?!&quot; tension every single time.</p>
+</blockquote>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">4. Watching the 7 Contested Outcomes Play Out</h2>
+<p>Sam rolls Mateo&#x27;s <strong><code class="rules-inline-code">N = 3</code> sequential <code class="rules-inline-code">2d20</code> pairs</strong> out in the open (<code class="rules-inline-code">TN_P = 20</code>, <code class="rules-inline-code">δ_over = +6</code>, <code class="rules-inline-code">δ_under = -8</code>).</p>
+<h3 class="rules-h3">4.1 Vignette A: Stumble Recovery &amp; Momentum (<strong>Clean Success</strong>)</h3>
+<ul class="rules-list">
+<li><strong>Pair 1 (<code class="rules-inline-code">Carry_1 = 0</code>)</strong>: Sam rolls <code class="rules-inline-code">8 + 11 = 19</code>.</li>
+<li><code class="rules-inline-code">19</code> is NOT strictly over <code class="rules-inline-code">20</code>! <strong>Miss (<code class="rules-inline-code">0</code> successes).</strong></li>
+<li><em>&quot;My wrench slips slightly on the wet brass,&quot;</em> Sam narrates.</li>
+<li>Because <code class="rules-inline-code">Δ_int = +2</code>, Mateo carries <strong><code class="rules-inline-code">-8</code></strong> into Pair 2 (<code class="rules-inline-code">Carry_2 = -8</code>).</li>
+<li><strong>Pair 2 (<code class="rules-inline-code">Carry_2 = -8</code>)</strong>: Sam steadies his breath and rolls <code class="rules-inline-code">17 + 14 = 31</code>.</li>
+<li>Subtract the <code class="rules-inline-code">-8</code> stumble carry: <span class="rules-math-inline" role="math">Y<sub>2</sub> = 31 - 8 = \mathbf{23 &gt; 20}</span>!</li>
+<li><strong>+1 Player Success (<code class="rules-inline-code">S_P = 1</code>)!</strong></li>
+<li>&quot;Whoa—how did a <code class="rules-inline-code">31</code> erase the <code class="rules-inline-code">-8</code>?!&quot; Devon asks.</li>
+<li>&quot;Because standard tasks use <strong>step-by-step carry</strong>,&quot; Maya explains. &quot;Carry never stacks endlessly on ordinary jobs—one strong recovery flips your momentum right back into <strong><code class="rules-inline-code">Carry_3 = +6</code></strong>!&quot;</li>
+<li><em>(Maya notes aside: for unforgiving knife-edge tasks like <strong>Neurosurgery</strong> or <strong>Bomb Disposal</strong>, the GM uses <strong>snowball carry</strong>, where misses DO keep piling up negatively!)</em></li>
+<li><strong>Pair 3 (<code class="rules-inline-code">Carry_3 = +6</code>)</strong>: Riding his <code class="rules-inline-code">+6</code> rhythm, Sam rolls <code class="rules-inline-code">10 + 9 = 19</code>, plus <code class="rules-inline-code">+6</code> = <strong><code class="rules-inline-code">25 &gt; 20</code></strong>!</li>
+<li><strong>+1 Player Success (<code class="rules-inline-code">S_P = 2</code>, <code class="rules-inline-code">B_P = 0</code>, Player Margin <code class="rules-inline-code">M_P = +2</code>)!</strong></li>
+</ul>
+<p>Sam looks across the table nervously. &quot;Alright, Maya—I recovered and got <strong>two clean successes</strong>! Is the door open?&quot;</p>
+<p>Behind her screen, Maya has rolled her single <code class="rules-inline-code">2d20</code> pair against <code class="rules-inline-code">TN_GM = 17</code>:</p>
+<ul class="rules-list">
+<li><strong>What happens if Maya rolled <code class="rules-inline-code">11 + 8 = 19</code> (<code class="rules-inline-code">2</code> above <code class="rules-inline-code">17</code> -&gt; <code class="rules-inline-code">S_GM = 1</code>)?</strong></li>
+<li>Compare <code class="rules-inline-code">S_P = 2 &gt; S_GM = 1</code> (<code class="rules-inline-code">ΔM = +2 - 1 = +1</code>).</li>
+<li><strong>Clean Success</strong>: <em>&quot;You feel that sneaky anti-pick spool pin catch for half a second,&quot;</em> Maya tells Sam, <em>&quot;then your hook eases it past the shear line. Click. The heavy steel latch slides back silently.&quot;</em></li>
+</ul>
+<h3 class="rules-h3">4.2 Vignette B: Positive Ties (<strong>Grazing Tie</strong>) &amp; <strong>Extraordinary Success</strong></h3>
+<p>&quot;Wait,&quot; Elena asks, &quot;what if your hidden die rolled higher and you tied Sam&#x27;s <code class="rules-inline-code">2</code> successes?&quot;</p>
+<p>Maya flips her notebook to show how ties work:</p>
+<ul class="rules-list">
+<li><strong>Suppose Maya rolled <code class="rules-inline-code">14 + 10 = 24</code> against <code class="rules-inline-code">TN_GM = 17</code></strong>:</li>
+<li><span class="rules-math-inline" role="math">24 - 17 - 1 = 6 ⇒ S<sub>GM</sub> = 1 + ⌊ 6 / 4 ⌋ = \mathbf{2<span class="math-text"> GM Successes</span>}</span> (<code class="rules-inline-code">M_GM = +2</code>).</li>
+<li>Now it&#x27;s <strong><code class="rules-inline-code">S_P = 2</code> vs. <code class="rules-inline-code">S_GM = 2</code></strong> (a Positive Tie!).</li>
+<li><strong>Grazing Tie (<code class="rules-inline-code">Partial Success</code>)</strong>: In <em>Satya</em>, <strong>positive ties go to action—at a grazing cost!</strong> The deadbolt opens, <em>but</em> it takes <strong><code class="rules-inline-code">+25%</code> longer</strong> (<code class="rules-inline-code">+TC</code>, <a href="../book/action_economy.html" title="Time Cost — how many 0.25-second Ticks an action consumes" class="rules-link">Time Cost</a>) and the stiff bolt lets out a sharp <em>clank</em> that echoes down the loading apron (giving any sentry nearby a fresh chance to hear!).</li>
+<li><strong>Now suppose Sam had scored <code class="rules-inline-code">3</code> successes (<code class="rules-inline-code">M_P = +3</code>) against <code class="rules-inline-code">S_GM = 0</code> (<code class="rules-inline-code">ΔM = +3</code>)</strong>:</li>
+<li><strong>Extraordinary Success</strong>: Any un-botched win with <strong>Net Margin <span class="rules-math-inline" role="math">Δ M ≥ +3</span></strong> finishes <strong><code class="rules-inline-code">-15%</code> faster per net success above <code class="rules-inline-code">1</code></strong> (<code class="rules-inline-code">-30%</code> at <code class="rules-inline-code">+3</code>!), leaves zero scratches on the lock, and grants <strong><code class="rules-inline-code">-4</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">ext</span></sub></span></strong> setup advantage on the next linked stealth entry!</li>
+</ul>
+<h3 class="rules-h3">4.3 Vignette C: <strong>Floor Breach</strong> (<code class="rules-inline-code">Y_n &lt; 2</code>)</h3>
+<figure class="rules-figure"><img class="rules-image" src="../assets/160_floor_breach_snapped_pick_style_c.jpg" alt="Floor Breach: Snapped Hook Pick — Rain-wet gloved hands freezing as a steel hook pick tip snaps inside a commercial deadbolt under red penlight" loading="lazy"/><figcaption class="rules-figcaption">Floor Breach: Snapped Hook Pick — Rain-wet gloved hands freezing as a steel hook pick tip snaps inside a commercial deadbolt under red penlight</figcaption></figure>
+<p>&quot;Hold on,&quot; Sam says, pointing at the cascade table. &quot;What is a <strong>Floor Breach (<code class="rules-inline-code">Y_n &lt; 2</code>)</strong>?&quot;</p>
+<p>&quot;Watch what happens when an exhausted or unlucky character pushes through a terrible stumble,&quot; Maya explains:</p>
+<ul class="rules-list">
+<li>Suppose on <strong>Pair 1</strong>, Sam rolled <code class="rules-inline-code">4 + 5 = 9 &lt;= 20</code> (Miss -&gt; <code class="rules-inline-code">Carry_2 = -8</code>).</li>
+<li>On <strong>Pair 2</strong>, Sam rolls <code class="rules-inline-code">3 + 5 = 8</code>. Subtract <code class="rules-inline-code">-8</code>:</li>
+</ul>
+<div class="rules-math-block" role="math">Y<sub>2</sub> = 8 - 8 = \mathbf{0 &lt; 2}</div>
+<ul class="rules-list">
+<li><strong>Two <code class="rules-inline-code">d20</code>s can physically never roll below <code class="rules-inline-code">2</code> (snake-eyes)!</strong> Whenever your modified total <span class="rules-math-inline" role="math">Y<sub>n</sub></span> drops <strong>below <code class="rules-inline-code">2</code></strong>, you mark <strong><code class="rules-inline-code">+1</code> Floor Breach (<code class="rules-inline-code">B_P = 1</code>)</strong>.</li>
+<li>Now suppose on <strong>Pair 3</strong>, Sam rolls <code class="rules-inline-code">15 + 14 = 29</code>, minus <code class="rules-inline-code">-8</code> = <code class="rules-inline-code">21 &gt; 20</code> (<code class="rules-inline-code">S_P = 1</code>), while Maya&#x27;s hidden die rolled <code class="rules-inline-code">16 &lt;= 17</code> (<code class="rules-inline-code">S_GM = 0, M_GM = 0</code> — Clean <code class="rules-inline-code">0</code>).</li>
+<li>Mateo still beats the lock (<code class="rules-inline-code">S_P = 1 &gt; S_GM = 0</code>), <strong>but</strong> his uncancelled floor breach turns it into a <strong>Success with a Floor Breach (<code class="rules-inline-code">Partial Success</code>)</strong>:</li>
+</ul>
+<p><em>&quot;The lock turns open—and the tip of your hook pick snaps clean off inside the keyway! If you need to pick another mechanical lock tonight, you&#x27;re improvising at <code class="rules-inline-code">+4 Δ_tool</code> unless you have a spare.&quot;</em></p>
+<ul class="rules-list">
+<li><em>(Note: If Maya&#x27;s hidden die had <strong>also botched</strong> <code class="rules-inline-code">M_GM &lt; 0</code>, the lock&#x27;s internal failure <strong>cancels</strong> Mateo&#x27;s floor breach, rescuing him back into a clean win!)</em></li>
+</ul>
+<h3 class="rules-h3">4.4 Vignette D: The <strong>Lucky Break</strong> vs. Player <strong>Botch</strong></h3>
+<p>Now Devon gets a turn to see <em>Satya</em>&#x27;s cleverest twist. Up on the side alley ladder, <strong>Amara</strong> uses her <strong>Manual Dexterity &amp; Tinkering (<code class="rules-inline-code">N = 2</code>, <code class="rules-inline-code">DEX 12, TAC 10 -&gt; C_P = 11</code>, <code class="rules-inline-code">TN_P = 20</code>)</strong> to pry back a seized emergency roof-hatch latch before rain floods the stairwell.</p>
+<p>Devon rolls <code class="rules-inline-code">2</code> pairs (<code class="rules-inline-code">TN_P = 20</code>, fresh <code class="rules-inline-code">Δ_int = 0</code> so <code class="rules-inline-code">δ_under = -6</code>):</p>
+<ul class="rules-list">
+<li><strong>Pair 1</strong>: <code class="rules-inline-code">9 + 7 = 16 &lt;= 20</code> (Miss! <code class="rules-inline-code">Carry_2 = -6</code>).</li>
+<li><strong>Pair 2</strong>: <code class="rules-inline-code">13 + 12 = 25</code>, minus <code class="rules-inline-code">6</code> = <strong><code class="rules-inline-code">19 &lt;= 20</code></strong> (Miss!).</li>
+</ul>
+<p>Devon sighs and tosses the dice aside. &quot;Ugh—<code class="rules-inline-code">0</code> successes, missed by <code class="rules-inline-code">1</code> point. Guess I failed.&quot;</p>
+<p>&quot;Don&#x27;t pack up your dice yet!&quot; Maya says, glancing behind her screen. &quot;First, check whether Amara <strong>botched</strong> or had a <strong>Clean Miss</strong> using the <code class="rules-inline-code">4</code>-point Closest-Miss rule:&quot;</p>
+<div class="rules-math-block" role="math">B<sub><span class="math-text">eff</span></sub> = \min\!≤ft(5,\; ≤ft⌊ \frac{<span class="math-text">TN</span><sub>P</sub> - Y<sub><span class="math-text">best</span></sub>}{4} ⌋) = ≤ft⌊ <span class="math-frac"><span class="math-num">20 - 19</span><span class="math-den">4</span></span> ⌋ = \mathbf{0} ⇒ M<sub>P</sub> = 0<span class="math-text"> (Player Clean Miss)</span></div>
+<p>&quot;Amara didn&#x27;t mess up—she just stalled <code class="rules-inline-code">1</code> short. <strong>Meanwhile, look at what my hidden <code class="rules-inline-code">2d20</code> rolled against <code class="rules-inline-code">TN_GM = 17</code>:</strong>&quot;</p>
+<p>Maya lifts her screen to show <strong><code class="rules-inline-code">5 + 3 = 8</code>!</strong></p>
+<div class="rules-math-block" role="math">B<sub>GM</sub> = \min\!≤ft(5,\; ≤ft⌊ <span class="math-frac"><span class="math-num">17 - 8</span><span class="math-den">4</span></span> ⌋) = ≤ft⌊ <span class="math-frac"><span class="math-num">9</span><span class="math-den">4</span></span> ⌋ = \mathbf{2} ⇒ M<sub>GM</sub> = \mathbf{-2<span class="math-text"> (GM Obstacle Botch!)</span>}</div>
+<p>Devon stares. &quot;Wait—<em>my</em> miss turns into a <strong>success</strong>?!&quot;</p>
+<p>&quot;A <strong>Lucky Break (<code class="rules-inline-code">Partial Success</code>)</strong>!&quot; Maya beams. &quot;Because Amara stayed poised (<code class="rules-inline-code">M_P = 0</code>) while the rusted latch botched internally (<code class="rules-inline-code">M_GM = -2</code>), the net margin is <code class="rules-inline-code">ΔM = 0 - (-2) = +2</code>! Just as Amara puts steady leverage on the pry bar, a corroded retaining clip inside the frame snaps on its own and the hatch clicks ajar—maybe startling a pigeon off the parapet as it pops.&quot;</p>
+<p>&quot;And what if I had rolled terribly—like <code class="rules-inline-code">Y_best = 14</code>, missing <code class="rules-inline-code">20</code> by <code class="rules-inline-code">6</code> points?&quot; Devon asks.</p>
+<p>&quot;Then <span class="rules-math-inline" role="math">B<sub><span class="math-text">eff</span></sub> = ⌊ 6 / 4 ⌋ = 1 ⇒ M<sub>P</sub> = -1</span> (<strong>Player Botch!</strong>),&quot; Maya clarifies. &quot;Once <strong>you</strong> botch (<code class="rules-inline-code">M_P &lt; 0</code>), an obstacle botch softens the disaster slightly, <em>but</em> it <strong>can never become a Lucky Break</strong>—you trigger a <strong>Botch (<code class="rules-inline-code">Critical Failure</code>)</strong>, bending your bar and screaming metal down the alley!&quot;</p>
+<div class="rules-table-wrap"><table class="rules-table">
+<thead><tr><th>Player Roll (<code class="rules-inline-code">M_P</code>)</th><th>Hidden GM Roll (<code class="rules-inline-code">M_GM</code>)</th><th>Contested Outcome</th><th>What Happened in the Fiction</th></tr></thead><tbody>
+<tr><td><code class="rules-inline-code">S_P &gt; S_GM</code>, <code class="rules-inline-code">ΔM &gt;= +3</code>, no uncancelled <code class="rules-inline-code">B_P</code></td><td>Any lower</td><td><strong>Extraordinary Success</strong></td><td>Masterwork execution (<code class="rules-inline-code">-15%</code> time per extra success; <code class="rules-inline-code">-4 Δ_ext</code> setup bonus).</td></tr>
+<tr><td><code class="rules-inline-code">S_P &gt; S_GM</code>, <code class="rules-inline-code">1 &lt;= ΔM &lt;= 2</code>, no uncancelled <code class="rules-inline-code">B_P</code></td><td>Any lower</td><td><strong>Clean Success</strong></td><td>Solid professional execution; clean pass.</td></tr>
+<tr><td><code class="rules-inline-code">S_P &gt; S_GM</code>, <code class="rules-inline-code">B_P &gt;= 1</code> (<code class="rules-inline-code">Y_n &lt; 2</code>)</td><td><code class="rules-inline-code">M_GM &gt;= 0</code> (no GM botch)</td><td><strong>Success with Floor Breach</strong></td><td>Task succeeds, <em>but</em> tool snaps, strain spikes (<code class="rules-inline-code">+2 Δ_int</code>), or noise leaks.</td></tr>
+<tr><td><code class="rules-inline-code">S_P == S_GM &gt;= 1</code></td><td>Positive tie</td><td><strong>Grazing Tie</strong></td><td>Succeeds by skin of teeth (<code class="rules-inline-code">+25%</code> Time Cost or minor noise/strain).</td></tr>
+<tr><td><code class="rules-inline-code">S_P = 0, M_P = 0</code> (Clean Miss)</td><td><code class="rules-inline-code">M_GM &lt; 0</code> (GM Botch)</td><td><strong>Lucky Break</strong></td><td>Obstacle fails on its own (<code class="rules-inline-code">corroded clip snaps</code>, <code class="rules-inline-code">guard sneezes</code>)!</td></tr>
+<tr><td><code class="rules-inline-code">S_P &lt; S_GM, M_P &gt;= 0</code> or <code class="rules-inline-code">0 == 0</code></td><td><code class="rules-inline-code">M_GM &gt;= 0</code></td><td><strong>Clean Failure</strong></td><td>Resistance holds; time spent, no disaster.</td></tr>
+<tr><td><code class="rules-inline-code">M_P &lt; 0</code> (missed best by <code class="rules-inline-code">4+</code>)</td><td>Any</td><td><strong>Botch</strong></td><td>Catastrophic error: alarms, broken gear, or immediate hazard.</td></tr>
+</tbody>
+</table></div>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">5. Teamwork (<code class="rules-inline-code">KNO -&gt; PHY</code>), Snowball Stakes &amp; Extended Clocks</h2>
+<figure class="rules-figure"><img class="rules-image" src="../assets/161_teamwork_keypad_relay_bypass_style_c.jpg" alt="Teamwork (KNO to PHY) Keypad Relay Bypass — Linnea tracing the schematic on her ruggedized tablet while Mateo clips a micro-jumper inside the open alarm box" loading="lazy"/><figcaption class="rules-figcaption">Teamwork (KNO to PHY) Keypad Relay Bypass — Linnea tracing the schematic on her ruggedized tablet while Mateo clips a micro-jumper inside the open alarm box</figcaption></figure>
+<p>Before they slip inside the unlocked steel door, Elena checks the interior keypad alarm box humming faintly by the doorframe. &quot;Wait—what if I use <em>Cybersecurity</em> (<a href="../book/skills_and_trees.html" title="Knowledge Skill — analytical, technical, or academic skills" class="rules-link">KNO</a>) to map the relay pinout first so Mateo&#x27;s bypass (<a href="../book/skills_and_trees.html" title="Physical Skill — hands-on motor and field skills" class="rules-link">PHY</a>) gets an easier shot?&quot;</p>
+<p>&quot;That&#x27;s <strong><code class="rules-inline-code">KNO -&gt; PHY</code> Complementary Synergy</strong>!&quot; Maya says, inviting Elena to roll first:</p>
+<ol class="rules-list rules-list-ordered">
+<li>*<em>Setup Roll (</em>Cybersecurity<em> <code class="rules-inline-code">N = 2</code>, <code class="rules-inline-code">ANA 13 / CRE 12 -&gt; C_P = 12</code>, <code class="rules-inline-code">TN_P = 19</code>)</em>*:</li>
+</ol>
+<ul class="rules-list">
+<li>Elena rolls <code class="rules-inline-code">2</code> pairs: <code class="rules-inline-code">12 + 9 = 21 &gt; 19</code> (<code class="rules-inline-code">+6</code>), <code class="rules-inline-code">9 + 7 + 6 = 22 &gt; 19</code> (<code class="rules-inline-code">2</code> Successes vs. Maya&#x27;s <code class="rules-inline-code">0</code> -&gt; <strong>Clean Success</strong>).</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Synergy Grant to the Physical Roll</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li><strong><code class="rules-inline-code">1–2</code> Successes</strong>: Grants <strong><code class="rules-inline-code">-2</code> to <code class="rules-inline-code">Δ_ext</code></strong> on Mateo&#x27;s bypass roll (<code class="rules-inline-code">TN_GM</code> rises by <code class="rules-inline-code">+2</code>, making the alarm easier to beat!).</li>
+<li><strong><code class="rules-inline-code">3+</code> Successes (Extraordinary Success)</strong>: Grants <strong><code class="rules-inline-code">-4</code> to <code class="rules-inline-code">Δ_ext</code></strong> <strong>AND</strong> boosts Mateo&#x27;s positive carry <code class="rules-inline-code">δ_over</code> from <code class="rules-inline-code">+6</code> all the way to <strong><code class="rules-inline-code">+8</code></strong>!</li>
+<li><strong><code class="rules-inline-code">0</code> Successes (Clean Failure)</strong>: No bonus (<code class="rules-inline-code">0</code>).</li>
+<li><strong>Botch</strong>: Misreads the schematic—imposes <strong><code class="rules-inline-code">+4</code> to <code class="rules-inline-code">Δ_ext</code></strong>!</li>
+</ul>
+<h3 class="rules-h3">5.1 Quick Contrast: Standard Step-by-Step vs. Snowball Carry</h3>
+<p>&quot;Wait,&quot; Sam asks while disarming the relay pin, &quot;why did you say earlier that misses don&#x27;t stack past <code class="rules-inline-code">-8</code> here—when <em>do</em> they stack?&quot;</p>
+<p>&quot;Only on unforgiving, razor-edge procedures,&quot; Maya answers:</p>
+<ul class="rules-list">
+<li><strong>Standard Step-by-Step Carry (<code class="rules-inline-code">95%</code> of rolls)</strong>: Carry resets every step to <code class="rules-inline-code">+6</code> or <code class="rules-inline-code">-(6 + Δ_int)</code>. One sharp Pair 2 snaps you cleanly out of a Pair 1 stumble.</li>
+<li><strong>Snowball Carry (Neurosurgery, <a href="../book/skills_and_trees.html" title="Explosive Ordnance Disposal — bomb defusal" class="rules-link">EOD</a> Bomb Defusal, Orbital Docking)</strong>: Carry <strong>accumulates</strong> (<span class="rules-math-inline" role="math"><span class="math-text">Carry</span><sub>n+1</sub> = <span class="math-text">Carry</span><sub>n</sub> - δ<sub><span class="math-text">under</span></sub></span>). Miss Pair 1 (<code class="rules-inline-code">-6</code>) AND miss Pair 2 (<code class="rules-inline-code">-6</code>), and Pair 3 walks in carrying <strong><code class="rules-inline-code">-12</code></strong>—almost guaranteeing a catastrophic Floor Breach unless an assistant stabilizes the patient or circuit first!</li>
+</ul>
+<h3 class="rules-h3">5.2 Extended Project Clocks (Multi-Hour Downtime Tasks)</h3>
+<p>&quot;And what if we pull an encrypted cold-storage blade out of the rack tonight and spend all Saturday cracking it at the safehouse?&quot; Elena asks.</p>
+<p>&quot;Then we don&#x27;t force it into one roll,&quot; Maya answers. &quot;We open an <strong>Extended Project Clock</strong>:</p>
+<ol class="rules-list rules-list-ordered">
+<li>I set a <strong>Complexity Requirement</strong>—say <strong><code class="rules-inline-code">10</code> Total Successes</strong>—and a <strong>Time Interval</strong> (<code class="rules-inline-code">1 Hour</code> per roll).</li>
+<li>Each hour you roll your <code class="rules-inline-code">2d20xN</code> cascade and add your <strong>net margin</strong>: <code class="rules-inline-code">+2</code> pushes the clock from <code class="rules-inline-code">0/10</code> to <code class="rules-inline-code">2/10</code>; a partial win advances progress while burning extra hardware or leaving a <strong><code class="rules-inline-code">+1 Heat</code></strong> trace; a <strong>Botch</strong> (<code class="rules-inline-code">&lt; 0</code>) wipes progress or triggers a tamper lockout.</li>
+<li>Because Linnea has <strong>Computing Aptitude (<a href="../book/characteristics.html" title="Computing Aptitude — accelerates technical, coding, and cyber study/work" class="rules-link">APT-CMP</a> <code class="rules-inline-code">+1</code>)</strong>, her time per interval shrinks by <code class="rules-inline-code">15%</code>!&quot;</li>
+</ol>
+<p>The heavy steel utility door swings smoothly inward on oiled hinges. Cold recycled air pours over their boots.</p>
+<hr class="rules-divider"/>
+<blockquote class="rules-blockquote">
+<p><strong>Next Step</strong>: <strong><a href="03_ooda_clock_and_stealth.html" class="rules-link">Guide 03: The <code class="rules-inline-code">0.25s</code> Count-Up Clock, <code class="rules-inline-code">OODA</code> &amp; Stealth</a></strong> — Darkness, crushed glass, passive vs. active guard awareness, and how to run a <code class="rules-inline-code">0.25</code>-second timeline when a guard steps into the corridor!</p>
+</blockquote>
+</article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="01_lifepath_session_zero.html">&larr; Previous: Guide 01: Session Zero — Lifepaths, Characteristics, Economy &amp; Heat</a><a class="book-pager-btn" href="03_ooda_clock_and_stealth.html">Next: Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

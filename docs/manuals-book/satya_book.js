@@ -50,7 +50,8 @@
       (window.location.protocol === "http:" || window.location.protocol === "https:") &&
       (window.location.pathname.includes("/book") ||
         window.location.pathname.includes("/campaign-book") ||
-        window.location.pathname.includes("/manuals-book"));
+        window.location.pathname.includes("/manuals-book") ||
+        window.location.pathname.includes("/ttrpg-examples-book"));
     const isFile = window.location.protocol === "file:";
     const imgs = root.querySelectorAll("img");
     for (const img of imgs) {

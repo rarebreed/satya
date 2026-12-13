@@ -11,6 +11,8 @@ This chapter serves as the **single canonical glossary of every mathematical sym
 
 ## 1. Universal Subscript & Prefix Conventions
 
+![Notation Engineering Bench — Open grid notebook with vector axes and bimodal curves beside vernier calipers, brass protractor, and matte 2d20 dice](../../assets/110_notation_engineering_bench_style_b.jpg#half)
+
 Across all equations in Satya, subscripts and prefixes follow strict naming rules so you can immediately tell *who* or *what* a variable belongs to:
 
 | Prefix / Subscript | Meaning | Examples |
@@ -80,6 +82,8 @@ Used primarily in [Probability & Calibration](probability_and_calibration.md) an
 
 ## 3. Character Characteristics, Senses, Psyche & Lifepath Variables
 
+![Human Telemetry Clinic Desk — Blank clinical grid clipboard, optical trial lens set, decibel meter, and mechanical grip dynamometer](../../assets/111_human_telemetry_clinic_desk_style_b.jpg#quarter-right)
+
 Used in [Characteristics, Senses, Psyche & Aptitudes](../03-character/characteristics_and_aptitudes.md), [Skill System & Hierarchical Skill Trees](../03-character/skills_and_trees.md), and [Lifepath Character Creation, Upkeep & Heat](../03-character/lifepaths_and_economy.md):
 
 | Symbol / Abbr | Full Name | Scale / Range | Definition & Formula |
@@ -125,6 +129,8 @@ Used in [Action Economy, OODA Loop & Time Scales](../02-core-mechanics/action_ec
 ---
 
 ## 5. Combat Tactical Triad ("Envelope & Fill"), Ballistics & Survival Variables
+
+![Ballistic Chronograph Test Lane — Benchrest barrel, optical chronograph frame, clear ballistic gelatin blocks, spent brass, and mild-steel pendulum plate](../../assets/112_ballistic_chronograph_lane_style_c.jpg#half)
 
 Used in [Tactical Triad & Combat Pools](../05-combat/tactical_triad_and_pools.md), [Melee Combat](../05-combat/melee_combat.md), [Ranged Combat & Armor](../05-combat/ranged_combat_and_armor.md), [Expanded Arsenal, Explosives & Breaching](../05-combat/arsenal_explosives_and_tactical_gear.md), [Health & Trauma](../06-health-and-survival/health_and_trauma.md), [Movement, Encumbrance & Vehicles](../06-health-and-survival/movement_encumbrance_and_vehicles.md), and [Environmental Hazards, Survival & Field Pharmacology](../06-health-and-survival/environmental_hazards_and_survival.md):
 

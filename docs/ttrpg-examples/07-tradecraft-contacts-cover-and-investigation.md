@@ -45,6 +45,8 @@ Behind the screen, Maya rolls `10 + 7 = 17 > 16` -> **`S_GM = 1` Success**!
 
 ## 3. Layered Cover Identities & "Hiding in Plain Sight"
 
+![Commuter Rail Social Stealth & SDR — Linnea and Amara blend among morning rail riders while quietly clocking a grey autonomous courier van pacing outside](../assets/173_commuter_rail_sdr_tail_style_b.jpg)
+
 While Mateo rests on a cot in the back room under broad-spectrum antibiotics, Linnea and Amara need to cross downtown Seattle by commuter rail to pick up a diagnostic workstation from **Dr. Priya Nair**, a former *Altruist* researcher who quietly left the company after Linnea's whistleblowing leak.
 
 "Wait," Devon asks, looking at the station turnstiles. "Mateo's `Heat 4` triggers facial-recognition alerts, and Linnea's `Heat 1` flags corporate portals. How do **Cover Identities** protect us—and why are there *four* tiers of fake IDs?"
@@ -93,6 +95,8 @@ Because Mateo carries **`Heat 4`**, Maya calls for a **Safehouse Compromise Chec
 ---
 
 ## 5. Rain Trace Decay & 2035 Synth-Media Deepfake Audits
+
+![Dr. Priya Nair's Deepfake Audit — Comparing forensic telemetry waveforms on ruggedized tablets inside her Faraday-meshed workshop](../assets/174_priya_nair_deepfake_audit_style_b.jpg)
 
 Inside the quiet, RF-shielded workshop, Priya sets two encrypted tablets on the workbench. One displays the local news bulletin already circulating across Seattle feeds: *"EX-SYNDICATE GUNMAN MATEO VANCE CAUGHT ON CLINIC CCTV EXECUTING UNARMED NIGHT GUARD."*
 

@@ -91,6 +91,8 @@ Even if proponents of traditional turn-based systems argue that a single attack 
 
 ## 3. The Action Economy & Overview of a Combat Exchange
 
+![Multi-Opponent Elevation & Pool Splitting — Defender holding a warehouse stair landing while tracking two attackers converging along stairs and catwalk](../../assets/143_multi_opponent_elevation_split_style_c.jpg#half)
+
 Determining **what** a character does, **how long** it takes, and **when** it resolves is governed by Satya's continuous **[Count-Up Action Clock](../02-core-mechanics/action_economy_and_ooda.md)**:
 
 1. **Starting Tick (OODA Initiative & Awareness)**:
@@ -127,6 +129,8 @@ Determining **what** a character does, **how long** it takes, and **when** it re
 ---
 
 ## 4. The Tactical Pool Architecture: "Envelope & Fill"
+
+![The Tactical Triad Envelope & Fill — Three sparring pairs demonstrating Tempo (jab and slip), Control (wrist-trap parry), and Force (low-rooted drive)](../../assets/144_triad_envelope_three_fighters_style_c.jpg#half)
 
 In Satya, a combatant's **Tactical Pool ($P_{\text{eff}}$)** and how they can distribute it across **Tempo (`T`)**, **Control (`C`)**, and **Force (`F`)** are governed by the **"Envelope & Fill" Model**:
 

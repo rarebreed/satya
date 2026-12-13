@@ -35,6 +35,8 @@ Maya taps the margin of her cardstock strip:
 
 ## 2. Multi-Sensory Stealth in the Blacked-Out Corridor (`Observe`)
 
+![Blacked-Out Corridor Stealth — Amara signaling quiet stillness beside coolant pipes in emergency red light as Mateo and Linnea freeze mid-step](../assets/162_blacked_out_corridor_stealth_style_c.jpg)
+
 "Before anyone draws a bead on a clock," Maya says, "we have to see if the night patrol catches you slipping past the generator hall. How fast are you moving down this corridor, what's on the floor, and what's in your hands?"
 
 Devon checks Amara's gear weight (`< 13.2 kg` -> **Encumbrance Tier 0**). "Amara moves ahead slowly—silent heel-to-toe."
@@ -83,6 +85,8 @@ Maya pulls out her dice cup to resolve the corridor infiltration across distinct
 ---
 
 ## 3. Entering the Clock: 4-Pillar `OODA` & "Quick Thinking" (`D_cog`)
+
+![Entering the OODA Clock at Tick 1 — Linnea and Mateo shifting weight into reaction as a startled contractor pushes open the basement fire door thirty feet ahead](../assets/163_fire_door_ooda_entry_tick1_style_c.jpg)
 
 *Click-clack.* The heavy steel fire door swings inward thirty feet ahead! A startled *Translucent* security contractor steps straight into the corridor holding a flashlight and a belted baton.
 

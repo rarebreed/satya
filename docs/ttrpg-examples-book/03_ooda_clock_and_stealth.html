@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth — Satya Guided Examples of Play</title>
+  <link rel="stylesheet" href="satya_book.css"/>
+  <script defer src="satya_book.js"></script>
+</head>
+<body
+  data-book-kind="examples"
+  data-default-theme="chan-sanctuary"
+  data-book-theme="chan-sanctuary"
+  data-book-view="spread"
+  data-book-header="SATYA // PLAY EXAMPLES"
+  data-book-footer-left="GUIDED EXAMPLES OF PLAY"
+  data-book-footer-right="SATYA // PLAY EXAMPLES"
+  data-book-notes-label="Table Walkthrough // GM Coaching"
+  data-part-index="1"
+  data-part-label="Part I: Session Zero, Dice &amp; Action Clock"
+  data-chapter-num="3"
+  data-chapter-title="Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth"
+  data-chapter-id="03_ooda_clock_and_stealth"
+>
+  <header class="book-toolbar">
+    <div class="toolbar-cluster">
+      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Guides (T)">&#9776; Guides</button>
+      <a href="index.html" class="toolbar-brand">SATYA // PLAY EXAMPLES</a>
+      <span class="toolbar-crumb">Part I &middot; Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth</span>
+    </div>
+    <div class="toolbar-cluster">
+      <div class="toolbar-group" role="group" aria-label="Book Theme">
+        <button type="button" class="toolbar-btn is-active" data-set-theme="chan-sanctuary">Chan Wood</button>
+        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
+        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
+        <button type="button" class="toolbar-btn" data-set-theme="tactical-hud">Tactical HUD</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Page View">
+        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
+        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
+        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
+      </div>
+    </div>
+    <div class="toolbar-cluster">
+      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
+      <label class="page-jump-wrap" aria-label="Jump to Page">
+        <span>Pg</span>
+        <input id="book-page-input" type="number" min="1" value="1"/>
+        <span id="book-page-total">/ 1</span>
+      </label>
+      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
+      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
+    </div>
+  </header>
+  <div class="book-shell">
+    <aside id="book-sidebar" class="book-sidebar">
+      <div class="book-brand">SATYA // PLAY EXAMPLES</div>
+      <div class="book-sub">Friday-Night Table &amp; GM Coaching Walkthroughs</div>
+      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
+      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
+      <a href="tabletop-melee-kit.html" target="_blank" rel="noopener" class="book-cross-link">Printable Melee Kit &#8599;</a>
+      <a href="index.html" class="book-nav-link ">0. Cast, Mental Models &amp; Guide Index</a><div class="book-nav-part">Part I: Session Zero, Dice &amp; Action Clock</div><a href="01_lifepath_session_zero.html" class="book-nav-link">1. Guide 01: Session Zero — Lifepaths, Characteristics, Economy &amp; Heat</a><a href="02_cascading_dice_and_tasks.html" class="book-nav-link">2. Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks</a><a href="03_ooda_clock_and_stealth.html" class="book-nav-link active">3. Guide 03: The 0.25s Count-Up Clock, OODA &amp; Multi-Sensory Stealth</a><div class="book-nav-part">Part II: Psyche, Melee &amp; Firefights</div><a href="04_psyche_morale_and_social_combat.html" class="book-nav-link">4. Guide 04: Psyche, Friction, Morale &amp; Social Combat</a><a href="05_melee_and_tactical_triad.html" class="book-nav-link">5. Guide 05: Close-Quarters Melee &amp; The Tactical Triad (Tempo · Control · Force)</a><a href="06_firefights_trauma_and_survival.html" class="book-nav-link">6. Guide 06: Firefights, Ballistics, Zero-HP Trauma &amp; Survival</a><div class="book-nav-part">Part III: Tradecraft, Workshops &amp; 2035 Electronic Warfare</div><a href="07_tradecraft_contacts_cover_and_investigation.html" class="book-nav-link">7. Guide 07: Contacts, Cover Identities, Safehouses, Urban Tails &amp; Forensics</a><a href="08_engineering_workshops_and_custom_gear.html" class="book-nav-link">8. Guide 08: Workshops, Custom Hardware, Drones, AI Co-Design &amp; Cyber-Prosthetics</a><a href="09_electronic_warfare_and_surveillance.html" class="book-nav-link">9. Guide 09: 2035 Surveillance, Air-Gapped Hacking, Jamming &amp; Counter-AI Electronic Warfare</a>
+    </aside>
+    <main class="book-workspace">
+      <div id="book-source" class="book-source-content">
+        <article class="satya-rules-article">
+<h1 class="rules-h1">Guide 03: The <code class="rules-inline-code">0.25s</code> Count-Up Clock, <code class="rules-inline-code">OODA</code> &amp; Multi-Sensory Stealth</h1>
+<blockquote class="rules-blockquote">
+<p><strong>Reference Chapters</strong>: <a href="../book/action_economy.html" class="rules-link">Action Economy, OODA Loop &amp; Time Scales</a> · <a href="../book/stealth_and_awareness.html" class="rules-link">Stealth, Passive Awareness &amp; Active Observation</a> · <a href="../book/characteristics.html" class="rules-link">Characteristics &amp; Derived Metrics</a></p>
+</blockquote>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">1. Leaving Turn-Based Habits at the Door</h2>
+<p>With the steel service door eased open, cold conditioned air washes out across the crew&#x27;s boots. Ahead stretches a windowless cinderblock corridor leading toward the cold-storage server bay. A single emergency status light hums weakly fifty feet down the hall.</p>
+<p>&quot;Okay,&quot; Sam says, reaching for a single <code class="rules-inline-code">d20</code>. &quot;Let&#x27;s roll Initiative—and on my turn I&#x27;ll take one Move action down the hall and ready an attack.&quot;</p>
+<p>Maya holds up a hand with a laugh. &quot;Leave <em>D&amp;D</em>&#x27;s 6-second turn carousel in the parking lot! In <em>Satya</em>, nobody waits patiently in a circle while everyone else freezes for six seconds. Time runs on a <strong>continuous <code class="rules-inline-code">0.25</code>-second Count-Up Tick Clock</strong>.&quot;</p>
+<p>She slides a long strip of cardstock across the center of the table, numbered cleanly from <code class="rules-inline-code">0</code> to <code class="rules-inline-code">40</code>, and places three colored glass beads beside it: red for Mateo, blue for Linnea, green for Amara.</p>
+<p>&quot;Don&#x27;t panic—you don&#x27;t track Ticks while walking down an empty hallway,&quot; Maya adds. &quot;Right now we stay in normal <strong>Narrative Time</strong>. We only drop beads onto this Tick strip the <em>instant</em> split-second timing decides who shoots, ducks, interrupts, or gets caught first.&quot;</p>
+<h3 class="rules-h3">1.1 The Four Time Benchmarks Every Player Should Memorize</h3>
+<p>Maya taps the margin of her cardstock strip:</p>
+<div class="rules-table-wrap"><table class="rules-table">
+<thead><tr><th>Unit</th><th>Ticks</th><th>Real Time</th><th>What Happens at That Pace</th></tr></thead><tbody>
+<tr><td><strong><code class="rules-inline-code">1 Tick</code></strong></td><td><code class="rules-inline-code">1</code></td><td><strong><code class="rules-inline-code">0.25 seconds</code></strong></td><td>Visual reaction latency (<code class="rules-inline-code">250 ms</code>); dropping an item; a single shouted word; pulling a trigger already on target.</td></tr>
+<tr><td><strong><code class="rules-inline-code">1 Second</code></strong></td><td><code class="rules-inline-code">4</code></td><td><strong><code class="rules-inline-code">1.00 second</code></strong></td><td>A snap-jab, a quick sidestep, or <code class="rules-inline-code">~7.5 m</code> of full-tilt sprinting.</td></tr>
+<tr><td><strong><code class="rules-inline-code">1 Tactical Window</code></strong></td><td><code class="rules-inline-code">20</code></td><td><strong><code class="rules-inline-code">5.00 seconds</code></strong></td><td>One cycle on the Combat Tracker—usually <code class="rules-inline-code">2–3</code> crisp exchanges.</td></tr>
+<tr><td><strong><code class="rules-inline-code">1 Minute</code></strong></td><td><code class="rules-inline-code">240</code></td><td><strong><code class="rules-inline-code">60.0 seconds</code></strong></td><td>Arterial/venous bleed ticks, holding breath underwater, and longer lock/hack sequences.</td></tr>
+</tbody>
+</table></div>
+<blockquote class="rules-alert rules-alert-tip">
+<div class="rules-alert-title">TIP</div>
+<p><strong>GM Coaching — Running the Paper Tick Strip Effortlessly</strong> Never pre-roll <code class="rules-inline-code">20</code> turns ahead. Keep a strip numbered <code class="rules-inline-code">1–40</code> (or reuse <code class="rules-inline-code">1–20</code> looping like a clock face) and simply call out: <strong>&quot;Clock is on Tick 6—who&#x27;s lowest?&quot;</strong> Whoever holds the lowest Tick moves their bead forward by their action&#x27;s <strong>Effective Time Cost (<a href="../book/action_economy.html" title="Time Cost — how many 0.25-second Ticks an action consumes after your speed and decision modifiers" class="rules-link">TC</a>)</strong>, and play advances smoothly to whoever is lowest next. In the Satya <a href="../book/index.html" title="Computer-Assisted Roleplaying Game — optional digital companion" class="rules-link">CARPG</a> software, the Combat Tracker advances this exact strip automatically.</p>
+</blockquote>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">2. Multi-Sensory Stealth in the Blacked-Out Corridor (<code class="rules-inline-code">Observe</code>)</h2>
+<figure class="rules-figure"><img class="rules-image" src="../assets/162_blacked_out_corridor_stealth_style_c.jpg" alt="Blacked-Out Corridor Stealth — Amara signaling quiet stillness beside coolant pipes in emergency red light as Mateo and Linnea freeze mid-step" loading="lazy"/><figcaption class="rules-figcaption">Blacked-Out Corridor Stealth — Amara signaling quiet stillness beside coolant pipes in emergency red light as Mateo and Linnea freeze mid-step</figcaption></figure>
+<p>&quot;Before anyone draws a bead on a clock,&quot; Maya says, &quot;we have to see if the night patrol catches you slipping past the generator hall. How fast are you moving down this corridor, what&#x27;s on the floor, and what&#x27;s in your hands?&quot;</p>
+<p>Devon checks Amara&#x27;s gear weight (<code class="rules-inline-code">&lt; 13.2 kg</code> -&gt; <strong>Encumbrance Tier 0</strong>). &quot;Amara moves ahead slowly—silent heel-to-toe.&quot;</p>
+<p>&quot;Good,&quot; Maya nods. &quot;That&#x27;s <strong>Stealth Creep</strong> (<code class="rules-inline-code">18%</code> of sprint speed, about <code class="rules-inline-code">0.34 m/Tick</code> or <code class="rules-inline-code">1.35 m/s</code>—so forty feet takes roughly ten seconds). Moving at <strong>Stealth Creep</strong> gives <strong><code class="rules-inline-code">+0</code> penalty</strong> to your <em>Stealth</em> check. If someone tries a faster <strong>Combat Glide</strong> (<code class="rules-inline-code">0.65 m/Tick</code>), that adds <strong><code class="rules-inline-code">+4</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">ext</span></sub></span></strong> to <em>Stealth</em>, and <strong>Running</strong> adds <strong><code class="rules-inline-code">+8</code></strong>!&quot;</p>
+<p>Sam glances at Mateo&#x27;s sling bag. &quot;What about gear clatter?&quot;</p>
+<p>&quot;Every <strong>Encumbrance Tier above Tier 1</strong> adds <strong><code class="rules-inline-code">+2</code> <span class="rules-math-inline" role="math">Δ<sub><span class="math-text">ext</span></sub></span></strong> to <em>Stealth</em>,&quot; Maya tells him. &quot;Mateo dropped his heavy duffel by the fence, so he&#x27;s wearing light patrol gear (<code class="rules-inline-code">Tier 1</code>)—zero noise penalty.&quot;</p>
+<h3 class="rules-h3">2.1 Passive Awareness (<code class="rules-inline-code">0</code> Ticks) vs. Active Observation (<code class="rules-inline-code">6</code> Ticks) &amp; The Alertness Ladder</h3>
+<p>&quot;Watch how <em>Satya</em> keeps guards realistic instead of turning every rent-a-cop into an all-seeing radar dish,&quot; Maya says, pointing to her guard notes:</p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Background Passive Awareness (<code class="rules-inline-code">0</code> Ticks, free)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Unalerted guards don&#x27;t get their full combat skill dice! Behind the screen, an off-guard sentry uses <strong>General Awareness (<a href="../book/stealth_and_awareness.html" title="General Awareness — passive alertness score: floor((max(Sight, Hearing) + Focus + Intuition) / 3)" class="rules-link">AWR</a>)</strong> (<code class="rules-inline-code">floor((max(Sight, Hearing) + Focus + Intuition) / 3)</code>), rolled with <strong>only <code class="rules-inline-code">1</code> pair</strong> because they&#x27;re on a <strong>Routine Bored Patrol (<code class="rules-inline-code">+2</code> easier for you)</strong>—plus <strong>Watch Duty Fatigue</strong> (<code class="rules-inline-code">+1</code> per 2 hours on shift, up to <code class="rules-inline-code">+4</code> on an 8-hour graveyard watch!).</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Active Observation (<code class="rules-inline-code">6</code> Ticks / <code class="rules-inline-code">1.5s</code> Room Sweep)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Spending <strong><code class="rules-inline-code">6</code> Ticks</strong> lets an observer isolate <strong>one specific sensory channel</strong> (Sight, Hearing, Touch, Smell, Taste, or Intuition), unlock their *<em>full </em>Observation<em> pairs<strong>, and bring </strong>Night-Vision Goggles (<a href="../book/stealth_and_awareness.html" title="Night-Vision Goggles — Gen 3+ light amplification that cuts moonlight darkness penalties from +6 down to +1" class="rules-link">NVG</a>)<strong> or </strong>Thermal Optics (<a href="../book/stealth_and_awareness.html" title="Forward-Looking Infrared — thermal imaging that sees body heat straight through darkness and smoke unless thermally baffled" class="rules-link">FLIR</a>)</em>* to bear.</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>The 4-Stage Alertness Ladder (<code class="rules-inline-code">Level 0 -&gt; 1 -&gt; 2 -&gt; 3</code>)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Guards don&#x27;t flip straight from &quot;clueless&quot; to &quot;opening fire with pinpoint accuracy&quot;:</li>
+<li><strong><code class="rules-inline-code">Level 0</code> (Unaware)</strong>: Suffers a massive <strong><code class="rules-inline-code">+8</code> to <code class="rules-inline-code">+12</code> Tick Surprise Freeze</strong> if ambushed.</li>
+<li><strong><code class="rules-inline-code">Level 1</code> (Suspicious)</strong>: Triggered by a <strong>Grazing Tie</strong> or <strong>Floor Breach</strong>! Shifts to High Alert (<code class="rules-inline-code">-2</code> harder for you, full active dice) with a <strong><code class="rules-inline-code">+4</code> Freeze</strong>—and <em>only</em> an <strong>Extraordinary Success</strong> (<code class="rules-inline-code">ΔM &gt;= +3</code>) calms them back down to <code class="rules-inline-code">Level 0</code>.</li>
+<li><strong><code class="rules-inline-code">Level 2</code> (Searching)</strong>: Triggered by a <strong>Clean Failure</strong>—calls backup and sweeps chokepoints (<code class="rules-inline-code">+0</code> Freeze).</li>
+<li><strong><code class="rules-inline-code">Level 3</code> (Compromised)</strong>: Triggered by a <strong>Botch</strong>—full combat clock engaged!</li>
+</ul>
+<h3 class="rules-h3">2.2 Four Distinct Sensory &amp; Digital Channels</h3>
+<p>Maya pulls out her dice cup to resolve the corridor infiltration across distinct channels:</p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Sight (<code class="rules-inline-code">SIG / FOC</code>) — Darkness, Flashlights &amp; Thermal</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>The power outage leaves the corridor in <strong>near-total indoor darkness</strong> (<code class="rules-inline-code">+6</code> penalty against a guard&#x27;s <code class="rules-inline-code">SIG</code> check—or <strong><code class="rules-inline-code">-6</code> bonus</strong> to the infiltrators&#x27; <em>Stealth</em>! Complete pitch-black darkness is <code class="rules-inline-code">+10</code> / <code class="rules-inline-code">-10</code>, where Gen 3+ <code class="rules-inline-code">NVG</code> still suffers <code class="rules-inline-code">+4</code> while <code class="rules-inline-code">FLIR</code> sees heat clearly at <code class="rules-inline-code">+0</code> unless you wear a thermal-baffled cloak!).</li>
+<li>Suddenly, a pale beam sweeps across the far T-junction. &quot;A patrol guard is checking doors with a tactical flashlight!&quot; Maya warns. &quot;Inside that narrow beam, lighting drops to <code class="rules-inline-code">+0</code>—<em>but</em> waving an active flashlight across a dark hall gives <strong>you</strong> a <strong><code class="rules-inline-code">-6</code> bonus</strong> to spot <em>him</em> from fifty feet away!&quot;</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Hearing (<code class="rules-inline-code">HEA / FOC</code>) — Broken Glass vs. Air-Conditioner Hum</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>&quot;Amara spots dry drywall dust and a broken fluorescent tube right by the stairwell door,&quot; Maya narrates. &quot;Walking across <strong>broken glass or a metal grate</strong> adds <strong><code class="rules-inline-code">+6</code> noise penalty</strong>, <em>but</em> the basement <strong><a href="../book/stealth_and_awareness.html" title="Heating, Ventilation, and Air Conditioning — steady mechanical airflow humming in the corridor" class="rules-link">HVAC</a> hum</strong> gives <strong><code class="rules-inline-code">-2</code> ambient noise mask</strong> (<code class="rules-inline-code">+4</code> net on the glass). Devon, roll Amara&#x27;s <em>Stealth</em> (<code class="rules-inline-code">KIN 12 / FOC 10 -&gt; C_P = 11</code>, <code class="rules-inline-code">TN_P = 20</code>, <code class="rules-inline-code">N = 3</code> pairs).&quot;</li>
+<li>Devon rolls: <code class="rules-inline-code">14 + 9 = 23 &gt; 20</code> (<code class="rules-inline-code">+6</code>), <code class="rules-inline-code">10 + 7 + 6 = 23 &gt; 20</code> (<code class="rules-inline-code">+6</code>), <code class="rules-inline-code">11 + 8 + 6 = 25 &gt; 20</code> -&gt; <strong><code class="rules-inline-code">S_P = 3</code> Successes!</strong></li>
+<li>Behind the screen, the bored guard on hour 4 of his shift (<code class="rules-inline-code">AWR 10</code>, <code class="rules-inline-code">N = 1</code> pair, <code class="rules-inline-code">+2</code> bored + <code class="rules-inline-code">+2</code> watch fatigue + <code class="rules-inline-code">-4</code> net glass/HVAC = <code class="rules-inline-code">TN_GM = 21</code>) rolls <code class="rules-inline-code">13 + 9 = 22 &gt; 21</code> -&gt; <code class="rules-inline-code">S_GM = 1</code>. Amara beats him <code class="rules-inline-code">3</code> to <code class="rules-inline-code">1</code>—her soft moccasins step right over every shard without moving him off <code class="rules-inline-code">Level 0 Unaware</code>!</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Digital / Radio Hygiene &amp; Smell (<code class="rules-inline-code">OLF / INS</code>)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Maya checks their gear before they round the corner: <em>&quot;Did everyone seal their phones in <strong>Faraday pouches</strong>?&quot;</em> Elena and Sam nod quickly—leaving an active smartphone or Bluetooth wearable broadcasting adds <strong><code class="rules-inline-code">+4</code></strong> against radio sweeps and <strong>auto-pings 2035 checkpoints</strong> whenever your <code class="rules-inline-code">Heat &gt;= 3</code>!</li>
+<li>Then Maya turns to Devon: &quot;You don&#x27;t even have to roll—with Amara&#x27;s <strong>Smell (<code class="rules-inline-code">OLF 12</code>)</strong>, the recycled vent draft carries warm <strong>gun-cleaning solvent and stale menthol smoke</strong> right around the stairwell corner. Someone&#x27;s stationed <em>inside</em> the stairwell landing, not just walking the hall!&quot;</li>
+</ul>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Intuition (<code class="rules-inline-code">ITU / INS</code>) — The Sixth-Sense Warning</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>As Elena&#x27;s Linnea steps up beside Mateo, Maya checks Linnea&#x27;s high <strong>Intuition (<code class="rules-inline-code">14</code>) &amp; Insight (<code class="rules-inline-code">15</code>)</strong> (<code class="rules-inline-code">C_P = floor(29/2) = 14</code>, <code class="rules-inline-code">TN_P = 17</code>, <em>Observation</em> <code class="rules-inline-code">N=1</code>) privately against a shifting vibration in the corridor.</li>
+<li>Elena rolls <code class="rules-inline-code">12 + 9 = 21 &gt; 17</code> (<code class="rules-inline-code">1</code> success) right as a second door clicks behind them. <em>&quot;You don&#x27;t hear boots yet,&quot;</em> Maya whispers to Elena, <em>&quot;but the hair on the back of Linnea&#x27;s neck stands straight up. Someone on the far side of the cold-storage fire door just touched the panic bar.&quot;</em></li>
+</ul>
+<p><em>(Looking for how to shake a street tail, slip past facial recognition in disguise, or verify a forged security clip? Those tradecraft rules are walked through step by step in <strong><a href="07_tradecraft_contacts_cover_and_investigation.html" class="rules-link">Guide 07</a></strong>.)</em></p>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">3. Entering the Clock: 4-Pillar <code class="rules-inline-code">OODA</code> &amp; &quot;Quick Thinking&quot; (<code class="rules-inline-code">D_cog</code>)</h2>
+<figure class="rules-figure"><img class="rules-image" src="../assets/163_fire_door_ooda_entry_tick1_style_c.jpg" alt="Entering the OODA Clock at Tick 1 — Linnea and Mateo shifting weight into reaction as a startled contractor pushes open the basement fire door thirty feet ahead" loading="lazy"/><figcaption class="rules-figcaption">Entering the OODA Clock at Tick 1 — Linnea and Mateo shifting weight into reaction as a startled contractor pushes open the basement fire door thirty feet ahead</figcaption></figure>
+<p><em>Click-clack.</em> The heavy steel fire door swings inward thirty feet ahead! A startled <em>Translucent</em> security contractor steps straight into the corridor holding a flashlight and a belted baton.</p>
+<p>&quot;Everyone—onto the Tick strip!&quot; Maya calls out. &quot;Let&#x27;s calculate where each of you enters the clock using <strong>Boyd&#x27;s 4-Pillar <a href="../book/action_economy.html" title="Observe, Orient, Decide, Act — military decision cycle governing who acts first and how fast you pivot" class="rules-link">OODA Loop</a></strong>.&quot;</p>
+<h3 class="rules-h3">3.1 How Your Mind and Body Set Your Starting Tick</h3>
+<p>Maya writes the two quick formulas on the corner of the map:</p>
+<div class="rules-math-block" role="math">D<sub><span class="math-text">cog</span></sub> = ≤ft⌊ <span class="math-frac"><span class="math-num">\max(<span class="math-text">ANA</span>, <span class="math-text">CRE</span>) + <span class="math-text">FOC</span></span><span class="math-den">2</span></span> ⌋,    <span class="math-text">OODA</span> = ≤ft⌊ \frac{<span class="math-text">ITU</span> + <span class="math-text">INS</span> + D<sub><span class="math-text">cog</span></sub> + <span class="math-text">SPD</span>}{4} ⌋</div>
+<div class="rules-math-block" role="math"><span class="math-text">Tick</span><sub><span class="math-text">start</span></sub> = \max(1,\; 15 - <span class="math-text">OODA</span> - <span class="math-text">Awareness Margin</span>)</div>
+<p>&quot;Look at the four letters of <strong>O-O-D-A</strong>,&quot; Maya points out while everyone checks their sheet:</p>
+<ul class="rules-list">
+<li><strong>Observe (<code class="rules-inline-code">ITU</code>)</strong>: Spotting the danger first.</li>
+<li><strong>Orient (<code class="rules-inline-code">INS</code>)</strong>: Understanding what that shadow actually means.</li>
+<li><strong>Decide (<a href="../book/action_economy.html" title="Quick Thinking — average of highest Analysis/Creativity and Focus, shaving Decide Ticks" class="rules-link">D_cog</a>: <code class="rules-inline-code">ANA</code> or <code class="rules-inline-code">CRE</code> + <code class="rules-inline-code">FOC</code>)</strong>: <strong>&quot;Quick Thinking&quot;</strong>—choosing a move fast without freezing!</li>
+<li><strong>Act (<code class="rules-inline-code">SPD</code>)</strong>: Physical muscle snap.</li>
+</ul>
+<p>Watch how the glass beads land on the paper strip:</p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Elena (Linnea Cho)</strong> — <code class="rules-inline-code">SPD 10</code>, <code class="rules-inline-code">ANA 13 / CRE 12 / FOC 13 -&gt; D_cog = 13</code>, <code class="rules-inline-code">ITU 14</code>, <code class="rules-inline-code">INS 15</code>:</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">OODA</span> = ≤ft⌊ <span class="math-frac"><span class="math-num">14 + 15 + 13 + 10</span><span class="math-den">4</span></span> ⌋ = ≤ft⌊ <span class="math-frac"><span class="math-num">52</span><span class="math-den">4</span></span> ⌋ = \mathbf{13} ⇒ <span class="math-text">Tick</span><sub><span class="math-text">start</span></sub> = 15 - 13 = \mathbf{Tick\ 2}</div>
+<p><em>(Notice Elena&#x27;s jaw drop: even though Linnea has average Speed <code class="rules-inline-code">10</code>, her razor-sharp Intuition <code class="rules-inline-code">14</code>, Insight <code class="rules-inline-code">15</code>, and Quick Thinking <code class="rules-inline-code">13</code> put the non-combatant ethicist <strong>ahead</strong> of Mateo on the clock!)</em></p>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Sam (Mateo Vance)</strong> — <code class="rules-inline-code">SPD 14</code>, <code class="rules-inline-code">ANA 13 / CRE 10 / FOC 12 -&gt; D_cog = 12</code>, <code class="rules-inline-code">ITU 13</code>, <code class="rules-inline-code">INS 12</code>:</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">OODA</span> = ≤ft⌊ <span class="math-frac"><span class="math-num">13 + 12 + 12 + 14</span><span class="math-den">4</span></span> ⌋ = ≤ft⌊ <span class="math-frac"><span class="math-num">51</span><span class="math-den">4</span></span> ⌋ = \mathbf{12} ⇒ <span class="math-text">Tick</span><sub><span class="math-text">start</span></sub> = 15 - 12 = \mathbf{Tick\ 3}</div>
+<ol class="rules-list rules-list-ordered">
+<li><strong>Devon (Amara Okafor)</strong> — <code class="rules-inline-code">SPD 10</code>, <code class="rules-inline-code">D_cog = 10</code>, <code class="rules-inline-code">ITU 10</code>, <code class="rules-inline-code">INS 14</code>:</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">OODA</span> = ≤ft⌊ <span class="math-frac"><span class="math-num">10 + 14 + 10 + 10</span><span class="math-den">4</span></span> ⌋ = \mathbf{11} ⇒ <span class="math-text">Tick</span><sub><span class="math-text">start</span></sub> = 15 - 11 = \mathbf{Tick\ 4}</div>
+<ol class="rules-list rules-list-ordered">
+<li><strong>The Startled Guard (<code class="rules-inline-code">Level 0</code> Unaware — Ambushed!)</strong>:</li>
+</ol>
+<ul class="rules-list">
+<li>Base <code class="rules-inline-code">OODA 9</code> would put him on <code class="rules-inline-code">Tick 6</code>—<strong>but</strong> because Amara smelled him coming and Linnea read the door click while he walked blind out of bright breakroom light into darkness, he suffers a <strong><code class="rules-inline-code">+8</code> to <code class="rules-inline-code">+12</code> Tick Orientation Freeze</strong>!</li>
+<li>Maya drops his bead all the way back at <strong><code class="rules-inline-code">Tick 14</code></strong> (<code class="rules-inline-code">6 + 8</code> freeze Ticks = <code class="rules-inline-code">2.0 seconds</code> of <em>&quot;Wait—who&#x27;s there?!&quot;</em> confusion).</li>
+</ul>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">4. Two-Component Time Costs: Why <code class="rules-inline-code">D_cog</code> Beats Raw Muscle</h2>
+<p>&quot;Wait,&quot; Sam says, studying the Base Time Cost (<code class="rules-inline-code">Base TC</code>) column. &quot;Why does an action show two numbers in parentheses, like <code class="rules-inline-code">8 (5 + 3)</code>?&quot;</p>
+<p>&quot;Because <em>Satya</em> splits every action&#x27;s Base Time Cost into <strong>Decision Ticks (<code class="rules-inline-code">TC_decide</code>)</strong> plus <strong>Execution Ticks (<code class="rules-inline-code">TC_act</code>)</strong>!&quot; Maya explains:</p>
+<div class="rules-math-block" role="math"><span class="math-text">Base TC</span> = <span class="math-text">TC</span><sub><span class="math-text">decide</span></sub> + <span class="math-text">TC</span><sub><span class="math-text">act</span></sub></div>
+<ul class="rules-list">
+<li><strong>Drilled Reflexes (<code class="rules-inline-code">TC_decide = 1–2</code>)</strong>: A jab, a parry, or dropping an empty magazine uses muscle memory (<code class="rules-inline-code">Orient -&gt; Act</code>), bypassing long deliberation. Even better, once a skill reaches <strong><code class="rules-inline-code">N &gt;= 4</code></strong>, <strong>Skill Reflex Compression</strong> shaves <code class="rules-inline-code">-1 Tick</code> off <code class="rules-inline-code">TC_decide</code> (<code class="rules-inline-code">-2 Ticks</code> at <code class="rules-inline-code">N &gt;= 6</code>)!</li>
+<li><strong>Complex or Improvised Decisions (<code class="rules-inline-code">TC_decide = 3–6</code>)</strong>: Scanning a chaotic room, faking out a defender, clearing a mystery jam, or improvising an environmental trick forces your brain to think—and <strong>Quick Thinking (<code class="rules-inline-code">D_cog</code>)</strong> shaves <strong><code class="rules-inline-code">-1 Tick</code> per <code class="rules-inline-code">+2</code> points above <code class="rules-inline-code">10</code></strong>:</li>
+</ul>
+<div class="rules-math-block" role="math">Δ<span class="math-text">TC</span><sub><span class="math-text">decide</span></sub> = -≤ft⌊ \frac{D<sub><span class="math-text">cog</span></sub> - 10}{2} ⌋</div>
+<h3 class="rules-h3">4.1 Quick Thinking vs. Pure Physical Speed (Worked Contrast)</h3>
+<p>&quot;Here&#x27;s why you never dump Analysis, Creativity, or Focus just to max out Speed,&quot; Maya illustrates on her scratchpad.</p>
+<p>Suppose on <strong>Tick 2</strong>, a heavy magnetic fire-door lock is about to slam shut, and <strong>Linnea (<code class="rules-inline-code">D_cog 13</code>, <code class="rules-inline-code">SPD 10</code>)</strong> wants to jam a folding aluminum doorstop/fire extinguisher under the closer arm (<strong>Improvise Environmental Action</strong>: <code class="rules-inline-code">Base TC = 8</code>, split into <strong><code class="rules-inline-code">5 Decide + 3 Act</code></strong>).</p>
+<ul class="rules-list">
+<li><strong>Linnea (<code class="rules-inline-code">D_cog 13</code>)</strong>:</li>
+</ul>
+<div class="rules-math-block" role="math">Δ<span class="math-text">TC</span><sub><span class="math-text">decide</span></sub> = -≤ft⌊ <span class="math-frac"><span class="math-num">13 - 10</span><span class="math-den">2</span></span> ⌋ = \mathbf{-1<span class="math-text"> Tick</span>}</div>
+<p>Her effective time cost is <code class="rules-inline-code">(5 - 1) + 3 = 7 Ticks</code> (<code class="rules-inline-code">Tick 2 + 7 = Tick 9</code>!).</p>
+<ul class="rules-list">
+<li><strong>Compare a Sharp Tactician (<code class="rules-inline-code">D_cog 16, SPD 10</code>) vs. a Slow-Thinking Athlete (<code class="rules-inline-code">D_cog 8, SPD 15</code>)</strong> doing that exact same <code class="rules-inline-code">8-Tick</code> improvisation:</li>
+<li><strong>Sharp Tactician (<code class="rules-inline-code">D_cog 16</code>)</strong>: Shaves <code class="rules-inline-code">-3</code> off <code class="rules-inline-code">TC_decide</code> (<code class="rules-inline-code">5 - 3 = 2</code> Decide + <code class="rules-inline-code">3</code> Act) = <strong><code class="rules-inline-code">5 Ticks</code> (<code class="rules-inline-code">1.25s</code>)</strong>!</li>
+<li><strong>Slow Athlete (<code class="rules-inline-code">D_cog 8, SPD 15</code>)</strong>: Hesitates <code class="rules-inline-code">+1</code> on <code class="rules-inline-code">TC_decide</code> (<code class="rules-inline-code">5 + 1 = 6</code> Decide) while shaving <code class="rules-inline-code">-2</code> physical Ticks off <code class="rules-inline-code">TC_act</code> (<code class="rules-inline-code">3 - 2 = 1</code> Act) = <strong><code class="rules-inline-code">7 Ticks</code> (<code class="rules-inline-code">1.75s</code>)</strong>!</li>
+<li><strong>Result</strong>: The Quick Thinker finishes <strong><code class="rules-inline-code">0.5 seconds</code> faster</strong> despite having <code class="rules-inline-code">5</code> less physical Speed!</li>
+</ul>
+<hr class="rules-divider"/>
+<h2 class="rules-h2">5. Declaration vs. Completion &amp; Mid-Action <code class="rules-inline-code">OODA</code> Pivots</h2>
+<p>Back at the corridor, Maya walks the beads forward tick by tick!</p>
+<ul class="rules-list">
+<li><strong>Tick 2 (Linnea — Lowest Bead!)</strong>: Elena decides Linnea doesn&#x27;t want a gunshot echoing down a clinic annex. She starts a <strong>Deliberate Active Room Scan (<code class="rules-inline-code">Base TC 6 = 5 Decide + 1 Act</code>)</strong> on the startled guard&#x27;s badge, belt, and radio mic (<code class="rules-inline-code">-1</code> Decide from <code class="rules-inline-code">D_cog 13</code> -&gt; <strong><code class="rules-inline-code">5 Ticks</code></strong>, finishing on <strong><code class="rules-inline-code">Tick 7</code></strong>). Maya moves the blue bead to <code class="rules-inline-code">7</code>.</li>
+<li><strong>Tick 3 (Mateo — Next Lowest Bead!)</strong>: Sam checks the strip: the guard is frozen until <code class="rules-inline-code">Tick 14</code>.</li>
+<li>&quot;Mateo slips forward six meters in a quiet <strong>Combat Glide</strong> and grabs the guard&#x27;s radio lapel mic before he can yell,&quot; Sam says.</li>
+<li>Maya estimates the fast glide + grab (<code class="rules-inline-code">Base TC = 10</code> ticks total, finishing on <strong><code class="rules-inline-code">Tick 13</code></strong>). Sam slides the red bead to <code class="rules-inline-code">13</code>.</li>
+<li><strong>Tick 4 (Amara)</strong>: Devon keeps Amara crouched low (<code class="rules-inline-code">Cover</code> / <code class="rules-inline-code">Ready</code> posture, <strong><code class="rules-inline-code">TC 4</code></strong> -&gt; <strong><code class="rules-inline-code">Tick 8</code></strong>) watching the far stairwell corner where she smelled tobacco smoke!</li>
+</ul>
+<h3 class="rules-h3">5.1 The Surprise Interruption at <code class="rules-inline-code">Tick 6</code> (<code class="rules-inline-code">OODA Reset</code>)</h3>
+<p>Maya counts up: <code class="rules-inline-code">&quot;Tick 5... Tick 6!&quot;</code></p>
+<p>Suddenly, the stairwell door behind Amara rattles open! A <em>second</em> guard—the smoker Amara smelled—steps out holding a cup of coffee and locks eyes on Mateo mid-stride down the hall (<code class="rules-inline-code">Tick 6</code>)!</p>
+<p>Sam freezes. &quot;Wait—Mateo isn&#x27;t done gliding toward Guard #1 until <code class="rules-inline-code">Tick 13</code>! Is he stuck walking helplessly in the open for another <code class="rules-inline-code">7</code> Ticks?!&quot;</p>
+<p>&quot;Never!&quot; Maya shakes her head. &quot;In <em>Satya</em>, you can <strong>abort any in-progress action on the spot</strong> and pivot to a new reaction—like diving behind a heavy cryo-freezer cart or drawing your Glock. You only pay the <strong><code class="rules-inline-code">OODA Reset Penalty</code></strong> to dump your old plan and lock onto the new threat:&quot;</p>
+<div class="rules-math-block" role="math"><span class="math-text">OODA Reset Ticks</span> = \max\!≤ft(1,\; 5 - ≤ft⌊ \frac{D<sub><span class="math-text">cog</span></sub> + <span class="math-text">ITU</span>}{5} ⌋)</div>
+<p>Sam runs Mateo&#x27;s numbers (<code class="rules-inline-code">D_cog 12</code>, <code class="rules-inline-code">ITU 13</code>):</p>
+<ol class="rules-list rules-list-ordered">
+<li>Add Quick Thinking and Intuition: <code class="rules-inline-code">12 + 13 = 25</code>.</li>
+<li>Divide by <code class="rules-inline-code">5</code>: <code class="rules-inline-code">floor(25 / 5) = 5</code>.</li>
+<li>Subtract from <code class="rules-inline-code">5</code> (minimum <code class="rules-inline-code">1</code> Tick):</li>
+</ol>
+<div class="rules-math-block" role="math"><span class="math-text">OODA Reset</span> = \max(1,\; 5 - 5) = \mathbf{1<span class="math-text"> Tick</span>}<span class="math-text"> (`0.25s`)!</span></div>
+<p>&quot;Mateo dumps his old plan in <strong>one single quarter-second (<code class="rules-inline-code">Tick 6 -&gt; Tick 7</code>)</strong>,&quot; Maya announces, &quot;and immediately drops behind the steel freezer cart (<strong>Drop Behind Cover: <code class="rules-inline-code">3 Ticks</code></strong> -&gt; finished by <strong><code class="rules-inline-code">Tick 10</code></strong>)!&quot;</p>
+<p>&quot;Compare what happens if a tunnel-visioned guard (<code class="rules-inline-code">D_cog 7, ITU 7 -&gt; 14</code>, <span class="rules-math-inline" role="math">⌊ 14/5 ⌋ = 2</span>) tries to pivot mid-swing,&quot; Maya adds. &quot;He burns <strong><code class="rules-inline-code">5 - 2 = 3 Ticks</code> (<code class="rules-inline-code">0.75s</code>)</strong> just getting his brain out of gear before he can even start moving! When both minds and bodies run on the same <code class="rules-inline-code">0.25</code>-second clock, sharp awareness and clear thinking keep you alive.&quot;</p>
+<ul class="rules-list">
+<li><strong>Tick 7 (Linnea finishes her Scan!)</strong>: Linnea&#x27;s blue bead lands right on <code class="rules-inline-code">Tick 7</code>. From her quick read, Maya whispers to Elena: <em>&quot;Guard #1 isn&#x27;t some hardened mercenary—his hand is shaking near a cheap plastic zip-tie pouch, and his </em>Translucent<em> contractor patch looks three weeks old. He&#x27;s terrified.&quot;</em></li>
+</ul>
+<h3 class="rules-h3">5.2 Wait—What Slows Ticks Down? (Action Slowdown Multiplier &amp; Reflexes)</h3>
+<p>&quot;Quick question before we jump into the server room,&quot; Devon checks. &quot;What if Amara was exhausted (<strong>Fatigue Level <code class="rules-inline-code">2</code></strong>) and wounded (<strong>Wound Shock <code class="rules-inline-code">1</code></strong>)—does her <code class="rules-inline-code">10-Tick</code> sprint or tourniquet still take <code class="rules-inline-code">10 Ticks</code>?&quot;</p>
+<p>&quot;No—that&#x27;s where your <strong>action slowdown multiplier</strong> bites hard,&quot; Maya explains:</p>
+<div class="rules-math-block" role="math"><span class="math-text">Slowdown Multiplier</span> = 1.0 + (0.10 × <span class="math-text">Fatigue Level</span>) + (0.25 × <span class="math-text">Wound Shock</span>) + Δ<sub><span class="math-text">encumbrance</span></sub></div>
+<ul class="rules-list">
+<li><strong>Fatigue <code class="rules-inline-code">2</code> (<code class="rules-inline-code">+0.20</code>) + Wound Shock <code class="rules-inline-code">1</code> (<code class="rules-inline-code">+0.25</code>)</strong> puts your body at <strong><code class="rules-inline-code">1.45×</code></strong>! A crisp <code class="rules-inline-code">10-Tick</code> (<code class="rules-inline-code">2.5s</code>) action suddenly stretches to <strong><code class="rules-inline-code">round(10 × 1.45) = 15 Ticks</code> (<code class="rules-inline-code">3.75s</code>)</strong>—while draining <strong><code class="rules-inline-code">-6</code></strong> off your Tactical Pool so you can&#x27;t easily buy that time back with <code class="rules-inline-code">Tempo</code>!</li>
+<li>Conversely, <strong>drilled mastery (<code class="rules-inline-code">N &gt;= 4</code>)</strong> unlocks Boyd&#x27;s <em>Implicit Guidance &amp; Control</em> shortcut, shaving <strong><code class="rules-inline-code">-1</code> Decide Tick</strong> (<code class="rules-inline-code">-2</code> at <code class="rules-inline-code">N &gt;= 6</code>) down to the reflex floor so practiced hands keep moving smoothly even under chaos.</li>
+</ul>
+<h3 class="rules-h3">5.3 Table Cheat Sheet: Watching the Beads Move (<code class="rules-inline-code">Tick 1</code> <span class="rules-math-inline" role="math">→</span> <code class="rules-inline-code">Tick 14</code>)</h3>
+<p>Here is exactly how Maya&#x27;s <code class="rules-inline-code">0–40</code> paper strip looked across those <code class="rules-inline-code">3.5 seconds</code> so you can picture it on your own table:</p>
+<div class="rules-table-wrap"><table class="rules-table">
+<thead><tr><th>Current Clock</th><th>Lowest Bead</th><th>Who Acts / Finishes</th><th>Action &amp; Effective Cost</th><th>Bead Moves To</th></tr></thead><tbody>
+<tr><td><code class="rules-inline-code">Tick 2</code></td><td>Blue</td><td><strong>Linnea</strong> enters (<code class="rules-inline-code">OODA 13</code>)</td><td>Starts <em>Active Room Scan</em> (<code class="rules-inline-code">5 Ticks</code>)</td><td><code class="rules-inline-code">Tick 7</code></td></tr>
+<tr><td><code class="rules-inline-code">Tick 3</code></td><td>Red</td><td><strong>Mateo</strong> enters (<code class="rules-inline-code">OODA 12</code>)</td><td>Starts <em>Combat Glide + Mic Grab</em> (<code class="rules-inline-code">10 Ticks</code>)</td><td><code class="rules-inline-code">Tick 13</code></td></tr>
+<tr><td><code class="rules-inline-code">Tick 4</code></td><td>Green</td><td><strong>Amara</strong> enters (<code class="rules-inline-code">OODA 11</code>)</td><td>Takes <em>Overwatch / Ready</em> on stairwell (<code class="rules-inline-code">4 Ticks</code>)</td><td><code class="rules-inline-code">Tick 8</code></td></tr>
+<tr><td><code class="rules-inline-code">Tick 6</code></td><td>Interrupt!</td><td>Guard #2 opens stairwell!</td><td><strong>Mateo aborts (<code class="rules-inline-code">1-Tick</code> OODA Reset)</strong> -&gt; <em>Drop Behind Cover</em> (<code class="rules-inline-code">3 Ticks</code>)</td><td><code class="rules-inline-code">Tick 10</code></td></tr>
+<tr><td><code class="rules-inline-code">Tick 7</code></td><td>Blue</td><td><strong>Linnea</strong> finishes Scan</td><td>Spots Guard #1&#x27;s nervous contractor badge &amp; shaking hand</td><td><code class="rules-inline-code">Tick 7</code> (Next move)</td></tr>
+<tr><td><code class="rules-inline-code">Tick 8</code></td><td>Green</td><td><strong>Amara</strong> ready trigger</td><td>Steps smoothly to intercept Guard #2 before he drops his coffee!</td><td><code class="rules-inline-code">Tick 14</code></td></tr>
+<tr><td><code class="rules-inline-code">Tick 14</code></td><td>Black</td><td><strong>Guard #1</strong> (<code class="rules-inline-code">Tick 6 + 8</code> freeze)</td><td>Finally finishes blinking out of bright light—too late!</td><td>—</td></tr>
+</tbody>
+</table></div>
+<hr class="rules-divider"/>
+<blockquote class="rules-blockquote">
+<p><strong>Next Step</strong>: <strong><a href="04_psyche_morale_and_social_combat.html" class="rules-link">Guide 04: Psyche, Friction, Morale &amp; Social Combat</a></strong> — Inside the cold-storage vault, the party corners lead engineer Dr. Marcus Hale—and Elena fights a full tactical battle using words, empathy, and <strong>Cognitive Dissonance</strong> instead of bullets!</p>
+</blockquote>
+</article>
+      </div>
+      <div id="book-stage" class="book-stage" aria-live="polite"></div>
+      <div class="book-pager">
+        <a class="book-pager-btn" href="02_cascading_dice_and_tasks.html">&larr; Previous: Guide 02: Cascading 2d20xN Dice, Fog of War &amp; Always-Contested Tasks</a><a class="book-pager-btn" href="04_psyche_morale_and_social_combat.html">Next: Guide 04: Psyche, Friction, Morale &amp; Social Combat &rarr;</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

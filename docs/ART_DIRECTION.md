@@ -91,6 +91,8 @@ Maintain consistent physical appearance across plates:
 - **Harlan Reeves (*People First* / *Humanitas Prima*)**: Broad-shouldered working-class union foreman, soaked/weathered tan canvas work jacket over dark hoodie, union cap, bullhorn.
 - **Amara Okafor (*Frontier Ranger* PC)**: Age 22 Black African bush tracker, dusty olive/earth utility vest over faded long-sleeve shirt, slung bolt-action hunting rifle, binoculars.
 - **Linnea Cho (*Manjusri / Avalokitesvara* PC)**: Age 29 East Asian ex-*Altruist* alignment ethicist, understated coat, grappling with corporate badge vs. encrypted air-gapped micro-drive.
+- **Mateo Vance (*Street Protector* PC)**: Late 20s Hispanic/Latino ex-syndicate enforcer turned neighborhood protector (`178 cm` sturdy athletic build, short dark wavy hair, light stubble, quiet watchful expression); dark layered utility jacket over concealable Kevlar vest, practical dark denim and boots, understated street profile (`156_mateo_vance_street_protector_style_c.jpg`).
+- **Dr. Priya Nair (*Ex-Altruist Engineer / Forensics* NPC)**: Early-to-mid 30s South Asian systems engineer and forensic specialist, dark hair tied back neatly, thin practical glasses, olive-slate technical work shirt or shop apron over dark crewneck; works beside calibrated rugged workstations and CNC tooling (`174_priya_nair_deepfake_audit_style_b.jpg`).
 - **DAISE Paramilitary Patrols / Federal Marshals**: Dressed in **greenish-grey military optical camo** tactical uniforms, plate carriers, matte ballistic helmets, tinted visors or half-face respirators—never sleek black sci-fi armor.
 - **Rank-and-File Minor & "Cannon Fodder" Faction Archetypes**:
   - *Satyang Volunteers & Watch Escorts*: Worn parkas, clinic ID lanyards, analog two-way radios, and dark canvas utility jackets with subtle coiled earpieces—never tactical armor.
@@ -125,7 +127,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#107`)
+### Embedded Plates (`#01`–`#178`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -236,3 +238,74 @@ Maintain consistent physical appearance across plates:
 | 105 | [105_kota_kinabalu_sabah_waterfront_style_b.jpg](assets/105_kota_kinabalu_sabah_waterfront_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
 | 106 | [106_malaysia_countryside_kampung_valley_style_b.jpg](assets/106_malaysia_countryside_kampung_valley_style_b.jpg) | B | `3:2` | Double Spread | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
 | 107 | [107_silat_tausug_barong_practitioner_style_c.jpg](assets/107_silat_tausug_barong_practitioner_style_c.jpg) | C | `3:2` | Half Page | [straits_corridor_singapore_johor.md](campaign/02-world-of-2035/straits_corridor_singapore_johor.md) |
+| 108 | [108_analog_table_living_world_style_b.jpg](assets/108_analog_table_living_world_style_b.jpg) | B | `3:2` | Double Spread | [design_philosophy.md](ttrpg/01-foundation/design_philosophy.md) |
+| 109 | [109_mortal_consequences_hallway_style_c.jpg](assets/109_mortal_consequences_hallway_style_c.jpg) | C | `16:9` | Half Page | [design_philosophy.md](ttrpg/01-foundation/design_philosophy.md) |
+| 110 | [110_notation_engineering_bench_style_b.jpg](assets/110_notation_engineering_bench_style_b.jpg) | B | `16:9` | Half Page | [mathematical_notation_glossary.md](ttrpg/01-foundation/mathematical_notation_glossary.md) |
+| 111 | [111_human_telemetry_clinic_desk_style_b.jpg](assets/111_human_telemetry_clinic_desk_style_b.jpg) | B | `4:3` | Quarter Right | [mathematical_notation_glossary.md](ttrpg/01-foundation/mathematical_notation_glossary.md) |
+| 112 | [112_ballistic_chronograph_lane_style_c.jpg](assets/112_ballistic_chronograph_lane_style_c.jpg) | C | `16:9` | Half Page | [mathematical_notation_glossary.md](ttrpg/01-foundation/mathematical_notation_glossary.md) |
+| 113 | [113_cascading_2d20_momentum_style_b.jpg](assets/113_cascading_2d20_momentum_style_b.jpg) | B | `16:9` | Half Page | [probability_and_calibration.md](ttrpg/01-foundation/probability_and_calibration.md) |
+| 114 | [114_watchmaker_mastery_no_botch_style_c.jpg](assets/114_watchmaker_mastery_no_botch_style_c.jpg) | C | `4:3` | Quarter Left | [probability_and_calibration.md](ttrpg/01-foundation/probability_and_calibration.md) |
+| 115 | [115_fog_of_war_gm_screen_style_c.jpg](assets/115_fog_of_war_gm_screen_style_c.jpg) | C | `16:9` | Half Page | [probability_and_calibration.md](ttrpg/01-foundation/probability_and_calibration.md) |
+| 116 | [116_ooda_quarter_second_read_style_c.jpg](assets/116_ooda_quarter_second_read_style_c.jpg) | C | `16:9` | Half Page | [action_economy_and_ooda.md](ttrpg/02-core-mechanics/action_economy_and_ooda.md) |
+| 117 | [117_mid_action_ooda_pivot_style_c.jpg](assets/117_mid_action_ooda_pivot_style_c.jpg) | C | `3:2` | Half Page | [action_economy_and_ooda.md](ttrpg/02-core-mechanics/action_economy_and_ooda.md) |
+| 118 | [118_gates_and_tool_tiers_bench_style_b.jpg](assets/118_gates_and_tool_tiers_bench_style_b.jpg) | B | `16:9` | Half Page | [cascading_d20_and_tasks.md](ttrpg/02-core-mechanics/cascading_d20_and_tasks.md) |
+| 119 | [119_complementary_teamwork_relay_style_c.jpg](assets/119_complementary_teamwork_relay_style_c.jpg) | C | `3:2` | Half Page | [cascading_d20_and_tasks.md](ttrpg/02-core-mechanics/cascading_d20_and_tasks.md) |
+| 120 | [120_multidiscipline_field_kits_style_b.jpg](assets/120_multidiscipline_field_kits_style_b.jpg) | B | `3:2` | Double Spread | [task_requirements_catalog.md](ttrpg/02-core-mechanics/task_requirements_catalog.md) |
+| 121 | [121_cleanroom_microsoldering_gate_style_c.jpg](assets/121_cleanroom_microsoldering_gate_style_c.jpg) | C | `16:9` | Half Page | [task_requirements_catalog.md](ttrpg/02-core-mechanics/task_requirements_catalog.md) |
+| 122 | [122_physical_spectrum_gym_style_c.jpg](assets/122_physical_spectrum_gym_style_c.jpg) | C | `3:2` | Half Page | [characteristics_and_aptitudes.md](ttrpg/03-character/characteristics_and_aptitudes.md) |
+| 123 | [123_six_senses_rooftop_watch_style_b.jpg](assets/123_six_senses_rooftop_watch_style_b.jpg) | B | `16:9` | Half Page | [characteristics_and_aptitudes.md](ttrpg/03-character/characteristics_and_aptitudes.md) |
+| 124 | [124_chronological_lifepaths_2035_style_b.jpg](assets/124_chronological_lifepaths_2035_style_b.jpg) | B | `3:2` | Double Spread | [lifepaths_and_economy.md](ttrpg/03-character/lifepaths_and_economy.md) |
+| 125 | [125_blackmarket_access_and_heat_style_c.jpg](assets/125_blackmarket_access_and_heat_style_c.jpg) | C | `16:9` | Half Page | [lifepaths_and_economy.md](ttrpg/03-character/lifepaths_and_economy.md) |
+| 126 | [126_faraday_safehouse_bolthole_style_b.jpg](assets/126_faraday_safehouse_bolthole_style_b.jpg) | B | `16:9` | Half Page | [lifepaths_and_economy.md](ttrpg/03-character/lifepaths_and_economy.md) |
+| 127 | [127_hobbies_subcultures_desk_style_b.jpg](assets/127_hobbies_subcultures_desk_style_b.jpg) | B | `16:9` | Half Page | [lifepath_events_hobbies_and_factions.md](ttrpg/03-character/lifepath_events_hobbies_and_factions.md) |
+| 128 | [128_six_factions_civic_plaza_style_c.jpg](assets/128_six_factions_civic_plaza_style_c.jpg) | C | `3:2` | Half Page | [lifepath_events_hobbies_and_factions.md](ttrpg/03-character/lifepath_events_hobbies_and_factions.md) |
+| 129 | [129_quantitative_engineering_lab_style_b.jpg](assets/129_quantitative_engineering_lab_style_b.jpg) | B | `16:9` | Half Page | [skills_and_trees.md](ttrpg/03-character/skills_and_trees.md) |
+| 130 | [130_forensic_clinical_bench_style_c.jpg](assets/130_forensic_clinical_bench_style_c.jpg) | C | `4:3` | Quarter Right | [skills_and_trees.md](ttrpg/03-character/skills_and_trees.md) |
+| 131 | [131_cqb_shoothouse_drill_style_c.jpg](assets/131_cqb_shoothouse_drill_style_c.jpg) | C | `16:9` | Half Page | [skills_trees_tactical_and_social.md](ttrpg/03-character/skills_trees_tactical_and_social.md) |
+| 132 | [132_social_tradecraft_cafe_watch_style_c.jpg](assets/132_social_tradecraft_cafe_watch_style_c.jpg) | C | `3:2` | Half Page | [skills_trees_tactical_and_social.md](ttrpg/03-character/skills_trees_tactical_and_social.md) |
+| 133 | [133_discipline_under_fire_morale_style_c.jpg](assets/133_discipline_under_fire_morale_style_c.jpg) | C | `16:9` | Half Page | [psyche_morale_and_social_combat.md](ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md) |
+| 134 | [134_shotguns_bows_less_lethal_style_b.jpg](assets/134_shotguns_bows_less_lethal_style_b.jpg) | B | `16:9` | Half Page | [arsenal_explosives_and_tactical_gear.md](ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md) |
+| 135 | [135_linear_shaped_breach_prep_style_c.jpg](assets/135_linear_shaped_breach_prep_style_c.jpg) | C | `16:9` | Half Page | [arsenal_explosives_and_tactical_gear.md](ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md) |
+| 136 | [136_2035_optics_and_field_tech_style_b.jpg](assets/136_2035_optics_and_field_tech_style_b.jpg) | B | `4:3` | Quarter Left | [arsenal_explosives_and_tactical_gear.md](ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md) |
+| 137 | [137_caliber_spectrum_bench_style_b.jpg](assets/137_caliber_spectrum_bench_style_b.jpg) | B | `16:9` | Half Page | [firearms_and_ballistics.md](ttrpg/05-combat/firearms_and_ballistics.md) |
+| 138 | [138_terminal_ballistics_gel_test_style_b.jpg](assets/138_terminal_ballistics_gel_test_style_b.jpg) | B | `3:2` | Half Page | [firearms_and_ballistics.md](ttrpg/05-combat/firearms_and_ballistics.md) |
+| 139 | [139_reach_measure_ballistic_shield_style_c.jpg](assets/139_reach_measure_ballistic_shield_style_c.jpg) | C | `16:9` | Half Page | [melee_combat.md](ttrpg/05-combat/melee_combat.md) |
+| 140 | [140_braced_carbine_recoil_control_style_c.jpg](assets/140_braced_carbine_recoil_control_style_c.jpg) | C | `16:9` | Half Page | [ranged_combat_and_armor.md](ttrpg/05-combat/ranged_combat_and_armor.md) |
+| 141 | [141_stovepipe_jam_clearance_style_c.jpg](assets/141_stovepipe_jam_clearance_style_c.jpg) | C | `4:3` | Quarter Right | [ranged_combat_and_armor.md](ttrpg/05-combat/ranged_combat_and_armor.md) |
+| 142 | [142_armor_pr_vs_babt_cutaway_style_b.jpg](assets/142_armor_pr_vs_babt_cutaway_style_b.jpg) | B | `3:2` | Half Page | [ranged_combat_and_armor.md](ttrpg/05-combat/ranged_combat_and_armor.md) |
+| 143 | [143_multi_opponent_elevation_split_style_c.jpg](assets/143_multi_opponent_elevation_split_style_c.jpg) | C | `16:9` | Half Page | [tactical_triad_and_pools.md](ttrpg/05-combat/tactical_triad_and_pools.md) |
+| 144 | [144_triad_envelope_three_fighters_style_c.jpg](assets/144_triad_envelope_three_fighters_style_c.jpg) | C | `3:2` | Half Page | [tactical_triad_and_pools.md](ttrpg/05-combat/tactical_triad_and_pools.md) |
+| 145 | [145_heat_dome_overpass_survival_style_b.jpg](assets/145_heat_dome_overpass_survival_style_b.jpg) | B | `3:2` | Double Spread | [environmental_hazards_and_survival.md](ttrpg/06-health-and-survival/environmental_hazards_and_survival.md) |
+| 146 | [146_smoke_fire_electrical_arc_style_c.jpg](assets/146_smoke_fire_electrical_arc_style_c.jpg) | C | `16:9` | Half Page | [environmental_hazards_and_survival.md](ttrpg/06-health-and-survival/environmental_hazards_and_survival.md) |
+| 147 | [147_field_pharmacology_sepsis_kit_style_b.jpg](assets/147_field_pharmacology_sepsis_kit_style_b.jpg) | B | `4:3` | Quarter Left | [environmental_hazards_and_survival.md](ttrpg/06-health-and-survival/environmental_hazards_and_survival.md) |
+| 148 | [148_exertion_fatigue_fire_escape_style_b.jpg](assets/148_exertion_fatigue_fire_escape_style_b.jpg) | B | `16:9` | Half Page | [health_and_trauma.md](ttrpg/06-health-and-survival/health_and_trauma.md) |
+| 149 | [149_encumbrance_quick_release_packs_style_b.jpg](assets/149_encumbrance_quick_release_packs_style_b.jpg) | B | `16:9` | Half Page | [movement_encumbrance_and_vehicles.md](ttrpg/06-health-and-survival/movement_encumbrance_and_vehicles.md) |
+| 150 | [150_ev_battery_thermal_runaway_style_c.jpg](assets/150_ev_battery_thermal_runaway_style_c.jpg) | C | `3:2` | Half Page | [movement_encumbrance_and_vehicles.md](ttrpg/06-health-and-survival/movement_encumbrance_and_vehicles.md) |
+| 151 | [151_commercial_cnc_workshop_style_b.jpg](assets/151_commercial_cnc_workshop_style_b.jpg) | B | `3:2` | Double Spread | [engineering_and_weapon_design.md](ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md) |
+| 152 | [152_custom_300blk_handload_bench_style_b.jpg](assets/152_custom_300blk_handload_bench_style_b.jpg) | B | `16:9` | Half Page | [engineering_and_weapon_design.md](ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md) |
+| 153 | [153_friday_night_satya_table_style_b.jpg](assets/153_friday_night_satya_table_style_b.jpg) | B | `16:9` | Half Page | [README.md](ttrpg-examples/README.md) |
+| 154 | [154_st_jude_crew_ensemble_style_c.jpg](assets/154_st_jude_crew_ensemble_style_c.jpg) | C | `3:2` | Half / Spread | [README.md](ttrpg-examples/README.md) |
+| 155 | [155_three_mental_models_tabletop_style_b.jpg](assets/155_three_mental_models_tabletop_style_b.jpg) | B | `16:9` | Half Page | [README.md](ttrpg-examples/README.md) |
+| 156 | [156_mateo_vance_street_protector_style_c.jpg](assets/156_mateo_vance_street_protector_style_c.jpg) | C | `3:4` | Portrait / Inline | [01-lifepath-session-zero.md](ttrpg-examples/01-lifepath-session-zero.md) |
+| 157 | [157_linnea_cho_altruist_whistleblower_style_c.jpg](assets/157_linnea_cho_altruist_whistleblower_style_c.jpg) | C | `16:9` | Half Page | [01-lifepath-session-zero.md](ttrpg-examples/01-lifepath-session-zero.md) |
+| 158 | [158_sqm4_upkeep_and_street_access_style_b.jpg](assets/158_sqm4_upkeep_and_street_access_style_b.jpg) | B | `16:9` | Half Page | [01-lifepath-session-zero.md](ttrpg-examples/01-lifepath-session-zero.md) |
+| 159 | [159_st_jude_alley_brownout_lock_style_c.jpg](assets/159_st_jude_alley_brownout_lock_style_c.jpg) | C | `16:9` | Half Page | [02-cascading-dice-and-tasks.md](ttrpg-examples/02-cascading-dice-and-tasks.md) |
+| 160 | [160_floor_breach_snapped_pick_style_c.jpg](assets/160_floor_breach_snapped_pick_style_c.jpg) | C | `4:3` | Inline | [02-cascading-dice-and-tasks.md](ttrpg-examples/02-cascading-dice-and-tasks.md) |
+| 161 | [161_teamwork_keypad_relay_bypass_style_c.jpg](assets/161_teamwork_keypad_relay_bypass_style_c.jpg) | C | `16:9` | Half Page | [02-cascading-dice-and-tasks.md](ttrpg-examples/02-cascading-dice-and-tasks.md) |
+| 162 | [162_blacked_out_corridor_stealth_style_c.jpg](assets/162_blacked_out_corridor_stealth_style_c.jpg) | C | `16:9` | Half Page | [03-ooda-clock-and-stealth.md](ttrpg-examples/03-ooda-clock-and-stealth.md) |
+| 163 | [163_fire_door_ooda_entry_tick1_style_c.jpg](assets/163_fire_door_ooda_entry_tick1_style_c.jpg) | C | `3:2` | Half / Spread | [03-ooda-clock-and-stealth.md](ttrpg-examples/03-ooda-clock-and-stealth.md) |
+| 164 | [164_social_combat_wipe_button_style_c.jpg](assets/164_social_combat_wipe_button_style_c.jpg) | C | `16:9` | Half Page | [04-psyche-morale-and-social-combat.md](ttrpg-examples/04-psyche-morale-and-social-combat.md) |
+| 165 | [165_conviction_surge_red_strobe_style_c.jpg](assets/165_conviction_surge_red_strobe_style_c.jpg) | C | `16:9` | Half Page | [04-psyche-morale-and-social-combat.md](ttrpg-examples/04-psyche-morale-and-social-combat.md) |
+| 166 | [166_stairwell_nose_to_nose_style_c.jpg](assets/166_stairwell_nose_to_nose_style_c.jpg) | C | `9:16` | Vertical / Inline | [05-melee-and-tactical-triad.md](ttrpg-examples/05-melee-and-tactical-triad.md) |
+| 167 | [167_three_tick_interrupt_jab_style_c.jpg](assets/167_three_tick_interrupt_jab_style_c.jpg) | C | `16:9` | Half Page | [05-melee-and-tactical-triad.md](ttrpg-examples/05-melee-and-tactical-triad.md) |
+| 168 | [168_guard14_parry_into_clinch_style_c.jpg](assets/168_guard14_parry_into_clinch_style_c.jpg) | C | `16:9` | Half Page | [05-melee-and-tactical-triad.md](ttrpg-examples/05-melee-and-tactical-triad.md) |
+| 169 | [169_kuzushi_hip_throw_landing_style_c.jpg](assets/169_kuzushi_hip_throw_landing_style_c.jpg) | C | `3:2` | Half / Spread | [05-melee-and-tactical-triad.md](ttrpg-examples/05-melee-and-tactical-triad.md) |
+| 170 | [170_parking_deck_alex_amara_firefight_style_c.jpg](assets/170_parking_deck_alex_amara_firefight_style_c.jpg) | C | `3:2` | Half / Spread | [06-firefights-trauma-and-survival.md](ttrpg-examples/06-firefights-trauma-and-survival.md) |
+| 171 | [171_babt_and_thigh_wound_pillar_style_c.jpg](assets/171_babt_and_thigh_wound_pillar_style_c.jpg) | C | `16:9` | Half Page | [06-firefights-trauma-and-survival.md](ttrpg-examples/06-firefights-trauma-and-survival.md) |
+| 172 | [172_cat_tourniquet_sedan_escape_style_c.jpg](assets/172_cat_tourniquet_sedan_escape_style_c.jpg) | C | `16:9` | Half Page | [06-firefights-trauma-and-survival.md](ttrpg-examples/06-firefights-trauma-and-survival.md) |
+| 173 | [173_commuter_rail_sdr_tail_style_b.jpg](assets/173_commuter_rail_sdr_tail_style_b.jpg) | B | `16:9` | Half Page | [07-tradecraft-contacts-cover-and-investigation.md](ttrpg-examples/07-tradecraft-contacts-cover-and-investigation.md) |
+| 174 | [174_priya_nair_deepfake_audit_style_b.jpg](assets/174_priya_nair_deepfake_audit_style_b.jpg) | B | `16:9` | Half Page | [07-tradecraft-contacts-cover-and-investigation.md](ttrpg-examples/07-tradecraft-contacts-cover-and-investigation.md) |
+| 175 | [175_priya_cnc_machine_shop_style_b.jpg](assets/175_priya_cnc_machine_shop_style_b.jpg) | B | `3:2` | Half / Spread | [08-engineering-workshops-and-custom-gear.md](ttrpg-examples/08-engineering-workshops-and-custom-gear.md) |
+| 176 | [176_clinical_prosthetic_codesign_style_b.jpg](assets/176_clinical_prosthetic_codesign_style_b.jpg) | B | `16:9` | Half Page | [08-engineering-workshops-and-custom-gear.md](ttrpg-examples/08-engineering-workshops-and-custom-gear.md) |
+| 177 | [177_harbor_island_airgap_quadruped_style_c.jpg](assets/177_harbor_island_airgap_quadruped_style_c.jpg) | C | `16:9` | Half Page | [09-electronic-warfare-and-surveillance.md](ttrpg-examples/09-electronic-warfare-and-surveillance.md) |
+| 178 | [178_fiber_drone_counter_ew_style_c.jpg](assets/178_fiber_drone_counter_ew_style_c.jpg) | C | `3:2` | Half / Spread | [09-electronic-warfare-and-surveillance.md](ttrpg-examples/09-electronic-warfare-and-surveillance.md) |

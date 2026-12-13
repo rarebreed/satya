@@ -23,6 +23,8 @@ Two figures step out behind concrete support pillars near the exit ramp twenty m
 
 ## 2. Ranged Triad, Bracing, Recoil Climb & Weapon Jams
 
+![Parking Deck Firefight — Alex Wen in tactical gear bracing over a parked SUV's engine block alongside Amara Okafor behind a heavy concrete pillar, returning carbine fire against distant upper-level security guards](../assets/170_parking_deck_alex_amara_firefight_style_c.jpg)
+
 ### 2.1 Why Amara Braces First (`Brace: TC 5` $\to$ `Deliberate Aimed Shot: TC 12`)
 
 **Tick 4 (Amara)**: Devon checks the **Ranged Maneuvers** table. "If Amara shoots right away off-hand while under heavy pack weight, she'll need to spend `Force` just to hold her recoil (`R = 3`). Can she brace her carbine across the top of that flat concrete bollard?"
@@ -78,6 +80,8 @@ Concrete dust explodes off the pillar inches from Linnea's face as the security 
 ---
 
 ## 4. Zero Hit Points: Armor (`PR` vs. `BABT`), Hit Locations & Hemorrhage
+
+![BABT & Thigh Wound Behind Pillar A — Mateo slumped behind spalling concrete with a flattened 9mm slug crater in his Kevlar vest and a bleeding thigh wound](../assets/171_babt_and_thigh_wound_pillar_style_c.jpg)
 
 Now rewind three seconds to resolve those two bullets hitting **Mateo**—because **this is where *Satya* feels completely unlike any Hit-Point game.**
 
@@ -222,6 +226,8 @@ Everyone checks their starting Tick bead and gear limits:
 ![Guide 06 Tick 16 Battlemap — E2 stovepipes while R1 tears Mateo's unarmored thigh and Amara lines up Tick 28](../assets/playthroughs/guide06_tick16_wounds_and_jam.png)
 
 ### Ticks `26` $\to$ `66`: Breaking Morale, Pack Quick-Release & `6`-Second Triage
+
+![6-Second CAT Tourniquet & Sedan Getaway — Amara drops her 22 kg pack to clamp Mateo's thigh behind a pillar while Linnea opens the bullet-dimpled sedan door](../assets/172_cat_tourniquet_sedan_escape_style_c.jpg)
 
 - **`Tick 28` (Amara Drops `E2`'s Morale)**: Just two Ticks after `E2` clears his jam, Amara's braced `5.56mm` carbine shot (`-3 Δ_ext` aim bonus, `Acc +2`) punches straight into `E2`'s thigh! Already bleeding and pinned under rifle fire (`Δ_morale +4`), `E2` fails his Discipline Morale check twice in succession (**`Steady -> Wavering -> Broken`**, locking his offensive **`Force = 0`**) and scrambles backward behind East Pillar 2 (`(17.7, 10.7)`).
 - **`Tick 28 -> Tick 32` (`4-Tick` Pack Quick-Release)**: Seeing Mateo clutching a spurting thigh behind Pillar A, Devon hits the quick-release buckle on Amara's `28L` clamshell pack (`4` Ticks). Dropping `22 kg` sheds her Tier 3 penalty cleanly (**`Tier 0`**, restoring **`T_max = 10`** and **`1.88 m/Tick`** sprint speed!).

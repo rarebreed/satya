@@ -33,6 +33,8 @@ flowchart LR
 
 ## 2. The Full OODA Loop: "Quick Thinking" (`TC_decide`) vs. Physical Execution (`TC_act`)
 
+![OODA Quarter-Second Read — Plainclothes operative spotting an armed silhouette in a brushed-steel column reflection while already shifting toward the stairwell exit bar](../../assets/116_ooda_quarter_second_read_style_c.jpg#half)
+
 In traditional RPGs, a character with high physical `Speed` or `Dexterity` acts faster at *everything*, even when the situation requires complex tactical judgment or rapid improvisation. In **Satya**, every action on the timeline passes through **two distinct latency phases** mapped across the character's 25 Characteristics (see [Character Characteristics & Aptitudes](../03-character/characteristics_and_aptitudes.md)):
 
 > **See this in play**: [Guide 03 — Entering the Clock & Two-Component Time Costs (`D_cog`)](../../ttrpg-examples/03-ooda-clock-and-stealth.md#3-entering-the-clock-4-pillar-ooda--quick-thinking-d_cog).
@@ -263,6 +265,8 @@ When performing a non-combat action on the clock (such as picking a lock under f
    - Every cascade success beyond the first (`total_successes >= 2`) on a timed task reduces the task's remaining duration by **`-15%` per extra success** (up to `-45%` at `4+` successes).
 
 ### 5.5 Aborting or Changing a Committed Action (`OODA Reset / Action Pivot`)
+
+![Mid-Action OODA Pivot — Fast-thinking defender stepping off-line to redirect a guard's raised flashlight mid-swing while backup freezes behind the doorway](../../assets/117_mid_action_ooda_pivot_style_c.jpg#half)
 
 What happens if a character starts a `12-tick` aimed shot or heavy melee swing on `Tick 2` (scheduled to finish on `Tick 14`), but on `Tick 6` an enemy bursts through a side door with a shotgun?
 

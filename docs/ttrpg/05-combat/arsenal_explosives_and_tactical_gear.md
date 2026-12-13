@@ -72,6 +72,8 @@ By `2035`, caseless electric-primed ammunition, polymer-cased telescoped (`CT`) 
 
 ## 2. Muscle-Powered & Less-Lethal Weapons (`NonFirearmWeaponId`)
 
+![Shotguns, Bows & Less-Lethal Gear — Compact 12-gauge breaching shotgun, color-coded shells, compound bow, steel baton, TASER, and pepper-gel holster](../../assets/134_shotguns_bows_less_lethal_style_b.jpg#half)
+
 Silent hunting arms and 2035 compliance tools operate without gunpowder signatures (`NON_FIREARM_WEAPON_CATALOG`):
 
 | System (`NonFirearmWeaponId`) | Damage Type | Impact / `Pen` | Range / Min `FOR` | `Base TC` / Reload | Acoustic (`HEA`) | Mass / Cost & `[Access]` | Notes |
@@ -93,6 +95,8 @@ Silent hunting arms and 2035 compliance tools operate without gunpowder signatur
 ---
 
 ## 3. Explosives, Blast Overpressure, Fragmentation & Tactical Breaching
+
+![Linear Shaped Breaching Charge Prep — Breacher taping a copper-lined linear shaped charge along a steel lockframe while a teammate stacks behind a concrete pilaster](../../assets/135_linear_shaped_breach_prep_style_c.jpg#half)
 
 Explosive ordnance separates **Blast Overpressure** (crushing lungs/eardrums indoors), **High-Velocity Fragmentation Cones** (stopped by hard cover and `NIJ IIIA+` vests), and **Directed Shaped Breaching Jets** (`EXPLOSIVE_ORDNANCE_CATALOG`):
 
@@ -123,6 +127,8 @@ flowchart LR
 ---
 
 ## 4. Optics, Ballistic Computers & Tactical Field Gear (`TacticalOpticOrGearId`)
+
+![2035 Optics & Tactical Field Tech — Clip-on thermal optic, laser rangefinder, active ear-pro, matte ballistic helmet, and ruggedized field pad](../../assets/136_2035_optics_and_field_tech_style_b.jpg#quarter-left)
 
 | Equipment (`TacticalOpticOrGearId`) | Aim $\Delta_{\text{tool}}$ | CQB Snap $\Delta_{\text{tool}}$ | Recoil Mod | EMP Vulnerable? | Mass / Cost (`[Access]`) | Operational Mechanics |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |

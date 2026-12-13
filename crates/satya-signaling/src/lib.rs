@@ -89,7 +89,7 @@ pub(crate) fn resolve_pkg_dir() -> String {
         })
 }
 
-/// Constructs the Axum [`Router`] with all HTTP REST endpoints, static `/pkg`, `/maps`, `/book`, `/campaign-book`, `/manuals-book`, `/assets`, and `/docs-assets` serving,
+/// Constructs the Axum [`Router`] with all HTTP REST endpoints, static `/pkg`, `/maps`, `/book`, `/campaign-book`, `/manuals-book`, `/ttrpg-examples-book`, `/assets`, and `/docs-assets` serving,
 /// Backend GM REST endpoints (`/api/gm/sessions/:id/*`), and the `/ws/session` WebSocket upgrade route.
 pub fn build_router(state: Arc<SignalingAppState>) -> Router {
     let pkg_dir = resolve_pkg_dir();
@@ -106,6 +106,10 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
         .nest_service(
             "/manuals-book",
             tower_http::services::ServeDir::new("docs/manuals-book"),
+        )
+        .nest_service(
+            "/ttrpg-examples-book",
+            tower_http::services::ServeDir::new("docs/ttrpg-examples-book"),
         )
         .nest_service(
             "/assets",

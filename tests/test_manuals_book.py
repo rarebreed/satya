@@ -45,6 +45,7 @@ def test_build_static_manuals_book_themes_links_and_screenshots(tmp_path: Path) 
     assert 'data-book-theme="tactical-hud"' in index_html
     assert 'href="../book/index.html"' in index_html
     assert 'href="../campaign-book/index.html"' in index_html
+    assert 'href="../ttrpg-examples-book/index.html"' in index_html
 
     catalog = json.loads((manuals_out / "catalog.json").read_text(encoding="utf-8"))
     assert catalog["chapter_count"] == 17
@@ -69,7 +70,7 @@ def test_build_static_manuals_book_themes_links_and_screenshots(tmp_path: Path) 
             if not target or target.endswith((".css", ".js")):
                 continue
             if target.startswith("../"):
-                if target.startswith(("../book/", "../campaign-book/")):
+                if target.startswith(("../book/", "../campaign-book/", "../ttrpg-examples-book/")):
                     continue
                 if target.startswith("../technical/"):
                     assert (_REPO_ROOT / "docs" / target.removeprefix("../")).is_file(), (

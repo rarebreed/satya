@@ -5,6 +5,8 @@
 
 ### 3.6 Tree 5: Combat — Unarmed, Melee, Firearms & Heavy Ordnance (`Combat`, `Athletic`, `Technical`)
 
+![CQB Shoothouse Drill — Instructor timing a trainee running low-ready suppressed carbine corner-clearing drills around plywood barricades](../../assets/131_cqb_shoothouse_drill_style_c.jpg#half)
+
 This tree enforces the strict distinction between universal brawling, civilian/street weapon handling, and military/SWAT restricted ordnance, while leveraging Satya's physical and sensory characteristics:
 - **Unarmed & Melee**: Uses **Force (`FOR`)** and **Speed (`SPD`)** ($\text{Power} = \text{Force} \times \text{Speed}$) for raw brawling, **Kinesthesis (`KIN`)** for martial arts footwork and grappling body control, and **Dexterity (`DEX`)** for precise blade work (see **[Melee Combat](../05-combat/melee_combat.md)**).
 - **Ranged Marksmanship**: Pairs **Dexterity (`DEX`)** (trigger control and hand-eye coordination) with **Sight (`SIG`)** (visual target acquisition), **Speed (`SPD`)** (concealed fast-draw and CQB room entry), **Force (`FOR`)** (full-auto recoil control), or **Focus (`FOC`)** (long-range sniping; see **[Ranged Combat & Armor](../05-combat/ranged_combat_and_armor.md)**).
@@ -163,6 +165,8 @@ flowchart TD
 ---
 
 ### 3.8 Tree 7: Social, Influence, Interrogation & Psychological Warfare (`Social`, `Knowledge`, `Fieldcraft`)
+
+![Social & Tradecraft Cafe Watch — Poised negotiator studying a nervous witness across from a brick courthouse while tracking reflections in the storefront glass](../../assets/132_social_tradecraft_cafe_watch_style_c.jpg#half)
 
 Social skills leverage Satya's six distinct Social Primary Characteristics—**Comeliness (`COM`)** (physical beauty), **Presence (`PRE`)** (silent charisma and command authority), **Eloquence (`ELO`)** (verbal articulateness), **Social Savvy (`SAV`)** (reading room dynamics, pecking orders, and leverage), **Bearing (`BEA`)** (composure, poise, and social camouflage), and **Warmth (`WRM`)** (sincere disarming empathy)—paired with **Insight (`INS`)**, **Intuition (`ITU`)**, **Analysis (`ANA`)**, **Creativity (`CRE`)**, **Memory (`MEM`)**, **Discipline (`DIS`)**, and **Focus (`FOC`)** (see **[Psyche, Morale & Social Combat](../04-psyche-and-social/psyche_morale_and_social_combat.md)**).
 

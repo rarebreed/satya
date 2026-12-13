@@ -109,6 +109,8 @@ Skills in Satya form a **Directed Acyclic Graph (DAG)**—a multi-tier skill tre
 
 ### 3.2 Tree 1: The Mathematics & Quantitative Spine (`Science`, `Knowledge`)
 
+![Quantitative & Structural Engineering Lab — Carbon-composite truss in a hydraulic test frame beside structural reference binders, dial strain gauge, and flat-panel stress-strain monitor](../../assets/129_quantitative_engineering_lab_style_b.jpg#half)
+
 Mathematics is the master gatekeeper for all hard sciences, engineering, advanced computing/AI, ballistics, and quantitative finance. Rather than relying on a single generic intelligence score, foundational arithmetic combines **Analysis (`ANA`)** and **Memory (`MEM`)**, statistical and geometric modeling pairs **Analysis (`ANA`)** with **Insight (`INS`)**, multi-step calculus/differential equations require **Analysis (`ANA`)** and **Focus (`FOC`)**, and frontier cryptographic/tensor research demands **Analysis (`ANA`)** and **Creativity (`CRE`)**.
 
 ```mermaid
@@ -307,6 +309,8 @@ flowchart TD
 ---
 
 ### 3.5 Tree 4: Biology, Medicine, Biotech & Forensics (`Medical`, `Science`)
+
+![Forensic & Clinical Biology Bench — Clinic laboratory technician inspecting a stained slide under a binocular microscope beside a compact centrifuge and sealed sample vials](../../assets/130_forensic_clinical_bench_style_c.jpg#quarter-right)
 
 Medicine showcases the distinction between **Memory (`MEM`)** (anatomical and pharmacological recall), **Insight (`INS`)** (clinical diagnostics and pathology pattern recognition), **Dexterity (`DEX`) + Focus (`FOC`) + Tactile (`TAC`)** (surgical execution), and **Discipline (`DIS`)** (tactical combat casualty care under fire).
 

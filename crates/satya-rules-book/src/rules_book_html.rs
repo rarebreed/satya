@@ -570,11 +570,58 @@ fn parse_bracket_paren(chars: &[char], bracket_start: usize) -> Option<(String, 
     if b_idx + 1 >= chars.len() || chars[b_idx + 1] != '(' {
         return None;
     }
-    let close_paren = chars[b_idx + 2..].iter().position(|&c| c == ')')?;
-    let paren_idx = b_idx + 2 + close_paren;
+    let mut paren_depth = 1usize;
+    let mut in_quotes = false;
+    let mut paren_idx = None;
+    let mut k = b_idx + 2;
+    while k < chars.len() {
+        let ch = chars[k];
+        if in_quotes {
+            if ch == '\\' && k + 1 < chars.len() {
+                k += 2;
+                continue;
+            }
+            if ch == '"' {
+                in_quotes = false;
+            }
+        } else {
+            match ch {
+                '"' => in_quotes = true,
+                '(' => paren_depth += 1,
+                ')' => {
+                    paren_depth -= 1;
+                    if paren_depth == 0 {
+                        paren_idx = Some(k);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        k += 1;
+    }
+    let paren_idx = paren_idx?;
     let label: String = chars[bracket_start + 1..b_idx].iter().collect();
     let url: String = chars[b_idx + 2..paren_idx].iter().collect();
     Some((label, url, paren_idx + 1))
+}
+
+fn split_markdown_link_dest_and_title(raw: &str) -> (&str, Option<&str>) {
+    let trimmed = raw.trim();
+    if let Some(without_end_quote) = trimmed.strip_suffix('"')
+        && let Some(quote_start) = without_end_quote.find('"')
+    {
+        let before = without_end_quote[..quote_start].trim_end();
+        let title = &without_end_quote[quote_start + 1..];
+        if !before.is_empty()
+            && without_end_quote[before.len()..quote_start]
+                .chars()
+                .any(char::is_whitespace)
+        {
+            return (before.trim_matches(|c| c == '<' || c == '>'), Some(title));
+        }
+    }
+    (trimmed.trim_matches(|c| c == '<' || c == '>'), None)
 }
 
 fn parse_standalone_markdown_image(trimmed: &str) -> Option<(String, String)> {
@@ -734,17 +781,23 @@ pub fn format_inline_markdown(line: &str) -> String {
             continue;
         }
 
-        if let Some((label, url, next_i)) = parse_bracket_paren(&chars, i) {
-            let safe_url = is_safe_markdown_url(&url);
+        if let Some((label, raw_url, next_i)) = parse_bracket_paren(&chars, i) {
+            let (url, title) = split_markdown_link_dest_and_title(&raw_url);
+            let safe_url = is_safe_markdown_url(url);
             if safe_url {
                 let lower = url.trim().to_ascii_lowercase();
                 let is_external = lower.starts_with("http://") || lower.starts_with("https://");
                 result.push_str("<a class=\"rules-link\" href=\"");
-                result.push_str(&escape_html_text(&url));
+                result.push_str(&escape_html_text(url));
                 result.push('"');
+                if let Some(title_text) = title {
+                    result.push_str(" title=\"");
+                    result.push_str(&escape_html_text(title_text));
+                    result.push('"');
+                }
                 if is_external {
                     result.push_str(" target=\"_blank\" rel=\"noopener noreferrer\"");
-                } else if let Some(target_chapter) = resolve_markdown_link_chapter_id(&url) {
+                } else if let Some(target_chapter) = resolve_markdown_link_chapter_id(url) {
                     result.push_str(" data-rules-chapter=\"");
                     result.push_str(target_chapter);
                     result.push_str("\" onclick=\"if(window.satyaSelectRulesChapter){window.satyaSelectRulesChapter('");

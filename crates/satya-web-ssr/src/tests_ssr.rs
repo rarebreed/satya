@@ -104,6 +104,12 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
         "btn-logout",
         "btn-leave-session",
         "btn-workspace-disconnect",
+        "/book/index.html",
+        "/campaign-book/index.html",
+        "/ttrpg-examples-book/index.html",
+        "/manuals-book/index.html",
+        "Open Play Examples Book",
+        "id=\"link-menu-play-examples\"",
     ] {
         assert!(html.contains(snippet), "missing SSR snippet: {snippet}");
     }

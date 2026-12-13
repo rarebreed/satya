@@ -66,6 +66,7 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert 'data-set-theme="chan-sanctuary"' in index_html
     assert 'data-set-theme="tactical-hud"' in index_html
     assert 'href="../book/index.html"' in index_html
+    assert 'href="../ttrpg-examples-book/index.html"' in index_html
     assert "Blue Lotus" in index_html
 
     rules_index_html = (rules_out / "index.html").read_text(encoding="utf-8")
@@ -174,7 +175,7 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
                 continue
             if target.startswith("../book/"):
                 assert target[len("../book/"):] in existing_rules_html, f"{html_file.name}: missing {href}"
-            elif target == "../manuals-book/index.html":
+            elif target in {"../manuals-book/index.html", "../ttrpg-examples-book/index.html"}:
                 continue
             elif target.endswith(".html"):
                 assert target in existing_campaign_html, f"{html_file.name}: missing {href}"

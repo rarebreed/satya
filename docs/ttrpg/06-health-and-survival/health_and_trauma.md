@@ -79,6 +79,8 @@ When a melee strike, projectile, or shrapnel fragment hits a target, **where** i
 
 ## 2. Physical Short-Term Damage: Fatigue, Exertion & Asphyxiation
 
+![Exertion, Fatigue & Breath Recovery — Exhausted runner braced on a steel fire escape landing in cold morning vapor after a hard sprint](../../assets/148_exertion_fatigue_fire_escape_style_b.jpg#half)
+
 Short-term physical damage represents reversible metabolic exhaustion, lactic acid accumulation, and oxygen debt that degrade performance within minutes or seconds, but recover with rest, hydration, and breath without requiring surgical intervention.
 
 ### 2.1 Exertion Marks & The Fatigue Threshold (`FT`)

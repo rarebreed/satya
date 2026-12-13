@@ -522,3 +522,31 @@ fn test_embedded_ic_ooc_blocks_rendering_and_inspection() {
     assert!(!embedded_only_summary.has_embedded_ic);
     assert!(!embedded_only_summary.has_outer_text);
 }
+
+#[test]
+fn test_commonmark_link_titles_with_parentheses_and_chapter_resolution() {
+    let md = concat!(
+        "Compare [POW](../ttrpg/03-character/characteristics_and_aptitudes.md ",
+        "\"Power — striking force: (Force × Speed) / 10\") and ",
+        "[Ext](https://example.com/docs \"External (v2) Guide\")."
+    );
+    let html = render_rules_markdown_to_html(md);
+    assert!(
+        html.contains(r#"href="../ttrpg/03-character/characteristics_and_aptitudes.md""#),
+        "unexpected href in: {html}"
+    );
+    assert!(
+        html.contains(r#"title="Power — striking force: (Force × Speed) / 10""#),
+        "missing title with nested parens in: {html}"
+    );
+    assert!(
+        html.contains(r#"data-rules-chapter="characteristics""#),
+        "missing chapter resolution with title in: {html}"
+    );
+    assert!(
+        html.contains(
+            r#"href="https://example.com/docs" title="External (v2) Guide" target="_blank""#
+        ),
+        "unexpected external link in: {html}"
+    );
+}

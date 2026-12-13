@@ -28,6 +28,8 @@ flowchart LR
 
 ## 1. Metabolic & Atmospheric Survival: Water, Food, Temperature & Atmosphere
 
+![Heat-Dome Highway Overpass Survival — Weary travelers resting in the narrow shadow of a concrete overpass pier beside a shimmering arid highway](../../assets/145_heat_dome_overpass_survival_style_b.jpg#spread)
+
 ### 1.1 Hydration & Water Deprivation
 
 Water is the most acute survival resource after breathable air. A human can survive weeks without food, but in arid heat or heavy combat exertion, lethal dehydration occurs within **`24 to 72 hours`**.
@@ -154,6 +156,8 @@ Falling from ledges, fire escapes, stairwells, or damaged hovercraft is governed
 
 ## 3. Fire, Thermal Burns & Smoke Inhalation
 
+![Smoke, Fire & Electrical Arc Hazard — Responder dragging a worker low beneath dense ceiling smoke away from a sparking transformer fault](../../assets/146_smoke_fire_electrical_arc_style_c.jpg#half)
+
 Firefights involving incendiary munitions, ruptured fuel tanks, or **[EV Lithium Thermal Runaway](movement_encumbrance_and_vehicles.md#36-vehicle-component-trauma--ev-battery-thermal-runaway)** create simultaneous **Thermal Burn** and **Toxic Smoke** hazards.
 
 ### 3.1 Fire Exposure & Extinguishing
@@ -236,6 +240,8 @@ For operations utilizing *SCUBA & Combat Diving*:
 ---
 
 ## 6. Wound Infection, Sepsis & Field Pharmacology
+
+![Field Pharmacology & Sepsis Care Kit — Roll-out canvas pouch holding antibiotic blister strips, iodine swabs, sterile suture pack, saline syringe, and electrolyte packets](../../assets/147_field_pharmacology_sepsis_kit_style_b.jpg#quarter-left)
 
 ### 6.1 Untreated Wound Infection & Sepsis Progression
 

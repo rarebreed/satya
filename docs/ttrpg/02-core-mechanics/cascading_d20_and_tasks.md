@@ -33,6 +33,8 @@ flowchart LR
 
 ## 2. Step 1: Task Gate Classifications, Prerequisites & Tools
 
+![Gates and Tool Tiers — Improvised paperclips, pocket knife, and duct tape contrasted against titanium lockpicks, logic analyzer, and calibrated multimeter](../../assets/118_gates_and_tool_tiers_bench_style_b.jpg#half)
+
 Before any dice are rolled, the GM determines **whether the character is qualified and equipped** to attempt the task.
 
 > **See this in play**: [Guide 02 — Step 1 of Every Task: Gates (`Class A / B / C`) & Tools](../../ttrpg-examples/02-cascading-dice-and-tasks.md#2-step-1-of-every-task-gates-class-a--b--c--tools).
@@ -226,6 +228,8 @@ Once both the Player $(S_P, B_P, M_P)$ and the GM $(S_{GM}, B_{GM}, M_{GM})$ hav
 ---
 
 ## 6. Complementary Skills, Composite Tasks & Extended Project Clocks
+
+![Complementary Teamwork (KNO to PHY) — Specialist tracing a wiring schematic on a ruggedized tablet while a teammate clips jumper leads inside an elevator control cabinet](../../assets/119_complementary_teamwork_relay_style_c.jpg#half)
 
 ### 6.1 Complementary Knowledge-to-Physical Synergy (`KNO` $\to$ `PHY`)
 

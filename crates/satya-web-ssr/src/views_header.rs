@@ -698,6 +698,15 @@ pub fn HeaderBar() -> impl IntoView {
                                 "Guide 06 · Parking-Deck Firefight"
                             </button>
                             <a
+                                id="link-menu-play-examples"
+                                href="/ttrpg-examples-book/index.html"
+                                target="_blank"
+                                rel="noopener"
+                                class="btn btn-sm btn-secondary"
+                            >
+                                "Play Examples Book ↗"
+                            </a>
+                            <a
                                 id="link-menu-user-manuals"
                                 href="/manuals-book/index.html"
                                 target="_blank"

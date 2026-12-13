@@ -10,6 +10,8 @@ In **Satya**, characters do not fabricate aerospace-grade firearm barrels or NIJ
 
 ## 1. Engineering R&D Pipeline: Workshops, Project Clocks & Quirks
 
+![Commercial CNC Machine Shop — 3-axis CNC mill on the left separated by a clean shop aisle from an engine lathe, digital calipers, and organized tool pegboard](../../assets/151_commercial_cnc_workshop_style_b.jpg#spread)
+
 ### 1.1 Workshop Facility Tiers (`WorkshopFacilityTier`)
 
 Your machining hardware establishes both your known **`Tool Modifier` ($\Delta_{\text{tool}}$)** and hard physical ceilings on machining tolerance ($\tau_{\max}$), barrel bore uniformity ($Q_{\text{bbl},\max}$), and metallurgy/coating finish ($Q_{\text{mfg},\max}$). Attempting to build beyond a facility's ceiling **clamps** the finished hardware to the shop's limit and injects a **Prototype Quirk**.
@@ -59,6 +61,8 @@ flowchart LR
 ---
 
 ## 2. Custom Firearm & Ammunition Designer
+
+![Custom .300 BLK & Handloading Bench — Suppressed .300 BLK upper clamped in a padded vise beside a handloading press, brass cartridges, and titanium suppressor baffles](../../assets/152_custom_300blk_handload_bench_style_b.jpg#half)
 
 Custom firearms assemble six engineering choices (`caliber`, `bullet`, `action_type`, `feed_type`, `barrel_length_cm` + `barrel_mounting`, and `muzzle_device` + `center_of_gravity`) and pass the resulting `GranularFirearmSpec` straight into `evaluate_granular_firearm_ballistics(&spec, distance_m)` (`firearms_and_ballistics.md` §3–§6):
 

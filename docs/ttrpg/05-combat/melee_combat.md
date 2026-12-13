@@ -292,6 +292,8 @@ Unlike generic RPGs where weapons are differentiated only by a damage die (`1d6`
 
 ### 4.1 Riot & Ballistic Shields (`shield_ballistic_protection`)
 
+![Effective Reach & Ballistic Shield Standoff — Responder braced behind a polycarbonate-viewport ballistic shield facing a defender holding a hardwood staff at OuterEdge measure](../../assets/139_reach_measure_ballistic_shield_style_c.jpg#half)
+
 Actively bracing with a shield uses a **`Block`** (`Base TC 6`, adds `block_sweep_force_bonus` `+4` or `+6`!) or provides directional mobile cover (`PR_Edged / PR_Ballistic / BTD`) against attacks from your front arc:
 - **Clear Polycarbonate Riot Shield (`3.20 kg`)**: Rated **`PR 5` Edged / `PR 1` Ballistic / `BTD 4`**—virtually impervious to bottles, bricks, batons, knives, and thrown projectiles during crowd control, **but perforated cleanly by firearms (`9mm`+) and heavy crossbows**.
 - **NIJ III / RF1 Ballistic Breacher Shield (`9.80 kg`)**: Rated **`PR 6` Edged / `PR 6` Ballistic / `BTD 6`**—stops handgun rounds, `12-Gauge` buckshot/slugs, and standard `5.56mm` / `7.62×39mm` FMJ (`BABT` soaked cleanly by `BTD 6`), allowing one-handed *Tactical Handgun* fire through the viewport notch (`OODA` teamwork stack), while still vulnerable to armor-piercing rifle fire (`.308 M80A1`, `6.5CM`, `.338`+), grenades, and flanking (`§4.6` of `tactical_triad_and_pools.md`).

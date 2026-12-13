@@ -84,6 +84,7 @@ notebook-rules = { cmd = "marimo edit notebooks/satya_rules_book.py", depends-on
 notebook-rules-app = { cmd = "marimo run notebooks/satya_rules_book.py", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Alias for rules-book-app: launch the Satya TTRPG Rules Book Marimo web app" }
 build-book = { cmd = "python -m satya_ml.build_rules_book", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Generate static HTML Rules Book pages and catalog.json into docs/book/" }
 build-campaign-book = { cmd = "python -m satya_ml.build_campaign_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML Awakened Campaign Book pages and catalog.json into docs/campaign-book/" }
+build-examples-book = { cmd = "python -m satya_ml.build_examples_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML Guided Play Examples Book pages and catalog.json into docs/ttrpg-examples-book/" }
 build-manuals-book = { cmd = "python -m satya_ml.build_manuals_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML User Manuals Book pages and catalog.json into docs/manuals-book/" }
 check-py-ext = { cmd = "cargo check -p satya-py", description = "Type-check the satya-py PyO3 Python extension crate" }
 gen-stubs = { cmd = "python -m satya_py._stubgen", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Auto-generate src/satya_py/_native.pyi from Rust sources and compiled satya_py._native signatures" }

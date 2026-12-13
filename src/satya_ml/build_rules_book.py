@@ -18,11 +18,23 @@ if TYPE_CHECKING:
     from satya_py.combat import TacticalPoolDict
     from satya_py.dice import CascadeOutcomeDict
 
-from satya_ml.dice_probabilities import (
-    compute_stats,
-    paired_list_signed_margin_pmfs,
-    using_satya_py_backend,
-)
+_dice_compute_stats: Any = None
+_dice_paired_list_signed_margin_pmfs: Any = None
+
+
+def using_satya_py_backend() -> bool:
+    """Return True when the native ``satya_py`` extension is loaded."""
+    return _satya_py is not None
+
+
+try:
+    from satya_ml.dice_probabilities import (
+        compute_stats as _dice_compute_stats,
+        paired_list_signed_margin_pmfs as _dice_paired_list_signed_margin_pmfs,
+        using_satya_py_backend,
+    )
+except ImportError:
+    pass
 
 try:
     import satya_py as _satya_py
@@ -578,6 +590,81 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
             f'alt="{match.group(1)}" loading="lazy"/>'
         )
 
+    def _replace_markdown_links(escaped_line: str) -> str:
+        """Replace `[label](url)` and `[label](url \"title\")` in HTML-escaped text."""
+        n = len(escaped_line)
+        chunks: list[str] = []
+        pos = 0
+        while pos < n:
+            idx = escaped_line.find("[", pos)
+            if idx == -1 or (idx > 0 and escaped_line[idx - 1] == "!"):
+                if idx == -1:
+                    chunks.append(escaped_line[pos:])
+                    break
+                chunks.append(escaped_line[pos : idx + 1])
+                pos = idx + 1
+                continue
+
+            depth = 0
+            b_idx = -1
+            for j in range(idx, n):
+                ch = escaped_line[j]
+                if ch == "[":
+                    depth += 1
+                elif ch == "]":
+                    depth -= 1
+                    if depth == 0:
+                        b_idx = j
+                        break
+            if b_idx == -1 or b_idx + 1 >= n or escaped_line[b_idx + 1] != "(":
+                chunks.append(escaped_line[pos : idx + 1])
+                pos = idx + 1
+                continue
+
+            paren_depth = 1
+            in_quotes = False
+            p_idx = -1
+            k = b_idx + 2
+            while k < n:
+                if escaped_line.startswith("&quot;", k):
+                    in_quotes = not in_quotes
+                    k += 6
+                    continue
+                ch = escaped_line[k]
+                if not in_quotes:
+                    if ch == "(":
+                        paren_depth += 1
+                    elif ch == ")":
+                        paren_depth -= 1
+                        if paren_depth == 0:
+                            p_idx = k
+                            break
+                k += 1
+
+            if p_idx == -1:
+                chunks.append(escaped_line[pos : idx + 1])
+                pos = idx + 1
+                continue
+
+            label = escaped_line[idx + 1 : b_idx]
+            raw_target = escaped_line[b_idx + 2 : p_idx].strip()
+            href = raw_target
+            title_attr = ""
+            if raw_target.endswith("&quot;"):
+                without_end = raw_target[:-6]
+                q_start = without_end.find("&quot;")
+                if q_start != -1:
+                    before = without_end[:q_start].rstrip()
+                    if before and len(before) < q_start:
+                        href = before
+                        title_val = without_end[q_start + 6 :]
+                        title_attr = f' title="{title_val}"'
+
+            chunks.append(escaped_line[pos:idx])
+            chunks.append(f'<a href="{href}"{title_attr} class="rules-link">{label}</a>')
+            pos = p_idx + 1
+        return "".join(chunks)
+
     def _inline(text: str) -> str:
         esc = html.escape(text)
         esc = re.sub(r"`([^`]+)`", r'<code class="rules-inline-code">\1</code>', esc)
@@ -594,11 +681,7 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
         esc = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", esc)
         esc = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", esc)
         esc = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _inline_img_repl, esc)
-        esc = re.sub(
-            r"\[([^\]]+)\]\(([^)]+)\)",
-            r'<a href="\2" class="rules-link">\1</a>',
-            esc,
-        )
+        esc = _replace_markdown_links(esc)
         return esc
 
     def _is_ordered_line(txt: str) -> str | None:
@@ -948,7 +1031,23 @@ def _rewrite_chapter_links(rendered_html: str) -> str:
     for src, dst in mapping.items():
         out = out.replace(f'href="{src}"', f'href="{dst}"')
         out = out.replace(f'href="{src}#', f'href="{dst}#')
+    for ex_src, ex_dst in (
+        ("README.md", "index.html"),
+        ("01-lifepath-session-zero.md", "01_lifepath_session_zero.html"),
+        ("02-cascading-dice-and-tasks.md", "02_cascading_dice_and_tasks.html"),
+        ("03-ooda-clock-and-stealth.md", "03_ooda_clock_and_stealth.html"),
+        ("04-psyche-morale-and-social-combat.md", "04_psyche_morale_and_social_combat.html"),
+        ("05-melee-and-tactical-triad.md", "05_melee_and_tactical_triad.html"),
+        ("06-firefights-trauma-and-survival.md", "06_firefights_trauma_and_survival.html"),
+        ("07-tradecraft-contacts-cover-and-investigation.md", "07_tradecraft_contacts_cover_and_investigation.html"),
+        ("08-engineering-workshops-and-custom-gear.md", "08_engineering_workshops_and_custom_gear.html"),
+        ("09-electronic-warfare-and-surveillance.md", "09_electronic_warfare_and_surveillance.html"),
+    ):
+        for prefix in ("../../ttrpg-examples/", "../ttrpg-examples/"):
+            out = out.replace(f'href="{prefix}{ex_src}"', f'href="../ttrpg-examples-book/{ex_dst}"')
+            out = out.replace(f'href="{prefix}{ex_src}#', f'href="../ttrpg-examples-book/{ex_dst}#')
     out = out.replace('href="../../ttrpg-examples/', 'href="../ttrpg-examples/')
+    out = out.replace('href="../ttrpg-examples/', 'href="../ttrpg-examples/')
     out = out.replace(
         'href="../../campaign/06-essays-and-comparisons/rpg_system_and_setting_comparisons.md',
         'href="../campaign-book/rpg_system_and_setting_comparisons.html',
@@ -1243,6 +1342,8 @@ def _wrap_book_page_html(
       <div class="book-brand">SATYA // RULES BOOK</div>
       <div class="book-sub">2d20xN Cascade &amp; Tactical Triad</div>
       <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
+      <a href="../ttrpg-examples-book/index.html" class="book-cross-link">Guided Play Examples &rarr;</a>
+      <a href="../manuals-book/index.html" class="book-cross-link">User Manuals &rarr;</a>
       {"".join(nav_items)}
     </aside>
     <main class="book-workspace">
@@ -1318,30 +1419,31 @@ def build_static_rules_book(
             }
         )
 
-    # Precompute a reference K=20 calibration table for the index page
+    # Precompute a reference K=20 calibration table for the index page when dice_probabilities loaded
     ref_rows: list[str] = []
-    for c_val in (8, 10, 12, 14, 16):
-        tn_eff = 31 - c_val
-        for n_pairs in (2, 3, 4, 5):
-            odds = paired_list_signed_margin_pmfs(
-                num_pairs=n_pairs,
-                sides=20,
-                characteristic_c=tn_eff,
-                delta_over=6,
-                delta_under=6,
-                mode="markov_step",
-                count_under_as_success=False,
-                botch_rule="closest_miss",
-            )
-            m_stats = compute_stats(odds.signed_margin_pmf)
-            ref_rows.append(
-                f"<tr><td><code>C={c_val}</code></td><td><code>TN_eff={tn_eff}</code></td>"
-                f"<td><code>N={n_pairs}</code></td>"
-                f"<td><strong>{odds.prob_any_success * 100:.1f}%</strong></td>"
-                f"<td>{odds.prob_clean_failure * 100:.1f}%</td>"
-                f"<td>{odds.prob_botch_failure * 100:.1f}%</td>"
-                f"<td><code>{m_stats.mean:+.2f}</code></td></tr>"
-            )
+    if _dice_paired_list_signed_margin_pmfs is not None and _dice_compute_stats is not None:
+        for c_val in (8, 10, 12, 14, 16):
+            tn_eff = 31 - c_val
+            for n_pairs in (2, 3, 4, 5):
+                odds = _dice_paired_list_signed_margin_pmfs(
+                    num_pairs=n_pairs,
+                    sides=20,
+                    characteristic_c=tn_eff,
+                    delta_over=6,
+                    delta_under=6,
+                    mode="markov_step",
+                    count_under_as_success=False,
+                    botch_rule="closest_miss",
+                )
+                m_stats = _dice_compute_stats(odds.signed_margin_pmf)
+                ref_rows.append(
+                    f"<tr><td><code>C={c_val}</code></td><td><code>TN_eff={tn_eff}</code></td>"
+                    f"<td><code>N={n_pairs}</code></td>"
+                    f"<td><strong>{odds.prob_any_success * 100:.1f}%</strong></td>"
+                    f"<td>{odds.prob_clean_failure * 100:.1f}%</td>"
+                    f"<td>{odds.prob_botch_failure * 100:.1f}%</td>"
+                    f"<td><code>{m_stats.mean:+.2f}</code></td></tr>"
+                )
 
     toc_cards: list[str] = []
     for idx, ch in enumerate(catalog_chapters, start=1):

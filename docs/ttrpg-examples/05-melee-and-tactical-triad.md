@@ -6,6 +6,8 @@
 
 ## 1. Scene Opening: Nose-to-Nose in the Concrete Stairwell
 
+![Stairwell Standoff — Mateo in Neutral guard facing burly security supervisor Kovacs with his steel baton while Linnea clutches the cold-storage cartridge above](../assets/166_stairwell_nose_to_nose_style_c.jpg)
+
 Linnea clutches the cold-storage cartridge against her chest as the crew pushes through the stairwell fire door toward the underground garage.
 
 Halfway down the concrete landing stands **Kovacs**, a tall, broad-shouldered *Translucent* night-shift supervisor (`1.90 m`, `91 kg`), blocking the iron handrail with a heavy **expandable steel baton (`Reach 2`)** held forward at his side. He sees three silhouettes in the stairwell red glow and slams his hand onto the security lock behind him.
@@ -110,6 +112,8 @@ Maya drops the red bead (`Mateo`: `OODA 12 -> Tick 3`, **`Neutral`**) and a blac
 
 ### 3.1 Exchange 1: Probing at `OuterEdge`, *Suki* (`Clean` Opening) & Commitment Exposure Collapse
 
+![Three-Tick Interrupt Jab — Mateo stepping inside Kovacs's cocked baton wind-up to land a crisp left jab onto his chin](../assets/167_three_tick_interrupt_jab_style_c.jpg)
+
 Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in and throw a knockout `Punch` (`R_eff = 2`) right on `Tick 3`?"
 
 "You *can* try," Maya smiles, "but at `OuterEdge` your shorter `Punch` (`2 < 5`) triggers a **`ReachBlitzStopHit`**—Kovacs gets an immediate interrupting `Clean` Counter-Opening (`TC_decide = 0`, `-2 TC`) straight onto your jaw before your fist arrives, and `Elbow`/`Knee`/`Grab`/`Throw` can't even reach from `OuterEdge`! What do trained boxers actually do at the edge of range?"
@@ -146,6 +150,8 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
 
 ### 3.2 Exchange 2: `Parry`, Armed `Reflex Counter` & Seizing the Initiative (`C_def > C_att`)
 
+![Guard 14 Parry & Check — Mateo redirecting Kovacs's furious baton attack on the concrete landing to seize the initiative](../assets/168_guard14_parry_into_clinch_style_c.jpg)
+
 "Whoa—because I probed first, I didn't eat a Stop-Hit, *and* my `Clean` Opening turned a `3`-Force jab into a clean interrupt while keeping `Guard 9`!" Sam grins.
 
 "Now watch what happens when the heavier guy loses his temper," Maya warns.
@@ -168,6 +174,8 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
 ---
 
 ### 3.3 Exchange 3: Clinch Polarity Flip, Curriculum Gates, *Kuzushi* `Throw` & Ground Measure
+
+![Kuzushi Hip Throw — Mateo launching Kovacs airborne onto the concrete landing as the baton skitters free toward arriving backup](../assets/169_kuzushi_hip_throw_landing_style_c.jpg)
 
 "Kovacs just stumbled past you with his back half-turned against the stair landing," Maya narrates, "so you step straight inside into **`Clinch`**!"
 
@@ -317,6 +325,108 @@ At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6` with a `Clea
 | **Mateo Vance** | `21/21` Pool · `Neutral` · `Exert 14/17` | **`19/21` Pool** · `Fatigue 1` (`0/17`) · `WS 0` | **Tier 1 Left Forearm Bruise** (`F_max 11 -> 9`), `1.10×` slowdown, `+2 Δ_int`. Zero `Heat` added! |
 | **Kovacs** *(SecOps)* | `17/17` Pool · `Aggressive` · `Exert 14/16` | **`9/17` Pool** · `Fatigue 1` · **`WS 3 · GroundNeutral`** | **Tier 2 Jaw + Tier 3 Rib/Back Shock**, `-4 T_max` Prone (untrained), `Stunned`, baton dropped. |
 | **Amara & Linnea** | `21` / `13` Pool · Fresh | Full Pools · `0` Shots Fired | Cold-storage cartridge secured; zero gunshots fired indoors. |
+
+---
+
+## 6. Melee Combat FAQ (Coming From *D&D*, *Pathfinder* & Other `d20` Systems)
+
+If you have played *Dungeons & Dragons*, *Pathfinder*, or other turn-based `d20` games for years, your muscle memory will ask smart questions during your first couple of *Satya* fights. Here are the thirteen most common questions new players ask around the table—and why *Satya*'s design creates sharper tactics and better storytelling:
+
+### "Where is my Haymaker (or Power Attack feat)?"
+
+In *D&D*, throwing a haymaker is a named feat (`-5 to hit, +10 damage`). In *Satya*, **Technique (*What*) and Triad Allocation (*How*) are separate dials**:
+- **How to throw one**: Choose **`Punch`** (or pick the heavier **`Unarmed (Haymaker / High Kick / Throw)`** profile: `1.25× POW`, `Base TC 10`, `Guard -1`), dump most of your Tactical Pool into **`Force`** (`TF` Blitz or `Pure F` Haymaker), and pull back on `Tempo` and `Control`.
+- **Why it is a real gamble**: Every point of `Force` above baseline `B` scales strike impact ($\text{POW} \times \text{Tech} \times \text{Wpn} \times (F / B)$)—**but also adds `+1` Commitment Exposure**, stripping your `Post-Action Guard` toward `0`, while starving `Tempo` makes your wind-up slow (`10–12` Ticks = `2.5–3.0` seconds).
+- **When to actually use it**: Thrown **naked** (`Opening::None`) against a poised fighter, a haymaker begs to be interrupted or parried (`2×` Seize-the-Initiative). Cash it in *after* you earn a **`Clean` Opening (*Suki*)** (which halves Exposure and chops `-2` Ticks off the wind-up) or against a staggered, cornered foe!
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: A `d20` Power Attack feat turns a fight into pure math ("is enemy AC <= 14? always press the `-5/+10` macro"). In *Satya*, overcommitting `Force` physically drops your shoulders and telegraphs the punch—so players actually *set up* a haymaker with a jab or feint first, and the story matches the dice: *"I dropped him off-balance with the body probe, then loaded everything into a cross before he could bring his guard back up."*
+
+### "How do I do a feat like Barbarian Rage?"
+
+*Satya* has no magical "press a button twice a day for resistance to bludgeoning" class ability. Instead, pushing past human limits happens through two grounded psychological mechanics ([Guide 04: Psyche, Morale & Social Combat](04-psyche-morale-and-social-combat.md)):
+1. **`Rage` (Morale State)**: When a high-`AGG` or proud (`EGO`) fighter takes pain, humiliation, or sees an ally hurt and fails a `DIS` Morale check, adrenaline floods the nervous system. **`Rage` grants `+2` Tactical Pool and ignores `-2` of Wound Shock**—**but** locks you into **`Aggressive` posture**, forces **`Force >= floor(P_eff / 2)`**, and caps **`Control <= floor(P_eff / 4)`**. You hit like a truck and shrug off hesitation, while burning `Exertion Marks` fast and leaving your jaw open to a calm `Parry` + `Reflex Counter`.
+2. **Conviction Surge** *(Once per Scene / Session)*: Want a *controlled* heroic second wind instead of blind fury (holding a doorway so teammates escape, fighting past `Fatigue` on principle)? Trigger a **Conviction Surge** anchored to your Psyche (e.g., `BLG >= 14` or `SLF <= 6` grants **`+2` Tactical Pool** and **`-2` to `-4`** easier Morale checks) *without* sacrificing your `Control`!
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Seeing red isn't a risk-free DPS stance—it actually narrows your vision and makes you sloppier (`Control <= 25%`), so clever defenders can bait an arrogant brawler into losing his temper while heroic characters earn genuine moral surges tied to *who they care about*, not a class level chart.
+
+### "How did my opponent attack me twice before I could do anything once?!"
+
+Forget "Round 1: everyone gets one Action and one Move regardless of what they swing." *Satya* runs on a continuous **`0.25`-second Count-Up Tick Clock**:
+- Higher **`OODA`** puts you onto the clock earlier (`Start Tick = max(1, 15 - OODA)`).
+- Fast, controlled moves finish in **`3–5` Ticks** (`0.75s–1.25s`), whereas low-`Tempo`, max-`Force` haymakers or heavy sledgehammers take **`10–12+` Ticks** (`2.5s–3.0s+`). A crisp `3`-Tick `Probe` (`Tick 3 -> 6`) plus a `Clean`-Opening `3`-Tick jab (`Tick 6 -> 9`) genuinely lands *twice* before an `11`-Tick haymaker finishes cocking (`Tick 5 -> 16`)!
+- On top of timing, getting rocked mid-wind-up **spoils** your action backward on the clock, and missing into a **`Parry`** staggers you `+6` to `+8` recovery Ticks (`2×` Seize-the-Initiative).
+- **Table Fix**: Don't open with a `2`-`Tempo` bombshell! Keep **`Tempo >= B`**, lead with a fast **`Probe`** or **`Parry`**, and save slow `Force` finishers for when you hold the initiative!
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Fixed `d20` turns make a `4.5 kg` sledgehammer and a flicked pocketknife swing at the exact same speed. On *Satya*'s `0.25s` clock, you feel the real panic of a boxer stepping inside a wild barroom haymaker and popping two crisp shots into your ribs before your arm even comes down.
+
+### "Why shouldn't I just stay in `Aggressive` posture all the time?"
+
+In many `d20` games, an "always-on damage buff" stance is optimal if you can stomach `-2 AC`. In *Satya*, Postures form a real-world tactical triangle (**`Neutral` beats `Aggressive` · `Aggressive` pressures `Defensive` · `Defensive` outlasts `Neutral`**):
+- Staying `Aggressive` gives **`-2` Guard**, adds **`+1` Exertion Mark** to every Strike or Control, and gives up your **Armed Reflex Counter**.
+- Against a calm **`Neutral`** fighter, an `Aggressive` Naked Attack adds **`+2` $\Delta_{\text{ext}}$** and **`+2` Exposure** on top of `-2` Guard—collapsing your `Post-Action Guard` to **`0`** and gifting the defender free **`Clean` Counter-Openings (`TC_decide -> 0`, `-2 TC`, `-4 Δ_ext`)** while emptying your stamina (`Fatigue Level 1`) in four exchanges.
+- **When to go `Aggressive`**: Switch into it (**`0` Ticks inside any `Maneuver`**, or `2` Ticks standalone) to **crack a turtle in `Defensive`** or **finish a `Wavering` / `Broken` / `Stunned` opponent** who cannot counter.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Instead of picking a "permanent offense aura" at Session Zero, Posture shifts moment to moment like real ring craft—fighters test each other in `Neutral`, turtle in `Defensive` when rocked, and surge into `Aggressive` the instant they smell blood.
+
+### "Why should I care whether I `Thrust` or `Swing` my knife (or sword)?"
+
+In *D&D*, a dagger always deals `1d4` piercing no matter how you hold it. In *Satya*, **attack mode changes speed, safety, armor defeat, reach legality, and the actual wound you inflict** (`resolve_melee_wound`):
+- **Tempo vs. Power**: **`Thrust`** shaves **`-1` Base TC**, adds **`+1 Guard`**, carries only **`BaseCommit 1`**, and punches **`+1 Pen`** into armor gaps; **`Swing`** costs **`+1` Base TC** more, swings at **`1.25× POW`**, drops **`Guard -1`**, and exposes you at **`BaseCommit 3`**.
+- **Anatomical Damage Track**:
+  - **`Swing` (`Cutting`)**: Slashes muscle and vessels—escalates bleed (**`+1+` Grade**, hitting `Grade 4 Arterial` on Tier 2+ neck/thigh/forearm), trims **`-2` extra Limb Ceiling**, and forward-heavy **`Chopper`** blades (machetes, *kukris*, *kampilan*, *dadao*, axes) punch **full `BABT`** through soft Kevlar!
+  - **`Thrust` (`Impaling` / `Icepick`)**: Inflicts **`+2` Effective Trauma** and **Internal Organ Perforation** on Core/Vital hits (`Grade 3+` visceral bleed); needle points (**`IcepickOrFlechette`** on a Stiletto, Rapier, or half-sworded Longsword) test **`PR_Icepick`**, splitting right through woven soft Kevlar (`PR 1`)!
+- **Space & Blade Limits**: Inside **`Clinch`**, Reach `3+` **`Swing`** is disallowed because you don't have room to arc a long blade; a curved **`Karambit`** cannot `Thrust` (`Cut` + `+2 Trap`), while a **`Rapier / Foil / Stiletto`** cannot `Swing`.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Choosing *how* to use steel suddenly matters to the story: slashing someone's weapon forearm strips their strength and bleeds them out, gripping a bastard sword by the ricasso turns a cavalry cut into an armor-gap stiletto thrust, and cramped stairwells naturally choke long swings down to close-in thrusts and pommel strikes.
+
+### "Why can't I kick my opponent while he has grabbed me?"
+
+Because *Satya* tracks real **Standing + Ground Measure (`MeasureBand`)**: once a `Grab` connects, the fight moves from `Pocket` into chest-to-chest **`Clinch`** (and a `Takedown` or `Throw` puts it on the mat in **`GroundNeutral`**). A standing **`Kick` (`Reach 2`)** physically needs room to chamber your hip and extend a shin—tied up chest-to-chest or pinned in Guard, you cannot load a clean kick (`Kick` is legally disallowed in `Clinch` and `GroundNeutral`+).
+- Instead, **`Clinch`** is where **`Knee` (`+2` Clinch trauma)**, **`Elbow` (`+1` Guard)**, **`HeadButt`**, **`Throw`**, **`Lock`**, and **`ShortBlades`** dominate! Want to throw kicks again? Win a **`Push`** or **`Escape`** first to shove back into **`Pocket`**.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: In *D&D*, "Grappled" just sets your speed to `0` while everyone keeps swinging greatswords and roundhouse kicks inside phone-booth distance. In *Satya*, closing into a clinch genuinely *changes the weapons that work*—giving smaller grapplers or knife fighters a realistic answer to a taller kicker or polearm guard!
+
+### "Where are Armor Class (AC) and Hit Points (HP)?"
+
+- **No static AC**: Armor does not make you harder to touch. Evasion comes from **`Dodge`**, **`Parry`**, and **`Post-Action Guard`**, while worn armor tests **`PR` (Protection Rating)** vs. **`BABT` (Behind-Armor Blunt Trauma)** on impact. A heavy steel mace or baton (`Blunt`) won't cut Kevlar—yet still transfers **full `BABT`** to crack ribs underneath!
+- **No HP pool**: Hits land on concrete anatomical **Hit Locations** (`Head`, `Neck`, `Torso`, `Limbs`), driving **Wound Shock** (shrinking your Tactical Pool and slowing your Ticks), **Limb Ceiling Penalties** (an injured shoulder lowers `F_max`/`C_max`), and **`10.0`-Unit Blood Volume** hemorrhage.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Nobody ever sighs, *"Ugh, I rolled a 14 and missed his breastplate again"*—you hit the Kevlar, hear the ceramic plate crack, or bruise the ribs underneath; and every wound changes *how* you fight right away (protecting a damaged sword arm, pressing a tourniquet onto a bleeding forearm) instead of feeling nothing until `1 -> 0 HP`.
+
+### "Where are Opportunity Attacks and the 5-Foot Step?"
+
+You don't need grid-tile opportunity triggers because **`OuterEdge`, `Keep-Out`, and `NakedAttackCounter`** model spacing directly:
+- Rushing blindly past a longer baton, sword, or spear at **`OuterEdge`** triggers a **`ReachBlitzStopHit`** (`Clean` counter before your fist arrives); long polearms/staves also impose **`+4` $\Delta_{\text{ext}}$ `Keep-Out`**.
+- Stepping back safely without eating a free shot means adopting **`Disengaging` posture (`+3 Disengage`)** or winning a **`Dodge` / `Escape`**—unless your opponent pins you **Cornered** against a concrete wall!
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Instead of everyone standing completely frozen next to enemies out of fear of "provoking an Opportunity Attack," movement feels fluid and spatial: spears create scary perimeter denial (`Keep-Out`), footwork (`Probe` / `Dodge`) lets you slip angles cleanly, and backing someone into a stairwell rail makes walls genuinely terrifying.
+
+### "Do I need a feat or separate skill just to use a different sword or knife?"
+
+No! *Satya* collapses weapon-skill taxes into one unified **`Armed Melee Weaponry`** skill (alongside `Systematized Martial Arts` or `Lethal CQC`), paired with the **6-Pillar Style Builder** and a smooth **4-tier, 2-axis Weapon Familiarity** ladder (**`WeaponErgonomicFamily` × `WeaponBalanceProfile`**) instead of *D&D*'s binary *"proficient / non-proficient"*:
+- **`Trained` (`0` penalty)**: Same ergonomic family and trained balance (`Thruster`, `Slasher`, `Chopper`, `HybridCutThrust`, or `Neutral`).
+- **`BalanceShift` (`+1 Δ_ext`, plus `+1 TC_act` if either trained/held is a `Chopper`)**: Same family, unfamiliar weight balance—for example, a Sabre fencer (`Slasher`) picking up a Foil (`Thruster`), or an `N = 1` FMA practitioner (`HybridCutThrust` *kris*) grabbing a *kampilan* (`Chopper`). Broad systematized arts (FMA, Silat, HEMA, Savate, CQC) waive `BalanceShift` across the whole family at **`N >= 3`**, while narrow sport arts (Foil/Épée, Sabre, Kendo) keep it.
+- **`ErgonomicCousin` (`+2 Δ_ext`, `+1 TC_act`)** / **`Foreign` (`+4 Δ_ext`, `+2 TC_decide`, `+1 Exposure`)**: Unfamiliar family jump (e.g., 2H Katana → 1H Sabre = Cousin; Katana → Sledgehammer = Foreign).
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Picking up a fallen enemy's weapon in a desperate scramble never turns a trained martial artist into an instant amateur (`-4 non-proficiency`), nor does it erase weapon character: a sabre fencer *can* fight cleanly with a rapier or pipe wrench (`+1 Δ_ext` or `+2 Δ_ext`), and you actually feel the shift in weight distribution and blade balance in the prose!
+
+### "Where is my 'Flanking (+2)' or 'Sneak Attack'?"
+
+- **Flanking (`> 90°`)**: Catching a defender past their shoulder angle cuts their active **`Control Cap` by `-4`** and imposes **`+4` $\Delta_{\text{ext}}$** against active parries or dodges (`§3.5`).
+- **Ambush / Blindside (*Suki*)**: Any character—not just a "Rogue class"—who catches a target unaware, feints them open, or pins them in `GroundDominant` earns a **`Clean` Opening (`TC_decide -> 0`, `-2 TC`, `-4 Δ_ext`, halved Exposure)** and can aim a `Thrust` or needle `Icepick` right into an unarmored gap (`PR_Icepick`, `+2` Core/Vital trauma, internal organ perforation).
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Goodbye, silly 5-foot-square "conga lines of flanking"! Flanking works because real human peripheral vision and guard geometry break down past `90°`, turning two-on-one teamwork into genuine narrative setups (*"Amara steps to his blind right while Mateo pins his baton arm on the left"*).
+
+### "Can I just stand there and trade blows like a Fighter tank until someone hits `0` HP?"
+
+Try trading blind `TF` swings every exchange and two things drop you fast even before an arterial bleed starts:
+- **`Exertion Marks` → `Fatigue`**: Every high-`Tempo` or high-`Force` exchange (especially in `Aggressive`) ticks closer to `FT` (`Fatigue Level 1` strips `-2` Pool, `+10%` TC, `+2 Δ_int`).
+- **Shock, Caps & Morale**: Even blocked or non-penetrating hits build **Wound Shock** (`-2` Pool, `+25%` TC per tier), bruised limbs slash `F_max`/`C_max`, and taking heavy trauma forces **`DIS` Morale checks** toward **`Wavering`** or **`Broken`**.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Static `d20` slugfests often feel identical on Round 1 and Round 6 until the final blow drops someone from `6 HP -> 0 HP`. In *Satya*, Exchange 1 is sharp and explosive, Exchange 3 turns heavy-breathing and desperate (`Neutral` / `Defensive` to catch breath), and fights end realistically through exhaustion, broken composure, disarms, or tactical retreat—not just death to `0 HP`.
+
+### "Where is my Critical Hit (`Natural 20` = double damage)?"
+
+Big finishers in *Satya* don't wait on a random 5% lottery roll:
+- **`2d20xN` Cascading Momentum & Margin ($\Delta M$)**: Hitting early in your `N`-pair cascade carries **`+6` bonus** into subsequent pairs, turning earned precision (`Control` + low $\Delta_{\text{ext}}$) into multi-pair **`Extraordinary Success` (`ΔM >= 3`)**, which boosts impact, escalates Wound Tier, and punctures deeper—while desperate overreach risks **`Botch`** or **`Floor Breach`**.
+- **Setup Multipliers**: Combining a **`Clean` Opening (*Suki*)**, an unguarded opponent (`Post-Action Guard 0`), high `Force`, and a lethal hit location naturally delivers fight-ending trauma.
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Crits feel *earned* rather than purely lucky. When you knock someone's head into a cinderblock wall or slam a `91 kg` guard onto concrete, everyone at the table saw you earn that blowout via your `Probe`, `Parry`, or *Kuzushi* read.
+
+### "Why doesn't my Shield just give me a flat `+2 AC`?"
+
+Shields in *Satya* are heavy physical barriers, not passive jewelry (`§3.5`, `melee_combat.md` §4.1):
+- **Active Guard & Absorption**: Both shields add **`Guard +4`** and massive **`Block` force absorption (`+4` Polycarbonate Riot Shield / `+6` NIJ III Breacher Shield)** across your front arc.
+- **Edged vs. Ballistic Split & Mass**: A **`3.20 kg` Clear Polycarbonate Riot Shield** stops knives, bottles, and bats cleanly (**`PR 5` Edged**), **but `9mm`+ gunfire punches straight through (`PR 1` Ballistic)**; a **`9.80 kg` NIJ III Breacher Shield** stops handguns and standard `5.56mm`/`7.62×39mm` FMJ (**`PR 6` Ballistic/Edged, `BTD 6`**) while letting you fire a pistol one-handed past the viewport, at real carrying weight!
+- **Why *Satya* Is Better (Game Dynamics & Storytelling)**: Holding a riot shield feels completely different from hiding behind an armored steel breacher shield—you absorb brawls effortlessly, feel vulnerable to flanking angles or rifle caliber escalation, and must physically angle your shield wall down tight corridors.
 
 ---
 
