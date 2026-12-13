@@ -136,9 +136,11 @@
     for (const child of Array.from(sourceEl.children)) {
       const tag = child.tagName;
       if (tag === "SCRIPT" || tag === "STYLE") continue;
+      if (child.id === "book-widget-anchor") continue;
       if (tag === "ARTICLE" && child.classList.contains("satya-rules-article")) {
         for (const inner of Array.from(child.children)) {
           if (inner.tagName === "SCRIPT" || inner.tagName === "STYLE") continue;
+          if (inner.id === "book-widget-anchor") continue;
           out.push(inner);
         }
       } else {
@@ -232,7 +234,7 @@
 
   function getMaxBottom(pageObj) {
     const rect = pageObj.body.getBoundingClientRect();
-    return rect.top + pageObj.body.clientHeight - 10;
+    return rect.top + pageObj.body.clientHeight - 14;
   }
 
   function getContainerContentBottom(container) {
@@ -257,17 +259,30 @@
       if (l === "half" || l === "half-top" || l === "half-bottom") return true;
     }
     if (node.classList.contains("rules-table-wrap")) {
+      if (node.dataset.span === "full" || node.classList.contains("rules-table-wrap--full")) {
+        return true;
+      }
       const table = node.querySelector("table");
       if (!table) return false;
-      const firstRow = table.querySelector("tr");
+      const rows = Array.from(table.querySelectorAll("tr"));
+      const firstRow = rows[0];
       const colCount = firstRow ? firstRow.children.length : 0;
       if (colCount >= 5) return true;
-      if (colWidthPx > 0 && table.scrollWidth > colWidthPx + 8) return true;
-      if (colCount >= 4) {
-        const textLen = (table.textContent || "").length;
-        const rowCount = Math.max(1, table.querySelectorAll("tr").length);
-        if (textLen / (rowCount * colCount) > 16) return true;
+      const rowCount = Math.max(1, rows.length);
+      const rowLens = rows.map((r) => (r.textContent || "").trim().length);
+      const avgRowLen = rowLens.reduce((a, b) => a + b, 0) / rowCount;
+      const maxRowLen = rowLens.reduce((a, b) => Math.max(a, b), 0);
+      let maxTokenLen = 0;
+      for (const cell of table.querySelectorAll("th, td")) {
+        const toks = (cell.textContent || "").split(/\s+/);
+        for (const tok of toks) {
+          if (tok.length > maxTokenLen) maxTokenLen = tok.length;
+        }
       }
+      if (colCount === 4 && (avgRowLen > 36 || maxRowLen > 55 || maxTokenLen >= 14)) return true;
+      if (colCount === 3 && (avgRowLen > 62 || maxRowLen > 95 || maxTokenLen >= 20)) return true;
+      if (colCount === 2 && (avgRowLen > 120 || maxRowLen > 175 || maxTokenLen >= 30)) return true;
+      if (colWidthPx > 0 && table.scrollWidth > colWidthPx + 8) return true;
     }
     return false;
   }
@@ -456,6 +471,11 @@
       }
     }
 
+    // Populate interactive calculator readouts before measuring node heights
+    if (typeof window.satyaBookRecalc === "function") {
+      window.satyaBookRecalc();
+    }
+
     const info = meta();
     const rawNodes = collectFlowNodes(sourceEl);
     if (rawNodes.length === 0) return;
@@ -485,16 +505,162 @@
     const pendingPlates = [];
     let pageObj = null;
 
-    function closeColsBandIfOpen() {
+    function balanceColsBand(band, colLeft, colRight, maxBottom, beforeSpan) {
+      if (!band || !colLeft || !colRight) return;
+      if (beforeSpan && colRight.children.length === 0 && colLeft.children.length === 1) {
+        const sole = colLeft.firstElementChild;
+        if (
+          sole &&
+          (sole.tagName === "P" || sole.tagName === "BLOCKQUOTE") &&
+          sole.getBoundingClientRect().height < 180
+        ) {
+          band.classList.add("page-cols-band--single");
+          return;
+        }
+      }
+
+      const leftH = colLeft.getBoundingClientRect().height;
+      const rightH = colRight.getBoundingClientRect().height;
+      if (leftH <= rightH + 90) return;
+
+      const units = [];
+      let nextGroupId = 1;
+      let lastListMeta = null;
+
+      function collectUnits(col) {
+        for (const child of Array.from(col.children)) {
+          const tag = child.tagName;
+          if (tag === "UL" || tag === "OL") {
+            const lis = Array.from(child.children).filter((el) => el.tagName === "LI");
+            const startAttr =
+              tag === "OL" ? parseInt(child.getAttribute("start") || "1", 10) || 1 : 1;
+            const canMergePrev =
+              lastListMeta &&
+              lastListMeta.tag === tag &&
+              lastListMeta.className === child.className &&
+              (tag === "UL" || lastListMeta.nextStart === startAttr);
+            if (lis.length >= 2 || canMergePrev) {
+              const groupId = canMergePrev ? lastListMeta.groupId : nextGroupId++;
+              for (let idx = 0; idx < lis.length; idx++) {
+                const li = lis[idx];
+                const liStart = canMergePrev ? lastListMeta.nextStart + idx : startAttr + idx;
+                units.push({
+                  kind: "li",
+                  groupId,
+                  tag,
+                  className: child.className,
+                  startNum: liStart,
+                  el: li,
+                  height: li.getBoundingClientRect().height + 3,
+                });
+              }
+              lastListMeta = {
+                groupId,
+                tag,
+                className: child.className,
+                nextStart: (canMergePrev ? lastListMeta.nextStart : startAttr) + lis.length,
+              };
+              continue;
+            }
+          }
+          lastListMeta = null;
+          units.push({
+            kind: "el",
+            tag,
+            el: child,
+            height: child.getBoundingClientRect().height + 6,
+          });
+        }
+      }
+
+      collectUnits(colLeft);
+      collectUnits(colRight);
+      if (units.length < 2) return;
+
+      const totalH = units.reduce((acc, u) => acc + u.height, 0);
+      const origMax = Math.max(leftH, rightH);
+      let prefixH = 0;
+      let bestK = -1;
+      let bestMax = origMax;
+      for (let k = 1; k < units.length; k++) {
+        prefixH += units[k - 1].height;
+        const prevUnit = units[k - 1];
+        if (prevUnit.kind === "el" && (/^H[2-4]$/.test(prevUnit.tag) || prevUnit.tag === "HR")) {
+          continue;
+        }
+        const candMax = Math.max(prefixH, totalH - prefixH);
+        if (candMax < bestMax) {
+          bestMax = candMax;
+          bestK = k;
+        }
+      }
+      if (bestK < 1 || bestMax >= origMax - 35) return;
+
+      const origLeft = Array.from(colLeft.children);
+      const origRight = Array.from(colRight.children);
+
+      function renderUnits(targetCol, slice) {
+        targetCol.innerHTML = "";
+        let openList = null;
+        let openGroupId = null;
+        for (const u of slice) {
+          if (u.kind === "li") {
+            if (!openList || openGroupId !== u.groupId) {
+              openList = document.createElement(u.tag.toLowerCase());
+              openList.className = u.className;
+              if (u.tag === "OL" && u.startNum > 1) {
+                openList.setAttribute("start", String(u.startNum));
+              }
+              targetCol.appendChild(openList);
+              openGroupId = u.groupId;
+            }
+            openList.appendChild(u.el.cloneNode(true));
+          } else {
+            openList = null;
+            openGroupId = null;
+            targetCol.appendChild(u.el.cloneNode(true));
+          }
+        }
+      }
+
+      renderUnits(colLeft, units.slice(0, bestK));
+      renderUnits(colRight, units.slice(bestK));
+
+      const newLeftH = colLeft.getBoundingClientRect().height;
+      const newRightH = colRight.getBoundingClientRect().height;
+      const fitsBottom =
+        colLeft.getBoundingClientRect().bottom <= maxBottom &&
+        colRight.getBoundingClientRect().bottom <= maxBottom;
+      if (!fitsBottom || Math.max(newLeftH, newRightH) >= origMax - 35) {
+        colLeft.innerHTML = "";
+        colRight.innerHTML = "";
+        for (const c of origLeft) colLeft.appendChild(c);
+        for (const c of origRight) colRight.appendChild(c);
+      }
+    }
+
+    function closeColsBandIfOpen(beforeSpan) {
       if (!pageObj || !pageObj.colsBand) return;
       const leftEmpty = pageObj.colLeft.children.length === 0;
       const rightEmpty = pageObj.colRight.children.length === 0;
       if (leftEmpty && rightEmpty) {
         pageObj.body.removeChild(pageObj.colsBand);
+      } else {
+        balanceColsBand(
+          pageObj.colsBand,
+          pageObj.colLeft,
+          pageObj.colRight,
+          pageObj.maxBottom,
+          Boolean(beforeSpan)
+        );
       }
       pageObj.colsBand = null;
       pageObj.colLeft = null;
       pageObj.colRight = null;
+    }
+
+    function isTopOfFreshPage(col) {
+      return !pageObj.hasContent && col.children.length === 0;
     }
 
     function newPage() {
@@ -507,7 +673,8 @@
       if (pages.length > 0) {
         flushPendingPlates();
       }
-      pageObj = buildPageShell("", info);
+      const isVerso = pages.length % 2 === 0;
+      pageObj = buildPageShell(isVerso ? "book-page--verso" : "book-page--recto", info);
       host.appendChild(pageObj.el);
       pageObj.maxBottom = getMaxBottom(pageObj);
       pages.push(pageObj);
@@ -563,6 +730,7 @@
       if (pageObj.colsBand && pageObj.activeCol === 0) {
         pageObj.activeCol = 1;
       } else {
+        closeColsBandIfOpen(false);
         pageObj = null;
         ensureColsBand();
       }
@@ -570,7 +738,7 @@
 
     function placeSpanNode(cloneNode) {
       if (!pageObj) newPage();
-      closeColsBandIfOpen();
+      closeColsBandIfOpen(true);
 
       // Handle table splitting for full-width tables
       if (cloneNode.classList && cloneNode.classList.contains("rules-table-wrap")) {
@@ -590,10 +758,27 @@
       const bottom = spanBand.getBoundingClientRect().bottom;
       let movedToFreshPage = false;
       if (bottom > pageObj.maxBottom && hadPriorContent) {
-        pageObj.body.removeChild(spanBand);
-        newPage();
-        pageObj.body.appendChild(spanBand);
-        movedToFreshPage = true;
+        const prevSib = spanBand.previousElementSibling;
+        const carryHeading =
+          prevSib &&
+          prevSib.classList &&
+          prevSib.classList.contains("page-span-band--heading") &&
+          pageObj.body.children.length > 2
+            ? prevSib
+            : null;
+        if (!prevSib || !prevSib.classList.contains("page-span-band--heading") || carryHeading) {
+          pageObj.body.removeChild(spanBand);
+          if (carryHeading) {
+            pageObj.body.removeChild(carryHeading);
+            pageObj.hasContent = pageObj.body.children.length > 0;
+          }
+          newPage();
+          if (carryHeading) {
+            pageObj.body.appendChild(carryHeading);
+          }
+          pageObj.body.appendChild(spanBand);
+          movedToFreshPage = true;
+        }
       }
       pageObj.hasContent = true;
 
@@ -622,10 +807,27 @@
           pageObj.body.appendChild(holder);
           fitTableZoomIfNeeded(wrapNode);
           if (holder.getBoundingClientRect().bottom > pageObj.maxBottom && pageObj.hasContent) {
-            pageObj.body.removeChild(holder);
-            newPage();
-            pageObj.body.appendChild(holder);
-            fitTableZoomIfNeeded(wrapNode);
+            const prevSib = holder.previousElementSibling;
+            const carryHeading =
+              prevSib &&
+              prevSib.classList &&
+              prevSib.classList.contains("page-span-band--heading") &&
+              pageObj.body.children.length > 2
+                ? prevSib
+                : null;
+            if (!prevSib || !prevSib.classList.contains("page-span-band--heading") || carryHeading) {
+              pageObj.body.removeChild(holder);
+              if (carryHeading) {
+                pageObj.body.removeChild(carryHeading);
+                pageObj.hasContent = pageObj.body.children.length > 0;
+              }
+              newPage();
+              if (carryHeading) {
+                pageObj.body.appendChild(carryHeading);
+              }
+              pageObj.body.appendChild(holder);
+              fitTableZoomIfNeeded(wrapNode);
+            }
           }
           pageObj.hasContent = true;
         } else {
@@ -642,7 +844,7 @@
         let targetParent;
         if (isSpan) {
           if (!pageObj) newPage();
-          closeColsBandIfOpen();
+          closeColsBandIfOpen(true);
           const spanBand = document.createElement("div");
           spanBand.className = "page-span-band";
           pageObj.body.appendChild(spanBand);
@@ -673,9 +875,26 @@
 
         if (added === 0) {
           targetParent.removeChild(chunkWrap);
-          const containerEmpty = isSpan
-            ? !pageObj.hasContent
-            : targetParent.children.length === 0;
+          const prevSib = isSpan ? targetParent.previousElementSibling : null;
+          const hasLeadHeading =
+            isSpan &&
+            rowIdx === 0 &&
+            prevSib &&
+            prevSib.classList &&
+            prevSib.classList.contains("page-span-band--heading");
+          const onlyCarryHeading = hasLeadHeading && pageObj.body.children.length === 2;
+          if (hasLeadHeading && pageObj.body.children.length > 2) {
+            pageObj.body.removeChild(targetParent);
+            pageObj.body.removeChild(prevSib);
+            pageObj.hasContent = pageObj.body.children.length > 0;
+            pageObj = null;
+            newPage();
+            pageObj.body.appendChild(prevSib);
+            pageObj.hasContent = true;
+            continue;
+          }
+          const containerEmpty =
+            (!pageObj.hasContent || onlyCarryHeading) && (isSpan || targetParent.children.length === 0);
           if (containerEmpty) {
             // Single row taller than empty column/page: force-place 1 row so we always advance
             const single = buildTableChunk(wrapNode, headRow, [allRows[rowIdx]]);
@@ -688,6 +907,9 @@
             if (targetParent.children.length === 0 && targetParent.parentElement) {
               targetParent.parentElement.removeChild(targetParent);
             }
+            pageObj = null;
+          } else if (!containerEmpty && pageObj.activeCol === 0 && targetParent.children.length === 0) {
+            closeColsBandIfOpen(false);
             pageObj = null;
           } else {
             advanceColumn();
@@ -741,7 +963,7 @@
 
         if (added === 0) {
           col.removeChild(subList);
-          if (col.children.length === 0) {
+          if (isTopOfFreshPage(col)) {
             const forced = document.createElement(listNode.tagName.toLowerCase());
             forced.className = listNode.className;
             if (isOrdered && startNum > 1) forced.setAttribute("start", String(startNum));
@@ -750,8 +972,13 @@
             pageObj.hasContent = true;
             idx++;
             startNum++;
+            advanceColumn();
+          } else if (pageObj.activeCol === 0 && col.children.length === 0) {
+            closeColsBandIfOpen(false);
+            pageObj = null;
+          } else {
+            advanceColumn();
           }
-          advanceColumn();
         } else {
           pageObj.hasContent = true;
           if (idx < items.length) {
@@ -768,8 +995,14 @@
       // Orphan guard for section headings (`H2`, `H3`, `H4`)
       if (/^H[2-4]$/.test(node.tagName)) {
         const rem = pageObj.maxBottom - getContainerContentBottom(col);
-        if (rem < 98 && col.children.length > 0) {
-          advanceColumn();
+        if (rem < 115 && (col.children.length > 0 || pageObj.hasContent)) {
+          if (col.children.length === 0 && pageObj.activeCol === 0) {
+            closeColsBandIfOpen(false);
+            pageObj = null;
+            ensureColsBand();
+          } else {
+            advanceColumn();
+          }
           col = getActiveColumn(pageObj);
         }
       }
@@ -797,29 +1030,43 @@
         }
       }
 
-      if (col.children.length === 0) {
-        // Already at top of an empty column: keep node rather than dropping content
+      if (isTopOfFreshPage(col)) {
+        // Already at top of an empty fresh page: keep node rather than dropping content
         col.appendChild(node);
         pageObj.hasContent = true;
         advanceColumn();
         return;
       }
 
-      advanceColumn();
+      if (col.children.length === 0 && pageObj.activeCol === 0) {
+        closeColsBandIfOpen(false);
+        pageObj = null;
+        ensureColsBand();
+      } else {
+        advanceColumn();
+      }
       col = getActiveColumn(pageObj);
       col.appendChild(node);
-      if (node.getBoundingClientRect().bottom > pageObj.maxBottom && node.tagName === "P") {
-        col.removeChild(node);
-        const splitRes = splitParagraphNode(node, col, pageObj.maxBottom);
-        if (splitRes && splitRes.placed) {
-          pageObj.hasContent = true;
-          if (splitRes.remainder) {
-            advanceColumn();
-            placeSimpleFlowNode(splitRes.remainder);
+      if (node.getBoundingClientRect().bottom > pageObj.maxBottom) {
+        if (node.tagName === "P") {
+          col.removeChild(node);
+          const splitRes = splitParagraphNode(node, col, pageObj.maxBottom);
+          if (splitRes && splitRes.placed) {
+            pageObj.hasContent = true;
+            if (splitRes.remainder) {
+              advanceColumn();
+              placeSimpleFlowNode(splitRes.remainder);
+            }
+            return;
           }
-          return;
+          col.appendChild(node);
+        } else if (pageObj.hasContent) {
+          col.removeChild(node);
+          pageObj = null;
+          ensureColsBand();
+          col = getActiveColumn(pageObj);
+          col.appendChild(node);
         }
-        col.appendChild(node);
       }
       pageObj.hasContent = true;
     }
@@ -836,11 +1083,39 @@
       return w;
     })();
 
-    for (const raw of rawNodes) {
+    const spanCache = new WeakMap();
+    function shouldSpan(rawNode) {
+      if (spanCache.has(rawNode)) return spanCache.get(rawNode);
+      let result = isSpanElement(rawNode, probeColWidth);
+      if (
+        !result &&
+        rawNode.classList &&
+        rawNode.classList.contains("rules-table-wrap") &&
+        probeColWidth > 0
+      ) {
+        const probeWrap = document.createElement("div");
+        probeWrap.style.cssText =
+          "position:absolute;left:0;top:0;visibility:hidden;width:" + probeColWidth + "px;";
+        const cloneTbl = rawNode.cloneNode(true);
+        probeWrap.appendChild(cloneTbl);
+        host.appendChild(probeWrap);
+        const tbl = cloneTbl.querySelector("table");
+        if (tbl && tbl.scrollWidth > probeColWidth + 4) {
+          result = true;
+        }
+        host.removeChild(probeWrap);
+      }
+      spanCache.set(rawNode, result);
+      return result;
+    }
+
+    for (let i = 0; i < rawNodes.length; i++) {
       if (pages.length >= MAX_PAGES_PER_CHAPTER) break;
+      const raw = rawNodes[i];
 
       if (raw.classList.contains("rules-page-break")) {
         if (pageObj && pageObj.hasContent) {
+          closeColsBandIfOpen(false);
           newPage();
         }
         continue;
@@ -869,7 +1144,38 @@
       }
 
       const clone = cloneElementForFlow(raw);
-      if (isSpanElement(raw, probeColWidth)) {
+      const nextRaw = i + 1 < rawNodes.length ? rawNodes[i + 1] : null;
+      if (
+        /^H[2-4]$/.test(raw.tagName) &&
+        nextRaw &&
+        nextRaw.tagName !== "H1" &&
+        !nextRaw.classList.contains("rules-page-break") &&
+        !nextRaw.classList.contains("rules-col-break") &&
+        shouldSpan(nextRaw)
+      ) {
+        if (!pageObj) newPage();
+        closeColsBandIfOpen(true);
+        if (nextRaw.classList.contains("rules-table-wrap")) {
+          const rem = pageObj.maxBottom - getContainerContentBottom(pageObj.body);
+          if (pageObj.hasContent && rem < 155) {
+            newPage();
+          }
+        }
+        const headingBand = document.createElement("div");
+        headingBand.className = "page-span-band page-span-band--heading";
+        headingBand.appendChild(clone);
+        const hadPrior = pageObj.hasContent;
+        pageObj.body.appendChild(headingBand);
+        if (headingBand.getBoundingClientRect().bottom > pageObj.maxBottom && hadPrior) {
+          pageObj.body.removeChild(headingBand);
+          newPage();
+          pageObj.body.appendChild(headingBand);
+        }
+        pageObj.hasContent = true;
+        continue;
+      }
+
+      if (shouldSpan(raw)) {
         placeSpanNode(clone);
       } else if (clone.tagName === "UL" || clone.tagName === "OL") {
         placeListAcrossFlow(clone);
@@ -879,6 +1185,8 @@
         placeSimpleFlowNode(clone);
       }
     }
+
+    closeColsBandIfOpen(false);
 
     // Drop empty trailing placeholder page if nothing went on it
     if (pageObj && !pageObj.hasContent && pages.length > 1) {
@@ -1169,6 +1477,12 @@
     if (tocBtn) tocBtn.classList.toggle("is-active", savedToc === "1");
 
     await waitForImages(sourceEl, 2500);
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => window.setTimeout(resolve, 800)),
+      ]);
+    }
     applyAutoImageLayouts(sourceEl);
     sourceEl.querySelectorAll(".rules-table-wrap").forEach(classifyTableWrap);
     paginateBook();

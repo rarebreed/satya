@@ -85,21 +85,14 @@ pub fn merge_history_events_by_sequence(
     merged
 }
 
-/// Restores any saved bearer token and active session from `localStorage` when the Wasm client boots.
+/// Restores any saved `HttpOnly` cookie session and active session metadata when the Wasm client boots.
 pub(crate) fn restore_saved_auth_and_session() {
-    let Some(saved_token) = local_storage_get(AUTH_TOKEN_STORAGE_KEY)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-    else {
-        return;
-    };
+    local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
 
     spawn_local(async move {
         let Ok(auth_data) =
-            fetch_json::<(), AuthSuccessResponse>("GET", "/api/auth/me", Some(&saved_token), None)
-                .await
+            fetch_json::<(), AuthSuccessResponse>("GET", "/api/auth/me", None, None).await
         else {
-            local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
             local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
             return;
         };
@@ -127,7 +120,7 @@ pub(crate) fn restore_saved_auth_and_session() {
         match fetch_json::<_, SessionEnterResponse>(
             "POST",
             "/api/sessions/resume",
-            Some(&saved_token),
+            None,
             Some(&req),
         )
         .await

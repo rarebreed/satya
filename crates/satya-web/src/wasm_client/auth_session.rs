@@ -3,10 +3,10 @@
 
 use crate::wasm_client::chat_and_ttrpg::{append_system_notice, sync_gm_context_button_visibility};
 use crate::wasm_client::dom::{
-    escape_html, escape_js_single_quoted_attr, fetch_json, get_element, input_checked, input_value,
-    local_storage_remove, local_storage_set, select_value, set_button_disabled, set_class,
-    set_display, set_feedback, set_html, set_input_checked, set_input_value, set_select_value,
-    set_text, window,
+    COOKIE_AUTH_SENTINEL_PREFIX, escape_html, escape_js_single_quoted_attr, fetch_json,
+    get_element, input_checked, input_value, local_storage_remove, local_storage_set,
+    select_value, set_button_disabled, set_class, set_display, set_feedback, set_html,
+    set_input_checked, set_input_value, set_select_value, set_text, window,
 };
 use crate::wasm_client::notebook::{render_combat_tracker, sync_google_auth_status_from_server};
 use crate::wasm_client::options::{
@@ -403,10 +403,13 @@ pub(crate) fn apply_auth_success(data: AuthSuccessResponse) {
         ));
     }
 
-    local_storage_set(AUTH_TOKEN_STORAGE_KEY, &data.auth_token);
+    local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
+    let cookie_sentinel = format!("{COOKIE_AUTH_SENTINEL_PREFIX}{}", data.user_id);
+    let mut stored_user = data;
+    stored_user.auth_token.clear();
     with_state_mut(|st| {
-        st.auth_token = Some(data.auth_token.clone());
-        st.user = Some(data);
+        st.auth_token = Some(cookie_sentinel);
+        st.user = Some(stored_user);
         st.lobby.reset_selection();
     });
     crate::wasm_client::menu::open_session_modal();

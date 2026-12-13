@@ -49,16 +49,16 @@ def test_zombie_websockets_close_on_logout_and_session_delete(
         "player connected to ws-revoke-room",
     )
 
-    # Open probe sockets via single-use /api/ws/ticket tokens to verify server-side close
+    # Open probe sockets via single-use /api/ws/ticket tokens (authenticated via HttpOnly cookie)
     gm.page.evaluate(
         """async () => {
-            const tok = localStorage.getItem("satya.auth.token");
             const active = JSON.parse(localStorage.getItem("satya.session.active"));
             const proto = location.protocol === "https:" ? "wss:" : "ws:";
             const mkTicket = async (body) => {
                 const r = await fetch("/api/ws/ticket", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${tok}` },
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json", "X-Satya-Requested-With": "1" },
                     body: JSON.stringify(body),
                 });
                 const j = await r.json();
@@ -79,12 +79,12 @@ def test_zombie_websockets_close_on_logout_and_session_delete(
 
     player.page.evaluate(
         """async () => {
-            const tok = localStorage.getItem("satya.auth.token");
             const active = JSON.parse(localStorage.getItem("satya.session.active"));
             const proto = location.protocol === "https:" ? "wss:" : "ws:";
             const r = await fetch("/api/ws/ticket", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${tok}` },
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-Satya-Requested-With": "1" },
                 body: JSON.stringify({ kind: "session", join_token: active.join_token }),
             });
             const j = await r.json();
@@ -156,8 +156,16 @@ def test_wave1_api_access_controls_in_live_server(
         discoverable=True,
     )
 
-    gm_tok = gm.page.evaluate('() => localStorage.getItem("satya.auth.token")')
-    player_tok = player.page.evaluate('() => localStorage.getItem("satya.auth.token")')
+    assert gm.page.evaluate('() => localStorage.getItem("satya.auth.token")') is None
+    assert player.page.evaluate('() => localStorage.getItem("satya.auth.token")') is None
+    gm_cookie = next((c for c in gm.page.context.cookies() if c["name"] == "satya_session"), None)
+    player_cookie = next(
+        (c for c in player.page.context.cookies() if c["name"] == "satya_session"), None
+    )
+    assert gm_cookie is not None and gm_cookie["httpOnly"] is True
+    assert player_cookie is not None and player_cookie["httpOnly"] is True
+    gm_tok = gm_cookie["value"]
+    player_tok = player_cookie["value"]
     assert isinstance(gm_tok, str) and gm_tok
     assert isinstance(player_tok, str) and player_tok
 

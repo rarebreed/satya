@@ -10,6 +10,7 @@ use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
 use rustls::ServerConfig;
+use rustls::crypto::{CryptoProvider, aws_lc_rs};
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, PrivateKeyDer};
 use std::path::PathBuf;
@@ -68,9 +69,36 @@ pub struct TlsAcceptorBundle {
     pub leaf_cert_der_b64: String,
 }
 
+/// Returns a [`CryptoProvider`] backed by `aws-lc-rs` that prioritizes post-quantum hybrid
+/// `X25519MLKEM768` key exchange and 256-bit TLS 1.3 AEAD cipher suites.
+#[must_use]
+pub fn pqc_crypto_provider() -> CryptoProvider {
+    let mut provider = aws_lc_rs::default_provider();
+    provider.kx_groups.sort_by_key(|g| {
+        if g.name() == rustls::NamedGroup::X25519MLKEM768 {
+            0
+        } else {
+            1
+        }
+    });
+    provider.cipher_suites.sort_by_key(|cs| match cs.suite() {
+        rustls::CipherSuite::TLS13_AES_256_GCM_SHA384 => 0,
+        rustls::CipherSuite::TLS13_CHACHA20_POLY1305_SHA256 => 1,
+        rustls::CipherSuite::TLS13_AES_128_GCM_SHA256 => 2,
+        _ => 3,
+    });
+    provider
+}
+
+/// Installs the post-quantum `aws-lc-rs` [`CryptoProvider`] as the process-wide `rustls` default.
+pub fn install_pqc_crypto_provider() {
+    let _ = pqc_crypto_provider().install_default();
+}
+
 /// Loads the PEM certificate chain and private key and constructs a [`TlsAcceptorBundle`].
 pub fn build_tls_acceptor_bundle(paths: &TlsPaths) -> anyhow::Result<TlsAcceptorBundle> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    install_pqc_crypto_provider();
+    let provider = Arc::new(pqc_crypto_provider());
 
     let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(&paths.cert_path)
         .with_context(|| {
@@ -103,7 +131,9 @@ pub fn build_tls_acceptor_bundle(paths: &TlsPaths) -> anyhow::Result<TlsAcceptor
         )
     })?;
 
-    let mut config = ServerConfig::builder()
+    let mut config = ServerConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .context("Failed to configure TLS 1.3 protocol versions")?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .context("Invalid TLS certificate chain or private key")?;
@@ -244,6 +274,27 @@ mod tests {
         let res = build_tls_acceptor(&empty);
         let _ = std::fs::remove_file(&empty_cert_path);
         assert!(res.is_err());
+    }
+
+    #[test]
+    fn pqc_provider_prioritizes_x25519mlkem768_and_256bit_tls13_suites() {
+        let provider = pqc_crypto_provider();
+        assert_eq!(
+            provider.kx_groups.first().map(|g| g.name()),
+            Some(rustls::NamedGroup::X25519MLKEM768),
+            "X25519MLKEM768 hybrid PQ key exchange must be preferred first"
+        );
+        assert_eq!(
+            provider.cipher_suites.first().map(|c| c.suite()),
+            Some(rustls::CipherSuite::TLS13_AES_256_GCM_SHA384)
+        );
+        assert_eq!(
+            provider.cipher_suites.get(1).map(|c| c.suite()),
+            Some(rustls::CipherSuite::TLS13_CHACHA20_POLY1305_SHA256)
+        );
+        let cfg = ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_protocol_versions(&[&rustls::version::TLS13]);
+        assert!(cfg.is_ok(), "TLS 1.3 PQ ServerConfig builder must succeed");
     }
 
     #[tokio::test]

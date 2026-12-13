@@ -10,6 +10,9 @@ use web_sys::{
     HtmlSelectElement, HtmlTextAreaElement, Request, RequestInit, Response, Window,
 };
 
+/// Sentinel prefix stored in `SatyaWasmState.auth_token` when authenticated via an `HttpOnly` cookie.
+pub(crate) const COOKIE_AUTH_SENTINEL_PREFIX: &str = "__satya_cookie__:";
+
 /// SVG icon markup for the "show password" (open eye) toggle state.
 pub const EYE_OPEN_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>"#;
 
@@ -460,12 +463,17 @@ async fn send_fetch_request(
     let win = window().ok_or_else(|| "No browser Window available".to_string())?;
     let opts = RequestInit::new();
     opts.set_method(method);
+    opts.set_credentials(web_sys::RequestCredentials::SameOrigin);
 
     let headers = Headers::new().map_err(|_| "Failed to construct Headers".to_string())?;
+    let _ = headers.set("X-Satya-Requested-With", "1");
     if json_body.is_some() {
         let _ = headers.set("Content-Type", "application/json");
     }
-    if let Some(tok) = auth_token {
+    if let Some(tok) = auth_token
+        && !tok.trim().is_empty()
+        && !tok.starts_with(COOKIE_AUTH_SENTINEL_PREFIX)
+    {
         let _ = headers.set("Authorization", &format!("Bearer {tok}"));
     }
     opts.set_headers(&headers);

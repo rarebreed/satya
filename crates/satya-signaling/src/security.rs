@@ -21,8 +21,8 @@ pub use satya_session_store::validation::{
 
 use crate::api_auth::{
     ApiError, AuthUser, ContentDispositionKind, SafeAssetMime, attachment_response,
+    is_request_https,
 };
-use crate::rate_limit::trusted_proxy_hops;
 use crate::state::SignalingAppState;
 
 /// Maximum byte length for a live WebSocket chat message body (16 KiB).
@@ -104,13 +104,7 @@ pub async fn security_headers_middleware(
     req: Request,
     next: Next,
 ) -> Response {
-    let forwarded_https = trusted_proxy_hops() > 0
-        && req
-            .headers()
-            .get("x-forwarded-proto")
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.trim().eq_ignore_ascii_case("https"));
-    let is_https = state.tls_enabled || forwarded_https;
+    let is_https = is_request_https(&state, req.headers());
     let no_cache_asset = req.uri().path() == "/" || req.uri().path().starts_with("/pkg/");
 
     let mut resp = next.run(req).await;

@@ -5,10 +5,13 @@ use std::sync::{Arc, OnceLock};
 
 use argon2::{
     Argon2,
-    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
+    password_hash::{
+        PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
+        rand_core::{OsRng, RngCore},
+    },
 };
 use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::engine::general_purpose::{STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_SAFE_NO_PAD};
 use tokio::sync::Semaphore;
 
 const SHA256_K: [u32; 64] = [
@@ -150,6 +153,22 @@ pub fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
     BASE64_STANDARD
         .decode(clean.as_bytes())
         .map_err(|err| format!("Invalid Base64 payload: {err}"))
+}
+
+/// Generates a 256-bit CSPRNG token encoded with URL-safe unpadded Base64 and prefixed with `prefix`.
+#[must_use]
+pub fn generate_secure_token(prefix: &str) -> String {
+    let mut bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+    let encoded = BASE64_URL_SAFE_NO_PAD.encode(bytes);
+    format!("{prefix}{encoded}")
+}
+
+/// Computes the canonical SHA-256 hex digest used to store and look up bearer auth tokens.
+#[must_use]
+pub fn hash_auth_token(raw_token: &str) -> String {
+    let clean = raw_token.strip_prefix("Bearer ").unwrap_or(raw_token).trim();
+    sha256_hex(clean.as_bytes())
 }
 
 /// Constant-time string equality comparison for bearer tokens, secrets, and HMAC signatures.

@@ -8,8 +8,8 @@ use std::time::Duration;
 use axum::{
     Json,
     extract::{ConnectInfo, Path, Query, State},
-    http::HeaderMap,
-    response::Html,
+    http::{HeaderMap, StatusCode, header},
+    response::{Html, IntoResponse, Response},
 };
 use satya_rules_book::{build_rules_catalog_response, get_rules_chapter};
 use satya_schema::{
@@ -33,7 +33,10 @@ use satya_web_ssr::render_satya_app_html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::api_auth::{AdminUser, ApiError, AuthBearer, AuthUser};
+use crate::api_auth::{
+    AdminUser, ApiError, AuthBearer, AuthTransport, AuthUser, build_auth_cookie_header,
+    build_clear_auth_cookie_header, is_request_https,
+};
 use crate::email_notifier::OutboundEmail;
 use crate::rate_limit::{RateLimitBucket, extract_client_ip};
 use crate::state::SignalingAppState;
@@ -64,7 +67,7 @@ pub async fn register_handler(
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
-) -> Result<Json<AuthSuccessResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
     let reg_limit = state
         .storage
@@ -82,7 +85,7 @@ pub async fn register_handler(
         )
         .await?;
 
-    state
+    let auth_resp = state
         .auth
         .register_user_with_email(
             &req.username,
@@ -91,8 +94,15 @@ pub async fn register_handler(
             req.email.as_deref(),
         )
         .await
-        .map(Json)
-        .map_err(|e| ApiError::bad_request(e.to_string()))
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+
+    let max_age_secs = (state.storage.config().quotas.auth_token_ttl_hours as i64).saturating_mul(3600);
+    let cookie = build_auth_cookie_header(
+        &auth_resp.auth_token,
+        max_age_secs,
+        is_request_https(&state, &headers),
+    );
+    Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
 }
 
 /// Authenticates an existing user account at `POST /api/auth/login`.
@@ -101,7 +111,7 @@ pub async fn login_handler(
     peer: Option<ConnectInfo<SocketAddr>>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<AuthSuccessResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
     let quotas = &state.storage.config().quotas;
     state
@@ -129,12 +139,19 @@ pub async fn login_handler(
             .await?;
     }
 
-    state
+    let auth_resp = state
         .auth
         .authenticate_user(&req.username, &req.password)
         .await
-        .map(Json)
-        .map_err(|e| ApiError::unauthorized(e.to_string()))
+        .map_err(|e| ApiError::unauthorized(e.to_string()))?;
+
+    let max_age_secs = (quotas.auth_token_ttl_hours as i64).saturating_mul(3600);
+    let cookie = build_auth_cookie_header(
+        &auth_resp.auth_token,
+        max_age_secs,
+        is_request_https(&state, &headers),
+    );
+    Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
 }
 
 /// Typed response returned by `POST /api/auth/logout` and `POST /api/auth/logout-all`.
@@ -150,9 +167,10 @@ pub struct LogoutStatusResponse {
 /// Revokes the caller's auth token and disconnects them from any active sessions at `POST /api/auth/logout`.
 pub async fn logout_handler(
     State(state): State<Arc<SignalingAppState>>,
+    headers: HeaderMap,
     AuthBearer { header_value, .. }: AuthBearer,
     body: Option<Json<LogoutRequest>>,
-) -> Result<Json<LogoutStatusResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let req = body.map(|Json(r)| r).unwrap_or_default();
     let reason = req
         .reason
@@ -199,19 +217,26 @@ pub async fn logout_handler(
         let _ = state.storage.log_session_lifecycle(&ev).await;
     }
 
-    Ok(Json(LogoutStatusResponse {
-        status: "logged_out",
-        user_id: user.user_id,
-        username: Some(user.username),
-        disconnected_sessions: disconnected_ids,
-    }))
+    let clear_cookie = build_clear_auth_cookie_header(is_request_https(&state, &headers));
+    Ok((
+        StatusCode::OK,
+        [(header::SET_COOKIE, clear_cookie)],
+        Json(LogoutStatusResponse {
+            status: "logged_out",
+            user_id: user.user_id,
+            username: Some(user.username),
+            disconnected_sessions: disconnected_ids,
+        }),
+    )
+        .into_response())
 }
 
 /// Revokes ALL active auth tokens and join tokens for the authenticated user and closes all sockets (`POST /api/auth/logout-all`).
 pub async fn logout_all_handler(
     State(state): State<Arc<SignalingAppState>>,
+    headers: HeaderMap,
     AuthUser(user): AuthUser,
-) -> Json<LogoutStatusResponse> {
+) -> Response {
     let disconnected_sessions = state.auth.revoke_all_user_tokens(&user.user_id).await;
     state.disconnect_account_sockets(&user.user_id).await;
     state.disconnect_user_session_sockets(&user.user_id).await;
@@ -228,12 +253,18 @@ pub async fn logout_all_handler(
             .await;
     }
 
-    Json(LogoutStatusResponse {
-        status: "revoked_all",
-        user_id: user.user_id,
-        username: None,
-        disconnected_sessions: disconnected_ids,
-    })
+    let clear_cookie = build_clear_auth_cookie_header(is_request_https(&state, &headers));
+    (
+        StatusCode::OK,
+        [(header::SET_COOKIE, clear_cookie)],
+        Json(LogoutStatusResponse {
+            status: "revoked_all",
+            user_id: user.user_id,
+            username: None,
+            disconnected_sessions: disconnected_ids,
+        }),
+    )
+        .into_response()
 }
 
 fn anonymous_security_actor() -> Participant {
@@ -1003,14 +1034,21 @@ pub async fn get_rules_chapter_handler(
 /// Updates the caller's display name and/or private email at `PATCH /api/auth/profile`.
 pub async fn update_profile_handler(
     State(state): State<Arc<SignalingAppState>>,
-    AuthBearer { user, header_value }: AuthBearer,
+    AuthBearer {
+        user,
+        header_value,
+        transport,
+    }: AuthBearer,
     Json(req): Json<UpdateProfileRequest>,
 ) -> Result<Json<AuthSuccessResponse>, ApiError> {
-    let clean = header_value
-        .strip_prefix("Bearer ")
-        .unwrap_or(&header_value)
-        .trim()
-        .to_string();
+    let clean = match transport {
+        AuthTransport::Bearer => header_value
+            .strip_prefix("Bearer ")
+            .unwrap_or(&header_value)
+            .trim()
+            .to_string(),
+        AuthTransport::Cookie => String::new(),
+    };
     let updated = state
         .auth
         .update_user_profile(

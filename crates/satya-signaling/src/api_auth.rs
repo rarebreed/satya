@@ -7,7 +7,7 @@ use axum::{
     Json,
     body::Body,
     extract::FromRequestParts,
-    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
 use satya_schema::{AccountRole, Participant, ParticipantKind, SessionRole};
@@ -147,30 +147,128 @@ impl From<sqlx::Error> for ApiError {
     }
 }
 
-async fn verify_bearer_from_headers(
-    state: &SignalingAppState,
-    headers: &HeaderMap,
-) -> Result<(UserAccount, String), ApiError> {
-    let auth_hdr = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|h| h.to_str().ok())
-        .ok_or_else(|| ApiError::unauthorized("Missing Authorization header"))?;
-    let user = state
-        .auth
-        .verify_auth_token(auth_hdr)
-        .await
-        .ok_or_else(|| ApiError::unauthorized("Invalid or expired auth token"))?;
-    Ok((user, auth_hdr.to_string()))
+/// Cookie name storing the `HttpOnly` bearer session token for browser clients.
+pub const AUTH_COOKIE_NAME: &str = "satya_session";
+
+/// Transport mechanism used to present the caller's authentication credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthTransport {
+    /// Explicit `Authorization: Bearer <token>` header.
+    Bearer,
+    /// Browser `HttpOnly` `satya_session` cookie.
+    Cookie,
 }
 
-/// Verifies the bearer token present in `headers` (convenience helper for multipart handlers).
+/// Returns `true` when the incoming request arrived over TLS (native or trusted reverse proxy).
+#[must_use]
+pub fn is_request_https(state: &SignalingAppState, headers: &HeaderMap) -> bool {
+    let forwarded_https = crate::rate_limit::trusted_proxy_hops() > 0
+        && headers
+            .get("x-forwarded-proto")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("https"));
+    state.tls_enabled || forwarded_https
+}
+
+/// Builds a `Set-Cookie` header value setting the `HttpOnly` session cookie.
+#[must_use]
+pub fn build_auth_cookie_header(token: &str, max_age_secs: i64, is_https: bool) -> HeaderValue {
+    let secure_attr = if is_https { "; Secure" } else { "" };
+    let cookie = format!(
+        "{AUTH_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{secure_attr}",
+        max_age_secs.max(0)
+    );
+    HeaderValue::from_str(&cookie)
+        .unwrap_or_else(|_| HeaderValue::from_static("satya_session=; HttpOnly; Path=/; Max-Age=0"))
+}
+
+/// Builds a `Set-Cookie` header value clearing the `HttpOnly` session cookie.
+#[must_use]
+pub fn build_clear_auth_cookie_header(is_https: bool) -> HeaderValue {
+    build_auth_cookie_header("", 0, is_https)
+}
+
+/// Extracts the `satya_session` cookie value from HTTP `Cookie` headers.
+#[must_use]
+pub fn extract_cookie_token(headers: &HeaderMap) -> Option<String> {
+    for raw_hdr in headers.get_all(header::COOKIE) {
+        let Ok(cookie_str) = raw_hdr.to_str() else {
+            continue;
+        };
+        for part in cookie_str.split(';') {
+            let trimmed = part.trim();
+            if let Some(val) = trimmed.strip_prefix(AUTH_COOKIE_NAME)
+                && let Some(raw_val) = val.strip_prefix('=')
+            {
+                let clean = raw_val.trim();
+                if !clean.is_empty() {
+                    return Some(clean.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_mutating_method(method: &Method) -> bool {
+    !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
+}
+
+fn verify_cookie_csrf(method: Option<&Method>, headers: &HeaderMap) -> Result<(), ApiError> {
+    let requires_csrf = method.is_none_or(is_mutating_method);
+    if !requires_csrf {
+        return Ok(());
+    }
+    let has_csrf_hdr = headers
+        .get("x-satya-requested-with")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim() == "1");
+    if !has_csrf_hdr {
+        return Err(ApiError::forbidden(
+            "Missing CSRF header for cookie-authenticated request",
+        ));
+    }
+    if let Err((_, msg)) = crate::security::verify_ws_origin(headers) {
+        return Err(ApiError::forbidden(msg));
+    }
+    Ok(())
+}
+
+async fn verify_auth_from_parts(
+    state: &SignalingAppState,
+    method: Option<&Method>,
+    headers: &HeaderMap,
+) -> Result<(UserAccount, String, AuthTransport), ApiError> {
+    if let Some(auth_hdr) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()) {
+        let user = state
+            .auth
+            .verify_auth_token(auth_hdr)
+            .await
+            .ok_or_else(|| ApiError::unauthorized("Invalid or expired auth token"))?;
+        return Ok((user, auth_hdr.to_string(), AuthTransport::Bearer));
+    }
+
+    if let Some(cookie_tok) = extract_cookie_token(headers) {
+        verify_cookie_csrf(method, headers)?;
+        let user = state
+            .auth
+            .verify_auth_token(&cookie_tok)
+            .await
+            .ok_or_else(|| ApiError::unauthorized("Invalid or expired auth session"))?;
+        return Ok((user, cookie_tok, AuthTransport::Cookie));
+    }
+
+    Err(ApiError::unauthorized("Missing Authorization credential"))
+}
+
+/// Verifies the bearer token or session cookie present in `headers` (convenience helper for multipart handlers).
 pub async fn verify_bearer_user(
     state: &SignalingAppState,
     headers: &HeaderMap,
 ) -> Result<UserAccount, ApiError> {
-    verify_bearer_from_headers(state, headers)
+    verify_auth_from_parts(state, None, headers)
         .await
-        .map(|(u, _)| u)
+        .map(|(u, _, _)| u)
 }
 
 /// Verifies the internal AI GM / AI Player service token from `headers`.
@@ -202,17 +300,20 @@ impl FromRequestParts<Arc<SignalingAppState>> for AuthUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        let (user, _) = verify_bearer_from_headers(state, &parts.headers).await?;
+        let (user, _, _) =
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
         Ok(Self(user))
     }
 }
 
-/// Axum extractor returning both the authenticated [`UserAccount`] and the raw `Authorization` header.
+/// Axum extractor returning the authenticated [`UserAccount`], raw credential, and [`AuthTransport`].
 pub struct AuthBearer {
     /// Verified user account.
     pub user: UserAccount,
-    /// Raw `Authorization` header string (used by logout to revoke the specific token).
+    /// Raw `Authorization` header string or session cookie value (used by logout to revoke the specific token).
     pub header_value: String,
+    /// Whether authentication arrived via `Authorization` header or `HttpOnly` cookie.
+    pub transport: AuthTransport,
 }
 
 #[axum::async_trait]
@@ -223,8 +324,13 @@ impl FromRequestParts<Arc<SignalingAppState>> for AuthBearer {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        let (user, header_value) = verify_bearer_from_headers(state, &parts.headers).await?;
-        Ok(Self { user, header_value })
+        let (user, header_value, transport) =
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
+        Ok(Self {
+            user,
+            header_value,
+            transport,
+        })
     }
 }
 
@@ -239,7 +345,8 @@ impl FromRequestParts<Arc<SignalingAppState>> for AdminUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        let (user, _) = verify_bearer_from_headers(state, &parts.headers).await?;
+        let (user, _, _) =
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
         if user.account_role != AccountRole::Admin {
             return Err(ApiError::forbidden("Admin privilege required"));
         }
@@ -258,7 +365,8 @@ impl FromRequestParts<Arc<SignalingAppState>> for HostUser {
         parts: &mut Parts,
         state: &Arc<SignalingAppState>,
     ) -> Result<Self, Self::Rejection> {
-        let (user, _) = verify_bearer_from_headers(state, &parts.headers).await?;
+        let (user, _, _) =
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
         if !user.account_role.can_host_sessions() {
             return Err(ApiError::forbidden(
                 "GM or Admin account role required to perform this action",
@@ -339,7 +447,8 @@ impl FromRequestParts<Arc<SignalingAppState>> for CallerIdentity {
         if verify_ai_service_headers(state, &parts.headers).is_ok() {
             return Ok(Self::AiService);
         }
-        let (user, _) = verify_bearer_from_headers(state, &parts.headers).await?;
+        let (user, _, _) =
+            verify_auth_from_parts(state, Some(&parts.method), &parts.headers).await?;
         Ok(Self::Human(user))
     }
 }

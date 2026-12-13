@@ -171,8 +171,7 @@ pub async fn verify_session_gm_config_handler(
         .and_then(|(_, v)| v);
     let resolved = resolve_session_ai_provider_config(&state, vault_opt.as_ref());
     let has_api_key = resolved
-        .ephemeral_api_key
-        .as_deref()
+        .ephemeral_api_key_str()
         .is_some_and(|k| !k.trim().is_empty());
 
     let Some(service_token) = resolve_effective_gm_service_token(&state) else {
@@ -194,7 +193,7 @@ pub async fn verify_session_gm_config_handler(
                 service_url: &ai_cfg.service_url,
                 path: "/internal/ai-gm/verify-provider",
                 service_token: &service_token,
-                ephemeral_api_key: resolved.ephemeral_api_key.as_deref(),
+                ephemeral_api_key: resolved.ephemeral_api_key_str(),
                 trace_headers: None,
                 timeout: Duration::from_secs(15),
             },
@@ -1342,7 +1341,7 @@ pub async fn trigger_ai_gm_chat_reply(state: &SignalingAppState, trigger: AiGmTu
             .dispatch_ai_gm_event(
                 &ai_cfg.service_url,
                 &service_token,
-                resolved.ephemeral_api_key.as_deref(),
+                resolved.ephemeral_api_key.as_ref().map(|z| z.as_str()),
                 &trigger_payload,
                 ai_cfg.request_timeout_secs,
             )

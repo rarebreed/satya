@@ -304,8 +304,9 @@ async fn test_wave2_token_expiry_logout_all_and_ws_ticket_origin_guards() {
         .await
         .unwrap();
     {
+        let token_hash = satya_session_store::hash_auth_token(&login3.auth_token);
         let mut at_guard = state.auth.auth_tokens.write().await;
-        at_guard.get_mut(&login3.auth_token).unwrap().expires_at_us = 1;
+        at_guard.get_mut(&token_hash).unwrap().expires_at_us = 1;
     }
     assert!(
         state
@@ -1354,6 +1355,328 @@ async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
         inspected_files >= 1,
         "expected flushed .avro files under account-security"
     );
+}
+
+#[tokio::test]
+async fn test_phase1_hashed_256bit_tokens_legacy_migration_and_zeroized_byok_debug() {
+    let h = TestHarness::with_config("satya_phase1_tokens", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+
+    // 1. Register -> 256-bit raw token returned, SHA-256 hash persisted in SQLite.
+    let reg = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "username": "pqc_gm",
+                        "password": "strong-pass-value-1",
+                        "display_name": "PQC GM"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reg.status(), StatusCode::OK);
+    let reg_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(reg.into_body(), 1024 * 1024).await.unwrap()).unwrap();
+    let raw_tok = reg_json["auth_token"].as_str().unwrap().to_string();
+    assert!(raw_tok.starts_with("satya_tok_"));
+    assert!(raw_tok.len() >= 53, "expected 256-bit token, got {}", raw_tok.len());
+
+    let expected_hash = satya_session_store::hash_auth_token(&raw_tok);
+    let stored_tokens: Vec<String> = sqlx::query_scalar("SELECT token FROM auth_tokens")
+        .fetch_all(state.auth.db_pool())
+        .await
+        .unwrap();
+    assert!(stored_tokens.contains(&expected_hash));
+    assert!(!stored_tokens.contains(&raw_tok));
+
+    // 2. Session join_token & WS ticket have 256-bit entropy.
+    let create_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/create")
+                .header("Authorization", format!("Bearer {raw_tok}"))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "session_id": "pqc-room-1",
+                        "session_password": "room-password-1",
+                        "session_mode": "TTRPG",
+                        "role": "GM",
+                        "display_name": null,
+                        "enable_ai_gm": true
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(create_resp.status(), StatusCode::OK);
+    let create_json: serde_json::Value = serde_json::from_slice(
+        &to_bytes(create_resp.into_body(), 1024 * 1024).await.unwrap(),
+    )
+    .unwrap();
+    let join_tok = create_json["join_token"].as_str().unwrap();
+    assert!(join_tok.starts_with("join_") && join_tok.len() >= 48);
+
+    let tick_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ws/ticket")
+                .header("Authorization", format!("Bearer {raw_tok}"))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "kind": "session",
+                        "join_token": join_tok
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(tick_resp.status(), StatusCode::OK);
+    let tick_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(tick_resp.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    let ws_ticket = tick_json["ticket"].as_str().unwrap();
+    assert!(ws_ticket.starts_with("wst_") && ws_ticket.len() >= 47);
+
+    // 3. Zeroized BYOK vault redacts Debug output.
+    let user_id = reg_json["user_id"].as_str().unwrap();
+    state
+        .auth
+        .configure_session_ai_gm(
+            "pqc-room-1",
+            user_id,
+            AiGmProviderConfig {
+                provider: satya_schema::AiProviderKind::OpenAi,
+                model_id: "gpt-4o-mini".to_string(),
+                vision_model_id: None,
+                temperature: 0.4,
+                persona_id: "harsh-reality-arbiter".to_string(),
+                base_url: None,
+                api_key: Some("sk-super-secret-byok-987654".to_string()),
+                clear_api_key: false,
+            },
+        )
+        .await
+        .unwrap();
+    let (_, vault_opt) = state.auth.get_session_gm_context("pqc-room-1").await.unwrap();
+    let vault = vault_opt.unwrap();
+    let dbg = format!("{vault:?}");
+    assert!(dbg.contains("[REDACTED]"));
+    assert!(!dbg.contains("sk-super-secret-byok-987654"));
+
+    // 4. Legacy plaintext `satya_tok_*` rows in SQLite are migrated to SHA-256 hash on startup.
+    let legacy_raw = "satya_tok_legacy_plain_row_123456";
+    let now_us = chrono::Utc::now().timestamp_micros();
+    sqlx::query(
+        "INSERT INTO auth_tokens (token, user_id, created_at_us, expires_at_us) VALUES (?1, ?2, ?3, ?4)",
+    )
+    .bind(legacy_raw)
+    .bind(user_id)
+    .bind(now_us)
+    .bind(now_us + 3_600_000_000)
+    .execute(state.auth.db_pool())
+    .await
+    .unwrap();
+
+    let reloaded = satya_session_store::AuthAndSessionManager::new(
+        &h.temp_dir,
+        &state.storage.config().auth,
+    )
+    .await
+    .unwrap();
+    assert!(reloaded.verify_auth_token(legacy_raw).await.is_some());
+    let after_rows: Vec<String> = sqlx::query_scalar("SELECT token FROM auth_tokens")
+        .fetch_all(reloaded.db_pool())
+        .await
+        .unwrap();
+    assert!(!after_rows.contains(&legacy_raw.to_string()));
+    assert!(after_rows.contains(&satya_session_store::hash_auth_token(legacy_raw)));
+}
+
+#[tokio::test]
+async fn test_phase1_httponly_cookie_auth_and_csrf_protection() {
+    let h = TestHarness::with_config("satya_phase1_cookies", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let app = &h.app;
+
+    // 1. Register sets HttpOnly SameSite=Lax cookie.
+    let reg = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "username": "cookie_user",
+                        "password": "strong-pass-cookie-1",
+                        "display_name": "Cookie User"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reg.status(), StatusCode::OK);
+    let set_cookie = reg
+        .headers()
+        .get(header::SET_COOKIE)
+        .expect("missing Set-Cookie header")
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(set_cookie.contains("satya_session=satya_tok_"));
+    assert!(set_cookie.contains("HttpOnly"));
+    assert!(set_cookie.contains("SameSite=Lax"));
+    assert!(set_cookie.contains("Path=/"));
+    assert!(set_cookie.contains("Max-Age="));
+
+    let secure_cookie = crate::api_auth::build_auth_cookie_header("satya_tok_test", 3600, true);
+    assert!(secure_cookie.to_str().unwrap().contains("; Secure"));
+
+    let cookie_pair = set_cookie.split(';').next().unwrap().to_string();
+
+    // 2. GET /api/auth/me with HttpOnly cookie succeeds and does NOT echo auth_token back into JS.
+    let me_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/auth/me")
+                .header(header::COOKIE, &cookie_pair)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(me_resp.status(), StatusCode::OK);
+    let me_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(me_resp.into_body(), 1024 * 1024).await.unwrap()).unwrap();
+    assert_eq!(me_json["username"], "cookie_user");
+    assert_eq!(me_json["auth_token"], "");
+
+    // 3. Mutating POST with cookie and NO X-Satya-Requested-With fails with 403 CSRF error.
+    let csrf_missing = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(csrf_missing.status(), StatusCode::FORBIDDEN);
+
+    // 4. Cross-origin mutating POST with cookie fails with 403 even with CSRF header.
+    let cross_origin = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .header(header::HOST, "app.satya.example")
+                .header(header::ORIGIN, "https://evil.example")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cross_origin.status(), StatusCode::FORBIDDEN);
+
+    // 5. Same-origin mutating POST with cookie + X-Satya-Requested-With succeeds.
+    let valid_post = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ws/ticket")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .header(header::HOST, "app.satya.example")
+                .header(header::ORIGIN, "https://app.satya.example")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "kind": "notifications" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(valid_post.status(), StatusCode::OK);
+
+    // 6. Logout via cookie clears Set-Cookie (Max-Age=0) and revokes the token.
+    let logout_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/logout")
+                .header(header::COOKIE, &cookie_pair)
+                .header("X-Satya-Requested-With", "1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(logout_resp.status(), StatusCode::OK);
+    let cleared = logout_resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(cleared.contains("satya_session=;"));
+    assert!(cleared.contains("Max-Age=0"));
+
+    let me_after = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/auth/me")
+                .header(header::COOKIE, &cookie_pair)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(me_after.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[allow(dead_code)]

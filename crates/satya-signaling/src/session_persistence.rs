@@ -14,15 +14,19 @@ use satya_schema::{
     SessionEnterResponse, SessionLifecycleEvent, subjects,
 };
 
-use crate::api_auth::{ApiError, AuthBearer, AuthUser};
+use crate::api_auth::{ApiError, AuthBearer, AuthTransport, AuthUser};
 use crate::rate_limit::RateLimitBucket;
 use crate::state::SignalingAppState;
 
-/// Validates the caller's bearer token and returns their current [`AuthSuccessResponse`] at
+/// Validates the caller's bearer token or session cookie and returns their current [`AuthSuccessResponse`] at
 /// `GET /api/auth/me`.
 pub async fn auth_me_handler(bearer: AuthBearer) -> Json<AuthSuccessResponse> {
+    let auth_token = match bearer.transport {
+        AuthTransport::Bearer => bearer.header_value,
+        AuthTransport::Cookie => String::new(),
+    };
     Json(AuthSuccessResponse {
-        auth_token: bearer.header_value,
+        auth_token,
         user_id: bearer.user.user_id,
         username: bearer.user.username,
         display_name: bearer.user.display_name,

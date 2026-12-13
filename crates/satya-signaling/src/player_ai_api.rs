@@ -1074,7 +1074,7 @@ pub async fn trigger_ai_player_turn(
             .dispatch_ai_player_turn(
                 &target_url,
                 &service_token,
-                ephemeral_key.as_deref(),
+                ephemeral_key.as_ref().map(|z| z.as_str()),
                 &payload,
                 ai_cfg.request_timeout_secs,
             )

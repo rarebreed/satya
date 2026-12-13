@@ -798,6 +798,20 @@ body[data-book-theme="tactical-hud"] .page-footer {
   align-items: start;
 }
 
+.page-cols-band--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.page-cols-band--single .page-col-right {
+  display: none;
+}
+
+.page-span-band--heading h2,
+.page-span-band--heading h3,
+.page-span-band--heading h4 {
+  margin-bottom: 0;
+}
+
 .page-col-left,
 .page-col-right {
   min-width: 0;
@@ -1132,6 +1146,17 @@ body[data-book-theme="awakened-lotus"] .rules-table-wrap {
 .rules-table th:last-child,
 .rules-table td:last-child {
   border-right: none;
+}
+
+.rules-table a,
+.rules-table .rules-link {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.rules-table .rules-inline-code {
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .rules-table th {
@@ -1607,6 +1632,22 @@ label.full-width input {
 .widget-readout {
   margin-top: 6px;
   font-size: 0.74rem;
+}
+
+.book-page .book-interactive-widget {
+  padding: 10px 12px;
+  margin: 4px 0;
+}
+
+.book-page .book-interactive-widget .rules-table th,
+.book-page .book-interactive-widget .rules-table td {
+  padding: 2px 4px;
+  font-size: 0.68rem;
+}
+
+.book-page .book-interactive-widget .widget-readout {
+  max-height: 175px;
+  overflow-y: auto;
 }
 
 /* ============================================================================

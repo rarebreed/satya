@@ -22,8 +22,8 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::crypto::{
-    dummy_argon2_hash, hash_secret, hash_secret_async, sha256_hex, verify_secret,
-    verify_secret_async,
+    dummy_argon2_hash, generate_secure_token, hash_auth_token, hash_secret, hash_secret_async,
+    sha256_hex, verify_secret, verify_secret_async,
 };
 use crate::db::init_schema;
 use crate::validation::{
@@ -112,8 +112,8 @@ pub enum PasswordResetRequestOutcome {
 }
 
 /// Volatile in-memory AI GM configuration & sponsor BYOK key vault for a single live session.
-/// Never written to disk or databases; keys are scrubbed when the sponsoring GM leaves.
-#[derive(Debug, Clone)]
+/// Never written to disk or databases; keys are zeroized on drop and scrubbed when the sponsoring GM leaves.
+#[derive(Clone)]
 pub struct SessionAiGmVault {
     /// User ID of the sponsor GM/Player who provided the ephemeral BYOK key.
     pub sponsor_user_id: String,
@@ -129,8 +129,34 @@ pub struct SessionAiGmVault {
     pub persona_id: String,
     /// Optional custom HTTP/HTTPS endpoint base URL.
     pub base_url: Option<String>,
-    /// Strictly volatile BYOK API key stored only in memory.
-    pub api_key: Option<String>,
+    /// Strictly volatile BYOK API key stored only in zeroized heap memory.
+    pub api_key: Option<zeroize::Zeroizing<String>>,
+}
+
+impl SessionAiGmVault {
+    /// Returns the volatile BYOK API key as `&str`, if present.
+    #[must_use]
+    pub fn api_key_str(&self) -> Option<&str> {
+        self.api_key.as_ref().map(|z| z.as_str())
+    }
+}
+
+impl std::fmt::Debug for SessionAiGmVault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionAiGmVault")
+            .field("sponsor_user_id", &self.sponsor_user_id)
+            .field("provider", &self.provider)
+            .field("model_id", &self.model_id)
+            .field("vision_model_id", &self.vision_model_id)
+            .field("temperature", &self.temperature)
+            .field("persona_id", &self.persona_id)
+            .field("base_url", &self.base_url)
+            .field(
+                "api_key",
+                &self.api_key.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
 }
 
 /// In-memory representation of a password-protected session (either TTRPG or Meeting).
@@ -397,9 +423,28 @@ impl AuthAndSessionManager {
                         .await;
                     continue;
                 }
+                let token_hash = if tok.starts_with("satya_tok_") {
+                    let hashed = hash_auth_token(&tok);
+                    let _ = sqlx::query("DELETE FROM auth_tokens WHERE token = ?1")
+                        .bind(&tok)
+                        .execute(&db_pool)
+                        .await;
+                    let _ = sqlx::query(
+                        "INSERT OR REPLACE INTO auth_tokens (token, user_id, created_at_us, expires_at_us) VALUES (?1, ?2, ?3, ?4)",
+                    )
+                    .bind(&hashed)
+                    .bind(&uid)
+                    .bind(created_at_us)
+                    .bind(expires_at_us)
+                    .execute(&db_pool)
+                    .await;
+                    hashed
+                } else {
+                    tok
+                };
                 if let Some(acct) = users_by_id.get(&uid) {
                     initial_tokens.insert(
-                        tok,
+                        token_hash,
                         AuthTokenEntry {
                             account: acct.clone(),
                             expires_at_us,
@@ -915,14 +960,15 @@ impl AuthAndSessionManager {
         &self,
         account: UserAccount,
     ) -> anyhow::Result<AuthSuccessResponse> {
-        let token = format!("satya_tok_{}", Uuid::new_v4());
+        let token = generate_secure_token("satya_tok_");
+        let token_hash = hash_auth_token(&token);
         let now_us = Utc::now().timestamp_micros();
         let ttl_us = (self.quotas.auth_token_ttl_hours as i64).saturating_mul(3_600_000_000);
         let expires_at_us = now_us.saturating_add(ttl_us);
         let _ = sqlx::query(
             "INSERT OR REPLACE INTO auth_tokens (token, user_id, created_at_us, expires_at_us) VALUES (?1, ?2, ?3, ?4)",
         )
-        .bind(&token)
+        .bind(&token_hash)
         .bind(&account.user_id)
         .bind(now_us)
         .bind(expires_at_us)
@@ -930,7 +976,7 @@ impl AuthAndSessionManager {
         .await;
 
         self.auth_tokens.write().await.insert(
-            token.clone(),
+            token_hash,
             AuthTokenEntry {
                 account: account.clone(),
                 expires_at_us,
@@ -949,13 +995,13 @@ impl AuthAndSessionManager {
 
     /// Verifies a bearer token (with or without a `"Bearer "` prefix) and returns the associated [`UserAccount`].
     pub async fn verify_auth_token(&self, token: &str) -> Option<UserAccount> {
-        let clean = token.strip_prefix("Bearer ").unwrap_or(token).trim();
+        let token_hash = hash_auth_token(token);
         let now_us = Utc::now().timestamp_micros();
-        let entry = self.auth_tokens.read().await.get(clean).cloned()?;
+        let entry = self.auth_tokens.read().await.get(&token_hash).cloned()?;
         if entry.expires_at_us <= now_us {
-            self.auth_tokens.write().await.remove(clean);
+            self.auth_tokens.write().await.remove(&token_hash);
             let _ = sqlx::query("DELETE FROM auth_tokens WHERE token = ?1")
-                .bind(clean)
+                .bind(&token_hash)
                 .execute(&self.db_pool)
                 .await;
             return None;

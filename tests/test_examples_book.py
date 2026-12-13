@@ -47,6 +47,7 @@ def test_build_static_examples_book_themes_links_hover_tips_and_assets(tmp_path:
 
     js_text = (examples_out / "satya_book.js").read_text(encoding="utf-8")
     assert 'window.location.pathname.includes("/ttrpg-examples-book")' in js_text
+    assert "colCount === 3 && textLen / rowCount > 120" in js_text
 
     index_html = (examples_out / "index.html").read_text(encoding="utf-8")
     assert 'data-book-kind="examples"' in index_html

@@ -2212,7 +2212,9 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         .await
         .unwrap();
     assert_eq!(
-        vault_after_keep.and_then(|v| v.api_key).as_deref(),
+        vault_after_keep
+            .as_ref()
+            .and_then(|v| v.api_key_str()),
         Some("sk-keep-me")
     );
     state

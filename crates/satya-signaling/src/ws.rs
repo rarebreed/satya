@@ -74,7 +74,7 @@ pub async fn issue_ws_ticket_handler(
         }
     };
 
-    let ticket = format!("wst_{}", Uuid::new_v4());
+    let ticket = satya_session_store::generate_secure_token("wst_");
     let now_us = chrono::Utc::now().timestamp_micros();
     let ttl_secs: i64 = 30;
     let expires_at_us = now_us + ttl_secs * 1_000_000;

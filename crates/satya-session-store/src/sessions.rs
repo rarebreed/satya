@@ -85,7 +85,7 @@ impl AuthAndSessionManager {
         session_mode: SessionMode,
         participant: Participant,
     ) -> String {
-        let join_token = format!("join_{}", Uuid::new_v4());
+        let join_token = crate::crypto::generate_secure_token("join_");
         let join_expires_at_us = Utc::now().timestamp_micros()
             + (self.quotas.join_token_ttl_secs as i64).saturating_mul(1_000_000);
         self.join_tokens.write().await.insert(
@@ -763,7 +763,7 @@ impl AuthAndSessionManager {
         {
             let safe_key =
                 validate_api_key_header_safe(explicit_key).map_err(|e| anyhow::anyhow!(e))?;
-            Some(safe_key)
+            Some(zeroize::Zeroizing::new(safe_key))
         } else if cfg.clear_api_key {
             None
         } else {
@@ -1073,11 +1073,11 @@ impl AuthAndSessionManager {
         &self,
         token: &str,
     ) -> Option<(UserAccount, Vec<SessionDisconnectSummary>)> {
-        let clean = token.strip_prefix("Bearer ").unwrap_or(token).trim();
-        let entry = self.auth_tokens.write().await.remove(clean)?;
+        let token_hash = crate::crypto::hash_auth_token(token);
+        let entry = self.auth_tokens.write().await.remove(&token_hash)?;
         let account = entry.account;
         let _ = sqlx::query("DELETE FROM auth_tokens WHERE token = ?1")
-            .bind(clean)
+            .bind(&token_hash)
             .execute(&self.db_pool)
             .await;
         self.join_tokens

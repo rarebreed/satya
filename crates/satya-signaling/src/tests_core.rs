@@ -604,7 +604,9 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         .await
         .unwrap();
     assert_eq!(
-        vault_before.unwrap().api_key.as_deref(),
+        vault_before
+            .as_ref()
+            .and_then(|v| v.api_key_str()),
         Some("ephemeral-secret-key-xyz999")
     );
     state

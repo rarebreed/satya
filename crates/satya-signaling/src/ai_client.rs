@@ -292,7 +292,7 @@ impl AiDispatchError {
 
 /// Resolved effective `(provider, model_id, vision_model_id, temperature, persona_id, base_url, ephemeral_api_key)`
 /// combining any live session BYOK [`SessionAiGmVault`] with configured server defaults.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct ResolvedAiProviderConfig {
     /// Typed LLM provider kind (`ollama`, `openai`, `anthropic`, `google_genai`).
     pub provider: AiProviderKind,
@@ -306,8 +306,33 @@ pub struct ResolvedAiProviderConfig {
     pub persona_id: String,
     /// Effective HTTP/HTTPS endpoint base URL (`ollama_base_url` when local Ollama).
     pub base_url: Option<String>,
-    /// Ephemeral volatile BYOK API key (never logged or persisted).
-    pub ephemeral_api_key: Option<String>,
+    /// Ephemeral volatile BYOK API key (zeroized on drop, never logged or persisted).
+    pub ephemeral_api_key: Option<zeroize::Zeroizing<String>>,
+}
+
+impl ResolvedAiProviderConfig {
+    /// Returns the volatile BYOK API key as `&str`, if present.
+    #[must_use]
+    pub fn ephemeral_api_key_str(&self) -> Option<&str> {
+        self.ephemeral_api_key.as_ref().map(|z| z.as_str())
+    }
+}
+
+impl std::fmt::Debug for ResolvedAiProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResolvedAiProviderConfig")
+            .field("provider", &self.provider)
+            .field("model_id", &self.model_id)
+            .field("vision_model_id", &self.vision_model_id)
+            .field("temperature", &self.temperature)
+            .field("persona_id", &self.persona_id)
+            .field("base_url", &self.base_url)
+            .field(
+                "ephemeral_api_key",
+                &self.ephemeral_api_key.as_ref().map(|_| "[REDACTED]"),
+            )
+            .finish()
+    }
 }
 
 /// Resolves the active session AI provider configuration from `vault_opt` + `state.storage.config().ai_gm`.
@@ -372,8 +397,7 @@ pub fn ai_config_offline_payload(
     detail: impl Into<String>,
 ) -> serde_json::Value {
     let has_api_key = cfg
-        .ephemeral_api_key
-        .as_deref()
+        .ephemeral_api_key_str()
         .is_some_and(|k| !k.trim().is_empty());
     json!({
         "ok": false,

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from satya_ml.build_campaign_book import CAMPAIGN_CHAPTER_SPECS, build_campaign_book
+from satya_ml.build_examples_book import build_examples_book
 from satya_ml.build_rules_book import build_rules_book
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -28,9 +29,11 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     """Verify 27-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
     rules_out = tmp_path / "book"
     campaign_out = tmp_path / "campaign-book"
+    examples_out = tmp_path / "ttrpg-examples-book"
 
     rules_summary = build_rules_book(output_dir=rules_out, repo_root=_REPO_ROOT)
     campaign_summary = build_campaign_book(output_dir=campaign_out, repo_root=_REPO_ROOT)
+    build_examples_book(output_dir=examples_out, repo_root=_REPO_ROOT)
 
     assert rules_summary["chapter_count"] == 24
     assert campaign_summary["chapter_count"] == 27
@@ -163,6 +166,7 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
 
     existing_campaign_html = {p.name for p in campaign_out.glob("*.html")}
     existing_rules_html = {p.name for p in rules_out.glob("*.html")}
+    existing_examples_html = {p.name for p in examples_out.glob("*.html")}
 
     for html_file in campaign_out.glob("*.html"):
         text = html_file.read_text(encoding="utf-8")
@@ -175,7 +179,11 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
                 continue
             if target.startswith("../book/"):
                 assert target[len("../book/"):] in existing_rules_html, f"{html_file.name}: missing {href}"
-            elif target in {"../manuals-book/index.html", "../ttrpg-examples-book/index.html"}:
+            elif target.startswith("../ttrpg-examples-book/"):
+                assert target[len("../ttrpg-examples-book/"):] in existing_examples_html, (
+                    f"{html_file.name}: missing {href}"
+                )
+            elif target == "../manuals-book/index.html":
                 continue
             elif target.endswith(".html"):
                 assert target in existing_campaign_html, f"{html_file.name}: missing {href}"
