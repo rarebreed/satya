@@ -235,6 +235,8 @@ const PRESET_ART_THEME_MAP: &[(&str, &str)] = &[
     ("corporate_server_bunker", "industrial"),
     ("satyang_safehouse", "modern_interior"),
     ("brownout_logistics_depot", "industrial"),
+    ("urban_back_alley", "urban_street"),
+    ("parking_garage", "industrial"),
 ];
 
 pub fn battlemap_theme_for_map(

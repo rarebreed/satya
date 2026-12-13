@@ -191,7 +191,7 @@ mod tests {
     fn test_all_builtin_schemas_register_and_fingerprint() {
         let registry = SchemaRegistry::new_with_builtin_schemas().unwrap();
         let all = registry.all_schemas();
-        assert_eq!(all.len(), 18);
+        assert_eq!(all.len(), 19);
         let saved_map_v1 = registry
             .get_by_subject_version(subjects::SAVED_MAP, 1)
             .unwrap();
@@ -231,12 +231,18 @@ mod tests {
         let char_v4 = registry
             .get_by_subject_version(subjects::CHARACTER_SHEET, 4)
             .unwrap();
+        let char_v5 = registry
+            .get_by_subject_version(subjects::CHARACTER_SHEET, 5)
+            .unwrap();
         assert_eq!(char_v4.schema_id, 18);
+        assert_eq!(char_v5.schema_id, 19);
         assert_ne!(char_v1.fingerprint_crc64, char_v2.fingerprint_crc64);
         assert_ne!(char_v2.fingerprint_crc64, char_v3.fingerprint_crc64);
         assert_ne!(char_v1.fingerprint_crc64, char_v3.fingerprint_crc64);
         assert_ne!(char_v3.fingerprint_crc64, char_v4.fingerprint_crc64);
         assert_ne!(char_v1.fingerprint_crc64, char_v4.fingerprint_crc64);
+        assert_ne!(char_v4.fingerprint_crc64, char_v5.fingerprint_crc64);
+        assert_ne!(char_v1.fingerprint_crc64, char_v5.fingerprint_crc64);
     }
 
     #[test]
@@ -286,6 +292,8 @@ mod tests {
                                 | "debt_tier"
                                 | "load_bearing_ids"
                                 | "carried_equipment"
+                                | "miniature_preset"
+                                | "miniature_color_hex"
                         )
                     });
                     for (ck, cv) in char_fields.iter_mut() {
@@ -382,6 +390,8 @@ mod tests {
                                 | "debt_tier"
                                 | "load_bearing_ids"
                                 | "carried_equipment"
+                                | "miniature_preset"
+                                | "miniature_color_hex"
                         )
                     });
                     for (ck, cv) in char_fields.iter_mut() {
@@ -459,7 +469,13 @@ mod tests {
                     && let apache_avro::types::Value::Record(char_fields) = v
                 {
                     char_fields.retain(|(cf, _)| {
-                        !matches!(cf.as_str(), "load_bearing_ids" | "carried_equipment")
+                        !matches!(
+                            cf.as_str(),
+                            "load_bearing_ids"
+                                | "carried_equipment"
+                                | "miniature_preset"
+                                | "miniature_color_hex"
+                        )
                     });
                 }
             }
@@ -527,9 +543,32 @@ mod tests {
             actor: sara,
             character: sheet_v4,
         };
-        let framed_v4 = registry
-            .encode_framed(subjects::CHARACTER_SHEET, 4, &ev_v4)
+        let char_v4_reg = registry
+            .get_by_subject_version(subjects::CHARACTER_SHEET, 4)
             .unwrap();
+        let mut raw_v4_val = apache_avro::to_value(&ev_v4).unwrap();
+        if let apache_avro::types::Value::Record(ref mut top_fields) = raw_v4_val {
+            for (k, v) in top_fields.iter_mut() {
+                if k == "character"
+                    && let apache_avro::types::Value::Record(char_fields) = v
+                {
+                    char_fields.retain(|(cf, _)| {
+                        !matches!(cf.as_str(), "miniature_preset" | "miniature_color_hex")
+                    });
+                }
+            }
+        }
+        let avro_v4_bytes =
+            apache_avro::to_avro_datum(&char_v4_reg.avro_schema, raw_v4_val).unwrap();
+        let hdr_v4_wire = WireFrameHeader {
+            magic_byte: WIRE_MAGIC_BYTE,
+            schema_id: char_v4_reg.schema_id,
+            schema_version: char_v4_reg.version,
+            fingerprint_crc64: char_v4_reg.fingerprint_crc64,
+        };
+        let mut framed_v4 = Vec::with_capacity(WIRE_HEADER_LEN + avro_v4_bytes.len());
+        framed_v4.extend_from_slice(&hdr_v4_wire.to_bytes());
+        framed_v4.extend_from_slice(&avro_v4_bytes);
         let (hdr_v4, decoded_v4): (_, CharacterSheetEvent) =
             registry.decode_framed(&framed_v4, None).unwrap();
         assert_eq!(hdr_v4.schema_id, 18);
@@ -539,6 +578,52 @@ mod tests {
         assert_eq!(
             decoded_v4.character.carried_equipment[0].carry_slot,
             "HOLSTER_DROP_LEG_THIGH"
+        );
+        assert_eq!(decoded_v4.character.miniature_preset, None);
+        assert_eq!(decoded_v4.character.miniature_color_hex, None);
+
+        // v1..v4 evolve cleanly to v5 with None miniature assignment defaults
+        let (_, evolved_v1_to_v5): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed, Some(5)).unwrap();
+        assert_eq!(evolved_v1_to_v5.character.miniature_preset, None);
+        let (_, evolved_v4_to_v5): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed_v4, Some(5)).unwrap();
+        assert_eq!(evolved_v4_to_v5.character.load_bearing_ids.len(), 2);
+        assert_eq!(evolved_v4_to_v5.character.miniature_color_hex, None);
+
+        // v5 encoding preserves assigned miniature_preset and miniature_color_hex
+        let mut sheet_v5 = ev_v4.character.clone();
+        sheet_v5.miniature_preset = Some("soldier_rifle".to_string());
+        sheet_v5.miniature_color_hex = Some("#22c55e".to_string());
+        let meta_v5 = registry
+            .build_metadata(
+                54,
+                subjects::CHARACTER_SHEET,
+                5,
+                "sector-4",
+                SessionMode::Ttrpg,
+            )
+            .unwrap();
+        let ev_v5 = CharacterSheetEvent {
+            metadata: meta_v5,
+            character_event_type: CharacterEventType::CharacterUpdated,
+            actor: ev_v4.actor.clone(),
+            character: sheet_v5,
+        };
+        let framed_v5 = registry
+            .encode_framed(subjects::CHARACTER_SHEET, 5, &ev_v5)
+            .unwrap();
+        let (hdr_v5, decoded_v5): (_, CharacterSheetEvent) =
+            registry.decode_framed(&framed_v5, None).unwrap();
+        assert_eq!(hdr_v5.schema_id, 19);
+        assert_eq!(hdr_v5.schema_version, 5);
+        assert_eq!(
+            decoded_v5.character.miniature_preset.as_deref(),
+            Some("soldier_rifle")
+        );
+        assert_eq!(
+            decoded_v5.character.miniature_color_hex.as_deref(),
+            Some("#22c55e")
         );
 
         assert_eq!(

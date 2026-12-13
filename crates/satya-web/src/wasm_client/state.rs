@@ -405,6 +405,8 @@ pub struct SatyaWasmState {
     pub notifications_popover_open: bool,
     /// Opt-in `Settings -> Advanced` toggle controlling visibility of the deployment-admin Apache Iggy notebook tab.
     pub show_iggy_tab: bool,
+    /// Client-side Guided Combat Tutorial / Walkthrough Simulator state.
+    pub tutorial: crate::wasm_client::tutorial::TutorialPlaybackState,
 }
 
 impl SatyaWasmState {
@@ -472,6 +474,7 @@ impl Default for SatyaWasmState {
             notifications_ws: None,
             notifications_popover_open: false,
             show_iggy_tab: false,
+            tutorial: crate::wasm_client::tutorial::TutorialPlaybackState::default(),
         }
     }
 }

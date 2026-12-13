@@ -262,6 +262,15 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         )
     };
 
+    let guard_display = if res.commitment_exposure > 0 {
+        format!(
+            "<strong>{}</strong> (Post-Action <strong>{}</strong>, Exp -{})",
+            res.effective_guard, res.post_action_guard, res.commitment_exposure
+        )
+    } else {
+        format!("<strong>{}</strong>", res.effective_guard)
+    };
+
     let combat_tracker_html = format!(
         r#"<div class="cascade-summary-header">
             <span><strong>Action:</strong> {} <span class="mono">[{}]</span></span>
@@ -270,7 +279,7 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         <div class="mono" style="font-size:0.79rem;line-height:1.45;">
             <strong>Clock &amp; Tick Cost:</strong> Base <strong>{} TC</strong> (Decide {} + Act {}) &rarr; <strong>Effective {} Ticks ({eff_secs:.2}s)</strong> (Wind-Up {}t / Recovery {}t) ·
             <strong>Triad:</strong> T=<strong>{tempo}</strong> (&le;{}) · C=<strong>{control}</strong> (&le;{}) · F=<strong>{force}</strong> (&le;{}) [Neutral B={}]<br/>
-            <strong>Combat Output:</strong> Tech &Delta;_ext=<strong>{:+}</strong> · Guard=<strong>{}</strong> · Root=<strong>{:.1}</strong> · Strike Impact=<strong>{:.1}</strong> · Recoil R_eff=<strong>{}</strong> (Unbraced &Delta;_ext={:+}) · Exertion=<strong>+{}</strong>
+            <strong>Combat Output:</strong> Tech &Delta;_ext=<strong>{:+}</strong> · Guard={guard_display} · Root=<strong>{:.1}</strong> · Strike Impact=<strong>{:.1}</strong> · Recoil R_eff=<strong>{}</strong> (Unbraced &Delta;_ext={:+}) · Exertion=<strong>+{}</strong>
         </div>"#,
         escape_html(spec.name),
         escape_html(domain.label()),
@@ -285,7 +294,6 @@ pub fn evaluate_drawer_triad_preview(inputs: &DrawerTriadInputs<'_>) -> DrawerTr
         env.force_cap,
         env.neutral_baseline_b,
         res.technique_delta_ext,
-        res.effective_guard,
         res.effective_root,
         res.strike_impact,
         res.ranged_effective_recoil_r,

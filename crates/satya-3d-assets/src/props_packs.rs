@@ -496,6 +496,68 @@ pub(crate) fn push_pack_prop_3d(b: &mut PropObbBuilder<'_>, ctx: &PropBuildCtx<'
                 [0.82, 0.85, 0.88],
             );
         }
+        PropKind::SwitchbackStairwell => {
+            let stair_h = if cutaway { top.min(0.72) } else { top.min(0.92) };
+            // Concrete base pan & elevated North mid-landing.
+            b.obb([0.0, 0.0], [0.0, 0.04], [hx * 0.96, hz * 0.96], [0.28, 0.30, 0.34]);
+            b.obb(
+                [0.0, -hz * 0.56],
+                [0.04, stair_h * 0.55],
+                [hx * 0.90, hz * 0.36],
+                [0.48, 0.50, 0.54],
+            );
+            // West UP flight & East DOWN flight separated by central concrete core wall.
+            let steps = 4;
+            for i in 0..steps {
+                let f = (i as f32 + 0.5) / steps as f32;
+                let z = hz * (0.84 - f * 0.92);
+                let h_up = stair_h * (0.14 + f * 0.40);
+                let h_dn = stair_h * (0.55 + f * 0.40);
+                b.obb([-hx * 0.48, z], [0.04, h_up], [hx * 0.36, hz * 0.10], rgb);
+                b.obb([hx * 0.48, z], [0.04, h_dn], [hx * 0.36, hz * 0.10], lighten(rgb, 0.92));
+            }
+            b.obb(
+                [0.0, hz * 0.32],
+                [0.04, stair_h],
+                [0.06, hz * 0.58],
+                [0.36, 0.39, 0.43],
+            );
+        }
+        PropKind::FireEscapeStairs => {
+            let deck_y = top * 0.56;
+            b.obb_min02([-hx * 0.42, 0.0], [deck_y - 0.06, deck_y], [hx * 0.50, hz * 0.90], rgb);
+            for cx in [-hx * 0.88, hx * 0.88] {
+                for cz in [-hz * 0.84, hz * 0.84] {
+                    b.obb_min02([cx, cz], [0.0, top], [0.04, 0.04], [0.16, 0.18, 0.21]);
+                }
+            }
+            for i in 0..4 {
+                let frac = (i as f32 + 0.5) / 4.0;
+                let step_x = hx * (0.12 + frac * 0.72);
+                let step_y = deck_y * (1.0 - frac * 0.75);
+                b.obb_min02([step_x, 0.0], [step_y - 0.04, step_y], [hx * 0.09, hz * 0.82], lighten(rgb, 1.25));
+            }
+        }
+        PropKind::WiringJunctionBox => {
+            b.obb_min02([0.0, 0.0], [0.35, top], [hx * 0.92, hz * 0.88], rgb);
+            b.obb_min02([-hx * 0.35, -hz * 0.30], [top, top + 0.18], [0.03, 0.03], [0.58, 0.62, 0.66]);
+            b.obb_min02([hx * 0.35, -hz * 0.30], [top, top + 0.18], [0.03, 0.03], [0.58, 0.62, 0.66]);
+            b.obb_min02([0.0, hz * 0.90], [top * 0.68, top * 0.84], [hx * 0.35, 0.02], [0.92, 0.65, 0.12]);
+        }
+        PropKind::PadTransformer => {
+            b.obb_min02([0.0, 0.0], [0.0, 0.08], [hx * 0.96, hz * 0.94], [0.58, 0.60, 0.63]);
+            b.obb_min02([0.0, 0.0], [0.08, top * 0.94], [hx * 0.84, hz * 0.78], rgb);
+            b.obb_min02([0.0, 0.0], [top * 0.94, top], [hx * 0.86, hz * 0.80], lighten(rgb, 1.12));
+            for i in -1..=1 {
+                b.obb_min02(
+                    [i as f32 * hx * 0.42, -hz * 0.82],
+                    [0.14, top * 0.86],
+                    [0.05, 0.06],
+                    [0.18, 0.28, 0.22],
+                );
+            }
+            b.obb_min02([hx * 0.30, hz * 0.80], [top * 0.62, top * 0.78], [0.09, 0.02], [0.95, 0.68, 0.12]);
+        }
         _ => return false,
     }
     true

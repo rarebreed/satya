@@ -186,19 +186,20 @@ fn prop_collision_shapes(p: &MapPropPlacement) -> [Option<LocalShape>; 2] {
         PropKind::LargeTree => circle(0.44),
         PropKind::MediumTree => circle(0.26),
         PropKind::Bush
-        | PropKind::Planter
         | PropKind::DrumCluster
-        | PropKind::RoundTable
         | PropKind::SmallFountain => circle(0.46),
+        PropKind::Planter => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.18, 0.46)),
         PropKind::MediumFountain => circle(0.94),
         PropKind::LargeFountain => circle(1.40),
         PropKind::RoundRug => circle(fp.hx_m.min(fp.hy_m) * 0.92),
         PropKind::TrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.18, 0.30)),
         PropKind::IndoorTrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.14, 0.24)),
         PropKind::BathroomTrashCan => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.10, 0.18)),
-        PropKind::DeskLamp => circle(0.30),
-        PropKind::BarStool | PropKind::StandingLamp | PropKind::FireExtinguisher => circle(0.28),
-        PropKind::StructuralPillar => [shape(0.0, 0.0, 0.45, 0.45), None],
+        PropKind::DeskLamp => circle((fp.hx_m.min(fp.hy_m) * 0.92).clamp(0.12, 0.30)),
+        PropKind::BarStool | PropKind::StandingLamp | PropKind::FireExtinguisher => {
+            circle((fp.hx_m.min(fp.hy_m) * 0.94).clamp(0.12, 0.28))
+        }
+        PropKind::StructuralPillar => [shape(0.0, 0.0, fp.hx_m * 0.95, fp.hy_m * 0.95), None],
         _ => [shape(0.0, 0.0, fp.hx_m, fp.hy_m), None],
     }
 }

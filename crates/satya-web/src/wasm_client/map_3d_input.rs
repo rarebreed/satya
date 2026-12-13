@@ -355,7 +355,14 @@ pub fn satya_generate_procedural_map() {
             s,
         );
         // Bind live session roster participants if connected
-        let roster = with_state(|st| st.roster.clone());
+        let (roster, local_uid, local_sheet_spec) = with_state(|st| {
+            let uid = st.user.as_ref().map(|u| u.user_id.clone());
+            let spec = (!st.character_sheet.is_unselected()).then(|| {
+                st.character_sheet
+                    .resolved_miniature_spec("valkyrie_rig", "#38bdf8")
+            });
+            (st.roster.clone(), uid, spec)
+        });
         if !roster.is_empty() {
             built.tokens.clear();
             built.token_visuals.clear();
@@ -379,19 +386,29 @@ pub fn satya_generate_procedural_map() {
                     y: py_cm / 100,
                     visibility: MessageVisibility::Public,
                 });
+                let default_preset = if idx % 2 == 0 {
+                    "valkyrie_rig".to_string()
+                } else {
+                    "recon_mk4".to_string()
+                };
+                let (model_preset, color_hex, portrait_url) = if local_uid
+                    .as_deref()
+                    .is_some_and(|u| u == p.user_id)
+                    && let Some(spec) = local_sheet_spec.as_ref()
+                {
+                    spec.clone()
+                } else {
+                    (default_preset, "#38bdf8".to_string(), None)
+                };
                 built.token_visuals.push(TokenVisualSpec {
                     entity_id: p.user_id.clone(),
-                    model_preset: if idx % 2 == 0 {
-                        "valkyrie_rig".to_string()
-                    } else {
-                        "recon_mk4".to_string()
-                    },
-                    color_hex: "#38bdf8".to_string(),
+                    model_preset,
+                    color_hex,
                     facing_deg: 90,
                     elevation_cm: built.floor_elevation_cm(built.active_floor),
                     floor_index: built.active_floor,
                     stance_pose: satya_schema::TokenStanceKind::Standing,
-                    portrait_url: None,
+                    portrait_url,
                     pos_x_cm: Some(px_cm),
                     pos_y_cm: Some(py_cm),
                 });
@@ -583,21 +600,25 @@ pub fn satya_update_selected_token_visual() {
     let model_preset = select_value("map-token-model-select");
     let stance_raw = select_value("map-token-stance-select");
     let color_hex = input_value("map-token-color");
+    let vis_raw = select_value("map-token-visibility-select");
+    let can_author = crate::wasm_client::map_2d_camera::local_user_can_author_map();
     let mut sync_req: Option<MoveMapTokenRequest> = None;
 
     with_map_ui_mut(|ui| {
         let Some(sel_id) = ui.selected_entity_id.clone() else {
             return;
         };
-        let Some(tok) = ui
-            .map
-            .tokens
-            .iter()
-            .find(|t| t.entity_id == sel_id)
-            .cloned()
-        else {
+        let Some(tok_idx) = ui.map.tokens.iter().position(|t| t.entity_id == sel_id) else {
             return;
         };
+        if can_author && !vis_raw.trim().is_empty() {
+            ui.map.tokens[tok_idx].visibility = if vis_raw.trim().eq_ignore_ascii_case("GM_ONLY") {
+                MessageVisibility::GmOnly
+            } else {
+                MessageVisibility::Public
+            };
+        }
+        let tok = ui.map.tokens[tok_idx].clone();
         let p_eff = if model_preset.is_empty() {
             "civilian_unarmed".to_string()
         } else {
@@ -691,6 +712,34 @@ pub fn handle_map_grid_cell_clicked(gx: i32, gy: i32) {
 
 /// Handles point-and-click at metric `(x_m, y_m)` across `move_or_select`, `measure_los`, and `edit_terrain`.
 pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
+    if !local_user_is_observer_in_session() {
+        let spawn_req = with_map_ui_mut(|ui| {
+            let pending = ui.pending_token_spawn.take()?;
+            let (bw_m, bh_m) = ui.map.board_size_m();
+            if !x_m.is_finite()
+                || !y_m.is_finite()
+                || x_m < 0.0
+                || y_m < 0.0
+                || x_m >= bw_m
+                || y_m >= bh_m
+            {
+                ui.pending_token_spawn = Some(pending);
+                return None;
+            }
+            Some(crate::wasm_client::map_token_spawner::apply_spawn_token_local(
+                ui,
+                &pending,
+                Some((x_m, y_m)),
+            ))
+        });
+        if let Some(req) = spawn_req {
+            mark_map_wgpu_dirty();
+            refresh_map_dom_and_wgpu();
+            post_move_token_if_in_session(req);
+            return;
+        }
+    }
+
     let is_edit = with_map_ui(|ui| {
         ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
     });

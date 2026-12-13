@@ -680,3 +680,17 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
         </section>
     }
 }
+
+/// Floating client-side Guided Combat Tutorial & Walkthrough Simulator modal shell (`#tutorial-wizard-modal`).
+#[component]
+pub fn TutorialWizardModal() -> impl IntoView {
+    view! {
+        <aside
+            id="tutorial-wizard-modal"
+            class="tutorial-wizard-modal"
+            style="display: none;"
+            role="dialog"
+            aria-label="Guided Combat Tutorial"
+        ></aside>
+    }
+}

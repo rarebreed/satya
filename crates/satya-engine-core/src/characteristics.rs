@@ -617,6 +617,27 @@ pub fn compute_general_awareness_score(sig: i32, hea: i32, foc: i32, itu: i32) -
     (sig.clamp(1, 20).max(hea.clamp(1, 20)) + foc.clamp(1, 20) + itu.clamp(1, 20)).div_euclid(3)
 }
 
+/// Compute Height Reach Edge (`trunc((hgt_m - 1.75) / 0.15)`) (`docs/ttrpg/03-character/characteristics_and_aptitudes.md` §8).
+#[must_use]
+pub fn compute_height_reach_edge(hgt_m: f64) -> i32 {
+    let clamped = hgt_m.clamp(0.5, 3.0);
+    let height_delta = clamped - 1.75;
+    ((height_delta + 1e-9 * height_delta.signum()) / 0.15).trunc() as i32
+}
+
+/// Compute Kinesthetic Reach Edge (`floor((KIN - 10) / 4)`) (`docs/ttrpg/03-character/characteristics_and_aptitudes.md` §8).
+#[must_use]
+pub const fn compute_kin_reach_edge(kin: i32) -> i32 {
+    let k = if kin < 1 {
+        1
+    } else if kin > 20 {
+        20
+    } else {
+        kin
+    };
+    (k - 10).div_euclid(4)
+}
+
 impl CharacterCharacteristics {
     /// Compute the effective controlling score $C$ for a skill governed by `(primary, Option<secondary>)` (§10.1).
     ///
@@ -638,18 +659,14 @@ impl CharacterCharacteristics {
     /// Compute all 10 Secondary & Derived Characteristics (§8).
     #[must_use]
     pub fn compute_derived(&self, weapon_reach_bonus: i32) -> DerivedCharacteristics {
-        let kin = self.kin.clamp(1, 20);
         let ana = self.ana.clamp(1, 20);
         let dis = self.dis.clamp(1, 20);
-        let hgt_m = self.hgt_m.clamp(0.5, 3.0);
 
         let pow_striking_power = compute_pow_striking_power(self.for_stat, self.spd);
         let mmf_momentum_factor = compute_mmf_momentum_factor(self.mas_kg, self.spd);
 
-        let height_delta = hgt_m - 1.75;
-        let height_reach_edge =
-            ((height_delta + 1e-9 * height_delta.signum()) / 0.15).trunc() as i32;
-        let kin_reach_edge = (kin - 10).div_euclid(4);
+        let height_reach_edge = compute_height_reach_edge(self.hgt_m);
+        let kin_reach_edge = compute_kin_reach_edge(self.kin);
         let melee_reach_index = height_reach_edge + kin_reach_edge + weapon_reach_bonus;
 
         let d_cog_quick_thinking = compute_d_cog_score(self.ana, self.cre, self.foc);

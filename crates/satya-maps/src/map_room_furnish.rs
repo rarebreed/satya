@@ -613,8 +613,13 @@ impl Furnisher {
                             && let Some(bar) = self.try_place(P::BarCounter, cx, cy, 0, Some(2), r)
                         {
                             placed_island = true;
-                            let _ = self.try_place(P::BarStool, bar.x, bar.y + 1, 0, None, r);
-                            let _ = self.try_place(P::BarStool, bar.x + 1, bar.y + 1, 0, None, r);
+                            for sx in [bar.x, bar.x + 1] {
+                                if self.try_place(P::BarStool, sx, bar.y + 1, 0, None, r).is_some()
+                                    && let Some(stool) = self.props.last_mut()
+                                {
+                                    stool.center_y_cm = Some(stool.center_cm().1 - 16);
+                                }
+                            }
                         }
                     }
                     if !placed_island && r.area() >= 20 {
@@ -1003,8 +1008,13 @@ impl Furnisher {
                 self.blocked[(aisle_y * self.w + x) as usize] = true;
             }
             let _ = self.try_place(P::BarCounter, bx, counter_y, rot, Some(len), r);
+            let dy_cm = if rot == 0 { -16 } else { 16 };
             for x in bx..bx + len {
-                let _ = self.try_place(P::BarStool, x, stool_y, rot, None, r);
+                if self.try_place(P::BarStool, x, stool_y, rot, None, r).is_some()
+                    && let Some(stool) = self.props.last_mut()
+                {
+                    stool.center_y_cm = Some(stool.center_cm().1 + dy_cm);
+                }
             }
         }
         let far = if north { Side::South } else { Side::North };

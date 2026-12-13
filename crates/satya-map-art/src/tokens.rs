@@ -502,24 +502,24 @@ fn push_portrait_disc_svg(
     let clip_id = format!("bm-tok-clip-{}", input.idx);
     let _ = write!(
         out,
-        r##"<ellipse cx="{}" cy="{}" rx="23" ry="21" fill="#120d08" fill-opacity=".35"/>"##,
-        cx + 3,
-        cy + 4
+        r##"<ellipse cx="{}" cy="{}" rx="18" ry="16" fill="#120d08" fill-opacity=".35"/>"##,
+        cx + 2,
+        cy + 3
     );
     if input.is_selected {
         let _ = write!(
             out,
-            r##"<circle cx="{cx}" cy="{cy}" r="29" fill="none" stroke="#f5b301" stroke-width="3.5" stroke-dasharray="6 4"/>"##
+            r##"<circle cx="{cx}" cy="{cy}" r="23" fill="none" stroke="#f5b301" stroke-width="3" stroke-dasharray="6 4"/>"##
         );
     }
     let _ = write!(
         out,
-        r##"<g transform="rotate({:.0} {cx} {cy})"><path d="M{cx} {}l-8 10h16z" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="1.6" stroke-linejoin="round"/></g><clipPath id="{clip_id}"><circle cx="{cx}" cy="{cy}" r="17"/></clipPath><circle cx="{cx}" cy="{cy}" r="22" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="2"/><g clip-path="url(#{clip_id})"><circle cx="{cx}" cy="{cy}" r="17.5" fill="#18212d"/><image href="{}" x="{}" y="{}" width="36" height="36" preserveAspectRatio="xMidYMid slice"/></g><circle cx="{cx}" cy="{cy}" r="17.2" fill="none" stroke="{BATTLEMAP_INK}" stroke-width="1.5"/>"##,
+        r##"<g transform="rotate({:.0} {cx} {cy})"><path d="M{cx} {}l-6 8h12z" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="1.5" stroke-linejoin="round"/></g><clipPath id="{clip_id}"><circle cx="{cx}" cy="{cy}" r="14"/></clipPath><circle cx="{cx}" cy="{cy}" r="18" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="1.8"/><g clip-path="url(#{clip_id})"><circle cx="{cx}" cy="{cy}" r="14.5" fill="#18212d"/><image href="{}" x="{}" y="{}" width="30" height="30" preserveAspectRatio="xMidYMid slice"/></g><circle cx="{cx}" cy="{cy}" r="14.2" fill="none" stroke="{BATTLEMAP_INK}" stroke-width="1.4"/>"##,
         input.facing_deg,
-        cy - 33,
+        cy - 26,
         escape_html_attr(safe_url),
-        cx - 18,
-        cy - 18,
+        cx - 15,
+        cy - 15,
     );
 }
 
@@ -551,31 +551,33 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
         let is_airborne = resolved.is_some_and(|s| s.is_airborne) || canonical == "drone_aero";
         let is_prone = effective_stance == TokenStanceKind::Prone;
         let ring_r = if effective_stance == TokenStanceKind::Kneeling {
-            21
+            (0.26 * cf).round() as i32
         } else {
-            24
+            (0.30 * cf).round() as i32
         };
 
         // 1. Ground shadow
         if is_airborne {
             let _ = write!(
                 out,
-                r##"<ellipse cx="{}" cy="{}" rx="22" ry="18" fill="#090d14" fill-opacity=".26"/>"##,
-                cx + 11,
-                cy + 13
+                r##"<ellipse cx="{}" cy="{}" rx="16" ry="13" fill="#090d14" fill-opacity=".26"/>"##,
+                cx + 9,
+                cy + 11
             );
         } else if is_prone {
             let _ = write!(
                 out,
-                r##"<g transform="rotate({:.0} {cx} {cy})"><ellipse cx="3" cy="4" rx="18" ry="34" fill="#120d08" fill-opacity=".30"/></g>"##,
-                input.facing_deg
+                r##"<g transform="translate({cx} {cy}) rotate({:.0})"><ellipse cx="2" cy="3" rx="{}" ry="{}" fill="#120d08" fill-opacity=".30"/></g>"##,
+                input.facing_deg,
+                (0.24 * cf).round() as i32,
+                (0.82 * cf).round() as i32,
             );
         } else {
             let _ = write!(
                 out,
                 r##"<ellipse cx="{}" cy="{}" rx="{}" ry="{}" fill="#120d08" fill-opacity=".32"/>"##,
-                cx + 3,
-                cy + 4,
+                cx + 2,
+                cy + 3,
                 ring_r - 1,
                 ring_r - 3,
             );
@@ -586,22 +588,24 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
             if is_prone {
                 let _ = write!(
                     out,
-                    r##"<g transform="rotate({:.0} {cx} {cy})"><ellipse cx="0" cy="0" rx="26" ry="44" fill="none" stroke="#f5b301" stroke-width="3.2" stroke-dasharray="6 4"/></g>"##,
-                    input.facing_deg
+                    r##"<g transform="translate({cx} {cy}) rotate({:.0})"><ellipse cx="0" cy="0" rx="{}" ry="{}" fill="none" stroke="#f5b301" stroke-width="2.8" stroke-dasharray="6 4"/></g>"##,
+                    input.facing_deg,
+                    (0.32 * cf).round() as i32,
+                    (0.94 * cf).round() as i32,
                 );
             } else {
                 let _ = write!(
                     out,
-                    r##"<circle cx="{cx}" cy="{cy}" r="{}" fill="none" stroke="#f5b301" stroke-width="3.2" stroke-dasharray="6 4"/>"##,
-                    ring_r + 7
+                    r##"<circle cx="{cx}" cy="{cy}" r="{}" fill="none" stroke="#f5b301" stroke-width="2.8" stroke-dasharray="6 4"/>"##,
+                    ring_r + 5
                 );
             }
         }
         let _ = write!(
             out,
-            r##"<g transform="rotate({:.0} {cx} {cy})"><circle cx="0" cy="0" r="{ring_r}" fill="{col}" fill-opacity=".14" stroke="{col}" stroke-width="2.2"/><path d="M0 {}l-5 8h10z" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="1.2" stroke-linejoin="round"/></g>"##,
+            r##"<g transform="translate({cx} {cy}) rotate({:.0})"><circle cx="0" cy="0" r="{ring_r}" fill="{col}" fill-opacity=".14" stroke="{col}" stroke-width="2"/><path d="M0 {}l-4.5 7h9z" fill="{col}" stroke="{BATTLEMAP_INK}" stroke-width="1.1" stroke-linejoin="round"/></g>"##,
             input.facing_deg,
-            -(ring_r + 8),
+            -(ring_r + 6),
         );
 
         // 3. Top-down 90° figure (Style C painted WebP sprite or bespoke vector fallback)
@@ -613,9 +617,9 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
         if input.texture_mode == BattlemapTextureMode::Painted
             && let Some(spec) = resolved
         {
-            let w_px = spec.render_w_m * cf;
-            let h_px = spec.render_h_m * cf;
-            let file = spec.variant_file_for_entity(&input.tok.entity_id);
+            let (file, rw_m, rh_m) = spec.variant_for_entity(&input.tok.entity_id);
+            let w_px = rw_m * cf;
+            let h_px = rh_m * cf;
             let _ = write!(
                 out,
                 r#"<image href="{BATTLEMAP_TOKEN_SPRITE_BASE_URL}/{file}" x="{:.1}" y="{:.1}" width="{w_px:.1}" height="{h_px:.1}" preserveAspectRatio="xMidYMid meet"/>"#,
@@ -623,7 +627,14 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
                 -h_px * 0.5,
             );
         } else {
+            let scale_attr = if is_prone {
+                "scale(0.86 1.15)"
+            } else {
+                "scale(0.78)"
+            };
+            let _ = write!(out, r#"<g transform="{scale_attr}">"#);
             push_topdown_vector_figure(out, canonical, effective_stance, &col);
+            out.push_str("</g>");
         }
         out.push_str("</g>");
     }
@@ -632,20 +643,20 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
     let badge = escape_html_attr(&token_initials(&input.tok.label));
     let _ = write!(
         out,
-        r##"<rect x="{}" y="{}" width="21" height="14" rx="5" fill="#fbfaf7" stroke="{BATTLEMAP_INK}" stroke-width="1.3"/><text x="{}" y="{}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="800" font-size="9.5" fill="{BATTLEMAP_INK}">{badge}</text>"##,
-        cx + 8,
-        cy + 11,
-        cx + 18,
-        cy + 21,
+        r##"<rect x="{}" y="{}" width="19" height="13" rx="4.5" fill="#fbfaf7" stroke="{BATTLEMAP_INK}" stroke-width="1.2"/><text x="{}" y="{}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="800" font-size="9" fill="{BATTLEMAP_INK}">{badge}</text>"##,
+        cx + 6,
+        cy + 8,
+        cx + 15,
+        cy + 17,
     );
     if let Some(st_tag) = TokenStanceKind::from_stance_str(input.stance_pose).short_badge() {
         let _ = write!(
             out,
-            r##"<rect x="{}" y="{}" width="20" height="13" rx="4" fill="#0f172a" stroke="#f8fafc" stroke-width="1"/><text x="{}" y="{}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="800" font-size="8.5" fill="#f8fafc">{st_tag}</text>"##,
-            cx - 28,
-            cy + 12,
-            cx - 18,
-            cy + 21,
+            r##"<rect x="{}" y="{}" width="19" height="12" rx="4" fill="#0f172a" stroke="#f8fafc" stroke-width="1"/><text x="{}" y="{}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="800" font-size="8" fill="#f8fafc">{st_tag}</text>"##,
+            cx - 24,
+            cy + 8,
+            cx - 15,
+            cy + 17,
         );
     }
     out.push_str("</g>");
@@ -785,5 +796,27 @@ mod tests {
         );
         assert!(portrait.contains(r#"<clipPath id="bm-tok-clip-0""#));
         assert!(portrait.contains(r#"href="/api/characters/sara/assets/portrait""#));
+
+        let mut soldier_stand = String::new();
+        push_token_2d_svg(
+            &mut soldier_stand,
+            &TokenRenderInput {
+                idx: 4,
+                tok: &tok,
+                pos_m: (3.5, 4.5),
+                preset: "soldier_rifle",
+                stance_pose: "standing",
+                color_hex: "#f87171",
+                facing_deg: 0.0,
+                portrait_url: None,
+                is_selected: true,
+                cell_px: 64,
+                texture_mode: BattlemapTextureMode::Painted,
+            },
+        );
+        assert!(
+            soldier_stand.contains(r#"width="55.7""#) && soldier_stand.contains(r#"r="24""#),
+            "expected calibrated soldier_rifle standing width and selection ring: {soldier_stand}"
+        );
     }
 }

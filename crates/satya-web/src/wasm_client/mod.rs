@@ -52,6 +52,7 @@ pub mod map_3d_wgpu;
 pub mod map_edge_edit;
 pub mod map_editor;
 pub mod map_hover_inspect;
+pub mod map_token_spawner;
 pub mod map_vault;
 pub mod menu;
 pub mod model_3d_wgpu;
@@ -63,6 +64,8 @@ pub mod state;
 pub mod telemetry;
 pub mod ttrpg_drawer_cascade;
 pub mod ttrpg_drawer_triad;
+pub mod tutorial;
+pub mod tutorial_scripts;
 pub mod webrtc;
 pub mod wgpu_shared;
 pub mod wizard;
@@ -93,6 +96,7 @@ pub use session_persistence::*;
 pub use state::*;
 pub use telemetry::*;
 pub use ttrpg_drawer_triad::*;
+pub use tutorial::*;
 pub use webrtc::*;
 pub use wizard::*;
 
@@ -274,6 +278,13 @@ macro_rules! for_all_window_callbacks {
             "satyaGenerateProceduralMap" => satya_generate_procedural_map(),
             "satyaUpdateMapTacticalControls" => satya_update_map_tactical_controls(),
             "satyaUpdateSelectedTokenVisual" => satya_update_selected_token_visual(),
+            "satyaToggleMapTokenSpawner" => satya_toggle_map_token_spawner(),
+            "satyaSelectMapSpawnSource" => satya_select_map_spawn_source(),
+            "satyaSpawnFactionChanged" => satya_spawn_faction_changed(),
+            "satyaSpawnMapTokenNow" => satya_spawn_map_token_now(),
+            "satyaToggleMapClickPlaceMode" => satya_toggle_map_click_place_mode(),
+            "satyaRemoveSelectedMapToken" => satya_remove_selected_map_token(),
+            "satyaPlaceNpcOnBattlemap" => satya_place_npc_on_battlemap(String),
             "satyaApplyMapCoverToRoller" => satya_apply_map_cover_to_roller(),
             "satyaToggleMapProjection" => satya_toggle_map_projection(),
             "satyaToggleMapWallCutaway" => satya_toggle_map_wall_cutaway(),
@@ -400,6 +411,9 @@ macro_rules! for_all_window_callbacks {
             "satyaCharSheetBindSession" => satya_char_sheet_bind_session(),
             "satyaCharSheetUploadAsset" => satya_char_sheet_upload_asset(),
             "satyaOpenCharacterAsset" => satya_open_character_asset(String, String, String),
+            "satyaCharSheetUpdateMiniature" => satya_char_sheet_update_miniature(),
+            "satyaCharSheetOpenAssetsVault" => satya_char_sheet_open_assets_vault(),
+            "satyaPlaceActiveCharacterOnMap" => satya_place_active_character_on_map(),
 
             // 4-Category Equipment Builder
             "satyaEquipSelectCategory" => satya_equip_select_category(String),
@@ -408,6 +422,16 @@ macro_rules! for_all_window_callbacks {
             "satyaEquipToggleOption" => satya_equip_toggle_option(String, String),
             "satyaEquipAddToCharacterSheet" => satya_equip_add_to_character_sheet(),
             "satyaEquipExportJson" => satya_equip_export_json(),
+
+            // Guided Combat Tutorial & Walkthrough Simulator
+            "satyaStartTutorial" => satya_start_tutorial(String),
+            "satyaTutorialNext" => satya_tutorial_next(),
+            "satyaTutorialPrev" => satya_tutorial_prev(),
+            "satyaTutorialGoto" => satya_tutorial_goto(usize),
+            "satyaTutorialSelectTrack" => satya_tutorial_select_track(String),
+            "satyaTutorialToggleMinimize" => satya_tutorial_toggle_minimize(),
+            "satyaTutorialStartDrag" => satya_tutorial_start_drag(web_sys::Event),
+            "satyaTutorialExit" => satya_tutorial_exit(),
         )
     };
 }
@@ -469,11 +493,15 @@ pub fn register_window_bindings() {
     for_all_window_callbacks!(bind_window_callbacks, bind);
     #[cfg(feature = "e2e-hooks")]
     e2e_hooks::register_e2e_window_hooks(&win);
+    if let Some(doc) = crate::wasm_client::dom::document() {
+        install_tutorial_interaction_shield(&doc);
+    }
 
     let on_move = Closure::<dyn FnMut(web_sys::Event)>::new(move |ev: web_sys::Event| {
         handle_floating_pane_drag_move(&ev);
         handle_column_resize_move(&ev);
         handle_center_row_resize_move(&ev);
+        handle_tutorial_drag_move(&ev);
     });
     let _ = win.add_event_listener_with_callback("mousemove", on_move.as_ref().unchecked_ref());
     on_move.forget();
@@ -483,6 +511,7 @@ pub fn register_window_bindings() {
             ui.camera_2d.clear_drag();
         });
         end_workspace_pointer_interactions();
+        end_tutorial_drag();
     });
     let _ = win.add_event_listener_with_callback("mouseup", on_up.as_ref().unchecked_ref());
     on_up.forget();
@@ -495,13 +524,17 @@ pub fn register_window_bindings() {
         {
             satya_close_session_pane();
         }
-        handle_map_global_keydown(&ev);
+        if !is_tutorial_mode_active() {
+            handle_map_global_keydown(&ev);
+        }
     });
     let _ = win.add_event_listener_with_callback("keydown", on_keydown.as_ref().unchecked_ref());
     on_keydown.forget();
 
     let on_keyup = Closure::<dyn FnMut(KeyboardEvent)>::new(move |ev: KeyboardEvent| {
-        handle_map_global_keyup(&ev);
+        if !is_tutorial_mode_active() {
+            handle_map_global_keyup(&ev);
+        }
     });
     let _ = win.add_event_listener_with_callback("keyup", on_keyup.as_ref().unchecked_ref());
     on_keyup.forget();

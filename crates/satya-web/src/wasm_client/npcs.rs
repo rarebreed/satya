@@ -270,6 +270,7 @@ pub fn format_npc_card_html(npc: &SessionNpcEntry, can_see_gm_secrets: bool) -> 
             },
         );
 
+        let js_id = escape_js_single_quoted_attr(&npc.character_id);
         let dossier_text = npc
             .gm_secret_dossier
             .as_deref()
@@ -287,6 +288,9 @@ pub fn format_npc_card_html(npc: &SessionNpcEntry, can_see_gm_secrets: bool) -> 
                 <div class="btn-row" style="margin-top:6px;">
                     <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaLoadSelectedNpcToSheet()">
                         Open Full NPC Sheet in Character Tab
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaPlaceNpcOnBattlemap('{js_id}')">
+                        Place on Battlemap
                     </button>
                 </div>
             </div>"#,

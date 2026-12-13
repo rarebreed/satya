@@ -874,6 +874,7 @@ pub fn satya_leave_session() {
 /// and disconnecting them from any active session.
 #[wasm_bindgen]
 pub fn satya_logout() {
+    crate::wasm_client::tutorial::exit_tutorial_mode_if_active();
     spawn_local(async move {
         let (auth_token, username, active_sid, peer_ids, audio_muted, video_muted) =
             with_state_mut(|st| {

@@ -139,6 +139,7 @@ pub fn satya_battlemap_mouse_down(button: i32, client_x: f32, client_y: f32) {
     }
     if button == 0
         && crate::wasm_client::map_editor::is_editor_active()
+        && !crate::wasm_client::map_token_spawner::is_token_click_place_armed()
         && let Some(rect) = overlay_rect_dims()
     {
         let metric = with_map_ui(|ui| {
@@ -208,12 +209,14 @@ pub fn satya_battlemap_mouse_move(buttons: i32, client_x: f32, client_y: f32) {
     if did_pan {
         sync_map_camera_and_edge_controls_dom();
     } else if let Some((fx, fy)) = hover_metric {
-        let editor_moved =
-            if (buttons & 1) != 0 && crate::wasm_client::map_editor::is_editor_active() {
-                crate::wasm_client::map_editor::handle_editor_pointer_move(fx, fy)
-            } else {
-                false
-            };
+        let editor_moved = if (buttons & 1) != 0
+            && crate::wasm_client::map_editor::is_editor_active()
+            && !crate::wasm_client::map_token_spawner::is_token_click_place_armed()
+        {
+            crate::wasm_client::map_editor::handle_editor_pointer_move(fx, fy)
+        } else {
+            false
+        };
         if !editor_moved {
             satya_hover_map_point(fx, fy, client_x, client_y);
         }
@@ -229,6 +232,7 @@ pub fn satya_battlemap_mouse_up(button: i32, client_x: f32, client_y: f32) {
     let rect = overlay_rect_dims();
     if button == 0
         && crate::wasm_client::map_editor::is_editor_active()
+        && !crate::wasm_client::map_token_spawner::is_token_click_place_armed()
         && !with_map_ui(|ui| ui.camera_2d.drag.is_some())
     {
         if let Some(r) = rect {

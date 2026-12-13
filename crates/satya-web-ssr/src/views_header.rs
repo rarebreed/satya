@@ -680,6 +680,23 @@ pub fn HeaderBar() -> impl IntoView {
                                     <span class="stat-note">"Off by default. Deployment Admin telemetry interface only (not needed for players or GMs)."</span>
                                 </div>
                             </div>
+                            <div class="menu-section-title">"Guided Combat Tutorials"</div>
+                            <button
+                                type="button"
+                                id="btn-menu-tutorial-guide05"
+                                class="btn btn-sm btn-secondary"
+                                onclick="window.satyaStartTutorial('stairwell_melee')"
+                            >
+                                "Guide 05 · Stairwell Melee"
+                            </button>
+                            <button
+                                type="button"
+                                id="btn-menu-tutorial-guide06"
+                                class="btn btn-sm btn-secondary"
+                                onclick="window.satyaStartTutorial('parking_deck_firefight')"
+                            >
+                                "Guide 06 · Parking-Deck Firefight"
+                            </button>
                             <a
                                 id="link-menu-user-manuals"
                                 href="/manuals-book/index.html"

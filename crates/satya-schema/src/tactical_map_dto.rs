@@ -363,6 +363,18 @@ pub const TOKEN_FIGURE_GROUPS: &[&str] = &[
     "Biped Androids",
 ];
 
+/// Shared legacy 3D character miniature rig presets (`(preset_id, short_token_label, full_stage_label)`).
+pub const TOKEN_LEGACY_3D_RIG_OPTIONS: &[(&str, &str, &str)] = &[
+    ("valkyrie_rig", "Valkyrie Rig", "Valkyrie Exo-Rig (Sara)"),
+    ("recon_mk4", "Recon Mk-IV", "Recon Suit Mk-IV (Marcus)"),
+    ("secops_sentry", "SecOps Sentry", "SecOps Heavy Sentry"),
+    (
+        "operative_light",
+        "Light Operative",
+        "Light Tactical Operative",
+    ),
+];
+
 /// Canonical 12 top-down 2035 figure presets shared across UI dropdowns, 2D sprites, and PyO3 inference.
 pub const TOKEN_FIGURE_PRESETS: &[TokenFigureMeta] = &[
     TokenFigureMeta {

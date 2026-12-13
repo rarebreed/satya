@@ -3100,3 +3100,72 @@ fn token_fov_overlay_clips_walls_doors_pillars_and_classifies_arcs() {
         west_clear[west_clear.len() / 2]
     );
 }
+
+#[test]
+fn urban_cqb_alley_and_parking_garage_invariants() {
+    use crate::map_surface_geom::topmost_surface_at_m;
+
+    // 1. UrbanBackAlley (24x18) contains rear wall fire escapes, junction boxes, pad transformer, dumpsters & exposed surfaces.
+    let alley = generate_procedural_sector(SectorPreset::UrbanBackAlley, 24, 18, 42);
+    assert!(
+        all_walkable_areas_connected(24, 18, &alley.wall_edges, &alley.props),
+        "UrbanBackAlley must keep all rooms & lanes connected"
+    );
+    for required in [
+        PropKind::FireEscapeStairs,
+        PropKind::WiringJunctionBox,
+        PropKind::PadTransformer,
+        PropKind::Dumpster,
+    ] {
+        assert!(
+            alley.props.iter().any(|p| p.kind == required),
+            "UrbanBackAlley missing required prop {required:?}"
+        );
+    }
+    let alley_center_surf = topmost_surface_at_m(&alley.surfaces, 12.5, 9.5).map(|f| f.kind);
+    assert_eq!(
+        alley_center_surf,
+        Some(SurfaceFeatureKind::AsphaltRoad),
+        "center lane should expose AsphaltRoad"
+    );
+
+    // 2. ParkingGarage (24x18) is multi-floor (1F + 2F) with aligned SwitchbackStairwell & cover pillars/cars.
+    let garage = generate_procedural_sector(SectorPreset::ParkingGarage, 24, 18, 77);
+    assert_eq!(garage.floors.len(), 2, "ParkingGarage should emit 1F + 2F");
+    for fl in &garage.floors {
+        assert!(
+            all_walkable_areas_connected(24, 18, &fl.wall_edges, &fl.props),
+            "ParkingGarage floor {} must be connected",
+            fl.label
+        );
+    }
+    let f1_stairs: Vec<_> = garage.floors[0]
+        .props
+        .iter()
+        .filter(|p| p.kind == PropKind::SwitchbackStairwell)
+        .collect();
+    let f2_stairs: Vec<_> = garage.floors[1]
+        .props
+        .iter()
+        .filter(|p| p.kind == PropKind::SwitchbackStairwell)
+        .collect();
+    assert_eq!(f1_stairs.len(), 1);
+    assert_eq!(
+        (f1_stairs[0].x, f1_stairs[0].y),
+        (f2_stairs[0].x, f2_stairs[0].y),
+        "1F and 2F SwitchbackStairwell must align vertically"
+    );
+    assert!(
+        garage.props.iter().any(|p| p.kind == PropKind::StructuralPillar),
+        "ParkingGarage missing StructuralPillar cover"
+    );
+    assert!(
+        garage.props.iter().any(|p| p.kind == PropKind::Car),
+        "ParkingGarage missing parked Car"
+    );
+    assert_eq!(
+        topmost_surface_at_m(&garage.surfaces, 2.5, 2.5).map(|f| f.kind),
+        Some(SurfaceFeatureKind::ConcreteWalk),
+        "stairwell core should expose ConcreteWalk"
+    );
+}

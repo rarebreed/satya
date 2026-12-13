@@ -957,13 +957,13 @@ impl EventLogRouter {
             .await
     }
 
-    /// Publishes a [`CharacterSheetEvent`] to the `character-sheets` topic (`v4`) and immediately flushes it.
+    /// Publishes a [`CharacterSheetEvent`] to the `character-sheets` topic (`v5`) and immediately flushes it.
     pub async fn log_character_sheet(&self, event: &CharacterSheetEvent) -> anyhow::Result<u64> {
         let offset = self
             .publish_event(
                 topics::CHARACTER_SHEETS,
                 subjects::CHARACTER_SHEET,
-                4,
+                5,
                 event,
             )
             .await?;
@@ -1047,7 +1047,7 @@ impl EventLogRouter {
                 _ => subjects::CHAT_MESSAGE,
             };
             let target_version = if subject == subjects::CHARACTER_SHEET {
-                4
+                5
             } else {
                 1
             };

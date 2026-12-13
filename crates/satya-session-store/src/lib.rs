@@ -35,7 +35,7 @@ pub use character_store::{
     LoadedCharacterAsset, audit_and_stamp_character_record, compute_character_content_sha256,
     emit_and_mirror_character_bundle, insert_character_asset, list_owned_characters,
     load_character_asset, load_character_from_sqlite, sanitize_asset_filename,
-    upsert_character_in_sqlite,
+    upsert_character_in_sqlite, user_shares_session_with_character,
 };
 pub use crypto::{
     base64_decode, base64_encode, ct_eq_str, dummy_argon2_hash, fnv1a64, hash_secret,

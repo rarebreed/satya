@@ -8,6 +8,7 @@ from typing import Any, Final, TypedDict, cast
 from satya_py._native import (
     TacticalPoolEnvelope,
     TacticalTriadEvaluation,
+    compute_effective_melee_reach,
     compute_ooda_reset_pivot_ticks,
     compute_starting_tick,
     compute_tactical_pool,
@@ -18,10 +19,13 @@ from satya_py._native import (
     evaluate_ranged_recoil_and_suppression,
     evaluate_tactical_triad_contest,
     evaluate_tactical_triad_from_dict,
+    evaluate_technique_skill_access,
     evaluate_two_component_action_cost,
     list_combat_techniques,
+    list_martial_styles,
     resolve_canonical_armor_impact,
     resolve_hit_location_d20,
+    resolve_melee_engagement_beat,
 )
 
 _COMBAT_SKILL_TOKENS: Final[tuple[str, ...]] = (
@@ -60,6 +64,8 @@ class TacticalPoolDict(TypedDict):
     max_control_allowed: int
     max_force_allowed: int
     force_must_not_exceed_control: bool
+    height_reach_edge: int
+    unarmed_reach_index: int
 
 
 class CharacterTacticalEnvelope(TypedDict):
@@ -98,6 +104,7 @@ def compute_tactical_pool_dict(
     ana: int = 12,
     cre: int = 12,
     foc: int = 12,
+    hgt_m: float = 1.75,
 ) -> TacticalPoolDict:
     """Compute a Satya Tactical Pool Envelope via Rust and return a plain dictionary."""
     env = compute_tactical_pool(
@@ -123,6 +130,7 @@ def compute_tactical_pool_dict(
         ana=ana,
         cre=cre,
         foc=foc,
+        hgt_m=hgt_m,
     )
     return cast(TacticalPoolDict, env.to_dict())
 
@@ -150,6 +158,7 @@ def compute_character_tactical_envelope(
     cre = _stat("cre", "ana", "int_attr")
     foc = _stat("foc", "wil")
     mass_kg = float(chars.get("mas_kg", chars.get("mass_kg", 75.0)))
+    hgt_m = float(chars.get("hgt_m", chars.get("height_m", 1.75)))
 
     skills = char_sheet.get("skills") or {}
     combat_ranks = [
@@ -205,6 +214,7 @@ def compute_character_tactical_envelope(
         ana=ana,
         cre=cre,
         foc=foc,
+        hgt_m=hgt_m,
     )
     ooda_val = int(env.ooda_init)
     return CharacterTacticalEnvelope(
@@ -225,6 +235,7 @@ __all__ = [
     "TacticalPoolEnvelope",
     "TacticalTriadEvaluation",
     "compute_character_tactical_envelope",
+    "compute_effective_melee_reach",
     "compute_ooda_reset_pivot_ticks",
     "compute_starting_tick",
     "compute_tactical_pool",
@@ -236,8 +247,11 @@ __all__ = [
     "evaluate_ranged_recoil_and_suppression",
     "evaluate_tactical_triad_contest",
     "evaluate_tactical_triad_from_dict",
+    "evaluate_technique_skill_access",
     "evaluate_two_component_action_cost",
     "list_combat_techniques",
+    "list_martial_styles",
     "resolve_canonical_armor_impact",
     "resolve_hit_location_d20",
+    "resolve_melee_engagement_beat",
 ]

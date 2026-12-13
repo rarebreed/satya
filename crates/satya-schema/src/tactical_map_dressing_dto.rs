@@ -150,7 +150,7 @@ define_wire_enum! {
 define_wire_enum! {
     /// Catalog of placeable continuous props & surface zones. Dimensions, heights, and materials are in
     /// `satya_maps::map_dressing::prop_spec`.
-    pub enum PropKind [count = 173] {
+    pub enum PropKind [count = 177] {
         Sofa => ("SOFA", "Sofa (3-seat)"),
         Loveseat => ("LOVESEAT", "Loveseat"),
         Armchair => ("ARMCHAIR", "Armchair"),
@@ -324,16 +324,23 @@ define_wire_enum! {
         Wheelbarrow => ("WHEELBARROW", "Farm & garden wheelbarrow", aliases: ["GARDEN_CART"]),
         IndoorTrashCan => ("INDOOR_TRASH_CAN", "Kitchen & office trash can", aliases: ["KITCHEN_TRASH_CAN", "OFFICE_TRASH_CAN", "MEDIUM_TRASH_CAN"]),
         BathroomTrashCan => ("BATHROOM_TRASH_CAN", "Bathroom wastebasket", aliases: ["SMALL_TRASH_CAN", "WASTEBASKET", "BATHROOM_BIN"]),
+        SwitchbackStairwell => ("SWITCHBACK_STAIRWELL", "Compact switchback / right-angle stairwell & landing", aliases: ["U_STAIRWELL", "RIGHT_ANGLE_STAIRS", "RETURN_STAIRS", "COMPACT_STAIRWELL"]),
+        FireEscapeStairs => ("FIRE_ESCAPE_STAIRS", "Exterior iron fire-escape landing & stairs", aliases: ["FIRE_ESCAPE", "IRON_STAIRS", "ALLEY_FIRE_ESCAPE"]),
+        WiringJunctionBox => ("WIRING_JUNCTION_BOX", "Wall-mounted electrical wiring junction box & conduit", aliases: ["JUNCTION_BOX", "BREAKER_BOX", "CONDUIT_PANEL"]),
+        PadTransformer => ("PAD_TRANSFORMER", "Alley / street-side pad-mount utility transformer", aliases: ["UTILITY_TRANSFORMER", "ALLEY_TRANSFORMER", "GREEN_TRANSFORMER"]),
     }
 }
 
 impl PropKind {
-    /// Whether this prop provides cross-floor vertical transit (`Stairwell`, `ElevatorCar`, `ServiceElevator`).
+    /// Whether this prop provides cross-floor vertical transit (`Stairwell`, `SwitchbackStairwell`, `ElevatorCar`, `ServiceElevator`).
     #[must_use]
     pub const fn is_vertical_portal(self) -> bool {
         matches!(
             self,
-            Self::Stairwell | Self::ElevatorCar | Self::ServiceElevator
+            Self::Stairwell
+                | Self::SwitchbackStairwell
+                | Self::ElevatorCar
+                | Self::ServiceElevator
         )
     }
 
@@ -704,7 +711,7 @@ mod tests {
                 Some(k)
             );
         }
-        assert_eq!(PropKind::ALL.len(), 173);
+        assert_eq!(PropKind::ALL.len(), 177);
         assert_eq!(
             PropKind::from_code_str("kitchen_trash_can"),
             Some(PropKind::IndoorTrashCan)
@@ -713,8 +720,25 @@ mod tests {
             PropKind::from_code_str("bathroom_bin"),
             Some(PropKind::BathroomTrashCan)
         );
+        assert_eq!(
+            PropKind::from_code_str("right_angle_stairs"),
+            Some(PropKind::SwitchbackStairwell)
+        );
+        assert_eq!(
+            PropKind::from_code_str("fire_escape"),
+            Some(PropKind::FireEscapeStairs)
+        );
+        assert_eq!(
+            PropKind::from_code_str("junction_box"),
+            Some(PropKind::WiringJunctionBox)
+        );
+        assert_eq!(
+            PropKind::from_code_str("green_transformer"),
+            Some(PropKind::PadTransformer)
+        );
         assert_eq!(parse_hex_rgb("#38bdf8"), Some([0x38, 0xbd, 0xf8]));
         assert_eq!(format_rgb_hex([0x38, 0xbd, 0xf8]), "#38bdf8");
+        assert!(PropKind::SwitchbackStairwell.is_vertical_portal());
         assert!(PropKind::ElevatorCar.is_vertical_portal());
         assert!(PropKind::ServiceElevator.is_vertical_portal());
         assert!(PropKind::DeskClutter.is_tabletop_clutter());

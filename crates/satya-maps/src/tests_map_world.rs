@@ -260,7 +260,7 @@ fn phase5_sector_preset_groups_and_aliases_roundtrip() {
         }
     }
     assert_eq!(flat.len(), SectorPreset::ALL.len());
-    assert_eq!(flat.len(), 32);
+    assert_eq!(flat.len(), 34);
     for p in SectorPreset::ALL {
         assert!(
             seen.contains(p.as_str()),
@@ -293,6 +293,8 @@ fn phase5_sector_preset_groups_and_aliases_roundtrip() {
         ("server_bunker", SectorPreset::CorporateServerBunker),
         ("safehouse", SectorPreset::SatyangSafehouse),
         ("substation", SectorPreset::BrownoutLogisticsDepot),
+        ("alley", SectorPreset::UrbanBackAlley),
+        ("parking_deck", SectorPreset::ParkingGarage),
     ];
     for (alias, expected) in checks {
         assert_eq!(

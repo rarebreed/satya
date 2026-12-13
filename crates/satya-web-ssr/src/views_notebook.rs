@@ -22,16 +22,7 @@ const QUICK_3D_DICE_SPECS: &[(&str, &str)] = &[
 ];
 
 /// Shared 3D character miniature rig presets (`(preset_id, short_token_label, full_stage_label)`).
-pub(crate) const MODEL_RIG_OPTIONS: &[(&str, &str, &str)] = &[
-    ("valkyrie_rig", "Valkyrie Rig", "Valkyrie Exo-Rig (Sara)"),
-    ("recon_mk4", "Recon Mk-IV", "Recon Suit Mk-IV (Marcus)"),
-    ("secops_sentry", "SecOps Sentry", "SecOps Heavy Sentry"),
-    (
-        "operative_light",
-        "Light Operative",
-        "Light Tactical Operative",
-    ),
-];
+pub(crate) use satya_schema::TOKEN_LEGACY_3D_RIG_OPTIONS as MODEL_RIG_OPTIONS;
 
 /// 3D Dice translucent material presets (`(value, label)`).
 const DICE_MATERIAL_OPTIONS: &[(&str, &str)] = &[

@@ -499,9 +499,13 @@ def _select_npc_combat_technique_and_triad(
         if stance == CombatStance.POWER:
             technique = "thrust"
             t, c, f = 4, 3, 4
+        elif stance == CombatStance.STABILITY or "DEFENSIVE" in raw_stance:
+            technique = "parry"
+            t, c, f = 3, 5, 3
         else:
-            technique = "punch"
-            t, c, f = 4, 4, 3
+            # Default composed melee NPCs open with brisk Measure/Opening probes rather than blind Tick-1 swings.
+            technique = "probe"
+            t, c, f = 4, 5, 2
     else:
         # Generic tactical NPC fallback
         skill_name = "small_arms"
@@ -782,7 +786,8 @@ def execute_ready_npc_actions(
         prompt_block = (
             "[NPC ACTION MODE RESOLUTION — Server-Authoritative Count-Up Tick Rolls]\n"
             "The following NPC combatants reached their `Next Action Tick` on the Count-Up Clock and executed their techniques. "
-            "Weave these exact dice outcomes and updated `NextTick` values into your Action Mode narration:\n"
+            "Weave these exact dice outcomes and updated `NextTick` values into your Action Mode narration "
+            "(explicitly reflecting Melee Posture, Standing/Ground Measure, Effective Reach, Openings, and any Reflex Counter windows):\n"
             + "\n".join(summary_lines)
         )
         return {

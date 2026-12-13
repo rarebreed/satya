@@ -800,6 +800,159 @@ pub(crate) fn push_pack_furniture_glyph(
                 r#"stroke-width="0.7""#,
             );
         }
+        PropKind::SwitchbackStairwell => {
+            // Compact square concrete stairwell shaft with U-turn treads, central spine wall & mid landing.
+            rect(
+                out,
+                [-l + 2.0, -t + 2.0, lw - 4.0, lh - 4.0],
+                3.0,
+                "#c8ccd2",
+                dark,
+            );
+            let inner_l = -l + 5.0;
+            let inner_r = l - 5.0;
+            let mid_y = -t + lh * 0.36;
+            // North mid-flight concrete landing.
+            rect(
+                out,
+                [inner_l, -t + 5.0, lw - 10.0, (mid_y - (-t + 5.0)).max(8.0)],
+                2.0,
+                "#b8bec7",
+                r##"stroke="#475569" stroke-width="0.9""##,
+            );
+            // West (UP) and East (DOWN) parallel flights below the landing.
+            let flight_top = mid_y + 2.0;
+            let flight_h = (t - 5.0 - flight_top).max(12.0);
+            let half_w = ((lw - 14.0) * 0.5).max(8.0);
+            let steps = 5;
+            let step_h = flight_h / steps as f32;
+            for i in 0..steps {
+                let sy = flight_top + i as f32 * step_h;
+                rect(
+                    out,
+                    [inner_l, sy, half_w, (step_h - 1.5).max(2.0)],
+                    1.0,
+                    "#dde1e7",
+                    r##"stroke="#475569" stroke-width="0.8""##,
+                );
+                rect(
+                    out,
+                    [inner_r - half_w, sy, half_w, (step_h - 1.5).max(2.0)],
+                    1.0,
+                    "#cfd4dc",
+                    r##"stroke="#475569" stroke-width="0.8""##,
+                );
+            }
+            // Central concrete core divider + brushed steel center handrail.
+            rect(
+                out,
+                [-2.2, flight_top - 1.0, 4.4, flight_h + 2.0],
+                1.0,
+                "#475569",
+                dark,
+            );
+            line(
+                out,
+                0.0,
+                flight_top,
+                0.0,
+                t - 5.0,
+                r##"stroke="#e2e8f0" stroke-width="1.3""##,
+            );
+        }
+        PropKind::FireEscapeStairs => {
+            // Exterior bolted dark iron grate landing + zig-zag step run + corner safety railing.
+            rect(
+                out,
+                [-l + 2.0, -t + 2.0, lw - 4.0, lh - 4.0],
+                2.0,
+                "#262d36",
+                dark,
+            );
+            let land_w = (lw * 0.44).max(12.0);
+            rect(
+                out,
+                [-l + 4.0, -t + 4.0, land_w, lh - 8.0],
+                1.5,
+                "#334155",
+                r##"stroke="#64748b" stroke-width="0.9""##,
+            );
+            // Slatted stair treads on the right half.
+            let run_x = -l + 6.0 + land_w;
+            let run_w = (l - 4.0 - run_x).max(8.0);
+            let steps = 5;
+            let step_w = run_w / steps as f32;
+            for i in 0..steps {
+                let sx = run_x + i as f32 * step_w;
+                rect(
+                    out,
+                    [sx, -t + 5.0, (step_w - 1.2).max(1.8), lh - 10.0],
+                    0.8,
+                    "#475569",
+                    r##"stroke="#94a3b8" stroke-width="0.7""##,
+                );
+            }
+            // Outer iron perimeter safety rail & corner posts.
+            rect(
+                out,
+                [-l + 2.5, -t + 2.5, lw - 5.0, lh - 5.0],
+                1.5,
+                "none",
+                r##"stroke="#94a3b8" stroke-width="1.4""##,
+            );
+        }
+        PropKind::WiringJunctionBox => {
+            // Compact industrial NEMA enclosure + galvanized top conduit stubs + HV amber warning label.
+            let bw = (lw * 0.86).max(8.0);
+            let bh = (lh * 0.82).max(6.0);
+            rect(out, [-bw * 0.5, -bh * 0.5, bw, bh], 2.0, "#64748b", dark);
+            rect(
+                out,
+                [-bw * 0.40, -bh * 0.34, bw * 0.80, bh * 0.68],
+                1.2,
+                "#94a3b8",
+                r##"stroke="#1e293b" stroke-width="0.8""##,
+            );
+            // Conduit pipes along North wall edge.
+            rect(out, [-bw * 0.28, -bh * 0.58, 3.0, bh * 0.16], 0.8, "#cbd5e1", dark);
+            rect(out, [bw * 0.18, -bh * 0.58, 3.0, bh * 0.16], 0.8, "#cbd5e1", dark);
+            // High-voltage diamond placard.
+            rect(out, [-3.0, -2.5, 6.0, 5.0], 0.8, "#f59e0b", "");
+        }
+        PropKind::PadTransformer => {
+            // Concrete equipment slab with olive utility steel cabinet, rear heat-sink fins & HV label.
+            rect(
+                out,
+                [-l + 1.5, -t + 1.5, lw - 3.0, lh - 3.0],
+                3.0,
+                "#94a3b8",
+                dark,
+            );
+            let cw = lw - 10.0;
+            let ch = lh - 10.0;
+            rect(out, [-cw * 0.5, -ch * 0.5, cw, ch], 2.5, "#2f5d3a", dark);
+            // Cooling fins along rear/left face.
+            for k in 0..4 {
+                let fx = -cw * 0.44 + k as f32 * (cw * 0.16);
+                rect(
+                    out,
+                    [fx, -ch * 0.56, 3.0, (ch * 0.16).max(2.0)],
+                    0.6,
+                    "#1e3a29",
+                    "",
+                );
+            }
+            // Front hinged access doors seam + HV warning triangle badge.
+            line(
+                out,
+                0.0,
+                -ch * 0.42,
+                0.0,
+                ch * 0.42,
+                r##"stroke="#0f172a" stroke-width="1.0""##,
+            );
+            rect(out, [4.0, -4.0, 8.0, 8.0], 1.0, "#f59e0b", dark);
+        }
         _ => return false,
     }
     true

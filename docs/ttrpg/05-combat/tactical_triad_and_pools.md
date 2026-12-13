@@ -116,13 +116,13 @@ Determining **what** a character does, **how long** it takes, and **when** it re
 
 ### 3.1 Six-Step Sequence of a Combat Exchange
 
-1. **Determine psychological and morale state** (`High`, `Steady`, `Wavering`, `Broken`, `Panic`, or `Rage`; see **[Psyche, Morale & Social Combat](../04-psyche-and-social/psyche_morale_and_social_combat.md#34-combat-morale-tactical-ooda-behavior--the-five-conditions-of-morale)**).
+1. **Determine psychological state, morale, and active Posture (`CombatPostureMode`)** (`Aggressive`, `Neutral`, `Defensive`, `Disengaging`; see **[Melee Combat §3.3](melee_combat.md#33-active-combat-postures-combatposturemode--engagement)** and **[Psyche, Morale & Social Combat](../04-psyche-and-social/psyche_morale_and_social_combat.md#34-combat-morale-tactical-ooda-behavior--the-five-conditions-of-morale)**).
 2. **Determine awareness (surprise) and starting OODA tick**.
-3. **Determine engagement distance / reach and cover**.
-4. **Plan maneuver and allocate Effective Tactical Pool ($P_{\text{eff}}$)**:
-   - Split pool across the Tactical Triad: **Tempo** (speed/mobility), **Control** (precision/guard), **Force** (power/grounding).
+3. **Determine engagement distance (`MeasureBand`), Effective Reach ($R_{\text{eff}}$), and cover**.
+4. **Probe, contest Engagement, or declare maneuver and allocate Effective Tactical Pool ($P_{\text{eff}}$)**:
+   - Split pool across the Tactical Triad: **Tempo** (speed/mobility), **Control** (precision/guard), **Force** (power/grounding), noting **Commitment Exposure** on committed strikes ([Melee Combat §2.4](melee_combat.md#24-guard-retention-vs-commitment-exposure-post_action_guard)) and **Opening (*Suki*)** tiers ([Melee Combat §3.4](melee_combat.md#34-probing-openings-suki--reflex-counters)).
 5. **Make combat awareness check** (`INS/SIG` or `ITU`) to read when and how the opponent's move will resolve.
-6. **Resolve contested `2d20` cascade** (factoring in any reaction time penalty if changing a committed action mid-tick).
+6. **Resolve contested `2d20` cascade & Reflex Counter window** (factoring in any reaction time penalty if changing a committed action mid-tick).
 
 ---
 
@@ -235,6 +235,8 @@ A crucial design principle in Satya is separating **which Combat Technique** a f
    Every move in the **30-Entry Canonical Combat Technique Catalog** has fixed anatomical or mechanical properties: its **Move Category** (`Control`, `Strike`, `Intercept`, `Maneuver`, `RangedShot`, `RangedManeuver`), **Engagement Reach Window**, **Two-Component Base Tick Cost ($\text{Base TC} = \text{TC}_{\text{decide}} + \text{TC}_{\text{act}}$)**, **Power Multiplier**, and inherent **Guard / Root Posture Modifiers**.
 2. **The Triad Allocation (`T / C / F`) Shapes the Execution**:
    A quick, guarded jab (`Tempo + Control`, low `Force`) and a wide-open knockout haymaker (`Force`, low `Tempo` and `Control`) are **both `Punch` strikes**. The technique sets the baseline hand-strike biomechanics (`Reach 1`, `Base TC 7`, `1.00× POW`, `Guard +0`), while your **Tactical Triad allotment** determines whether it finishes in `4 ticks` as a tight probe or winds up for `10 ticks` as a devastating finisher! Similarly, a `Kick` can be thrown as a fast range-finding teep (`Tempo + Control`) or a full-power roundhouse (`Force`), and any **Control Technique** (`Grab`, `Disarm`, `Takedown`, `Throw`, `Trap`, `Lock`, `Push`) uses **Tempo** for entry speed, **Control** for technical leverage/*Kuzushi* and Guard retention, and **Force** for uprooting power or joint torque.
+3. **Guard-Retention vs. Commitment Exposure**:
+   Offensive precision uses allocated `Control`, while **Post-Action Guard** subtracts **Commitment Exposure** (`BaseCommit + max(0, F - B) + NakedPenalty`, halved on a `Clean` Opening) so heavy or naked strikes leave you exposed to a **Reflex Counter** ([Melee Combat §2.4](melee_combat.md#24-guard-retention-vs-commitment-exposure-post_action_guard)).
 
 ### 4.6 Multi-Opponent Pool Splitting, Flanking, Elevation & Object Targeting
 

@@ -13,14 +13,15 @@ use axum::{
 };
 use chrono::Utc;
 use satya_schema::{
-    AccountRole, BindCharacterSessionRequest, CharacterEventType, CharacterListResponse,
-    CharacterSheetEvent, CharacterSheetRecord, ImportCharacterRequest, SaveCharacterRequest,
-    SaveCharacterResponse, UploadCharacterAssetRequest,
+    AccountRole, BindCharacterSessionRequest, CharacterAssetKind, CharacterEventType,
+    CharacterListResponse, CharacterSheetEvent, CharacterSheetRecord, ImportCharacterRequest,
+    SaveCharacterRequest, SaveCharacterResponse, UploadCharacterAssetRequest,
 };
 use satya_session_store::{
     SlugSeparator, UserAccount, emit_and_mirror_character_bundle, insert_character_asset,
     list_owned_characters, load_character_asset, load_character_from_sqlite, slugify,
-    upsert_character_in_sqlite, validation::validate_safe_resource_id,
+    upsert_character_in_sqlite, user_shares_session_with_character,
+    validation::validate_safe_resource_id,
 };
 pub use satya_session_store::{
     audit_and_stamp_character_record, base64_decode, base64_encode,
@@ -383,7 +384,21 @@ pub async fn get_character_asset_handler(
         .await?
         .ok_or_else(|| ApiError::not_found("Character asset not found"))?;
 
-    if asset.owner_user_id != user.user_id && user.account_role != AccountRole::Admin {
+    let is_owner_or_admin =
+        asset.owner_user_id == user.user_id || user.account_role == AccountRole::Admin;
+    let is_session_visual_asset = matches!(
+        asset.asset_kind,
+        CharacterAssetKind::PortraitImage
+            | CharacterAssetKind::TacticalToken
+            | CharacterAssetKind::Model3dGlb
+    ) && user_shares_session_with_character(
+        state.auth.db_pool(),
+        &user.user_id,
+        &character_id,
+    )
+    .await;
+
+    if !is_owner_or_admin && !is_session_visual_asset {
         return Err(ApiError::not_found("Character asset not found"));
     }
 

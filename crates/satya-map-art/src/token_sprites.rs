@@ -18,6 +18,7 @@ pub struct TokenSpriteSpec {
     pub variant_files: &'static [&'static str],
     pub render_w_m: f32,
     pub render_h_m: f32,
+    pub variant_scales: [f32; 3],
     pub is_airborne: bool,
 }
 
@@ -28,17 +29,29 @@ impl TokenSpriteSpec {
         self.variant_files[0]
     }
 
-    /// Deterministically selects one of the `3` visual variants for `entity_id`, keeping
-    /// the same outfit/chassis across moves and Standing/Kneeling/Prone stance changes.
+    /// Returns `(variant_filename, render_w_m, render_h_m)` deterministically for `entity_id`,
+    /// normalizing per-variant pose framing differences to consistent real-world scale.
     #[must_use]
-    pub fn variant_file_for_entity(&self, entity_id: &str) -> &'static str {
+    pub fn variant_for_entity(&self, entity_id: &str) -> (&'static str, f32, f32) {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for b in entity_id.bytes() {
             h ^= u64::from(b);
             h = h.wrapping_mul(0x0100_0000_01b3);
         }
         let idx = (battlemap_mix_u64(h) as usize) % self.variant_files.len();
-        self.variant_files[idx]
+        let scale = self.variant_scales[idx];
+        (
+            self.variant_files[idx],
+            self.render_w_m * scale,
+            self.render_h_m * scale,
+        )
+    }
+
+    /// Deterministically selects one of the `3` visual variants for `entity_id`, keeping
+    /// the same outfit/chassis across moves and Standing/Kneeling/Prone stance changes.
+    #[must_use]
+    pub fn variant_file_for_entity(&self, entity_id: &str) -> &'static str {
+        self.variant_for_entity(entity_id).0
     }
 }
 
@@ -63,7 +76,7 @@ pub fn canonical_2d_token_preset(raw: &str) -> &'static str {
 }
 
 macro_rules! token_sprite_specs {
-    ($($preset:literal : $stance:ident => $stem:literal ($w:literal x $h:literal $(, air=$air:literal)?));+ $(;)?) => {
+    ($($preset:literal : $stance:ident => $stem:literal ($w:literal x $h:literal $(, scales=[$s0:literal, $s1:literal, $s2:literal])? $(, air=$air:literal)?));+ $(;)?) => {
         /// Complete `59`-pose × `3`-variant (`177` Style C WebP sprites) top-down token catalog
         /// synchronized with `src/satya_ml/texture_gen/token_catalog.py`.
         pub const BATTLEMAP_TOKEN_SPRITE_SPECS: &[TokenSpriteSpec] = &[
@@ -77,78 +90,81 @@ macro_rules! token_sprite_specs {
                 ],
                 render_w_m: $w,
                 render_h_m: $h,
+                variant_scales: token_sprite_specs!(@scales $($s0, $s1, $s2)?),
                 is_airborne: token_sprite_specs!(@air $($air)?),
             }),+
         ];
     };
+    (@scales $s0:literal, $s1:literal, $s2:literal) => { [$s0, $s1, $s2] };
+    (@scales) => { [1.0, 1.0, 1.0] };
     (@air $a:literal) => { $a };
     (@air) => { false };
 }
 
 token_sprite_specs! {
     // --- Civilians (11 static + 12 movement) ---
-    "civilian_unarmed" : Standing => "civilian_unarmed_standing" (1.18 x 1.18);
-    "civilian_unarmed" : Kneeling => "civilian_unarmed_crouched" (1.08 x 1.08);
-    "civilian_unarmed" : Prone => "civilian_unarmed_prone" (1.05 x 1.62);
-    "civilian_unarmed" : WalkingHolstered => "civilian_unarmed_walking_holstered" (1.18 x 1.18);
-    "civilian_unarmed" : TacticalAdvance => "civilian_unarmed_tactical_advance" (1.20 x 1.22);
-    "civilian_unarmed" : Sprinting => "civilian_unarmed_sprinting" (1.22 x 1.32);
-    "civilian_handgun" : Standing => "civilian_handgun_standing" (1.18 x 1.18);
-    "civilian_handgun" : Kneeling => "civilian_handgun_crouched" (1.08 x 1.08);
-    "civilian_handgun" : Prone => "civilian_handgun_prone" (1.05 x 1.62);
-    "civilian_handgun" : WalkingHolstered => "civilian_handgun_walking_holstered" (1.18 x 1.18);
-    "civilian_handgun" : TacticalAdvance => "civilian_handgun_tactical_advance" (1.20 x 1.22);
-    "civilian_handgun" : Sprinting => "civilian_handgun_sprinting" (1.22 x 1.32);
-    "civilian_rifle" : Standing => "civilian_rifle_standing" (1.18 x 1.18);
-    "civilian_rifle" : Kneeling => "civilian_rifle_crouched" (1.08 x 1.08);
-    "civilian_rifle" : Prone => "civilian_rifle_prone" (1.05 x 1.62);
-    "civilian_rifle" : WalkingHolstered => "civilian_rifle_walking_holstered" (1.18 x 1.18);
-    "civilian_rifle" : TacticalAdvance => "civilian_rifle_tactical_advance" (1.20 x 1.22);
-    "civilian_rifle" : Sprinting => "civilian_rifle_sprinting" (1.22 x 1.32);
-    "civilian_knife" : Standing => "civilian_knife_standing" (1.18 x 1.18);
-    "civilian_knife" : Kneeling => "civilian_knife_crouched" (1.08 x 1.08);
-    "civilian_knife" : WalkingHolstered => "civilian_knife_walking_holstered" (1.18 x 1.18);
-    "civilian_knife" : TacticalAdvance => "civilian_knife_tactical_advance" (1.20 x 1.22);
-    "civilian_knife" : Sprinting => "civilian_knife_sprinting" (1.22 x 1.32);
+    "civilian_unarmed" : Standing => "civilian_unarmed_standing" (0.65 x 0.65, scales=[1.10, 0.95, 1.15]);
+    "civilian_unarmed" : Kneeling => "civilian_unarmed_crouched" (0.63 x 0.63, scales=[1.02, 1.17, 0.98]);
+    "civilian_unarmed" : Prone => "civilian_unarmed_prone" (1.24 x 1.86);
+    "civilian_unarmed" : WalkingHolstered => "civilian_unarmed_walking_holstered" (0.89 x 0.89);
+    "civilian_unarmed" : TacticalAdvance => "civilian_unarmed_tactical_advance" (0.83 x 0.83, scales=[0.90, 1.16, 0.96]);
+    "civilian_unarmed" : Sprinting => "civilian_unarmed_sprinting" (1.01 x 1.01, scales=[1.05, 1.05, 0.87]);
+    "civilian_handgun" : Standing => "civilian_handgun_standing" (0.96 x 0.96);
+    "civilian_handgun" : Kneeling => "civilian_handgun_crouched" (0.86 x 0.86);
+    "civilian_handgun" : Prone => "civilian_handgun_prone" (1.32 x 1.98);
+    "civilian_handgun" : WalkingHolstered => "civilian_handgun_walking_holstered" (0.85 x 0.85, scales=[1.13, 1.13, 0.76]);
+    "civilian_handgun" : TacticalAdvance => "civilian_handgun_tactical_advance" (0.96 x 0.96);
+    "civilian_handgun" : Sprinting => "civilian_handgun_sprinting" (0.88 x 0.88);
+    "civilian_rifle" : Standing => "civilian_rifle_standing" (0.96 x 0.96);
+    "civilian_rifle" : Kneeling => "civilian_rifle_crouched" (1.04 x 1.04);
+    "civilian_rifle" : Prone => "civilian_rifle_prone" (1.38 x 2.08);
+    "civilian_rifle" : WalkingHolstered => "civilian_rifle_walking_holstered" (0.72 x 0.72, scales=[1.00, 1.00, 1.13]);
+    "civilian_rifle" : TacticalAdvance => "civilian_rifle_tactical_advance" (1.04 x 1.04);
+    "civilian_rifle" : Sprinting => "civilian_rifle_sprinting" (1.05 x 1.05);
+    "civilian_knife" : Standing => "civilian_knife_standing" (0.64 x 0.64);
+    "civilian_knife" : Kneeling => "civilian_knife_crouched" (0.64 x 0.64);
+    "civilian_knife" : WalkingHolstered => "civilian_knife_walking_holstered" (0.70 x 0.70, scales=[0.91, 1.28, 0.91]);
+    "civilian_knife" : TacticalAdvance => "civilian_knife_tactical_advance" (0.85 x 0.85, scales=[0.95, 0.82, 1.08]);
+    "civilian_knife" : Sprinting => "civilian_knife_sprinting" (1.02 x 1.02);
     // --- Police, Security & Military (9 static + 9 movement) ---
-    "security_handgun" : Standing => "security_handgun_standing" (1.18 x 1.18);
-    "security_handgun" : Kneeling => "security_handgun_crouched" (1.08 x 1.08);
-    "security_handgun" : Prone => "security_handgun_prone" (1.05 x 1.62);
-    "security_handgun" : WalkingHolstered => "security_handgun_walking_holstered" (1.18 x 1.18);
-    "security_handgun" : TacticalAdvance => "security_handgun_tactical_advance" (1.20 x 1.22);
-    "security_handgun" : Sprinting => "security_handgun_sprinting" (1.22 x 1.32);
-    "soldier_rifle" : Standing => "soldier_rifle_standing" (1.18 x 1.18);
-    "soldier_rifle" : Kneeling => "soldier_rifle_crouched" (1.08 x 1.08);
-    "soldier_rifle" : Prone => "soldier_rifle_prone" (1.05 x 1.62);
-    "soldier_rifle" : WalkingHolstered => "soldier_rifle_walking_holstered" (1.18 x 1.18);
-    "soldier_rifle" : TacticalAdvance => "soldier_rifle_tactical_advance" (1.20 x 1.22);
-    "soldier_rifle" : Sprinting => "soldier_rifle_sprinting" (1.22 x 1.32);
-    "sniper_rifle" : Standing => "sniper_rifle_standing" (1.24 x 1.24);
-    "sniper_rifle" : Kneeling => "sniper_rifle_crouched" (1.14 x 1.14);
-    "sniper_rifle" : Prone => "sniper_rifle_prone" (1.05 x 1.68);
-    "sniper_rifle" : WalkingHolstered => "sniper_rifle_walking_holstered" (1.18 x 1.18);
-    "sniper_rifle" : TacticalAdvance => "sniper_rifle_tactical_advance" (1.22 x 1.24);
-    "sniper_rifle" : Sprinting => "sniper_rifle_sprinting" (1.24 x 1.34);
+    "security_handgun" : Standing => "security_handgun_standing" (0.98 x 0.98);
+    "security_handgun" : Kneeling => "security_handgun_crouched" (0.98 x 0.98, scales=[1.00, 0.86, 1.00]);
+    "security_handgun" : Prone => "security_handgun_prone" (1.32 x 1.98);
+    "security_handgun" : WalkingHolstered => "security_handgun_walking_holstered" (0.87 x 0.87, scales=[1.13, 0.91, 0.95]);
+    "security_handgun" : TacticalAdvance => "security_handgun_tactical_advance" (0.98 x 0.98);
+    "security_handgun" : Sprinting => "security_handgun_sprinting" (0.76 x 0.76);
+    "soldier_rifle" : Standing => "soldier_rifle_standing" (0.87 x 0.87);
+    "soldier_rifle" : Kneeling => "soldier_rifle_crouched" (1.06 x 1.06, scales=[0.87, 1.00, 1.00]);
+    "soldier_rifle" : Prone => "soldier_rifle_prone" (1.38 x 2.08);
+    "soldier_rifle" : WalkingHolstered => "soldier_rifle_walking_holstered" (1.03 x 1.03);
+    "soldier_rifle" : TacticalAdvance => "soldier_rifle_tactical_advance" (1.06 x 1.06);
+    "soldier_rifle" : Sprinting => "soldier_rifle_sprinting" (1.16 x 1.16);
+    "sniper_rifle" : Standing => "sniper_rifle_standing" (1.16 x 1.16);
+    "sniper_rifle" : Kneeling => "sniper_rifle_crouched" (1.16 x 1.16);
+    "sniper_rifle" : Prone => "sniper_rifle_prone" (1.44 x 2.16);
+    "sniper_rifle" : WalkingHolstered => "sniper_rifle_walking_holstered" (0.91 x 0.91, scales=[0.90, 1.04, 1.17]);
+    "sniper_rifle" : TacticalAdvance => "sniper_rifle_tactical_advance" (1.16 x 1.16, scales=[0.83, 1.00, 1.00]);
+    "sniper_rifle" : Sprinting => "sniper_rifle_sprinting" (1.19 x 1.19);
     // --- Drones (2) ---
-    "drone_quad" : Standing => "drone_quad_standing" (0.96 x 1.16);
-    "drone_aero" : Standing => "drone_aero_standing" (1.14 x 1.14, air=true);
+    "drone_quad" : Standing => "drone_quad_standing" (0.78 x 0.94);
+    "drone_aero" : Standing => "drone_aero_standing" (0.68 x 0.68, air=true);
     // --- Biped Androids (7 static + 9 movement) ---
-    "android_domestic" : Standing => "android_domestic_standing" (1.18 x 1.18);
-    "android_domestic" : Kneeling => "android_domestic_crouched" (1.08 x 1.08);
-    "android_domestic" : WalkingHolstered => "android_domestic_walking_holstered" (1.18 x 1.18);
-    "android_domestic" : TacticalAdvance => "android_domestic_tactical_advance" (1.20 x 1.22);
-    "android_domestic" : Sprinting => "android_domestic_sprinting" (1.22 x 1.32);
-    "android_industrial" : Standing => "android_industrial_standing" (1.22 x 1.22);
-    "android_industrial" : Kneeling => "android_industrial_crouched" (1.12 x 1.12);
-    "android_industrial" : WalkingHolstered => "android_industrial_walking_holstered" (1.22 x 1.22);
-    "android_industrial" : TacticalAdvance => "android_industrial_tactical_advance" (1.24 x 1.24);
-    "android_industrial" : Sprinting => "android_industrial_sprinting" (1.26 x 1.34);
-    "android_security" : Standing => "android_security_standing" (1.20 x 1.20);
-    "android_security" : Kneeling => "android_security_crouched" (1.10 x 1.10);
-    "android_security" : Prone => "android_security_prone" (1.05 x 1.62);
-    "android_security" : WalkingHolstered => "android_security_walking_holstered" (1.20 x 1.20);
-    "android_security" : TacticalAdvance => "android_security_tactical_advance" (1.22 x 1.24);
-    "android_security" : Sprinting => "android_security_sprinting" (1.24 x 1.34);
+    "android_domestic" : Standing => "android_domestic_standing" (0.69 x 0.69, scales=[1.19, 0.90, 1.00]);
+    "android_domestic" : Kneeling => "android_domestic_crouched" (0.65 x 0.65);
+    "android_domestic" : WalkingHolstered => "android_domestic_walking_holstered" (0.73 x 0.73, scales=[1.15, 0.98, 0.89]);
+    "android_domestic" : TacticalAdvance => "android_domestic_tactical_advance" (0.64 x 0.64, scales=[1.12, 1.08, 0.97]);
+    "android_domestic" : Sprinting => "android_domestic_sprinting" (1.06 x 1.06);
+    "android_industrial" : Standing => "android_industrial_standing" (0.70 x 0.70);
+    "android_industrial" : Kneeling => "android_industrial_crouched" (0.70 x 0.70);
+    "android_industrial" : WalkingHolstered => "android_industrial_walking_holstered" (0.83 x 0.83, scales=[0.95, 0.95, 1.14]);
+    "android_industrial" : TacticalAdvance => "android_industrial_tactical_advance" (0.73 x 0.73);
+    "android_industrial" : Sprinting => "android_industrial_sprinting" (1.12 x 1.12, scales=[1.02, 1.02, 0.87]);
+    "android_security" : Standing => "android_security_standing" (0.96 x 0.96);
+    "android_security" : Kneeling => "android_security_crouched" (1.06 x 1.06, scales=[1.00, 1.00, 0.86]);
+    "android_security" : Prone => "android_security_prone" (1.38 x 2.08);
+    "android_security" : WalkingHolstered => "android_security_walking_holstered" (0.85 x 0.85, scales=[1.25, 0.88, 0.93]);
+    "android_security" : TacticalAdvance => "android_security_tactical_advance" (1.06 x 1.06, scales=[0.75, 1.00, 1.00]);
+    "android_security" : Sprinting => "android_security_sprinting" (1.01 x 1.01, scales=[1.01, 1.14, 0.89]);
 }
 
 fn find_exact(preset: &str, stance: TokenStanceKind) -> Option<&'static TokenSpriteSpec> {
@@ -282,5 +298,14 @@ mod tests {
                 .preset,
             "security_handgun"
         );
+
+        let soldier_stand = resolve_token_sprite("soldier_rifle", TokenStanceKind::Standing).unwrap();
+        assert!(soldier_stand.render_w_m < 0.95);
+        let civ_stand = resolve_token_sprite("civilian_unarmed", TokenStanceKind::Standing).unwrap();
+        assert!(civ_stand.variant_for_entity("civ-test").1 < 0.80);
+        let aero = resolve_token_sprite("drone_aero", TokenStanceKind::Standing).unwrap();
+        assert!(aero.render_w_m < 0.75);
+        let soldier_prone = resolve_token_sprite("soldier_rifle", TokenStanceKind::Prone).unwrap();
+        assert!(soldier_prone.render_h_m > 1.90);
     }
 }

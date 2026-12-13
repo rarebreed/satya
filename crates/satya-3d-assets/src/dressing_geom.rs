@@ -792,8 +792,17 @@ pub fn push_dressing_geometry(
                     -0.25,
                 );
             }
-            PropKind::BarStool | PropKind::Planter => {
-                b.obb([0.0, 0.0], [0.0, top], [hx * 0.62, hz * 0.62], rgb);
+            PropKind::BarStool => {
+                b.obb([0.0, 0.0], [0.0, top - 0.06], [0.05, 0.05], [0.22, 0.24, 0.27]);
+                b.obb(
+                    [0.0, 0.0],
+                    [top - 0.06, top],
+                    [full_hx * 0.82, full_hz * 0.82],
+                    rgb,
+                );
+            }
+            PropKind::Planter => {
+                b.obb([0.0, 0.0], [0.0, top], [hx * 0.82, hz * 0.82], rgb);
             }
             PropKind::Stairwell => {
                 let stair_h = if cutaway {
@@ -1074,6 +1083,10 @@ mod tests {
             PropKind::DriveThruMenuBoard,
             PropKind::DeepFryerStation,
             PropKind::IndoorTrashCan,
+            PropKind::SwitchbackStairwell,
+            PropKind::FireEscapeStairs,
+            PropKind::WiringJunctionBox,
+            PropKind::PadTransformer,
         ] {
             map.props.clear();
             map.props.push(make_prop(kind, 4, 4, 0, None, 1));

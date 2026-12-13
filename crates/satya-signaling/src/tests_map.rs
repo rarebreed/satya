@@ -2322,3 +2322,558 @@ async fn test_map_vault_save_list_get_export_delete_and_session_load() {
     assert_eq!(saved_maps_metric.total_messages_ingested, 8);
     assert!(saved_maps_metric.flushed_batches_count >= 1);
 }
+
+#[tokio::test]
+async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniature_assets() {
+    let h = TestHarness::new("satya_sig_mini_spawn").await;
+    let state = &h.state;
+    let app = &h.app;
+
+    let gm_auth = state
+        .auth
+        .register_user("gm_mini", "satya-truth-2026", "GM Mini")
+        .await
+        .unwrap();
+    let gm_user = state
+        .auth
+        .set_user_account_role("gm_mini", satya_schema::AccountRole::Gm)
+        .await
+        .unwrap();
+    let p1_auth = state
+        .auth
+        .register_user("p1_mini", "satya-truth-2026", "Player Mini")
+        .await
+        .unwrap();
+    let p1_user = state
+        .auth
+        .verify_auth_token(&p1_auth.auth_token)
+        .await
+        .unwrap();
+
+    state
+        .auth
+        .create_session_with_params(
+            &gm_user,
+            crate::CreateSessionParams {
+                session_id: "ep-mini-1",
+                session_password: "pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("GM Mini".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: Some("Mini Spawn Test".to_string()),
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
+        )
+        .await
+        .unwrap();
+    state
+        .auth
+        .join_session(&p1_user, "ep-mini-1", "pw", SessionRole::Player, None)
+        .await
+        .unwrap();
+
+    // 1. Player saves a character with assigned miniature preset + color, uploads a TACTICAL_TOKEN
+    //    PNG and a DOSSIER_PDF, binds to the session, and GM generates a multi-floor mansion map.
+    let mut sheet = satya_schema::CharacterSheetRecord {
+        character_id: "char-mini-p1".to_string(),
+        owner_user_id: p1_auth.user_id.clone(),
+        character_name: "Vex Reyes".to_string(),
+        callsign_or_role: "Recon Sniper".to_string(),
+        miniature_preset: Some("sniper_rifle".to_string()),
+        miniature_color_hex: Some("#22c55e".to_string()),
+        ..satya_schema::CharacterSheetRecord::default()
+    };
+    sheet.characteristics = satya_schema::CharacterCharacteristicsRecord {
+        spd: 12,
+        for_stat: 10,
+        dex: 14,
+        kin: 12,
+        hlt: 12,
+        fit: 12,
+        hgt_m: 1.75,
+        mas_kg: 72.0,
+        mem: 11,
+        ana: 12,
+        ins: 11,
+        cre: 10,
+        dis: 13,
+        foc: 14,
+        com: 10,
+        pre: 10,
+        elo: 10,
+        sav: 10,
+        bea: 10,
+        wrm: 10,
+        sig: 13,
+        hea: 12,
+        tac: 13,
+        olf: 10,
+        tas: 10,
+        itu: 12,
+        ego: 10,
+        slf: 11,
+        opn: 11,
+        blg: 10,
+        ext: 10,
+        cnf: 10,
+        agg: 10,
+        trs: 10,
+        cps: 10,
+    };
+
+    let save_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/characters")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::SaveCharacterRequest {
+                    character: sheet,
+                    session_id: Some("ep-mini-1".to_string()),
+                    bind_to_session: true,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(save_resp.status(), axum::http::StatusCode::OK);
+
+    let png_b64 = satya_session_store::base64_encode(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+    let pdf_b64 = satya_session_store::base64_encode(b"%PDF-1.4\n%test\n");
+
+    let tok_up_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/characters/char-mini-p1/assets")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::UploadCharacterAssetRequest {
+                    asset_kind: satya_schema::CharacterAssetKind::TacticalToken,
+                    filename: "vex_token.png".to_string(),
+                    mime_type: "image/png".to_string(),
+                    data_base64: png_b64,
+                    session_id: Some("ep-mini-1".to_string()),
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(tok_up_resp.status(), axum::http::StatusCode::OK);
+    let tok_saved: satya_schema::SaveCharacterResponse = serde_json::from_slice(
+        &axum::body::to_bytes(tok_up_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let token_asset_id = tok_saved.character.assets.last().unwrap().asset_id.clone();
+
+    let pdf_up_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/characters/char-mini-p1/assets")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::UploadCharacterAssetRequest {
+                    asset_kind: satya_schema::CharacterAssetKind::DossierPdf,
+                    filename: "vex_dossier.pdf".to_string(),
+                    mime_type: "application/pdf".to_string(),
+                    data_base64: pdf_b64,
+                    session_id: Some("ep-mini-1".to_string()),
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(pdf_up_resp.status(), axum::http::StatusCode::OK);
+    let pdf_saved: satya_schema::SaveCharacterResponse = serde_json::from_slice(
+        &axum::body::to_bytes(pdf_up_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let pdf_asset_id = pdf_saved.character.assets.last().unwrap().asset_id.clone();
+
+    // Co-participant (GM) can fetch TACTICAL_TOKEN for map rendering, but NOT private DOSSIER_PDF.
+    let gm_get_tok = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("GET")
+            .uri(format!("/api/characters/char-mini-p1/assets/{token_asset_id}"))
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .body(axum::body::Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(gm_get_tok.status(), axum::http::StatusCode::OK);
+
+    let gm_get_pdf = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("GET")
+            .uri(format!("/api/characters/char-mini-p1/assets/{pdf_asset_id}"))
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .body(axum::body::Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(gm_get_pdf.status(), axum::http::StatusCode::NOT_FOUND);
+
+    // 2. Generate multi-floor luxury_mansion map -> roster token inherits assigned miniature + portrait URL.
+    let gen_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::GenerateSessionMapRequest {
+                    preset: "luxury_mansion".to_string(),
+                    scale: Some(satya_schema::tactical_map_dto::MapScalePreset::Standard),
+                    seed: Some(77),
+                    populate_roster_tokens: true,
+                    ..Default::default()
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(gen_resp.status(), axum::http::StatusCode::OK);
+    let gen_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(gen_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let p1_vis = gen_map
+        .visual_for(&p1_auth.user_id)
+        .expect("Player roster token visual must exist");
+    assert_eq!(p1_vis.model_preset, "sniper_rifle");
+    assert_eq!(p1_vis.color_hex, "#22c55e");
+    assert_eq!(
+        p1_vis.portrait_url.as_deref(),
+        Some(format!("/api/characters/char-mini-p1/assets/{token_asset_id}").as_str())
+    );
+
+    // 3. GM spawns a Public Ally NPC and a GmOnly Hidden Enemy; Player sees Ally only and gets 403 spawning/removing NPCs.
+    let spawn_ally = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-ally-1".to_string(),
+                    label: Some("Dr. Priya (Ally)".to_string()),
+                    to_x: 5,
+                    to_y: 5,
+                    to_x_cm: Some(550),
+                    to_y_cm: Some(550),
+                    to_floor: Some(0),
+                    facing_deg: Some(90),
+                    model_preset: Some("civilian_unarmed".to_string()),
+                    color_hex: Some("#4ade80".to_string()),
+                    stance_pose: Some(satya_schema::TokenStanceKind::Standing),
+                    portrait_url: None,
+                    visibility: Some(MessageVisibility::Public),
+                    remove: false,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(spawn_ally.status(), axum::http::StatusCode::OK);
+
+    let spawn_hidden = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-ambush-1".to_string(),
+                    label: Some("Hidden Sniper".to_string()),
+                    to_x: 10,
+                    to_y: 8,
+                    to_x_cm: Some(1050),
+                    to_y_cm: Some(850),
+                    to_floor: Some(0),
+                    facing_deg: Some(270),
+                    model_preset: Some("sniper_rifle".to_string()),
+                    color_hex: Some("#f87171".to_string()),
+                    stance_pose: Some(satya_schema::TokenStanceKind::Kneeling),
+                    portrait_url: None,
+                    visibility: Some(MessageVisibility::GmOnly),
+                    remove: false,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(spawn_hidden.status(), axum::http::StatusCode::OK);
+
+    let p1_get_map = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("GET")
+            .uri("/api/sessions/ep-mini-1/map")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .body(axum::body::Body::empty())
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    let p1_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(p1_get_map.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(p1_map.tokens.iter().any(|t| t.entity_id == "npc-ally-1"));
+    assert!(!p1_map.tokens.iter().any(|t| t.entity_id == "npc-ambush-1"));
+
+    // Player gets 403 trying to spawn an NPC or remove a token.
+    let p1_spawn_npc = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-rogue".to_string(),
+                    label: Some("Rogue".to_string()),
+                    to_x: 4,
+                    to_y: 4,
+                    to_x_cm: None,
+                    to_y_cm: None,
+                    to_floor: None,
+                    facing_deg: None,
+                    model_preset: None,
+                    color_hex: None,
+                    stance_pose: None,
+                    portrait_url: None,
+                    visibility: None,
+                    remove: false,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(p1_spawn_npc.status(), axum::http::StatusCode::FORBIDDEN);
+
+    let p1_remove_self = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: p1_auth.user_id.clone(),
+                    label: None,
+                    to_x: 0,
+                    to_y: 0,
+                    to_x_cm: None,
+                    to_y_cm: None,
+                    to_floor: None,
+                    facing_deg: None,
+                    model_preset: None,
+                    color_hex: None,
+                    stance_pose: None,
+                    portrait_url: None,
+                    visibility: None,
+                    remove: true,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(p1_remove_self.status(), axum::http::StatusCode::FORBIDDEN);
+
+    // GM reveals Hidden Sniper -> Player sees it; GM removes Hidden Sniper -> gone.
+    let reveal_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-ambush-1".to_string(),
+                    label: None,
+                    to_x: 10,
+                    to_y: 8,
+                    to_x_cm: Some(1050),
+                    to_y_cm: Some(850),
+                    to_floor: Some(0),
+                    facing_deg: None,
+                    model_preset: None,
+                    color_hex: None,
+                    stance_pose: None,
+                    portrait_url: None,
+                    visibility: Some(MessageVisibility::Public),
+                    remove: false,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(reveal_resp.status(), axum::http::StatusCode::OK);
+    let revealed_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(reveal_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(revealed_map
+        .tokens
+        .iter()
+        .any(|t| t.entity_id == "npc-ambush-1" && t.visibility == MessageVisibility::Public));
+
+    let remove_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-ambush-1".to_string(),
+                    label: None,
+                    to_x: 0,
+                    to_y: 0,
+                    to_x_cm: None,
+                    to_y_cm: None,
+                    to_floor: None,
+                    facing_deg: None,
+                    model_preset: None,
+                    color_hex: None,
+                    stance_pose: None,
+                    portrait_url: None,
+                    visibility: None,
+                    remove: true,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(remove_resp.status(), axum::http::StatusCode::OK);
+    let removed_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(remove_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(!removed_map.tokens.iter().any(|t| t.entity_id == "npc-ambush-1"));
+
+    // 4. Player spawns their own character miniature onto 2F (floor_index = 1) directly without stairwell error.
+    let _ = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: p1_auth.user_id.clone(),
+                    label: None,
+                    to_x: 0,
+                    to_y: 0,
+                    to_x_cm: None,
+                    to_y_cm: None,
+                    to_floor: None,
+                    facing_deg: None,
+                    model_preset: None,
+                    color_hex: None,
+                    stance_pose: None,
+                    portrait_url: None,
+                    visibility: None,
+                    remove: true,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+
+    let spawn_2f = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-mini-1/map/move")
+            .header("Authorization", format!("Bearer {}", p1_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: p1_auth.user_id.clone(),
+                    label: Some("Vex Reyes".to_string()),
+                    to_x: 6,
+                    to_y: 6,
+                    to_x_cm: Some(650),
+                    to_y_cm: Some(650),
+                    to_floor: Some(1),
+                    facing_deg: Some(0),
+                    model_preset: Some("sniper_rifle".to_string()),
+                    color_hex: Some("#22c55e".to_string()),
+                    stance_pose: Some(satya_schema::TokenStanceKind::Standing),
+                    portrait_url: None,
+                    visibility: Some(MessageVisibility::Public),
+                    remove: false,
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(spawn_2f.status(), axum::http::StatusCode::OK);
+    let spawned_2f_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(spawn_2f.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(spawned_2f_map.token_floor(&p1_auth.user_id), 1);
+}

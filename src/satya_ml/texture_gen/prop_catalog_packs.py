@@ -64,6 +64,13 @@ BATCH_12_INDOOR_TRASH_IDS: tuple[str, ...] = (
     "bathroom_trash_can",
 )
 
+BATCH_13_URBAN_CQB_IDS: tuple[str, ...] = (
+    "switchback_stairwell",
+    "fire_escape_stairs",
+    "wiring_junction_box",
+    "pad_transformer",
+)
+
 PACK_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
     # --- Batch 8: Cafe, Restaurant & Retail (10) ---
     PropSpriteSpec(
@@ -1016,6 +1023,92 @@ PACK_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
             "Compact glossy white round bathroom pedal bin with polished chrome lid and small pedal tab.",
             "Petite matte-ivory ceramic open-top bathroom vanity wastebasket with thin translucent white liner rim and folded tissues inside.",
             "Small brushed-nickel cylindrical bathroom trash bin with flat recessed circular lid and slim chrome pedal.",
+        ),
+    ),
+    # --- Batch 13: Urban CQB Stairwell, Fire Escape & Utility Props (4) ---
+    PropSpriteSpec(
+        id="switchback_stairwell",
+        prop_kind_code="SWITCHBACK_STAIRWELL",
+        filename="switchback_stairwell.webp",
+        label="Compact Switchback Stairwell",
+        base_w_cells=2,
+        base_h_cells=2,
+        target_w_px=512,
+        target_h_px=512,
+        aspect_ratio="1:1",
+        prompt=prop_prompt(
+            "Square architectural concrete interior switchback U-turn stairwell core seen strictly 90-degree straight down overhead (1:1); "
+            "solid poured concrete mid-flight landing across the top third, twin parallel concrete stair tread flights along the bottom two-thirds "
+            "separated down the center by a narrow solid concrete spine wall and brushed steel handrails, subtle dark safety nosing stripes on each step edge "
+            "(NO ground shadow)."
+        ),
+        variant_directives=(
+            "Clean brushed architectural concrete switchback stairs with steel center railing and dark anti-slip tread strips.",
+            "Industrial painted charcoal concrete stairwell core with worn yellow hazard edge stripes and galvanized tubular handrail.",
+            "Gritty urban apartment terrazzo-concrete right-angle stairwell with dark iron balustrade and faint concrete scuff patina.",
+        ),
+    ),
+    PropSpriteSpec(
+        id="fire_escape_stairs",
+        prop_kind_code="FIRE_ESCAPE_STAIRS",
+        filename="fire_escape_stairs.webp",
+        label="Exterior Iron Fire-Escape Stairs",
+        base_w_cells=2,
+        base_h_cells=1,
+        target_w_px=512,
+        target_h_px=256,
+        aspect_ratio="16:9",
+        prompt=prop_prompt(
+            "Horizontal wrought-iron and painted structural steel exterior urban alley fire-escape balcony landing and straight step flight seen strictly 90-degree straight down overhead (2:1); "
+            "left half is a perforated dark diamond-grate iron balcony landing with bolted wall brackets along the top edge, right half is open steel-slat stair treads descending right, "
+            "surrounded by a crisp dark iron perimeter guardrail and corner posts (NO ground shadow)."
+        ),
+        variant_directives=(
+            "Matte dark wrought-iron diamond-plate balcony landing and slatted stair steps with crisp gunmetal guardrail.",
+            "Weathered dark olive-grey painted steel fire escape with subtle rust patina at weld joints and riveted bracket plates.",
+            "Galvanized charcoal steel urban apartment fire-escape platform with solid dark iron diamond-plate decking and sturdy grey steel stair treads (opaque dark grey underside, no open holes).",
+        ),
+    ),
+    PropSpriteSpec(
+        id="wiring_junction_box",
+        prop_kind_code="WIRING_JUNCTION_BOX",
+        filename="wiring_junction_box.webp",
+        label="Electrical Wiring Junction Box",
+        base_w_cells=1,
+        base_h_cells=1,
+        target_w_px=256,
+        target_h_px=256,
+        aspect_ratio="1:1",
+        prompt=prop_prompt(
+            "Compact industrial wall-mounted steel electrical wiring junction enclosure seen strictly 90-degree straight down overhead (1:1); "
+            "rectangular slate-grey NEMA metal breaker cabinet with recessed latched cover seam, two galvanized steel conduit pipes stubbing out of the top wall side, "
+            "and a small crisp amber high-voltage diamond warning label on the top face (NO ground shadow)."
+        ),
+        variant_directives=(
+            "Industrial slate-grey painted steel NEMA junction enclosure with twin galvanized conduit pipes and amber HV warning sticker.",
+            "Weathered brushed galvanized electrical breaker box with copper ground lug, conduit manifold, and stenciled circuit tag.",
+            "Dark charcoal armored street-alley fiber and power splice box with waterproof cam latches and yellow hazard stripe.",
+        ),
+    ),
+    PropSpriteSpec(
+        id="pad_transformer",
+        prop_kind_code="PAD_TRANSFORMER",
+        filename="pad_transformer.webp",
+        label="Pad-Mount Utility Transformer",
+        base_w_cells=2,
+        base_h_cells=1,
+        target_w_px=512,
+        target_h_px=256,
+        aspect_ratio="16:9",
+        prompt=prop_prompt(
+            "Horizontal urban alley pad-mount electrical utility transformer resting on a narrow brushed concrete equipment pad seen strictly 90-degree straight down overhead (2:1); "
+            "heavy olive-green painted steel housing with vertical radiator cooling fins along the back edge, twin bolted front service cabinet roof seams, "
+            "and a small sharp yellow-and-black high-voltage hazard placard on the corner (NO ground shadow)."
+        ),
+        variant_directives=(
+            "Forest-green municipal pad-mounted utility transformer on a concrete curb pad with rear cooling fins and yellow HV decal.",
+            "Industrial dark slate-teal distribution transformer box with heavy cast radiator ribs, padlock hasps, and asset stencil.",
+            "Weathered olive-drab alleyway utility transformer housing with rain-streaked top seam and bright orange warning plate.",
         ),
     ),
 )

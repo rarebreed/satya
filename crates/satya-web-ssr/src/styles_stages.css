@@ -994,6 +994,17 @@ input[type="range"].dice-opacity-slider:focus-visible {
 .map-vault-bar {
     border-color: rgba(16, 185, 129, 0.42);
 }
+.map-token-spawner-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 6px;
+    margin-top: 2px;
+    background: var(--bg-1, #1e293b);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: var(--control-radius, 6px);
+}
 .map-save-title-input {
     width: clamp(150px, 22vw, 260px);
     padding: 4px 8px;

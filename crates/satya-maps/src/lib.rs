@@ -2,7 +2,7 @@
 //!
 //! Continuous metric (`f32` m / `i32` cm) tactical battlemap engine, analytical LoS/cover,
 //! gait reachability, barrier ballistic penetration vs. concealment, seamless edge-matched
-//! procedural continuation, and dressed procedural generators across all 32 sector presets.
+//! procedural continuation, and dressed procedural generators across all 34 sector presets.
 
 pub mod barrier_ballistics;
 pub mod map_continuation;
@@ -16,6 +16,7 @@ pub mod map_gen_commercial;
 pub(crate) mod map_gen_common;
 pub mod map_gen_residential;
 pub mod map_gen_restaurants;
+pub mod map_gen_urban_cqb;
 pub mod map_gen_zoning;
 pub mod map_home_floorplan;
 pub mod map_interior_gen;

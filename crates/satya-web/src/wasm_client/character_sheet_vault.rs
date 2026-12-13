@@ -355,7 +355,7 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                 <div class="char-table-card">
                     <div class="char-table-title">
                         <span>Save, Export &amp; Import</span>
-                        <span class="pill pill-muted">CharacterSheet v4 · CRC-64-AVRO + HMAC-SHA256</span>
+                        <span class="pill pill-muted">CharacterSheet v5 · CRC-64-AVRO + HMAC-SHA256</span>
                     </div>
                     <div class="model-controls-row">
                         <button type="button" id="char-sheet-save-vault-btn" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetSaveToVault()">
@@ -759,6 +759,10 @@ fn load_and_bind_vault_character(target_id: String) {
                 Ok(resp) => {
                     let name = resp.character.character_name.clone();
                     let status = resp.character.verification_status;
+                    let glb_load_info = resp
+                        .character
+                        .latest_glb_asset()
+                        .map(|a| (resp.character.character_id.clone(), a.asset_id.clone(), a.filename.clone()));
                     with_state_mut(|st| {
                         st.character_sheet
                             .apply_character_sheet_record(&resp.character);
@@ -774,6 +778,9 @@ fn load_and_bind_vault_character(target_id: String) {
                     ));
                     render_character_sheet();
                     crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+                    if let Some((cid, aid, fname)) = glb_load_info {
+                        hydrate_character_glb_asset_async(tok, cid, aid, fname);
+                    }
                 }
                 Err(err) => {
                     with_state_mut(|st| {
@@ -966,6 +973,11 @@ pub fn satya_char_sheet_upload_asset() {
         if asset_kind == CharacterAssetKind::Model3dGlb {
             let _ =
                 crate::wasm_client::model_3d_wgpu::set_custom_glb_asset(&filename, bytes.clone());
+            with_state_mut(|st| {
+                if st.character_sheet.miniature_preset.is_none() {
+                    st.character_sheet.miniature_preset = Some("custom_glb".to_string());
+                }
+            });
         }
 
         let (tok_opt, session_id, record): (Option<String>, Option<String>, CharacterSheetRecord) =
@@ -1016,6 +1028,21 @@ pub fn satya_char_sheet_upload_asset() {
         match fetch_json::<_, SaveCharacterResponse>("POST", &url, Some(&tok), Some(&req)).await {
             Ok(resp) => {
                 let asset_char_name = resp.character.character_name.clone();
+                if matches!(
+                    asset_kind,
+                    CharacterAssetKind::TacticalToken | CharacterAssetKind::PortraitImage
+                ) && let Some(new_asset) = resp.character.assets.last()
+                {
+                    let asset_url = format!(
+                        "/api/characters/{}/assets/{}",
+                        resp.character.character_id, new_asset.asset_id
+                    );
+                    crate::wasm_client::map_2d_art_overlay::cache_portrait_data_uri(
+                        &asset_url,
+                        &new_asset.mime_type,
+                        &bytes,
+                    );
+                }
                 with_state_mut(|st| {
                     st.character_sheet
                         .apply_character_sheet_record(&resp.character);
@@ -1031,6 +1058,14 @@ pub fn satya_char_sheet_upload_asset() {
                     "Attached multimodal asset '{}' ({:?}) to character '{}'",
                     filename, asset_kind, asset_char_name
                 ));
+                if matches!(
+                    asset_kind,
+                    CharacterAssetKind::TacticalToken
+                        | CharacterAssetKind::PortraitImage
+                        | CharacterAssetKind::Model3dGlb
+                ) {
+                    crate::wasm_client::map_token_spawner::sync_active_character_miniature_to_map();
+                }
             }
             Err(err) => {
                 with_state_mut(|st| {
@@ -1039,6 +1074,24 @@ pub fn satya_char_sheet_upload_asset() {
             }
         }
         render_character_sheet();
+    });
+}
+
+/// Fetches an authenticated character `.glb` asset and registers it in the shared custom `.glb` viewer/map slot.
+fn hydrate_character_glb_asset_async(
+    tok: String,
+    character_id: String,
+    asset_id: String,
+    filename: String,
+) {
+    spawn_local(async move {
+        let url = format!("/api/characters/{character_id}/assets/{asset_id}");
+        if let Ok(bytes) = crate::wasm_client::dom::fetch_bytes("GET", &url, Some(&tok)).await
+            && crate::wasm_client::model_3d_wgpu::set_custom_glb_asset(&filename, bytes).is_ok()
+        {
+            crate::wasm_client::map_3d::mark_map_wgpu_dirty();
+            crate::wasm_client::map_3d::refresh_map_wgpu_if_active();
+        }
     });
 }
 

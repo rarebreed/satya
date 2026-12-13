@@ -459,6 +459,7 @@ mod map_wgpu_runtime {
                 if ev.button() == 0
                     && !ev.shift_key()
                     && crate::wasm_client::map_editor::is_editor_active()
+                    && !crate::wasm_client::map_token_spawner::is_token_click_place_armed()
                 {
                     let cam = with_map_ctrl(|c| c.camera);
                     if let Some((mx, my)) = pick_metric_point_from_mouse(ev, &cam) {

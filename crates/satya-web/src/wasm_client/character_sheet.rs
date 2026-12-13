@@ -252,6 +252,8 @@ pub struct CharacterSheetState {
     pub vault_feedback: String,
     pub bound_session_id: Option<String>,
     pub vault_panel_open: bool,
+    pub miniature_preset: Option<String>,
+    pub miniature_color_hex: Option<String>,
 }
 
 impl Default for CharacterSheetState {
@@ -320,7 +322,30 @@ impl CharacterSheetState {
             vault_feedback: String::new(),
             bound_session_id: None,
             vault_panel_open: false,
+            miniature_preset: None,
+            miniature_color_hex: None,
         }
+    }
+
+    /// Resolves `(model_preset, color_hex, portrait_url)` for placing this character on a battlemap.
+    #[must_use]
+    pub fn resolved_miniature_spec(
+        &self,
+        fallback_preset: &str,
+        fallback_color: &str,
+    ) -> (String, String, Option<String>) {
+        satya_schema::resolve_character_miniature_spec(
+            satya_schema::CharacterMiniatureInput {
+                character_id: &self.character_id,
+                character_name: &self.character_name,
+                callsign_or_role: &self.callsign_or_role,
+                miniature_preset: self.miniature_preset.as_deref(),
+                miniature_color_hex: self.miniature_color_hex.as_deref(),
+                assets: &self.assets,
+            },
+            fallback_preset,
+            fallback_color,
+        )
     }
 
     /// Returns `true` when no operator preset, saved character, or wizard character is selected.
@@ -684,6 +709,8 @@ impl CharacterSheetState {
                     vault_feedback: String::new(),
                     bound_session_id: None,
                     vault_panel_open: false,
+                    miniature_preset: Some("valkyrie_rig".to_string()),
+                    miniature_color_hex: None,
                 };
                 sheet.carry_placements.insert(
                     "ranged:sig_p320_9mm".to_string(),
@@ -781,6 +808,8 @@ impl CharacterSheetState {
             vault_feedback: String::new(),
             bound_session_id: None,
             vault_panel_open: false,
+            miniature_preset: None,
+            miniature_color_hex: None,
         }
     }
 
@@ -1906,5 +1935,45 @@ pub fn satya_char_sheet_save_notes(mode: String) {
     }
     if mode != "input" {
         crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
+    }
+}
+
+/// Updates the assigned battlemap miniature figure preset and default tint color on the active
+/// Character Sheet, triggers Vault autosave, and live-syncs any matching map token.
+#[wasm_bindgen]
+pub fn satya_char_sheet_update_miniature() {
+    let raw_preset = select_value("char-mini-preset-select");
+    let raw_color = input_value("char-mini-color-input");
+    let preset_opt = {
+        let trimmed = raw_preset.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_string())
+    };
+    let color_opt = satya_schema::tactical_map_dressing_dto::parse_hex_rgb(&raw_color)
+        .map(satya_schema::tactical_map_dressing_dto::format_rgb_hex);
+
+    with_state_mut(|st| {
+        st.character_sheet.miniature_preset = preset_opt;
+        st.character_sheet.miniature_color_hex = color_opt;
+    });
+    render_character_sheet();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
+    crate::wasm_client::map_token_spawner::sync_active_character_miniature_to_map();
+}
+
+/// Opens the Character Vault & Multimodal Assets tray so the user can upload a `.png`/`.webp`
+/// tactical token or `.glb` 3D miniature for the active character.
+#[wasm_bindgen]
+pub fn satya_char_sheet_open_assets_vault() {
+    let should_refresh = with_state_mut(|st| {
+        if st.character_sheet.is_session_bound() {
+            st.character_sheet.vault_panel_open = true;
+            true
+        } else {
+            false
+        }
+    });
+    render_character_sheet();
+    if should_refresh {
+        crate::wasm_client::character_sheet_vault::refresh_character_vault(false);
     }
 }

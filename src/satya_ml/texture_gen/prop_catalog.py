@@ -21,6 +21,7 @@ from satya_ml.texture_gen.prop_catalog_packs import (
     BATCH_10_SCIFI_OFFICE_STREET_IDS,
     BATCH_11_RESTROOM_DINER_FARM_IDS,
     BATCH_12_INDOOR_TRASH_IDS,
+    BATCH_13_URBAN_CQB_IDS,
     PACK_PROP_SPECS,
 )
 from satya_ml.texture_gen.prop_catalog_world import (
@@ -634,6 +635,7 @@ class PropBatch(StrEnum):
     BATCH10 = "batch10"
     BATCH11 = "batch11"
     BATCH12 = "batch12"
+    BATCH13 = "batch13"
     PACKS = "packs"
     REMAINING = "remaining"
     ALL = "all"
@@ -653,12 +655,14 @@ _BATCH_IDS: dict[PropBatch, tuple[str, ...]] = {
     PropBatch.BATCH10: BATCH_10_SCIFI_OFFICE_STREET_IDS,
     PropBatch.BATCH11: BATCH_11_RESTROOM_DINER_FARM_IDS,
     PropBatch.BATCH12: BATCH_12_INDOOR_TRASH_IDS,
+    PropBatch.BATCH13: BATCH_13_URBAN_CQB_IDS,
     PropBatch.PACKS: (
         BATCH_8_CAFE_RETAIL_IDS
         + BATCH_9_INDUSTRIAL_FARM_IDS
         + BATCH_10_SCIFI_OFFICE_STREET_IDS
         + BATCH_11_RESTROOM_DINER_FARM_IDS
         + BATCH_12_INDOOR_TRASH_IDS
+        + BATCH_13_URBAN_CQB_IDS
     ),
     PropBatch.REMAINING: (
         BATCH_3_LIVING_BEDROOM_IDS
@@ -711,6 +715,7 @@ __all__ = [
     "BATCH_10_SCIFI_OFFICE_STREET_IDS",
     "BATCH_11_RESTROOM_DINER_FARM_IDS",
     "BATCH_12_INDOOR_TRASH_IDS",
+    "BATCH_13_URBAN_CQB_IDS",
     "PACK_PROP_SPECS",
     "PILOT_CLINIC_PROP_IDS",
     "PROP_SPRITE_CATALOG",

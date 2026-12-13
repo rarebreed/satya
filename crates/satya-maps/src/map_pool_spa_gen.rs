@@ -794,7 +794,7 @@ fn try_place_outdoor_pool_terrace(
         }
     }
     for &(tx, ty, kind) in &[
-        (deck.x1 - 0.72, deck.y0 + 0.72, PropKind::RoundTable),
+        (deck.x1 - 0.92, deck.y0 + 0.72, PropKind::RoundTable),
         (deck.x0 + 0.65, deck.y1 - 0.65, PropKind::BbqGrill),
         (deck.x1 - 0.55, deck.y1 - 0.55, PropKind::Planter),
         (deck.x0 + 0.55, deck.y0 + 0.55, PropKind::Planter),

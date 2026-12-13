@@ -697,6 +697,20 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         combined_html.push('\n');
         combined_html.push_str(&satya_web::wasm_client::format_equipment_builder_html(&eq));
     }
+    for tid in satya_web::wasm_client::tutorial::TutorialTrackId::ALL {
+        let track = satya_web::wasm_client::tutorial_scripts::build_tutorial_track(tid);
+        for minimized in [false, true] {
+            let st = satya_web::wasm_client::tutorial::TutorialPlaybackState {
+                active: true,
+                track_id: tid,
+                step_index: 1,
+                minimized,
+                ..Default::default()
+            };
+            combined_html.push('\n');
+            combined_html.push_str(&satya_web::wasm_client::tutorial::format_tutorial_wizard_html(&track, &st));
+        }
+    }
 
     let referenced = extract_window_satya_calls(&combined_html);
     assert!(

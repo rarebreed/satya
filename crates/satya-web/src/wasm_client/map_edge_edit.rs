@@ -141,6 +141,8 @@ pub const PROP_BRUSH_GROUPS: &[(&str, &[PropKind])] = &[
             PropKind::StructuralPillar,
             PropKind::ElevatedCatwalk,
             PropKind::Stairwell,
+            PropKind::SwitchbackStairwell,
+            PropKind::FireEscapeStairs,
             PropKind::ElevatorCar,
             PropKind::ServiceElevator,
             PropKind::ConveyorBelt,
@@ -168,9 +170,11 @@ pub const PROP_BRUSH_GROUPS: &[(&str, &[PropKind])] = &[
             PropKind::SecurityCameraMast,
             PropKind::DroneDockPad,
             PropKind::HvTransformer,
+            PropKind::PadTransformer,
             PropKind::DieselGenerator,
             PropKind::BatteryBankWall,
             PropKind::ElectricalSwitchgear,
+            PropKind::WiringJunctionBox,
             PropKind::WaterPurifierKiosk,
         ],
     ),
@@ -469,6 +473,10 @@ pub fn handle_map_prop_brush_click(gx: i32, gy: i32) {
 /// Handles a pointer click at continuous metric `(fx_m, fy_m)` (prop brush, edge action, or free point click).
 #[wasm_bindgen]
 pub fn satya_click_map_point(fx_m: f32, fy_m: f32) {
+    if crate::wasm_client::map_token_spawner::is_token_click_place_armed() {
+        handle_map_point_clicked(fx_m, fy_m);
+        return;
+    }
     let (is_edit, brush) = crate::wasm_client::map_3d::with_map_ui(|ui| {
         (
             ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain,

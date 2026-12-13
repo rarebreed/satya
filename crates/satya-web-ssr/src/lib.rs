@@ -174,6 +174,7 @@ pub fn SatyaApp() -> impl IntoView {
                         <AuthAndSessionGate/>
                         <ActiveSessionWorkspace/>
                     </main>
+                    <TutorialWizardModal/>
                 </div>
                 <script type="module" inner_html=WASM_BOOTSTRAP_LOADER></script>
             </body>

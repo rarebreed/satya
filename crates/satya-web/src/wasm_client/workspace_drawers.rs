@@ -588,7 +588,7 @@ fn is_pane_floating_and_visible(kind: FloatingPaneKind) -> bool {
     })
 }
 
-fn is_interactive_drag_target(ev: &web_sys::Event) -> bool {
+pub(crate) fn is_interactive_drag_target(ev: &web_sys::Event) -> bool {
     ev.target()
         .and_then(|t| t.dyn_into::<Element>().ok())
         .is_some_and(|el| {
@@ -599,7 +599,7 @@ fn is_interactive_drag_target(ev: &web_sys::Event) -> bool {
         })
 }
 
-fn extract_pointer_xy(ev: &web_sys::Event) -> Option<(f64, f64)> {
+pub(crate) fn extract_pointer_xy(ev: &web_sys::Event) -> Option<(f64, f64)> {
     let cx = Reflect::get(ev, &JsValue::from_str("clientX"))
         .ok()
         .and_then(|v| v.as_f64())?;
@@ -609,7 +609,7 @@ fn extract_pointer_xy(ev: &web_sys::Event) -> Option<(f64, f64)> {
     Some((cx, cy))
 }
 
-fn viewport_size_px() -> (f64, f64) {
+pub(crate) fn viewport_size_px() -> (f64, f64) {
     if let Some(win) = window()
         && let (Ok(w_val), Ok(h_val)) = (win.inner_width(), win.inner_height())
         && let (Some(w), Some(h)) = (w_val.as_f64(), h_val.as_f64())

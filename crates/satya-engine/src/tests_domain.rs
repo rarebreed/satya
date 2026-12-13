@@ -212,7 +212,7 @@ fn test_universal_childhood_talents_and_8_trees() {
     assert_eq!(talents.get("brawling_unarmed_striking"), Some(&1));
     assert_eq!(talents.get("alertness_situational_awareness"), Some(&1));
     assert_eq!(talents.len(), 21);
-    assert_eq!(CANONICAL_SKILL_TREES.len(), 141);
+    assert_eq!(CANONICAL_SKILL_TREES.len(), 143);
 }
 
 #[test]
@@ -1111,9 +1111,10 @@ fn test_combat_techniques_catalog_and_tcf_orthogonality() {
         },
     );
     assert!(ex_parry.defender_seizes_initiative);
+    assert_eq!(haymaker_punch.post_action_guard, 0);
     assert_eq!(
         ex_parry.attacker_recovery_tick_penalty,
-        (parry_def.effective_guard - haymaker_punch.effective_guard) * 2
+        (parry_def.effective_guard - haymaker_punch.post_action_guard) * 2
     );
 
     // Ranged: SnapShot vs. DeliberateAimedShot vs. Braced Shot
@@ -3069,4 +3070,402 @@ fn test_equipment_builder_weapons_drones_ew_and_portable_computing() {
     });
     assert_eq!(phone_over_ports.effective_storage_tb, 8);
     assert_eq!(phone_over_ports.warnings.len(), 2);
+}
+
+#[test]
+fn test_melee_posture_measure_reach_exposure_and_reflex_openings() {
+    // 1. Stature + KIN + Weapon Effective Reach: 1.95 m (KIN 12) unarmed boxer out-reaches 1.60 m (KIN 10) unarmed boxer by +2,
+    //    while a shorter fighter's Kick (tier 2) matches the tall boxer's Punch (R_eff = 3), and a Reach-2 Baton out-reaches both Punches.
+    let tall_punch = compute_effective_melee_reach(EffectiveReachInput {
+        hgt_m: 1.95,
+        kin: 12,
+        weapon_or_tech_reach_tier: 1,
+        elevation_diff_m: 0.0,
+    });
+    let short_punch = compute_effective_melee_reach(EffectiveReachInput {
+        hgt_m: 1.60,
+        kin: 10,
+        weapon_or_tech_reach_tier: 1,
+        elevation_diff_m: 0.0,
+    });
+    let short_kick = compute_effective_melee_reach(EffectiveReachInput {
+        hgt_m: 1.60,
+        kin: 10,
+        weapon_or_tech_reach_tier: 2,
+        elevation_diff_m: 0.0,
+    });
+    let baton_avg = compute_effective_melee_reach(EffectiveReachInput {
+        hgt_m: 1.75,
+        kin: 10,
+        weapon_or_tech_reach_tier: 2,
+        elevation_diff_m: 0.0,
+    });
+    assert_eq!(tall_punch.effective_reach_index, 3);
+    assert_eq!(short_punch.effective_reach_index, 1);
+    assert_eq!(short_kick.effective_reach_index, 3);
+    assert_eq!(baton_avg.effective_reach_index, 4);
+
+    // Partial Tempo mitigation never erases a Keep-Out spear to 0
+    assert_eq!(
+        compute_reach_and_clinch_delta_ext(1, 4, false, 18, 8, true),
+        3
+    );
+
+    // 2. OuterEdge Reach Blitz Stop-Hit vs. shorter Kick matching OuterEdge vs. Measured Engage
+    let short_env = compute_tactical_pool(&TacticalPoolParams {
+        chars: CharacterCharacteristics {
+            spd: 13,
+            kin: 10,
+            for_stat: 10,
+            hgt_m: 1.60,
+            ..Default::default()
+        },
+        skill_c: 12,
+        skill_n: 4,
+        ..Default::default()
+    });
+    let tall_env = compute_tactical_pool(&TacticalPoolParams {
+        chars: CharacterCharacteristics {
+            spd: 12,
+            kin: 12,
+            for_stat: 12,
+            hgt_m: 1.95,
+            ..Default::default()
+        },
+        skill_c: 12,
+        skill_n: 4,
+        ..Default::default()
+    });
+
+    // Short boxer blitzing with Punch from OuterEdge triggers ReachBlitzStopHit & awards Clean Counter-Opening
+    let blitz_beat = resolve_melee_engagement_beat(&MeleeEngagementBeatParams {
+        measure: MeasureBand::OuterEdge,
+        attacker_ground_role: GroundRole::Standing,
+        attacker_opening: OpeningTier::None,
+        attacker_net_successes: 1,
+        defender_cornered: false,
+        attacker: MeleeBeatCombatant {
+            envelope: short_env.clone(),
+            posture: CombatPostureMode::Aggressive,
+            technique: CombatTechniqueId::Punch,
+            alloc: Triad::new(8, 7, 9),
+            skill_level_n: 4,
+            hgt_m: 1.60,
+            ..Default::default()
+        },
+        defender: MeleeBeatCombatant {
+            envelope: tall_env.clone(),
+            posture: CombatPostureMode::Neutral,
+            technique: CombatTechniqueId::Parry,
+            alloc: Triad::new(7, 10, 7),
+            skill_level_n: 4,
+            hgt_m: 1.95,
+            ..Default::default()
+        },
+    });
+    assert!(blitz_beat.exchange.reach_blitz_triggered);
+    assert_eq!(
+        blitz_beat.exchange.reflex_counter_trigger,
+        Some(ReflexCounterTrigger::ReachBlitzStopHit)
+    );
+    assert_eq!(blitz_beat.defender_counter_opening, OpeningTier::Clean);
+
+    // Short fighter throwing Kick at OuterEdge matches tall boxer's Punch reach (3 == 3): NO ReachBlitzStopHit!
+    let kick_at_edge = resolve_melee_engagement_beat(&MeleeEngagementBeatParams {
+        measure: MeasureBand::OuterEdge,
+        attacker_ground_role: GroundRole::Standing,
+        attacker_opening: OpeningTier::Minor,
+        attacker_net_successes: 1,
+        defender_cornered: false,
+        attacker: MeleeBeatCombatant {
+            envelope: short_env.clone(),
+            posture: CombatPostureMode::Neutral,
+            technique: CombatTechniqueId::Kick,
+            alloc: Triad::new(8, 8, 8),
+            skill_level_n: 4,
+            hgt_m: 1.60,
+            ..Default::default()
+        },
+        defender: MeleeBeatCombatant {
+            envelope: tall_env.clone(),
+            posture: CombatPostureMode::Neutral,
+            technique: CombatTechniqueId::Parry,
+            alloc: Triad::new(7, 10, 7),
+            skill_level_n: 4,
+            hgt_m: 1.95,
+            ..Default::default()
+        },
+    });
+    assert!(!kick_at_edge.exchange.reach_blitz_triggered);
+
+    // Measured Engage footwork closes OuterEdge -> Pocket cleanly with Minor/Clean Opening
+    let engage = resolve_engagement_contest(EngagementContestParams {
+        direction: EngagementDirection::Engage,
+        current_measure: MeasureBand::OuterEdge,
+        attacker_triad: Triad::new(11, 10, 3),
+        defender_triad: Triad::new(8, 9, 7),
+        attacker_posture: CombatPostureMode::Neutral,
+        defender_posture: CombatPostureMode::Neutral,
+        attacker_reach_index: 1,
+        defender_reach_index: 3,
+        defender_has_keep_out_weapon: false,
+        defender_cornered: false,
+        attacker_net_successes: 2,
+    });
+    assert!(engage.shifted);
+    assert_eq!(engage.new_measure, MeasureBand::Pocket);
+    assert_eq!(engage.opening_earned, OpeningTier::Clean);
+
+    // 3. Naked Aggressive Kick vs. Neutral Defender: heavy Commitment Exposure + NakedAttackCounter on miss or graze
+    let naked_kick_graze = resolve_melee_engagement_beat(&MeleeEngagementBeatParams {
+        measure: MeasureBand::Pocket,
+        attacker_ground_role: GroundRole::Standing,
+        attacker_opening: OpeningTier::None,
+        attacker_net_successes: 1,
+        defender_cornered: false,
+        attacker: MeleeBeatCombatant {
+            envelope: short_env.clone(),
+            posture: CombatPostureMode::Aggressive,
+            technique: CombatTechniqueId::Kick,
+            alloc: Triad::new(8, 4, 12),
+            skill_level_n: 4,
+            hgt_m: 1.75,
+            ..Default::default()
+        },
+        defender: MeleeBeatCombatant {
+            envelope: tall_env.clone(),
+            posture: CombatPostureMode::Neutral,
+            technique: CombatTechniqueId::Parry,
+            alloc: Triad::new(8, 11, 5),
+            skill_level_n: 4,
+            hgt_m: 1.75,
+            ..Default::default()
+        },
+    });
+    assert!(naked_kick_graze.attacker_resolution.commitment_exposure >= 8);
+    assert_eq!(naked_kick_graze.attacker_resolution.post_action_guard, 0);
+    assert!(naked_kick_graze.exchange.reflex_counter_triggered);
+    assert_eq!(
+        naked_kick_graze.exchange.reflex_counter_trigger,
+        Some(ReflexCounterTrigger::NakedAttackCounter)
+    );
+    assert_eq!(naked_kick_graze.defender_counter_opening, OpeningTier::Minor);
+
+    // 4. Probe (Base TC 5, 0 Exertion in Neutral) -> Clean Opening -> Reflex Cash-In (TC_decide=0, -2 TC, -4 delta_ext, halved Exposure)
+    let probe_beat = resolve_melee_engagement_beat(&MeleeEngagementBeatParams {
+        measure: MeasureBand::Pocket,
+        attacker_ground_role: GroundRole::Standing,
+        attacker_opening: OpeningTier::None,
+        attacker_net_successes: 2,
+        defender_cornered: false,
+        attacker: MeleeBeatCombatant {
+            envelope: short_env.clone(),
+            posture: CombatPostureMode::Neutral,
+            technique: CombatTechniqueId::Probe,
+            alloc: Triad::new(9, 10, 2),
+            skill_level_n: 4,
+            hgt_m: 1.75,
+            ..Default::default()
+        },
+        defender: MeleeBeatCombatant {
+            envelope: tall_env.clone(),
+            posture: CombatPostureMode::Defensive,
+            technique: CombatTechniqueId::Block,
+            alloc: Triad::new(6, 10, 8),
+            skill_level_n: 4,
+            hgt_m: 1.75,
+            ..Default::default()
+        },
+    });
+    assert_eq!(probe_beat.attacker_resolution.action_cost.base_total_tc, 5);
+    assert_eq!(probe_beat.attacker_exertion_delta, 0);
+    assert_eq!(probe_beat.attacker_next_opening, OpeningTier::Clean);
+
+    let naked_punch = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Punch,
+        domain: CombatDomain::UnarmedMartialArts,
+        envelope: short_env.clone(),
+        alloc: Triad::new(8, 8, 8),
+        skill_level_n: 4,
+        opening_tier: OpeningTier::None,
+        is_against_poised_opponent: true,
+        ..Default::default()
+    });
+    let cash_in_punch = evaluate_technique_with_triad(&TechniqueTriadEvalParams {
+        technique: CombatTechniqueId::Punch,
+        domain: CombatDomain::UnarmedMartialArts,
+        envelope: short_env,
+        alloc: Triad::new(8, 8, 8),
+        skill_level_n: 4,
+        opening_tier: OpeningTier::Clean,
+        is_against_poised_opponent: true,
+        ..Default::default()
+    });
+    assert_eq!(cash_in_punch.action_cost.effective_tc_decide, 0);
+    assert_eq!(cash_in_punch.effective_tc, naked_punch.effective_tc - 2);
+    assert_eq!(cash_in_punch.technique_delta_ext, -4);
+    assert!(cash_in_punch.commitment_exposure < naked_punch.commitment_exposure);
+
+    // 5. Defensive Posture exertion recovery & Cornered Disengage block
+    let def_beat = resolve_melee_engagement_beat(&MeleeEngagementBeatParams {
+        measure: MeasureBand::Pocket,
+        attacker_ground_role: GroundRole::Standing,
+        attacker_opening: OpeningTier::None,
+        attacker_net_successes: 0,
+        defender_cornered: true,
+        attacker: MeleeBeatCombatant {
+            envelope: tall_env.clone(),
+            posture: CombatPostureMode::Aggressive,
+            technique: CombatTechniqueId::Punch,
+            alloc: Triad::new(6, 7, 11),
+            skill_level_n: 4,
+            ..Default::default()
+        },
+        defender: MeleeBeatCombatant {
+            envelope: tall_env,
+            posture: CombatPostureMode::Defensive,
+            technique: CombatTechniqueId::Parry,
+            alloc: Triad::new(7, 11, 6),
+            skill_level_n: 4,
+            ..Default::default()
+        },
+    });
+    assert_eq!(def_beat.exchange.defender_exertion_recovered, 1);
+    assert_eq!(def_beat.defender_exertion_delta, -1);
+
+    let cornered_disengage = resolve_engagement_contest(EngagementContestParams {
+        direction: EngagementDirection::Disengage,
+        current_measure: MeasureBand::Pocket,
+        attacker_triad: Triad::new(12, 10, 2),
+        defender_triad: Triad::new(6, 6, 6),
+        attacker_posture: CombatPostureMode::Disengaging,
+        defender_posture: CombatPostureMode::Aggressive,
+        attacker_reach_index: 2,
+        defender_reach_index: 2,
+        defender_has_keep_out_weapon: false,
+        defender_cornered: true,
+        attacker_net_successes: 3,
+    });
+    assert!(!cornered_disengage.shifted);
+    assert_eq!(cornered_disengage.cornered_evasion_penalty, 2);
+
+    // 6. Morale <-> Posture Gating
+    assert!(CombatPostureMode::Aggressive.is_allowed_under_morale(MoraleState::Rage));
+    assert!(!CombatPostureMode::Neutral.is_allowed_under_morale(MoraleState::Rage));
+    assert!(!CombatPostureMode::Aggressive.is_allowed_under_morale(MoraleState::Wavering));
+    assert!(CombatPostureMode::Defensive.is_allowed_under_morale(MoraleState::Broken));
+    assert!(!CombatPostureMode::Neutral.is_allowed_under_morale(MoraleState::Broken));
+    assert!(CombatPostureMode::Disengaging.is_allowed_under_morale(MoraleState::Panic));
+    assert!(!CombatPostureMode::Defensive.is_allowed_under_morale(MoraleState::Panic));
+}
+
+#[test]
+fn test_martial_style_curricula_and_ground_position_ladder() {
+    assert_eq!(canonical_martial_styles().len(), 11);
+
+    // 1. Range-constrained technique legality: Kick disallowed in Clinch & Ground; HeadButt/Lock disallowed in Pocket;
+    //    Bottom of GroundDominant (Mount/Back Control) blocks offensive strikes/locks until Escape downgrades position.
+    let kick_clinch = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+        technique: CombatTechniqueId::Kick,
+        measure: MeasureBand::Clinch,
+        ..Default::default()
+    });
+    assert!(!kick_clinch.legal);
+
+    let lock_pocket = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+        technique: CombatTechniqueId::Lock,
+        measure: MeasureBand::Pocket,
+        ..Default::default()
+    });
+    assert!(!lock_pocket.legal);
+
+    let lock_under_mount = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+        technique: CombatTechniqueId::Lock,
+        measure: MeasureBand::GroundDominant,
+        ground_role: GroundRole::Bottom,
+        ..Default::default()
+    });
+    assert!(!lock_under_mount.legal);
+
+    let top_mount = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+        technique: CombatTechniqueId::Lock,
+        measure: MeasureBand::GroundDominant,
+        ground_role: GroundRole::Top,
+        ..Default::default()
+    });
+    assert!(top_mount.legal);
+    assert!(top_mount.persistent_clean_opening);
+    assert_eq!(top_mount.positional_delta_ext, -4);
+
+    // 2. Martial Style curricula & skill level (N) gates:
+    //    - Wrestling N=2 unlocks Throw, improvises Kick (+4 delta_ext), and locks Lock (technical gate)
+    let wrest_throw = evaluate_technique_skill_access(
+        MartialStyleId::WrestlingFolkstyleGreco,
+        2,
+        CombatTechniqueId::Throw,
+    );
+    assert_eq!(wrest_throw.status, TechniqueAccessStatus::Unlocked);
+
+    let wrest_kick = evaluate_technique_skill_access(
+        MartialStyleId::WrestlingFolkstyleGreco,
+        2,
+        CombatTechniqueId::Kick,
+    );
+    assert_eq!(wrest_kick.status, TechniqueAccessStatus::ImprovisedPenalty);
+    assert_eq!(wrest_kick.delta_ext_penalty, 4);
+
+    let wrest_lock = evaluate_technique_skill_access(
+        MartialStyleId::WrestlingFolkstyleGreco,
+        2,
+        CombatTechniqueId::Lock,
+    );
+    assert_eq!(wrest_lock.status, TechniqueAccessStatus::LockedRequiresTraining);
+    assert!(!wrest_lock.allowed);
+
+    //    - N=1 Boxer cannot Parry or Throw; N=2 Boxer unlocks Parry
+    let box1_parry = evaluate_technique_skill_access(
+        MartialStyleId::Boxing,
+        1,
+        CombatTechniqueId::Parry,
+    );
+    assert_eq!(box1_parry.status, TechniqueAccessStatus::LockedRequiresTraining);
+    let box2_parry = evaluate_technique_skill_access(
+        MartialStyleId::Boxing,
+        2,
+        CombatTechniqueId::Parry,
+    );
+    assert_eq!(box2_parry.status, TechniqueAccessStatus::Unlocked);
+
+    //    - Cross-training union: Boxing N=3 + BJJ N=2 unlocks both Boxing Trap and BJJ Lock
+    let cross = [(MartialStyleId::Boxing, 3), (MartialStyleId::BrazilianJiuJitsu, 2)];
+    assert_eq!(
+        evaluate_cross_trained_technique_access(&cross, CombatTechniqueId::Trap).status,
+        TechniqueAccessStatus::Unlocked
+    );
+    assert_eq!(
+        evaluate_cross_trained_technique_access(&cross, CombatTechniqueId::Lock).status,
+        TechniqueAccessStatus::Unlocked
+    );
+
+    // 3. Ground training Prone Tempo Cap waiver: BJJ / Silat Harimau-Buaya / Dumog waive on GroundNeutral/GroundAdvantage; Karate does not
+    assert!(style_waives_prone_tempo_penalty(
+        MartialStyleId::BrazilianJiuJitsu,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(style_waives_prone_tempo_penalty(
+        MartialStyleId::SilatHarimauBuaya,
+        MeasureBand::GroundAdvantage
+    ));
+    assert!(style_waives_prone_tempo_penalty(
+        MartialStyleId::DumogKaliFma,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(!style_waives_prone_tempo_penalty(
+        MartialStyleId::KarateTaekwondo,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(!style_waives_prone_tempo_penalty(
+        MartialStyleId::BrazilianJiuJitsu,
+        MeasureBand::GroundDominant
+    ));
 }

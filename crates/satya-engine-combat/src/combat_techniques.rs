@@ -17,6 +17,15 @@ use crate::combat::{
     MeleeWeaponId, TacticalPoolEnvelope, TacticalPoolParams, compute_reach_and_clinch_delta_ext,
     compute_tactical_pool, evaluate_tactical_triad,
 };
+use crate::martial_styles::{
+    MartialStyleId, TechniqueAccessStatus, TechniqueSkillAccessResult,
+    evaluate_technique_skill_access,
+};
+use crate::melee_engagement::{
+    CombatPostureMode, GroundRole, MeasureBand, OpeningTier, ReflexCounterInput,
+    ReflexCounterTrigger, TechniqueMeasureLegalityInput, compute_commitment_exposure,
+    evaluate_reflex_counter_window, evaluate_technique_measure_legality,
+};
 use satya_engine_core::action_economy::{
     ActionTimeFactorParams, CombatActionCostInput, TwoComponentActionCost,
     evaluate_combat_action_cost,
@@ -198,6 +207,11 @@ pub struct CombatTechniqueSpec {
     pub delta_ext_mod: i32,
     /// Whether this action unlocks a firearm's full positive Accuracy (`Acc > 0`) + Optic bonus.
     pub uses_full_weapon_acc: bool,
+    /// Minimum style skill level `N` (`1..=3`) recommended/required for clean execution.
+    pub min_skill_n: usize,
+    /// True for technical mastery moves (`Parry`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm`)
+    /// that require martial style training rather than untrained improvisation.
+    pub is_technical_gate: bool,
     /// Which [`Triad`] axes (`Tempo`, `Control`, `Force`) serve as the primary scaling drivers of this move.
     pub primary_triad_focus: Triad<bool>,
     pub tcf_interplay_notes: &'static str,
@@ -210,6 +224,7 @@ macro_rules! tech {
         reach: ($min_r:expr, $max_r:expr),
         tc: ($dec:expr, $act:expr, $floor:expr),
         mods: (pow: $pow:expr, guard: $guard:expr, root: $root:expr, pen: $pen:expr, rec: $rec:expr, dext: $dext:expr, acc: $acc:expr),
+        skill: ($min_n:expr, $is_gate:expr),
         focus: ($ft:expr, $fc:expr, $ff:expr),
         $notes:literal
     ) => {
@@ -233,6 +248,8 @@ macro_rules! tech {
             recoil_adder: $rec,
             delta_ext_mod: $dext,
             uses_full_weapon_acc: $acc,
+            min_skill_n: $min_n,
+            is_technical_gate: $is_gate,
             primary_triad_focus: Triad::new($ft, $fc, $ff),
             tcf_interplay_notes: $notes,
         }
@@ -246,6 +263,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Grab, Control, "Grab (Clinch / Grip Entry)",
         domains: (true, false, false), reach: (0, 1), tc: (1, 6, 2),
         mods: (pow: 0.0, guard: 0, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Establishes Clinch (Reach 0-1) & grips garment/limb; imposes -2 T_max on target until Escape/Push"
     ),
@@ -253,6 +271,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Disarm, Control, "Disarm (Weapon Strip)",
         domains: (true, true, false), reach: (0, 2), tc: (2, 6, 2),
         mods: (pow: 0.0, guard: 0, root: 0, pen: 0, rec: 0, dext: 1, acc: false),
+        skill: (3, true),
         focus: (false, true, true),
         "Contests C_att + floor(F_att/2) vs. C_def + F_def; strips held weapon on positive net successes"
     ),
@@ -260,6 +279,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Takedown, Control, "Takedown (Leg Shoot / Tackle / Sweep)",
         domains: (true, false, false), reach: (1, 2), tc: (2, 7, 2),
         mods: (pow: 0.50, guard: -1, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, false),
         focus: (true, true, true),
         "Drives through base (F_att + max(0, T_att - T_def) + max(0, C_att - C_def) vs. Root_def) -> Prone (+6 ticks)"
     ),
@@ -267,6 +287,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Throw, Control, "Throw (Kuzushi Hip / Shoulder Projection)",
         domains: (true, false, false), reach: (0, 1), tc: (2, 7, 2),
         mods: (pow: 0.85, guard: 1, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
         focus: (false, true, true),
         "Converts Kuzushi off-balancing (max(0, C_att - C_def_eff)) + blitz Tempo into throw leverage vs. Root_def -> Blunt + Prone"
     ),
@@ -274,6 +295,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Trap, Control, "Trap (Limb / Weapon Bind)",
         domains: (true, true, false), reach: (0, 2), tc: (2, 5, 2),
         mods: (pow: 0.0, guard: 1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
         focus: (true, true, false),
         "Pins or binds striking limb/weapon for 1 exchange; slashes target Control cap by max(1, C_att - C_def)"
     ),
@@ -281,6 +303,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Lock, Control, "Lock (Joint Lock / Choke / Submission)",
         domains: (true, false, false), reach: (0, 0), tc: (2, 7, 2),
         mods: (pow: 0.75, guard: 0, root: 0, pen: 4, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
         focus: (false, true, true),
         "Clinch/Ground submission; C_att bypasses armor weave while F_att torques joint (-C_max/-T_max fracture or choke)"
     ),
@@ -288,6 +311,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Push, Control, "Push (Shove / Frame Break)",
         domains: (true, true, false), reach: (0, 1), tc: (1, 6, 2),
         mods: (pow: 0.25, guard: 0, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (false, true, true),
         "Contests F_att + MMF + max(0, C_att - C_def) vs. Root_def; breaks Clinch (+1..+2 Reach) or shoves into obstacle"
     ),
@@ -296,6 +320,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Punch, Strike, "Punch (Jab / Cross / Hook / Uppercut)",
         domains: (true, false, false), reach: (1, 1), tc: (1, 6, 2),
         mods: (pow: 1.00, guard: 0, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Baseline hand strike: high T = fast jab (4-5 ticks); balanced CF = liver hook; high F = knockout haymaker"
     ),
@@ -303,6 +328,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Elbow, Strike, "Elbow Strike (Close / Clinch Slash)",
         domains: (true, false, false), reach: (0, 1), tc: (1, 5, 2),
         mods: (pow: 1.15, guard: 1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, false),
         focus: (true, true, true),
         "Compact close/clinch strike (+1 Guard); dense olecranon bone inflicts +1 laceration/daze shock on head hits"
     ),
@@ -310,6 +336,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Knee, Strike, "Knee Strike (Clinch / Step Piston)",
         domains: (true, false, false), reach: (0, 1), tc: (1, 6, 2),
         mods: (pow: 1.25, guard: 0, root: -1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, false),
         focus: (true, true, true),
         "Heavy close/clinch piston strike (1.25x POW; +2 trauma in Clinch when holding a Grab)"
     ),
@@ -317,6 +344,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Kick, Strike, "Kick (Teep / Low Calf / Roundhouse / High)",
         domains: (true, false, false), reach: (1, 2), tc: (2, 7, 2),
         mods: (pow: 1.35, guard: -1, root: -2, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Longest unarmed reach (Reach 2) and highest power (1.35x POW), but single-leg stance imposes -1 Guard & -2 Root"
     ),
@@ -324,6 +352,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         HeadButt, Strike, "Head Butt (Clinch Crown Strike)",
         domains: (true, false, false), reach: (0, 0), tc: (1, 4, 2),
         mods: (pow: 0.95, guard: 0, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, false, true),
         "Ultra-fast Clinch-only (Reach 0) cranial strike; inflicts +2 Daze/vision delta_int on facial hit; ignores hand traps"
     ),
@@ -332,6 +361,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Thrust, Strike, "Thrust (Linear Point / Lunge / Stab)",
         domains: (false, true, false), reach: (1, 4), tc: (1, 6, 2),
         mods: (pow: 1.00, guard: 1, root: 0, pen: 1, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Linear point attack: -1 faster Base TC, +1 centerline Guard, +1 Base Pen (piercing/icepick vs. armor gaps)"
     ),
@@ -339,6 +369,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Swing, Strike, "Swing (Arcing Cut / Cleave / Bludgeon)",
         domains: (false, true, false), reach: (1, 4), tc: (2, 7, 2),
         mods: (pow: 1.25, guard: -1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Arcing edge or blunt strike: +1 Base TC and -1 Guard, but multiplies weapon POW by 1.25x with +1 guard-crush"
     ),
@@ -347,6 +378,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Block, Intercept, "Block (Hard Structural Frame / Shield Check)",
         domains: (true, true, false), reach: (0, 4), tc: (1, 5, 2),
         mods: (pow: 0.0, guard: 2, root: 1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (false, true, true),
         "Force + Control interception: +2 Guard, +1 Root, and absorbs floor(F_def / 2) + weapon_block_bonus incoming impact"
     ),
@@ -354,42 +386,48 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         Parry, Intercept, "Parry (Deflection / Redirection)",
         domains: (true, true, false), reach: (0, 4), tc: (2, 4, 2),
         mods: (pow: 0.0, guard: 3, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
         focus: (true, true, false),
         "Control + Tempo deflection: +3 Guard (plus weapon Guard) and 2x recovery ticks inflicted when Seizing the Initiative"
     ),
     // === 5. Maneuver Techniques (5) ===
     tech!(
         Feint, Maneuver, "Feint (Deceptive Setup / Second Intention)",
-        domains: (true, true, false), reach: (1, 4), tc: (4, 3, 2),
+        domains: (true, true, false), reach: (1, 4), tc: (3, 2, 2),
         mods: (pow: 0.0, guard: 1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (2, true),
         focus: (true, true, false),
-        "Cognitive TC_decide = 4 (compressed by D_cog); each net success strips -2 Guard (Control) from target on next exchange"
+        "Brisk Base TC 5 deceptive setup (D_cog compressed); strips -2 Guard per success and creates Minor/Clean Openings"
     ),
     tech!(
         Dodge, Maneuver, "Dodge (Evasive Slip / Sidestep / Dive)",
         domains: (true, true, true), reach: (0, 4), tc: (2, 4, 2),
         mods: (pow: 0.0, guard: 1, root: -1, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, false),
-        "Tempo + Control evasion: adds +floor(T_def / 2) to attacker delta_ext and shifts engagement Reach by +-1 step"
+        "Tempo + Control evasion: adds +floor(T_def / 2) to attacker delta_ext and shifts Engagement Measure by +-1 step"
     ),
     tech!(
         Escape, Maneuver, "Escape (Break Clinch / Slip Lock / Disengage)",
         domains: (true, true, false), reach: (0, 2), tc: (2, 5, 2),
         mods: (pow: 0.0, guard: 1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
-        "Contests max(T_def, F_def) + C_def vs. grappler C + F to shed Grab/Trap/Lock and open Reach by +1..+2 steps"
+        "Contests max(T_def, F_def) + C_def vs. grappler C + F to shed Grab/Trap/Lock and Disengage +1 step"
     ),
     tech!(
         Probe, Maneuver, "Probe (Range-Finding Check / Read Opponent)",
-        domains: (true, true, false), reach: (1, 4), tc: (3, 4, 2),
+        domains: (true, true, false), reach: (1, 4), tc: (2, 3, 2),
         mods: (pow: 0.35, guard: 2, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, false),
-        "Exploratory check (+2 Guard, D_cog compressed); gauges opponent envelope/morale and grants -2 delta_ext on next action"
+        "Brisk Base TC 5 exploratory check (+2 Guard, 0 Exertion in Neutral); reads opponent and creates Minor/Clean Openings"
     ),
     tech!(
         Root, Maneuver, "Root (Grounded Stance / Sprawl / Anchor)",
         domains: (true, true, false), reach: (0, 4), tc: (1, 5, 2),
         mods: (pow: 0.0, guard: 1, root: 4, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (false, true, true),
         "Force + Control grounding: adds +4 + floor(C / 2) to Effective Root (F + MMF) to stuff Takedowns, Throws, and Pushes"
     ),
@@ -398,6 +436,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         SnapShot, RangedShot, "Snap Shot (Hip-Fire / Point-Shoot)",
         domains: (false, false, true), reach: (1, 5), tc: (1, 5, 2),
         mods: (pow: 0.0, guard: 0, root: 0, pen: 0, rec: 0, dext: 2, acc: false),
+        skill: (1, false),
         focus: (true, true, false),
         "Fast CQB point-shoot (Base TC 6): beats slower draw/aim via Tempo, but +2 delta_ext and ignores positive weapon Acc"
     ),
@@ -405,6 +444,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         CombatSightedShot, RangedShot, "Combat Sighted Shot (Flash Sight Picture)",
         domains: (false, false, true), reach: (1, 6), tc: (2, 7, 2),
         mods: (pow: 0.0, guard: 1, root: 0, pen: 0, rec: 0, dext: 0, acc: false),
+        skill: (1, false),
         focus: (true, true, true),
         "Standard eye-level flash sight picture (Base TC 9): +1 Guard, +0 delta_ext, applies up to +1 weapon Acc"
     ),
@@ -412,6 +452,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         DeliberateAimedShot, RangedShot, "Deliberate Aimed Shot (Precision Sighted)",
         domains: (false, false, true), reach: (2, 8), tc: (4, 8, 2),
         mods: (pow: 0.0, guard: 0, root: 1, pen: 0, rec: 1, dext: -2, acc: true),
+        skill: (2, false),
         focus: (false, true, true),
         "Deliberate sighted fire (Base TC 12, D_cog compressed): -2 delta_ext aim bonus and unlocks full weapon Acc + Optic"
     ),
@@ -419,6 +460,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         ControlledDoubleTapBurst, RangedShot, "Controlled Double-Tap / Short Burst",
         domains: (false, false, true), reach: (1, 6), tc: (2, 7, 2),
         mods: (pow: 0.0, guard: 0, root: 1, pen: 0, rec: 2, dext: 0, acc: false),
+        skill: (2, false),
         focus: (true, true, true),
         "Fires 2-3 rounds (Base TC 9, +2 Recoil adder): requires Force >= R_eff to brace muzzle climb; +1 hit per 2 net successes"
     ),
@@ -426,6 +468,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         SuppressiveFullAuto, RangedShot, "Suppressive Full-Auto Zone",
         domains: (false, false, true), reach: (1, 6), tc: (2, 7, 2),
         mods: (pow: 0.0, guard: -1, root: 1, pen: 0, rec: 4, dext: 2, acc: false),
+        skill: (2, false),
         focus: (false, true, true),
         "Fires 5-15 rounds (Base TC 9, +4 Recoil adder): projects Suppression Morale Shock floor(F / 2) on beaten zone"
     ),
@@ -434,6 +477,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         BraceWeapon, RangedManeuver, "Brace / Rest Weapon (Bipod / Barricade / Prone)",
         domains: (false, false, true), reach: (1, 8), tc: (1, 4, 2),
         mods: (pow: 0.0, guard: 2, root: 3, pen: 0, rec: -3, dext: -1, acc: true),
+        skill: (1, false),
         focus: (false, true, true),
         "Plants firearm on cover/bipod/prone: slashes Effective Recoil R_eff by -3, Wobble by -1, and delta_ext by -1"
     ),
@@ -441,6 +485,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         CoverPeekSlicePie, RangedManeuver, "Cover Peek / Slice the Pie (Micro-Exposure)",
         domains: (false, false, true), reach: (1, 7), tc: (3, 5, 2),
         mods: (pow: 0.0, guard: 3, root: 1, pen: 0, rec: 0, dext: 0, acc: true),
+        skill: (2, false),
         focus: (true, true, false),
         "Exposes only eyes/muzzle around hard cover (TC_decide = 3): grants +3 Cover Guard (C_def) against return fire"
     ),
@@ -448,6 +493,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         BoundingShootOnMove, RangedManeuver, "Bounding Fire / Shoot on the Move",
         domains: (false, false, true), reach: (1, 5), tc: (2, 8, 2),
         mods: (pow: 0.0, guard: 0, root: -2, pen: 0, rec: 3, dext: 1, acc: false),
+        skill: (2, false),
         focus: (true, true, true),
         "Fires while advancing/displacing (+3 moving Recoil adder): requires Tempo to bound and Force to absorb moving recoil"
     ),
@@ -455,6 +501,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 30] = [
         OverwatchHoldSector, RangedManeuver, "Overwatch / Hold Sector (Triggered Release)",
         domains: (false, false, true), reach: (1, 8), tc: (2, 2, 1),
         mods: (pow: 0.0, guard: 2, root: 1, pen: 0, rec: 0, dext: 0, acc: true),
+        skill: (2, false),
         focus: (true, true, false),
         "Locks down a lane or doorway (4 setup ticks); triggers a 1-Tick reaction shot when a target crosses the sector"
     ),
@@ -571,6 +618,24 @@ pub struct TechniqueTriadEvalParams {
     pub weapon_acc: i32,
     /// Whether the firearm is currently braced (`BraceWeapon` active from current or prior tick).
     pub weapon_is_braced: bool,
+    /// Active close-quarters Combat Posture (`Neutral` by default).
+    pub posture: CombatPostureMode,
+    /// Current Opening (*Suki*) tier on the opponent (`None` by default).
+    pub opening_tier: OpeningTier,
+    /// Whether this strike/control targets a poised opponent (imposes `+2` naked penalty when `opening_tier == None`).
+    pub is_against_poised_opponent: bool,
+    /// Optional Martial Style specialization for skill-level technique gating.
+    pub martial_style: Option<MartialStyleId>,
+    /// Optional pre-resolved style access result (e.g. from cross-trained styles).
+    pub style_access_override: Option<TechniqueSkillAccessResult>,
+    /// Optional engagement Measure band for range-constrained legality checks.
+    pub measure: Option<MeasureBand>,
+    /// Ground role when `measure` is on the ground.
+    pub ground_role: GroundRole,
+    /// True when a ground-trained style waives the prone `-4` Tempo Cap penalty.
+    pub waives_ground_prone_penalty: bool,
+    /// Optional positional/crowding $\Delta_{\text{ext}}$ override from `evaluate_technique_measure_legality`.
+    pub positional_delta_ext_override: Option<i32>,
 }
 
 impl Default for TechniqueTriadEvalParams {
@@ -591,6 +656,15 @@ impl Default for TechniqueTriadEvalParams {
             weapon_recoil_r: 0,
             weapon_acc: 0,
             weapon_is_braced: false,
+            posture: CombatPostureMode::Neutral,
+            opening_tier: OpeningTier::None,
+            is_against_poised_opponent: false,
+            martial_style: None,
+            style_access_override: None,
+            measure: None,
+            ground_role: GroundRole::Standing,
+            waives_ground_prone_penalty: false,
+            positional_delta_ext_override: None,
         }
     }
 }
@@ -608,9 +682,13 @@ pub struct TechniqueTriadResolution {
     #[serde(flatten)]
     pub action_cost: TwoComponentActionCost,
     pub effective_tc: i32,
-    /// Effective centerline `Guard` ($C + \text{guard\_mod} + \text{weapon\_guard\_bonus}$).
+    /// Effective centerline `Guard` ($C + \text{guard\_mod} + \text{weapon\_guard\_bonus} + \text{posture\_guard\_mod}$).
     pub effective_guard: i32,
-    /// Effective grounded `Root` ($F + \text{MMF} + \text{root\_mod} + \text{root\_stance\_bonus}$).
+    /// Commitment Exposure incurred when executing a Strike/Control (`0` for Maneuvers/Intercepts).
+    pub commitment_exposure: i32,
+    /// Remaining Guard after Commitment Exposure ($\max(0, \text{effective\_guard} - \text{commitment\_exposure})$).
+    pub post_action_guard: i32,
+    /// Effective grounded `Root` ($F + \text{MMF} + \text{root\_mod} + \text{root\_stance\_bonus} + \text{posture\_root\_mod}$).
     pub effective_root: f64,
     /// Scaled melee Strike Impact ($\text{POW} \times \text{pow\_mult}_{\text{tech}} \times \text{pow\_mult}_{\text{wpn}} \times (F / B)$).
     pub strike_impact: f64,
@@ -632,6 +710,11 @@ pub struct TechniqueTriadResolution {
     pub ranged_effective_acc_bonus: i32,
     /// Total technique-level $\Delta_{\text{ext}}$ modifier (including `delta_ext_mod`, unbraced recoil, and negative/positive `Acc`).
     pub technique_delta_ext: i32,
+    pub posture: CombatPostureMode,
+    pub opening_tier: OpeningTier,
+    pub opening_tc_reduction: i32,
+    pub opening_delta_ext_bonus: i32,
+    pub style_access_status: TechniqueAccessStatus,
     pub exertion_marks_gained: i32,
     pub archetype_label: String,
 }
@@ -643,6 +726,7 @@ pub fn evaluate_technique_with_triad(
     params: &TechniqueTriadEvalParams,
 ) -> TechniqueTriadResolution {
     let spec = params.technique.spec();
+    let is_ranged = params.domain == CombatDomain::Ranged;
     let mut base_act = spec.base_tc_act;
     if params.domain == CombatDomain::ArmedMelee && params.armed_weapon_base_tc > 0 {
         // Armed Thrust is 1 tick faster than weapon Base TC; Armed Swing is 1 tick slower.
@@ -667,6 +751,70 @@ pub fn evaluate_technique_with_triad(
         ));
     }
 
+    if !is_ranged {
+        if !params
+            .posture
+            .is_allowed_under_morale(params.envelope.morale_state)
+        {
+            violations.push(format!(
+                "Combat posture '{}' is disallowed under {:?} morale.",
+                params.posture.label(),
+                params.envelope.morale_state
+            ));
+        }
+        if !params.posture.spec().allows_offensive_strikes
+            && matches!(
+                spec.category,
+                CombatMoveCategory::Strike | CombatMoveCategory::Control
+            )
+        {
+            violations.push(format!(
+                "{} is disallowed while in {} posture.",
+                spec.name,
+                params.posture.label()
+            ));
+        }
+    }
+
+    let style_access = params.style_access_override.clone().or_else(|| {
+        params
+            .martial_style
+            .map(|s| evaluate_technique_skill_access(s, params.skill_level_n, params.technique))
+    });
+    let (style_access_status, style_dext, style_tc_pen, style_exp_pen) = match &style_access {
+        Some(acc) => {
+            if !acc.allowed
+                && let Some(reason) = &acc.reason
+            {
+                violations.push(reason.clone());
+            }
+            (
+                acc.status,
+                acc.delta_ext_penalty,
+                acc.tc_decide_penalty,
+                acc.exposure_penalty,
+            )
+        }
+        None => (TechniqueAccessStatus::Unlocked, 0, 0, 0),
+    };
+
+    if let Some(measure) = params.measure {
+        let legality = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+            technique: params.technique,
+            measure,
+            ground_role: params.ground_role,
+            attacker_tech_reach_index: params.envelope.unarmed_reach_index,
+            defender_outer_reach_index: params.envelope.unarmed_reach_index,
+            weapon_max_reach: spec.max_reach,
+            opening_tier: params.opening_tier,
+        });
+        if !legality.legal
+            && let Some(reason) = legality.reason
+        {
+            violations.push(reason);
+        }
+    }
+
     let apply_cognitive_offset = spec.base_tc_decide >= 3
         || matches!(
             params.technique,
@@ -676,8 +824,8 @@ pub fn evaluate_technique_with_triad(
                 | CombatTechniqueId::CoverPeekSlicePie
         );
 
-    let action_cost = evaluate_combat_action_cost(CombatActionCostInput {
-        base_tc_decide: spec.base_tc_decide,
+    let mut action_cost = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: spec.base_tc_decide + style_tc_pen,
         base_tc_act: base_act,
         d_cog: params.envelope.d_cog,
         skill_level_n: params.skill_level_n,
@@ -688,8 +836,70 @@ pub fn evaluate_technique_with_triad(
         time_factor_params: &params.time_factor_params,
     });
 
-    let effective_guard =
-        (params.alloc.control + spec.guard_mod + params.weapon_guard_bonus).max(0);
+    let posture_spec = params.posture.spec();
+    let (melee_posture_guard_mod, melee_posture_root_mod, posture_attack_tc_mod) = if is_ranged {
+        (0, 0, 0)
+    } else {
+        let atk_tc = if matches!(
+            spec.category,
+            CombatMoveCategory::Strike | CombatMoveCategory::Control
+        ) {
+            posture_spec.attack_tc_mod
+        } else {
+            0
+        };
+        (
+            params
+                .posture
+                .effective_guard_mod(params.envelope.morale_state),
+            posture_spec.root_mod,
+            atk_tc,
+        )
+    };
+
+    let opening_tc_reduction = if is_ranged {
+        0
+    } else {
+        if params.opening_tier.collapses_tc_decide() {
+            action_cost.effective_tc_decide = 0;
+        }
+        params.opening_tier.tc_reduction()
+    };
+    let opening_delta_ext_bonus = if is_ranged {
+        0
+    } else {
+        params.opening_tier.delta_ext_bonus()
+    };
+
+    if !is_ranged {
+        let adjusted =
+            (action_cost.effective_total_tc + posture_attack_tc_mod - opening_tc_reduction)
+                .max(spec.min_floor_ticks);
+        action_cost.effective_total_tc = adjusted;
+        action_cost.wind_up_ticks = (action_cost.effective_tc_decide
+            + (action_cost.effective_tc_act + 1).div_euclid(2))
+        .min(adjusted);
+        action_cost.recovery_ticks = (adjusted - action_cost.wind_up_ticks).max(0);
+    }
+
+    let effective_guard = (params.alloc.control
+        + spec.guard_mod
+        + params.weapon_guard_bonus
+        + melee_posture_guard_mod)
+        .max(0);
+    let exposure_res = compute_commitment_exposure(crate::melee_engagement::CommitmentExposureInput {
+        technique: params.technique,
+        control_allocated: params.alloc.control,
+        force_allocated: params.alloc.force,
+        neutral_baseline_b: params.envelope.neutral_baseline_b,
+        tech_guard_mod: spec.guard_mod,
+        weapon_guard_bonus: params.weapon_guard_bonus,
+        posture_guard_mod: melee_posture_guard_mod,
+        opening_tier: params.opening_tier,
+        is_against_poised_opponent: !is_ranged && params.is_against_poised_opponent,
+        style_improvised_exposure: style_exp_pen,
+    });
+
     let root_stance_bonus = if params.technique == CombatTechniqueId::Root {
         f64::from(params.alloc.control.max(0).div_euclid(2))
     } else {
@@ -698,6 +908,7 @@ pub fn evaluate_technique_with_triad(
     let effective_root = (f64::from(params.alloc.force)
         + params.envelope.momentum_mass_factor_mmf
         + f64::from(spec.root_mod)
+        + f64::from(melee_posture_root_mod)
         + root_stance_bonus)
         .max(0.0);
 
@@ -778,9 +989,65 @@ pub fn evaluate_technique_with_triad(
     } else {
         0
     };
+    let naked_delta_ext = if !is_ranged
+        && params.is_against_poised_opponent
+        && params.opening_tier == OpeningTier::None
+        && matches!(
+            spec.category,
+            CombatMoveCategory::Strike | CombatMoveCategory::Control
+        ) {
+        2
+    } else {
+        0
+    };
+    let prone_ground_penalty = if !is_ranged
+        && params
+            .measure
+            .is_some_and(|m| matches!(m, MeasureBand::GroundNeutral | MeasureBand::GroundAdvantage))
+        && !params.waives_ground_prone_penalty
+        && matches!(spec.category, CombatMoveCategory::Strike | CombatMoveCategory::Control)
+    {
+        1
+    } else {
+        0
+    };
+    let positional_dext = if is_ranged {
+        0
+    } else {
+        params.positional_delta_ext_override.unwrap_or(0)
+    };
     let technique_delta_ext = spec.delta_ext_mod + ranged_unbraced_dispersion_delta_ext
         - ranged_effective_acc_bonus
-        + brace_aim_bonus;
+        + brace_aim_bonus
+        + opening_delta_ext_bonus
+        + naked_delta_ext
+        + style_dext
+        + prone_ground_penalty
+        + positional_dext;
+
+    let exertion_marks_gained = if is_ranged {
+        triad_eval.exertion_marks_gained
+    } else if params.posture == CombatPostureMode::Neutral
+        && matches!(
+            params.technique,
+            CombatTechniqueId::Probe | CombatTechniqueId::Feint
+        )
+        && params.alloc.tempo * 4 <= params.envelope.caps.tempo * 3
+        && params.alloc.force * 4 <= params.envelope.caps.force * 3
+    {
+        0
+    } else if params.posture == CombatPostureMode::Aggressive
+        && matches!(
+            spec.category,
+            CombatMoveCategory::Strike | CombatMoveCategory::Control
+        )
+    {
+        triad_eval.exertion_marks_gained + 1
+    } else if params.posture == CombatPostureMode::Defensive {
+        (triad_eval.exertion_marks_gained - 1).max(0)
+    } else {
+        triad_eval.exertion_marks_gained
+    };
 
     TechniqueTriadResolution {
         technique: params.technique,
@@ -792,6 +1059,8 @@ pub fn evaluate_technique_with_triad(
         effective_tc: action_cost.effective_total_tc,
         action_cost,
         effective_guard,
+        commitment_exposure: exposure_res.total_exposure,
+        post_action_guard: exposure_res.post_action_guard,
         effective_root,
         strike_impact,
         effective_pen_mod: spec.pen_mod,
@@ -803,7 +1072,12 @@ pub fn evaluate_technique_with_triad(
         ranged_unbraced_dispersion_delta_ext,
         ranged_effective_acc_bonus,
         technique_delta_ext,
-        exertion_marks_gained: triad_eval.exertion_marks_gained,
+        posture: params.posture,
+        opening_tier: params.opening_tier,
+        opening_tc_reduction,
+        opening_delta_ext_bonus,
+        style_access_status,
+        exertion_marks_gained,
         archetype_label: triad_eval.archetype_label,
     }
 }
@@ -819,6 +1093,14 @@ pub struct TechniqueExchangeContext {
     pub attacker_net_successes: i32,
     /// Target's active Armor Damage Reduction / Penetration Resistance (`PR` or `BTD`).
     pub defender_armor_dr: i32,
+    /// Unified Standing + Ground Measure band (`Pocket` by default).
+    pub measure: MeasureBand,
+    pub attacker_posture: CombatPostureMode,
+    pub defender_posture: CombatPostureMode,
+    pub opening_tier: OpeningTier,
+    pub attacker_reach_index: Option<i32>,
+    pub defender_reach_index: Option<i32>,
+    pub defender_cornered: bool,
 }
 
 impl Default for TechniqueExchangeContext {
@@ -830,6 +1112,13 @@ impl Default for TechniqueExchangeContext {
             defender_has_keep_out_weapon: false,
             attacker_net_successes: 1,
             defender_armor_dr: 0,
+            measure: MeasureBand::Pocket,
+            attacker_posture: CombatPostureMode::Neutral,
+            defender_posture: CombatPostureMode::Neutral,
+            opening_tier: OpeningTier::None,
+            attacker_reach_index: None,
+            defender_reach_index: None,
+            defender_cornered: false,
         }
     }
 }
@@ -852,12 +1141,19 @@ pub struct TechniqueExchangeOutcome {
     pub target_trapped_or_grabbed: bool,
     /// Limb/Control ceiling slash inflicted by `Lock` or `Trap`.
     pub target_control_cap_slash: i32,
-    /// Whether the defender **Seizes the Initiative** on a failed attack (`!attack_succeeded && defender_guard > attacker_guard`).
+    /// Whether the defender **Seizes the Initiative** on a failed attack (`!attack_succeeded && defender_guard > attacker_post_action_guard`).
     pub defender_seizes_initiative: bool,
     /// Extra recovery ticks imposed on the attacker when the defender Seizes the Initiative (doubled on `Parry`!).
     pub attacker_recovery_tick_penalty: i32,
     /// Guard (`Control`) stripped from the defender on the next exchange by `Feint` or `Probe`.
     pub next_exchange_defender_guard_strip: i32,
+    pub attacker_post_action_guard: i32,
+    pub reach_blitz_triggered: bool,
+    pub reflex_counter_triggered: bool,
+    pub reflex_counter_trigger: Option<ReflexCounterTrigger>,
+    pub counter_opening_awarded: OpeningTier,
+    pub attacker_next_opening: OpeningTier,
+    pub defender_exertion_recovered: i32,
     pub outcome_summary: String,
 }
 
@@ -869,28 +1165,63 @@ pub fn resolve_technique_exchange(
     defender: &TechniqueTriadResolution,
     ctx: &TechniqueExchangeContext,
 ) -> TechniqueExchangeOutcome {
+    let att_idx = ctx.attacker_reach_index.unwrap_or(ctx.attacker_reach * 2);
+    let def_idx = ctx.defender_reach_index.unwrap_or(ctx.defender_reach * 2);
+    let reach_blitz_triggered = ctx.measure == MeasureBand::OuterEdge
+        && matches!(
+            attacker.category,
+            CombatMoveCategory::Strike | CombatMoveCategory::Control
+        )
+        && att_idx < def_idx;
+
     let reach_clinch_delta_ext = compute_reach_and_clinch_delta_ext(
         ctx.attacker_reach,
         ctx.defender_reach,
-        ctx.in_clinch,
+        ctx.in_clinch || ctx.measure == MeasureBand::Clinch,
         attacker.alloc.tempo,
         defender.alloc.tempo,
         ctx.defender_has_keep_out_weapon,
     );
 
     let guard_delta = (defender.effective_guard - attacker.alloc.control).max(0);
-    let total_delta_ext_on_attacker = guard_delta
+    let cornered_pen = if ctx.defender_cornered && defender.technique == CombatTechniqueId::Dodge
+    {
+        -1
+    } else {
+        0
+    };
+    let total_delta_ext_on_attacker = (guard_delta
         + defender.dodge_evasion_delta_ext
         + reach_clinch_delta_ext
-        + attacker.technique_delta_ext;
+        + attacker.technique_delta_ext
+        + cornered_pen)
+        .max(-8);
 
     let net_s = ctx.attacker_net_successes;
     let attack_succeeded = net_s > 0;
 
+    let is_committed_attack = matches!(
+        attacker.category,
+        CombatMoveCategory::Strike | CombatMoveCategory::Control
+    );
+    let is_naked_attack = is_committed_attack && ctx.opening_tier == OpeningTier::None;
+
+    let counter_window = evaluate_reflex_counter_window(ReflexCounterInput {
+        reach_blitz: reach_blitz_triggered,
+        is_naked_attack,
+        attack_succeeded,
+        attacker_net_successes: net_s,
+        attacker_commitment_exposure: attacker.commitment_exposure,
+        attacker_post_action_guard: attacker.post_action_guard,
+        defender_effective_guard: defender.effective_guard,
+        defender_posture: ctx.defender_posture,
+        defender_technique: defender.technique,
+    });
+
     let defender_seizes_initiative =
-        !attack_succeeded && defender.effective_guard > attacker.effective_guard;
+        !attack_succeeded && defender.effective_guard > attacker.post_action_guard;
     let attacker_recovery_tick_penalty = if defender_seizes_initiative {
-        (defender.effective_guard - attacker.effective_guard) * defender.parry_counter_multiplier
+        (defender.effective_guard - attacker.post_action_guard) * defender.parry_counter_multiplier
     } else {
         0
     };
@@ -962,6 +1293,37 @@ pub fn resolve_technique_exchange(
             CombatTechniqueId::Probe => 2,
             _ => 0,
         }
+    };
+
+    let attacker_next_opening = if !attack_succeeded {
+        OpeningTier::None
+    } else if matches!(
+        attacker.technique,
+        CombatTechniqueId::Probe | CombatTechniqueId::Feint
+    ) {
+        if net_s >= 2 {
+            OpeningTier::Clean
+        } else {
+            OpeningTier::Minor
+        }
+    } else if (attacker.technique == CombatTechniqueId::Punch && attacker.commitment_exposure <= 2)
+        || matches!(
+            attacker.technique,
+            CombatTechniqueId::Trap | CombatTechniqueId::Grab
+        )
+    {
+        OpeningTier::Minor
+    } else {
+        OpeningTier::None
+    };
+
+    let defender_exertion_recovered = if ctx.defender_posture == CombatPostureMode::Defensive
+        && defender.technique != CombatTechniqueId::Block
+        && (!attack_succeeded || attacker.commitment_exposure >= 3)
+    {
+        1
+    } else {
+        0
     };
 
     let net_impact_trauma = if attack_succeeded && attacker.strike_impact > 0.0 {
@@ -1043,6 +1405,13 @@ pub fn resolve_technique_exchange(
         defender_seizes_initiative,
         attacker_recovery_tick_penalty,
         next_exchange_defender_guard_strip,
+        attacker_post_action_guard: attacker.post_action_guard,
+        reach_blitz_triggered,
+        reflex_counter_triggered: counter_window.triggered,
+        reflex_counter_trigger: counter_window.trigger,
+        counter_opening_awarded: counter_window.counter_opening,
+        attacker_next_opening,
+        defender_exertion_recovered,
         outcome_summary,
     }
 }

@@ -13,6 +13,7 @@ pub use crate::wasm_client::map_3d_input::*;
 pub use crate::wasm_client::map_3d_wgpu::*;
 pub use crate::wasm_client::map_edge_edit::*;
 pub use crate::wasm_client::map_editor::*;
+pub use crate::wasm_client::map_token_spawner::*;
 pub use crate::wasm_client::map_vault::*;
 pub use satya_3d_assets::{
     DioramaLightingPreset, DioramaShaderMode, MapInteractionMode, TerrainBrush,
@@ -101,6 +102,10 @@ pub struct TacticalMapUiState {
     pub active_session_map_backup: Option<GmMapUpdateRequest>,
     /// `true` when the server broadcast a newer session map while `draft_mode` was active.
     pub session_map_updated_while_drafting: bool,
+    /// `true` when the Add Miniature drawer (`#map-token-spawner-panel`) is expanded.
+    pub token_spawner_open: bool,
+    /// When `Some`, the next left-click on the map places this miniature at the clicked location.
+    pub pending_token_spawn: Option<PendingTokenSpawn>,
 }
 
 impl Default for TacticalMapUiState {
@@ -145,6 +150,8 @@ impl Default for TacticalMapUiState {
             draft_mode: false,
             active_session_map_backup: None,
             session_map_updated_while_drafting: false,
+            token_spawner_open: false,
+            pending_token_spawn: None,
         };
         st.recompute_overlays();
         st
@@ -546,6 +553,7 @@ pub fn refresh_map_dom_and_wgpu() {
         sel_preset,
         sel_stance,
         sel_color,
+        sel_vis,
         sel_wpn,
         edit_on,
         prop_brush,
@@ -560,7 +568,7 @@ pub fn refresh_map_dom_and_wgpu() {
         let chips = format_selectable_token_chips_html(&ui.map, ui.selected_entity_id.as_deref());
         let hud = format_map_tactical_hud_html(ui);
         let floor_bar = format_map_floor_switcher_html(&ui.map, ui.selected_entity_id.as_deref());
-        let (preset, stance, color) = ui
+        let (preset, stance, color, vis_str) = ui
             .selected_entity_id
             .as_deref()
             .and_then(|id| ui.map.tokens.iter().find(|t| t.entity_id == id))
@@ -571,13 +579,19 @@ pub fn refresh_map_dom_and_wgpu() {
                     .visual_for(&tok.entity_id)
                     .map_or("standing", |v| v.stance_pose.as_wire_str())
                     .to_string();
-                (p, norm_s, c)
+                let v_str = if tok.visibility == MessageVisibility::GmOnly {
+                    "GM_ONLY"
+                } else {
+                    "PUBLIC"
+                };
+                (p, norm_s, c, v_str)
             })
             .unwrap_or_else(|| {
                 (
                     "civilian_unarmed".to_string(),
                     "standing".to_string(),
                     "#38bdf8".to_string(),
+                    "PUBLIC",
                 )
             });
         (
@@ -588,6 +602,7 @@ pub fn refresh_map_dom_and_wgpu() {
             preset,
             stance,
             color,
+            vis_str,
             ui.selected_weapon_id.clone(),
             ui.interaction_mode == MapInteractionMode::EditTerrain,
             ui.edit_prop_brush,
@@ -611,6 +626,7 @@ pub fn refresh_map_dom_and_wgpu() {
     set_select_value("map-token-model-select", &sel_preset);
     set_select_value("map-token-stance-select", &sel_stance);
     set_input_value("map-token-color", &sel_color);
+    set_select_value("map-token-visibility-select", sel_vis);
     set_display(
         "map-prop-brush-wrap",
         if edit_on { "inline-flex" } else { "none" },
@@ -658,6 +674,7 @@ pub fn refresh_map_dom_and_wgpu() {
     crate::wasm_client::map_editor::sync_map_editor_dom();
     crate::wasm_client::map_vault::sync_map_vault_dom();
     sync_map_draft_dom();
+    crate::wasm_client::map_token_spawner::sync_map_token_spawner_dom();
 }
 
 /// Syncs `#btn-map-fov-toggle` label and highlight state from [`TacticalMapUiState`].

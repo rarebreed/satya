@@ -40,6 +40,8 @@ impl MacroZoneFamily {
         match preset {
             SectorPreset::DowntownCommercial
             | SectorPreset::UrbanCrossroads
+            | SectorPreset::UrbanBackAlley
+            | SectorPreset::ParkingGarage
             | SectorPreset::ShoppingPlaza
             | SectorPreset::ShoppingMall
             | SectorPreset::FastFoodRestaurant

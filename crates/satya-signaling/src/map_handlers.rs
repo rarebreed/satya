@@ -363,13 +363,22 @@ pub(crate) async fn execute_token_move(
             )));
         }
 
-        let current_floor = map.token_floor(&req.entity_id);
         let existing_pos = map
             .tokens
             .iter()
             .find(|t| t.entity_id == req.entity_id)
             .map(|t| map.token_pos_cm(t));
-        let target_floor = req.to_floor.unwrap_or(current_floor);
+        let target_floor = if existing_pos.is_some() {
+            req.to_floor
+                .unwrap_or_else(|| map.token_floor(&req.entity_id))
+        } else {
+            req.to_floor.unwrap_or(map.active_floor)
+        };
+        let current_floor = if existing_pos.is_some() {
+            map.token_floor(&req.entity_id)
+        } else {
+            target_floor
+        };
 
         let (final_x_cm, final_y_cm) =
             if target_floor == map.active_floor && target_floor == current_floor {

@@ -238,6 +238,8 @@ pub async fn insert_character_asset(
 pub struct LoadedCharacterAsset {
     /// Account ID of the asset owner.
     pub owner_user_id: String,
+    /// Asset classification (`PORTRAIT_IMAGE`, `TACTICAL_TOKEN`, `DOSSIER_PDF`, `MODEL_3D_GLB`).
+    pub asset_kind: CharacterAssetKind,
     /// Original sanitized MIME type stored at upload time.
     pub raw_mime_type: String,
     /// Original sanitized filename.
@@ -253,7 +255,7 @@ pub async fn load_character_asset(
     asset_id: &str,
 ) -> Result<Option<LoadedCharacterAsset>, StoreError> {
     let row = sqlx::query(
-        "SELECT owner_user_id, mime_type, filename, blob_data FROM character_assets WHERE character_id = ?1 AND asset_id = ?2",
+        "SELECT owner_user_id, asset_kind, mime_type, filename, blob_data FROM character_assets WHERE character_id = ?1 AND asset_id = ?2",
     )
     .bind(character_id)
     .bind(asset_id)
@@ -262,8 +264,10 @@ pub async fn load_character_asset(
     let Some(r) = row else {
         return Ok(None);
     };
+    let kind_raw: String = r.try_get("asset_kind").unwrap_or_default();
     Ok(Some(LoadedCharacterAsset {
         owner_user_id: r.try_get("owner_user_id").unwrap_or_default(),
+        asset_kind: CharacterAssetKind::from_code_str(&kind_raw),
         raw_mime_type: r
             .try_get("mime_type")
             .unwrap_or_else(|_| "application/octet-stream".to_string()),
@@ -274,7 +278,41 @@ pub async fn load_character_asset(
     }))
 }
 
-/// Emits a `CharacterSheetEvent` (`v4`) to Apache Iggy topic `character-sheets`, frames `.satyachar`,
+/// Returns `true` when `user_id` participates in a session where `character_id` is bound
+/// (either via `session_participants.character_id` or `session_characters.character_id`).
+pub async fn user_shares_session_with_character(
+    pool: &SqlitePool,
+    user_id: &str,
+    character_id: &str,
+) -> bool {
+    sqlx::query_scalar::<_, i64>(
+        r#"
+        SELECT 1
+        FROM session_participants viewer
+        WHERE viewer.user_id = ?2
+          AND (
+            EXISTS (
+              SELECT 1 FROM session_participants owner_p
+              WHERE owner_p.session_id = viewer.session_id AND owner_p.character_id = ?1
+            )
+            OR EXISTS (
+              SELECT 1 FROM session_characters sc
+              WHERE sc.session_id = viewer.session_id AND sc.character_id = ?1
+            )
+          )
+        LIMIT 1
+        "#,
+    )
+    .bind(character_id)
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .is_some()
+}
+
+/// Emits a `CharacterSheetEvent` (`v5`) to Apache Iggy topic `character-sheets`, frames `.satyachar`,
 /// mirrors it to local disk, and returns `(local_file_path, satyachar_base64)`.
 pub async fn emit_and_mirror_character_bundle(
     storage: &EventLogRouter,
@@ -291,7 +329,7 @@ pub async fn emit_and_mirror_character_bundle(
     let meta = storage.registry().build_metadata(
         seq,
         subjects::CHARACTER_SHEET,
-        4,
+        5,
         sid,
         SessionMode::Ttrpg,
     )?;
@@ -306,7 +344,7 @@ pub async fn emit_and_mirror_character_bundle(
     };
     let framed = storage
         .registry()
-        .encode_framed(subjects::CHARACTER_SHEET, 4, &ev)?;
+        .encode_framed(subjects::CHARACTER_SHEET, 5, &ev)?;
     storage.log_character_sheet(&ev).await?;
 
     let local_file_path = write_local_bundle(

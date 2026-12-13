@@ -234,19 +234,21 @@ INTERIOR_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
         prop_kind_code="ROUND_TABLE",
         filename="round_table.webp",
         label="Bistro Table & Chairs",
-        base_w_cells=1,
+        base_w_cells=2,
         base_h_cells=1,
-        target_w_px=256,
+        target_w_px=512,
         target_h_px=256,
         aspect_ratio="1:1",
         prompt=prop_prompt(
-            "Small circular bistro / cafe table centered on a square canvas with two "
-            "or three compact curved chairs tucked neatly around it, seen straight down."
+            "Small circular bistro / cafe table centered on a square canvas with EXACTLY TWO "
+            "compact café chairs tucked neatly on opposite LEFT and RIGHT sides (horizontal East-West "
+            "axis only; NO top/bottom chairs, NO 4-chair layout, NO diagonal placement). Tabletop "
+            "diameter is ~60% of the total horizontal width, seen strictly 90-degree straight down."
         ),
         variant_directives=(
-            "Round marble-top bistro table with brass rim, coffee cup, and two dark bentwood chairs.",
-            "Warm oak pub table with two amber pint glasses and two black steel bar-style chairs.",
-            "Painted sage-green café table with small vase and two woven wicker chairs.",
+            "Small round marble-top bistro table with brass rim, single coffee cup, and EXACTLY TWO dark bentwood chairs at left and right.",
+            "Small warm oak pub table with two amber pint glasses and EXACTLY TWO compact black steel bar chairs at left and right.",
+            "Small painted sage-green café table with tiny bud vase and EXACTLY TWO compact woven wicker chairs at left and right.",
         ),
     ),
     PropSpriteSpec(
@@ -466,11 +468,12 @@ INTERIOR_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
         prop_kind_code="BAR_COUNTER",
         filename="bar_counter.webp",
         label="Continuous Long Bar Counter",
-        base_w_cells=3,
+        base_w_cells=2,
         base_h_cells=1,
-        target_w_px=768,
+        target_w_px=512,
         target_h_px=256,
         aspect_ratio="16:9",
+        pad_frac=0.0,
         prompt=prop_prompt(
             "Wide horizontal continuous straight tavern & lounge bar counter section (3x wider than tall, "
             "edge-to-edge full-bleed LEFT to RIGHT with open straight plank ends and ZERO end-caps so segments "
@@ -481,7 +484,7 @@ INTERIOR_PROP_SPECS: tuple[PropSpriteSpec, ...] = (
         ),
         variant_directives=(
             "Continuous dark mahogany bar slab edge-to-edge horizontally with brass draft tap tower and bar mat.",
-            "Continuous reclaimed oak tavern bar slab edge-to-edge horizontally with rubber drip mats and amber pint glasses.",
+            "Full-depth continuous reclaimed oak tavern bar slab (filling the full 3:1 band height) edge-to-edge horizontally with ZERO left/right end-caps, rubber drip mats, and amber pint glasses.",
             "Continuous sleek charcoal marble & brushed-steel cocktail bar slab edge-to-edge with silver speed-rail and martini glasses.",
         ),
     ),

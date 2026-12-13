@@ -126,7 +126,9 @@ pub fn format_map_hover_tooltip_html(ins: &MapHoverInspection) -> String {
 /// including idle sector guidance when the cursor is not over the map and active weapon ballistics.
 #[must_use]
 pub fn format_map_inspect_popup_html(ui: &TacticalMapUiState) -> String {
-    let foot = if ui.inspect_mode_pinned {
+    let foot = if crate::wasm_client::tutorial::is_tutorial_mode_active() {
+        "Tutorial Hover Inspect · move cursor over tokens, cover, or walls"
+    } else if ui.inspect_mode_pinned {
         "Inspect Pinned [I] · press I or click Inspect to close"
     } else {
         "Holding [Alt] · release Alt to hide"
@@ -244,6 +246,7 @@ pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32)
         let mut aim_changed = false;
         if ui.ctrl_aim_held
             && !crate::wasm_client::map_editor::is_editor_active()
+            && !crate::wasm_client::tutorial::is_tutorial_mode_active()
             && let Some(sel_id) = ui.selected_entity_id.as_deref()
             && ui.map.token_floor(sel_id) == ui.map.active_floor
             && let Some(tok) = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)
@@ -378,6 +381,11 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
         return;
     }
     if !is_maps_pane_active() {
+        return;
+    }
+    if ev.key() == "Escape" && crate::wasm_client::map_token_spawner::is_token_click_place_armed() {
+        ev.prevent_default();
+        crate::wasm_client::map_token_spawner::cancel_token_click_place_mode();
         return;
     }
     if crate::wasm_client::map_editor::handle_editor_keydown(ev) {

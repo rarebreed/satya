@@ -81,7 +81,7 @@ pub fn build_character_summary_digest(
     to_py_object(py, &engine_build_summary_digest(&record))
 }
 
-/// Resolves canonical Satya skills (`141` skills across `10` categories) for an optional character sheet.
+/// Resolves canonical Satya skills (`143` skills across `10` categories) for an optional character sheet.
 #[pyfunction]
 #[pyo3(signature = (character=None, category="", query=""))]
 pub fn query_character_skills_digest(

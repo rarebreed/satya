@@ -85,7 +85,7 @@ define_coded_enum! {
     /// Canonical procedural sector layout presets for `1.0m` tactical battlemaps.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
     #[serde(rename_all = "snake_case")]
-    pub enum SectorPreset [count = 32] {
+    pub enum SectorPreset [count = 34] {
         #[default]
         ResidentialApartment => {
             code: "residential_apartment",
@@ -279,6 +279,18 @@ define_coded_enum! {
             subtitle: "Automated courier logistics warehouse adjoining a fenced 500 kV electrical substation yard and cooling shelter",
             aliases: ["logistics_depot", "substation", "wet_bulb", "wet_bulb_block", "brownout_depot"],
         },
+        UrbanBackAlley => {
+            code: "urban_back_alley",
+            label: "Urban Back Alley & Service Corridor",
+            subtitle: "Tight urban service alley between brick tenements with dumpsters, trash piles, fire escapes, pad transformers & wiring junction boxes",
+            aliases: ["alley", "back_alley", "alleyway", "service_alley", "urban_alley"],
+        },
+        ParkingGarage => {
+            code: "parking_garage",
+            label: "Multi-Level Parking Garage",
+            subtitle: "Reinforced concrete parking deck (1F + 2F) with structural pillars, parked vehicles, concrete ramps, booth & compact switchback stairwell core",
+            aliases: ["parking_deck", "parking_structure", "garage", "car_park", "parkade"],
+        },
     }
 }
 
@@ -289,7 +301,7 @@ pub struct SectorPresetGroup {
     pub presets: &'static [SectorPreset],
 }
 
-/// Canonical grouped `<optgroup>` hierarchy covering all `32` [`SectorPreset`] variants without overlap.
+/// Canonical grouped `<optgroup>` hierarchy covering all `34` [`SectorPreset`] variants without overlap.
 pub const SECTOR_PRESET_GROUPS: &[SectorPresetGroup] = &[
     SectorPresetGroup {
         label: "Awakened 2035 Venues",
@@ -304,6 +316,8 @@ pub const SECTOR_PRESET_GROUPS: &[SectorPresetGroup] = &[
         label: "Urban & Commercial",
         presets: &[
             SectorPreset::UrbanCrossroads,
+            SectorPreset::UrbanBackAlley,
+            SectorPreset::ParkingGarage,
             SectorPreset::DowntownCommercial,
             SectorPreset::ShoppingPlaza,
             SectorPreset::ShoppingMall,
@@ -363,6 +377,7 @@ enum PresetGeneratorKind {
     Zoning,
     Awakened,
     Restaurant,
+    UrbanCqb,
     CivicRetail,
     AgroIndustrial,
 }
@@ -456,6 +471,12 @@ impl SectorPreset {
             Self::SatyangSafehouse => SectorPresetSpec::new(G::Awakened, (24, 18), true, false),
             Self::BrownoutLogisticsDepot => {
                 SectorPresetSpec::new(G::Awakened, (48, 36), true, false)
+            }
+            Self::UrbanBackAlley => {
+                SectorPresetSpec::new(G::UrbanCqb, (24, 18), true, false)
+            }
+            Self::ParkingGarage => {
+                SectorPresetSpec::new(G::UrbanCqb, (24, 18), true, true)
             }
         }
     }
@@ -950,6 +971,33 @@ const SECTOR_PRESET_RULES: &[PresetRule] = &[
         &[],
     ),
     rule(
+        SectorPreset::UrbanBackAlley,
+        &[
+            "urban_back_alley",
+            "back alley",
+            "alleyway",
+            "service alley",
+            "fire escape",
+            "alley",
+        ],
+        &[],
+        &[],
+    ),
+    rule(
+        SectorPreset::ParkingGarage,
+        &[
+            "parking_garage",
+            "parking garage",
+            "parking deck",
+            "parking structure",
+            "car park",
+            "parkade",
+            "switchback stairwell",
+        ],
+        &["garage"],
+        &[],
+    ),
+    rule(
         SectorPreset::UrbanCrossroads,
         &[
             "urban_crossroads",
@@ -1056,6 +1104,9 @@ pub fn generate_procedural_sector_with_options(
         }
         PresetGeneratorKind::Restaurant => {
             crate::map_gen_restaurants::generate_restaurant_sector(preset, w, h, seed)
+        }
+        PresetGeneratorKind::UrbanCqb => {
+            crate::map_gen_urban_cqb::generate_urban_cqb_sector(preset, w, h, seed)
         }
         PresetGeneratorKind::CivicRetail => {
             crate::map_gen_civic_retail::generate_civic_or_retail_sector(preset, w, h, seed)

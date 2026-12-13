@@ -160,7 +160,9 @@ pub const fn prop_acoustic_override(kind: PropKind) -> Option<AcousticSurfaceKin
         PropKind::ElevatedCatwalk | PropKind::StreetDebris | PropKind::DroneDockPad => {
             Some(AcousticSurfaceKind::BrokenGlassOrMetalGrate)
         }
-        PropKind::Stairwell => Some(AcousticSurfaceKind::HardwoodOrCreakyStairs),
+        PropKind::Stairwell | PropKind::SwitchbackStairwell | PropKind::FireEscapeStairs => {
+            Some(AcousticSurfaceKind::HardwoodOrCreakyStairs)
+        }
         _ => None,
     }
 }
@@ -810,10 +812,10 @@ fn inspect_surface_layer(
                     _ => "Vertical Transit · Connects Adjacent Floors",
                 }
                 .to_owned(),
-                if p.kind == PropKind::Stairwell {
-                    "Stairwell Access"
-                } else {
-                    "Elevator Access"
+                match p.kind {
+                    PropKind::Stairwell => "Stairwell Access",
+                    PropKind::SwitchbackStairwell => "Switchback Stairwell",
+                    _ => "Elevator Access",
                 },
                 0,
             )

@@ -110,6 +110,14 @@ Skeptics also ask why Sundaland smelters abandoned wood charcoal for liquid alga
 
 ![Closed-Loop Sundaland Foundry — Volcanic-stone and terracotta water-curtain wet scrubbers venting clean vapor beside cast tin and bronze ingots, a compact electrolytic copper bath, and an algal bio-oil press](../../assets/80_sundaland_wet_scrubber_foundry_biooil_style_b.jpg#half)
 
+> [!SIDEBAR] Real-World Precedent: Ancient Aqueous Chemistry & Precision Micro-Metallurgy
+> Wet-chemistry metalworking and micro-alloying without coal-fired blast furnaces are well-documented in real-world archaeometallurgy—most strikingly along the Pacific rim:
+>
+> 1. **Moche / Loma Negra Electrochemical Plating (`~100–600 CE`, Coastal Peru)**: Goldsmiths produced uniform **`0.5–2 µm`** gold films on copper via **aqueous electrochemical replacement plating**, dissolving gold in natural corrosive mineral-salt baths (common salt, saltpeter, and alum) and chemically depositing it without mercury or electric batteries.
+> 2. **La Tolita–Tumaco Platinum–Gold Sintering (`~400 BCE–400 CE`, Coastal Ecuador & Colombia)**: Artisans worked alluvial **platinum** (`1,768 °C` melting point) **`~1,500–2,000` years before Europe** by mixing platinum grains with molten gold (`1,064 °C`) and repeatedly hammering and annealing the mix via liquid-phase sintering.
+>
+> Together, these historical traditions confirm that precision aqueous metallurgy and micro-alloying do not require industrial smokestacks—while gold's chemical nobility and lack of a $^{14}\text{C}$ or luminescence clock mean any unstratified surviving piece (much like river-dredged finds from Sumatra's Musi River) blends seamlessly into later Nusantara catalogs.
+
 ### 2.2 Earthquakes, Pyroclastics & Tropical Weathering: Where Did the Quarries Go?
 
 Even if Sundaland built with stone, basalt, and terracotta rather than steel skyscrapers, skeptics still ask: *"Why aren't Sumatra, Java, and Borneo dotted with giant Ice Age stone quarries?"* Three geological forces specific to Maritime Southeast Asia erase surface quarries far faster than in Egypt or Anatolia:

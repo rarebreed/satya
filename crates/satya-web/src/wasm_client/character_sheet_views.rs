@@ -652,6 +652,11 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
     } else {
         String::new()
     };
+    let miniature_html = if show_all || sheet.section_filter == "STATUS" {
+        format_character_miniature_bar_html(sheet)
+    } else {
+        String::new()
+    };
     let badge_html =
         format_verification_badge_with_id_html(sheet, Some("char-sheet-banner-verification-badge"));
     let faction_pill_html = sheet
@@ -721,6 +726,7 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
                 </div>
             </div>
 
+            {miniature_html}
             {status_html}
             {stats_html}
             {skills_html}
@@ -742,5 +748,119 @@ pub fn format_character_sheet_html(sheet: &CharacterSheetState) -> String {
         ft = derived.ft_fatigue_threshold,
         wsr = derived.wsr_wound_shock_resistance,
         cmp = derived.cmp_social_composure_threshold,
+    )
+}
+
+/// Formats the Battlemap Miniature assignment bar inside `#notebook-pane-character` so players
+/// can choose a default figure, tint color, upload a 2D token / `.glb` asset, or place the
+/// character directly onto the active tactical map.
+#[must_use]
+pub fn format_character_miniature_bar_html(sheet: &CharacterSheetState) -> String {
+    let selected_preset = sheet.miniature_preset.as_deref().unwrap_or("");
+    let (_, resolved_color, portrait_url) = sheet.resolved_miniature_spec("", "#38bdf8");
+    let has_glb = sheet
+        .assets
+        .iter()
+        .any(|a| a.asset_kind == satya_schema::CharacterAssetKind::Model3dGlb);
+
+    let mut options_html = format!(
+        r#"<option value=""{}>Auto (Infer from Role)</option>"#,
+        if selected_preset.is_empty() {
+            " selected"
+        } else {
+            ""
+        }
+    );
+    for &group_label in satya_schema::TOKEN_FIGURE_GROUPS {
+        let mut group_opts = String::new();
+        for meta in satya_schema::TOKEN_FIGURE_PRESETS
+            .iter()
+            .filter(|m| m.group == group_label)
+        {
+            let sel = if selected_preset == meta.preset {
+                " selected"
+            } else {
+                ""
+            };
+            group_opts.push_str(&format!(
+                r#"<option value="{}"{sel}>{}</option>"#,
+                escape_html(meta.preset),
+                escape_html(meta.label),
+            ));
+        }
+        options_html.push_str(&format!(
+            r#"<optgroup label="{}">{group_opts}</optgroup>"#,
+            escape_html(group_label)
+        ));
+    }
+    let mut legacy_opts = String::new();
+    for &(val, short_label, _) in satya_schema::TOKEN_LEGACY_3D_RIG_OPTIONS {
+        let sel = if selected_preset == val {
+            " selected"
+        } else {
+            ""
+        };
+        legacy_opts.push_str(&format!(
+            r#"<option value="{}"{sel}>{}</option>"#,
+            escape_html(val),
+            escape_html(short_label),
+        ));
+    }
+    let custom_sel = if selected_preset == "custom_glb" {
+        " selected"
+    } else {
+        ""
+    };
+    legacy_opts.push_str(&format!(
+        r#"<option value="custom_glb"{custom_sel}>Custom .glb</option>"#
+    ));
+    options_html.push_str(&format!(
+        r#"<optgroup label="Legacy / 3D Rigs">{legacy_opts}</optgroup>"#
+    ));
+
+    let asset_badges = if portrait_url.is_some() && has_glb {
+        r#"<span class="pill pill-active">2D Token Image + 3D .glb Attached</span>"#
+    } else if portrait_url.is_some() {
+        r#"<span class="pill pill-active">2D Token Image Attached</span>"#
+    } else if has_glb {
+        r#"<span class="pill pill-active">3D .glb Attached</span>"#
+    } else {
+        r#"<span class="pill pill-muted">Using Built-In Figure</span>"#
+    };
+
+    format!(
+        r#"<section id="char-sheet-miniature-bar" class="char-sheet-section" aria-label="Battlemap Miniature Assignment">
+            <div class="char-section-header">
+                <div>
+                    <h3>Battlemap Miniature</h3>
+                </div>
+                <div class="btn-row-compact">
+                    {asset_badges}
+                </div>
+            </div>
+            <div class="model-controls-row">
+                <label class="inline-label" for="char-mini-preset-select">
+                    <span>Figure</span>
+                    <select id="char-mini-preset-select" onchange="window.satyaCharSheetUpdateMiniature()">{options_html}</select>
+                </label>
+                <label class="inline-label" for="char-mini-color-input">
+                    <span>Default Tint</span>
+                    <input
+                        type="color"
+                        id="char-mini-color-input"
+                        class="dice-color-input"
+                        value="{color}"
+                        onchange="window.satyaCharSheetUpdateMiniature()"
+                    />
+                </label>
+                <button type="button" id="btn-char-mini-place-map" class="btn btn-sm btn-accent" onclick="window.satyaPlaceActiveCharacterOnMap()">
+                    Place / Update on Map
+                </button>
+                <button type="button" id="btn-char-mini-manage-assets" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetOpenAssetsVault()">
+                    Upload Token / .glb Asset
+                </button>
+            </div>
+        </section>"#,
+        color = escape_html(&resolved_color),
     )
 }

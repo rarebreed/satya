@@ -23,8 +23,8 @@ pub use schema_py::PySchemaRegistry;
 pub use tactical_map_py::*;
 
 use py_bridge::{
-    PyEnum, PyJsonDict, PyJsonInput, from_py_object, parse_coded_enum, to_py_err, to_py_object,
-    unwrap_py_enum_or,
+    PyEnum, PyJsonDict, PyJsonInput, from_py_object, merge_object_defaults, parse_coded_enum,
+    py_to_json_value, to_py_err, to_py_object, unwrap_py_enum_or,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -689,6 +689,12 @@ pub struct PyTacticalPoolEnvelope {
     /// Whether `Force` is constrained to not exceed `Control` ($F \le C$).
     #[pyo3(get)]
     pub force_must_not_exceed_control: bool,
+    /// Stature reach edge from `HGT` (`trunc((hgt_m - 1.75) / 0.15)`).
+    #[pyo3(get)]
+    pub height_reach_edge: i32,
+    /// Baseline unarmed `Punch` Effective Reach Index (`2 + height_reach_edge + kin_reach_edge`).
+    #[pyo3(get)]
+    pub unarmed_reach_index: i32,
     inner: TacticalPoolEnvelope,
 }
 
@@ -714,6 +720,8 @@ impl From<TacticalPoolEnvelope> for PyTacticalPoolEnvelope {
             max_control_allowed: e.max_control_allowed,
             max_force_allowed: e.max_force_allowed,
             force_must_not_exceed_control: e.force_must_not_exceed_control,
+            height_reach_edge: e.height_reach_edge,
+            unarmed_reach_index: e.unarmed_reach_index,
             inner: e,
         }
     }
@@ -1127,8 +1135,10 @@ pub fn evaluate_cascade_roll(
     morale_state=None,
     ana=10,
     cre=10,
-    foc=10
+    foc=10,
+    hgt_m=1.75
 ))]
+#[allow(clippy::too_many_arguments)]
 pub fn compute_tactical_pool(
     spd: i32,
     for_stat: i32,
@@ -1152,6 +1162,7 @@ pub fn compute_tactical_pool(
     ana: i32,
     cre: i32,
     foc: i32,
+    hgt_m: f64,
 ) -> PyResult<PyTacticalPoolEnvelope> {
     let ms = unwrap_py_enum_or(morale_state, MoraleState::Steady);
     let params = TacticalPoolParams {
@@ -1169,6 +1180,7 @@ pub fn compute_tactical_pool(
             dis,
             fit,
             mas_kg: mass_kg,
+            hgt_m,
             ..Default::default()
         },
         skill_c,
@@ -1944,7 +1956,11 @@ struct TechniqueTriadEvalDict {
     ins=10,
     foc=10,
     mas_kg=70.0,
-    morale_state=None
+    morale_state=None,
+    hgt_m=1.75,
+    posture=None,
+    opening_tier=None,
+    martial_style=None
 ))]
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_combat_technique_triad(
@@ -1974,6 +1990,10 @@ pub fn evaluate_combat_technique_triad(
     foc: i32,
     mas_kg: f64,
     morale_state: Option<PyEnum<MoraleState>>,
+    hgt_m: f64,
+    posture: Option<PyEnum<satya_engine::CombatPostureMode>>,
+    opening_tier: Option<PyEnum<satya_engine::OpeningTier>>,
+    martial_style: Option<PyEnum<satya_engine::MartialStyleId>>,
 ) -> PyResult<PyJsonDict> {
     let tech_id = technique_id.0;
     let dom = unwrap_py_enum_or(domain, satya_engine::CombatDomain::UnarmedMartialArts);
@@ -1985,9 +2005,13 @@ pub fn evaluate_combat_technique_triad(
         ins,
         foc,
         mas_kg,
+        hgt_m,
         ..Default::default()
     };
     let morale = unwrap_py_enum_or(morale_state, MoraleState::Steady);
+    let posture_val = unwrap_py_enum_or(posture, satya_engine::CombatPostureMode::Neutral);
+    let opening_val = unwrap_py_enum_or(opening_tier, satya_engine::OpeningTier::None);
+    let style_opt = martial_style.map(|PyEnum(s)| s);
     let envelope = satya_engine::compute_tactical_pool(&satya_engine::TacticalPoolParams {
         chars,
         skill_c,
@@ -2021,6 +2045,10 @@ pub fn evaluate_combat_technique_triad(
             weapon_recoil_r,
             weapon_acc,
             weapon_is_braced,
+            posture: posture_val,
+            opening_tier: opening_val,
+            martial_style: style_opt,
+            ..Default::default()
         });
     to_py_object(
         py,
@@ -2030,6 +2058,85 @@ pub fn evaluate_combat_technique_triad(
             res,
         },
     )
+}
+
+/// Computes canonical Effective Melee Reach ($R_{\text{eff}}$) from stature (`hgt_m`), `kin`, weapon/technique Reach tier, and elevation.
+#[pyfunction]
+#[pyo3(signature = (hgt_m=1.75, kin=10, weapon_or_tech_reach_tier=1, elevation_diff_m=0.0))]
+pub fn compute_effective_melee_reach(
+    py: Python<'_>,
+    hgt_m: f64,
+    kin: i32,
+    weapon_or_tech_reach_tier: i32,
+    elevation_diff_m: f64,
+) -> PyResult<PyJsonDict> {
+    let res = satya_engine::compute_effective_melee_reach(satya_engine::EffectiveReachInput {
+        hgt_m,
+        kin,
+        weapon_or_tech_reach_tier,
+        elevation_diff_m,
+    });
+    to_py_object(py, &res)
+}
+
+#[derive(serde::Serialize)]
+struct MartialStyleEntryDict {
+    id: &'static str,
+    name: &'static str,
+    governing_skill_id: &'static str,
+    ground_trained: bool,
+    techniques: Vec<(&'static str, usize)>,
+}
+
+/// Lists all 11 canonical Martial Arts Style Curricula (`MartialStyleId`) and their technique unlock levels `N`.
+#[pyfunction]
+pub fn list_martial_styles(py: Python<'_>) -> PyResult<Vec<PyJsonDict>> {
+    satya_engine::canonical_martial_styles()
+        .iter()
+        .map(|spec| {
+            let techniques = spec
+                .techniques
+                .iter()
+                .map(|(t, req_n)| (t.as_str(), *req_n))
+                .collect();
+            to_py_object(
+                py,
+                &MartialStyleEntryDict {
+                    id: spec.id.as_str(),
+                    name: spec.name,
+                    governing_skill_id: spec.governing_skill_id,
+                    ground_trained: spec.ground_trained,
+                    techniques,
+                },
+            )
+        })
+        .collect()
+}
+
+/// Evaluates whether a martial style at skill level `N` unlocks a specific `CombatTechniqueId`.
+#[pyfunction]
+#[pyo3(signature = (style, skill_n, technique_id))]
+pub fn evaluate_technique_skill_access(
+    py: Python<'_>,
+    style: PyEnum<satya_engine::MartialStyleId>,
+    skill_n: usize,
+    technique_id: PyEnum<satya_engine::CombatTechniqueId>,
+) -> PyResult<PyJsonDict> {
+    let res = satya_engine::evaluate_technique_skill_access(style.0, skill_n, technique_id.0);
+    to_py_object(py, &res)
+}
+
+/// Resolves one full Melee Engagement Beat (Posture, Standing/Ground Measure, Effective Reach, Style Access, Exposure, and Reflexive Openings).
+#[pyfunction]
+pub fn resolve_melee_engagement_beat(
+    py: Python<'_>,
+    params: PyJsonInput<'_>,
+) -> PyResult<PyJsonDict> {
+    let val = py_to_json_value(&params, "melee_engagement_beat")?;
+    let beat_params: satya_engine::MeleeEngagementBeatParams =
+        merge_object_defaults(Some(&val), &[], "melee_engagement_beat")?;
+    let out = satya_engine::resolve_melee_engagement_beat(&beat_params);
+    to_py_object(py, &out)
 }
 
 /// PyO3 native extension module (`satya_py._native`).
@@ -2101,6 +2208,10 @@ pub fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_movement_and_encumbrance, m)?)?;
     m.add_function(wrap_pyfunction!(list_combat_techniques, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_combat_technique_triad, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_effective_melee_reach, m)?)?;
+    m.add_function(wrap_pyfunction!(list_martial_styles, m)?)?;
+    m.add_function(wrap_pyfunction!(evaluate_technique_skill_access, m)?)?;
+    m.add_function(wrap_pyfunction!(resolve_melee_engagement_beat, m)?)?;
     tactical_map_py::register_tactical_map_functions(m)?;
     hooks_and_npc_py::register_hooks_and_npc_functions(m)?;
     psyche_social_py::register_psyche_social_functions(m)?;
@@ -2188,6 +2299,7 @@ mod tests {
             12,
             12,
             12,
+            1.75,
         )
         .unwrap();
         assert!(env.p_eff > 0);
@@ -2259,6 +2371,7 @@ mod tests {
                 12,
                 12,
                 12,
+                1.75,
             )
             .unwrap();
             let env_dict = env.to_dict(py).unwrap();
@@ -2327,6 +2440,10 @@ mod tests {
                 12,
                 75.0,
                 Some(PyEnum(MoraleState::Steady)),
+                1.75,
+                None,
+                None,
+                None,
             )
             .unwrap();
             let res_shaken = evaluate_combat_technique_triad(
@@ -2356,6 +2473,10 @@ mod tests {
                 12,
                 75.0,
                 Some(PyEnum(MoraleState::Wavering)),
+                1.75,
+                None,
+                None,
+                None,
             )
             .unwrap();
             assert!(

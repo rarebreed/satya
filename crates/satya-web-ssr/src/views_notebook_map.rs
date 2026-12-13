@@ -4,6 +4,39 @@
 use crate::views_notebook::MODEL_RIG_OPTIONS;
 use leptos::prelude::*;
 
+/// Shared grouped figure `<optgroup>` + `<option>` list for miniature selectors.
+fn render_token_figure_options() -> impl IntoView {
+    view! {
+        {satya_schema::TOKEN_FIGURE_GROUPS
+            .iter()
+            .copied()
+            .map(|group_label| {
+                view! {
+                    <optgroup label=group_label>
+                        {satya_schema::TOKEN_FIGURE_PRESETS
+                            .iter()
+                            .filter(|m| m.group == group_label)
+                            .map(|meta| {
+                                view! { <option value=meta.preset>{meta.label}</option> }
+                            })
+                            .collect_view()}
+                    </optgroup>
+                }
+            })
+            .collect_view()}
+        <optgroup label="Legacy / 3D Rigs">
+            {MODEL_RIG_OPTIONS
+                .iter()
+                .copied()
+                .map(|(val, short_label, _)| {
+                    view! { <option value=val>{short_label}</option> }
+                })
+                .collect_view()}
+            <option value="custom_glb">"Custom .glb"</option>
+        </optgroup>
+    }
+}
+
 /// Interactive Tactical Map pane (`#notebook-pane-maps`) hosting WebGPU 3D/2D diorama,
 /// illustrated 2D SVG battlemap, zoom/pan controls, boundary continuation buttons,
 /// and the docked top-right Inspector pop-up pane (`#map-hover-tooltip`).
@@ -406,6 +439,15 @@ pub fn NotebookMapPane() -> impl IntoView {
                         onclick="window.satyaSetMapEditorTool('prop')"
                     >
                         "+ Add Object"
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-editor-add-miniature"
+                        class="btn btn-sm btn-accent"
+                        title="Open the Add Miniature spawner for PCs, Allies, and Enemies"
+                        onclick="window.satyaToggleMapTokenSpawner()"
+                    >
+                        "+ Add Miniature"
                     </button>
                     <button
                         type="button"
@@ -947,33 +989,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                         id="map-token-model-select"
                         onchange="window.satyaUpdateSelectedTokenVisual()"
                     >
-                        {satya_schema::TOKEN_FIGURE_GROUPS
-                            .iter()
-                            .copied()
-                            .map(|group_label| {
-                                view! {
-                                    <optgroup label=group_label>
-                                        {satya_schema::TOKEN_FIGURE_PRESETS
-                                            .iter()
-                                            .filter(|m| m.group == group_label)
-                                            .map(|meta| {
-                                                view! { <option value=meta.preset>{meta.label}</option> }
-                                            })
-                                            .collect_view()}
-                                    </optgroup>
-                                }
-                            })
-                            .collect_view()}
-                        <optgroup label="Legacy / 3D Rigs">
-                            {MODEL_RIG_OPTIONS
-                                .iter()
-                                .copied()
-                                .map(|(val, short_label, _)| {
-                                    view! { <option value=val>{short_label}</option> }
-                                })
-                                .collect_view()}
-                            <option value="custom_glb">"Custom .glb"</option>
-                        </optgroup>
+                        {render_token_figure_options()}
                     </select>
                 </label>
                 <label class="inline-label" for="map-token-stance-select">
@@ -1001,6 +1017,124 @@ pub fn NotebookMapPane() -> impl IntoView {
                         oninput="window.satyaUpdateSelectedTokenVisual()"
                     />
                 </label>
+                <label
+                    id="map-token-visibility-wrap"
+                    class="inline-label"
+                    for="map-token-visibility-select"
+                >
+                    <span>"Visibility"</span>
+                    <select
+                        id="map-token-visibility-select"
+                        title="Selected token visibility (Public or GM Only hidden)"
+                        onchange="window.satyaUpdateSelectedTokenVisual()"
+                    >
+                        <option value="PUBLIC">"Public"</option>
+                        <option value="GM_ONLY">"GM Only (Hidden)"</option>
+                    </select>
+                </label>
+                <div class="map-editor-row">
+                    <button
+                        type="button"
+                        id="btn-map-add-token-toggle"
+                        class="btn btn-sm btn-accent"
+                        title="Add a character, ally, or enemy miniature to the battlemap"
+                        onclick="window.satyaToggleMapTokenSpawner()"
+                    >
+                        "+ Add Miniature"
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-map-remove-token"
+                        class="btn btn-sm btn-danger"
+                        title="Remove the currently selected miniature from the map (GM / Solo)"
+                        onclick="window.satyaRemoveSelectedMapToken()"
+                    >
+                        "Remove Selected"
+                    </button>
+                </div>
+                <div
+                    id="map-token-spawner-panel"
+                    class="map-token-spawner-panel"
+                    style="display: none;"
+                    role="region"
+                    aria-label="Add Miniature to Battlemap"
+                >
+                    <label class="inline-label" for="map-spawn-source-select">
+                        <span>"Source"</span>
+                        <select
+                            id="map-spawn-source-select"
+                            onchange="window.satyaSelectMapSpawnSource()"
+                        >
+                            <option value="tpl:enemy">"Hostile Guard (Enemy)"</option>
+                        </select>
+                    </label>
+                    <label class="inline-label" for="map-spawn-label-input">
+                        <span>"Label"</span>
+                        <input
+                            type="text"
+                            id="map-spawn-label-input"
+                            class="map-save-title-input"
+                            placeholder="Name (e.g. Dr. Vance, SecOps #1)"
+                        />
+                    </label>
+                    <label class="inline-label" for="map-spawn-faction-select">
+                        <span>"Role"</span>
+                        <select
+                            id="map-spawn-faction-select"
+                            onchange="window.satyaSpawnFactionChanged()"
+                        >
+                            <option value="party_pc">"Party Character (PC)"</option>
+                            <option value="ally_npc">"Ally NPC"</option>
+                            <option value="enemy_npc">"Enemy / Hostile"</option>
+                            <option value="neutral_npc">"Neutral / Civilian"</option>
+                        </select>
+                    </label>
+                    <label class="inline-label" for="map-spawn-model-select">
+                        <span>"Figure"</span>
+                        <select id="map-spawn-model-select">
+                            {render_token_figure_options()}
+                        </select>
+                    </label>
+                    <label class="inline-label" for="map-spawn-color-input">
+                        <span>"Tint"</span>
+                        <input
+                            type="color"
+                            id="map-spawn-color-input"
+                            class="dice-color-input"
+                            value="#f87171"
+                        />
+                    </label>
+                    <label
+                        id="map-spawn-visibility-wrap"
+                        class="inline-label"
+                        for="map-spawn-visibility-select"
+                    >
+                        <span>"Visibility"</span>
+                        <select id="map-spawn-visibility-select">
+                            <option value="PUBLIC">"Public"</option>
+                            <option value="GM_ONLY">"GM Only (Hidden)"</option>
+                        </select>
+                    </label>
+                    <div class="map-editor-row">
+                        <button
+                            type="button"
+                            id="btn-map-spawn-auto"
+                            class="btn btn-sm btn-accent"
+                            onclick="window.satyaSpawnMapTokenNow()"
+                        >
+                            "Place on Map"
+                        </button>
+                        <button
+                            type="button"
+                            id="btn-map-spawn-click-mode"
+                            class="btn btn-sm btn-secondary"
+                            onclick="window.satyaToggleMapClickPlaceMode()"
+                        >
+                            "Click Map to Place"
+                        </button>
+                    </div>
+                    <span id="map-spawn-status-hint" class="stat-note"></span>
+                </div>
                 <button
                     type="button"
                     id="btn-map-apply-cover"

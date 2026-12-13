@@ -133,6 +133,8 @@ impl CharacterSheetState {
             notes: Some(self.notes.clone()),
             lifepath_config_json: self.lifepath_config_json.clone(),
             assets: self.assets.clone(),
+            miniature_preset: self.miniature_preset.clone(),
+            miniature_color_hex: self.miniature_color_hex.clone(),
             verification_status: self.verification_status,
             sp_budget_valid: true,
             dag_prereqs_valid: true,
@@ -256,6 +258,8 @@ impl CharacterSheetState {
         self.verification_status = rec.verification_status;
         self.audit_violations = rec.audit_violations.clone();
         self.assets = rec.assets.clone();
+        self.miniature_preset = rec.miniature_preset.clone();
+        self.miniature_color_hex = rec.miniature_color_hex.clone();
 
         self.fatigue_level = rec.fatigue_level.clamp(0, 5);
         self.exertion_marks = rec.exertion_marks.max(0);
@@ -297,7 +301,7 @@ impl CharacterSheetState {
 }
 
 /// Encodes a [`CharacterSheetRecord`] into a framed `.satyachar` Avro binary payload
-/// (`Schema ID 13`, `v3` CRC-64-AVRO single-object framing) for offline local export.
+/// (`Schema ID 19`, `v5` CRC-64-AVRO single-object framing) for offline local export.
 pub fn encode_offline_satyachar_bytes(
     record: &CharacterSheetRecord,
     session_id: Option<&str>,
@@ -307,7 +311,7 @@ pub fn encode_offline_satyachar_bytes(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("local-export");
     let metadata = registry
-        .build_metadata(1, subjects::CHARACTER_SHEET, 4, sid, SessionMode::Ttrpg)
+        .build_metadata(1, subjects::CHARACTER_SHEET, 5, sid, SessionMode::Ttrpg)
         .map_err(|e| e.to_string())?;
     let mut actor = Participant::human(
         &record.owner_user_id,
@@ -323,7 +327,7 @@ pub fn encode_offline_satyachar_bytes(
         character: record.clone(),
     };
     registry
-        .encode_framed(subjects::CHARACTER_SHEET, 4, &event)
+        .encode_framed(subjects::CHARACTER_SHEET, 5, &event)
         .map_err(|e| e.to_string())
 }
 
@@ -544,5 +548,28 @@ mod tests {
                 .map(|p| p.quantity),
             Some(2)
         );
+    }
+
+    #[test]
+    fn test_v5_character_miniature_assignment_roundtrip() {
+        let mut sheet = CharacterSheetState::from_preset("mateo_vance");
+        sheet.miniature_preset = Some("soldier_rifle".to_string());
+        sheet.miniature_color_hex = Some("#22c55e".to_string());
+        let rec = sheet.to_character_sheet_record("usr-mateo");
+        assert_eq!(rec.miniature_preset.as_deref(), Some("soldier_rifle"));
+        assert_eq!(rec.miniature_color_hex.as_deref(), Some("#22c55e"));
+
+        let bytes = encode_offline_satyachar_bytes(&rec, Some("sess-v5"))
+            .expect("v5 .satyachar encode must succeed");
+        let decoded =
+            decode_offline_satyachar_bytes(&bytes).expect("v5 .satyachar decode must succeed");
+        let mut restored = CharacterSheetState::default();
+        restored.apply_character_sheet_record(&decoded);
+        assert_eq!(restored.miniature_preset.as_deref(), Some("soldier_rifle"));
+        assert_eq!(restored.miniature_color_hex.as_deref(), Some("#22c55e"));
+        let (preset, color, portrait) = restored.resolved_miniature_spec("civilian_unarmed", "#38bdf8");
+        assert_eq!(preset, "soldier_rifle");
+        assert_eq!(color, "#22c55e");
+        assert_eq!(portrait, None);
     }
 }

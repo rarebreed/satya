@@ -1,5 +1,5 @@
 //! Canonical Character Sheet, Multimodal Asset, Anti-Cheat Provenance, and Avro Event types
-//! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3 / `schema_id = 18` v4, topic `character-sheets`).
+//! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3 / `schema_id = 18` v4 / `schema_id = 19` v5, topic `character-sheets`).
 
 use crate::types::{EventMetadata, Participant};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -521,6 +521,12 @@ pub struct CharacterSheetRecord {
     /// Per-item carry slot, container, quantity, and custom item metadata.
     #[serde(default)]
     pub carried_equipment: Vec<CarriedEquipmentRecord>,
+    /// Assigned tactical miniature preset slug (from `TOKEN_FIGURE_PRESETS`, `TOKEN_LEGACY_3D_RIG_OPTIONS`, or `"custom_glb"`).
+    #[serde(default)]
+    pub miniature_preset: Option<String>,
+    /// Assigned default tactical miniature `#RRGGBB` tint color.
+    #[serde(default)]
+    pub miniature_color_hex: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -576,7 +582,123 @@ impl Default for CharacterSheetRecord {
             debt_tier: 0,
             load_bearing_ids: Vec::new(),
             carried_equipment: Vec::new(),
+            miniature_preset: None,
+            miniature_color_hex: None,
         }
+    }
+}
+
+/// Borrowed character fields needed to resolve a battlemap miniature specification.
+#[derive(Debug, Clone, Copy)]
+pub struct CharacterMiniatureInput<'a> {
+    pub character_id: &'a str,
+    pub character_name: &'a str,
+    pub callsign_or_role: &'a str,
+    pub miniature_preset: Option<&'a str>,
+    pub miniature_color_hex: Option<&'a str>,
+    pub assets: &'a [CharacterAssetRef],
+}
+
+/// Resolves `(model_preset, color_hex, portrait_url)` from character identity, assigned miniature
+/// overrides, and uploaded multimodal assets without duplicating resolution rules across crates.
+#[must_use]
+pub fn resolve_character_miniature_spec(
+    input: CharacterMiniatureInput<'_>,
+    fallback_preset: &str,
+    fallback_color: &str,
+) -> (String, String, Option<String>) {
+    let latest_glb = input
+        .assets
+        .iter()
+        .rev()
+        .find(|a| a.asset_kind == CharacterAssetKind::Model3dGlb);
+
+    let preset = input
+        .miniature_preset
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| latest_glb.map(|_| "custom_glb".to_string()))
+        .unwrap_or_else(|| {
+            let fb = fallback_preset.trim();
+            if !fb.is_empty() {
+                fb.to_string()
+            } else {
+                crate::tactical_map_dto::infer_token_model_preset_str(
+                    &format!("{} {}", input.character_name, input.callsign_or_role),
+                    false,
+                )
+                .to_string()
+            }
+        });
+
+    let color = input
+        .miniature_color_hex
+        .and_then(crate::tactical_map_dressing_dto::parse_hex_rgb)
+        .map(crate::tactical_map_dressing_dto::format_rgb_hex)
+        .unwrap_or_else(|| fallback_color.to_string());
+
+    let cid = input.character_id.trim();
+    let portrait_url = if cid.is_empty() {
+        None
+    } else {
+        input
+            .assets
+            .iter()
+            .rev()
+            .find(|a| a.asset_kind == CharacterAssetKind::TacticalToken)
+            .or_else(|| {
+                input
+                    .assets
+                    .iter()
+                    .rev()
+                    .find(|a| a.asset_kind == CharacterAssetKind::PortraitImage)
+            })
+            .filter(|a| !a.asset_id.trim().is_empty())
+            .map(|a| format!("/api/characters/{cid}/assets/{}", a.asset_id))
+    };
+
+    (preset, color, portrait_url)
+}
+
+impl CharacterSheetRecord {
+    /// Returns the preferred `/api/characters/{id}/assets/{asset_id}` URL for 2D battlemap token
+    /// rendering, favoring `TacticalToken` over `PortraitImage`.
+    #[must_use]
+    pub fn preferred_token_portrait_url(&self) -> Option<String> {
+        let (_, _, url) = self.resolved_miniature_spec("", "#38bdf8");
+        url
+    }
+
+    /// Returns the most recently attached 3D `.glb` miniature asset, if any.
+    #[must_use]
+    pub fn latest_glb_asset(&self) -> Option<&CharacterAssetRef> {
+        self.assets
+            .iter()
+            .rev()
+            .find(|a| a.asset_kind == CharacterAssetKind::Model3dGlb)
+    }
+
+    /// Resolves `(model_preset, color_hex, portrait_url)` for placing or spawning this character
+    /// onto a tactical battlemap.
+    #[must_use]
+    pub fn resolved_miniature_spec(
+        &self,
+        fallback_preset: &str,
+        fallback_color: &str,
+    ) -> (String, String, Option<String>) {
+        resolve_character_miniature_spec(
+            CharacterMiniatureInput {
+                character_id: &self.character_id,
+                character_name: &self.character_name,
+                callsign_or_role: &self.callsign_or_role,
+                miniature_preset: self.miniature_preset.as_deref(),
+                miniature_color_hex: self.miniature_color_hex.as_deref(),
+                assets: &self.assets,
+            },
+            fallback_preset,
+            fallback_color,
+        )
     }
 }
 

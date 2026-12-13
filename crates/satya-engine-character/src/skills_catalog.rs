@@ -1,4 +1,4 @@
-//! Canonical 141-Node Skill Catalog across the 8 Hierarchical Skill Trees
+//! Canonical 143-Node Skill Catalog across the 8 Hierarchical Skill Trees
 //! (docs/ttrpg/03-character/skills_and_trees.md §3.1–§3.9).
 //!
 //! Separated from [crate::skills_trees] so that the static DAG catalog and the
@@ -772,6 +772,8 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     ),
     sn!(T5, "martial_arts_striking", "Martial Arts (Striking — Boxing, Muay Thai, Karate)", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted, Illicit], None, true, AptKin),
     sn!(T5, "grappling_wrestling_submissions", "Grappling, Wrestling & Submissions (Judo, BJJ, Sambo)", (2, 3, Phy), [Combat, Athletic], (FOR, Some(KIN)), [(FOR, 9), (KIN, 9)], AllOf [("brawling_unarmed_striking", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted, Illicit], None, true, AptKin),
+    sn!(T5, "systematized_martial_arts", "Systematized Martial Arts (Silat Harimau/Buaya, Dumog/FMA, MMA)", (3, 4, Phy), [Combat, Athletic], (KIN, Some(DIS)), [(KIN, 10), (DIS, 10), (SPD, 10)], AnyOf [("martial_arts_striking", 2), ("grappling_wrestling_submissions", 2)], [Universal, VocationalLicensed], None, true, AptKin),
+    sn!(T5, "lethal_cqc", "Lethal Close-Quarters Combat (CQC)", (3, 4, Phy), [Combat], (SPD, Some(KIN)), [(SPD, 11), (KIN, 11), (DIS, 11)], AnyOf [("martial_arts_striking", 2), ("grappling_wrestling_submissions", 2), ("short_blades_knife_fighting", 2)], [Restricted], Situational, true, AptKin),
     sn!(T5, "short_blades_knife_fighting", "Short Blades & Knife Fighting", (1, 2, Phy), [Combat], (SPD, Some(DEX)), [(SPD, 8), (DEX, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 1)], [Universal, Restricted, Illicit], Mandatory, true, AptKin),
     sn!(T5, "swords_fencing_long_blades", "Swords, Fencing & Long Blades", (2, 3, Phy), [Combat, Athletic], (SPD, Some(KIN)), [(SPD, 9), (KIN, 9)], AllOf [("short_blades_knife_fighting", 2), ("balance_footwork", 2)], [VocationalLicensed, Restricted], Mandatory, true, AptKin),
     sn!(T5, "blunt_impact_weapons_polearms", "Blunt / Impact Weapons & Polearms", (2, 2, Phy), [Combat], (FOR, Some(SPD)), [(FOR, 9), (KIN, 8)], AllOf [("brawling_unarmed_striking", 1), ("balance_footwork", 2)], [Universal, Restricted], Mandatory, true, AptKin),

@@ -533,19 +533,41 @@ async fn handle_generate_procedural_map(
                 y: (sy_cm / cell_cm).clamp(0, height - 1),
                 visibility: MessageVisibility::Public,
             });
+            let bound_sheet = p
+                .character_id
+                .as_deref()
+                .and_then(|cid| {
+                    auth_ctx
+                        .ctx
+                        .session_characters
+                        .iter()
+                        .find(|c| c.character_id == cid)
+                })
+                .or_else(|| {
+                    auth_ctx
+                        .ctx
+                        .session_characters
+                        .iter()
+                        .find(|c| c.owner_user_id == p.user_id)
+                });
+            let default_preset = if idx % 2 == 0 {
+                "valkyrie_rig"
+            } else {
+                "recon_mk4"
+            };
+            let (model_preset, color_hex, portrait_url) = bound_sheet.map_or_else(
+                || (default_preset.to_string(), "#38bdf8".to_string(), None),
+                |sheet| sheet.resolved_miniature_spec(default_preset, "#38bdf8"),
+            );
             map.token_visuals.push(TokenVisualSpec {
                 entity_id: p.user_id.clone(),
-                model_preset: if idx % 2 == 0 {
-                    "valkyrie_rig".to_string()
-                } else {
-                    "recon_mk4".to_string()
-                },
-                color_hex: "#38bdf8".to_string(),
+                model_preset,
+                color_hex,
                 facing_deg: 90,
                 elevation_cm: map.floor_elevation_cm(map.active_floor),
                 floor_index: map.active_floor,
                 stance_pose: TokenStanceKind::Standing,
-                portrait_url: None,
+                portrait_url,
                 pos_x_cm: Some(sx_cm),
                 pos_y_cm: Some(sy_cm),
             });

@@ -58,6 +58,10 @@ pub struct E2eClientSnapshot {
     pub viewer_can_see_gm_secrets: bool,
     /// Whether Solo Co-GM Spoiler Shield is currently active.
     pub solo_spoiler_shield: bool,
+    /// Whether Guided Tutorial Mode is currently active.
+    pub tutorial_active: bool,
+    /// Active zero-based step index inside Guided Tutorial Mode, if active.
+    pub tutorial_step_index: Option<usize>,
 }
 
 /// Projects [`SatyaWasmState`] into an [`E2eClientSnapshot`], strictly omitting all secret tokens.
@@ -105,6 +109,8 @@ pub fn build_e2e_client_snapshot(st: &SatyaWasmState) -> E2eClientSnapshot {
             .collect(),
         viewer_can_see_gm_secrets: st.viewer_can_see_gm_secrets,
         solo_spoiler_shield: st.solo_spoiler_shield,
+        tutorial_active: st.tutorial.active,
+        tutorial_step_index: st.tutorial.active.then_some(st.tutorial.step_index),
     }
 }
 
@@ -159,6 +165,8 @@ mod tests {
         assert_eq!(snap.combat_round, 3);
         assert_eq!(snap.combat_tick, 14);
         assert!(snap.viewer_can_see_gm_secrets);
+        assert!(!snap.tutorial_active);
+        assert_eq!(snap.tutorial_step_index, None);
 
         let json = serde_json::to_string(&snap).unwrap();
         assert!(!json.contains("satya_tok_secret_auth_123"));

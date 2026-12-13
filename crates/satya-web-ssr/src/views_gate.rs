@@ -228,6 +228,27 @@ pub fn AuthAndSessionGate() -> impl IntoView {
                     </div>
                     <div id="auth-recovery-feedback" class="feedback-box"></div>
                 </div>
+                <div id="gate-tutorial-strip" class="tutorial-gate-strip">
+                    <span class="menu-section-title">"Guided Combat Tutorials (No Login Required)"</span>
+                    <div class="btn-row">
+                        <button
+                            type="button"
+                            id="btn-gate-tutorial-guide05"
+                            class="btn btn-sm btn-secondary"
+                            onclick="window.satyaStartTutorial('stairwell_melee')"
+                        >
+                            "▶ Guide 05 · Stairwell Melee"
+                        </button>
+                        <button
+                            type="button"
+                            id="btn-gate-tutorial-guide06"
+                            class="btn btn-sm btn-secondary"
+                            onclick="window.satyaStartTutorial('parking_deck_firefight')"
+                        >
+                            "▶ Guide 06 · Parking-Deck Firefight & Triage"
+                        </button>
+                    </div>
+                </div>
             </div>
         </section>
 

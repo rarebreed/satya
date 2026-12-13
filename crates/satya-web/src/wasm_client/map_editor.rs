@@ -1912,8 +1912,10 @@ mod tests {
         // 3. Rotate, stretch, tint clear, decorative toggle, duplicate, delete
         assert!(ed.rotate_selected_prop(&mut map, -15));
         assert_eq!(map.props[1].rotation_deg, 345);
+        let before_w = map.props[1].local_span_cm().0;
+        assert_eq!(before_w, 58);
         assert!(ed.stretch_selected_prop(&mut map, 50));
-        assert_eq!(map.props[1].local_span_cm().0, 150);
+        assert_eq!(map.props[1].local_span_cm().0, before_w + 50);
         assert!(ed.set_selected_tint(&mut map, None));
         assert_eq!(map.props[1].tint_rgb, None);
         assert!(ed.set_selected_prop_decorative(&mut map, false));

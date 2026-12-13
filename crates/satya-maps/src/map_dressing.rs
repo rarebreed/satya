@@ -123,6 +123,8 @@ pub struct PropSpec {
     pub stretchable: bool,
     /// Floor decals / ground layers that sit flush on the surface and never block prop stacking.
     pub floor_layer: bool,
+    /// Fixtures whose canonical back (`-y` at `0°`) sits flush against their back cell edge.
+    pub wall_backed: bool,
     pub albedo_rgb: [f32; 3],
     pub narrative_zone: NarrativeZoneKind,
 }
@@ -161,6 +163,7 @@ macro_rules! prop_catalog {
                 height_cm: $hcm,
                 stretchable: prop_catalog!(@has stretch $($flag)*),
                 floor_layer: prop_catalog!(@has floor $($flag)*),
+                wall_backed: prop_catalog!(@has wall $($flag)*),
                 albedo_rgb: [$r, $g, $b],
                 narrative_zone: NarrativeZoneKind::$zone,
             }),+
@@ -170,6 +173,7 @@ macro_rules! prop_catalog {
     (@dim_cm $cells:literal) => { $cells * 100 };
     (@has stretch stretch $($rest:ident)*) => { true };
     (@has floor floor $($rest:ident)*) => { true };
+    (@has wall wall $($rest:ident)*) => { true };
     (@has hazard hazard $($rest:ident)*) => { true };
     (@has $want:ident $other:ident $($rest:ident)*) => { prop_catalog!(@has $want $($rest)*) };
     (@has $want:ident) => { false };
@@ -177,38 +181,38 @@ macro_rules! prop_catalog {
 
 prop_catalog! {
     Sofa: 3 x 1, HalfCover, Upholstery, 85 cm, [0.45, 0.52, 0.58] => ResidentialQuarters;
-    Loveseat: 2 x 1, HalfCover, Upholstery, 85 cm, [0.58, 0.42, 0.34] => ResidentialQuarters;
-    Armchair: 1 x 1, HalfCover, Upholstery, 90 cm, [0.50, 0.44, 0.55] => ResidentialQuarters;
-    CoffeeTable: 2 x 1, HalfCover, WoodFurniture, 45 cm, [0.55, 0.40, 0.28] => ResidentialQuarters;
+    Loveseat: 2 x 1 (168 x 88 cm), HalfCover, Upholstery, 85 cm, [0.58, 0.42, 0.34] => ResidentialQuarters, wall;
+    Armchair: 1 x 1 (86 x 84 cm), HalfCover, Upholstery, 90 cm, [0.50, 0.44, 0.55] => ResidentialQuarters;
+    CoffeeTable: 2 x 1 (132 x 66 cm), HalfCover, WoodFurniture, 45 cm, [0.55, 0.40, 0.28] => ResidentialQuarters;
     Rug: 3 x 2, FloorLayer, Upholstery, 1 cm, [0.62, 0.30, 0.26] => ResidentialQuarters, floor;
-    DiningTable: 2 x 2, HalfCover, WoodFurniture, 76 cm, [0.60, 0.44, 0.30] => ResidentialQuarters;
-    RoundTable: 1 x 1, HalfCover, WoodFurniture, 76 cm, [0.42, 0.30, 0.22] => ResidentialQuarters;
+    DiningTable: 2 x 2 (180 x 180 cm), HalfCover, WoodFurniture, 76 cm, [0.60, 0.44, 0.30] => ResidentialQuarters;
+    RoundTable: 2 x 1 (164 x 84 cm), HalfCover, WoodFurniture, 76 cm, [0.42, 0.30, 0.22] => ResidentialQuarters;
     Booth: 2 x 2, HalfCover, Upholstery, 110 cm, [0.52, 0.16, 0.16] => HospitalityLounge;
     Bed: 2 x 2, HalfCover, Upholstery, 60 cm, [0.80, 0.82, 0.84] => ResidentialQuarters;
     Desk: 2 x 1, HalfCover, WoodFurniture, 76 cm, [0.58, 0.43, 0.30] => OfficeOps;
-    Bookshelf: 2 x 1, FullObstacle, WoodFurniture, 200 cm, [0.45, 0.33, 0.22] => OfficeOps;
-    Wardrobe: 2 x 1, FullObstacle, WoodFurniture, 200 cm, [0.52, 0.40, 0.30] => ResidentialQuarters;
-    KitchenCounter: 1 x 1, HalfCover, WoodFurniture, 92 cm, [0.84, 0.82, 0.78] => ResidentialQuarters, stretch;
-    Stove: 1 x 1, HalfCover, Appliance, 92 cm, [0.30, 0.31, 0.33] => ResidentialQuarters;
-    Fridge: 1 x 1, FullObstacle, Appliance, 180 cm, [0.86, 0.87, 0.88] => ResidentialQuarters;
-    BarCounter: 1 x 1, HalfCover, SolidWood, 110 cm, [0.36, 0.22, 0.14] => HospitalityLounge, stretch;
-    BackBarShelf: 1 x 1, FullObstacle, WoodFurniture, 200 cm, [0.30, 0.20, 0.13] => HospitalityLounge, stretch;
-    BarStool: 1 x 1, FloorLayer, WoodFurniture, 75 cm, [0.25, 0.25, 0.27] => HospitalityLounge;
+    Bookshelf: 2 x 1 (160 x 56 cm), FullObstacle, WoodFurniture, 200 cm, [0.45, 0.33, 0.22] => OfficeOps, wall;
+    Wardrobe: 2 x 1 (164 x 64 cm), FullObstacle, WoodFurniture, 200 cm, [0.52, 0.40, 0.30] => ResidentialQuarters, wall;
+    KitchenCounter: 1 x 1 (100 x 64 cm), HalfCover, WoodFurniture, 92 cm, [0.84, 0.82, 0.78] => ResidentialQuarters, stretch, wall;
+    Stove: 1 x 1 (78 x 66 cm), HalfCover, Appliance, 92 cm, [0.30, 0.31, 0.33] => ResidentialQuarters, wall;
+    Fridge: 1 x 1 (86 x 76 cm), FullObstacle, Appliance, 180 cm, [0.86, 0.87, 0.88] => ResidentialQuarters, wall;
+    BarCounter: 1 x 1 (100 x 66 cm), HalfCover, SolidWood, 110 cm, [0.36, 0.22, 0.14] => HospitalityLounge, stretch;
+    BackBarShelf: 1 x 1 (100 x 46 cm), FullObstacle, WoodFurniture, 200 cm, [0.30, 0.20, 0.13] => HospitalityLounge, stretch, wall;
+    BarStool: 1 x 1 (44 x 44 cm), FloorLayer, WoodFurniture, 75 cm, [0.25, 0.25, 0.27] => HospitalityLounge;
     PoolTable: 3 x 2, HalfCover, SolidWood, 80 cm, [0.12, 0.42, 0.24] => HospitalityLounge;
-    Jukebox: 1 x 1, FullObstacle, Appliance, 150 cm, [0.70, 0.30, 0.20] => HospitalityLounge;
-    Bathtub: 2 x 1, HalfCover, SheetSteel, 55 cm, [0.92, 0.93, 0.94] => ResidentialQuarters;
-    Toilet: 1 x 1, HalfCover, Ceramic, 40 cm, [0.95, 0.95, 0.95] => ResidentialQuarters;
-    Planter: 1 x 1, HalfCover, Earth, 90 cm, [0.31, 0.48, 0.27] => ExteriorGrounds;
-    WoodCrate: 1 x 1, HalfCover, WoodFurniture, 90 cm, [0.72, 0.55, 0.33] => IndustrialLogistics;
+    Jukebox: 1 x 1 (84 x 66 cm), FullObstacle, Appliance, 150 cm, [0.70, 0.30, 0.20] => HospitalityLounge, wall;
+    Bathtub: 2 x 1 (170 x 80 cm), HalfCover, SheetSteel, 55 cm, [0.92, 0.93, 0.94] => ResidentialQuarters, wall;
+    Toilet: 1 x 1 (70 x 70 cm), HalfCover, Ceramic, 40 cm, [0.95, 0.95, 0.95] => ResidentialQuarters, wall;
+    Planter: 1 x 1 (62 x 62 cm), HalfCover, Earth, 90 cm, [0.31, 0.48, 0.27] => ExteriorGrounds;
+    WoodCrate: 1 x 1 (84 x 84 cm), HalfCover, WoodFurniture, 90 cm, [0.72, 0.55, 0.33] => IndustrialLogistics;
     DrumCluster: 1 x 1, HalfCover, SheetSteel, 90 cm, [0.25, 0.43, 0.58] => IndustrialLogistics;
-    SteelShelving: 2 x 1, FullObstacle, SheetSteel, 200 cm, [0.48, 0.52, 0.55] => IndustrialLogistics;
+    SteelShelving: 2 x 1 (180 x 56 cm), FullObstacle, SheetSteel, 200 cm, [0.48, 0.52, 0.55] => IndustrialLogistics, wall;
     LargeTree: 2 x 2, FullObstacle, LiveWood, 600 cm, [0.36, 0.26, 0.18] => ExteriorGrounds;
     Car: 2 x 5, HalfCover, VehicleBody, 145 cm, [0.30, 0.38, 0.52] => VehiclePerimeter;
     MediumTree: 1 x 1, FullObstacle, LiveWood, 480 cm, [0.34, 0.25, 0.17] => ExteriorGrounds;
     Hedge: 1 x 1, Concealment, Foliage, 130 cm, [0.22, 0.44, 0.20] => ExteriorGrounds, stretch;
     Bush: 1 x 1, Concealment, Foliage, 105 cm, [0.27, 0.48, 0.23] => ExteriorGrounds;
     Boulder: 2 x 1, HalfCover, ReinforcedConcrete, 115 cm, [0.52, 0.51, 0.49] => ExteriorGrounds;
-    ParkBench: 2 x 1, HalfCover, WoodFurniture, 85 cm, [0.52, 0.37, 0.24] => ExteriorGrounds;
+    ParkBench: 2 x 1 (164 x 72 cm), HalfCover, WoodFurniture, 85 cm, [0.52, 0.37, 0.24] => ExteriorGrounds;
     PicnicTable: 2 x 2, HalfCover, SolidWood, 78 cm, [0.58, 0.42, 0.27] => ExteriorGrounds;
     Dumpster: 2 x 1, HalfCover, SheetSteel, 135 cm, [0.20, 0.36, 0.26] => ServiceYard;
     JerseyBarrier: 2 x 1, HalfCover, ReinforcedConcrete, 95 cm, [0.66, 0.65, 0.62] => VehiclePerimeter, stretch;
@@ -225,12 +229,12 @@ prop_catalog! {
     GravelPath: 1 x 1, FloorLayer, Ceramic, 2 cm, [0.62, 0.61, 0.58] => RoadWalkway, stretch, floor;
     DirtPath: 1 x 1, FloorLayer, Earth, 2 cm, [0.54, 0.42, 0.30] => RoadWalkway, stretch, floor;
     MulchBed: 1 x 1, FloorLayer, Earth, 3 cm, [0.34, 0.22, 0.14] => ExteriorGrounds, stretch, floor;
-    StructuralPillar: 1 x 1, FullObstacle, ReinforcedConcrete, 300 cm, [0.56, 0.56, 0.58] => IndustrialLogistics;
+    StructuralPillar: 1 x 1 (58 x 58 cm), FullObstacle, ReinforcedConcrete, 300 cm, [0.56, 0.56, 0.58] => IndustrialLogistics;
     ElevatedCatwalk: 1 x 1, FloorLayer, SheetSteel, 12 cm, [0.46, 0.50, 0.54] => IndustrialLogistics, stretch, floor;
     HazardSpill: 1 x 1, FloorLayer, Ceramic, 2 cm, [0.78, 0.62, 0.16] => HazardSpill, stretch, floor, hazard;
     Stairwell: 2 x 3, FloorLayer, ReinforcedConcrete, 110 cm, [0.50, 0.52, 0.56] => VerticalStairwell, floor;
-    DisplayRack: 2 x 1, HalfCover, SheetSteel, 135 cm, [0.38, 0.42, 0.48] => RetailConcourse, stretch;
-    CheckoutCounter: 2 x 1, HalfCover, WoodFurniture, 95 cm, [0.46, 0.48, 0.52] => RetailConcourse, stretch;
+    DisplayRack: 2 x 1 (200 x 76 cm), HalfCover, SheetSteel, 135 cm, [0.38, 0.42, 0.48] => RetailConcourse, stretch;
+    CheckoutCounter: 2 x 1 (200 x 82 cm), HalfCover, WoodFurniture, 95 cm, [0.46, 0.48, 0.52] => RetailConcourse, stretch;
     HospitalBed: 2 x 1, HalfCover, SheetSteel, 95 cm, [0.86, 0.89, 0.93] => ClinicalMedical;
     SurgicalTable: 2 x 1, HalfCover, SheetSteel, 95 cm, [0.76, 0.84, 0.88] => ClinicalMedical;
     ImagingScanner: 2 x 2, FullObstacle, ArmorSteel, 210 cm, [0.88, 0.90, 0.92] => ClinicalMedical;
@@ -242,15 +246,15 @@ prop_catalog! {
     Forklift: 2 x 1, FullObstacle, ArmorSteel, 205 cm, [0.88, 0.66, 0.14] => IndustrialLogistics;
     ShippingContainer: 6 x 2, FullObstacle, SheetSteel, 260 cm, [0.20, 0.42, 0.56] => IndustrialLogistics, stretch;
     CropRow: 3 x 1, Concealment, Foliage, 155 cm, [0.34, 0.58, 0.22] => ExteriorGrounds, stretch;
-    PlanterTable: 2 x 1, HalfCover, SolidWood, 95 cm, [0.56, 0.40, 0.26] => ExteriorGrounds, stretch;
-    DeskLamp: 1 x 1, FloorLayer, WoodFurniture, 45 cm, [0.85, 0.72, 0.42] => ResidentialQuarters;
-    StandingLamp: 1 x 1, FloorLayer, SheetSteel, 165 cm, [0.82, 0.75, 0.55] => ResidentialQuarters;
-    Nightstand: 1 x 1, HalfCover, WoodFurniture, 62 cm, [0.52, 0.36, 0.24] => ResidentialQuarters;
-    Dresser: 2 x 1, HalfCover, WoodFurniture, 105 cm, [0.50, 0.35, 0.23] => ResidentialQuarters;
-    BathroomSink: 1 x 1, HalfCover, Ceramic, 86 cm, [0.92, 0.94, 0.96] => ResidentialQuarters, stretch;
-    FireExtinguisher: 1 x 1, FloorLayer, SheetSteel, 68 cm, [0.82, 0.14, 0.14] => SafetyUtility;
-    TvStand: 2 x 1, HalfCover, WoodFurniture, 118 cm, [0.22, 0.22, 0.25] => ResidentialQuarters, stretch;
-    Stereo: 1 x 1, HalfCover, Appliance, 85 cm, [0.20, 0.22, 0.26] => ResidentialQuarters, stretch;
+    PlanterTable: 2 x 1 (200 x 80 cm), HalfCover, SolidWood, 95 cm, [0.56, 0.40, 0.26] => ExteriorGrounds, stretch;
+    DeskLamp: 1 x 1 (34 x 34 cm), FloorLayer, WoodFurniture, 45 cm, [0.85, 0.72, 0.42] => ResidentialQuarters;
+    StandingLamp: 1 x 1 (44 x 44 cm), FloorLayer, SheetSteel, 165 cm, [0.82, 0.75, 0.55] => ResidentialQuarters;
+    Nightstand: 1 x 1 (54 x 46 cm), HalfCover, WoodFurniture, 62 cm, [0.52, 0.36, 0.24] => ResidentialQuarters, wall;
+    Dresser: 2 x 1 (156 x 56 cm), HalfCover, WoodFurniture, 105 cm, [0.50, 0.35, 0.23] => ResidentialQuarters, wall;
+    BathroomSink: 1 x 1 (100 x 56 cm), HalfCover, Ceramic, 86 cm, [0.92, 0.94, 0.96] => ResidentialQuarters, stretch, wall;
+    FireExtinguisher: 1 x 1 (32 x 32 cm), FloorLayer, SheetSteel, 68 cm, [0.82, 0.14, 0.14] => SafetyUtility;
+    TvStand: 2 x 1 (200 x 72 cm), HalfCover, WoodFurniture, 118 cm, [0.22, 0.22, 0.25] => ResidentialQuarters, stretch, wall;
+    Stereo: 1 x 1 (100 x 68 cm), HalfCover, Appliance, 85 cm, [0.20, 0.22, 0.26] => ResidentialQuarters, stretch, wall;
     RunnerRug: 2 x 1, FloorLayer, Upholstery, 1 cm, [0.64, 0.36, 0.28] => ResidentialQuarters, stretch, floor;
     RoundRug: 2 x 2, FloorLayer, Upholstery, 1 cm, [0.58, 0.38, 0.30] => ResidentialQuarters, floor;
     SmallFountain: 1 x 1, HalfCover, ConcreteBlock, 95 cm, [0.74, 0.76, 0.78] => ExteriorGrounds;
@@ -261,94 +265,98 @@ prop_catalog! {
     GardenShed: 3 x 2, FullObstacle, SolidWood, 240 cm, [0.48, 0.34, 0.22] => ExteriorGrounds;
     TrashCan: 1 x 1 (56 x 56 cm), HalfCover, SheetSteel, 90 cm, [0.28, 0.32, 0.34] => ServiceYard;
     GarbagePile: 2 x 1, HalfCover, Upholstery, 78 cm, [0.24, 0.26, 0.24] => ServiceYard;
-    AcUnit: 1 x 1, HalfCover, Appliance, 82 cm, [0.72, 0.74, 0.75] => ServiceYard;
+    AcUnit: 1 x 1 (76 x 72 cm), HalfCover, Appliance, 82 cm, [0.72, 0.74, 0.75] => ServiceYard, wall;
     HotTub: 2 x 2, HalfCover, SolidWood, 96 cm, [0.44, 0.28, 0.18] => ExteriorGrounds;
-    FloorClothes: 1 x 1, FloorLayer, Upholstery, 8 cm, [0.46, 0.54, 0.66] => ResidentialQuarters, floor;
-    FloorToys: 1 x 1, FloorLayer, WoodFurniture, 12 cm, [0.84, 0.42, 0.28] => ResidentialQuarters, floor;
+    FloorClothes: 1 x 1 (72 x 72 cm), FloorLayer, Upholstery, 8 cm, [0.46, 0.54, 0.66] => ResidentialQuarters, floor;
+    FloorToys: 1 x 1 (76 x 76 cm), FloorLayer, WoodFurniture, 12 cm, [0.84, 0.42, 0.28] => ResidentialQuarters, floor;
     StreetDebris: 2 x 1, FloorLayer, Earth, 6 cm, [0.44, 0.42, 0.38] => VehiclePerimeter, stretch, floor;
     Cot: 1 x 2, HalfCover, Upholstery, 48 cm, [0.52, 0.58, 0.48] => ClinicalMedical;
     Gurney: 1 x 2, HalfCover, SheetSteel, 86 cm, [0.80, 0.85, 0.89] => ClinicalMedical;
-    ReclinerChair: 1 x 1, HalfCover, Upholstery, 96 cm, [0.44, 0.52, 0.60] => ResidentialQuarters;
-    MedicalCounter: 1 x 1, HalfCover, SheetSteel, 92 cm, [0.82, 0.86, 0.88] => ClinicalMedical, stretch;
+    ReclinerChair: 1 x 1 (88 x 90 cm), HalfCover, Upholstery, 96 cm, [0.44, 0.52, 0.60] => ResidentialQuarters;
+    MedicalCounter: 1 x 1 (100 x 64 cm), HalfCover, SheetSteel, 92 cm, [0.82, 0.86, 0.88] => ClinicalMedical, stretch, wall;
     NurseStation: 3 x 2, HalfCover, WoodFurniture, 108 cm, [0.74, 0.79, 0.84] => NurseStation, stretch;
-    TelemetryMonitor: 1 x 1, FloorLayer, Appliance, 145 cm, [0.22, 0.28, 0.34] => ClinicalMedical, floor;
-    BiohazardBin: 1 x 1, FloorLayer, SheetSteel, 78 cm, [0.80, 0.18, 0.18] => ClinicalMedical, floor;
-    LinenCart: 2 x 1, HalfCover, SheetSteel, 118 cm, [0.76, 0.82, 0.88] => ClinicalMedical;
+    TelemetryMonitor: 1 x 1 (56 x 56 cm), FloorLayer, Appliance, 145 cm, [0.22, 0.28, 0.34] => ClinicalMedical, floor;
+    BiohazardBin: 1 x 1 (46 x 46 cm), FloorLayer, SheetSteel, 78 cm, [0.80, 0.18, 0.18] => ClinicalMedical, floor;
+    LinenCart: 2 x 1 (136 x 66 cm), HalfCover, SheetSteel, 118 cm, [0.76, 0.82, 0.88] => ClinicalMedical;
     ElevatorCar: 2 x 2, FloorLayer, SheetSteel, 240 cm, [0.64, 0.68, 0.73] => VerticalStairwell, floor;
     ServiceElevator: 3 x 2, FloorLayer, ArmorSteel, 240 cm, [0.58, 0.63, 0.68] => VerticalStairwell, floor;
-    LabBench: 2 x 1, HalfCover, SheetSteel, 92 cm, [0.28, 0.31, 0.35] => LabWorkshop, stretch;
-    DeskClutter: 1 x 1, FloorLayer, WoodFurniture, 18 cm, [0.86, 0.84, 0.78] => OfficeOps, floor;
-    SolderingStation: 2 x 1, HalfCover, Appliance, 95 cm, [0.22, 0.44, 0.38] => LabWorkshop;
-    TestBench: 2 x 1, HalfCover, Appliance, 125 cm, [0.30, 0.34, 0.40] => LabWorkshop;
-    Printer3dStation: 2 x 1, HalfCover, Appliance, 132 cm, [0.26, 0.28, 0.32] => LabWorkshop;
-    AirCompressor: 1 x 1, HalfCover, ArmorSteel, 92 cm, [0.78, 0.26, 0.18] => IndustrialLogistics;
+    LabBench: 2 x 1 (200 x 80 cm), HalfCover, SheetSteel, 92 cm, [0.28, 0.31, 0.35] => LabWorkshop, stretch, wall;
+    DeskClutter: 1 x 1 (58 x 48 cm), FloorLayer, WoodFurniture, 18 cm, [0.86, 0.84, 0.78] => OfficeOps, floor;
+    SolderingStation: 2 x 1 (164 x 76 cm), HalfCover, Appliance, 95 cm, [0.22, 0.44, 0.38] => LabWorkshop, wall;
+    TestBench: 2 x 1 (176 x 80 cm), HalfCover, Appliance, 125 cm, [0.30, 0.34, 0.40] => LabWorkshop, wall;
+    Printer3dStation: 2 x 1 (164 x 76 cm), HalfCover, Appliance, 132 cm, [0.26, 0.28, 0.32] => LabWorkshop, wall;
+    AirCompressor: 1 x 1 (72 x 66 cm), HalfCover, ArmorSteel, 92 cm, [0.78, 0.26, 0.18] => IndustrialLogistics;
     CncMill: 3 x 2, FullObstacle, ArmorSteel, 225 cm, [0.32, 0.38, 0.44] => IndustrialLogistics;
-    ServerRack: 1 x 1, FullObstacle, SheetSteel, 210 cm, [0.16, 0.18, 0.22] => LabWorkshop, stretch;
-    FumeHood: 2 x 1, FullObstacle, Glass, 215 cm, [0.82, 0.87, 0.90] => LabWorkshop;
-    ShowerStall: 1 x 1, HalfCover, Glass, 205 cm, [0.80, 0.90, 0.94] => ResidentialQuarters;
+    ServerRack: 1 x 1 (100 x 92 cm), FullObstacle, SheetSteel, 210 cm, [0.16, 0.18, 0.22] => LabWorkshop, stretch, wall;
+    FumeHood: 2 x 1 (180 x 82 cm), FullObstacle, Glass, 215 cm, [0.82, 0.87, 0.90] => LabWorkshop, wall;
+    ShowerStall: 1 x 1 (92 x 92 cm), HalfCover, Glass, 205 cm, [0.80, 0.90, 0.94] => ResidentialQuarters, wall;
     SpaBath: 2 x 2, HalfCover, Ceramic, 68 cm, [0.90, 0.94, 0.96] => ResidentialQuarters;
-    LinenCloset: 1 x 1, FullObstacle, WoodFurniture, 195 cm, [0.76, 0.72, 0.66] => ResidentialQuarters;
-    WasherDryer: 2 x 1, HalfCover, Appliance, 92 cm, [0.88, 0.89, 0.91] => ResidentialQuarters;
+    LinenCloset: 1 x 1 (84 x 58 cm), FullObstacle, WoodFurniture, 195 cm, [0.76, 0.72, 0.66] => ResidentialQuarters, wall;
+    WasherDryer: 2 x 1 (156 x 76 cm), HalfCover, Appliance, 92 cm, [0.88, 0.89, 0.91] => ResidentialQuarters, wall;
     SingleBed: 1 x 2, HalfCover, Upholstery, 58 cm, [0.76, 0.80, 0.86] => ResidentialQuarters;
-    FilingCabinet: 1 x 1, HalfCover, SheetSteel, 132 cm, [0.54, 0.56, 0.59] => OfficeOps, stretch;
-    WaterCooler: 1 x 1, FloorLayer, Appliance, 122 cm, [0.72, 0.84, 0.92] => OfficeOps, floor;
+    FilingCabinet: 1 x 1 (56 x 62 cm), HalfCover, SheetSteel, 132 cm, [0.54, 0.56, 0.59] => OfficeOps, stretch, wall;
+    WaterCooler: 1 x 1 (44 x 44 cm), FloorLayer, Appliance, 122 cm, [0.72, 0.84, 0.92] => OfficeOps, floor, wall;
     BrownstoneStoop: 2 x 2, FloorLayer, Brick, 72 cm, [0.58, 0.38, 0.30] => ExteriorGrounds, floor;
     AwningCanopy: 2 x 1, FloorLayer, Upholstery, 255 cm, [0.72, 0.22, 0.20] => VehiclePerimeter, stretch, floor;
     CryoComputeCluster: 2 x 1, FullObstacle, ArmorSteel, 220 cm, [0.16, 0.24, 0.30] => CryoVault;
     BioServerVat: 1 x 1, FullObstacle, Glass, 175 cm, [0.22, 0.64, 0.72] => CryoVault;
-    AirGappedTerminal: 1 x 1, HalfCover, SheetSteel, 125 cm, [0.24, 0.30, 0.36] => CryoVault;
+    AirGappedTerminal: 1 x 1 (76 x 66 cm), HalfCover, SheetSteel, 125 cm, [0.24, 0.30, 0.36] => CryoVault, wall;
     BiometricTurnstile: 2 x 1, HalfCover, SheetSteel, 110 cm, [0.46, 0.52, 0.58] => SecurityCheckpoint;
-    SecurityCameraMast: 1 x 1, HalfCover, SheetSteel, 240 cm, [0.34, 0.38, 0.42] => SecurityCheckpoint;
+    SecurityCameraMast: 1 x 1 (44 x 44 cm), HalfCover, SheetSteel, 240 cm, [0.34, 0.38, 0.42] => SecurityCheckpoint;
     DroneDockPad: 2 x 2, FloorLayer, SheetSteel, 8 cm, [0.26, 0.30, 0.35] => SecurityCheckpoint, floor;
     HvTransformer: 2 x 2, FullObstacle, ArmorSteel, 230 cm, [0.38, 0.43, 0.46] => PowerSubstation;
     DieselGenerator: 2 x 1, FullObstacle, SheetSteel, 155 cm, [0.64, 0.48, 0.16] => PowerSubstation;
-    BatteryBankWall: 2 x 1, FullObstacle, SheetSteel, 190 cm, [0.22, 0.28, 0.34] => PowerSubstation, stretch;
-    WaterPurifierKiosk: 1 x 1, HalfCover, SheetSteel, 165 cm, [0.32, 0.62, 0.78] => WaterUtility;
-    EspressoCounter: 2 x 1, HalfCover, WoodFurniture, 112 cm, [0.42, 0.28, 0.18] => HospitalityLounge, stretch;
-    CommercialPrepTable: 2 x 1, HalfCover, SheetSteel, 92 cm, [0.76, 0.79, 0.82] => HospitalityLounge, stretch;
-    CommercialGrillHood: 2 x 1, HalfCover, Appliance, 115 cm, [0.66, 0.70, 0.74] => HospitalityLounge;
+    BatteryBankWall: 2 x 1 (200 x 70 cm), FullObstacle, SheetSteel, 190 cm, [0.22, 0.28, 0.34] => PowerSubstation, stretch, wall;
+    WaterPurifierKiosk: 1 x 1 (74 x 66 cm), HalfCover, SheetSteel, 165 cm, [0.32, 0.62, 0.78] => WaterUtility, wall;
+    EspressoCounter: 2 x 1 (200 x 76 cm), HalfCover, WoodFurniture, 112 cm, [0.42, 0.28, 0.18] => HospitalityLounge, stretch, wall;
+    CommercialPrepTable: 2 x 1 (200 x 76 cm), HalfCover, SheetSteel, 92 cm, [0.76, 0.79, 0.82] => HospitalityLounge, stretch, wall;
+    CommercialGrillHood: 2 x 1 (180 x 82 cm), HalfCover, Appliance, 115 cm, [0.66, 0.70, 0.74] => HospitalityLounge, wall;
     PatioUmbrellaTable: 2 x 2, HalfCover, Upholstery, 230 cm, [0.78, 0.34, 0.26] => HospitalityLounge;
-    BuffetCounter: 2 x 1, HalfCover, WoodFurniture, 105 cm, [0.56, 0.42, 0.30] => HospitalityLounge, stretch;
-    RefrigeratedDisplayCase: 2 x 1, FullObstacle, Appliance, 195 cm, [0.78, 0.86, 0.90] => RetailConcourse, stretch;
-    ClothingRack: 2 x 1, HalfCover, Upholstery, 148 cm, [0.64, 0.56, 0.52] => RetailConcourse, stretch;
+    BuffetCounter: 2 x 1 (200 x 82 cm), HalfCover, WoodFurniture, 105 cm, [0.56, 0.42, 0.30] => HospitalityLounge, stretch;
+    RefrigeratedDisplayCase: 2 x 1 (200 x 80 cm), FullObstacle, Appliance, 195 cm, [0.78, 0.86, 0.90] => RetailConcourse, stretch, wall;
+    ClothingRack: 2 x 1 (180 x 68 cm), HalfCover, Upholstery, 148 cm, [0.64, 0.56, 0.52] => RetailConcourse, stretch;
     PharmacyCounter: 2 x 1, HalfCover, WoodFurniture, 118 cm, [0.84, 0.88, 0.90] => RetailConcourse, stretch;
-    VendingMachine: 1 x 1, FullObstacle, Appliance, 188 cm, [0.24, 0.40, 0.62] => RetailConcourse;
-    AtmKiosk: 1 x 1, HalfCover, SheetSteel, 155 cm, [0.28, 0.36, 0.46] => RetailConcourse;
+    VendingMachine: 1 x 1 (96 x 78 cm), FullObstacle, Appliance, 188 cm, [0.24, 0.40, 0.62] => RetailConcourse, wall;
+    AtmKiosk: 1 x 1 (76 x 70 cm), HalfCover, SheetSteel, 155 cm, [0.28, 0.36, 0.46] => RetailConcourse, wall;
     RoboticAssemblyArm: 2 x 2, FullObstacle, ArmorSteel, 220 cm, [0.86, 0.54, 0.14] => IndustrialLogistics;
-    ToolChestWorkbench: 2 x 1, HalfCover, SheetSteel, 98 cm, [0.72, 0.18, 0.16] => IndustrialLogistics;
+    ToolChestWorkbench: 2 x 1 (180 x 72 cm), HalfCover, SheetSteel, 98 cm, [0.72, 0.18, 0.16] => IndustrialLogistics, wall;
     CargoPallet: 1 x 1, HalfCover, WoodFurniture, 120 cm, [0.66, 0.54, 0.38] => IndustrialLogistics;
-    ElectricalSwitchgear: 2 x 1, FullObstacle, SheetSteel, 210 cm, [0.42, 0.46, 0.48] => PowerSubstation, stretch;
+    ElectricalSwitchgear: 2 x 1 (200 x 68 cm), FullObstacle, SheetSteel, 210 cm, [0.42, 0.46, 0.48] => PowerSubstation, stretch, wall;
     Tractor: 2 x 3, FullObstacle, VehicleBody, 235 cm, [0.24, 0.52, 0.24] => VehiclePerimeter;
     HayBaleStack: 2 x 1, HalfCover, Foliage, 130 cm, [0.78, 0.66, 0.32] => ExteriorGrounds;
     LivestockTrough: 2 x 1, HalfCover, SheetSteel, 72 cm, [0.58, 0.62, 0.65] => ExteriorGrounds;
     ConservatorySpecimenIsland: 2 x 2, HalfCover, Earth, 145 cm, [0.24, 0.54, 0.28] => ExteriorGrounds;
-    CommandConsole: 2 x 1, HalfCover, SheetSteel, 118 cm, [0.20, 0.28, 0.36] => SecurityCheckpoint, stretch;
-    EvaSuitLocker: 2 x 1, FullObstacle, ArmorSteel, 210 cm, [0.66, 0.70, 0.74] => SecurityCheckpoint, stretch;
+    CommandConsole: 2 x 1 (200 x 80 cm), HalfCover, SheetSteel, 118 cm, [0.20, 0.28, 0.36] => SecurityCheckpoint, stretch, wall;
+    EvaSuitLocker: 2 x 1 (200 x 72 cm), FullObstacle, ArmorSteel, 210 cm, [0.66, 0.70, 0.74] => SecurityCheckpoint, stretch, wall;
     SciFiCargoPod: 2 x 1, HalfCover, ArmorSteel, 135 cm, [0.38, 0.44, 0.50] => IndustrialLogistics;
     HullDebris: 2 x 1, HalfCover, SheetSteel, 95 cm, [0.36, 0.38, 0.40] => IndustrialLogistics;
     ConferenceTable: 3 x 2, HalfCover, WoodFurniture, 76 cm, [0.48, 0.34, 0.24] => OfficeOps;
-    CopyMachine: 1 x 1, HalfCover, Appliance, 112 cm, [0.84, 0.86, 0.88] => OfficeOps;
-    StreetLamp: 1 x 1, FloorLayer, SheetSteel, 360 cm, [0.32, 0.36, 0.40] => VehiclePerimeter, floor;
+    CopyMachine: 1 x 1 (76 x 76 cm), HalfCover, Appliance, 112 cm, [0.84, 0.86, 0.88] => OfficeOps, wall;
+    StreetLamp: 1 x 1 (74 x 74 cm), FloorLayer, SheetSteel, 360 cm, [0.32, 0.36, 0.40] => VehiclePerimeter, floor;
     BusShelter: 3 x 1, HalfCover, Glass, 240 cm, [0.46, 0.62, 0.74] => VehiclePerimeter;
-    Urinal: 1 x 1, HalfCover, Ceramic, 115 cm, [0.94, 0.95, 0.96] => ResidentialQuarters;
-    ChangingTable: 1 x 1, HalfCover, WoodFurniture, 95 cm, [0.88, 0.86, 0.82] => ResidentialQuarters;
-    SnackVendingMachine: 1 x 1, FullObstacle, Appliance, 188 cm, [0.22, 0.24, 0.28] => RetailConcourse;
+    Urinal: 1 x 1 (48 x 48 cm), HalfCover, Ceramic, 115 cm, [0.94, 0.95, 0.96] => ResidentialQuarters, wall;
+    ChangingTable: 1 x 1 (86 x 56 cm), HalfCover, WoodFurniture, 95 cm, [0.88, 0.86, 0.82] => ResidentialQuarters, wall;
+    SnackVendingMachine: 1 x 1 (96 x 78 cm), FullObstacle, Appliance, 188 cm, [0.22, 0.24, 0.28] => RetailConcourse, wall;
     FastFoodCounter: 3 x 1, HalfCover, WoodFurniture, 110 cm, [0.76, 0.24, 0.20] => HospitalityLounge, stretch;
-    SodaFountain: 2 x 1, HalfCover, Appliance, 135 cm, [0.30, 0.34, 0.38] => HospitalityLounge;
+    SodaFountain: 2 x 1 (160 x 74 cm), HalfCover, Appliance, 135 cm, [0.30, 0.34, 0.38] => HospitalityLounge, wall;
     DriveThruMenuBoard: 2 x 1, FullObstacle, SheetSteel, 210 cm, [0.20, 0.24, 0.30] => VehiclePerimeter;
-    HostStand: 1 x 1, HalfCover, WoodFurniture, 118 cm, [0.46, 0.30, 0.20] => HospitalityLounge;
-    DeepFryerStation: 2 x 1, HalfCover, Appliance, 112 cm, [0.74, 0.78, 0.82] => HospitalityLounge;
+    HostStand: 1 x 1 (62 x 52 cm), HalfCover, WoodFurniture, 118 cm, [0.46, 0.30, 0.20] => HospitalityLounge;
+    DeepFryerStation: 2 x 1 (160 x 78 cm), HalfCover, Appliance, 112 cm, [0.74, 0.78, 0.82] => HospitalityLounge, wall;
     PickupTruck: 2 x 5, HalfCover, VehicleBody, 178 cm, [0.64, 0.24, 0.22] => VehiclePerimeter;
     Horse: 2 x 1, HalfCover, Upholstery, 165 cm, [0.54, 0.34, 0.20] => ExteriorGrounds;
     Cow: 2 x 1, HalfCover, Upholstery, 145 cm, [0.86, 0.84, 0.80] => ExteriorGrounds;
     Pig: 1 x 1, HalfCover, Upholstery, 78 cm, [0.88, 0.66, 0.64] => ExteriorGrounds;
-    Chicken: 1 x 1, FloorLayer, Foliage, 38 cm, [0.82, 0.56, 0.34] => ExteriorGrounds, floor;
+    Chicken: 1 x 1 (42 x 42 cm), FloorLayer, Foliage, 38 cm, [0.82, 0.56, 0.34] => ExteriorGrounds, floor;
     Goat: 1 x 1, HalfCover, Upholstery, 82 cm, [0.80, 0.78, 0.74] => ExteriorGrounds;
     Dog: 1 x 1, FloorLayer, Upholstery, 62 cm, [0.56, 0.42, 0.28] => ExteriorGrounds, floor;
     Silo: 3 x 3, FullObstacle, SheetSteel, 600 cm, [0.68, 0.72, 0.76] => ExteriorGrounds;
     Wheelbarrow: 1 x 1, FloorLayer, SheetSteel, 70 cm, [0.34, 0.52, 0.32] => ExteriorGrounds, floor;
     IndoorTrashCan: 1 x 1 (40 x 40 cm), FloorLayer, SheetSteel, 66 cm, [0.46, 0.50, 0.54] => IndoorWaste;
     BathroomTrashCan: 1 x 1 (28 x 28 cm), FloorLayer, SheetSteel, 32 cm, [0.78, 0.80, 0.82] => IndoorWaste;
+    SwitchbackStairwell: 2 x 2 (200 x 200 cm), FloorLayer, ReinforcedConcrete, 110 cm, [0.50, 0.52, 0.56] => VerticalStairwell, floor;
+    FireEscapeStairs: 2 x 1 (200 x 100 cm), HalfCover, SheetSteel, 180 cm, [0.22, 0.24, 0.26] => VerticalStairwell, wall;
+    WiringJunctionBox: 1 x 1 (80 x 36 cm), HalfCover, SheetSteel, 145 cm, [0.46, 0.49, 0.52] => PowerSubstation, wall;
+    PadTransformer: 2 x 1 (150 x 120 cm), FullObstacle, ArmorSteel, 135 cm, [0.24, 0.36, 0.28] => PowerSubstation;
 }
 
 /// Catalog entry for `kind`.
@@ -476,11 +484,30 @@ pub fn make_prop(
         Some(l) if spec.stretchable => (l.max(1) * 100, spec.base_h_cm),
         _ => (spec.base_w_cm, spec.base_h_cm),
     };
+    let mut cx_cm = x * 100 + w_cells * 50;
+    let mut cy_cm = y * 100 + h_cells * 50;
+    if spec.wall_backed {
+        let slack_h_cm = (spec.base_h_cells() * 100 - span_cm.1).max(0);
+        if slack_h_cm > 0 {
+            let shift = slack_h_cm / 2;
+            match rot {
+                0 => cy_cm -= shift,
+                90 => cx_cm += shift,
+                180 => cy_cm += shift,
+                270 => cx_cm -= shift,
+                _ => {
+                    let rad = (rot as f32).to_radians();
+                    cx_cm += (shift as f32 * rad.sin()).round() as i32;
+                    cy_cm -= (shift as f32 * rad.cos()).round() as i32;
+                }
+            }
+        }
+    }
     build_prop_placement(
         kind,
         (x, y, w_cells, h_cells),
         rot,
-        (x * 100 + w_cells * 50, y * 100 + h_cells * 50),
+        (cx_cm, cy_cm),
         span_cm,
         variant_seed,
     )
@@ -595,6 +622,18 @@ mod tests {
             (PropKind::TrashCan, (56, 56), true),
             (PropKind::IndoorTrashCan, (40, 40), false),
             (PropKind::BathroomTrashCan, (28, 28), false),
+            (PropKind::FireEscapeStairs, (200, 100), true),
+            (PropKind::WiringJunctionBox, (80, 36), true),
+            (PropKind::PadTransformer, (150, 120), true),
+            (PropKind::BarStool, (44, 44), false),
+            (PropKind::BarCounter, (100, 66), true),
+            (PropKind::KitchenCounter, (100, 64), true),
+            (PropKind::Stove, (78, 66), true),
+            (PropKind::Fridge, (86, 76), true),
+            (PropKind::Toilet, (70, 70), true),
+            (PropKind::Nightstand, (54, 46), true),
+            (PropKind::DeskLamp, (34, 34), false),
+            (PropKind::RoundTable, (164, 84), true),
         ] {
             let p_grid = make_prop(kind, 2, 3, 90, None, 11);
             assert_eq!(p_grid.local_span_cm(), expected_cm);
@@ -605,6 +644,37 @@ mod tests {
             assert!(!prop_spec(kind).floor_layer);
             let p_cm = make_prop_at_cm(kind, 250, 350, 45, None, 12);
             assert_eq!(p_cm.local_span_cm(), expected_cm);
+        }
+
+        // Wall-backed fixtures shift flush against their back cell edge at all 4 cardinal orientations.
+        for (kind, expected_centers) in [
+            (
+                PropKind::KitchenCounter,
+                [
+                    (0, (250, 332)),
+                    (90, (268, 350)),
+                    (180, (250, 368)),
+                    (270, (232, 350)),
+                ],
+            ),
+            (
+                PropKind::Stove,
+                [
+                    (0, (250, 333)),
+                    (90, (267, 350)),
+                    (180, (250, 367)),
+                    (270, (233, 350)),
+                ],
+            ),
+        ] {
+            for (rot, expected_center) in expected_centers {
+                let p = make_prop(kind, 2, 3, rot, None, 1);
+                assert_eq!(
+                    p.center_cm(),
+                    expected_center,
+                    "{kind:?} rot={rot} center mismatch"
+                );
+            }
         }
     }
 }

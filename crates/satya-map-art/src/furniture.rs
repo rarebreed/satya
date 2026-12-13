@@ -211,15 +211,18 @@ pub fn push_furniture_glyph_with_mode(
             circle(out, 0.0, 0.0, 7.0, "#f4f1ea", r#"stroke-width="1.2""#);
         }
         PropKind::RoundTable => {
-            circle(out, -21.0, 0.0, 7.5, "#3d4247", "");
-            circle(out, 21.0, 0.0, 7.5, "#3d4247", "");
-            circle(out, 0.0, 0.0, 15.0, wd_for(v), "");
+            let r_tbl = (lh * 0.42).clamp(14.0, 24.0);
+            let r_ch = (r_tbl * 0.46).clamp(7.0, 11.0);
+            let cx = (l - r_ch - 3.0).max(r_tbl + r_ch * 0.4);
+            circle(out, -cx, 0.0, r_ch, "#3d4247", "");
+            circle(out, cx, 0.0, r_ch, "#3d4247", "");
+            circle(out, 0.0, 0.0, r_tbl, wd_for(v), "");
             if painted {
                 circle(
                     out,
                     0.0,
                     0.0,
-                    15.0,
+                    r_tbl,
                     "url(#bm-wood-veneer)",
                     r#"fill-opacity=".42" style="mix-blend-mode:multiply" stroke="none""#,
                 );
@@ -323,7 +326,7 @@ pub fn push_furniture_glyph_with_mode(
             } else {
                 wd_for(v)
             };
-            let depth = lh * 0.48;
+            let depth = (lh - 6.0).max(12.0);
             let coords = [-l + 3.0, -t + 3.0, lw - 6.0, depth];
             rect(out, coords, 1.5, body, "");
             if !steel {
@@ -347,7 +350,7 @@ pub fn push_furniture_glyph_with_mode(
             }
         }
         PropKind::Wardrobe => {
-            let depth = lh * 0.55;
+            let depth = (lh - 6.0).max(14.0);
             let coords = [-l + 3.0, -t + 3.0, lw - 6.0, depth];
             rect(out, coords, 2.0, wd_for(v), "");
             wood_veneer_overlay(out, coords, 2.0, painted);
@@ -361,7 +364,7 @@ pub fn push_furniture_glyph_with_mode(
             circle(out, 4.0, -t + depth - 6.0, 1.8, BATTLEMAP_INK, "");
         }
         PropKind::KitchenCounter => {
-            let depth = lh * 0.62;
+            let depth = (lh - 4.0).max(14.0);
             let top = pick(v, COUNTER_STONES);
             let sink = if painted { "url(#bm-steel)" } else { "#b7c1c7" };
             let coords = [-l + 1.0, -t + 2.0, lw - 2.0, depth];
@@ -388,7 +391,7 @@ pub fn push_furniture_glyph_with_mode(
             );
         }
         PropKind::Stove => {
-            let depth = lh * 0.62;
+            let depth = (lh - 4.0).max(14.0);
             rect(
                 out,
                 [-l + 2.0, -t + 2.0, lw - 4.0, depth],
@@ -405,26 +408,26 @@ pub fn push_furniture_glyph_with_mode(
                     r#"fill-opacity=".55" stroke="none""#,
                 );
             }
-            for (x, y) in [
-                (-12.0, -t + 12.0),
-                (12.0, -t + 12.0),
-                (-12.0, -t + depth - 9.0),
-                (12.0, -t + depth - 9.0),
-            ] {
+            let bx = (lw * 0.22).max(8.0);
+            let by_top = -t + 2.0 + depth * 0.28;
+            let by_bot = -t + 2.0 + depth * 0.72;
+            let br = (lw.min(depth) * 0.14).clamp(4.0, 6.5);
+            for (x, y) in [(-bx, by_top), (bx, by_top), (-bx, by_bot), (bx, by_bot)] {
                 circle(
                     out,
                     x,
                     y,
-                    6.5,
+                    br,
                     "none",
                     r##"stroke="#9aa0a6" stroke-width="1.6""##,
                 );
             }
         }
         PropKind::Fridge => {
+            let depth = (lh - 6.0).max(16.0);
             rect(
                 out,
-                [-l + 6.0, -t + 3.0, lw - 12.0, lh * 0.72],
+                [-l + 4.0, -t + 3.0, lw - 8.0, depth],
                 3.0,
                 if painted { "url(#bm-steel)" } else { "#e9ebec" },
                 "",
@@ -432,21 +435,23 @@ pub fn push_furniture_glyph_with_mode(
             let _ = write!(
                 out,
                 r#"<path d="M{:.1} {:.1}H{:.1}" {thin}/>"#,
-                -l + 6.0,
-                -t + lh * 0.3,
-                l - 6.0
+                -l + 4.0,
+                -t + 3.0 + depth * 0.4,
+                l - 4.0
             );
             rect(
                 out,
-                [l - 14.0, -t + 10.0, 3.0, 12.0],
+                [l - 12.0, -t + 8.0, 3.0, 12.0],
                 1.0,
                 "#9aa0a6",
                 r#"stroke-width=".8""#,
             );
         }
         PropKind::BarCounter => {
-            let body = [-l + 1.0, -t + 10.0, lw - 2.0, lh - 20.0];
-            let rail = [-l + 1.0, t - 18.0, lw - 2.0, 8.0];
+            let rail_h = (lh * 0.16).clamp(4.0, 7.0);
+            let body_h = (lh - 8.0).max(14.0);
+            let body = [-l + 1.0, -t + 3.0, lw - 2.0, body_h];
+            let rail = [-l + 1.0, -t + 3.0 + body_h - rail_h * 0.6, lw - 2.0, rail_h];
             rect(out, body, 3.0, "#5c3b23", "");
             wood_veneer_overlay(out, body, 3.0, painted);
             rect(out, rail, 3.0, "#8a6845", r#"stroke-width="1.4""#);
@@ -455,11 +460,11 @@ pub fn push_furniture_glyph_with_mode(
             for i in 0..n {
                 let x = -l + cell_px * (i as f32 + 0.5);
                 if i % 2 == 0 {
-                    circle(out, x, -t + 18.0, 3.2, "#c9c9c0", r#"stroke-width="1""#);
+                    circle(out, x, -t + 10.0, 3.2, "#c9c9c0", r#"stroke-width="1""#);
                 } else {
                     rect(
                         out,
-                        [x - 4.0, -t + 14.0, 8.0, 8.0],
+                        [x - 4.0, -t + 6.0, 8.0, 8.0],
                         2.0,
                         "#d9c38a",
                         r#"stroke-width="1" fill-opacity=".8""#,
@@ -468,7 +473,7 @@ pub fn push_furniture_glyph_with_mode(
             }
         }
         PropKind::BackBarShelf => {
-            let depth = lh * 0.45;
+            let depth = (lh - 4.0).max(10.0);
             let coords = [-l + 1.0, -t + 2.0, lw - 2.0, depth];
             rect(out, coords, 1.0, "#492f1c", "");
             wood_veneer_overlay(out, coords, 1.0, painted);
@@ -486,14 +491,16 @@ pub fn push_furniture_glyph_with_mode(
             }
         }
         PropKind::BarStool => {
-            circle(out, 0.0, 0.0, 11.0, "#2f3337", "");
-            circle(out, 0.0, 0.0, 7.0, "#7a2f2f", r#"stroke-width="1""#);
+            let r_outer = (lw.min(lh) * 0.44).clamp(7.0, 12.0);
+            let r_seat = r_outer * 0.66;
+            circle(out, 0.0, 0.0, r_outer, "#2f3337", "");
+            circle(out, 0.0, 0.0, r_seat, "#7a2f2f", r#"stroke-width="1""#);
             if painted {
                 circle(
                     out,
                     0.0,
                     0.0,
-                    7.0,
+                    r_seat,
                     "url(#bm-leather)",
                     r#"fill-opacity=".40" style="mix-blend-mode:multiply" stroke="none""#,
                 );

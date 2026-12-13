@@ -6,8 +6,8 @@
 //! and grid-overlay toggles.
 
 use crate::wasm_client::dom::{
-    escape_html, get_element, local_storage_get, local_storage_set, set_button_disabled,
-    set_display, set_select_value, set_text,
+    encode_base64_bytes, escape_html, get_element, local_storage_get, local_storage_set,
+    set_button_disabled, set_display, set_select_value, set_text,
 };
 use crate::wasm_client::map_2d_art::{
     BATTLEMAP_CELL_PX, battlemap_art_cache_key, battlemap_theme_for_preset,
@@ -22,9 +22,48 @@ use satya_maps::map_dressing::make_prop_at_cm;
 use satya_maps::tactical_map::compass_label_for_deg;
 use satya_maps::tactical_map_geom::MapHoverCategory;
 use satya_schema::CoverGrade;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use wasm_bindgen::prelude::*;
+
+thread_local! {
+    static PORTRAIT_DATA_URI_CACHE: RefCell<HashMap<String, String>> =
+        RefCell::new(HashMap::new());
+}
+
+fn sniff_raster_mime(mime: &str, bytes: &[u8]) -> Option<&'static str> {
+    let m = mime.trim().to_ascii_lowercase();
+    if m == "image/png" || bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if m == "image/webp" || (bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP") {
+        Some("image/webp")
+    } else if m == "image/jpeg" || bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else {
+        None
+    }
+}
+
+/// Caches a raster image as a `data:image/...;base64,...` URI so authenticated `/api/characters/*/assets/*`
+/// token portraits render cleanly inside 2D `<svg><image href="..."/></svg>` overlays.
+pub fn cache_portrait_data_uri(url: &str, mime: &str, bytes: &[u8]) {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || bytes.is_empty() {
+        return;
+    }
+    let Some(safe_mime) = sniff_raster_mime(mime, bytes) else {
+        return;
+    };
+    let data_uri = format!("data:{safe_mime};base64,{}", encode_base64_bytes(bytes));
+    PORTRAIT_DATA_URI_CACHE.with(|c| {
+        c.borrow_mut().insert(trimmed.to_string(), data_uri);
+    });
+}
+
+fn cached_portrait_data_uri(url: &str) -> Option<String> {
+    PORTRAIT_DATA_URI_CACHE.with(|c| c.borrow().get(url.trim()).cloned())
+}
 
 const VIEW_PREF_KEY: &str = "satya.map.view_mode";
 
@@ -348,7 +387,9 @@ pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
         }
         let (preset, col, facing) = resolve_token_visual(&ui.map, tok);
         let vis = ui.map.visual_for(&tok.entity_id);
-        let portrait_url = vis.and_then(|v| v.portrait_url.as_deref());
+        let raw_portrait = vis.and_then(|v| v.portrait_url.as_deref());
+        let cached_portrait = raw_portrait.and_then(cached_portrait_data_uri);
+        let portrait_url = cached_portrait.as_deref().or(raw_portrait);
         let stance_pose = vis.map_or("standing", |v| v.stance_pose.as_wire_str());
         let is_sel = ui.selected_entity_id.as_deref() == Some(tok.entity_id.as_str());
         push_token_2d_svg(
@@ -446,11 +487,61 @@ pub fn sync_battlemap_svg_host() {
     {
         overlay.set_inner_html(&with_map_ui(format_battlemap_overlay_inner));
         crate::wasm_client::map_2d_camera::sync_map_camera_and_edge_controls_dom();
+        hydrate_authenticated_token_portraits();
         return;
     }
     host.set_inner_html(&with_map_ui(format_tactical_map_svg_markup));
     crate::wasm_client::map_2d_camera::sync_map_camera_and_edge_controls_dom();
+    hydrate_authenticated_token_portraits();
 }
+
+#[cfg(target_arch = "wasm32")]
+fn hydrate_authenticated_token_portraits() {
+    let Some(overlay) = get_element("battlemap-overlay") else {
+        return;
+    };
+    let Some(tok) = crate::wasm_client::state::with_state(|st| st.auth_token.clone()) else {
+        return;
+    };
+    let imgs = overlay.get_elements_by_tag_name("image");
+    let mut pending_urls: Vec<String> = Vec::new();
+    for i in 0..imgs.length() {
+        let Some(el) = imgs.item(i) else {
+            continue;
+        };
+        let Some(href) = el.get_attribute("href") else {
+            continue;
+        };
+        if !href.starts_with("/api/characters/") {
+            continue;
+        }
+        if let Some(cached) = cached_portrait_data_uri(&href) {
+            let _ = el.set_attribute("href", &cached);
+        } else if !pending_urls.contains(&href) {
+            pending_urls.push(href);
+        }
+    }
+    if pending_urls.is_empty() {
+        return;
+    }
+    wasm_bindgen_futures::spawn_local(async move {
+        let mut updated_any = false;
+        for url in pending_urls {
+            if let Ok(bytes) = crate::wasm_client::dom::fetch_bytes("GET", &url, Some(&tok)).await
+                && let Some(mime) = sniff_raster_mime("", &bytes)
+            {
+                cache_portrait_data_uri(&url, mime, &bytes);
+                updated_any = true;
+            }
+        }
+        if updated_any {
+            sync_battlemap_svg_host();
+        }
+    });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn hydrate_authenticated_token_portraits() {}
 
 pub(crate) fn apply_battlemap_view_chrome(battlemap_on: bool) {
     set_text(

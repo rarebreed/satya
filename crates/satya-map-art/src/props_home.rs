@@ -134,34 +134,35 @@ pub(crate) fn push_home_furniture_glyph(
             circle(out, 0.0, 0.0, 1.8, "#5a4632", r#"stroke="none""#);
         }
         PropKind::Nightstand => {
-            let inset = l.min(t) * 0.18;
-            let coords = [-l + inset, -t + 4.0, lw - inset * 2.0, lh * 0.72];
+            let inset = l.min(t) * 0.08;
+            let depth = (lh - 6.0).max(12.0);
+            let coords = [-l + inset, -t + 3.0, lw - inset * 2.0, depth];
             rect(out, coords, 3.0, wd, "");
             wood_veneer_overlay(out, coords, 3.0, painted);
             rect(
                 out,
-                [-6.0, -t + 10.0, 12.0, 16.0],
+                [-5.0, -t + 7.0, 10.0, (depth * 0.45).min(14.0)],
                 1.5,
                 "#3b5978",
                 r#"stroke-width=".9""#,
             );
             circle(
                 out,
-                l - inset - 11.0,
-                -t + 16.0,
-                6.5,
+                l - inset - 8.0,
+                -t + depth * 0.42,
+                5.0,
                 "#f6e7bd",
                 r#"stroke-width="1""#,
             );
             let _ = write!(
                 out,
                 r##"<line x1="-6" y1="{:.1}" x2="6" y2="{:.1}" stroke="#d4af37" stroke-width="2"/>"##,
-                -t + lh * 0.72 + 2.0,
-                -t + lh * 0.72 + 2.0
+                -t + 3.0 + depth + 1.5,
+                -t + 3.0 + depth + 1.5
             );
         }
         PropKind::Dresser => {
-            let depth = lh * 0.60;
+            let depth = (lh - 6.0).max(14.0);
             let coords = [-l + 4.0, -t + 3.0, lw - 8.0, depth];
             rect(out, coords, 3.0, wd, "");
             wood_veneer_overlay(out, coords, 3.0, painted);
@@ -192,7 +193,7 @@ pub(crate) fn push_home_furniture_glyph(
             );
         }
         PropKind::BathroomSink => {
-            let depth = lh * 0.64;
+            let depth = (lh - 6.0).max(14.0);
             let coords = [-l + 2.0, -t + 3.0, lw - 4.0, depth];
             rect(out, coords, 3.0, "#eef1f4", "");
             porcelain_overlay(out, coords, 3.0, painted);
@@ -222,7 +223,7 @@ pub(crate) fn push_home_furniture_glyph(
             );
         }
         PropKind::TvStand => {
-            let depth = lh * 0.56;
+            let depth = (lh - 8.0).max(12.0);
             let coords = [-l + 4.0, -t + 4.0, lw - 8.0, depth];
             rect(out, coords, 3.0, "#3a2e27", "");
             wood_veneer_overlay(out, coords, 3.0, painted);

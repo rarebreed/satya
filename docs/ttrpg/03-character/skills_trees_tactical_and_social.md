@@ -95,6 +95,10 @@ flowchart TD
 > **Why *Precision Rifle / Sniping* Uses `DEX/FOC` (with `SIG >= 12, DIS >= 11` and *Trigonometry* $\ge 2$)**:
 > Shooting a rifle at 50 meters uses *Long Guns* (`DEX/SIG`). Engaging a target at 1,200 meters requires **Sight (`SIG >= 12`)** to resolve the target, **Trigonometry & Pre-Calculus (`N >= 2`)** (`ANA/INS`) to compute milliradian holdovers, Coriolis drift, and high-angle cosine corrections, **Discipline (`DIS >= 11`)** to remain motionless for hours, and **Dexterity + Focus (`DEX/FOC`)** to break the trigger between heartbeats. Similarly, controlling an automatic rifle or sear-modified machine pistol requires **Force (`FOR >= 10`)** (`DEX/FOR`) and `[Access: Restricted or Illicit]`.
 
+#### Martial Arts Style Specializations & Technique Unlock (`N = 1..3`)
+
+When a character advances a Tree 5 unarmed or melee skill (*Brawling*, *Boxing/Kickboxing/Striking*, *Wrestling/Judo/BJJ Grappling*, *Systematized Martial Arts*, *Lethal CQC*, or *Fencing/Blades/Polearms*), they select one or more **Martial Style Curricula (`MartialStyleId`)** (`Boxing`, `Karate/Taekwondo`, `Muay Thai`, `Wrestling`, `Judo/Sambo`, `BJJ`, `Silat Harimau/Buaya`, `Dumog/Kali FMA`, `MMA/CQC`, or `Armed Fencing/Blades`). Skill Level **`N`** governs which techniques are cleanly unlocked (`N = 1` fundamentals, `N = 2` core trained, `N = 3` advanced technical); technical mastery moves (`Parry`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm`) require style training, basic out-of-style physical moves suffer an Improvised penalty (`+4` $\Delta_{\text{ext}}$, `+2` `TC_decide`, `+2` Exposure), and ground-trained styles waive the `-4` Prone `Tempo Cap` penalty on the ground. See **[Melee Combat §4.2 — Martial Arts Style Curricula](../05-combat/melee_combat.md#42-martial-arts-style-curricula--skill-level-n-prerequisites)** for the complete 11-style curriculum matrix.
+
 ---
 
 ### 3.7 Tree 6: Athletics, Vehicles, Aviation & Drone Operations (`Athletic`, `Technical`, `Fieldcraft`)

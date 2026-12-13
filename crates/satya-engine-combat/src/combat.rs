@@ -21,7 +21,8 @@ use crate::ballistics::material_ballistic_profile;
 use satya_engine_core::action_economy::compute_delta_tc_decide;
 use satya_engine_core::characteristics::{
     CharacterCharacteristics, compute_d_cog_score, compute_fatigue_threshold_score,
-    compute_mmf_momentum_factor, compute_ooda_score, compute_pow_striking_power,
+    compute_height_reach_edge, compute_kin_reach_edge, compute_mmf_momentum_factor,
+    compute_ooda_score, compute_pow_striking_power,
 };
 use satya_engine_core::impl_static_catalog;
 use satya_engine_core::primitives::{ConditionImpact, StaticCatalog, Triad};
@@ -118,6 +119,10 @@ pub struct TacticalPoolEnvelope {
     pub max_control_allowed: i32,
     pub max_force_allowed: i32,
     pub force_must_not_exceed_control: bool,
+    /// Stature reach edge from `HGT` (`trunc((hgt_m - 1.75) / 0.15)`).
+    pub height_reach_edge: i32,
+    /// Baseline unarmed `Punch` Effective Reach Index (`2 + height_reach_edge + kin_reach_edge`).
+    pub unarmed_reach_index: i32,
 }
 
 impl Default for TacticalPoolEnvelope {
@@ -217,6 +222,8 @@ pub fn compute_tactical_pool(params: &TacticalPoolParams) -> TacticalPoolEnvelop
     let power_pow = compute_pow_striking_power(c.for_stat, c.spd);
     let momentum_mass_factor_mmf = compute_mmf_momentum_factor(c.mas_kg, c.spd);
     let fatigue_threshold_ft = compute_fatigue_threshold_score(c.fit, c.dis);
+    let height_reach_edge = compute_height_reach_edge(c.hgt_m);
+    let unarmed_reach_index = 2 + height_reach_edge + compute_kin_reach_edge(c.kin);
     let action_time_factor = 1.0
         + (0.10 * f64::from(params.fatigue_level.max(0)))
         + (0.25 * f64::from(params.wound_shock_index.max(0)))
@@ -257,6 +264,8 @@ pub fn compute_tactical_pool(params: &TacticalPoolParams) -> TacticalPoolEnvelop
         max_control_allowed,
         max_force_allowed,
         force_must_not_exceed_control,
+        height_reach_edge,
+        unarmed_reach_index,
     }
 }
 
@@ -574,24 +583,9 @@ pub fn accumulate_exertion_marks(
 // Melee Combat: Starting Modes, Weapon Catalog, Reach & Clinch, Exchanges
 // ============================================================================
 
-satya_engine_core::define_coded_enum! {
-    /// Starting Combat Engagement Mode declared when entering a combat scene
-    /// (`docs/ttrpg/05-combat/melee_combat.md` §3.3).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-    #[serde(rename_all = "snake_case")]
-    pub enum CombatEngagementMode {
-        /// **Disengaging**: Prioritizes `Tempo` (footwork to break distance) + `Control` (warding off pursuit); `Force = 0`.
-        Disengaging => { code: "disengaging", label: "Disengaging" },
-        /// **Defensive**: Prioritizes `Control >= 50%` of pool + moderate `Tempo`; looks to parry and win ticks via `Seizing the Initiative`.
-        Defensive => { code: "defensive", label: "Defensive" },
-        /// **Opportunistic**: Balanced `Control` and `Tempo`; probes with light strikes while watching for openings.
-        Opportunistic => { code: "opportunistic", label: "Opportunistic" },
-        /// **Offensive**: Prioritizes `Tempo + Force` with baseline `Control`; presses the attack to force defensive reactions.
-        Offensive => { code: "offensive", label: "Offensive" },
-        /// **Aggressive**: Maximum `Force + Tempo`, minimal `Control`; all-out blitz or suppression to overwhelm quickly.
-        Aggressive => { code: "aggressive", label: "Aggressive" },
-    }
-}
+/// Backward-compatible type alias for [`CombatPostureMode`](crate::melee_engagement::CombatPostureMode)
+/// (`docs/ttrpg/05-combat/melee_combat.md` §3.3).
+pub type CombatEngagementMode = crate::melee_engagement::CombatPostureMode;
 
 satya_engine_core::define_coded_enum! {
     /// Canonical Melee Weapon / Unarmed Strike identifier
@@ -993,10 +987,17 @@ pub fn compute_reach_and_clinch_delta_ext(
 ) -> i32 {
     if in_clinch {
         if attacker_reach >= 3 { 4 } else { 0 }
-    } else if attacker_reach < defender_reach && attacker_tempo <= defender_tempo {
-        let base_penalty = 2 * (defender_reach - attacker_reach);
-        if defender_has_keep_out_weapon {
-            base_penalty.max(4)
+    } else if attacker_reach < defender_reach {
+        let raw = 2 * (defender_reach - attacker_reach);
+        let base_penalty = if defender_has_keep_out_weapon {
+            raw.max(4)
+        } else {
+            raw
+        };
+        if attacker_tempo > defender_tempo {
+            // Superior Tempo helps slip in by at most half the reach gap, never erasing a longer weapon to 0.
+            let mitigation = (attacker_tempo - defender_tempo).min(base_penalty / 2);
+            base_penalty - mitigation
         } else {
             base_penalty
         }

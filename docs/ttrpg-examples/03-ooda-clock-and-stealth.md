@@ -1,12 +1,12 @@
 # Guide 03: The `0.25s` Count-Up Clock, `OODA` & Multi-Sensory Stealth
 
-> **Reference Chapters**: [Action Economy, OODA Loop, Time Scales & Stealth](../ttrpg/02-core-mechanics/action_economy_and_ooda.md) · [Characteristics & Derived Metrics](../ttrpg/03-character/characteristics_and_aptitudes.md)
+> **Reference Chapters**: [Action Economy, OODA Loop & Time Scales](../ttrpg/02-core-mechanics/action_economy_and_ooda.md) · [Stealth, Passive Awareness & Active Observation](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md) · [Characteristics & Derived Metrics](../ttrpg/03-character/characteristics_and_aptitudes.md)
 
 ---
 
 ## 1. Leaving Turn-Based Habits at the Door
 
-With the steel service door eased open, cold conditioned air washes out across the crew's boots. Ahead stretches a windowless cinderblock corridor leading toward the cold-storage server bay. A single emergency LED hums weakly fifty feet down the hall.
+With the steel service door eased open, cold conditioned air washes out across the crew's boots. Ahead stretches a windowless cinderblock corridor leading toward the cold-storage server bay. A single emergency status light hums weakly fifty feet down the hall.
 
 "Okay," Sam says, reaching for a single `d20`. "Let's roll Initiative—and on my turn I'll take one Move action down the hall and ready an attack."
 
@@ -24,18 +24,18 @@ Maya taps the margin of her cardstock strip:
 | :--- | :---: | :---: | :--- |
 | **`1 Tick`** | `1` | **`0.25 seconds`** | Visual reaction latency (`250 ms`); dropping an item; a single shouted word; pulling a trigger already on target. |
 | **`1 Second`** | `4` | **`1.00 second`** | A snap-jab, a quick sidestep, or `~7.5 m` of full-tilt sprinting. |
-| **`1 Tactical Window`** | `20` | **`5.00 seconds`** | One HUD cycle on the Combat Tracker—usually `2–3` crisp exchanges. |
+| **`1 Tactical Window`** | `20` | **`5.00 seconds`** | One cycle on the Combat Tracker—usually `2–3` crisp exchanges. |
 | **`1 Minute`** | `240` | **`60.0 seconds`** | Arterial/venous bleed ticks, holding breath underwater, and longer lock/hack sequences. |
 
 > [!TIP]
 > **GM Coaching — Running the Paper Tick Strip Effortlessly**
-> Never pre-roll `20` turns ahead. Keep a strip numbered `1–40` (or reuse `1–20` looping like a clock face) and simply call out: **"Clock is on Tick 6—who's lowest?"** Whoever holds the lowest Tick moves their bead forward by their action's **`Effective TC`**, and play advances smoothly to whoever is lowest next. In the **Satya CARPG software**, the Combat Tracker advances this exact strip automatically.
+> Never pre-roll `20` turns ahead. Keep a strip numbered `1–40` (or reuse `1–20` looping like a clock face) and simply call out: **"Clock is on Tick 6—who's lowest?"** Whoever holds the lowest Tick moves their bead forward by their action's **Effective Time Cost ([TC](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Time Cost — how many 0.25-second Ticks an action consumes after your speed and decision modifiers"))**, and play advances smoothly to whoever is lowest next. In the Satya [CARPG](../ttrpg/SUMMARY.md "Computer-Assisted Roleplaying Game — optional digital companion") software, the Combat Tracker advances this exact strip automatically.
 
 ---
 
 ## 2. Multi-Sensory Stealth in the Blacked-Out Corridor (`Observe`)
 
-"Before anyone draws a bead on a clock," Maya says, "we have to see if the night patrol catches you slipping past the generator hall. How fast are you moving down this corridor, and what's in your hands?"
+"Before anyone draws a bead on a clock," Maya says, "we have to see if the night patrol catches you slipping past the generator hall. How fast are you moving down this corridor, what's on the floor, and what's in your hands?"
 
 Devon checks Amara's gear weight (`< 13.2 kg` -> **Encumbrance Tier 0**). "Amara moves ahead slowly—silent heel-to-toe."
 
@@ -45,30 +45,48 @@ Sam glances at Mateo's sling bag. "What about gear clatter?"
 
 "Every **Encumbrance Tier above Tier 1** adds **`+2` $\Delta_{\text{ext}}$** to *Stealth*," Maya tells him. "Mateo dropped his heavy duffel by the fence, so he's wearing light patrol gear (`Tier 1`)—zero noise penalty."
 
-### 2.1 Four Separate Sensory Channels (No Generic "Spot Check")
+### 2.1 Passive Awareness (`0` Ticks) vs. Active Observation (`6` Ticks) & The Alertness Ladder
 
-"Watch closely how *Satya* replaces a single 'Perception' roll with **four distinct sensory channels**," Maya says, pulling four separate dice cups behind her screen:
+"Watch how *Satya* keeps guards realistic instead of turning every rent-a-cop into an all-seeing radar dish," Maya says, pointing to her guard notes:
 
-1. **Sight (`SIG / FOC`) — Darkness & Flashlight Geometry**:
-   - The power outage leaves the corridor in near-total pitch darkness (**Moonlight / Power Outage Indoors**: **`+6` $\Delta_{\text{ext}}$** against a guard's `SIG` check—or **`-6` bonus** to the infiltrators' *Stealth*!).
-   - Suddenly, a pale beam sweeps across the far T-junction. "A patrol guard is checking doors with a tactical flashlight!" Maya warns. "Inside that narrow beam, lighting drops to **`+0`**—*but* waving an active flashlight across a dark hall gives **you** a massive **`-6` bonus** to spot *him* from fifty feet away!"
-2. **Hearing (`HEA / FOC`) — Broken Tile & Glass**:
-   - "Amara spots dry drywall dust and a broken fluorescent tube near the stairwell door," Maya narrates. "Devon, roll Amara's *Stealth* (`KIN 12 / FOC 10 -> C_P = 11`, `TN_P = 20`, `N = 3` pairs)."
+1. **Background Passive Awareness (`0` Ticks, free)**:
+   - Unalerted guards don't get their full combat skill dice! Behind the screen, an off-guard sentry uses **General Awareness ([AWR](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "General Awareness — passive alertness score: floor((max(Sight, Hearing) + Focus + Intuition) / 3)"))** (`floor((max(Sight, Hearing) + Focus + Intuition) / 3)`), rolled with **only `1` pair** because they're on a **Routine Bored Patrol (`+2` easier for you)**—plus **Watch Duty Fatigue** (`+1` per 2 hours on shift, up to `+4` on an 8-hour graveyard watch!).
+2. **Active Observation (`6` Ticks / `1.5s` Room Sweep)**:
+   - Spending **`6` Ticks** lets an observer isolate **one specific sensory channel** (Sight, Hearing, Touch, Smell, Taste, or Intuition), unlock their **full *Observation* pairs**, and bring **Night-Vision Goggles ([NVG](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "Night-Vision Goggles — Gen 3+ light amplification that cuts moonlight darkness penalties from +6 down to +1"))** or **Thermal Optics ([FLIR](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "Forward-Looking Infrared — thermal imaging that sees body heat straight through darkness and smoke unless thermally baffled"))** to bear.
+3. **The 4-Stage Alertness Ladder (`Level 0 -> 1 -> 2 -> 3`)**:
+   - Guards don't flip straight from "clueless" to "opening fire with pinpoint accuracy":
+     - **`Level 0` (Unaware)**: Suffers a massive **`+8` to `+12` Tick Surprise Freeze** if ambushed.
+     - **`Level 1` (Suspicious)**: Triggered by a **Grazing Tie** or **Floor Breach**! Shifts to High Alert (`-2` harder for you, full active dice) with a **`+4` Freeze**—and *only* an **Extraordinary Success** (`ΔM >= +3`) calms them back down to `Level 0`.
+     - **`Level 2` (Searching)**: Triggered by a **Clean Failure**—calls backup and sweeps chokepoints (`+0` Freeze).
+     - **`Level 3` (Compromised)**: Triggered by a **Botch**—full combat clock engaged!
+
+### 2.2 Four Distinct Sensory & Digital Channels
+
+Maya pulls out her dice cup to resolve the corridor infiltration across distinct channels:
+
+1. **Sight (`SIG / FOC`) — Darkness, Flashlights & Thermal**:
+   - The power outage leaves the corridor in **near-total indoor darkness** (`+6` penalty against a guard's `SIG` check—or **`-6` bonus** to the infiltrators' *Stealth*! Complete pitch-black darkness is `+10` / `-10`, where Gen 3+ `NVG` still suffers `+4` while `FLIR` sees heat clearly at `+0` unless you wear a thermal-baffled cloak!).
+   - Suddenly, a pale beam sweeps across the far T-junction. "A patrol guard is checking doors with a tactical flashlight!" Maya warns. "Inside that narrow beam, lighting drops to `+0`—*but* waving an active flashlight across a dark hall gives **you** a **`-6` bonus** to spot *him* from fifty feet away!"
+2. **Hearing (`HEA / FOC`) — Broken Glass vs. Air-Conditioner Hum**:
+   - "Amara spots dry drywall dust and a broken fluorescent tube right by the stairwell door," Maya narrates. "Walking across **broken glass or a metal grate** adds **`+6` noise penalty**, *but* the basement **[HVAC](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "Heating, Ventilation, and Air Conditioning — steady mechanical airflow humming in the corridor") hum** gives **`-2` ambient noise mask** (`+4` net on the glass). Devon, roll Amara's *Stealth* (`KIN 12 / FOC 10 -> C_P = 11`, `TN_P = 20`, `N = 3` pairs)."
    - Devon rolls: `14 + 9 = 23 > 20` (`+6`), `10 + 7 + 6 = 23 > 20` (`+6`), `11 + 8 + 6 = 25 > 20` -> **`S_P = 3` Successes!**
-   - Behind the screen, the patrol guard (`HEA 10 / FOC 10 -> C = 10`, *Observation* `N=1`, `TN_GM = 21`) rolls `13 + 9 = 22 > 21` -> `S_GM = 1`. Amara beats him `3` to `1`—her soft moccasins step right over every shard without a whisper.
-3. **Smell (`OLF / INS`) — Hidden Information Through Nose Alone**:
-   - Maya turns to Devon: "You don't even have to roll—with Amara's **`OLF 12`**, the recycled vent draft carries warm **gun-cleaning solvent and stale menthol smoke** right around the stairwell corner. Someone's stationed *inside* the stairwell landing, not just walking the hall!"
+   - Behind the screen, the bored guard on hour 4 of his shift (`AWR 10`, `N = 1` pair, `+2` bored + `+2` watch fatigue + `-4` net glass/HVAC = `TN_GM = 21`) rolls `13 + 9 = 22 > 21` -> `S_GM = 1`. Amara beats him `3` to `1`—her soft moccasins step right over every shard without moving him off `Level 0 Unaware`!
+3. **Digital / Radio Hygiene & Smell (`OLF / INS`)**:
+   - Maya checks their gear before they round the corner: *"Did everyone seal their phones in **Faraday pouches**?"* Elena and Sam nod quickly—leaving an active smartphone or Bluetooth wearable broadcasting adds **`+4`** against radio sweeps and **auto-pings 2035 checkpoints** whenever your `Heat >= 3`!
+   - Then Maya turns to Devon: "You don't even have to roll—with Amara's **Smell (`OLF 12`)**, the recycled vent draft carries warm **gun-cleaning solvent and stale menthol smoke** right around the stairwell corner. Someone's stationed *inside* the stairwell landing, not just walking the hall!"
 4. **Intuition (`ITU / INS`) — The Sixth-Sense Warning**:
-   - As Elena's Linnea steps up beside Mateo, Maya checks Linnea's high **`ITU 14` & `INS 15`** (`C_P = floor(29/2) = 14`, `TN_P = 17`, `Observation N=1`) privately against a shifting vibration in the corridor.
+   - As Elena's Linnea steps up beside Mateo, Maya checks Linnea's high **Intuition (`14`) & Insight (`15`)** (`C_P = floor(29/2) = 14`, `TN_P = 17`, *Observation* `N=1`) privately against a shifting vibration in the corridor.
    - Elena rolls `12 + 9 = 21 > 17` (`1` success) right as a second door clicks behind them. *"You don't hear boots yet,"* Maya whispers to Elena, *"but the hair on the back of Linnea's neck stands straight up. Someone on the far side of the cold-storage fire door just touched the panic bar."*
+
+*(Looking for how to shake a street tail, slip past facial recognition in disguise, or verify a forged security clip? Those tradecraft rules are walked through step by step in **[Guide 07](07-tradecraft-contacts-cover-and-investigation.md)**.)*
 
 ---
 
 ## 3. Entering the Clock: 4-Pillar `OODA` & "Quick Thinking" (`D_cog`)
 
-*Click-clack.* The heavy steel fire door swings inward thirty feet ahead! A startled *Translucent* SecOps guard steps straight into the corridor holding a flashlight and a belted baton.
+*Click-clack.* The heavy steel fire door swings inward thirty feet ahead! A startled *Translucent* security contractor steps straight into the corridor holding a flashlight and a belted baton.
 
-"Everyone—onto the Tick strip!" Maya calls out. "Let's calculate where each of you enters the clock using **Boyd's 4-Pillar OODA Loop**."
+"Everyone—onto the Tick strip!" Maya calls out. "Let's calculate where each of you enters the clock using **Boyd's 4-Pillar [OODA Loop](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Observe, Orient, Decide, Act — military decision cycle governing who acts first and how fast you pivot")**."
 
 ### 3.1 How Your Mind and Body Set Your Starting Tick
 
@@ -81,19 +99,19 @@ $$\text{Tick}_{\text{start}} = \max(1,\; 15 - \text{OODA} - \text{Awareness Marg
 "Look at the four letters of **O-O-D-A**," Maya points out while everyone checks their sheet:
 - **Observe (`ITU`)**: Spotting the danger first.
 - **Orient (`INS`)**: Understanding what that shadow actually means.
-- **Decide (`D_cog`: `ANA` or `CRE` + `FOC`)**: **"Quick Thinking"**—choosing a move fast without freezing!
+- **Decide ([D_cog](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Quick Thinking — average of highest Analysis/Creativity and Focus, shaving Decide Ticks"): `ANA` or `CRE` + `FOC`)**: **"Quick Thinking"**—choosing a move fast without freezing!
 - **Act (`SPD`)**: Physical muscle snap.
 
 Watch how the glass beads land on the paper strip:
 
 1. **Elena (Linnea Cho)** — `SPD 10`, `ANA 13 / CRE 12 / FOC 13 -> D_cog = 13`, `ITU 14`, `INS 15`:
    $$\text{OODA} = \left\lfloor \frac{14 + 15 + 13 + 10}{4} \right\rfloor = \left\lfloor \frac{52}{4} \right\rfloor = \mathbf{13} \implies \text{Tick}_{\text{start}} = 15 - 13 = \mathbf{Tick\ 2}$$
-   *(Notice Elena's jaw drop: even though Linnea has average `SPD 10`, her razor-sharp `ITU 14`, `INS 15`, and `D_cog 13` put the non-combatant ethicist **ahead** of Mateo on the clock!)*
+   *(Notice Elena's jaw drop: even though Linnea has average Speed `10`, her razor-sharp Intuition `14`, Insight `15`, and Quick Thinking `13` put the non-combatant ethicist **ahead** of Mateo on the clock!)*
 2. **Sam (Mateo Vance)** — `SPD 14`, `ANA 13 / CRE 10 / FOC 12 -> D_cog = 12`, `ITU 13`, `INS 12`:
    $$\text{OODA} = \left\lfloor \frac{13 + 12 + 12 + 14}{4} \right\rfloor = \left\lfloor \frac{51}{4} \right\rfloor = \mathbf{12} \implies \text{Tick}_{\text{start}} = 15 - 12 = \mathbf{Tick\ 3}$$
 3. **Devon (Amara Okafor)** — `SPD 10`, `D_cog = 10`, `ITU 10`, `INS 14`:
    $$\text{OODA} = \left\lfloor \frac{10 + 14 + 10 + 10}{4} \right\rfloor = \mathbf{11} \implies \text{Tick}_{\text{start}} = 15 - 11 = \mathbf{Tick\ 4}$$
-4. **The Startled Guard (Ambushed!)**:
+4. **The Startled Guard (`Level 0` Unaware — Ambushed!)**:
    - Base `OODA 9` would put him on `Tick 6`—**but** because Amara smelled him coming and Linnea read the door click while he walked blind out of bright breakroom light into darkness, he suffers a **`+8` to `+12` Tick Orientation Freeze**!
    - Maya drops his bead all the way back at **`Tick 14`** (`6 + 8` freeze Ticks = `2.0 seconds` of *"Wait—who's there?!"* confusion).
 
@@ -101,19 +119,19 @@ Watch how the glass beads land on the paper strip:
 
 ## 4. Two-Component Time Costs: Why `D_cog` Beats Raw Muscle
 
-"Wait," Sam says, studying the `Base TC` column. "Why does an action show two numbers in parentheses, like `8 (5 + 3)`?"
+"Wait," Sam says, studying the Base Time Cost (`Base TC`) column. "Why does an action show two numbers in parentheses, like `8 (5 + 3)`?"
 
 "Because *Satya* splits every action's Base Time Cost into **Decision Ticks (`TC_decide`)** plus **Execution Ticks (`TC_act`)**!" Maya explains:
 
 $$\text{Base TC} = \text{TC}_{\text{decide}} + \text{TC}_{\text{act}}$$
 
-- **Drilled Reflexes (`TC_decide = 1–2`)**: A jab, a parry, or dropping an empty mag uses muscle memory (`Orient -> Act`), bypassing long deliberation. Even better, once a skill reaches **`N >= 4`**, **Skill Reflex Compression** shaves `-1 Tick` off `TC_decide` (`-2 Ticks` at `N >= 6`)!
+- **Drilled Reflexes (`TC_decide = 1–2`)**: A jab, a parry, or dropping an empty magazine uses muscle memory (`Orient -> Act`), bypassing long deliberation. Even better, once a skill reaches **`N >= 4`**, **Skill Reflex Compression** shaves `-1 Tick` off `TC_decide` (`-2 Ticks` at `N >= 6`)!
 - **Complex or Improvised Decisions (`TC_decide = 3–6`)**: Scanning a chaotic room, faking out a defender, clearing a mystery jam, or improvising an environmental trick forces your brain to think—and **Quick Thinking (`D_cog`)** shaves **`-1 Tick` per `+2` points above `10`**:
   $$\Delta\text{TC}_{\text{decide}} = -\left\lfloor \frac{D_{\text{cog}} - 10}{2} \right\rfloor$$
 
 ### 4.1 Quick Thinking vs. Pure Physical Speed (Worked Contrast)
 
-"Here's why you never dump `ANA`, `CRE`, or `FOC` just to min-max `SPD`," Maya illustrates on her scratchpad.
+"Here's why you never dump Analysis, Creativity, or Focus just to max out Speed," Maya illustrates on her scratchpad.
 
 Suppose on **Tick 2**, a heavy magnetic fire-door lock is about to slam shut, and **Linnea (`D_cog 13`, `SPD 10`)** wants to jam a folding aluminum doorstop/fire extinguisher under the closer arm (**Improvise Environmental Action**: `Base TC = 8`, split into **`5 Decide + 3 Act`**).
 
@@ -123,7 +141,7 @@ Suppose on **Tick 2**, a heavy magnetic fire-door lock is about to slam shut, an
 - **Compare a Sharp Tactician (`D_cog 16, SPD 10`) vs. a Slow-Thinking Athlete (`D_cog 8, SPD 15`)** doing that exact same `8-Tick` improvisation:
   - **Sharp Tactician (`D_cog 16`)**: Shaves `-3` off `TC_decide` (`5 - 3 = 2` Decide + `3` Act) = **`5 Ticks` (`1.25s`)**!
   - **Slow Athlete (`D_cog 8, SPD 15`)**: Hesitates `+1` on `TC_decide` (`5 + 1 = 6` Decide) while shaving `-2` physical Ticks off `TC_act` (`3 - 2 = 1` Act) = **`7 Ticks` (`1.75s`)**!
-  - **Result**: The Quick Thinker finishes **`0.5 seconds` faster** despite having `5` less physical `SPD`!
+  - **Result**: The Quick Thinker finishes **`0.5 seconds` faster** despite having `5` less physical Speed!
 
 ---
 
@@ -131,7 +149,7 @@ Suppose on **Tick 2**, a heavy magnetic fire-door lock is about to slam shut, an
 
 Back at the corridor, Maya walks the beads forward tick by tick!
 
-- **Tick 2 (Linnea — Lowest Bead!)**: Elena decides Linnea doesn't want a gunshot echoing down a clinic annex. She starts a **Deliberate Tactical Scan ("Read the Room": `Base TC 6 = 5 Decide + 1 Act`)** on the startled guard's badge, belt, and radio mic (`ΔTC_decide = -1` from `D_cog 13` -> **`5 Ticks`**, finishing on **`Tick 7`**). Maya moves the blue bead to `7`.
+- **Tick 2 (Linnea — Lowest Bead!)**: Elena decides Linnea doesn't want a gunshot echoing down a clinic annex. She starts a **Deliberate Active Room Scan (`Base TC 6 = 5 Decide + 1 Act`)** on the startled guard's badge, belt, and radio mic (`-1` Decide from `D_cog 13` -> **`5 Ticks`**, finishing on **`Tick 7`**). Maya moves the blue bead to `7`.
 - **Tick 3 (Mateo — Next Lowest Bead!)**: Sam checks the strip: the guard is frozen until `Tick 14`.
   - "Mateo slips forward six meters in a quiet **Combat Glide** and grabs the guard's radio lapel mic before he can yell," Sam says.
   - Maya estimates the fast glide + grab (`Base TC = 10` ticks total, finishing on **`Tick 13`**). Sam slides the red bead to `13`.
@@ -161,13 +179,13 @@ Sam runs Mateo's numbers (`D_cog 12`, `ITU 13`):
 
 - **Tick 7 (Linnea finishes her Scan!)**: Linnea's blue bead lands right on `Tick 7`. From her quick read, Maya whispers to Elena: *"Guard #1 isn't some hardened mercenary—his hand is shaking near a cheap plastic zip-tie pouch, and his *Translucent* contractor patch looks three weeks old. He's terrified."*
 
-### 5.2 Wait—What Slows Ticks Down? (`action_time_factor` & Reflexes)
+### 5.2 Wait—What Slows Ticks Down? (Action Slowdown Multiplier & Reflexes)
 
-"Quick question before we jump into the server room," Devon checks. "What if Amara was exhausted (`Fatigue 2`) and wounded (`Wound Shock 1`)—does her `10-Tick` sprint or tourniquet still take `10 Ticks`?"
+"Quick question before we jump into the server room," Devon checks. "What if Amara was exhausted (**Fatigue Level `2`**) and wounded (**Wound Shock `1`**)—does her `10-Tick` sprint or tourniquet still take `10 Ticks`?"
 
-"No—that's where **`action_time_factor`** bites hard," Maya explains:
+"No—that's where your **action slowdown multiplier** bites hard," Maya explains:
 
-$$\text{action\_time\_factor} = 1.0 + (0.10 \times \text{fatigue\_level}) + (0.25 \times \text{wound\_shock\_index}) + \Delta_{\text{enc}}$$
+$$\text{Slowdown Multiplier} = 1.0 + (0.10 \times \text{Fatigue Level}) + (0.25 \times \text{Wound Shock}) + \Delta_{\text{encumbrance}}$$
 
 - **Fatigue `2` (`+0.20`) + Wound Shock `1` (`+0.25`)** puts your body at **`1.45×`**! A crisp `10-Tick` (`2.5s`) action suddenly stretches to **`round(10 × 1.45) = 15 Ticks` (`3.75s`)**—while draining **`-6`** off your Tactical Pool so you can't easily buy that time back with `Tempo`!
 - Conversely, **drilled mastery (`N >= 4`)** unlocks Boyd's *Implicit Guidance & Control* shortcut, shaving **`-1` Decide Tick** (`-2` at `N >= 6`) down to the reflex floor so practiced hands keep moving smoothly even under chaos.
@@ -178,7 +196,7 @@ Here is exactly how Maya's `0–40` paper strip looked across those `3.5 seconds
 
 | Current Clock | Lowest Bead | Who Acts / Finishes | Action & Effective Cost | Bead Moves To |
 | :---: | :---: | :--- | :--- | :---: |
-| `Tick 2` | Blue | **Linnea** enters (`OODA 13`) | Starts *Tactical Scan* (`5 Ticks`) | `Tick 7` |
+| `Tick 2` | Blue | **Linnea** enters (`OODA 13`) | Starts *Active Room Scan* (`5 Ticks`) | `Tick 7` |
 | `Tick 3` | Red | **Mateo** enters (`OODA 12`) | Starts *Combat Glide + Mic Grab* (`10 Ticks`) | `Tick 13` |
 | `Tick 4` | Green | **Amara** enters (`OODA 11`) | Takes *Overwatch / Ready* on stairwell (`4 Ticks`) | `Tick 8` |
 | `Tick 6` | Interrupt! | Guard #2 opens stairwell! | **Mateo aborts (`1-Tick` OODA Reset)** -> *Drop Behind Cover* (`3 Ticks`) | `Tick 10` |

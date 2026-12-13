@@ -142,12 +142,16 @@ fn place_bar_and_stools(
         PlaceSpec::len(PropKind::BarCounter, x, y, 0, len),
         seed,
     ) {
+        let dy_cm = if stools_y > y { -16 } else { 16 };
         for i in 0..len {
-            let _ = d.try_place_in_bay(
+            if d.try_place_in_bay(
                 bay,
                 PlaceSpec::at(PropKind::BarStool, x + i, stools_y),
                 seed + 10 + i as u32,
-            );
+            ) && let Some(stool) = d.props.last_mut()
+            {
+                stool.center_y_cm = Some(stool.center_cm().1 + dy_cm);
+            }
         }
     }
 }
