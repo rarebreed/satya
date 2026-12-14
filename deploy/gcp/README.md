@@ -1,5 +1,7 @@
 # Satya Stage 1 Google Cloud Deployment Runbook
 
+> **New to Google Cloud?** Complete the one-time account, billing, VM quota, domain/DNS, and Debian first-boot checklist in [`PREREQUISITES.md`](PREREQUISITES.md) before starting Step 1 below.
+
 This directory packages **Stage 1** cloud hosting for Satya on a single Google Compute Engine (GCE) VM:
 
 - **Edge TLS**: Caddy v2 with automatic Let's Encrypt/ZeroSSL ACME certs, HTTP/3 (QUIC), zstd/gzip compression, **TLS 1.3 post-quantum hybrid `X25519MLKEM768`**, and header-scrubbed JSON access logs.
