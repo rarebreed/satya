@@ -1,5 +1,7 @@
 # Satya TTRPG Rules Book — Summary & Table of Contents
 
+*Created & Directed by Sean Toner, in collaboration with Gemini*
+
 This manifest defines the canonical chapter ordering, identifiers, categories, cross-references, and Rust engine module mappings for the **Satya Computer-Assisted RPG (CARPG) Rules Book**. It is consumed by:
 - The **Satya Rust Engine & Web Frontend** (`satya-engine`, `satya-signaling` `/api/rules`, and the `satya-web` Left Tabbed Notebook **Rules Book** pane)
 - The **Interactive Marimo Rules Book & Static HTML Generator** (`notebooks/satya_rules_book.py` & `python -m satya_ml.build_rules_book`)

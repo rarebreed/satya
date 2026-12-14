@@ -230,6 +230,13 @@ pub async fn create_campaign_handler(
         .filter(|s| !s.is_empty())
         .unwrap_or(&state.campaign_pack)
         .to_string();
+    if satya_session_store::is_pack_paid_gated(&setting_pack)
+        && !state.auth.has_pack_entitlement(&user, &setting_pack).await
+    {
+        return Err(ApiError::forbidden(format!(
+            "Campaign module '{setting_pack}' requires a valid .satyapack license or Guild subscription"
+        )));
+    }
     let now_us = Utc::now().timestamp_micros();
 
     sqlx::query(

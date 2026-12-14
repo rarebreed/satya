@@ -22,10 +22,12 @@ pub use satya_session_store::{
 pub mod ai_agent_bridge;
 pub mod ai_client;
 pub mod api_auth;
+pub mod billing;
 pub mod campaign_lore;
 pub mod campaigns;
 pub mod email_notifier;
 pub mod gm_guardrails;
+pub mod ice_broker;
 pub mod world_clocks;
 pub use world_clocks::*;
 pub mod characters;
@@ -50,6 +52,7 @@ pub mod ws;
 pub mod ws_notifications;
 
 pub use ai_agent_bridge::*;
+pub use billing::*;
 pub use campaigns::*;
 pub use characters::*;
 pub use email_notifier::*;
@@ -57,6 +60,7 @@ pub use gm_api::*;
 pub use gm_docs::*;
 pub use gm_guardrails::*;
 pub use gm_persistence::*;
+pub use ice_broker::*;
 pub use http_handlers::*;
 pub use map_handlers::*;
 pub use map_vault::*;
@@ -98,7 +102,7 @@ pub(crate) fn resolve_pkg_dir() -> String {
 pub fn build_router(state: Arc<SignalingAppState>) -> Router {
     let pkg_dir = resolve_pkg_dir();
 
-    Router::new()
+    let router = Router::new()
         .route("/", get(index_handler))
         .nest_service("/pkg", tower_http::services::ServeDir::new(pkg_dir))
         .route("/maps/*file", get(get_data_map_asset_handler))
@@ -147,6 +151,11 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
         .route("/api/ws/ticket", post(issue_ws_ticket_handler))
         .route("/api/auth/profile", patch(update_profile_handler))
         .route("/api/auth/quotas", get(get_account_quotas_handler))
+        .route("/api/billing/entitlements", get(get_account_entitlements_handler))
+        .route(
+            "/api/admin/billing/entitlements",
+            post(admin_update_entitlement_handler),
+        )
         .route("/api/admin/users/role", post(admin_set_user_role_handler))
         .route("/api/auth/google", post(google_auth_link_handler))
         .route("/api/auth/google/status", get(google_auth_status_handler))
@@ -229,6 +238,10 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
         .route(
             "/api/sessions/:session_id/ai-agent/status",
             get(get_ai_agent_status_handler),
+        )
+        .route(
+            "/api/sessions/:session_id/ice-servers",
+            get(get_session_ice_servers_handler),
         )
         .route("/ws/ai-agent", get(ws_ai_agent_handler))
         .route(
@@ -443,7 +456,14 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             "/ws/session",
             get(ws_session_handler)
                 .route_layer(axum::middleware::from_fn(ws_origin_guard_middleware)),
-        )
+        );
+
+    #[cfg(feature = "cloud")]
+    let router = router
+        .route("/api/billing/webhook/paddle", post(paddle_webhook_handler))
+        .route("/api/billing/webhook/stripe", post(stripe_webhook_handler));
+
+    router
         .layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

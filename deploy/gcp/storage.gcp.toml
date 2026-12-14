@@ -1,0 +1,166 @@
+# Production Google Cloud Storage configuration for Stage 1 Satya on GCE.
+# Override bucket names dynamically with SATYA_STORAGE_BACKEND=gcs and SATYA_GCS_BUCKET=<bucket>.
+
+[auth]
+database_url = "sqlite://data/auth/users.db?mode=rwc"
+seed_demo_accounts = false
+bootstrap_admins = []
+bootstrap_gms = []
+google_oauth_client_id = ""
+google_picker_api_key = ""
+
+[quotas]
+max_campaigns_per_gm = 10
+max_sessions_per_campaign = 25
+max_total_sessions_per_gm = 50
+max_pending_join_requests_per_user = 10
+max_registrations_per_ip_per_hour = 10
+max_creates_per_user_per_hour = 20
+max_directory_searches_per_user_per_min = 30
+max_join_requests_per_user_per_hour = 20
+max_logins_per_ip_per_min = 30
+max_logins_per_username_per_min = 10
+max_session_joins_per_user_per_min = 20
+max_session_resumes_per_user_per_min = 30
+auth_token_ttl_hours = 168
+join_token_ttl_secs = 900
+join_request_ttl_hours = 72
+approval_grant_ttl_hours = 24
+max_recovery_requests_per_ip_per_hour = 10
+max_recovery_requests_per_identifier_per_hour = 3
+max_recovery_requests_per_email_per_window = 3
+recovery_email_window_mins = 60
+max_recovery_confirms_per_ip_per_min = 15
+password_reset_token_ttl_mins = 30
+
+[email]
+enabled = false
+provider = "resend"
+from_address = "noreply@satya.example"
+api_key_env = "SATYA_EMAIL_API_KEY"
+public_app_url = "https://app.satya.example"
+
+[iggy]
+enabled = true
+mode = "embedded"
+address = "127.0.0.1:8090"
+username = "iggy"
+password = "iggy"
+stream = "satya"
+fallback_if_offline = true
+
+[batching]
+batch_max_messages = 50
+batch_max_interval_ms = 5000
+
+[topics.schema-registry]
+topic_id = 1
+partitions = 1
+storage_backend = "gcs"
+local_path = "data/topics/schema-registry"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/schema-registry"
+
+[topics.session-lifecycle]
+topic_id = 2
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/session-lifecycle"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/session-lifecycle"
+
+[topics.webrtc-telemetry]
+topic_id = 3
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/webrtc-telemetry"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/webrtc-telemetry"
+
+[topics.chat-messages]
+topic_id = 4
+partitions = 4
+storage_backend = "gcs"
+local_path = "data/topics/chat-messages"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/chat-messages"
+
+[topics.interaction-dynamics]
+topic_id = 5
+partitions = 4
+storage_backend = "gcs"
+local_path = "data/topics/interaction-dynamics"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/interaction-dynamics"
+
+[topics.ttrpg-mechanics]
+topic_id = 6
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/ttrpg-mechanics"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/ttrpg-mechanics"
+
+[topics.tabletop-canvas]
+topic_id = 7
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/tabletop-canvas"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/tabletop-canvas"
+
+[topics.ai-gm-trajectories]
+topic_id = 8
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/ai-gm-trajectories"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/ai-gm-trajectories"
+
+[topics.system-logs]
+topic_id = 9
+partitions = 4
+storage_backend = "gcs"
+local_path = "data/topics/system-logs"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/system-logs"
+
+[topics.character-sheets]
+topic_id = 10
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/character-sheets"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/character-sheets"
+
+[topics.saved-maps]
+topic_id = 11
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/saved-maps"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/saved-maps"
+
+[topics.campaign-directory]
+topic_id = 12
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/campaign-directory"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/campaign-directory"
+
+[topics.session-access]
+topic_id = 13
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/session-access"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/session-access"
+
+[topics.account-security]
+topic_id = 14
+partitions = 2
+storage_backend = "gcs"
+local_path = "data/topics/account-security"
+gcs_bucket = "satya-analytics-lake"
+gcs_prefix = "raw/account-security"

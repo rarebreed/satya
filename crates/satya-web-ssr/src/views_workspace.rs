@@ -672,6 +672,46 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                             "Disconnect"
                         </button>
                     </div>
+                    <div class="media-transport-bar">
+                        <span id="webrtc-transport-badge" class="telemetry-mini">"ICE: STUN P2P"</span>
+                        <select
+                            id="webrtc-video-quality"
+                            class="select-xs"
+                            title="Webcam resolution and bitrate cap"
+                            onchange="window.satyaSetVideoQuality(this.value)"
+                        >
+                            <option value="portrait_360p" selected>"360p Portrait (350 kbps)"</option>
+                            <option value="standard_480p">"480p Standard (600 kbps)"</option>
+                            <option value="audio_only">"Audio Only (No Video)"</option>
+                        </select>
+                        <label id="webrtc-relay-only-wrap" class="relay-toggle-label" style="display:none;">
+                            <input
+                                type="checkbox"
+                                id="webrtc-relay-only-toggle"
+                                onchange="window.satyaToggleRelayOnly(this.checked)"
+                            />
+                            <span>"Hide IP (TURN)"</span>
+                        </label>
+                    </div>
+                    <div id="webrtc-p2p-consent-banner" class="p2p-consent-banner" style="display:none;">
+                        <span>"Direct P2P audio/video (STUN) exposes your public IP address to other participants in this table and may fail behind strict firewalls."</span>
+                        <div class="btn-row-compact">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                onclick="window.satyaAcceptP2pIpConsent()"
+                            >
+                                "Accept & Enable Media"
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-secondary"
+                                onclick="window.satyaDismissP2pIpConsent()"
+                            >
+                                "Cancel"
+                            </button>
+                        </div>
+                    </div>
                     <div id="video-grid" class="video-grid cols-1">
                         <div class="video-tile local-tile">
                             <video id="local-video" autoplay muted playsinline></video>

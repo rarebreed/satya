@@ -10,7 +10,7 @@ use argon2::password_hash::rand_core::{OsRng, RngCore};
 use chrono::Utc;
 use satya_schema::{
     AccountQuotaUsage, AiProviderKind, CombatTrackerState, GmDocumentRecord, GmMapUpdateRequest,
-    GmMemoryNoteRecord, GoogleAuthStatusResponse, Participant, SessionMode, SessionRole,
+    GmMemoryNoteRecord, GoogleAuthStatusResponse, Participant, PlanTier, SessionMode, SessionRole,
 };
 pub use satya_schema::{AccountRole, AuthSuccessResponse};
 use satya_storage::{AuthConfig, QuotaConfig};
@@ -57,6 +57,8 @@ pub struct UserAccount {
     pub password_hash: String,
     /// Persistent account-level authorization role (`ADMIN`, `GM`, `USER`).
     pub account_role: AccountRole,
+    /// Active commercial billing tier (`FREE`, `PRO`, `GUILD`), kept separate from RBAC role.
+    pub plan_tier: PlanTier,
     /// Account creation timestamp in Unix microseconds.
     pub created_at_us: i64,
 }
@@ -245,6 +247,7 @@ pub struct AuthAndSessionManager {
     pub(crate) bootstrap_admins: HashSet<String>,
     pub(crate) bootstrap_gms: HashSet<String>,
     pub quotas: QuotaConfig,
+    pub(crate) cloud_mode: std::sync::atomic::AtomicBool,
     pub(crate) google_oauth_client_id: Option<String>,
     pub(crate) google_picker_api_key: Option<String>,
     pub(crate) users_by_username: RwLock<HashMap<String, UserAccount>>,
@@ -367,7 +370,7 @@ impl AuthAndSessionManager {
         }
 
         let rows = sqlx::query(
-            "SELECT user_id, username, display_name, email, password_hash, account_role, created_at_us FROM users",
+            "SELECT user_id, username, display_name, email, password_hash, account_role, plan_tier, created_at_us FROM users",
         )
         .fetch_all(&db_pool)
         .await?;
@@ -377,6 +380,7 @@ impl AuthAndSessionManager {
         for row in rows {
             let uname: String = row.try_get("username")?;
             let role_str: String = row.try_get("account_role")?;
+            let tier_str: String = row.try_get("plan_tier").unwrap_or_else(|_| "FREE".to_string());
             let email: Option<String> = row
                 .try_get::<Option<String>, _>("email")
                 .ok()
@@ -390,6 +394,7 @@ impl AuthAndSessionManager {
                 email,
                 password_hash: row.try_get("password_hash")?,
                 account_role: AccountRole::from_db_str(&role_str),
+                plan_tier: PlanTier::from_db_str(&tier_str),
                 created_at_us: row.try_get("created_at_us")?,
             };
             users_by_id.insert(acct.user_id.clone(), acct.clone());
@@ -470,6 +475,7 @@ impl AuthAndSessionManager {
             bootstrap_admins,
             bootstrap_gms,
             quotas,
+            cloud_mode: std::sync::atomic::AtomicBool::new(crate::billing_store::resolve_default_cloud_mode()),
             google_oauth_client_id,
             google_picker_api_key,
             users_by_username: RwLock::new(initial_users),
@@ -619,13 +625,14 @@ impl AuthAndSessionManager {
                 email: clean_email.clone(),
                 password_hash,
                 account_role,
+                plan_tier: PlanTier::Free,
                 created_at_us: Utc::now().timestamp_micros(),
             };
 
             sqlx::query(
                 r#"
-                INSERT INTO users (user_id, username, display_name, email, password_hash, account_role, created_at_us)
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                INSERT INTO users (user_id, username, display_name, email, password_hash, account_role, plan_tier, created_at_us)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                 "#,
             )
             .bind(&acct.user_id)
@@ -634,6 +641,7 @@ impl AuthAndSessionManager {
             .bind(&acct.email)
             .bind(&acct.password_hash)
             .bind(acct.account_role.as_db_str())
+            .bind(acct.plan_tier.as_db_str())
             .bind(acct.created_at_us)
             .execute(&self.db_pool)
             .await?;
@@ -989,6 +997,7 @@ impl AuthAndSessionManager {
             username: account.username,
             display_name: account.display_name,
             account_role: account.account_role,
+            plan_tier: account.plan_tier,
             email: account.email,
         })
     }
@@ -1011,21 +1020,9 @@ impl AuthAndSessionManager {
 
     /// Computes live quota usage and effective limits for `user`.
     pub async fn compute_account_quota_usage(&self, user: &UserAccount) -> AccountQuotaUsage {
-        let mult = if user.account_role == AccountRole::Admin {
-            10
-        } else {
-            1
-        };
-        let campaigns_limit = if user.account_role.can_host_sessions() {
-            self.quotas.max_campaigns_per_gm.saturating_mul(mult)
-        } else {
-            0
-        };
-        let sessions_limit = if user.account_role.can_host_sessions() {
-            self.quotas.max_total_sessions_per_gm.saturating_mul(mult)
-        } else {
-            0
-        };
+        let limits = self.effective_limits_for_user(user);
+        let campaigns_limit = limits.campaigns_limit;
+        let sessions_limit = limits.sessions_limit;
         let campaigns_used: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM campaigns WHERE owner_user_id = ?1 AND is_archived = 0",
         )
@@ -1057,6 +1054,8 @@ impl AuthAndSessionManager {
             sessions_limit,
             pending_requests_used: pending_requests_used.max(0) as usize,
             pending_requests_limit: self.quotas.max_pending_join_requests_per_user,
+            plan_tier: user.plan_tier,
+            turn_relay_allowed: limits.turn_relay_allowed,
         }
     }
 

@@ -1,9 +1,10 @@
 //! Durable Apache Iggy stream WAL and offset-tracked Apache Avro Object Container
-//! micro-batch storage engine (supporting per-topic Local FS and Amazon S3 sinks).
+//! micro-batch storage engine (supporting per-topic Local FS, Amazon S3, and Google Cloud Storage sinks).
 
 use apache_avro::{Codec, Writer, from_avro_datum};
 use bytes::Bytes;
 use object_store::aws::AmazonS3Builder;
+use object_store::gcp::GoogleCloudStorageBuilder;
 use object_store::local::LocalFileSystem;
 use object_store::path::Path as ObjectPath;
 use object_store::{ObjectStore, PutPayload};
@@ -93,6 +94,8 @@ pub enum StorageBackendKind {
     Local,
     /// Amazon S3 or S3-compatible object storage sink.
     S3,
+    /// Google Cloud Storage (`gs://`) object storage sink.
+    Gcs,
 }
 
 /// Per-topic partitioning and storage destination configuration.
@@ -102,7 +105,7 @@ pub struct TopicStorageConfig {
     pub topic_id: u32,
     /// Number of partitions configured for the topic.
     pub partitions: u32,
-    /// Storage backend (`local` or `s3`) where `.avro` batches are written.
+    /// Storage backend (`local`, `s3`, or `gcs`) where `.avro` batches are written.
     pub storage_backend: StorageBackendKind,
     /// Relative or absolute directory path used when `storage_backend` is [`StorageBackendKind::Local`].
     pub local_path: String,
@@ -114,6 +117,12 @@ pub struct TopicStorageConfig {
     pub s3_endpoint: Option<String>,
     /// Optional key prefix inside the S3 bucket.
     pub s3_prefix: Option<String>,
+    /// Optional Google Cloud Storage bucket name used when `storage_backend` is [`StorageBackendKind::Gcs`].
+    #[serde(default)]
+    pub gcs_bucket: Option<String>,
+    /// Optional object prefix inside the GCS bucket.
+    #[serde(default)]
+    pub gcs_prefix: Option<String>,
 }
 
 /// User authentication database and bootstrap administrator/GM configuration (`[auth]` in `config/storage.toml`).
@@ -428,6 +437,8 @@ impl Default for StorageConfig {
                     s3_region: Some("us-east-1".to_string()),
                     s3_endpoint: None,
                     s3_prefix: Some(format!("raw/{name}")),
+                    gcs_bucket: Some("satya-analytics-lake".to_string()),
+                    gcs_prefix: Some(format!("raw/{name}")),
                 },
             );
         }
@@ -439,6 +450,43 @@ impl Default for StorageConfig {
             iggy: IggyConfig::default(),
             batching: BatchingConfig::default(),
             topics: topic_map,
+        }
+    }
+}
+
+/// Applies optional environment-style overrides (`SATYA_STORAGE_BACKEND` / `SATYA_GCS_BUCKET`)
+/// to every configured topic in `cfg`.
+pub fn apply_storage_backend_overrides(
+    cfg: &mut StorageConfig,
+    backend_override: Option<&str>,
+    gcs_bucket_override: Option<&str>,
+) {
+    let backend_kind = backend_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|s| match s.to_ascii_lowercase().as_str() {
+            "local" => Some(StorageBackendKind::Local),
+            "s3" => Some(StorageBackendKind::S3),
+            "gcs" | "gcp" => Some(StorageBackendKind::Gcs),
+            _ => None,
+        });
+    let clean_gcs_bucket = gcs_bucket_override
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    for (topic_name, topic) in &mut cfg.topics {
+        if let Some(kind) = backend_kind {
+            topic.storage_backend = kind;
+        }
+        if let Some(ref bucket) = clean_gcs_bucket {
+            topic.gcs_bucket = Some(bucket.clone());
+        }
+        if topic.storage_backend == StorageBackendKind::Gcs && topic.gcs_prefix.is_none() {
+            topic.gcs_prefix = topic
+                .s3_prefix
+                .clone()
+                .or_else(|| Some(format!("raw/{topic_name}")));
         }
     }
 }
@@ -463,6 +511,9 @@ impl StorageConfig {
         for (name, def) in StorageConfig::default().topics {
             cfg.topics.entry(name).or_insert(def);
         }
+        let env_backend = std::env::var("SATYA_STORAGE_BACKEND").ok();
+        let env_gcs_bucket = std::env::var("SATYA_GCS_BUCKET").ok();
+        apply_storage_backend_overrides(&mut cfg, env_backend.as_deref(), env_gcs_bucket.as_deref());
         Ok(cfg)
     }
 }
@@ -770,6 +821,8 @@ impl EventLogRouter {
                 s3_region: None,
                 s3_endpoint: None,
                 s3_prefix: None,
+                gcs_bucket: None,
+                gcs_prefix: None,
             });
 
         let written_uri = self
@@ -867,6 +920,30 @@ impl EventLogRouter {
                     .put(&obj_path, PutPayload::from_bytes(Bytes::from(bytes)))
                     .await?;
                 Ok(format!("s3://{bucket}/{key}"))
+            }
+            StorageBackendKind::Gcs => {
+                let bucket = topic_cfg
+                    .gcs_bucket
+                    .as_deref()
+                    .or(topic_cfg.s3_bucket.as_deref())
+                    .unwrap_or("satya-analytics-lake");
+                let prefix = topic_cfg
+                    .gcs_prefix
+                    .as_deref()
+                    .or(topic_cfg.s3_prefix.as_deref())
+                    .unwrap_or("raw");
+
+                let store = GoogleCloudStorageBuilder::from_env()
+                    .with_bucket_name(bucket)
+                    .build()?;
+                let key = format!(
+                    "{prefix}/schema_version=v{schema_version}/partition={partition_id}/{filename}"
+                );
+                let obj_path = ObjectPath::from(key.as_str());
+                store
+                    .put(&obj_path, PutPayload::from_bytes(Bytes::from(bytes)))
+                    .await?;
+                Ok(format!("gs://{bucket}/{key}"))
             }
         }
     }
@@ -1057,14 +1134,7 @@ impl EventLogRouter {
                 .or_else(|_| self.registry.get_by_subject_version(subject, 1))
                 .expect("Registered schema exists");
 
-            let destination_uri = match cfg.storage_backend {
-                StorageBackendKind::Local => cfg.local_path.clone(),
-                StorageBackendKind::S3 => format!(
-                    "s3://{}/{}",
-                    cfg.s3_bucket.as_deref().unwrap_or("satya-analytics-lake"),
-                    cfg.s3_prefix.as_deref().unwrap_or(topic_name)
-                ),
-            };
+            let destination_uri = format_topic_destination_uri(topic_name, cfg);
 
             out.push(TopicMetricsSnapshot {
                 topic: topic_name.clone(),
@@ -1084,6 +1154,30 @@ impl EventLogRouter {
 
         out.sort_by_key(|m| m.topic_id);
         out
+    }
+}
+
+/// Formats the human-readable destination path or URI (`local`, `s3://`, or `gs://`) for `topic_name`.
+#[must_use]
+pub fn format_topic_destination_uri(topic_name: &str, cfg: &TopicStorageConfig) -> String {
+    match cfg.storage_backend {
+        StorageBackendKind::Local => cfg.local_path.clone(),
+        StorageBackendKind::S3 => format!(
+            "s3://{}/{}",
+            cfg.s3_bucket.as_deref().unwrap_or("satya-analytics-lake"),
+            cfg.s3_prefix.as_deref().unwrap_or(topic_name)
+        ),
+        StorageBackendKind::Gcs => format!(
+            "gs://{}/{}",
+            cfg.gcs_bucket
+                .as_deref()
+                .or(cfg.s3_bucket.as_deref())
+                .unwrap_or("satya-analytics-lake"),
+            cfg.gcs_prefix
+                .as_deref()
+                .or(cfg.s3_prefix.as_deref())
+                .unwrap_or(topic_name)
+        ),
     }
 }
 
@@ -1374,5 +1468,35 @@ thinking_level = "medium"
         assert_eq!(sec_m.flushed_batches_count, 1);
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn gcs_backend_config_overrides_and_gcp_toml_parse_cleanly() {
+        let mut cfg = StorageConfig::default();
+        apply_storage_backend_overrides(&mut cfg, Some("gcs"), Some("my-satya-gcs-lake"));
+        assert_eq!(cfg.topics.len(), 14);
+        assert!(
+            cfg.topics
+                .values()
+                .all(|t| t.storage_backend == StorageBackendKind::Gcs
+                    && t.gcs_bucket.as_deref() == Some("my-satya-gcs-lake"))
+        );
+        for (topic_name, topic_cfg) in &cfg.topics {
+            let uri = format_topic_destination_uri(topic_name, topic_cfg);
+            assert_eq!(uri, format!("gs://my-satya-gcs-lake/raw/{topic_name}"));
+        }
+
+        let gcp_toml = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../deploy/gcp/storage.gcp.toml");
+        let loaded = StorageConfig::load_from_file(&gcp_toml)
+            .expect("deploy/gcp/storage.gcp.toml must parse cleanly");
+        assert_eq!(loaded.auth.seed_demo_accounts, Some(false));
+        assert_eq!(loaded.topics.len(), 14);
+        assert!(
+            loaded
+                .topics
+                .values()
+                .all(|t| t.storage_backend == StorageBackendKind::Gcs)
+        );
     }
 }

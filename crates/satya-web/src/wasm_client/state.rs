@@ -259,6 +259,26 @@ pub struct WebRtcMediaState {
     pub prosody_audio_ctx: Option<AudioContext>,
     /// Active `window.setInterval` handle (`i32`) for the `250ms` prosody sampler.
     pub prosody_interval_id: Option<i32>,
+    /// Dynamic ICE (`STUN`/`TURN`) servers fetched from `GET /api/sessions/:id/ice-servers`.
+    pub ice_servers: Vec<satya_schema::IceServerEntry>,
+    /// Session ID for which `ice_servers` was most recently loaded.
+    pub ice_loaded_for_session: Option<String>,
+    /// Whether at least one `turn:`/`turns:` relay is available for the active session.
+    pub turn_available: bool,
+    /// User toggle enforcing `iceTransportPolicy: "relay"` when TURN is available (IP privacy).
+    pub relay_only: bool,
+    /// Whether the user acknowledged the public-host STUN IP-disclosure notice.
+    pub p2p_ip_consent_accepted: bool,
+    /// Selected video quality preset (`"portrait_360p"`, `"standard_480p"`, `"audio_only"`).
+    pub video_quality_preset: String,
+    /// Server-recommended video max width (`480` default).
+    pub recommended_video_max_width: u32,
+    /// Server-recommended video max height (`360` default).
+    pub recommended_video_max_height: u32,
+    /// Server-recommended video max framerate (`18` default).
+    pub recommended_video_max_fps: u32,
+    /// Server-recommended video sender max bitrate in bps (`350_000` default).
+    pub recommended_video_max_bitrate_bps: u32,
 }
 
 /// Active session signaling `WebSocket` and automatic reconnect backoff state.

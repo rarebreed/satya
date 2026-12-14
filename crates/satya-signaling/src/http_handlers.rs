@@ -1066,6 +1066,7 @@ pub async fn update_profile_handler(
         username: updated.username,
         display_name: updated.display_name,
         account_role: updated.account_role,
+        plan_tier: updated.plan_tier,
         email: updated.email,
     }))
 }

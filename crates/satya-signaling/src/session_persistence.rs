@@ -31,6 +31,7 @@ pub async fn auth_me_handler(bearer: AuthBearer) -> Json<AuthSuccessResponse> {
         username: bearer.user.username,
         display_name: bearer.user.display_name,
         account_role: bearer.user.account_role,
+        plan_tier: bearer.user.plan_tier,
         email: bearer.user.email,
     })
 }

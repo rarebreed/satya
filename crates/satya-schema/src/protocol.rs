@@ -1,5 +1,6 @@
 //! Shared client-to-server and server-to-client HTTP REST & WebSocket protocol DTOs.
 
+pub use crate::billing_dto::*;
 pub use crate::campaigns_dto::*;
 use crate::events::{
     AiGmOperatingMode, ChannelContext, ChatMessageEvent, CombatStance, InteractionTurnType,
@@ -137,6 +138,9 @@ pub struct AuthSuccessResponse {
     /// Platform-level account role (`USER`, `GM`, or `ADMIN`).
     #[serde(default)]
     pub account_role: AccountRole,
+    /// Billing plan tier (`FREE`, `PRO`, or `GUILD`), independent of authorization role.
+    #[serde(default)]
+    pub plan_tier: PlanTier,
     /// Optional email address associated with the caller's own account (never exposed to other users).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -1358,4 +1362,42 @@ impl Default for ScenarioDirectorConfig {
             event_weights,
         }
     }
+}
+
+/// Single WebRTC ICE server descriptor (`stun:`, `turn:`, or `turns:`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IceServerEntry {
+    /// One or more STUN/TURN URIs for this ICE server entry.
+    pub urls: Vec<String>,
+    /// Optional short-lived TURN username.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    /// Optional short-lived TURN credential.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
+}
+
+/// Response returned by `GET /api/sessions/:session_id/ice-servers`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionIceServersResponse {
+    /// Session ID these ICE credentials are scoped to.
+    pub session_id: String,
+    /// Ordered list of STUN and optional TURN servers for `RTCPeerConnection`.
+    pub ice_servers: Vec<IceServerEntry>,
+    /// `true` when at least one `turn:` or `turns:` relay server is included.
+    pub turn_available: bool,
+    /// `true` when the client may enforce `iceTransportPolicy: "relay"` to hide its IP address.
+    pub relay_only_supported: bool,
+    /// `true` when only direct P2P STUN is configured and public-host peers should acknowledge IP visibility.
+    pub ip_disclosure_required: bool,
+    /// Recommended maximum portrait video width in pixels.
+    pub recommended_video_max_width: u32,
+    /// Recommended maximum portrait video height in pixels.
+    pub recommended_video_max_height: u32,
+    /// Recommended maximum video framerate in frames per second.
+    pub recommended_video_max_fps: u32,
+    /// Recommended maximum video sender bitrate in bits per second.
+    pub recommended_video_max_bitrate_bps: u32,
+    /// Credential lifetime in seconds.
+    pub ttl_secs: u64,
 }

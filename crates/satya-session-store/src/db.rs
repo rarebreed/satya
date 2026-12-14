@@ -364,6 +364,40 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
             dual_psyche_wedge_hint TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_session_npcs_sid ON session_npcs(session_id, updated_at_us DESC);
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            user_id                  TEXT PRIMARY KEY NOT NULL,
+            provider                 TEXT NOT NULL,
+            external_customer_id     TEXT,
+            external_subscription_id TEXT,
+            plan_tier                TEXT NOT NULL DEFAULT 'FREE',
+            status                   TEXT NOT NULL DEFAULT 'NONE',
+            current_period_end_us    INTEGER,
+            updated_at_us            INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_subscriptions_ext_sub
+            ON subscriptions(provider, external_subscription_id);
+        CREATE TABLE IF NOT EXISTS billing_webhook_events (
+            event_id        TEXT PRIMARY KEY NOT NULL,
+            provider        TEXT NOT NULL,
+            event_type      TEXT NOT NULL,
+            processed_at_us INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS module_entitlements (
+            user_id        TEXT NOT NULL,
+            pack_id        TEXT NOT NULL,
+            license_source TEXT NOT NULL,
+            granted_at_us  INTEGER NOT NULL,
+            expires_at_us  INTEGER,
+            PRIMARY KEY (user_id, pack_id)
+        );
+        CREATE TABLE IF NOT EXISTS monthly_usage_ledger (
+            user_id                  TEXT NOT NULL,
+            year_month               TEXT NOT NULL,
+            turn_relay_bytes         INTEGER NOT NULL DEFAULT 0,
+            managed_ai_cost_microusd INTEGER NOT NULL DEFAULT 0,
+            asset_storage_bytes      INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, year_month)
+        );
         "#,
     )
     .execute(db_pool)
@@ -372,6 +406,7 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
     // Idempotent column migrations for pre-existing SQLite databases.
     for alter_sql in [
         "ALTER TABLE users ADD COLUMN email TEXT",
+        "ALTER TABLE users ADD COLUMN plan_tier TEXT NOT NULL DEFAULT 'FREE'",
         "ALTER TABLE auth_tokens ADD COLUMN expires_at_us INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE saved_sessions ADD COLUMN owner_user_id TEXT",
         "ALTER TABLE saved_sessions ADD COLUMN campaign_id TEXT",

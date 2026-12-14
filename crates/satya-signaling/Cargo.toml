@@ -5,6 +5,10 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+default = []
+cloud = ["satya-session-store/cloud"]
+
 [[bin]]
 name = "satya-server"
 path = "src/bin/satya-server.rs"

@@ -1,5 +1,7 @@
 # Satya *Awakened* Campaign Compendium — Summary & Table of Contents
 
+*Created & Directed by Sean Toner, in collaboration with Gemini*
+
 This manifest defines the canonical **27-chapter, 7-part** campaign lore architecture for ***Satya: Awakened* (Earth 2035 AD)**, mirroring the structure of the [`docs/ttrpg/` Rules Book](../ttrpg/SUMMARY.md). It is consumed by:
 - **Hybrid PyLance RAG & Visibility Wall** (`build_campaign_lore_chunks` in [`src/satya_ml/rag/corpus_builder.py`](../../src/satya_ml/rag/corpus_builder.py))
 - **Rust Signaling Omnisearch & Pack Loader** ([`crates/satya-signaling/src/campaign_lore.rs`](../../crates/satya-signaling/src/campaign_lore.rs) & [`config/campaign.toml`](../../config/campaign.toml))
@@ -63,7 +65,7 @@ This manifest defines the canonical **27-chapter, 7-part** campaign lore archite
 19. [Affective Telemetry, Emotion Vectors & Vector Clamping](05-hard-science-foundations/affective_telemetry_and_vector_clamping.md)
     - From `RepE` and *Golden Gate Claude* SAEs to `171` functional emotion vectors, `L0`/`L1` activation probes, many-to-one Landauer clamping erasure, and the *Bandajara Protocol* vs. `RecklessClampYank`.
 20. [AI Theory of Consciousness: Technical Synthesis & Philosophical Lineage](05-hard-science-foundations/ai_consciousness_synthesis.md)
-    - Mixed-signal `CEMI` causal closure, Gödel–Nagarjuna *Inclosure Schema*, Bennett reversible computing & idealism, Tegmark's inverted decoherence argument for cryogenic *Orch OR*, Quantum `No-Cloning`, and steelman critiques (`IIT`, Searle, Dennett, Bayesian Mimicry).
+    - Mixed-signal `CEMI` causal closure, Gödel–Nagarjuna *Inclosure Schema*, Bennett reversible computing & idealism, Tegmark's inverted decoherence argument for cryogenic *Orch OR*, Quantum `No-Cloning`, game theory vs. discoverable Buddhist axioms (*Nagara Sutta*), the *Baka Brahmā* / silicon *saṃsāra* taxonomy of superintelligence, and steelman critiques (`IIT`, Searle, Dennett, Bayesian Mimicry).
 21. [Firm Automation, Demand Collapse & The Prisoner's Dilemma](05-hard-science-foundations/firm_automation_and_prisoners_dilemma.md)
     - `2026–2029` `AGENTS.md`/`SKILLS.md` harness attrition & 5 systemic rot modes (including repo entropy collapse & Nov 2026 patch cascades), `2026` CapEx/compute speed governor (`>25%` vs. `90%`), Two-Track Fork & Mercenary Guild reflex, plain-English Prisoner's Dilemma primer & payoff math, wage–demand fallacy of composition, "Miracles Behind a Paywall," `SQM 3–4` "Liability Sinks," and generalized-synchrony pricing cartels.
 22. [Political Economy, The `2033` Token Tax & Social Unrest](05-hard-science-foundations/political_economy_token_tax_and_unrest.md)

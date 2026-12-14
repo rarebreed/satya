@@ -10,7 +10,10 @@ use crate::wasm_client::auth_session::render_roster;
 use crate::wasm_client::chat_and_ttrpg::{
     append_system_notice, render_chat_event, render_mechanics_event,
 };
-use crate::wasm_client::dom::{document, escape_html, fetch_json, get_element, set_text, window};
+use crate::wasm_client::dom::{
+    document, escape_html, fetch_json, get_element, local_storage_get, local_storage_set,
+    set_display, set_input_checked, set_select_value, set_text, window,
+};
 use crate::wasm_client::notebook::{
     refresh_combat_tracker, render_gm_document_added, render_map_updated, render_wgpu_dice_roll,
 };
@@ -18,9 +21,9 @@ use crate::wasm_client::state::{PeerEntry, with_state, with_state_mut};
 use crate::wasm_client::telemetry::satya_refresh_metrics;
 use js_sys::{Array, Function, Reflect};
 use satya_schema::{
-    ClientWsPacket, InteractionTurnType, IssueWsTicketRequest, Participant, ParticipantKind,
-    ResumeSessionRequest, ServerWsPacket, SessionEnterResponse, WS_CLOSE_SUPERSEDED,
-    WebRtcEventKind, WsTicketResponse,
+    ClientWsPacket, IceServerEntry, InteractionTurnType, IssueWsTicketRequest, Participant,
+    ParticipantKind, ResumeSessionRequest, ServerWsPacket, SessionEnterResponse,
+    SessionIceServersResponse, WS_CLOSE_SUPERSEDED, WebRtcEventKind, WsTicketResponse,
 };
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
@@ -29,9 +32,135 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     AnalyserNode, AudioContext, CloseEvent, HtmlVideoElement, MediaStream, MediaStreamConstraints,
     MessageEvent, RtcConfiguration, RtcDataChannel, RtcDataChannelEvent, RtcIceCandidate,
-    RtcIceCandidateInit, RtcOfferOptions, RtcPeerConnection, RtcPeerConnectionIceEvent, RtcSdpType,
-    RtcSessionDescriptionInit, RtcTrackEvent, WebSocket,
+    RtcIceCandidateInit, RtcIceTransportPolicy, RtcOfferOptions, RtcPeerConnection,
+    RtcPeerConnectionIceEvent, RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent, WebSocket,
 };
+
+const STORAGE_KEY_WEBRTC_QUALITY: &str = "satya.webrtc.quality";
+const STORAGE_KEY_WEBRTC_RELAY_ONLY: &str = "satya.webrtc.relay_only";
+const STORAGE_KEY_P2P_IP_CONSENT: &str = "satya.webrtc.p2p_ip_consent";
+
+/// Returns `true` when `hostname` is loopback (`localhost` / `127.0.0.1` / `::1`)
+/// or a private LAN address (`192.168.*`, `10.*`, `172.16-31.*`, `*.local`).
+#[must_use]
+pub fn is_local_or_lan_host(hostname: &str) -> bool {
+    let clean = hostname
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    if clean.is_empty()
+        || matches!(clean.as_str(), "localhost" | "127.0.0.1" | "::1")
+        || clean.ends_with(".local")
+    {
+        return true;
+    }
+    if let Ok(ip) = clean.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+            std::net::IpAddr::V6(v6) => {
+                v6.is_loopback() || (v6.segments()[0] & 0xfe00) == 0xfc00
+            }
+        };
+    }
+    false
+}
+
+/// Returns `true` when enabling camera/mic on a public host should display the STUN P2P IP-disclosure prompt.
+#[must_use]
+pub fn should_prompt_stun_ip_disclosure(
+    hostname: &str,
+    turn_available: bool,
+    relay_only: bool,
+    already_consented: bool,
+) -> bool {
+    if is_local_or_lan_host(hostname) || already_consented {
+        return false;
+    }
+    !(turn_available && relay_only)
+}
+
+/// Maps a UI video quality preset slug to `(max_width, max_height, max_fps, max_bitrate_bps)`,
+/// returning `None` for `"audio_only"`.
+#[must_use]
+pub fn video_preset_limits(preset: &str) -> Option<(u32, u32, u32, u32)> {
+    match preset.trim().to_ascii_lowercase().as_str() {
+        "audio_only" => None,
+        "standard_480p" => Some((640, 480, 24, 600_000)),
+        _ => Some((480, 360, 18, 350_000)),
+    }
+}
+
+fn current_location_hostname() -> String {
+    window()
+        .and_then(|w| w.location().hostname().ok())
+        .unwrap_or_default()
+}
+
+fn sync_webrtc_transport_ui() {
+    let hostname = current_location_hostname();
+    let is_local = is_local_or_lan_host(&hostname);
+    let (turn_available, relay_only, preset) = with_state(|st| {
+        let p = if st.media.video_quality_preset.trim().is_empty() {
+            "portrait_360p".to_string()
+        } else {
+            st.media.video_quality_preset.clone()
+        };
+        (st.media.turn_available, st.media.relay_only, p)
+    });
+    let badge_text = if turn_available && relay_only {
+        "ICE: TURN Relay (IP Hidden)"
+    } else if turn_available {
+        "ICE: P2P + TURN Fallback"
+    } else if is_local {
+        "ICE: LAN / STUN P2P"
+    } else {
+        "ICE: Direct STUN P2P"
+    };
+    set_text("webrtc-transport-badge", badge_text);
+    set_display(
+        "webrtc-relay-only-wrap",
+        if turn_available { "inline-flex" } else { "none" },
+    );
+    set_input_checked("webrtc-relay-only-toggle", relay_only);
+    set_select_value("webrtc-video-quality", &preset);
+}
+
+pub(crate) async fn refresh_session_ice_servers(session_id: &str) {
+    let auth_tok = with_state(|st| st.auth_token.clone());
+    let Some(tok) = auth_tok else {
+        return;
+    };
+    let saved_preset = local_storage_get(STORAGE_KEY_WEBRTC_QUALITY)
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "portrait_360p".to_string());
+    let saved_relay = local_storage_get(STORAGE_KEY_WEBRTC_RELAY_ONLY).as_deref() == Some("true");
+    let saved_consent = local_storage_get(STORAGE_KEY_P2P_IP_CONSENT).as_deref() == Some("true");
+
+    let url = format!("/api/sessions/{session_id}/ice-servers");
+    if let Ok(resp) =
+        fetch_json::<(), SessionIceServersResponse>("GET", &url, Some(&tok), None).await
+    {
+        with_state_mut(|st| {
+            st.media.ice_servers = resp.ice_servers;
+            st.media.ice_loaded_for_session = Some(session_id.to_string());
+            st.media.turn_available = resp.turn_available;
+            st.media.relay_only = resp.turn_available && saved_relay;
+            st.media.p2p_ip_consent_accepted = saved_consent;
+            st.media.video_quality_preset = saved_preset;
+            st.media.recommended_video_max_width = resp.recommended_video_max_width;
+            st.media.recommended_video_max_height = resp.recommended_video_max_height;
+            st.media.recommended_video_max_fps = resp.recommended_video_max_fps;
+            st.media.recommended_video_max_bitrate_bps = resp.recommended_video_max_bitrate_bps;
+        });
+    } else {
+        with_state_mut(|st| {
+            st.media.video_quality_preset = saved_preset;
+            st.media.p2p_ip_consent_accepted = saved_consent;
+        });
+    }
+    sync_webrtc_transport_ui();
+}
 
 fn stop_media_stream_tracks(stream: &MediaStream) {
     let tracks = stream.get_tracks();
@@ -52,8 +181,10 @@ pub(crate) fn teardown_active_media_and_peers() {
         if let Some(stream) = st.media.local_stream.take() {
             stop_media_stream_tracks(&stream);
         }
+        st.media.ice_loaded_for_session = None;
         ids
     });
+    set_display("webrtc-p2p-consent-banner", "none");
     for uid in peer_ids {
         if let Some(tile) = get_element(&format!("video-tile-{uid}")) {
             tile.remove();
@@ -94,6 +225,7 @@ pub(crate) fn connect_signaling_websocket() {
     };
 
     spawn_local(async move {
+        refresh_session_ice_servers(&session_id).await;
         let Ok(ticket_resp) = fetch_json::<_, WsTicketResponse>(
             "POST",
             "/api/ws/ticket",
@@ -585,69 +717,200 @@ pub fn send_ws_packet(pkt: &ClientWsPacket) -> bool {
 #[wasm_bindgen]
 pub fn satya_start_camera() {
     spawn_local(async move {
-        let Some(win) = window() else {
-            return;
-        };
-        let expected_session_id = with_state(|st| st.session_id.clone());
-        let Ok(media_devices) = win.navigator().media_devices() else {
-            append_system_notice(
-                "MediaDevices unavailable; continuing in DataChannel & signaling mode.",
-            );
-            return;
-        };
-
-        let constraints = MediaStreamConstraints::new();
-        constraints.set_audio(&JsValue::TRUE);
-        constraints.set_video(&JsValue::TRUE);
-
-        let mut stream_res = match media_devices.get_user_media_with_constraints(&constraints) {
-            Ok(promise) => JsFuture::from(promise).await,
-            Err(e) => Err(e),
-        };
-
-        if stream_res.is_err() {
-            let video_only = MediaStreamConstraints::new();
-            video_only.set_audio(&JsValue::FALSE);
-            video_only.set_video(&JsValue::TRUE);
-            if let Ok(promise) = media_devices.get_user_media_with_constraints(&video_only) {
-                stream_res = JsFuture::from(promise).await;
-            }
-        }
-
-        match stream_res {
-            Ok(stream_val) => {
-                if let Ok(stream) = stream_val.dyn_into::<MediaStream>() {
-                    let still_same_session = with_state(|st| {
-                        st.auth_token.is_some()
-                            && st.session_id.is_some()
-                            && st.session_id == expected_session_id
-                    });
-                    if !still_same_session {
-                        stop_media_stream_tracks(&stream);
-                        return;
-                    }
-                    if let Some(video_el) = get_element("local-video")
-                        .and_then(|e| e.dyn_into::<HtmlVideoElement>().ok())
-                    {
-                        video_el.set_src_object(Some(&stream));
-                        let _ = video_el.play();
-                    }
-                    start_audio_prosody_monitor(&stream);
-                    with_state_mut(|st| {
-                        if let Some(prev) = st.media.local_stream.replace(stream) {
-                            stop_media_stream_tracks(&prev);
-                        }
-                    });
-                    initiate_webrtc_mesh(true);
-                }
-            }
-            Err(_) => {
-                append_system_notice(
-                    "Camera/Mic permission declined; continuing in DataChannel & signaling mode.",
-                );
-            }
-        }
+        start_camera_internal().await;
     });
+}
+
+/// Records public-host STUN P2P IP-disclosure consent and immediately starts camera/mic capture.
+#[wasm_bindgen]
+pub fn satya_accept_p2p_ip_consent() {
+    local_storage_set(STORAGE_KEY_P2P_IP_CONSENT, "true");
+    with_state_mut(|st| {
+        st.media.p2p_ip_consent_accepted = true;
+    });
+    set_display("webrtc-p2p-consent-banner", "none");
+    spawn_local(async move {
+        start_camera_internal().await;
+    });
+}
+
+/// Dismisses the STUN P2P IP-disclosure banner without activating camera or microphone.
+#[wasm_bindgen]
+pub fn satya_dismiss_p2p_ip_consent() {
+    set_display("webrtc-p2p-consent-banner", "none");
+    append_system_notice(
+        "Camera/Mic activation cancelled (use Audio Only, Hide IP TURN mode, or Discord).",
+    );
+}
+
+/// Toggles `iceTransportPolicy: "relay"` when TURN is available and renegotiates peer connections.
+#[wasm_bindgen]
+pub fn satya_toggle_relay_only(enabled: bool) {
+    local_storage_set(
+        STORAGE_KEY_WEBRTC_RELAY_ONLY,
+        if enabled { "true" } else { "false" },
+    );
+    let has_active_stream = with_state_mut(|st| {
+        st.media.relay_only = enabled && st.media.turn_available;
+        st.media.local_stream.is_some()
+    });
+    sync_webrtc_transport_ui();
+    if has_active_stream || with_state(|st| !st.media.peers.is_empty()) {
+        initiate_webrtc_mesh(true);
+    }
+}
+
+/// Updates the active VTT webcam quality & bitrate preset and updates live senders / stream if active.
+#[wasm_bindgen]
+pub fn satya_set_video_quality(preset: String) {
+    let clean = match preset.trim().to_ascii_lowercase().as_str() {
+        "audio_only" => "audio_only",
+        "standard_480p" => "standard_480p",
+        _ => "portrait_360p",
+    };
+    local_storage_set(STORAGE_KEY_WEBRTC_QUALITY, clean);
+    let has_active_stream = with_state_mut(|st| {
+        st.media.video_quality_preset = clean.to_string();
+        st.media.local_stream.is_some()
+    });
+    sync_webrtc_transport_ui();
+    if has_active_stream {
+        spawn_local(async move {
+            start_camera_internal().await;
+        });
+    }
+}
+
+fn build_video_constraints(max_w: u32, max_h: u32, max_fps: u32) -> JsValue {
+    let video_obj = js_sys::Object::new();
+    let w_obj = js_sys::Object::new();
+    let _ = Reflect::set(&w_obj, &JsValue::from_str("ideal"), &JsValue::from_f64(f64::from(max_w)));
+    let _ = Reflect::set(&w_obj, &JsValue::from_str("max"), &JsValue::from_f64(f64::from(max_w)));
+    let h_obj = js_sys::Object::new();
+    let _ = Reflect::set(&h_obj, &JsValue::from_str("ideal"), &JsValue::from_f64(f64::from(max_h)));
+    let _ = Reflect::set(&h_obj, &JsValue::from_str("max"), &JsValue::from_f64(f64::from(max_h)));
+    let fps_obj = js_sys::Object::new();
+    let _ = Reflect::set(&fps_obj, &JsValue::from_str("ideal"), &JsValue::from_f64(f64::from(max_fps)));
+    let _ = Reflect::set(&fps_obj, &JsValue::from_str("max"), &JsValue::from_f64(f64::from(max_fps)));
+    let _ = Reflect::set(&video_obj, &JsValue::from_str("width"), &w_obj);
+    let _ = Reflect::set(&video_obj, &JsValue::from_str("height"), &h_obj);
+    let _ = Reflect::set(&video_obj, &JsValue::from_str("frameRate"), &fps_obj);
+    video_obj.into()
+}
+
+fn active_video_preset_limits() -> Option<(u32, u32, u32, u32)> {
+    with_state(|st| {
+        let preset = if st.media.video_quality_preset.trim().is_empty() {
+            "portrait_360p"
+        } else {
+            st.media.video_quality_preset.as_str()
+        };
+        video_preset_limits(preset).map(|(w, h, fps, bps)| {
+            if preset == "portrait_360p" && st.media.recommended_video_max_bitrate_bps > 0 {
+                (
+                    st.media.recommended_video_max_width.max(160),
+                    st.media.recommended_video_max_height.max(120),
+                    st.media.recommended_video_max_fps.max(10),
+                    st.media.recommended_video_max_bitrate_bps.max(100_000),
+                )
+            } else {
+                (w, h, fps, bps)
+            }
+        })
+    })
+}
+
+async fn start_camera_internal() {
+    let Some(win) = window() else {
+        return;
+    };
+    let expected_session_id = with_state(|st| st.session_id.clone());
+    if let Some(ref sid) = expected_session_id {
+        let needs_ice = with_state(|st| st.media.ice_loaded_for_session.as_deref() != Some(sid.as_str()));
+        if needs_ice {
+            refresh_session_ice_servers(sid).await;
+        }
+    }
+
+    let hostname = current_location_hostname();
+    let needs_consent = with_state(|st| {
+        should_prompt_stun_ip_disclosure(
+            &hostname,
+            st.media.turn_available,
+            st.media.relay_only,
+            st.media.p2p_ip_consent_accepted,
+        )
+    });
+    if needs_consent {
+        set_display("webrtc-p2p-consent-banner", "flex");
+        return;
+    }
+
+    let Ok(media_devices) = win.navigator().media_devices() else {
+        append_system_notice(
+            "MediaDevices unavailable; continuing in DataChannel & signaling mode.",
+        );
+        return;
+    };
+
+    let video_limits = active_video_preset_limits();
+    let constraints = MediaStreamConstraints::new();
+    constraints.set_audio(&JsValue::TRUE);
+    if let Some((w, h, fps, _)) = video_limits {
+        constraints.set_video(&build_video_constraints(w, h, fps));
+    } else {
+        constraints.set_video(&JsValue::FALSE);
+    }
+
+    let mut stream_res = match media_devices.get_user_media_with_constraints(&constraints) {
+        Ok(promise) => JsFuture::from(promise).await,
+        Err(e) => Err(e),
+    };
+
+    if stream_res.is_err()
+        && let Some((w, h, fps, _)) = video_limits
+    {
+        let video_only = MediaStreamConstraints::new();
+        video_only.set_audio(&JsValue::FALSE);
+        video_only.set_video(&build_video_constraints(w, h, fps));
+        if let Ok(promise) = media_devices.get_user_media_with_constraints(&video_only) {
+            stream_res = JsFuture::from(promise).await;
+        }
+    }
+
+    match stream_res {
+        Ok(stream_val) => {
+            if let Ok(stream) = stream_val.dyn_into::<MediaStream>() {
+                let still_same_session = with_state(|st| {
+                    st.auth_token.is_some()
+                        && st.session_id.is_some()
+                        && st.session_id == expected_session_id
+                });
+                if !still_same_session {
+                    stop_media_stream_tracks(&stream);
+                    return;
+                }
+                if let Some(video_el) =
+                    get_element("local-video").and_then(|e| e.dyn_into::<HtmlVideoElement>().ok())
+                {
+                    video_el.set_src_object(Some(&stream));
+                    let _ = video_el.play();
+                }
+                start_audio_prosody_monitor(&stream);
+                with_state_mut(|st| {
+                    if let Some(prev) = st.media.local_stream.replace(stream) {
+                        stop_media_stream_tracks(&prev);
+                    }
+                });
+                initiate_webrtc_mesh(true);
+            }
+        }
+        Err(_) => {
+            append_system_notice(
+                "Camera/Mic permission declined; continuing in DataChannel & signaling mode.",
+            );
+        }
+    }
 }
 
 fn toggle_local_media_track(is_audio: bool) {
@@ -854,6 +1117,53 @@ fn initiate_webrtc_mesh(renegotiate: bool) {
     }
 }
 
+fn apply_video_sender_bitrate_cap(pc: &RtcPeerConnection, max_bitrate_bps: u32) {
+    let Ok(get_senders_fn) = Reflect::get(pc, &JsValue::from_str("getSenders"))
+        .and_then(|v| v.dyn_into::<Function>())
+    else {
+        return;
+    };
+    let Ok(senders_val) = get_senders_fn.call0(pc) else {
+        return;
+    };
+    let senders = Array::from(&senders_val);
+    for i in 0..senders.length() {
+        let sender = senders.get(i);
+        let is_video = Reflect::get(&sender, &JsValue::from_str("track"))
+            .ok()
+            .and_then(|t| Reflect::get(&t, &JsValue::from_str("kind")).ok())
+            .and_then(|k| k.as_string())
+            .is_some_and(|k| k == "video");
+        if !is_video {
+            continue;
+        }
+        let Ok(get_params) = Reflect::get(&sender, &JsValue::from_str("getParameters"))
+            .and_then(|v| v.dyn_into::<Function>())
+        else {
+            continue;
+        };
+        let Ok(set_params) = Reflect::get(&sender, &JsValue::from_str("setParameters"))
+            .and_then(|v| v.dyn_into::<Function>())
+        else {
+            continue;
+        };
+        if let Ok(params) = get_params.call0(&sender)
+            && let Ok(enc_val) = Reflect::get(&params, &JsValue::from_str("encodings"))
+        {
+            let encodings = Array::from(&enc_val);
+            if encodings.length() > 0 {
+                let first = encodings.get(0);
+                let _ = Reflect::set(
+                    &first,
+                    &JsValue::from_str("maxBitrate"),
+                    &JsValue::from_f64(f64::from(max_bitrate_bps)),
+                );
+                let _ = set_params.call1(&sender, &params);
+            }
+        }
+    }
+}
+
 fn ensure_peer_connection(
     remote_user_id: &str,
     remote_display_name: &str,
@@ -866,15 +1176,56 @@ fn ensure_peer_connection(
     }
 
     let config = RtcConfiguration::new();
+    let (configured_ice, use_relay_only) = with_state(|st| {
+        (
+            st.media.ice_servers.clone(),
+            st.media.relay_only && st.media.turn_available,
+        )
+    });
+    let ice_entries = if configured_ice.is_empty() {
+        vec![IceServerEntry {
+            urls: vec![
+                "stun:stun.cloudflare.com:3478".to_string(),
+                "stun:stun.l.google.com:19302".to_string(),
+            ],
+            username: None,
+            credential: None,
+        }]
+    } else {
+        configured_ice
+    };
+
     let ice_servers = Array::new();
-    let server_obj = js_sys::Object::new();
-    let _ = Reflect::set(
-        &server_obj,
-        &JsValue::from_str("urls"),
-        &JsValue::from_str("stun:stun.l.google.com:19302"),
-    );
-    ice_servers.push(&server_obj);
+    for entry in ice_entries {
+        if entry.urls.is_empty() {
+            continue;
+        }
+        let server_obj = js_sys::Object::new();
+        let urls_arr = Array::new();
+        for u in entry.urls {
+            urls_arr.push(&JsValue::from_str(&u));
+        }
+        let _ = Reflect::set(&server_obj, &JsValue::from_str("urls"), &urls_arr);
+        if let Some(user) = entry.username {
+            let _ = Reflect::set(
+                &server_obj,
+                &JsValue::from_str("username"),
+                &JsValue::from_str(&user),
+            );
+        }
+        if let Some(cred) = entry.credential {
+            let _ = Reflect::set(
+                &server_obj,
+                &JsValue::from_str("credential"),
+                &JsValue::from_str(&cred),
+            );
+        }
+        ice_servers.push(&server_obj);
+    }
     config.set_ice_servers(&ice_servers);
+    if use_relay_only {
+        config.set_ice_transport_policy(RtcIceTransportPolicy::Relay);
+    }
 
     let pc = RtcPeerConnection::new_with_configuration(&config).ok()?;
 
@@ -888,6 +1239,9 @@ fn ensure_peer_connection(
             }
         }
     });
+    if let Some((_, _, _, max_bitrate_bps)) = active_video_preset_limits() {
+        apply_video_sender_bitrate_cap(&pc, max_bitrate_bps);
+    }
 
     let uid_ice = remote_user_id.to_string();
     let onice = Closure::<dyn FnMut(RtcPeerConnectionIceEvent)>::new(
@@ -1242,5 +1596,56 @@ mod tests {
             classify_ws_close_event(1006, Some(WS_STABLE_OPEN_THRESHOLD_MS));
         assert_eq!(stable_act, WsCloseAction::ReconnectResetBackoff);
         assert_eq!(stable_msg, None);
+    }
+
+    #[test]
+    fn test_lan_detection_stun_consent_and_video_presets() {
+        assert!(is_local_or_lan_host("127.0.0.1"));
+        assert!(is_local_or_lan_host("localhost"));
+        assert!(is_local_or_lan_host("192.168.1.42"));
+        assert!(is_local_or_lan_host("10.0.0.5"));
+        assert!(is_local_or_lan_host("172.16.5.4"));
+        assert!(!is_local_or_lan_host("app.satya.example"));
+
+        assert!(!should_prompt_stun_ip_disclosure(
+            "127.0.0.1",
+            false,
+            false,
+            false
+        ));
+        assert!(!should_prompt_stun_ip_disclosure(
+            "192.168.1.42",
+            false,
+            false,
+            false
+        ));
+        assert!(should_prompt_stun_ip_disclosure(
+            "app.satya.example",
+            false,
+            false,
+            false
+        ));
+        assert!(!should_prompt_stun_ip_disclosure(
+            "app.satya.example",
+            true,
+            true,
+            false
+        ));
+        assert!(!should_prompt_stun_ip_disclosure(
+            "app.satya.example",
+            false,
+            false,
+            true
+        ));
+
+        assert_eq!(video_preset_limits("audio_only"), None);
+        assert_eq!(
+            video_preset_limits("portrait_360p"),
+            Some((480, 360, 18, 350_000))
+        );
+        assert_eq!(
+            video_preset_limits("standard_480p"),
+            Some((640, 480, 24, 600_000))
+        );
     }
 }

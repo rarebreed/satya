@@ -5,6 +5,10 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+default = []
+cloud = []
+
 [dependencies]
 satya-schema = { path = "../satya-schema" }
 satya-storage = { path = "../satya-storage" }

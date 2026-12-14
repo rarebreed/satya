@@ -549,6 +549,7 @@ def build_static_campaign_book(
 
     index_body = f"""
     <h1>Satya: Awakened (2035 AD) — Campaign Compendium</h1>
+    <p><em>Created &amp; Directed by Sean Toner, in collaboration with Gemini</em></p>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
       This 27-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>

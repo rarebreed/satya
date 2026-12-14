@@ -1,0 +1,13 @@
+# Continuous SQLite WAL replication to Google Cloud Storage.
+# Uses the GCE VM's attached IAM service account automatically (no static JSON key file required).
+
+dbs:
+  - path: /var/lib/satya/data/auth/users.db
+    replicas:
+      - type: gcs
+        bucket: ${SATYA_BACKUP_BUCKET}
+        path: sqlite/users.db
+        sync-interval: 1s
+        snapshot-interval: 6h
+        retention: 168h
+        validation-interval: 12h

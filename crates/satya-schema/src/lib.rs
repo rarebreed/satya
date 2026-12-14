@@ -14,6 +14,7 @@
 //! - [`registry`]: 15-byte binary wire framing (`WireFrameHeader`), `CRC-64-AVRO` fingerprinting, and `SchemaRegistry` encode/decode with schema evolution.
 //! - [`gdpr`]: Schema-driven GDPR Art. 17 right-to-erasure anonymization and Art. 15/20 DSAR subject export powered by custom `satya.*` `.avsc` field attributes.
 
+pub mod billing_dto;
 pub mod campaigns_dto;
 pub mod character;
 pub mod events;

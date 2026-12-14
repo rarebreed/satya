@@ -1462,6 +1462,7 @@ def build_static_rules_book(
 
     index_body = f"""
     <h1>Satya TTRPG Rules Book &amp; Interactive 2d20 Reference</h1>
+    <p><em>Created &amp; Directed by Sean Toner, in collaboration with Gemini</em></p>
     <p>
       Welcome to the static HTML &amp; Marimo Rules Book generated from <code>docs/ttrpg/</code>.
       Every chapter is also accessible inside the <strong>Satya Web Client (<code>Rules Book</code> Notebook Tab)</strong>,

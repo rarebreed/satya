@@ -2156,5 +2156,113 @@ async fn test_phase2_byok_guardrails_pause_cooldown_turn_and_spend_caps() {
     ));
 }
 
+#[tokio::test]
+async fn test_phase3_ice_servers_endpoint_requires_membership_and_defaults_to_stun() {
+    let h = TestHarness::with_config("satya_phase3_ice", |_, cfg| {
+        cfg.auth.seed_demo_accounts = Some(false);
+    })
+    .await;
+    let state = &h.state;
+    let app = &h.app;
+
+    let gm = state
+        .auth
+        .register_user("ice_gm", "strong-pass-ice-1", "ICE GM")
+        .await
+        .unwrap();
+    let outsider = state
+        .auth
+        .register_user("ice_outsider", "strong-pass-ice-2", "ICE Outsider")
+        .await
+        .unwrap();
+
+    let cr = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sessions/create")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "session_id": "ice-room-1",
+                        "session_password": "room-pw-1",
+                        "session_mode": "TTRPG",
+                        "role": "GM",
+                        "display_name": null,
+                        "enable_ai_gm": false
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cr.status(), StatusCode::OK);
+
+    // 1. Unauthenticated request -> 401.
+    let unauth = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/sessions/ice-room-1/ice-servers")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    // 2. Authenticated non-member -> 403.
+    let non_member = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/sessions/ice-room-1/ice-servers")
+                .header("Authorization", format!("Bearer {}", outsider.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(non_member.status(), StatusCode::FORBIDDEN);
+
+    // 3. Session member -> 200 with STUN-only defaults and 360p portrait cap.
+    let ok_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/sessions/ice-room-1/ice-servers")
+                .header("Authorization", format!("Bearer {}", gm.auth_token))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok_resp.status(), StatusCode::OK);
+    let body: satya_schema::SessionIceServersResponse =
+        serde_json::from_slice(&to_bytes(ok_resp.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(body.session_id, "ice-room-1");
+    assert!(!body.turn_available);
+    assert!(!body.relay_only_supported);
+    assert!(body.ip_disclosure_required);
+    assert_eq!(body.recommended_video_max_width, 480);
+    assert_eq!(body.recommended_video_max_height, 360);
+    assert_eq!(body.recommended_video_max_fps, 18);
+    assert_eq!(body.recommended_video_max_bitrate_bps, 350_000);
+    assert!(!body.ice_servers.is_empty());
+    assert!(
+        body.ice_servers[0]
+            .urls
+            .iter()
+            .any(|u| u.starts_with("stun:"))
+    );
+}
+
 #[allow(dead_code)]
 fn _keep_schema_import(_s: Option<SessionHistorySnapshot>, _c: Option<AiGmProviderConfig>) {}

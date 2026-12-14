@@ -130,6 +130,10 @@ impl SignalingAppState {
         let auth =
             AuthAndSessionManager::new_with_quotas(&base_dir, &config.auth, config.quotas.clone())
                 .await?;
+        #[cfg(test)]
+        if std::env::var_os("SATYA_CLOUD_MODE").is_none() {
+            auth.set_cloud_mode(false);
+        }
         let start_seq = auth.max_persisted_sequence_num().await.saturating_add(1);
         let email_notifier = build_email_notifier(&config.email, auth.db_pool().clone());
         let ai_client = AiServiceClient::new();

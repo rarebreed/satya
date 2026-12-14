@@ -350,6 +350,12 @@ pub struct AccountQuotaUsage {
     pub pending_requests_used: usize,
     /// Configured maximum concurrent `PENDING` join requests allowed per user.
     pub pending_requests_limit: usize,
+    /// Caller's active billing plan tier (`FREE`, `PRO`, or `GUILD`).
+    #[serde(default)]
+    pub plan_tier: crate::billing_dto::PlanTier,
+    /// Whether managed TURN relay servers are enabled for this account.
+    #[serde(default)]
+    pub turn_relay_allowed: bool,
 }
 
 /// HTTP request body for `PATCH /api/auth/profile`.

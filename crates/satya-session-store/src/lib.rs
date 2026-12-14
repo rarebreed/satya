@@ -5,6 +5,7 @@
 //! `reqwest`) so domain storage logic can be tested and reused directly across backend services.
 
 pub mod auth;
+pub mod billing_store;
 pub mod campaigns_store;
 pub mod character_store;
 pub mod crypto;
@@ -25,6 +26,7 @@ pub use auth::{
     JoinTokenClaims, PasswordResetRequestOutcome, ProtectedSession, SessionAiGmVault,
     SessionDisconnectSummary, UserAccount,
 };
+pub use billing_store::*;
 pub use campaigns_store::{
     JOIN_REQUEST_SELECT_SQL, JoinRequestDecisionOutcome, allocate_unique_campaign_slug,
     allocate_unique_session_id, count_pending_incoming_requests, decide_join_request_tx,

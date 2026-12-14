@@ -117,12 +117,8 @@ impl AuthAndSessionManager {
             anyhow::bail!("Session '{sid}' already exists");
         }
 
-        let mult = if owner.account_role == AccountRole::Admin {
-            10
-        } else {
-            1
-        };
-        let total_limit = self.quotas.max_total_sessions_per_gm.saturating_mul(mult);
+        let limits = self.effective_limits_for_user(owner);
+        let total_limit = limits.sessions_limit;
         let total_used: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM saved_sessions WHERE COALESCE(NULLIF(owner_user_id, ''), host_user_id) = ?1",
         )
@@ -135,7 +131,7 @@ impl AuthAndSessionManager {
                 "Quota exceeded: maximum {total_limit} sessions reached (delete old sessions to reclaim quota)"
             );
         }
-        let per_camp_limit = self.quotas.max_sessions_per_campaign.saturating_mul(mult);
+        let per_camp_limit = limits.sessions_per_campaign_limit;
         let camp_used: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1")
                 .bind(params.campaign_id)
@@ -315,12 +311,8 @@ impl AuthAndSessionManager {
 
         let is_new_session = existing_meta.is_none();
         if is_new_session {
-            let mult = if user.account_role == AccountRole::Admin {
-                10
-            } else {
-                1
-            };
-            let total_limit = self.quotas.max_total_sessions_per_gm.saturating_mul(mult);
+            let limits = self.effective_limits_for_user(user);
+            let total_limit = limits.sessions_limit;
             let total_used: i64 = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM saved_sessions WHERE COALESCE(NULLIF(owner_user_id, ''), host_user_id) = ?1",
             )
@@ -334,7 +326,7 @@ impl AuthAndSessionManager {
                 );
             }
             if let Some(ref cid) = clean_campaign_id {
-                let per_camp_limit = self.quotas.max_sessions_per_campaign.saturating_mul(mult);
+                let per_camp_limit = limits.sessions_per_campaign_limit;
                 let camp_used: i64 = sqlx::query_scalar(
                     "SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1",
                 )
