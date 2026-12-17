@@ -76,9 +76,15 @@ from satya_ml.ai_gm.tool_registry import (
     LAZY_TOOL_MIN_THRESHOLD,
     LOAD_GM_TOOLS_NAME,
     MAX_TOOL_LOAD_ROUNDS_PER_TURN,
+    OOC_READONLY_TOOL_NAMES,
     load_gm_tools,
 )
-from satya_ml.signaling_client import http_get_json, http_post_json, http_post_json_detailed
+from satya_ml.signaling_client import (
+    build_signaling_url,
+    http_get_json,
+    http_post_json,
+    http_post_json_detailed,
+)
 from satya_ml.ai_gm.tools import (
     _gm_headers,
     _signaling_base_url,
@@ -548,7 +554,7 @@ def fetch_session_context_from_rust(session_id: str) -> dict[str, Any] | None:
     if not base:
         return None
     return http_get_json(
-        f"{base}/api/gm/sessions/{session_id}/context",
+        build_signaling_url(base, "api", "gm", "sessions", session_id, "context"),
         timeout=2.0,
         client_cls=httpx.Client,
     )
@@ -560,7 +566,7 @@ def report_trajectory_to_rust(session_id: str, payload: dict[str, Any]) -> None:
     if not base:
         return
     http_post_json(
-        f"{base}/api/gm/sessions/{session_id}/trajectory",
+        build_signaling_url(base, "api", "gm", "sessions", session_id, "trajectory"),
         payload,
         timeout=2.0,
         record_event_id=False,
@@ -1559,22 +1565,23 @@ def build_ai_gm_graph(
                     except Exception as inner_exc:
                         logger.error(
                             "[gm_supervisor_node] Fallback invocation failed: %s",
-                            inner_exc,
+                            redact_sensitive_text(str(inner_exc)),
                         )
                         response = AIMessage(
                             content=(
-                                f"[AI GM Model Error ({cfg.provider}/{cfg.model_id})]: {inner_exc}"
+                                f"[AI GM Model Error ({cfg.provider}/{cfg.model_id})]: "
+                                "Turn generation failed due to an upstream model error."
                             )
                         )
                 else:
                     logger.error(
                         "[gm_supervisor_node] LLM invocation failed: %s",
-                        exc,
+                        redact_sensitive_text(str(exc)),
                     )
                     response = AIMessage(
                         content=(
-                            f"[AI GM Connection/Model Error ({cfg.provider}/{cfg.model_id} "
-                            f"at {cfg.base_url or 'default'})]: {exc}"
+                            f"[AI GM Connection/Model Error ({cfg.provider}/{cfg.model_id})]: "
+                            "Unable to reach or invoke the configured model endpoint."
                         )
                     )
 
@@ -1725,6 +1732,12 @@ def build_ai_gm_graph(
                         has_session_arg = True
             if has_session_arg:
                 t_args["session_id"] = session_id
+            if chat_model is None and t_name in {
+                "verify_forensic_audit_proof",
+                "authenticate_evidence_provenance",
+                "inspect_synthetic_or_proxy_telemetry",
+            }:
+                t_args.pop("override_successes", None)
 
             # Normalize list/non-string arguments emitted by local models (e.g. `query=[]`)
             for str_key in (
@@ -1760,7 +1773,19 @@ def build_ai_gm_graph(
                     t_name,
                     redacted_args_json,
                 )
-                if t_name == LOAD_GM_TOOLS_NAME and lazy_enabled:
+                if (
+                    is_ooc_or_rules_query(state.get("trigger_event"))
+                    and t_name not in OOC_READONLY_TOOL_NAMES
+                ):
+                    is_err = True
+                    res_str = json.dumps(
+                        {"error": f"Tool '{t_name}' is blocked during read-only OOC/rules turns."}
+                    )
+                    logger.warning(
+                        "[tool_execution_node] Blocked non-OOC tool '%s' during OOC turn",
+                        t_name,
+                    )
+                elif t_name == LOAD_GM_TOOLS_NAME and lazy_enabled:
                     try:
                         raw_res = tool_registry.activate_tools(
                             packs=t_args.get("packs", ""),
@@ -1931,7 +1956,7 @@ def build_ai_gm_graph(
                 base = _signaling_base_url()
                 if base:
                     _, status_code, err_detail = http_post_json_detailed(
-                        f"{base}/api/gm/sessions/{session_id}/chat",
+                        build_signaling_url(base, "api", "gm", "sessions", session_id, "chat"),
                         {
                             "visibility": visibility,
                             "recipient_user_ids": recipients,

@@ -15,6 +15,7 @@ use sqlx::{Row, SqlitePool};
 use uuid::Uuid;
 
 use crate::auth::{AuthAndSessionManager, ProtectedSession};
+use crate::crypto::{decrypt_vault_column, encrypt_vault_column};
 use crate::db::{DbEnum, SqliteRowExt};
 use crate::validation::sanitize_and_guard_gm_document;
 
@@ -81,8 +82,18 @@ impl GmVaultRecord for GmDocumentRecord {
     fn from_sqlite_row(r: &sqlx::sqlite::SqliteRow) -> Option<Self> {
         let char_cnt: i64 = r.try_get("char_count").unwrap_or(0);
         let ctag: String = r.try_get("campaign_tag").ok()?;
+        let doc_id: String = r.try_get("doc_id").ok()?;
+        let stored_content: String = r.try_get("sanitized_content").ok()?;
+        let sanitized_content =
+            match decrypt_vault_column("gm_documents", &doc_id, &stored_content) {
+                Ok(plain) => plain,
+                Err(err) => {
+                    tracing::warn!(doc_id = %doc_id, "Failed to decrypt gm_document: {err}");
+                    return None;
+                }
+            };
         Some(GmDocumentRecord {
-            doc_id: r.try_get("doc_id").ok()?,
+            doc_id,
             session_id: r.try_get("session_id").ok()?,
             uploader_user_id: r.try_get("uploader_user_id").ok()?,
             uploader_display_name: r.try_get("uploader_display_name").ok()?,
@@ -92,7 +103,7 @@ impl GmVaultRecord for GmDocumentRecord {
                 .unwrap_or(GmDocumentSource::DirectTextUpload),
             google_file_id: r.try_get("google_file_id").ok().flatten(),
             visibility: MessageVisibility::GmOnly,
-            sanitized_content: r.try_get("sanitized_content").ok()?,
+            sanitized_content,
             char_count: char_cnt.max(0) as usize,
             safety_flagged: r.get_bool("safety_flagged", false),
             is_persistent: true,
@@ -108,6 +119,8 @@ impl GmVaultRecord for GmDocumentRecord {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or(&self.session_id);
+        let stored_content =
+            encrypt_vault_column("gm_documents", &self.doc_id, &self.sanitized_content)?;
         sqlx::query(
             r#"
             INSERT INTO gm_documents (
@@ -131,7 +144,7 @@ impl GmVaultRecord for GmDocumentRecord {
         .bind(&self.title)
         .bind(DbEnum(self.source_kind))
         .bind(&self.google_file_id)
-        .bind(&self.sanitized_content)
+        .bind(&stored_content)
         .bind(self.char_count as i64)
         .bind(i64::from(self.safety_flagged))
         .bind(self.created_at_us)
@@ -164,15 +177,24 @@ impl GmVaultRecord for GmMemoryNoteRecord {
 
     fn from_sqlite_row(r: &sqlx::sqlite::SqliteRow) -> Option<Self> {
         let cat_raw: String = r.try_get("category").ok()?;
+        let memory_id: String = r.try_get("memory_id").ok()?;
+        let stored_content: String = r.try_get("content").ok()?;
+        let content = match decrypt_vault_column("gm_memories", &memory_id, &stored_content) {
+            Ok(plain) => plain,
+            Err(err) => {
+                tracing::warn!(memory_id = %memory_id, "Failed to decrypt gm_memory: {err}");
+                return None;
+            }
+        };
         Some(GmMemoryNoteRecord {
-            memory_id: r.try_get("memory_id").ok()?,
+            memory_id,
             session_id: r.try_get("session_id").ok()?,
             campaign_tag: r.try_get("campaign_tag").ok()?,
             author_user_id: r.try_get("author_user_id").ok()?,
             author_display_name: r.try_get("author_display_name").ok()?,
             category: GmMemoryCategory::parse_loose(&cat_raw),
             title: r.try_get("title").ok()?,
-            content: r.try_get("content").ok()?,
+            content,
             is_pinned: r.get_bool("is_pinned", false),
             is_persistent: r.get_bool("is_persistent", true),
             updated_at_us: r.try_get("updated_at_us").unwrap_or(0),
@@ -180,6 +202,8 @@ impl GmVaultRecord for GmMemoryNoteRecord {
     }
 
     async fn upsert_in_pool(&self, pool: &SqlitePool) -> anyhow::Result<()> {
+        let stored_content =
+            encrypt_vault_column("gm_memories", &self.memory_id, &self.content)?;
         sqlx::query(
             r#"
             INSERT INTO gm_memories (
@@ -204,7 +228,7 @@ impl GmVaultRecord for GmMemoryNoteRecord {
         .bind(&self.author_display_name)
         .bind(self.category.as_str())
         .bind(&self.title)
-        .bind(&self.content)
+        .bind(&stored_content)
         .bind(i64::from(self.is_pinned))
         .bind(i64::from(self.is_persistent))
         .bind(self.updated_at_us)
@@ -924,7 +948,12 @@ impl AuthAndSessionManager {
         drop(guard);
 
         if is_gm_service {
-            let db_mems = self.load_persistent_gm_memories_from_db(sid, None).await;
+            let Some((host_uid, _, _, _)) = self.load_saved_session_meta_from_db(sid).await else {
+                anyhow::bail!("Session '{sid}' does not exist");
+            };
+            let db_mems = self
+                .load_persistent_gm_memories_from_db(sid, Some(&host_uid))
+                .await;
             return Ok((sid.to_string(), db_mems));
         }
         anyhow::bail!("Session '{sid}' does not exist")
@@ -1217,7 +1246,8 @@ impl AuthAndSessionManager {
                         tracker.combat_active = true;
                     }
                 } else {
-                    tracker.tick += delta as u32;
+                    let clamped_delta = (delta as u64).min(10_000) as u32;
+                    tracker.tick = tracker.tick.saturating_add(clamped_delta);
                     tracker.round = 1 + (tracker.tick / 20);
                     tracker.combat_active = true;
                 }
@@ -1249,7 +1279,7 @@ impl AuthAndSessionManager {
                     if let Some(ref zl) = req.zone_label {
                         entry.zone_label = Some(zl.clone());
                     }
-                } else {
+                } else if tracker.combatants.len() < 256 {
                     let idx = tracker.combatants.len() as i32;
                     let ooda = (12 - idx).clamp(8, 16);
                     let start_tick =
@@ -1291,46 +1321,67 @@ impl AuthAndSessionManager {
         Ok(updated)
     }
 
-    /// Loads player [`CharacterSheetRecord`]s from SQLite bound to participants in `roster`,
+    /// Loads player [`CharacterSheetRecord`]s from SQLite explicitly bound to `session_id`
+    /// (`roster` character IDs, `session_characters`, or `session_participants`),
     /// excluding NPC statblocks (`npc_*` or present in `session_npcs`).
     pub async fn load_session_characters_from_db(
         &self,
-        _session_id: &str,
+        session_id: &str,
         roster: &[Participant],
     ) -> Vec<CharacterSheetRecord> {
-        let Ok(rows) =
-            sqlx::query("SELECT sheet_json FROM characters ORDER BY updated_at_us DESC LIMIT 50")
-                .fetch_all(self.db_pool())
-                .await
-        else {
-            return Vec::new();
-        };
-
-        let npc_ids: HashSet<String> =
-            sqlx::query_scalar::<_, String>("SELECT character_id FROM session_npcs")
-                .fetch_all(self.db_pool())
-                .await
-                .unwrap_or_default()
-                .into_iter()
-                .collect();
-
-        let roster_user_ids: HashSet<&str> = roster.iter().map(|p| p.user_id.as_str()).collect();
-        let roster_char_ids: HashSet<&str> = roster
+        let sid = session_id.trim();
+        let mut bound_char_ids: HashSet<String> = roster
             .iter()
-            .filter_map(|p| p.character_id.as_deref())
+            .filter_map(|p| p.character_id.as_ref())
+            .cloned()
             .collect();
 
+        if let Ok(sc_ids) = sqlx::query_scalar::<_, String>(
+            "SELECT character_id FROM session_characters WHERE session_id = ?1 AND character_id != ''",
+        )
+        .bind(sid)
+        .fetch_all(self.db_pool())
+        .await
+        {
+            bound_char_ids.extend(sc_ids);
+        }
+        if let Ok(sp_ids) = sqlx::query_scalar::<_, String>(
+            "SELECT character_id FROM session_participants WHERE session_id = ?1 AND character_id IS NOT NULL AND character_id != ''",
+        )
+        .bind(sid)
+        .fetch_all(self.db_pool())
+        .await
+        {
+            bound_char_ids.extend(sp_ids);
+        }
+
+        if bound_char_ids.is_empty() {
+            return Vec::new();
+        }
+
+        let npc_ids: HashSet<String> = sqlx::query_scalar::<_, String>(
+            "SELECT character_id FROM session_npcs WHERE session_id = ?1",
+        )
+        .bind(sid)
+        .fetch_all(self.db_pool())
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
+
         let mut sheets = Vec::new();
-        for row in rows {
-            let Some(sheet) = row.get_json::<CharacterSheetRecord>("sheet_json") else {
-                continue;
-            };
-            if sheet.character_id.starts_with("npc_") || npc_ids.contains(&sheet.character_id) {
+        for cid in bound_char_ids {
+            if cid.starts_with("npc_") || npc_ids.contains(&cid) {
                 continue;
             }
-            let matches_session = roster_char_ids.contains(sheet.character_id.as_str())
-                || roster_user_ids.contains(sheet.owner_user_id.as_str());
-            if matches_session {
+            if let Ok(Some(sheet_json)) = sqlx::query_scalar::<_, String>(
+                "SELECT sheet_json FROM characters WHERE character_id = ?1",
+            )
+            .bind(&cid)
+            .fetch_optional(self.db_pool())
+            .await
+                && let Ok(sheet) = serde_json::from_str::<CharacterSheetRecord>(&sheet_json)
+            {
                 sheets.push(sheet);
             }
         }

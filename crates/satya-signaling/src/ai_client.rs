@@ -44,12 +44,17 @@ pub fn is_ssrf_blocked_ip(ip: IpAddr, allow_loopback: bool) -> bool {
         IpAddr::V4(v4) => {
             let oct = v4.octets();
             let is_cgnat = oct[0] == 100 && (64..=127).contains(&oct[1]);
+            let is_benchmark = oct[0] == 198 && (18..=19).contains(&oct[1]);
+            let is_future_reserved = oct[0] >= 240;
             if v4.is_unspecified()
                 || v4.is_link_local()
                 || v4.is_multicast()
                 || v4.is_broadcast()
                 || v4.is_documentation()
+                || oct[0] == 0
                 || is_cgnat
+                || is_benchmark
+                || is_future_reserved
             {
                 return true;
             }
@@ -59,10 +64,13 @@ pub fn is_ssrf_blocked_ip(ip: IpAddr, allow_loopback: bool) -> bool {
             false
         }
         IpAddr::V6(v6) => {
-            let seg0 = v6.segments()[0];
+            let seg = v6.segments();
+            let seg0 = seg[0];
             let is_link_local = (seg0 & 0xffc0) == 0xfe80;
             let is_ula = (seg0 & 0xfe00) == 0xfc00;
-            if v6.is_unspecified() || v6.is_multicast() || is_link_local {
+            let is_nat64 = seg0 == 0x0064 && seg[1] == 0xff9b;
+            let is_6to4 = seg0 == 0x2002;
+            if v6.is_unspecified() || v6.is_multicast() || is_link_local || is_nat64 || is_6to4 {
                 return true;
             }
             if !allow_loopback && (v6.is_loopback() || is_ula) {
@@ -83,6 +91,15 @@ pub struct SafeDnsResolver {
 }
 
 impl SafeDnsResolver {
+    /// Builds a strict external-only [`SafeDnsResolver`] that unconditionally blocks loopback,
+    /// private, link-local, and metadata IP addresses (used for Cloudflare TURN, Resend/SendGrid, etc.).
+    #[must_use]
+    pub fn external_only() -> Self {
+        Self {
+            allowed_private_hosts: Arc::new(HashSet::new()),
+        }
+    }
+
     /// Builds a [`SafeDnsResolver`] allowing loopback and any hosts listed in
     /// `SATYA_ALLOW_PRIVATE_AI_HOSTS` (comma-separated).
     #[must_use]
@@ -146,10 +163,11 @@ impl Resolve for SafeDnsResolver {
 }
 
 /// Reusable HTTP connection-pooled client for calling Python FastAPI AI GM / AI Player endpoints
-/// and Google Workspace REST APIs without rebuilding TLS pools per request.
+/// and external REST APIs (Cloudflare TURN, Google Workspace) without rebuilding TLS pools per request.
 #[derive(Clone)]
 pub struct AiServiceClient {
     http: Client,
+    external_http: Client,
     signaling_tls: Option<SignalingTlsHint>,
 }
 
@@ -170,17 +188,29 @@ pub struct InternalPostOptions<'a> {
 }
 
 impl AiServiceClient {
-    /// Builds the pooled HTTP/1.1+TLS client once at server startup with DNS-rebinding SSRF protection.
+    /// Builds pooled HTTP/TLS clients once at server startup with PQ TLS 1.3 and SSRF protections.
     #[must_use]
     pub fn new() -> Self {
+        crate::tls::install_pqc_crypto_provider();
         let http = Client::builder()
             .dns_resolver(Arc::new(SafeDnsResolver::from_env()))
+            .redirect(reqwest::redirect::Policy::none())
+            .min_tls_version(reqwest::tls::Version::TLS_1_3)
             .pool_max_idle_per_host(16)
+            .pool_idle_timeout(Duration::from_secs(90))
+            .build()
+            .unwrap_or_else(|_| Client::new());
+        let external_http = Client::builder()
+            .dns_resolver(Arc::new(SafeDnsResolver::external_only()))
+            .redirect(reqwest::redirect::Policy::none())
+            .min_tls_version(reqwest::tls::Version::TLS_1_3)
+            .pool_max_idle_per_host(8)
             .pool_idle_timeout(Duration::from_secs(90))
             .build()
             .unwrap_or_else(|_| Client::new());
         Self {
             http,
+            external_http,
             signaling_tls: None,
         }
     }
@@ -193,10 +223,36 @@ impl AiServiceClient {
         });
     }
 
-    /// Returns a reference to the shared pooled `reqwest::Client`.
+    /// Returns a reference to the shared pooled `reqwest::Client` (allows configured local AI hosts).
     #[must_use]
     pub fn inner(&self) -> &Client {
         &self.http
+    }
+
+    /// Returns a reference to the strict external-only TLS 1.3 `reqwest::Client` (blocks all loopback/private IPs).
+    #[must_use]
+    pub fn external(&self) -> &Client {
+        &self.external_http
+    }
+
+    fn validate_endpoint_literal_ip(endpoint: &str) -> Result<(), AiDispatchError> {
+        if let Ok((_, host, _)) = parse_http_origin(endpoint) {
+            if is_blocked_metadata_hostname(&host) {
+                return Err(AiDispatchError::Transport {
+                    endpoint: endpoint.to_string(),
+                    detail: format!("SSRF blocked metadata host '{host}'"),
+                });
+            }
+            if let Ok(ip) = host.parse::<IpAddr>()
+                && is_ssrf_blocked_ip(ip, true)
+            {
+                return Err(AiDispatchError::Transport {
+                    endpoint: endpoint.to_string(),
+                    detail: format!("SSRF blocked literal IP '{ip}'"),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Normalizes `{service_url}{path}` ensuring an `http://` or `https://` scheme prefix.
@@ -219,6 +275,7 @@ impl AiServiceClient {
         payload: &T,
     ) -> Result<reqwest::Response, AiDispatchError> {
         let endpoint = Self::build_internal_url(opts.service_url, opts.path);
+        Self::validate_endpoint_literal_ip(&endpoint)?;
         let mut builder = self
             .http
             .post(&endpoint)
@@ -278,6 +335,7 @@ impl AiServiceClient {
         timeout: Duration,
     ) -> Result<serde_json::Value, AiDispatchError> {
         let endpoint = Self::build_internal_url(service_url, path);
+        Self::validate_endpoint_literal_ip(&endpoint)?;
         let resp = self
             .http
             .get(&endpoint)

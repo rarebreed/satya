@@ -239,8 +239,17 @@ def _seed_map_jurisdiction(session_id: str) -> tuple[str | None, str | None]:
 def get_session_world_ledger(session_id: str) -> dict[str, Any]:
     """Return the `SessionWorldLedger` for `session_id`, syncing signaling or seeding via Rust `satya_py`."""
     from satya_ml.ai_gm.tools import _http_get_json, _signaling_base_url
+    from satya_ml.signaling_client import build_signaling_url
 
-    remote = _http_get_json(f"{_signaling_base_url()}/api/gm/sessions/{session_id}/world-ledger")
+    base = _signaling_base_url()
+    remote = None
+    if base:
+        try:
+            remote = _http_get_json(
+                build_signaling_url(base, "api", "gm", "sessions", session_id, "world-ledger")
+            )
+        except ValueError:
+            remote = None
     if isinstance(remote, dict) and isinstance(remote.get("faction_clocks"), list):
         _SESSION_WORLD_LEDGERS[session_id] = dict(remote)
         return dict(remote)
@@ -269,12 +278,19 @@ def get_session_world_ledger(session_id: str) -> dict[str, Any]:
 def update_session_world_ledger(session_id: str, update_req: dict[str, Any]) -> dict[str, Any]:
     """Mutate Operational Heat, jurisdiction tier, or a faction clock via signaling or Rust `satya_py`."""
     from satya_ml.ai_gm.tools import _http_post_json, _signaling_base_url
+    from satya_ml.signaling_client import build_signaling_url
 
     clean_req = {k: v for k, v in update_req.items() if v is not None and v != ""}
-    remote = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/world-ledger",
-        clean_req,
-    )
+    base = _signaling_base_url()
+    remote = None
+    if base:
+        try:
+            remote = _http_post_json(
+                build_signaling_url(base, "api", "gm", "sessions", session_id, "world-ledger"),
+                clean_req,
+            )
+        except ValueError:
+            remote = None
     if isinstance(remote, dict) and isinstance(remote.get("ledger"), dict):
         _SESSION_WORLD_LEDGERS[session_id] = dict(remote["ledger"])
         return remote

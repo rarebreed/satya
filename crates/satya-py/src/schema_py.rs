@@ -19,7 +19,9 @@ use satya_schema::{
 };
 use serde_json::{Map, Value, json};
 
-use super::py_bridge::{PyJsonDict, PyJsonInput, py_to_json_value, to_py_err, to_py_object};
+use super::py_bridge::{
+    MAX_PY_FFI_JSON_BYTES, PyJsonDict, PyJsonInput, py_to_json_value, to_py_err, to_py_object,
+};
 
 const LIFEPATH_EXTRACT_KEYS: &[&str] = &[
     "youth_hobby",
@@ -188,6 +190,11 @@ impl PySchemaRegistry {
         record_name: Option<&str>,
     ) -> PyResult<Vec<String>> {
         let reg = self.lookup_schema(subject, version)?;
+        if reg.raw_json.len() > MAX_PY_FFI_JSON_BYTES {
+            return Err(to_py_err(format!(
+                "Schema JSON for '{subject}' exceeds maximum size ({MAX_PY_FFI_JSON_BYTES} bytes)"
+            )));
+        }
         let root: Value = serde_json::from_str(&reg.raw_json)
             .map_err(|e| to_py_err(format!("Failed to parse Avro JSON for '{subject}': {e}")))?;
         let target = record_name.map(str::trim).filter(|s| !s.is_empty());
@@ -226,6 +233,11 @@ pub(crate) fn parse_flexible_character_record(
         Value::Null => Map::new(),
         Value::String(ref s) => {
             let trimmed = s.trim();
+            if trimmed.len() > MAX_PY_FFI_JSON_BYTES {
+                return Err(format!(
+                    "CharacterSheetRecord JSON exceeds maximum size ({MAX_PY_FFI_JSON_BYTES} bytes)"
+                ));
+            }
             if trimmed.is_empty() {
                 Map::new()
             } else {

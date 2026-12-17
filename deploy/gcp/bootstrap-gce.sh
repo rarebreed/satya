@@ -32,17 +32,33 @@ if ! gcloud iam service-accounts describe "${SA_EMAIL}" >/dev/null 2>&1; then
     --display-name="Satya Production VM Service Account"
 fi
 
-echo "==> Creating private GCS buckets..."
+echo "==> Creating private GCS buckets (with object versioning & soft-delete on backups)..."
 for bucket in "${ANALYTICS_BUCKET}" "${BACKUP_BUCKET}"; do
   if ! gcloud storage buckets describe "gs://${bucket}" >/dev/null 2>&1; then
-    gcloud storage buckets create "gs://${bucket}" \
-      --location="${REGION}" \
-      --uniform-bucket-level-access \
-      --public-access-prevention
+    if [[ "${bucket}" == "${BACKUP_BUCKET}" ]]; then
+      gcloud storage buckets create "gs://${bucket}" \
+        --location="${REGION}" \
+        --uniform-bucket-level-access \
+        --public-access-prevention \
+        --enable-object-versioning \
+        --soft-delete-duration=14d
+    else
+      gcloud storage buckets create "gs://${bucket}" \
+        --location="${REGION}" \
+        --uniform-bucket-level-access \
+        --public-access-prevention
+    fi
   fi
-  gcloud storage buckets add-iam-policy-binding "gs://${bucket}" \
-    --member="serviceAccount:${SA_EMAIL}" \
-    --role="roles/storage.objectAdmin"
+  if [[ "${bucket}" == "${BACKUP_BUCKET}" ]]; then
+    gcloud storage buckets update "gs://${bucket}" --versioning --soft-delete-duration=14d || true
+    gcloud storage buckets add-iam-policy-binding "gs://${bucket}" \
+      --member="serviceAccount:${SA_EMAIL}" \
+      --role="roles/storage.objectAdmin"
+  else
+    gcloud storage buckets add-iam-policy-binding "gs://${bucket}" \
+      --member="serviceAccount:${SA_EMAIL}" \
+      --role="roles/storage.objectCreator"
+  fi
 done
 
 echo "==> Reserving static external IP ${STATIC_IP_NAME}..."
@@ -73,14 +89,18 @@ if ! gcloud compute instances describe "${VM_NAME}" --zone="${ZONE}" >/dev/null 
   gcloud compute instances create "${VM_NAME}" \
     --zone="${ZONE}" \
     --machine-type="${MACHINE_TYPE}" \
-    --image-family=debian-12 \
+    --image-family=debian-13 \
     --image-project=debian-cloud \
     --boot-disk-type=pd-ssd \
     --boot-disk-size=100GB \
     --address="${STATIC_IP}" \
     --tags=satya-web \
     --service-account="${SA_EMAIL}" \
-    --scopes=https://www.googleapis.com/auth/cloud-platform
+    --scopes=https://www.googleapis.com/auth/cloud-platform \
+    --shielded-secure-boot \
+    --shielded-vtpm \
+    --shielded-integrity-monitoring \
+    --metadata=enable-oslogin=TRUE,block-project-ssh-keys=true
 fi
 
 echo ""

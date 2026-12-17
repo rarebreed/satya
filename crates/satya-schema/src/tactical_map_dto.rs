@@ -208,14 +208,14 @@ pub fn sanitize_portrait_url(raw: &str) -> Option<String> {
     let is_safe_same_origin = (trimmed.starts_with("/api/characters/")
         || trimmed.starts_with("/maps/")
         || trimmed.starts_with("/pkg/")
-        || trimmed.starts_with("/assets/"))
+        || trimmed.starts_with("/assets/")
+        || trimmed.starts_with("/docs-assets/"))
         && !trimmed.starts_with("//")
         && !trimmed.contains("..");
-    let is_safe_https = low.starts_with("https://") && trimmed.len() > "https://".len();
     let is_safe_raster_data = low.starts_with("data:image/png;base64,")
         || low.starts_with("data:image/jpeg;base64,")
         || low.starts_with("data:image/webp;base64,");
-    (is_safe_same_origin || is_safe_https || is_safe_raster_data).then(|| trimmed.to_string())
+    (is_safe_same_origin || is_safe_raster_data).then(|| trimmed.to_string())
 }
 
 fn default_token_model_preset() -> String {
@@ -972,8 +972,12 @@ mod tests {
             Some("/api/characters/sara/assets/p1".to_string())
         );
         assert_eq!(
+            sanitize_portrait_url("/docs-assets/sara.webp"),
+            Some("/docs-assets/sara.webp".to_string())
+        );
+        assert_eq!(
             sanitize_portrait_url("https://cdn.example.com/portraits/sara.webp"),
-            Some("https://cdn.example.com/portraits/sara.webp".to_string())
+            None
         );
         assert_eq!(
             sanitize_portrait_url("data:image/png;base64,iVBORw0KGgo="),

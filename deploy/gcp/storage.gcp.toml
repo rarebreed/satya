@@ -44,8 +44,8 @@ public_app_url = "https://app.satya.example"
 enabled = true
 mode = "embedded"
 address = "127.0.0.1:8090"
-username = "iggy"
-password = "iggy"
+username = ""
+password = ""
 stream = "satya"
 fallback_if_offline = true
 

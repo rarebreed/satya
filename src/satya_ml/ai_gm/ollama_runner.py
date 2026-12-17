@@ -23,7 +23,8 @@ import subprocess
 import threading
 import time
 from typing import Any
-import urllib.request
+
+import httpx
 
 logger = logging.getLogger("satya_ml.ai_gm.ollama")
 
@@ -155,11 +156,13 @@ def get_recent_ollama_logs(limit: int = 100, *, high_signal_only: bool = False) 
 
 def is_ollama_running(base_url: str = "http://127.0.0.1:11434", timeout: float = 1.0) -> bool:
     """Return `True` if an Ollama HTTP server responds at `GET {base_url}/api/tags`."""
-    url = f"{base_url.rstrip('/')}/api/tags"
+    cleaned = base_url.strip().rstrip("/")
+    if not cleaned.startswith(("http://", "https://")):
+        return False
+    url = f"{cleaned}/api/tags"
     try:
-        req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return 200 <= resp.status < 300
+        resp = httpx.get(url, timeout=timeout)
+        return 200 <= resp.status_code < 300
     except Exception:
         return False
 
@@ -194,6 +197,41 @@ def _find_system_ollama_server_log() -> Path | None:
     return None
 
 
+_OLLAMA_ENV_ALLOWLIST_PREFIXES: tuple[str, ...] = (
+    "OLLAMA_",
+    "CUDA_",
+    "ROCR_",
+    "HSA_",
+    "GGML_",
+)
+_OLLAMA_ENV_ALLOWLIST_KEYS: frozenset[str] = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "SYSTEMROOT",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "LD_LIBRARY_PATH",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "SSL_CERT_FILE",
+    }
+)
+
+
+def _sanitized_ollama_base_env() -> dict[str, str]:
+    """Copy only OS, GPU, and Ollama variables — never Satya or third-party provider secrets."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k in _OLLAMA_ENV_ALLOWLIST_KEYS or k.startswith(_OLLAMA_ENV_ALLOWLIST_PREFIXES)
+    }
+
+
 def build_recommended_ollama_env(
     file_cfg: dict[str, Any] | None = None,
     *,
@@ -201,7 +239,7 @@ def build_recommended_ollama_env(
 ) -> tuple[dict[str, str], dict[str, str]]:
     """Build `(full_env, applied_defaults)` with tuned GPU/VRAM settings for `ollama serve`."""
     cfg = file_cfg or {}
-    env = dict(base_env if base_env is not None else os.environ)
+    env = dict(base_env) if base_env is not None else _sanitized_ollama_base_env()
     num_ctx = str(int(cfg.get("num_ctx") or 16384))
     defaults = {
         "OLLAMA_NUM_PARALLEL": str(cfg.get("ollama_num_parallel") or "1"),

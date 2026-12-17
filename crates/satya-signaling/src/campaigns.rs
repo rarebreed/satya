@@ -1207,6 +1207,7 @@ async fn persist_and_notify_access_request(
                 draft.owner_display_name, user.display_name, user.username, draft.requested_role,
             ),
             request_id: request_id.clone(),
+            redact_body_in_outbox: false,
         };
         if state.email_notifier.send_email(&email_msg).await.is_ok() {
             emailed_offline = true;

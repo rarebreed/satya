@@ -15,6 +15,7 @@ import ssl
 import sys
 import tomllib
 from typing import Any, Final
+import urllib.parse
 
 import httpx
 
@@ -195,6 +196,46 @@ def httpx_timeout(url: str, timeout: float) -> Any:
     return timeout
 
 
+def encode_path_segment(value: str, *, field_name: str = "segment") -> str:
+    """Validate and percent-encode a single URL path segment (rejecting traversal/separators)."""
+    cleaned = str(value or "").strip()
+    if not cleaned or ".." in cleaned or "/" in cleaned or "\\" in cleaned:
+        raise ValueError(f"Unsafe URL path {field_name}: {value!r}")
+    return urllib.parse.quote(cleaned, safe="")
+
+
+def build_signaling_url(
+    base_url: str,
+    *segments: str,
+    query: dict[str, str] | None = None,
+) -> str:
+    """Construct a signaling URL with strictly encoded path segments and optional query parameters."""
+    base = str(base_url or "").strip().rstrip("/")
+    if not base:
+        return ""
+    encoded_segs = [encode_path_segment(seg) for seg in segments]
+    url = f"{base}/{'/'.join(encoded_segs)}" if encoded_segs else base
+    if query:
+        filtered = {k: str(v) for k, v in query.items() if v is not None}
+        if filtered:
+            url = f"{url}?{urllib.parse.urlencode(filtered)}"
+    return url
+
+
+def _apply_pqc_tls13_policy(ctx: ssl.SSLContext) -> ssl.SSLContext:
+    """Enforce TLS 1.3 minimum and PQ-preferred X25519MLKEM768 key exchange when OpenSSL supports it."""
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    set_groups = getattr(ctx, "set_groups", None)
+    if callable(set_groups):
+        for group_spec in ("X25519MLKEM768:X25519", "X25519"):
+            try:
+                set_groups(group_spec)
+                break
+            except (ssl.SSLError, ValueError, OSError):
+                continue
+    return ctx
+
+
 @lru_cache(maxsize=8)
 def _cached_ssl_context(
     ca_file: str,
@@ -202,6 +243,14 @@ def _cached_ssl_context(
     leaf_cert_der: bytes | None,
     loopback: bool,
 ) -> ssl.SSLContext:
+    if loopback and leaf_cert_der:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = True
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        ctx.load_verify_locations(cadata=leaf_cert_der)
+        return _apply_pqc_tls13_policy(ctx)
+
     ctx = ssl.create_default_context()
     try:
         import certifi
@@ -225,15 +274,11 @@ def _cached_ssl_context(
     if ca_file and os.path.isfile(ca_file):
         ctx.load_verify_locations(cafile=ca_file)
 
-    if loopback:
-        if leaf_cert_der:
-            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-            ctx.load_verify_locations(cadata=leaf_cert_der)
-        elif tls_cert_file and os.path.isfile(tls_cert_file):
-            ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-            ctx.load_verify_locations(cafile=tls_cert_file)
+    if loopback and tls_cert_file and os.path.isfile(tls_cert_file):
+        ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        ctx.load_verify_locations(cafile=tls_cert_file)
 
-    return ctx
+    return _apply_pqc_tls13_policy(ctx)
 
 
 def build_signaling_ssl_context(url: str) -> ssl.SSLContext | None:
@@ -414,6 +459,8 @@ def http_delete_json(
 __all__ = [
     "OFFLINE_SIGNALING_VALUES",
     "build_signaling_ssl_context",
+    "build_signaling_url",
+    "encode_path_segment",
     "gm_service_token",
     "http_delete_json",
     "http_delete_json_detailed",

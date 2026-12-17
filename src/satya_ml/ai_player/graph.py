@@ -36,7 +36,7 @@ from satya_ml.ai_gm.tools import (
     _signaling_base_url,
     compute_character_tactical_envelope,
 )
-from satya_ml.signaling_client import http_post_json
+from satya_ml.signaling_client import build_signaling_url, http_post_json
 from satya_ml.ai_player.motivation_ledger import (
     ensure_or_sync_motivation_ledger,
     format_motivation_ledger_for_prompt,
@@ -349,7 +349,13 @@ def build_ai_player_graph(
                         ]
                         response = base_model.invoke(synth_msgs)
             except Exception as exc:
-                response = AIMessage(content=f"[AI Player LLM Error: {exc}]")
+                logger.warning(
+                    "[player_decision_node] LLM invocation failed: %s",
+                    redact_sensitive_text(str(exc)),
+                )
+                response = AIMessage(
+                    content="[AI Player LLM Error]: Turn generation failed due to an upstream model error."
+                )
             return {"messages": [response]}
 
     def player_tool_node(state: AiPlayerSessionState) -> dict[str, Any]:
@@ -372,20 +378,18 @@ def build_ai_player_graph(
             t_name = tc.get("name", "")
             t_args = dict(tc.get("args") or {})
             t_id = tc.get("id") or f"pcall-{uuid.uuid4().hex[:8]}"
-            if t_name in {
-                "read_my_character_sheet",
-                "inspect_public_tactical_map",
-                "move_player_map_token",
-                "toggle_player_door",
-                "inspect_surroundings",
-                "lookup_public_lore_and_npcs",
-                "perform_player_empathy_read",
-                "update_my_motivation_journal",
-                "roll_player_d20_action",
-                "send_player_chat",
-            }:
-                t_args["session_id"] = session_id
-                t_args["player_user_id"] = player_user_id
+            tool_obj = tool_map.get(t_name)
+            if tool_obj is not None:
+                args_dict = getattr(tool_obj, "args", None)
+                model_fields = getattr(getattr(tool_obj, "args_schema", None), "model_fields", None)
+                if (isinstance(args_dict, dict) and "session_id" in args_dict) or (
+                    isinstance(model_fields, dict) and "session_id" in model_fields
+                ):
+                    t_args["session_id"] = session_id
+                if (isinstance(args_dict, dict) and "player_user_id" in args_dict) or (
+                    isinstance(model_fields, dict) and "player_user_id" in model_fields
+                ):
+                    t_args["player_user_id"] = player_user_id
             if t_name == "perform_player_empathy_read" and chat_model is None:
                 # Prevent live LLMs from spoofing net_successes in Empathy checks.
                 t_args.pop("net_successes", None)
@@ -517,7 +521,7 @@ def build_ai_player_graph(
             base = _signaling_base_url()
             if reply_text and not already_sent_chat and base:
                 res = http_post_json(
-                    f"{base}/api/player-ai/sessions/{session_id}/chat",
+                    build_signaling_url(base, "api", "player-ai", "sessions", session_id, "chat"),
                     {
                         "user_id": player_user_id,
                         "display_name": display_name,

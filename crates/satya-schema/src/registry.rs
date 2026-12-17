@@ -7,7 +7,19 @@ use apache_avro::{Schema as AvroSchema, from_avro_datum, from_value, to_avro_dat
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
 use std::io::Cursor;
+use std::sync::Once;
 use thiserror::Error;
+
+const MAX_AVRO_ALLOCATION_BYTES: usize = 4 * 1024 * 1024;
+const MAX_AVRO_FRAME_BYTES: usize = 8 * 1024 * 1024;
+static AVRO_ALLOC_LIMIT_INIT: Once = Once::new();
+
+/// Ensures the global Apache Avro deserialization allocation limit is capped (`4 MiB`).
+pub fn ensure_avro_allocation_limit() {
+    AVRO_ALLOC_LIMIT_INIT.call_once(|| {
+        let _ = apache_avro::max_allocation_bytes(MAX_AVRO_ALLOCATION_BYTES);
+    });
+}
 
 /// Magic leading byte (`0x53`, ASCII `'S'`) identifying a framed Satya wire message.
 pub const WIRE_MAGIC_BYTE: u8 = 0x53; // 'S' for Satya
@@ -358,6 +370,7 @@ pub const BUILTIN_SCHEMAS: &[(u32, &str, &str, u16, &str)] = &[
 impl SchemaRegistry {
     /// Creates a [`SchemaRegistry`] pre-populated with all built-in Satya `v1` and `v2` Avro schemas.
     pub fn new_with_builtin_schemas() -> Result<Self, SchemaError> {
+        ensure_avro_allocation_limit();
         let mut registry = Self {
             by_id: HashMap::new(),
             by_subject_version: HashMap::new(),
@@ -482,6 +495,12 @@ impl SchemaRegistry {
         framed_bytes: &[u8],
         reader_version: Option<u16>,
     ) -> Result<(WireFrameHeader, T), SchemaError> {
+        ensure_avro_allocation_limit();
+        if framed_bytes.len() > MAX_AVRO_FRAME_BYTES {
+            return Err(SchemaError::InvalidWireHeader(format!(
+                "framed payload exceeds max size ({MAX_AVRO_FRAME_BYTES} bytes)"
+            )));
+        }
         let header = WireFrameHeader::from_bytes(framed_bytes)?;
         let writer_reg = self.get_by_id(header.schema_id)?;
 

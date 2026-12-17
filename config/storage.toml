@@ -56,8 +56,9 @@ enabled = true
 # Set to "external" to connect to a standalone iggy-server process at `address`.
 mode = "embedded"
 address = "127.0.0.1:8090"
-username = "iggy"
-password = "iggy"
+# External Iggy mode reads SATYA_IGGY_USERNAME / SATYA_IGGY_PASSWORD from env when configured.
+username = ""
+password = ""
 stream = "satya"
 fallback_if_offline = true
 

@@ -26,6 +26,9 @@ pub struct OutboundEmail {
     pub body_text: String,
     /// Associated request or recovery correlation identifier (`jreq_<uuid>` or `rec_<uuid>`).
     pub request_id: String,
+    /// When `true`, sensitive body contents (e.g. single-use password reset tokens) are stored
+    /// as `"[REDACTED]"` in SQLite `email_outbox` on HTTP delivery or in cloud mode.
+    pub redact_body_in_outbox: bool,
 }
 
 /// Delivery receipt returned by an [`EmailNotifier`].
@@ -78,11 +81,29 @@ fn sanitize_email_subject(raw: &str) -> String {
         .collect()
 }
 
+fn prepare_outbox_body(
+    outbox_id: &str,
+    msg: &OutboundEmail,
+    always_redact_secret: bool,
+) -> String {
+    if msg.redact_body_in_outbox
+        && (always_redact_secret
+            || std::env::var("SATYA_CLOUD_MODE")
+                .ok()
+                .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true")))
+    {
+        return "[REDACTED]".to_string();
+    }
+    satya_session_store::encrypt_vault_column("email_outbox", outbox_id, &msg.body_text)
+        .unwrap_or_else(|_| "[ENCRYPT_FAILED]".to_string())
+}
+
 #[async_trait]
 impl EmailNotifier for LocalOutboxEmailNotifier {
     async fn send_email(&self, msg: &OutboundEmail) -> anyhow::Result<EmailDeliveryResult> {
         let safe_subject = sanitize_email_subject(&msg.subject);
         let outbox_id = format!("mail_{}", Uuid::now_v7());
+        let stored_body = prepare_outbox_body(&outbox_id, msg, false);
         let now_us = Utc::now().timestamp_micros();
         sqlx::query(
             r#"
@@ -93,7 +114,7 @@ impl EmailNotifier for LocalOutboxEmailNotifier {
         .bind(&outbox_id)
         .bind(&msg.to_email)
         .bind(&safe_subject)
-        .bind(&msg.body_text)
+        .bind(&stored_body)
         .bind(&msg.request_id)
         .bind(now_us)
         .execute(&self.db_pool)
@@ -123,11 +144,16 @@ pub struct HttpEmailNotifier {
 }
 
 impl HttpEmailNotifier {
-    /// Constructs a new [`HttpEmailNotifier`] with a 10-second HTTP timeout.
+    /// Constructs a new [`HttpEmailNotifier`] with a 10-second timeout, PQ TLS 1.3,
+    /// disabled HTTP redirects, and strict external-only SSRF DNS resolution.
     #[must_use]
     pub fn new(config: EmailConfig, db_pool: SqlitePool) -> Self {
+        crate::tls::install_pqc_crypto_provider();
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .min_tls_version(reqwest::tls::Version::TLS_1_3)
+            .dns_resolver(Arc::new(crate::ai_client::SafeDnsResolver::external_only()))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {
@@ -139,6 +165,7 @@ impl HttpEmailNotifier {
 
     async fn record_delivery_status(&self, msg: &OutboundEmail, status: &str) {
         let outbox_id = format!("mail_{}", Uuid::now_v7());
+        let stored_body = prepare_outbox_body(&outbox_id, msg, true);
         let now_us = Utc::now().timestamp_micros();
         let _ = sqlx::query(
             r#"
@@ -149,7 +176,7 @@ impl HttpEmailNotifier {
         .bind(&outbox_id)
         .bind(&msg.to_email)
         .bind(&msg.subject)
-        .bind(&msg.body_text)
+        .bind(&stored_body)
         .bind(&msg.request_id)
         .bind(status)
         .bind(now_us)

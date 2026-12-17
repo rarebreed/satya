@@ -29,3 +29,5 @@ tokio.workspace = true
 tracing.workspace = true
 sqlx.workspace = true
 zeroize.workspace = true
+aws-lc-rs.workspace = true
+subtle.workspace = true

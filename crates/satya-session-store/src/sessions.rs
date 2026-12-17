@@ -1161,6 +1161,11 @@ impl AuthAndSessionManager {
             .bind(email_cutoff_us)
             .execute(&self.db_pool)
             .await;
+        let outbox_cutoff_us = now_us.saturating_sub(7 * 24 * 3600 * 1_000_000);
+        let _ = sqlx::query("DELETE FROM email_outbox WHERE created_at_us <= ?1")
+            .bind(outbox_cutoff_us)
+            .execute(&self.db_pool)
+            .await;
     }
 
     /// Drains all active sessions for graceful shutdown lifecycle logging.

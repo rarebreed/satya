@@ -1,6 +1,7 @@
 //! Cryptographic digest, HMAC, Base64, constant-time comparison, FNV-1a hash,
-//! and semaphore-bounded Argon2id password hashing helpers.
+//! AES-256-GCM envelope encryption, and semaphore-bounded Argon2id password hashing helpers.
 
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use argon2::{
@@ -10,20 +11,20 @@ use argon2::{
         rand_core::{OsRng, RngCore},
     },
 };
+use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+use aws_lc_rs::digest::{SHA256, digest};
+use aws_lc_rs::hkdf::{HKDF_SHA256, KeyType, Salt};
+use aws_lc_rs::hmac::{HMAC_SHA256, Key as HmacKey, sign as hmac_sign};
 use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_SAFE_NO_PAD};
+use base64::engine::general_purpose::{
+    STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_SAFE_NO_PAD,
+};
+use subtle::ConstantTimeEq;
 use tokio::sync::Semaphore;
+use zeroize::{Zeroize, Zeroizing};
 
-const SHA256_K: [u32; 64] = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-];
+const VAULT_ENC_PREFIX: &str = "enc:v1:";
+const MIN_MASTER_KEY_BYTES: usize = 32;
 
 static ARGON2_SEMAPHORE: OnceLock<Arc<Semaphore>> = OnceLock::new();
 static DUMMY_ARGON2_HASH: OnceLock<String> = OnceLock::new();
@@ -44,72 +45,12 @@ pub fn dummy_argon2_hash() -> &'static str {
         .get_or_init(|| hash_secret("satya-dummy-timing-equalizer-secret").unwrap_or_default())
 }
 
-/// Computes a standard FIPS 180-4 SHA-256 32-byte digest.
+/// Computes a standard FIPS 180-4 SHA-256 32-byte digest using `aws-lc-rs`.
 #[must_use]
 pub fn sha256_digest(data: &[u8]) -> [u8; 32] {
-    let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    let bit_len = (data.len() as u64).wrapping_mul(8);
-    let mut padded = Vec::with_capacity(data.len() + 72);
-    padded.extend_from_slice(data);
-    padded.push(0x80);
-    while (padded.len() % 64) != 56 {
-        padded.push(0x00);
-    }
-    padded.extend_from_slice(&bit_len.to_be_bytes());
-
-    for chunk in padded.as_chunks::<64>().0 {
-        let mut w = [0u32; 64];
-        for (i, word) in w.iter_mut().enumerate().take(16) {
-            let j = i * 4;
-            *word = u32::from_be_bytes([chunk[j], chunk[j + 1], chunk[j + 2], chunk[j + 3]]);
-        }
-        for i in 16..64 {
-            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
-            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[i - 7])
-                .wrapping_add(s1);
-        }
-        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
-        for i in 0..64 {
-            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-            let ch = (e & f) ^ ((!e) & g);
-            let temp1 = hh
-                .wrapping_add(s1)
-                .wrapping_add(ch)
-                .wrapping_add(SHA256_K[i])
-                .wrapping_add(w[i]);
-            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-            let maj = (a & b) ^ (a & c) ^ (b & c);
-            let temp2 = s0.wrapping_add(maj);
-
-            hh = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(temp1);
-            d = c;
-            c = b;
-            b = a;
-            a = temp1.wrapping_add(temp2);
-        }
-        h[0] = h[0].wrapping_add(a);
-        h[1] = h[1].wrapping_add(b);
-        h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d);
-        h[4] = h[4].wrapping_add(e);
-        h[5] = h[5].wrapping_add(f);
-        h[6] = h[6].wrapping_add(g);
-        h[7] = h[7].wrapping_add(hh);
-    }
-
+    let d = digest(&SHA256, data);
     let mut out = [0u8; 32];
-    for (i, word) in h.iter().enumerate() {
-        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
-    }
+    out.copy_from_slice(d.as_ref());
     out
 }
 
@@ -119,26 +60,12 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex::encode(sha256_digest(data))
 }
 
-/// Computes lowercase hex-encoded RFC 2104 HMAC-SHA256.
+/// Computes lowercase hex-encoded RFC 2104 HMAC-SHA256 using `aws-lc-rs`.
 #[must_use]
 pub fn hmac_sha256_hex(key: &[u8], message: &[u8]) -> String {
-    let mut key_block = [0u8; 64];
-    if key.len() > 64 {
-        let hashed = sha256_digest(key);
-        key_block[..32].copy_from_slice(&hashed);
-    } else {
-        key_block[..key.len()].copy_from_slice(key);
-    }
-    let mut o_key_pad = Vec::with_capacity(64 + 32);
-    let mut i_key_pad = Vec::with_capacity(64 + message.len());
-    for &b in &key_block {
-        o_key_pad.push(b ^ 0x5c);
-        i_key_pad.push(b ^ 0x36);
-    }
-    i_key_pad.extend_from_slice(message);
-    let inner_hash = sha256_digest(&i_key_pad);
-    o_key_pad.extend_from_slice(&inner_hash);
-    sha256_hex(&o_key_pad)
+    let mac_key = HmacKey::new(HMAC_SHA256, key);
+    let tag = hmac_sign(&mac_key, message);
+    hex::encode(tag.as_ref())
 }
 
 /// Standard padded Base64 encoder backed by `base64`.
@@ -161,6 +88,7 @@ pub fn generate_secure_token(prefix: &str) -> String {
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
     let encoded = BASE64_URL_SAFE_NO_PAD.encode(bytes);
+    bytes.zeroize();
     format!("{prefix}{encoded}")
 }
 
@@ -172,18 +100,23 @@ pub fn hash_auth_token(raw_token: &str) -> String {
 }
 
 /// Constant-time string equality comparison for bearer tokens, secrets, and HMAC signatures.
+///
+/// Compares fixed-length SHA-256 digests via `subtle::ConstantTimeEq` so neither timing nor
+/// secret length is leaked, and additionally verifies byte-level equality when lengths match.
 #[must_use]
 pub fn ct_eq_str(a: &str, b: &str) -> bool {
+    let da = sha256_digest(a.as_bytes());
+    let db = sha256_digest(b.as_bytes());
+    let digest_eq = da.ct_eq(&db);
     let ab = a.as_bytes();
     let bb = b.as_bytes();
-    if ab.len() != bb.len() {
-        return false;
-    }
-    let mut diff = 0_u8;
-    for (&x, &y) in ab.iter().zip(bb.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    let len_eq = ab.len().ct_eq(&bb.len());
+    let byte_eq = if ab.len() == bb.len() {
+        ab.ct_eq(bb)
+    } else {
+        subtle::Choice::from(0u8)
+    };
+    bool::from(digest_eq & len_eq & byte_eq)
 }
 
 /// Computes a deterministic 64-bit FNV-1a hash used for anonymized rate-limit key logging.
@@ -195,6 +128,244 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
         h = h.wrapping_mul(0x100000001b3);
     }
     h
+}
+
+struct Aes256GcmKeyType;
+impl KeyType for Aes256GcmKeyType {
+    fn len(&self) -> usize {
+        32
+    }
+}
+
+fn derive_vault_dek(master_key: &[u8], kid: &str) -> anyhow::Result<LessSafeKey> {
+    if master_key.len() < MIN_MASTER_KEY_BYTES {
+        anyhow::bail!(
+            "Vault master key must be at least {MIN_MASTER_KEY_BYTES} bytes (got {})",
+            master_key.len()
+        );
+    }
+    let salt = Salt::new(HKDF_SHA256, b"satya-vault-v1");
+    let prk = salt.extract(master_key);
+    let info_label = format!("aes-256-gcm:{kid}");
+    let info_slices = [info_label.as_bytes()];
+    let okm = prk
+        .expand(&info_slices, Aes256GcmKeyType)
+        .map_err(|_| anyhow::anyhow!("HKDF expand failed for vault key '{kid}'"))?;
+    let mut raw_dek = Zeroizing::new([0u8; 32]);
+    okm.fill(raw_dek.as_mut())
+        .map_err(|_| anyhow::anyhow!("HKDF fill failed for vault key '{kid}'"))?;
+    let unbound = UnboundKey::new(&AES_256_GCM, raw_dek.as_ref())
+        .map_err(|_| anyhow::anyhow!("Failed to initialize AES-256-GCM key"))?;
+    Ok(LessSafeKey::new(unbound))
+}
+
+fn parse_master_key_bytes(raw: &str) -> anyhow::Result<Zeroizing<Vec<u8>>> {
+    let trimmed = raw.trim();
+    if let Some(b64) = trimmed.strip_prefix("base64:") {
+        let decoded = BASE64_STANDARD
+            .decode(b64.trim())
+            .map_err(|e| anyhow::anyhow!("Invalid base64 vault master key: {e}"))?;
+        if decoded.len() < MIN_MASTER_KEY_BYTES {
+            anyhow::bail!("Decoded base64 vault master key must be >= {MIN_MASTER_KEY_BYTES} bytes");
+        }
+        return Ok(Zeroizing::new(decoded));
+    }
+    if let Some(hx) = trimmed.strip_prefix("hex:") {
+        let decoded =
+            hex::decode(hx.trim()).map_err(|e| anyhow::anyhow!("Invalid hex vault key: {e}"))?;
+        if decoded.len() < MIN_MASTER_KEY_BYTES {
+            anyhow::bail!("Decoded hex vault master key must be >= {MIN_MASTER_KEY_BYTES} bytes");
+        }
+        return Ok(Zeroizing::new(decoded));
+    }
+    let bytes = trimmed.as_bytes().to_vec();
+    if bytes.len() < MIN_MASTER_KEY_BYTES {
+        anyhow::bail!(
+            "SATYA_VAULT_MASTER_KEY must be at least {MIN_MASTER_KEY_BYTES} bytes (got {})",
+            bytes.len()
+        );
+    }
+    Ok(Zeroizing::new(bytes))
+}
+
+fn sanitize_kid(raw: &str) -> anyhow::Result<String> {
+    let clean = raw.trim();
+    if clean.is_empty()
+        || clean.len() > 24
+        || !clean
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    {
+        anyhow::bail!("Invalid vault key id '{clean}'");
+    }
+    Ok(clean.to_string())
+}
+
+/// Application-layer AES-256-GCM envelope cipher for sensitive SQLite vault and outbox columns.
+///
+/// Format: `enc:v1:<kid>:<12B_nonce_b64url>:<ciphertext_and_tag_b64url>` with AAD binding
+/// `"{table}:{row_id}"`. When `SATYA_VAULT_MASTER_KEY` is unset, operates in transparent
+/// pass-through mode so local dev/test workflows without a key continue functioning.
+pub struct VaultCipher {
+    active_kid: Option<String>,
+    keys: HashMap<String, LessSafeKey>,
+}
+
+impl VaultCipher {
+    /// Constructs a disabled pass-through cipher (no encryption key configured).
+    #[must_use]
+    pub fn disabled() -> Self {
+        Self {
+            active_kid: None,
+            keys: HashMap::new(),
+        }
+    }
+
+    /// Constructs a [`VaultCipher`] from explicit active and rotated previous key materials.
+    pub fn from_keys(
+        active_kid: &str,
+        active_master_key: &[u8],
+        previous_keys: &[(&str, &[u8])],
+    ) -> anyhow::Result<Self> {
+        let kid = sanitize_kid(active_kid)?;
+        let mut keys = HashMap::new();
+        keys.insert(kid.clone(), derive_vault_dek(active_master_key, &kid)?);
+        for (prev_kid_raw, prev_bytes) in previous_keys {
+            let pkid = sanitize_kid(prev_kid_raw)?;
+            keys.insert(pkid.clone(), derive_vault_dek(prev_bytes, &pkid)?);
+        }
+        Ok(Self {
+            active_kid: Some(kid),
+            keys,
+        })
+    }
+
+    /// Loads active and previous vault keys from `SATYA_VAULT_MASTER_KEY`,
+    /// `SATYA_VAULT_KEY_ID` (default `"k1"`), and `SATYA_VAULT_PREVIOUS_KEYS`.
+    pub fn from_env() -> anyhow::Result<Self> {
+        let Ok(raw_master) = std::env::var("SATYA_VAULT_MASTER_KEY") else {
+            return Ok(Self::disabled());
+        };
+        if raw_master.trim().is_empty() {
+            return Ok(Self::disabled());
+        }
+        let active_bytes = parse_master_key_bytes(&raw_master)?;
+        let active_kid_raw = std::env::var("SATYA_VAULT_KEY_ID").unwrap_or_else(|_| "k1".into());
+        let active_kid = sanitize_kid(&active_kid_raw)?;
+        let mut keys = HashMap::new();
+        keys.insert(
+            active_kid.clone(),
+            derive_vault_dek(active_bytes.as_ref(), &active_kid)?,
+        );
+
+        if let Ok(prev_raw) = std::env::var("SATYA_VAULT_PREVIOUS_KEYS") {
+            for entry in prev_raw.split(',') {
+                let entry = entry.trim();
+                if entry.is_empty() {
+                    continue;
+                }
+                let Some((k, secret)) = entry.split_once(':') else {
+                    anyhow::bail!("SATYA_VAULT_PREVIOUS_KEYS entries must have format 'kid:secret'");
+                };
+                let pkid = sanitize_kid(k)?;
+                let pbytes = parse_master_key_bytes(secret)?;
+                keys.insert(pkid.clone(), derive_vault_dek(pbytes.as_ref(), &pkid)?);
+            }
+        }
+
+        Ok(Self {
+            active_kid: Some(active_kid),
+            keys,
+        })
+    }
+
+    /// Returns `true` when an active AES-256-GCM encryption key is configured.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.active_kid.is_some()
+    }
+
+    /// Encrypts `plaintext` with AAD `"{table}:{row_id}"`, or returns `plaintext` untouched when disabled.
+    pub fn encrypt_field(
+        &self,
+        table: &str,
+        row_id: &str,
+        plaintext: &str,
+    ) -> anyhow::Result<String> {
+        let Some(ref kid) = self.active_kid else {
+            return Ok(plaintext.to_string());
+        };
+        let key = self
+            .keys
+            .get(kid)
+            .ok_or_else(|| anyhow::anyhow!("Active vault key '{kid}' missing"))?;
+        let mut nonce_bytes = [0u8; 12];
+        OsRng.fill_bytes(&mut nonce_bytes);
+        let nonce = Nonce::assume_unique_for_key(nonce_bytes);
+        let aad_str = format!("{table}:{row_id}");
+        let mut in_out = plaintext.as_bytes().to_vec();
+        key.seal_in_place_append_tag(nonce, Aad::from(aad_str.as_bytes()), &mut in_out)
+            .map_err(|_| anyhow::anyhow!("AES-256-GCM seal failed"))?;
+        let nonce_b64 = BASE64_URL_SAFE_NO_PAD.encode(nonce_bytes);
+        let ct_b64 = BASE64_URL_SAFE_NO_PAD.encode(&in_out);
+        Ok(format!("{VAULT_ENC_PREFIX}{kid}:{nonce_b64}:{ct_b64}"))
+    }
+
+    /// Decrypts a stored `enc:v1:...` field using AAD `"{table}:{row_id}"`, transparently
+    /// returning legacy plaintext values that do not carry the `enc:v1:` prefix.
+    pub fn decrypt_field(
+        &self,
+        table: &str,
+        row_id: &str,
+        stored: &str,
+    ) -> anyhow::Result<String> {
+        let Some(rest) = stored.strip_prefix(VAULT_ENC_PREFIX) else {
+            return Ok(stored.to_string());
+        };
+        let mut parts = rest.splitn(3, ':');
+        let kid = parts
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Malformed encrypted vault field: missing kid"))?;
+        let nonce_b64 = parts
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Malformed encrypted vault field: missing nonce"))?;
+        let ct_b64 = parts
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Malformed encrypted vault field: missing ciphertext"))?;
+        let key = self
+            .keys
+            .get(kid)
+            .ok_or_else(|| anyhow::anyhow!("Unknown vault key id '{kid}'"))?;
+        let nonce_vec = BASE64_URL_SAFE_NO_PAD
+            .decode(nonce_b64)
+            .map_err(|e| anyhow::anyhow!("Invalid vault nonce base64: {e}"))?;
+        let nonce_arr: [u8; 12] = nonce_vec
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("Invalid vault nonce length"))?;
+        let mut buf = BASE64_URL_SAFE_NO_PAD
+            .decode(ct_b64)
+            .map_err(|e| anyhow::anyhow!("Invalid vault ciphertext base64: {e}"))?;
+        let aad_str = format!("{table}:{row_id}");
+        let plain = key
+            .open_in_place(
+                Nonce::assume_unique_for_key(nonce_arr),
+                Aad::from(aad_str.as_bytes()),
+                &mut buf,
+            )
+            .map_err(|_| anyhow::anyhow!("Vault field authentication/decryption failed"))?;
+        String::from_utf8(plain.to_vec())
+            .map_err(|e| anyhow::anyhow!("Decrypted vault field is not valid UTF-8: {e}"))
+    }
+}
+
+/// Encrypts a SQLite vault column using [`VaultCipher::from_env`].
+pub fn encrypt_vault_column(table: &str, row_id: &str, plaintext: &str) -> anyhow::Result<String> {
+    VaultCipher::from_env()?.encrypt_field(table, row_id, plaintext)
+}
+
+/// Decrypts a SQLite vault column using [`VaultCipher::from_env`].
+pub fn decrypt_vault_column(table: &str, row_id: &str, stored: &str) -> anyhow::Result<String> {
+    VaultCipher::from_env()?.decrypt_field(table, row_id, stored)
 }
 
 /// Hashes a password or secret synchronously with Argon2id.
@@ -209,11 +380,12 @@ pub fn hash_secret(secret: &str) -> anyhow::Result<String> {
 
 /// Hashes a password or secret on a bounded blocking worker pool (`ARGON2_SEMAPHORE`).
 pub async fn hash_secret_async(secret: String) -> anyhow::Result<String> {
+    let secret = Zeroizing::new(secret);
     let _permit = argon2_semaphore()
         .acquire()
         .await
         .map_err(|_| anyhow::anyhow!("Argon2 worker pool closed"))?;
-    tokio::task::spawn_blocking(move || hash_secret(&secret))
+    tokio::task::spawn_blocking(move || hash_secret(secret.as_str()))
         .await
         .map_err(|e| anyhow::anyhow!("Argon2 worker task failed: {e}"))?
 }
@@ -231,10 +403,11 @@ pub fn verify_secret(secret: &str, encoded_hash: &str) -> bool {
 
 /// Verifies a plaintext secret on a bounded blocking worker pool (`ARGON2_SEMAPHORE`).
 pub async fn verify_secret_async(secret: String, encoded_hash: String) -> bool {
+    let secret = Zeroizing::new(secret);
     let Ok(_permit) = argon2_semaphore().acquire().await else {
         return false;
     };
-    tokio::task::spawn_blocking(move || verify_secret(&secret, &encoded_hash))
+    tokio::task::spawn_blocking(move || verify_secret(secret.as_str(), &encoded_hash))
         .await
         .unwrap_or(false)
 }

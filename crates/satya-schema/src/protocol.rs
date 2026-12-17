@@ -557,13 +557,22 @@ impl WsTicketKind {
 }
 
 /// Request body for `POST /api/ws/ticket` to obtain a single-use, short-lived WebSocket ticket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueWsTicketRequest {
     /// Target stream kind: `"notifications"` or `"session"`.
     pub kind: String,
     /// Session join token (`join_*`) required when `kind == "session"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_token: Option<String>,
+}
+
+impl std::fmt::Debug for IssueWsTicketRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IssueWsTicketRequest")
+            .field("kind", &self.kind)
+            .field("join_token", &self.join_token.as_ref().map(|_| "[REDACTED]"))
+            .finish()
+    }
 }
 
 impl IssueWsTicketRequest {
@@ -593,13 +602,22 @@ impl IssueWsTicketRequest {
 }
 
 /// Response body returned by `POST /api/ws/ticket`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WsTicketResponse {
     /// Single-use, short-lived WebSocket ticket (`wst_<uuid>`).
     pub ticket: String,
     /// Ticket validity window in seconds (`30`).
     #[serde(default)]
     pub expires_in_secs: i64,
+}
+
+impl std::fmt::Debug for WsTicketResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WsTicketResponse")
+            .field("ticket", &"[REDACTED]")
+            .field("expires_in_secs", &self.expires_in_secs)
+            .finish()
+    }
 }
 
 /// Sanitized, text-only `GM_ONLY` document snapshot stored in the session vault for the Human GM and AI GM.
@@ -641,7 +659,7 @@ pub struct GmDocumentRecord {
 
 /// HTTP request body for `POST /api/auth/google` linking an authenticated user's Google identity
 /// and optional ephemeral `drive.file` access token.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GoogleAuthLinkRequest {
     /// Opaque Google OIDC subject identifier (`sub`) or local dev Google identifier.
     pub google_sub: String,
@@ -651,6 +669,16 @@ pub struct GoogleAuthLinkRequest {
     /// Optional short-lived OAuth 2.0 `drive.file` access token held strictly in memory.
     #[serde(default)]
     pub access_token: Option<String>,
+}
+
+impl std::fmt::Debug for GoogleAuthLinkRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GoogleAuthLinkRequest")
+            .field("google_sub", &self.google_sub)
+            .field("google_display_hint", &self.google_display_hint)
+            .field("access_token", &self.access_token.as_ref().map(|_| "[REDACTED]"))
+            .finish()
+    }
 }
 
 /// HTTP response body for `POST /api/auth/google` and `GET /api/auth/google/status`.
@@ -675,7 +703,7 @@ pub struct GoogleAuthStatusResponse {
 }
 
 /// HTTP request body for `POST /api/sessions/:session_id/docs` submitting a `GM_ONLY` document.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubmitGmDocumentRequest {
     /// Human-readable title for the character sheet, backstory, or spreadsheet.
     pub title: String,
@@ -697,6 +725,19 @@ pub struct SubmitGmDocumentRequest {
     /// Optional campaign tag scoping persistent documents (defaults to `session_id` when omitted).
     #[serde(default)]
     pub campaign_tag: Option<String>,
+}
+
+impl std::fmt::Debug for SubmitGmDocumentRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SubmitGmDocumentRequest")
+            .field("title", &self.title)
+            .field("source_kind", &self.source_kind)
+            .field("google_file_id", &self.google_file_id)
+            .field("google_access_token", &self.google_access_token.as_ref().map(|_| "[REDACTED]"))
+            .field("is_persistent", &self.is_persistent)
+            .field("campaign_tag", &self.campaign_tag)
+            .finish()
+    }
 }
 
 /// HTTP request body for `POST /api/sessions/:session_id/docs/:doc_id/persist` toggling persistence on a `GM_ONLY` document.

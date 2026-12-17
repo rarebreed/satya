@@ -120,6 +120,7 @@ pub struct OmnisearchContext<'a> {
     pub state: &'a SignalingAppState,
     pub session_id: &'a str,
     pub campaign_tag: &'a str,
+    pub session_owner_user_id: Option<&'a str>,
     pub caller_user_id: Option<&'a str>,
     pub access: OmnisearchAccess,
     pub scope: OmnisearchScope,
@@ -506,10 +507,14 @@ impl OmnisearchProvider for SessionNpcsProvider {
     async fn collect<'a>(&'a self, ctx: &'a OmnisearchContext<'a>, hits: &'a mut Vec<GmLookupHit>) {
         let is_gm = ctx.access.can_see_secrets;
         let (pack_name, _) = resolve_campaign_pack_spec(Some(ctx.state.campaign_pack.as_str()));
-        let db_npcs: Vec<SessionNpcEntry> =
-            query_session_npc_rows(ctx.state.auth.db_pool(), ctx.session_id, is_gm)
-                .await
-                .unwrap_or_default();
+        let db_npcs: Vec<SessionNpcEntry> = query_session_npc_rows(
+            ctx.state.auth.db_pool(),
+            ctx.session_id,
+            ctx.session_owner_user_id,
+            is_gm,
+        )
+        .await
+        .unwrap_or_default();
 
         // Single deduplication pass dropping redundant `mem_<npc>` / `mem_npc_<name>` memory hits.
         let db_npc_ids: BTreeSet<String> = db_npcs.iter().map(|n| n.character_id.clone()).collect();
@@ -722,7 +727,7 @@ pub async fn run_omnisearch(
     let parsed_query = KeywordQuery::parse(query);
     let caller_user_id = caller.human().map(|u| u.user_id.as_str());
 
-    let (campaign_tag, roster, gm_docs, gm_memories, combat_tracker, active_map) = {
+    let (campaign_tag, session_owner_uid, roster, gm_docs, gm_memories, combat_tracker, active_map) = {
         let guard = state.auth.sessions.read().await;
         if let Some(session) = guard.get(sid) {
             let roster_vec: Vec<Participant> = session.roster.values().cloned().collect();
@@ -735,6 +740,7 @@ pub async fn run_omnisearch(
             }
             (
                 session.campaign_tag.clone(),
+                session.host_user_id.clone(),
                 roster_vec,
                 session.gm_documents.clone(),
                 session.gm_memories.clone(),
@@ -742,13 +748,24 @@ pub async fn run_omnisearch(
                 session.active_map.clone(),
             )
         } else if caller_user_id.is_none() && access.can_see_secrets {
-            let docs = state.auth.load_persistent_gm_docs_from_db(sid, None).await;
+            drop(guard);
+            let Some((host_uid, saved_ctag)) =
+                state.auth.load_saved_session_owner_and_tag(sid).await
+            else {
+                return Err(ApiError::not_found(format!(
+                    "Session '{sid}' does not exist"
+                )));
+            };
+            let docs = state
+                .auth
+                .load_persistent_gm_docs_from_db(sid, Some(&host_uid))
+                .await;
             let mems = state
                 .auth
-                .load_persistent_gm_memories_from_db(sid, None)
+                .load_persistent_gm_memories_from_db(sid, Some(&host_uid))
                 .await;
             let tracker = state.auth.load_or_init_combat_tracker(sid, &[]).await;
-            (sid.to_string(), Vec::new(), docs, mems, tracker, None)
+            (saved_ctag, host_uid, Vec::new(), docs, mems, tracker, None)
         } else {
             return Err(ApiError::not_found(format!(
                 "Session '{sid}' does not exist"
@@ -760,6 +777,7 @@ pub async fn run_omnisearch(
         state,
         session_id: sid,
         campaign_tag: &campaign_tag,
+        session_owner_user_id: Some(session_owner_uid.as_str()),
         caller_user_id,
         access,
         scope,

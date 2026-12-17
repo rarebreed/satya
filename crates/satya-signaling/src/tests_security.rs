@@ -1080,7 +1080,7 @@ async fn test_account_recovery_email_username_reset_and_anti_enumeration() {
         .next()
         .unwrap()
         .to_string();
-    assert!(body_text.contains(&format!("?reset_token={raw_token_1}")));
+    assert!(body_text.contains(&format!("/#reset_token={raw_token_1}")));
 
     let stored_hash: String = sqlx::query_scalar(
         "SELECT token_hash FROM password_reset_tokens WHERE user_id = ?1 AND used_at_us IS NULL",

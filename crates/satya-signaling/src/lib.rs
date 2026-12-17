@@ -243,7 +243,11 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             "/api/sessions/:session_id/ice-servers",
             get(get_session_ice_servers_handler),
         )
-        .route("/ws/ai-agent", get(ws_ai_agent_handler))
+        .route(
+            "/ws/ai-agent",
+            get(ws_ai_agent_handler)
+                .route_layer(axum::middleware::from_fn(ws_origin_guard_middleware)),
+        )
         .route(
             "/api/sessions/:session_id/docs",
             get(list_session_gm_docs_handler).post(submit_session_gm_doc_handler),
@@ -486,6 +490,8 @@ mod tests_map_floors;
 mod tests_persistence;
 #[cfg(test)]
 mod tests_security;
+#[cfg(test)]
+mod tests_security_audit2;
 
 #[cfg(test)]
 mod router_assets_tests {

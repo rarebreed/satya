@@ -165,8 +165,55 @@ pub fn to_py_object<T: Serialize>(py: Python<'_>, value: &T) -> PyResult<Py<PyAn
     Ok(value_to_bound_py(py, &val)?.unbind())
 }
 
+/// Maximum recursion nesting depth across Python <-> Rust FFI value conversion.
+pub const MAX_PY_FFI_DEPTH: usize = 64;
+/// Maximum total AST/value nodes visited during one Python -> Rust FFI conversion.
+pub const MAX_PY_FFI_NODES: usize = 50_000;
+/// Maximum UTF-8 byte length accepted for raw JSON string FFI inputs (`4 MiB`).
+pub const MAX_PY_FFI_JSON_BYTES: usize = 4 * 1024 * 1024;
+
+struct ConversionBudget {
+    max_depth: usize,
+    remaining_nodes: usize,
+}
+
+impl ConversionBudget {
+    fn new() -> Self {
+        Self {
+            max_depth: MAX_PY_FFI_DEPTH,
+            remaining_nodes: MAX_PY_FFI_NODES,
+        }
+    }
+
+    fn consume_node(&mut self, depth: usize) -> PyResult<()> {
+        if depth > self.max_depth {
+            return Err(to_py_err(format!(
+                "Python FFI input exceeds maximum nesting depth ({})",
+                self.max_depth
+            )));
+        }
+        if self.remaining_nodes == 0 {
+            return Err(to_py_err(format!(
+                "Python FFI input exceeds maximum node budget ({MAX_PY_FFI_NODES})"
+            )));
+        }
+        self.remaining_nodes -= 1;
+        Ok(())
+    }
+}
+
 /// Recursively converts a native Python object (`dict`, `Mapping`, `list`, `tuple`, `bool`, `int`, `float`, `str`, `None`) into [`Value`].
 pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
+    let mut budget = ConversionBudget::new();
+    py_to_value_with_budget(obj, &mut budget, 0)
+}
+
+fn py_to_value_with_budget(
+    obj: &Bound<'_, PyAny>,
+    budget: &mut ConversionBudget,
+    depth: usize,
+) -> PyResult<Value> {
+    budget.consume_node(depth)?;
     if obj.is_none() {
         return Ok(Value::Null);
     }
@@ -206,7 +253,7 @@ pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
             let key: String = k
                 .extract()
                 .map_err(|_| to_py_err("Mapping keys must be strings"))?;
-            map.insert(key, py_to_value(&v)?);
+            map.insert(key, py_to_value_with_budget(&v, budget, depth + 1)?);
         }
         return Ok(Value::Object(map));
     }
@@ -218,14 +265,14 @@ pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
             let key: String = k
                 .extract()
                 .map_err(|_| to_py_err("Mapping keys must be strings"))?;
-            map.insert(key, py_to_value(&v)?);
+            map.insert(key, py_to_value_with_budget(&v, budget, depth + 1)?);
         }
         return Ok(Value::Object(map));
     }
     if let Ok(iter) = obj.try_iter() {
         let mut vec = Vec::new();
         for item in iter {
-            vec.push(py_to_value(&item?)?);
+            vec.push(py_to_value_with_budget(&item?, budget, depth + 1)?);
         }
         return Ok(Value::Array(vec));
     }
@@ -244,6 +291,11 @@ pub fn py_to_json_value(obj: &Bound<'_, PyAny>, context: &str) -> PyResult<Value
     }
     if obj.is_instance_of::<PyString>() {
         let raw: String = obj.extract()?;
+        if raw.len() > MAX_PY_FFI_JSON_BYTES {
+            return Err(to_py_err(format!(
+                "{context} JSON string exceeds maximum allowed size ({MAX_PY_FFI_JSON_BYTES} bytes)"
+            )));
+        }
         if raw.trim().is_empty() {
             return Ok(Value::Null);
         }

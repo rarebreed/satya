@@ -174,6 +174,22 @@ impl AiAgentBridgeHub {
         removed_tok || had_sock
     }
 
+/// Prunes expired `satya_agent_*` tokens and closes any stale sockets.
+    pub async fn prune_expired_tokens(&self) {
+        let now_us = chrono::Utc::now().timestamp_micros();
+        let expired_sids: Vec<String> = {
+            let guard = self.tokens_by_hash.read().await;
+            guard
+                .values()
+                .filter(|r| r.expires_at_us <= now_us)
+                .map(|r| r.session_id.clone())
+                .collect()
+        };
+        for sid in expired_sids {
+            let _ = self.revoke_session(&sid).await;
+        }
+    }
+
     /// Revokes all active bridge tokens and closes sockets belonging to `user_id`.
     pub async fn revoke_user_tokens(&self, user_id: &str) {
         let affected_sessions: Vec<String> = {
@@ -321,6 +337,12 @@ pub async fn issue_ai_agent_token_handler(
     AuthUser(user): AuthUser,
     body: Option<Json<IssueAiAgentTokenRequest>>,
 ) -> Result<Json<IssueAiAgentTokenResponse>, ApiError> {
+    if !SessionAccess::session_exists(&state, &session_id).await {
+        return Err(ApiError::not_found(format!(
+            "Session '{}' does not exist",
+            session_id.trim()
+        )));
+    }
     if !SessionAccess::can_orchestrate_ai_session(&state, &session_id, &user).await {
         return Err(ApiError::forbidden(
             "Only the session GM or host can issue a local AI GM bridge token",
@@ -361,6 +383,12 @@ pub async fn revoke_ai_agent_token_handler(
     Path(session_id): Path<String>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<RevokeAiAgentTokenResponse>, ApiError> {
+    if !SessionAccess::session_exists(&state, &session_id).await {
+        return Err(ApiError::not_found(format!(
+            "Session '{}' does not exist",
+            session_id.trim()
+        )));
+    }
     if !SessionAccess::can_orchestrate_ai_session(&state, &session_id, &user).await {
         return Err(ApiError::forbidden(
             "Only the session GM or host can revoke a local AI GM bridge token",
@@ -410,9 +438,13 @@ async fn handle_ai_agent_socket(
     record: AiAgentTokenRecord,
     state: Arc<SignalingAppState>,
 ) {
+    use std::collections::VecDeque;
+    use std::time::{Duration, Instant};
+
     let (mut ws_tx, mut ws_rx) = socket.split();
     let (tx, mut rx) = mpsc::channel::<String>(AI_AGENT_CHANNEL_CAP);
     let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
+    let (closed_tx, mut closed_rx) = oneshot::channel::<()>();
 
     let conn_id = state
         .ai_agent_bridge
@@ -442,9 +474,29 @@ async fn handle_ai_agent_socket(
             }
         }
         let _ = ws_tx.send(WsMessage::Close(None)).await;
+        let _ = closed_tx.send(());
     });
 
-    while let Some(frame_res) = ws_rx.next().await {
+    let remaining_us = (record.expires_at_us - chrono::Utc::now().timestamp_micros()).max(0) as u64;
+    let expiry_sleep = tokio::time::sleep(Duration::from_micros(remaining_us));
+    tokio::pin!(expiry_sleep);
+
+    let mut inbound_window: VecDeque<Instant> = VecDeque::with_capacity(64);
+    const BRIDGE_FRAME_CAP: usize = 60;
+    const BRIDGE_WINDOW: Duration = Duration::from_secs(10);
+
+    loop {
+        let frame_res = tokio::select! {
+            _ = &mut closed_rx => break,
+            _ = &mut expiry_sleep => {
+                tracing::info!(session_id = %record.session_id, "Closing /ws/ai-agent socket on token expiry");
+                break;
+            }
+            maybe_frame = ws_rx.next() => match maybe_frame {
+                Some(res) => res,
+                None => break,
+            }
+        };
         let Ok(msg) = frame_res else {
             break;
         };
@@ -454,6 +506,19 @@ async fn handle_ai_agent_socket(
         if text.len() > 256 * 1024 {
             continue;
         }
+        let now = Instant::now();
+        while inbound_window
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= BRIDGE_WINDOW)
+        {
+            inbound_window.pop_front();
+        }
+        if inbound_window.len() >= BRIDGE_FRAME_CAP {
+            tracing::warn!(session_id = %record.session_id, "Closing /ws/ai-agent socket due to frame flood");
+            break;
+        }
+        inbound_window.push_back(now);
+
         let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else {
             continue;
         };
@@ -466,20 +531,26 @@ async fn handle_ai_agent_socket(
                     && cost_usd.is_finite()
                     && cost_usd > 0.0
                 {
+                    let clamped_cost = cost_usd.min(100.0);
                     state
                         .ai_guardrails
-                        .record_spend_usd(&record.session_id, cost_usd, false)
+                        .record_spend_usd(&record.session_id, clamped_cost, false)
                         .await;
                 }
             }
             Some("TURN_ERROR") => {
-                let detail = val
+                let raw_detail = val
                     .get("detail")
                     .and_then(|v| v.as_str())
                     .unwrap_or("unknown bridge turn error");
+                let safe_detail: String = raw_detail
+                    .chars()
+                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .take(512)
+                    .collect();
                 tracing::warn!(
                     session_id = %record.session_id,
-                    "Local AI GM bridge reported turn error: {detail}"
+                    "Local AI GM bridge reported turn error: {safe_detail}"
                 );
             }
             _ => {}

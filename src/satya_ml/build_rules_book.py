@@ -572,8 +572,23 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
                 return base.rstrip(), layout
         return trimmed, None
 
+    def _is_safe_book_url(raw_url: str, *, allow_raster_data: bool = False) -> bool:
+        decoded = html.unescape(str(raw_url or "")).strip()
+        if not decoded:
+            return False
+        if any(ord(ch) < 32 for ch in decoded):
+            return False
+        low = decoded.lower()
+        if allow_raster_data and re.match(r"^data:image/(?:png|jpe?g|webp);base64,[a-z0-9+/=]+$", low):
+            return True
+        if decoded.startswith(("/", "#")) or not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", decoded):
+            return True
+        return low.startswith(("https://", "http://"))
+
     def _resolve_img_src(url: str) -> str:
         trimmed = html.unescape(url).strip()
+        if not _is_safe_book_url(trimmed, allow_raster_data=True):
+            return ""
         if trimmed.startswith("../../assets/"):
             return "/docs-assets/" + trimmed[len("../../assets/"):]
         return trimmed
@@ -584,6 +599,8 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
 
     def _inline_img_repl(match: re.Match[str]) -> str:
         src_val, layout = _resolve_img_with_layout(match.group(2))
+        if not src_val:
+            return html.escape(match.group(1), quote=True)
         cls = f"rules-image rules-image--{layout}" if layout else "rules-image"
         return (
             f'<img class="{cls}" src="{html.escape(src_val, quote=True)}" '
@@ -661,7 +678,10 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
                         title_attr = f' title="{title_val}"'
 
             chunks.append(escaped_line[pos:idx])
-            chunks.append(f'<a href="{href}"{title_attr} class="rules-link">{label}</a>')
+            if _is_safe_book_url(href):
+                chunks.append(f'<a href="{href}"{title_attr} class="rules-link">{label}</a>')
+            else:
+                chunks.append(label)
             pos = p_idx + 1
         return "".join(chunks)
 
@@ -890,6 +910,10 @@ def render_markdown_to_html_python(markdown_text: str) -> str:
         if img_match:
             alt_raw, url_raw = img_match.group(1), img_match.group(2)
             resolved_src, layout = _resolve_img_with_layout(url_raw)
+            if not resolved_src:
+                out.append(f"<p>{_inline(s)}</p>")
+                i += 1
+                continue
             src_val = html.escape(resolved_src, quote=True)
             alt_esc = html.escape(alt_raw, quote=True)
             fig_cls = f"rules-figure rules-figure--{layout}" if layout else "rules-figure"

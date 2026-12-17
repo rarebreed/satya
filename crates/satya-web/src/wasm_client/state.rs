@@ -27,7 +27,11 @@ use satya_schema::{
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use web_sys::{AudioContext, MediaStream, RtcDataChannel, RtcPeerConnection, WebSocket};
+use wasm_bindgen::closure::Closure;
+use web_sys::{
+    AudioContext, MediaStream, RtcDataChannel, RtcDataChannelEvent, RtcPeerConnection,
+    RtcPeerConnectionIceEvent, RtcTrackEvent, WebSocket,
+};
 
 /// Scope toggle in the Campaign & Session lobby (`My Campaigns` vs `Find Another User`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -162,6 +166,14 @@ pub struct PeerEntry {
     pub pc: RtcPeerConnection,
     /// Optional `RTCDataChannel` opened with this remote peer.
     pub dc: Option<RtcDataChannel>,
+    /// Retained `onicecandidate` callback dropped cleanly on `close()`.
+    pub on_ice_candidate: Option<Closure<dyn FnMut(RtcPeerConnectionIceEvent)>>,
+    /// Retained `ontrack` callback dropped cleanly on `close()`.
+    pub on_track: Option<Closure<dyn FnMut(RtcTrackEvent)>>,
+    /// Retained `ondatachannel` callback dropped cleanly on `close()`.
+    pub on_data_channel: Option<Closure<dyn FnMut(RtcDataChannelEvent)>>,
+    /// Retained `dc.onopen` callback dropped cleanly on `close()`.
+    pub on_dc_open: Option<Closure<dyn FnMut()>>,
     /// Whether `setRemoteDescription` has completed on `pc`.
     pub remote_desc_set: bool,
     /// Remote ICE candidate JSON payloads received before `setRemoteDescription` completed.
@@ -172,13 +184,18 @@ pub struct PeerEntry {
 
 impl PeerEntry {
     /// Detaches event handlers and closes the underlying DataChannel and `RTCPeerConnection`.
-    pub fn close(self) {
-        if let Some(dc) = self.dc {
+    pub fn close(mut self) {
+        if let Some(dc) = self.dc.take() {
+            dc.set_onopen(None);
             dc.close();
         }
+        self.on_dc_open = None;
         self.pc.set_onicecandidate(None);
         self.pc.set_ontrack(None);
         self.pc.set_ondatachannel(None);
+        self.on_ice_candidate = None;
+        self.on_track = None;
+        self.on_data_channel = None;
         self.pc.close();
     }
 }

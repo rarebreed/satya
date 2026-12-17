@@ -69,18 +69,42 @@ pub struct TlsAcceptorBundle {
     pub leaf_cert_der_b64: String,
 }
 
-/// Returns a [`CryptoProvider`] backed by `aws-lc-rs` that prioritizes post-quantum hybrid
-/// `X25519MLKEM768` key exchange and 256-bit TLS 1.3 AEAD cipher suites.
+/// Returns `true` when `SATYA_TLS_REQUIRE_PQC` mandates post-quantum hybrid key exchange only.
+#[must_use]
+pub fn require_pqc_from_env() -> bool {
+    std::env::var("SATYA_TLS_REQUIRE_PQC")
+        .ok()
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+}
+
+fn is_pqc_hybrid_group(name: rustls::NamedGroup) -> bool {
+    name == rustls::NamedGroup::X25519MLKEM768 || format!("{name:?}").contains("MLKEM")
+}
+
+/// Returns a [`CryptoProvider`] backed by `aws-lc-rs` that restricts cipher suites to TLS 1.3
+/// (preferring 256-bit AEADs) and prioritizes post-quantum hybrid `X25519MLKEM768` key exchange.
+///
+/// When `SATYA_TLS_REQUIRE_PQC=1`, classical-only key exchange groups are stripped.
 #[must_use]
 pub fn pqc_crypto_provider() -> CryptoProvider {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups.sort_by_key(|g| {
         if g.name() == rustls::NamedGroup::X25519MLKEM768 {
             0
-        } else {
+        } else if is_pqc_hybrid_group(g.name()) {
             1
+        } else {
+            2
         }
     });
+    if require_pqc_from_env() {
+        provider
+            .kx_groups
+            .retain(|g| is_pqc_hybrid_group(g.name()));
+    }
+    provider
+        .cipher_suites
+        .retain(|cs| cs.version() == &rustls::version::TLS13);
     provider.cipher_suites.sort_by_key(|cs| match cs.suite() {
         rustls::CipherSuite::TLS13_AES_256_GCM_SHA384 => 0,
         rustls::CipherSuite::TLS13_CHACHA20_POLY1305_SHA256 => 1,
@@ -160,6 +184,58 @@ fn build_auto_server_builder(executor: TokioExecutor) -> AutoServerBuilder<Tokio
     builder
 }
 
+fn resolve_max_connections() -> usize {
+    std::env::var("SATYA_MAX_CONNECTIONS")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(DEFAULT_MAX_TLS_CONNECTIONS)
+}
+
+/// Accepts incoming plain-HTTP TCP connections (e.g. behind a reverse proxy like Caddy)
+/// under `SATYA_MAX_CONNECTIONS` semaphore concurrency and HTTP/1.1 header read timeouts.
+pub async fn serve_http_bounded(listener: TcpListener, app: Router) -> anyhow::Result<()> {
+    let executor = TokioExecutor::new();
+    let conn_semaphore = Arc::new(Semaphore::new(resolve_max_connections()));
+
+    loop {
+        let permit = match conn_semaphore.clone().acquire_owned().await {
+            Ok(p) => p,
+            Err(_) => break,
+        };
+        let (tcp_stream, peer_addr) = match listener.accept().await {
+            Ok(conn) => conn,
+            Err(err) => {
+                drop(permit);
+                warn!("HTTP TCP accept error: {err}");
+                continue;
+            }
+        };
+
+        let app = app.clone();
+        let executor = executor.clone();
+
+        tokio::spawn(async move {
+            let _permit = permit;
+            let hyper_svc = service_fn(move |mut req: Request<Incoming>| {
+                req.extensions_mut()
+                    .insert(axum::extract::ConnectInfo(peer_addr));
+                let mut svc = app.clone();
+                async move { svc.call(req.map(Body::new)).await }
+            });
+
+            let builder = build_auto_server_builder(executor);
+            if let Err(err) = builder
+                .serve_connection_with_upgrades(TokioIo::new(tcp_stream), hyper_svc)
+                .await
+            {
+                debug!("HTTP connection error from {peer_addr}: {err}");
+            }
+        });
+    }
+    Ok(())
+}
+
 /// Accepts incoming TCP connections, terminates TLS with `acceptor`, and serves `app`
 /// with HTTP/1.1, HTTP/2, and WebSocket upgrade support under bounded concurrency and handshake timeouts.
 pub async fn serve_https(
@@ -168,12 +244,7 @@ pub async fn serve_https(
     acceptor: TlsAcceptor,
 ) -> anyhow::Result<()> {
     let executor = TokioExecutor::new();
-    let max_conns = std::env::var("SATYA_MAX_CONNECTIONS")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(DEFAULT_MAX_TLS_CONNECTIONS);
-    let conn_semaphore = Arc::new(Semaphore::new(max_conns));
+    let conn_semaphore = Arc::new(Semaphore::new(resolve_max_connections()));
 
     loop {
         let permit = match conn_semaphore.clone().acquire_owned().await {

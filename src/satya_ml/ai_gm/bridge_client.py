@@ -33,6 +33,11 @@ def http_to_ws_bridge_url(cloud_url: str) -> tuple[str, str]:
         raise ValueError(f"Invalid cloud_url '{cloud_url}'; expected https://... or wss://...")
 
     http_scheme = "https" if scheme in {"https", "wss"} else "http"
+    host = (parsed.hostname or "").strip().lower()
+    if http_scheme == "http" and host not in {"127.0.0.1", "::1", "localhost"}:
+        raise ValueError(
+            f"Insecure non-loopback bridge scheme '{scheme}://' for host '{host}'; use https:// or wss://"
+        )
     ws_scheme = "wss" if http_scheme == "https" else "ws"
     base_path = parsed.path.rstrip("/")
     if base_path.endswith("/ws/ai-agent"):

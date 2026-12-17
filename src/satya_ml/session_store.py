@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable, Iterator, MutableMapping
 import threading
 from typing import Final
@@ -44,23 +45,36 @@ PLAYER_SESSION_REGISTRY: Final[SessionResetRegistry] = SessionResetRegistry()
 
 
 class _LockedStore[K, T](MutableMapping[K, T]):
-    """Thread-safe `MutableMapping` base that auto-registers `reset` on a `SessionResetRegistry`."""
+    """Thread-safe bounded LRU `MutableMapping` base with `SessionResetRegistry` support."""
 
-    __slots__ = ("_data", "_lock")
+    __slots__ = ("_data", "_lock", "_max_entries")
 
-    def __init__(self, *, registry: SessionResetRegistry | None = GM_SESSION_REGISTRY) -> None:
+    def __init__(
+        self,
+        *,
+        registry: SessionResetRegistry | None = GM_SESSION_REGISTRY,
+        max_entries: int | None = 512,
+    ) -> None:
         self._lock = threading.RLock()
-        self._data: dict[K, T] = {}
+        self._max_entries = max_entries if (max_entries is None or max_entries > 0) else 512
+        self._data: OrderedDict[K, T] = OrderedDict()
         if registry is not None:
             registry.register(self.reset)
 
     def __getitem__(self, key: K) -> T:
         with self._lock:
-            return self._data[key]
+            val = self._data[key]
+            self._data.move_to_end(key)
+            return val
 
     def __setitem__(self, key: K, value: T) -> None:
         with self._lock:
+            if key in self._data:
+                self._data.move_to_end(key)
             self._data[key] = value
+            if self._max_entries is not None:
+                while len(self._data) > self._max_entries:
+                    self._data.popitem(last=False)
 
     def __delitem__(self, key: K) -> None:
         with self._lock:

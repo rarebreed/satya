@@ -164,17 +164,22 @@ pub fn satya_login() {
     });
 }
 
-/// Extracts a non-empty `reset_token` parameter from a URL query string (`?reset_token=...`).
+/// Extracts a non-empty `reset_token` parameter from a URL fragment (`#reset_token=...`)
+/// or query string (`?reset_token=...`).
 #[must_use]
 pub fn extract_reset_token_from_query(search: &str) -> Option<String> {
-    let query = search.trim().strip_prefix('?').unwrap_or(search.trim());
+    let trimmed = search.trim();
+    let query = trimmed
+        .strip_prefix('#')
+        .or_else(|| trimmed.strip_prefix('?'))
+        .unwrap_or(trimmed);
     for pair in query.split('&') {
         if let Some((key, raw_val)) = pair.split_once('=')
             && key == "reset_token"
         {
-            let trimmed = raw_val.trim();
-            if !trimmed.is_empty() {
-                return Some(trimmed.to_string());
+            let trimmed_val = raw_val.trim();
+            if !trimmed_val.is_empty() {
+                return Some(trimmed_val.to_string());
             }
         }
     }
@@ -187,16 +192,24 @@ fn reset_recovery_secret_inputs() {
     set_input_value("recovery-confirm-password", "");
 }
 
-/// Inspects `window.location.search` on startup; if `?reset_token=...` is present, opens the
-/// recovery panel pre-filled with the token and scrubs the token from the browser URL bar.
+/// Inspects `window.location.hash` (then `search`) on startup; if `reset_token=...` is present,
+/// opens the recovery panel pre-filled with the token and scrubs the token from the browser URL bar.
 pub(crate) fn apply_reset_token_from_url_if_present() -> bool {
     let Some(win) = window() else {
         return false;
     };
-    let Ok(search) = win.location().search() else {
-        return false;
-    };
-    let Some(token) = extract_reset_token_from_query(&search) else {
+    let hash_tok = win
+        .location()
+        .hash()
+        .ok()
+        .and_then(|h| extract_reset_token_from_query(&h));
+    let token = hash_tok.or_else(|| {
+        win.location()
+            .search()
+            .ok()
+            .and_then(|s| extract_reset_token_from_query(&s))
+    });
+    let Some(token) = token else {
         return false;
     };
 
@@ -598,7 +611,7 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
 
     if let Ok(active_json) = serde_json::to_string(&PersistedActiveSessionRef {
         session_id: data.session_id.clone(),
-        join_token: Some(data.join_token.clone()),
+        join_token: None,
         role: Some(data.self_participant.role),
     }) {
         local_storage_set(ACTIVE_SESSION_STORAGE_KEY, &active_json);
@@ -935,17 +948,6 @@ pub fn satya_logout() {
             st.character_sheet.vault_feedback.clear();
         });
         crate::wasm_client::character_sheet::render_character_sheet();
-        if let Some(win) = window() {
-            let _ = js_sys::Reflect::set(
-                &win,
-                &JsValue::from_str("_satyaGoogleAccessToken"),
-                &JsValue::NULL,
-            );
-            let _ = js_sys::Reflect::delete_property(
-                &win,
-                &JsValue::from_str("_satyaGoogleAccessToken"),
-            );
-        }
 
         set_text("auth-status-pill", "Not Logged In");
         set_class("auth-status-pill", "pill pill-muted");
@@ -1133,6 +1135,10 @@ mod tests {
         assert_eq!(
             extract_reset_token_from_query("?utm=1&reset_token=satya_rst_xyz789&other=2"),
             Some("satya_rst_xyz789".to_string())
+        );
+        assert_eq!(
+            extract_reset_token_from_query("#reset_token=satya_rst_frag99"),
+            Some("satya_rst_frag99".to_string())
         );
     }
 }

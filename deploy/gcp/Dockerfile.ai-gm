@@ -3,7 +3,7 @@
 # Build from repository root:
 #   docker build -f deploy/gcp/Dockerfile.ai-gm -t satya-ai-gm:prod .
 
-FROM rust:bookworm AS pyo3-builder
+FROM rust:trixie AS pyo3-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-dev \
@@ -14,7 +14,7 @@ WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p satya-py
 
-FROM python:3.14-slim-bookworm AS runtime
+FROM python:3.14-slim-trixie AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -27,31 +27,19 @@ WORKDIR /app
 COPY src /app/src
 COPY config /app/config
 COPY docs/ttrpg /app/docs/ttrpg
+COPY deploy/gcp/requirements-ai-gm.txt /app/requirements-ai-gm.txt
 COPY --from=pyo3-builder /src/target/release/libsatya_py.so /app/src/satya_py/_native.abi3.so
 
-RUN pip install --no-cache-dir \
-    "fastapi>=0.115.0" \
-    "uvicorn>=0.34.0" \
-    "httpx>=0.28.0" \
-    "websockets>=14.0" \
-    "langgraph>=0.4.0" \
-    "langchain-core>=0.3.0" \
-    "langchain-google-genai>=2.1.0" \
-    "langchain-openai>=0.3.0" \
-    "langchain-anthropic>=0.3.0" \
-    "langchain-ollama>=0.3.0" \
-    "pylance>=0.20.0" \
-    "fastavro>=1.9.0" \
-    "pyarrow>=18.0.0" \
-    "pillow>=11.0.0" \
-    && mkdir -p /var/lib/satya/data/logs /var/lib/satya/data/lance \
-    && chown -R satya:satya /app /var/lib/satya
+RUN pip install --no-cache-dir -r /app/requirements-ai-gm.txt \
+    && mkdir -p /var/lib/satya-ai-gm/data/logs /var/lib/satya-ai-gm/data/lance \
+    && chown -R satya:satya /app /var/lib/satya-ai-gm
 
 USER satya
 ENV PYTHONPATH=/app/src \
     SATYA_AI_GM_HOST=0.0.0.0 \
     SATYA_AI_GM_PORT=8090 \
-    SATYA_AI_GM_CHECKPOINT_DB=/var/lib/satya/data/ai_gm_checkpoints.sqlite
+    SATYA_AI_DEBUG_UI=0 \
+    SATYA_AI_GM_CHECKPOINT_DB=/var/lib/satya-ai-gm/data/ai_gm_checkpoints.sqlite
 
 EXPOSE 8090
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

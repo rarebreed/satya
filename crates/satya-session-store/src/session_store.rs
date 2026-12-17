@@ -114,6 +114,23 @@ impl AuthAndSessionManager {
         Some((host_user_id, password_hash, active_map, created_at_us))
     }
 
+    /// Loads `(host_user_id, campaign_tag)` for a persisted `saved_sessions` row.
+    pub async fn load_saved_session_owner_and_tag(
+        &self,
+        session_id: &str,
+    ) -> Option<(String, String)> {
+        let row = sqlx::query(
+            "SELECT host_user_id, campaign_tag FROM saved_sessions WHERE session_id = ?1",
+        )
+        .bind(session_id.trim())
+        .fetch_optional(&self.db_pool)
+        .await
+        .ok()??;
+        let host: String = row.try_get("host_user_id").ok()?;
+        let ctag: String = row.try_get("campaign_tag").ok().unwrap_or_else(|| session_id.trim().to_string());
+        Some((host, ctag))
+    }
+
     /// Loads the previously bound `character_id` for `(session_id, user_id)` if saved.
     pub async fn load_saved_participant_character_id(
         &self,
@@ -571,8 +588,13 @@ impl AuthAndSessionManager {
         .await;
     }
 
-    /// Appends a [`TtrpgMechanicsEvent`] to SQLite `session_event_history`.
-    pub async fn record_mechanics_event_to_db(&self, session_id: &str, ev: &TtrpgMechanicsEvent) {
+    /// Appends a [`TtrpgMechanicsEvent`] to SQLite `session_event_history` with explicit `visibility`.
+    pub async fn record_mechanics_event_to_db(
+        &self,
+        session_id: &str,
+        ev: &TtrpgMechanicsEvent,
+        visibility: MessageVisibility,
+    ) {
         let Ok(payload_json) = serde_json::to_string(ev) else {
             return;
         };
@@ -582,7 +604,7 @@ impl AuthAndSessionManager {
             kind: SessionHistoryEventKind::Mechanics,
             timestamp_us: ev.metadata.effective_timestamp_us(),
             sender_user_id: &ev.actor.user_id,
-            visibility: MessageVisibility::Public,
+            visibility,
             payload_json,
         })
         .await;
@@ -625,7 +647,7 @@ impl AuthAndSessionManager {
     ) -> (Vec<ChatMessageEvent>, Vec<TtrpgMechanicsEvent>) {
         let mut rows = sqlx::query(
             r#"
-            SELECT event_kind, payload_json
+            SELECT event_kind, visibility, payload_json
             FROM session_event_history
             WHERE session_id = ?1
             ORDER BY sequence_num DESC, timestamp_us DESC
@@ -644,6 +666,9 @@ impl AuthAndSessionManager {
             let Some(kind) = row.get_enum::<SessionHistoryEventKind>("event_kind") else {
                 continue;
             };
+            let row_visibility = row
+                .get_enum::<MessageVisibility>("visibility")
+                .unwrap_or(MessageVisibility::Public);
             let Ok(payload_json) = row.try_get::<String, _>("payload_json") else {
                 continue;
             };
@@ -657,7 +682,19 @@ impl AuthAndSessionManager {
                 }
                 SessionHistoryEventKind::Mechanics => {
                     if let Ok(ev) = serde_json::from_str::<TtrpgMechanicsEvent>(&payload_json) {
-                        mechanics_events.push(ev);
+                        let visible = match row_visibility {
+                            MessageVisibility::Public => true,
+                            MessageVisibility::GmOnly => {
+                                role.is_human_gm_or_co_gm() || ev.actor.user_id == user_id
+                            }
+                            MessageVisibility::HostOnly => {
+                                role == SessionRole::Host || ev.actor.user_id == user_id
+                            }
+                            MessageVisibility::Private => ev.actor.user_id == user_id,
+                        };
+                        if visible {
+                            mechanics_events.push(ev);
+                        }
                     }
                 }
             }

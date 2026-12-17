@@ -2,8 +2,9 @@
 //! loopback (`127.0.0.1`) and LAN (`192.168.x.x`), optional static TURN, and short-lived
 //! Cloudflare Realtime TURN credential minting.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use axum::{
     Json,
@@ -12,10 +13,20 @@ use axum::{
 use satya_schema::{IceServerEntry, SessionIceServersResponse};
 use serde_json::json;
 use sqlx::Row;
+use tokio::sync::Mutex;
 use tracing::warn;
 
 use crate::api_auth::{ApiError, AuthUser, CallerIdentity, SessionAccess};
+use crate::rate_limit::RateLimitBucket;
 use crate::state::SignalingAppState;
+
+type TurnCacheMap = HashMap<(String, String), (Instant, SessionIceServersResponse)>;
+
+static TURN_CACHE: OnceLock<Mutex<TurnCacheMap>> = OnceLock::new();
+
+fn turn_cache() -> &'static Mutex<TurnCacheMap> {
+    TURN_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 /// Default public STUN servers used when `SATYA_STUN_URLS` is unset.
 pub const DEFAULT_STUN_URLS: &[&str] = &[
@@ -206,7 +217,7 @@ pub async fn resolve_session_ice_servers_with_policy(
         match (cf_token_id, cf_api_token) {
             (Some(tid), Some(api_tok)) => {
                 match mint_cloudflare_turn_ice_servers(
-                    state.ai_client.inner(),
+                    state.ai_client.external(),
                     &tid,
                     &api_tok,
                     ttl_secs,
@@ -295,6 +306,19 @@ pub async fn get_session_ice_servers_handler(
 ) -> Result<Json<SessionIceServersResponse>, ApiError> {
     let caller = CallerIdentity::Human(user.clone());
     let _ = SessionAccess::resolve(&state, &session_id, &caller).await?;
+
+    let rate_key = format!("{}:{}", session_id.trim(), user.user_id);
+    state
+        .rate_limiter
+        .enforce(
+            RateLimitBucket::TurnMintUser,
+            &rate_key,
+            10,
+            Duration::from_secs(60),
+            "TURN credential mint",
+        )
+        .await?;
+
     let owner_opt = match resolve_session_owner_user_id(&state, &session_id).await {
         Some(owner_id) if owner_id != user.user_id => state.auth.get_user_by_id(&owner_id).await,
         _ => None,
@@ -304,9 +328,30 @@ pub async fn get_session_ice_servers_handler(
         .auth
         .is_turn_relay_allowed_for_user(effective_owner)
         .await;
-    Ok(Json(
-        resolve_session_ice_servers_with_policy(&state, &session_id, allow_turn).await,
-    ))
+
+    let cache_key = (session_id.trim().to_string(), format!("{}:{}", user.user_id, allow_turn));
+    let now = Instant::now();
+    {
+        let mut cache = turn_cache().lock().await;
+        if let Some((expires_at, cached)) = cache.get(&cache_key)
+            && *expires_at > now
+        {
+            return Ok(Json(cached.clone()));
+        }
+        if cache.len() > 2048 {
+            cache.retain(|_, (exp, _)| *exp > now);
+        }
+    }
+
+    let resolved = resolve_session_ice_servers_with_policy(&state, &session_id, allow_turn).await;
+    if resolved.turn_available {
+        let ttl_cache = Duration::from_secs(resolved.ttl_secs.min(300));
+        turn_cache()
+            .lock()
+            .await
+            .insert(cache_key, (now + ttl_cache, resolved.clone()));
+    }
+    Ok(Json(resolved))
 }
 
 #[cfg(test)]

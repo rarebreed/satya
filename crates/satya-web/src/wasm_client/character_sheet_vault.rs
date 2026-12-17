@@ -293,7 +293,13 @@ pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> St
                     CharacterAssetKind::Model3dGlb => "3D Miniature (.glb)",
                 };
                 let kb = (a.size_bytes as f64) / 1024.0;
-                let sha_short = a.sha256_hex.chars().take(12).collect::<String>();
+                let valid_sha = a.sha256_hex.len() == 64
+                    && a.sha256_hex.bytes().all(|b| b.is_ascii_hexdigit());
+                let sha_short = if valid_sha {
+                    escape_html(&a.sha256_hex.chars().take(12).collect::<String>())
+                } else {
+                    "invalid-sha".to_string()
+                };
                 let cid_js =
                     crate::wasm_client::dom::escape_js_single_quoted_attr(&sheet.character_id);
                 let aid_js = crate::wasm_client::dom::escape_js_single_quoted_attr(&a.asset_id);
@@ -568,9 +574,13 @@ pub fn satya_char_sheet_export_file() {
                 });
                 let qs = session_id
                     .as_deref()
-                    .map(|s| format!("?session_id={s}"))
+                    .map(|s| {
+                        let enc_s: String = js_sys::encode_uri_component(s).into();
+                        format!("?session_id={enc_s}")
+                    })
                     .unwrap_or_default();
-                let url = format!("/api/characters/{cid}/export{qs}");
+                let enc_cid: String = js_sys::encode_uri_component(&cid).into();
+                let url = format!("/api/characters/{enc_cid}/export{qs}");
                 exported_bytes = crate::wasm_client::dom::fetch_bytes("GET", &url, Some(tok))
                     .await
                     .ok();
@@ -750,7 +760,8 @@ fn load_and_bind_vault_character(target_id: String) {
             &format!("Binding '{char_name}' to active session…"),
         );
         spawn_local(async move {
-            let url = format!("/api/characters/{target_id}/bind-session");
+            let enc_id: String = js_sys::encode_uri_component(&target_id).into();
+            let url = format!("/api/characters/{enc_id}/bind-session");
             let req = BindCharacterSessionRequest {
                 session_id: sid.clone(),
             };
@@ -878,7 +889,8 @@ pub fn satya_char_sheet_bind_session() {
         };
 
         let bind_res = if is_saved_in_vault {
-            let url = format!("/api/characters/{char_id}/bind-session");
+            let enc_id: String = js_sys::encode_uri_component(&char_id).into();
+            let url = format!("/api/characters/{enc_id}/bind-session");
             let req = BindCharacterSessionRequest {
                 session_id: session_id.clone(),
             };
@@ -1017,7 +1029,8 @@ pub fn satya_char_sheet_upload_asset() {
         )
         .await;
 
-        let url = format!("/api/characters/{}/assets", record.character_id);
+        let enc_rec_id: String = js_sys::encode_uri_component(&record.character_id).into();
+        let url = format!("/api/characters/{enc_rec_id}/assets");
         let req = UploadCharacterAssetRequest {
             asset_kind,
             filename: filename.clone(),
@@ -1085,7 +1098,9 @@ fn hydrate_character_glb_asset_async(
     filename: String,
 ) {
     spawn_local(async move {
-        let url = format!("/api/characters/{character_id}/assets/{asset_id}");
+        let enc_cid: String = js_sys::encode_uri_component(&character_id).into();
+        let enc_aid: String = js_sys::encode_uri_component(&asset_id).into();
+        let url = format!("/api/characters/{enc_cid}/assets/{enc_aid}");
         if let Ok(bytes) = crate::wasm_client::dom::fetch_bytes("GET", &url, Some(&tok)).await
             && crate::wasm_client::model_3d_wgpu::set_custom_glb_asset(&filename, bytes).is_ok()
         {
@@ -1113,7 +1128,9 @@ pub fn satya_open_character_asset(character_id: String, asset_id: String, filena
         if cid.is_empty() || aid.is_empty() {
             return;
         }
-        let url = format!("/api/characters/{cid}/assets/{aid}");
+        let enc_cid: String = js_sys::encode_uri_component(cid).into();
+        let enc_aid: String = js_sys::encode_uri_component(aid).into();
+        let url = format!("/api/characters/{enc_cid}/assets/{enc_aid}");
         match crate::wasm_client::dom::fetch_bytes("GET", &url, Some(&tok)).await {
             Ok(bytes) => {
                 let name = if filename.trim().is_empty() {

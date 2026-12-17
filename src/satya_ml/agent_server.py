@@ -2,17 +2,30 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 import hmac
+import re
 import threading
 from typing import Any, Callable, cast
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from satya_ml.ai_gm.models import SessionLlmConfig
 from satya_ml.signaling_client import gm_service_token, load_ai_gm_toml_config
 
 MAX_INTERNAL_BODY_BYTES = 4 * 1024 * 1024
+_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def validate_identifier_slug(value: str, field_name: str = "identifier") -> str:
+    """Validate path-safe identifiers (`session_id`, `player_user_id`), rejecting traversal and separators."""
+    cleaned = str(value or "").strip()
+    if not cleaned or ".." in cleaned or not _SLUG_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"Invalid {field_name}: must match ^[A-Za-z0-9][A-Za-z0-9._-]{{0,127}}$ without '..'"
+        )
+    return cleaned
 
 
 class BodySizeLimitMiddleware:
@@ -37,23 +50,31 @@ class BodySizeLimitMiddleware:
                     pass
 
         total_bytes = 0
-        too_large = False
+        response_started = False
+
+        async def _guarded_send(msg: dict[str, Any]) -> None:
+            nonlocal response_started
+            if msg.get("type") == "http.response.start":
+                response_started = True
+            await send(msg)
 
         async def _guarded_receive() -> dict[str, Any]:
-            nonlocal total_bytes, too_large
+            nonlocal total_bytes
             msg = await receive()
             if msg.get("type") == "http.request":
                 body = msg.get("body", b"")
                 total_bytes += len(body)
                 if total_bytes > self.max_body_bytes:
-                    too_large = True
                     raise _PayloadTooLargeError()
             return msg
 
         try:
-            await self.app(scope, _guarded_receive, send)
+            await self.app(scope, _guarded_receive, _guarded_send)
         except _PayloadTooLargeError:
-            await self._send_413(send)
+            if not response_started:
+                await self._send_413(send)
+            else:
+                raise
 
     @staticmethod
     async def _send_413(send: Callable[..., Any]) -> None:
@@ -76,19 +97,28 @@ class _PayloadTooLargeError(Exception):
 
 
 class SessionLockPool:
-    """Thread-safe key-scoped `threading.Lock` pool for turn serialization."""
+    """Thread-safe key-scoped bounded LRU `threading.Lock` pool for turn serialization."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_locks: int = 2048) -> None:
         self._guard = threading.Lock()
-        self._locks: dict[str, threading.Lock] = {}
+        self._max_locks = max(1, int(max_locks))
+        self._locks: OrderedDict[str, threading.Lock] = OrderedDict()
 
     def acquire_lock(self, key: str) -> threading.Lock:
-        """Return or create the per-key `threading.Lock`."""
+        """Return or create the per-key `threading.Lock`, evicting oldest unlocked entries when full."""
         with self._guard:
             lock = self._locks.get(key)
-            if lock is None:
-                lock = threading.Lock()
-                self._locks[key] = lock
+            if lock is not None:
+                self._locks.move_to_end(key)
+                return lock
+            if len(self._locks) >= self._max_locks:
+                for old_key, old_lock in list(self._locks.items()):
+                    if not old_lock.locked():
+                        self._locks.pop(old_key, None)
+                        if len(self._locks) < self._max_locks:
+                            break
+            lock = threading.Lock()
+            self._locks[key] = lock
             return lock
 
 
@@ -109,6 +139,11 @@ class BaseTurnEventPayload(BaseModel):
     trace_id: str | None = None
     parent_span_id: str | None = None
     lineage_id: str | None = None
+
+    @field_validator("session_id")
+    @classmethod
+    def _validate_session_id(cls, value: str) -> str:
+        return validate_identifier_slug(value, "session_id")
 
 
 def verify_service_auth(

@@ -527,13 +527,25 @@ fn push_portrait_disc_svg(
 /// - Uses a circular portrait medallion if an allowlisted `portrait_url` is set.
 /// - Otherwise renders a true 90° top-down 2D figure (`Painted` Style C WebP sprite or
 ///   `ProceduralVector` SVG silhouette) rotated by `facing_deg` with Standing/Kneeling/Prone stances.
+fn sanitize_token_color_hex(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some(hex) = trimmed.strip_prefix('#')
+        && matches!(hex.len(), 6 | 8)
+        && hex.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        trimmed
+    } else {
+        "#38bdf8"
+    }
+}
+
 pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
     let cf = input.cell_px as f32;
     let (cx, cy) = (
         (input.pos_m.0 * cf).round() as i32,
         (input.pos_m.1 * cf).round() as i32,
     );
-    let col = escape_html_attr(input.color_hex);
+    let col = sanitize_token_color_hex(input.color_hex);
     let op = if input.tok.visibility == MessageVisibility::GmOnly {
         ".55"
     } else {
@@ -542,7 +554,7 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
     let _ = write!(out, r##"<g opacity="{op}" pointer-events="none">"##);
 
     if let Some(safe_url) = input.portrait_url.and_then(sanitize_portrait_url) {
-        push_portrait_disc_svg(out, input, cx, cy, &col, &safe_url);
+        push_portrait_disc_svg(out, input, cx, cy, col, &safe_url);
     } else {
         let stance = TokenStanceKind::from_stance_str(input.stance_pose);
         let canonical = canonical_2d_token_preset(input.preset);
@@ -633,7 +645,7 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
                 "scale(0.78)"
             };
             let _ = write!(out, r#"<g transform="{scale_attr}">"#);
-            push_topdown_vector_figure(out, canonical, effective_stance, &col);
+            push_topdown_vector_figure(out, canonical, effective_stance, col);
             out.push_str("</g>");
         }
         out.push_str("</g>");

@@ -342,7 +342,7 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_saved_maps_owner ON saved_maps(owner_user_id, updated_at_us DESC);
         CREATE TABLE IF NOT EXISTS session_npcs (
-            character_id          TEXT PRIMARY KEY,
+            character_id          TEXT NOT NULL,
             session_id            TEXT NOT NULL,
             campaign_tag          TEXT NOT NULL,
             owner_user_id         TEXT NOT NULL,
@@ -361,9 +361,11 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
             faction_id            TEXT,
             immediate_agenda      TEXT,
             core_drive            TEXT,
-            dual_psyche_wedge_hint TEXT
+            dual_psyche_wedge_hint TEXT,
+            PRIMARY KEY (session_id, character_id)
         );
         CREATE INDEX IF NOT EXISTS idx_session_npcs_sid ON session_npcs(session_id, updated_at_us DESC);
+        CREATE INDEX IF NOT EXISTS idx_session_npcs_owner_ctag ON session_npcs(owner_user_id, campaign_tag);
         CREATE TABLE IF NOT EXISTS subscriptions (
             user_id                  TEXT PRIMARY KEY NOT NULL,
             provider                 TEXT NOT NULL,
@@ -439,6 +441,59 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
     )
     .execute(db_pool)
     .await?;
+
+    // Migrate legacy single-column PK session_npcs(character_id) -> composite PK(session_id, character_id)
+    // so starter NPCs in separate sessions never overwrite each other.
+    let npc_pk_cols: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM pragma_table_info('session_npcs') WHERE pk > 0",
+    )
+    .fetch_one(db_pool)
+    .await
+    .unwrap_or(2);
+    if npc_pk_cols == 1 {
+        let mut tx = db_pool.begin().await?;
+        sqlx::query(
+            r#"
+            CREATE TABLE session_npcs_v2 (
+                character_id           TEXT NOT NULL,
+                session_id             TEXT NOT NULL,
+                campaign_tag           TEXT NOT NULL,
+                owner_user_id          TEXT NOT NULL,
+                character_name         TEXT NOT NULL,
+                callsign_or_role       TEXT NOT NULL,
+                age_years              INTEGER NOT NULL,
+                public_summary         TEXT NOT NULL,
+                apparent_condition     TEXT NOT NULL,
+                gm_secret_dossier      TEXT NOT NULL,
+                psyche_json            TEXT NOT NULL,
+                top_skills_json        TEXT NOT NULL,
+                sheet_json             TEXT NOT NULL,
+                is_persistent          INTEGER NOT NULL DEFAULT 1,
+                updated_at_us          INTEGER NOT NULL,
+                disposition            TEXT,
+                faction_id             TEXT,
+                immediate_agenda       TEXT,
+                core_drive             TEXT,
+                dual_psyche_wedge_hint TEXT,
+                PRIMARY KEY (session_id, character_id)
+            );
+            INSERT INTO session_npcs_v2
+            SELECT character_id, session_id, campaign_tag, owner_user_id,
+                   character_name, callsign_or_role, age_years, public_summary,
+                   apparent_condition, gm_secret_dossier, psyche_json, top_skills_json,
+                   sheet_json, is_persistent, updated_at_us,
+                   disposition, faction_id, immediate_agenda, core_drive, dual_psyche_wedge_hint
+            FROM session_npcs;
+            DROP TABLE session_npcs;
+            ALTER TABLE session_npcs_v2 RENAME TO session_npcs;
+            CREATE INDEX IF NOT EXISTS idx_session_npcs_sid ON session_npcs(session_id, updated_at_us DESC);
+            CREATE INDEX IF NOT EXISTS idx_session_npcs_owner_ctag ON session_npcs(owner_user_id, campaign_tag);
+            "#,
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+    }
 
     Ok(())
 }

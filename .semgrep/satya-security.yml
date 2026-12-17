@@ -1,0 +1,67 @@
+rules:
+  - id: satya-no-tls12-feature
+    pattern-regex: 'features\s*=\s*\[[^\]]*"tls12"'
+    message: "TLS 1.2 feature is prohibited; Satya enforces TLS 1.3+ with PQC hybrid key exchange."
+    languages: [generic]
+    severity: ERROR
+    paths:
+      include:
+        - "Cargo.toml"
+        - "crates/*/Cargo.toml"
+
+  - id: satya-no-python-ssl-unverified
+    pattern-either:
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: verify=False
+    message: "Disabling TLS certificate verification is prohibited."
+    languages: [python]
+    severity: ERROR
+
+  - id: satya-no-rust-danger-invalid-certs
+    pattern-regex: 'danger_accept_invalid_certs\s*\(\s*true\s*\)'
+    message: "Disabling TLS certificate validation in reqwest is prohibited."
+    languages: [rust]
+    severity: ERROR
+
+  - id: satya-no-wasm-js-eval
+    pattern-either:
+      - pattern: Function::new_with_args(...)
+      - pattern: js_sys::eval(...)
+    message: "Dynamic JavaScript evaluation in Wasm is prohibited (CSP omits unsafe-eval)."
+    languages: [rust]
+    severity: ERROR
+    paths:
+      include:
+        - "crates/satya-web/**"
+
+  - id: satya-no-csp-unsafe-eval
+    pattern-regex: "'unsafe-eval'"
+    message: "CSP script-src must not permit 'unsafe-eval'."
+    languages: [rust]
+    severity: ERROR
+    paths:
+      include:
+        - "crates/satya-signaling/src/security.rs"
+
+  - id: satya-no-python-pickle-checkpoint
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: pickle.Unpickler(...)
+      - pattern: cloudpickle.loads(...)
+      - pattern: dill.loads(...)
+    message: "Pickle deserialization in checkpoints or tools is prohibited."
+    languages: [python]
+    severity: ERROR
+    paths:
+      include:
+        - "src/satya_ml/**"
+
+  - id: satya-no-python-shell-true
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+    message: "Avoid shell=True in subprocess invocations."
+    languages: [python]
+    severity: ERROR
+    paths:
+      include:
+        - "src/satya_ml/**"

@@ -71,8 +71,40 @@ pub(crate) fn compute_apparent_condition(sheet: &CharacterSheetRecord) -> String
 struct NpcVaultWriteContext<'a> {
     sid: &'a str,
     campaign_tag: &'a str,
+    session_host_uid: &'a str,
     caller: &'a CallerIdentity,
     reuse_existing_id: bool,
+}
+
+async fn resolve_session_npc_scope(
+    state: &SignalingAppState,
+    sid: &str,
+    fallback_owner: &str,
+) -> (String, String) {
+    if let Some(sess) = state.auth.sessions.read().await.get(sid) {
+        return (sess.host_user_id.clone(), sess.campaign_tag.clone());
+    }
+    if let Some((host_uid, ctag)) = state.auth.load_saved_session_owner_and_tag(sid).await {
+        return (host_uid, ctag);
+    }
+    (fallback_owner.to_string(), sid.to_string())
+}
+
+fn lock_campaign_tag_to_session(
+    requested: Option<&str>,
+    session_ctag: &str,
+    sid: &str,
+) -> String {
+    if let Some(req_tag) = requested.map(str::trim).filter(|s| !s.is_empty())
+        && (req_tag.eq_ignore_ascii_case(session_ctag) || req_tag.eq_ignore_ascii_case(sid))
+    {
+        return req_tag.to_string();
+    }
+    if session_ctag.trim().is_empty() {
+        sid.to_string()
+    } else {
+        session_ctag.to_string()
+    }
 }
 
 async fn persist_npc_entry_to_vault(
@@ -84,7 +116,7 @@ async fn persist_npc_entry_to_vault(
 ) -> Result<(SessionNpcEntry, Option<GmMemoryNoteRecord>), ApiError> {
     let pool = state.auth.db_pool();
     let caller_uid = ctx.caller.human().map(|u| u.user_id.as_str());
-    let owner_uid = caller_uid.unwrap_or("ai_gm_service");
+    let owner_uid = ctx.session_host_uid;
     let author_name = ctx
         .caller
         .human()
@@ -92,8 +124,14 @@ async fn persist_npc_entry_to_vault(
         .unwrap_or("Satya AI GM");
     let is_gm_service = ctx.caller.is_ai_service();
 
-    let existing_ids =
-        find_npc_ids_by_name(pool, ctx.sid, ctx.campaign_tag, &full_entry.character_name).await;
+    let existing_ids = find_npc_ids_by_name(
+        pool,
+        ctx.sid,
+        ctx.campaign_tag,
+        Some(owner_uid),
+        &full_entry.character_name,
+    )
+    .await;
 
     if ctx.reuse_existing_id
         && let Some(primary_id) = existing_ids.first()
@@ -105,8 +143,15 @@ async fn persist_npc_entry_to_vault(
     }
     for dup_id in existing_ids {
         if dup_id != full_entry.character_id {
-            delete_npc_records_by_id(&state.auth, ctx.sid, caller_uid, is_gm_service, &dup_id)
-                .await;
+            delete_npc_records_by_id(
+                &state.auth,
+                ctx.sid,
+                Some(owner_uid),
+                caller_uid,
+                is_gm_service,
+                &dup_id,
+            )
+            .await;
         }
     }
 
@@ -213,7 +258,7 @@ pub async fn generate_session_npc_handler(
             faction_archetype,
             career_terms: req.career_terms.clamp(1, 4),
             seed,
-            owner_user_id: owner_uid,
+            owner_user_id: owner_uid.clone(),
         },
         &pack.pack_name,
     );
@@ -244,13 +289,10 @@ pub async fn generate_session_npc_handler(
         character.notes = Some(full_dossier.clone());
     }
 
-    let campaign_tag = req
-        .campaign_tag
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(sid)
-        .to_string();
+    let (session_host_uid, session_ctag) =
+        resolve_session_npc_scope(&state, sid, &owner_uid).await;
+    let campaign_tag =
+        lock_campaign_tag_to_session(req.campaign_tag.as_deref(), &session_ctag, sid);
 
     let psyche_summary: Vec<String> = gen_res
         .psyche_traits
@@ -287,6 +329,7 @@ pub async fn generate_session_npc_handler(
     let ctx = NpcVaultWriteContext {
         sid,
         campaign_tag: &campaign_tag,
+        session_host_uid: &session_host_uid,
         caller: &caller,
         reuse_existing_id: true,
     };
@@ -336,13 +379,10 @@ pub async fn load_starter_npc_handler(
             ApiError::internal(format!("Failed to materialize starter NPC '{needle}'"))
         })?;
 
-    let campaign_tag = req
-        .campaign_tag
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(sid)
-        .to_string();
+    let (session_host_uid, session_ctag) =
+        resolve_session_npc_scope(&state, sid, owner_uid).await;
+    let campaign_tag =
+        lock_campaign_tag_to_session(req.campaign_tag.as_deref(), &session_ctag, sid);
     let full_dossier = full_entry
         .gm_secret_dossier
         .clone()
@@ -351,6 +391,7 @@ pub async fn load_starter_npc_handler(
     let ctx = NpcVaultWriteContext {
         sid,
         campaign_tag: &campaign_tag,
+        session_host_uid: &session_host_uid,
         caller: &caller,
         reuse_existing_id: false,
     };
@@ -376,7 +417,10 @@ pub async fn list_session_npcs_handler(
     let access = SessionAccess::resolve(&state, sid, &caller).await?;
     let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
-    let npcs = query_session_npc_rows(state.auth.db_pool(), sid, can_see_gm)
+    let (session_host_uid, session_ctag) =
+        resolve_session_npc_scope(&state, sid, "").await;
+    let owner_opt = (!session_host_uid.is_empty()).then_some(session_host_uid.as_str());
+    let npcs = query_session_npc_rows(state.auth.db_pool(), sid, owner_opt, can_see_gm)
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
@@ -384,7 +428,7 @@ pub async fn list_session_npcs_handler(
 
     Ok(Json(SessionNpcsResponse {
         session_id: sid.to_string(),
-        campaign_tag: sid.to_string(),
+        campaign_tag: session_ctag,
         viewer_can_see_gm_secrets: can_see_gm,
         npcs,
         campaign_pack: pack.pack_name,
@@ -416,14 +460,24 @@ pub async fn update_session_npc_handler(
         .human()
         .map(|u| u.user_id.as_str())
         .unwrap_or("ai_gm_service");
+    let (session_host_uid, session_ctag) =
+        resolve_session_npc_scope(&state, sid, owner_uid).await;
 
     let (row_sid, row_ctag, mut entry) =
-        if let Some(found) = load_npc_row_for_edit(state.auth.db_pool(), sid, cid).await {
+        if let Some(found) = load_npc_row_for_edit(
+            state.auth.db_pool(),
+            sid,
+            Some(&session_host_uid),
+            cid,
+        )
+        .await
+        {
             found
         } else if let Some(starter) = find_pack_starter_npc(Some(state.campaign_pack.as_str()), cid)
-            && let Some(materialized) = materialize_starter_npc_entry(&starter, owner_uid, true)
+            && let Some(materialized) =
+                materialize_starter_npc_entry(&starter, &session_host_uid, true)
         {
-            (sid.to_string(), sid.to_string(), materialized)
+            (sid.to_string(), session_ctag.clone(), materialized)
         } else {
             return Err(ApiError::not_found(format!(
                 "NPC '{cid}' not found in session '{sid}'"
@@ -464,7 +518,7 @@ pub async fn update_session_npc_handler(
         state.auth.db_pool(),
         &row_sid,
         &row_ctag,
-        owner_uid,
+        &session_host_uid,
         &entry,
         now_us,
     )
@@ -476,9 +530,14 @@ pub async fn update_session_npc_handler(
     })?;
 
     if let Some(persist) = req.is_persistent {
-        let _ =
-            sync_npc_persistence_by_name(state.auth.db_pool(), sid, &entry.character_name, persist)
-                .await;
+        let _ = sync_npc_persistence_by_name(
+            state.auth.db_pool(),
+            sid,
+            Some(&session_host_uid),
+            &entry.character_name,
+            persist,
+        )
+        .await;
         let caller_uid = caller.human().map(|u| u.user_id.as_str());
         let _ = state
             .auth
@@ -517,13 +576,22 @@ pub async fn delete_session_npc_handler(
             ApiError::forbidden("Only the Game Master or Solo Co-GM can modify NPC state")
         })?;
 
-    let target_ids = collect_npc_delete_targets(state.auth.db_pool(), sid, cid).await;
+    let (session_host_uid, _) = resolve_session_npc_scope(&state, sid, "").await;
+    let owner_opt = (!session_host_uid.is_empty()).then_some(session_host_uid.as_str());
+    let target_ids =
+        collect_npc_delete_targets(state.auth.db_pool(), sid, owner_opt, cid).await;
     let caller_uid = caller.human().map(|u| u.user_id.as_str());
     let mut deleted = false;
     for id in target_ids {
-        deleted |=
-            delete_npc_records_by_id(&state.auth, sid, caller_uid, caller.is_ai_service(), &id)
-                .await;
+        deleted |= delete_npc_records_by_id(
+            &state.auth,
+            sid,
+            owner_opt,
+            caller_uid,
+            caller.is_ai_service(),
+            &id,
+        )
+        .await;
     }
 
     if deleted {

@@ -1,7 +1,13 @@
 services:
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.9.1-alpine
     restart: unless-stopped
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
     ports:
       - "80:80"
       - "443:443"
@@ -22,6 +28,11 @@ services:
       context: ../..
       dockerfile: deploy/gcp/Dockerfile.server
     restart: unless-stopped
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: 2g
     ulimits:
       core: 0
       nofile:
@@ -36,6 +47,9 @@ services:
       SATYA_GCS_BUCKET: ${SATYA_ANALYTICS_BUCKET:?Set SATYA_ANALYTICS_BUCKET in .env}
       SATYA_TRUSTED_PROXY_HOPS: "1"
       SATYA_MAX_CONNECTIONS: "8192"
+      SATYA_TLS_REQUIRE_PQC: ${SATYA_TLS_REQUIRE_PQC:-0}
+      SATYA_VAULT_MASTER_KEY: ${SATYA_VAULT_MASTER_KEY:?Set SATYA_VAULT_MASTER_KEY in .env}
+      SATYA_CHARACTER_SIGNING_KEY: ${SATYA_CHARACTER_SIGNING_KEY:?Set SATYA_CHARACTER_SIGNING_KEY in .env}
       SATYA_AI_GM_SERVICE_TOKEN: ${SATYA_AI_GM_SERVICE_TOKEN:?Set SATYA_AI_GM_SERVICE_TOKEN in .env}
       SATYA_CF_TURN_TOKEN_ID: ${SATYA_CF_TURN_TOKEN_ID:-}
       SATYA_CF_TURN_API_TOKEN: ${SATYA_CF_TURN_API_TOKEN:-}
@@ -51,8 +65,13 @@ services:
       - satya_net
 
   litestream:
-    image: litestream/litestream:0.3
+    image: litestream/litestream:0.3.13
     restart: unless-stopped
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
     command: ["replicate", "-config", "/etc/litestream.yml"]
     environment:
       SATYA_BACKUP_BUCKET: ${SATYA_BACKUP_BUCKET:?Set SATYA_BACKUP_BUCKET in .env}
@@ -70,18 +89,25 @@ services:
       context: ../..
       dockerfile: deploy/gcp/Dockerfile.ai-gm
     restart: unless-stopped
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 2g
     ulimits:
       core: 0
     environment:
       SATYA_AI_GM_HOST: "0.0.0.0"
       SATYA_AI_GM_PORT: "8090"
+      SATYA_AI_DEBUG_UI: "0"
       SATYA_SIGNALING_URL: "http://satya-server:3000"
+      SATYA_AI_GM_CHECKPOINT_DB: "/var/lib/satya-ai-gm/data/ai_gm_checkpoints.sqlite"
       SATYA_AI_GM_SERVICE_TOKEN: ${SATYA_AI_GM_SERVICE_TOKEN:?Set SATYA_AI_GM_SERVICE_TOKEN in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
-      - satya_data:/var/lib/satya
+      - ai_gm_data:/var/lib/satya-ai-gm
     networks:
       - satya_net
 
@@ -89,6 +115,7 @@ volumes:
   caddy_data:
   caddy_config:
   satya_data:
+  ai_gm_data:
 
 networks:
   satya_net:

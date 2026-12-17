@@ -105,7 +105,11 @@ pub(crate) fn validate_ai_player_service_url(
     raw_url: &str,
     allowed_origins: &[String],
 ) -> anyhow::Result<String> {
-    let (scheme, host, origin) = parse_http_origin(raw_url).map_err(|e| anyhow::anyhow!(e))?;
+    let trimmed = raw_url.trim().trim_end_matches('/');
+    let (scheme, host, origin) = parse_http_origin(trimmed).map_err(|e| anyhow::anyhow!(e))?;
+    if !trimmed.eq_ignore_ascii_case(&origin) {
+        anyhow::bail!("AI Player service_url must be a bare scheme://host[:port] origin without path, query, or fragment");
+    }
     let is_loopback = matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1");
     let in_allowlist = allowed_origins.iter().any(|allowed| {
         let norm = allowed.trim().trim_end_matches('/');
@@ -141,8 +145,18 @@ pub(crate) fn validate_ai_player_service_url(
                 "AI Player service_url cannot target the signaling server's own port ({self_port})"
             );
         }
+        let configured_player_port: Option<u16> = std::env::var("SATYA_AI_PLAYER_PORT")
+            .ok()
+            .and_then(|s| s.trim().parse().ok());
+        let allowed_port = matches!(req_port, 8090 | 8091)
+            || configured_player_port.is_some_and(|p| p == req_port);
+        if !allowed_port {
+            anyhow::bail!(
+                "Loopback AI Player service_url port {req_port} is not in allowed AI service ports (8090, 8091, or allowed_ai_player_service_urls)"
+            );
+        }
     }
-    Ok(raw_url.trim().trim_end_matches('/').to_string())
+    Ok(origin)
 }
 
 impl SignalingAppState {
@@ -683,9 +697,23 @@ pub async fn player_ai_session_context_handler(
         .as_ref()
         .map(|m| filter_map_for_role(m, SessionRole::Player));
 
-    let db_npcs = query_session_npc_rows(state.auth.db_pool(), &sid, false)
-        .await
-        .unwrap_or_default();
+    let session_host_uid = if let Some(s) = state.auth.sessions.read().await.get(&sid) {
+        Some(s.host_user_id.clone())
+    } else {
+        state
+            .auth
+            .load_saved_session_meta_from_db(&sid)
+            .await
+            .map(|(h, _, _, _)| h)
+    };
+    let db_npcs = query_session_npc_rows(
+        state.auth.db_pool(),
+        &sid,
+        session_host_uid.as_deref(),
+        false,
+    )
+    .await
+    .unwrap_or_default();
     let mut seen_npc_ids = BTreeSet::new();
     let mut public_npcs = Vec::new();
     for npc in db_npcs.into_iter().chain(load_pack_starter_npcs(
@@ -977,15 +1005,19 @@ pub async fn trigger_ai_player_turn(
     auto_trigger_gm: bool,
 ) {
     let ai_cfg = state.storage.config().ai_gm.clone();
-    let raw_target_url = entry
-        .service_url
-        .clone()
-        .or_else(|| std::env::var("SATYA_AI_PLAYER_URL").ok())
-        .unwrap_or_else(|| ai_cfg.service_url.clone());
-    let target_url = match validate_ai_player_service_url(
-        &raw_target_url,
-        &ai_cfg.allowed_ai_player_service_urls,
-    ) {
+    let target_url_res: anyhow::Result<String> = if let Some(custom_url) = entry.service_url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        validate_ai_player_service_url(custom_url, &ai_cfg.allowed_ai_player_service_urls)
+    } else {
+        let operator_url = std::env::var("SATYA_AI_PLAYER_URL")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| ai_cfg.service_url.clone());
+        parse_http_origin(operator_url.trim().trim_end_matches('/'))
+            .map(|(_, _, origin)| origin)
+            .map_err(|e| anyhow::anyhow!(e))
+    };
+    let target_url = match target_url_res {
         Ok(u) => u,
         Err(err) => {
             tracing::error!(
@@ -1195,11 +1227,26 @@ pub async fn trigger_auto_ai_players_for_human_turn(
     human_actor: &Participant,
     human_action_summary: &str,
 ) {
+    let sid = session_id.trim();
+    if state
+        .rate_limiter
+        .check_and_record(
+            "ai_player_auto_turn",
+            sid,
+            6,
+            std::time::Duration::from_secs(10),
+        )
+        .await
+        .is_err()
+    {
+        tracing::warn!(session_id = %sid, "Throttled autonomous AI Player fan-out due to burst rate");
+        return;
+    }
     let entries: Vec<SessionAiPlayerEntry> = state
         .ai_players
         .read()
         .await
-        .get(session_id.trim())
+        .get(sid)
         .map(|m| m.values().filter(|e| e.auto_respond).cloned().collect())
         .unwrap_or_default();
 

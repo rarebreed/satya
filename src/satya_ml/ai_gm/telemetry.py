@@ -30,7 +30,10 @@ _TRACEPARENT_RE = re.compile(
 # Matches JSON/query/header secret assignments and Bearer tokens (Section 6.1)
 _BEARER_RE = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._\-+/=]+")
 _KV_SECRET_RE = re.compile(
-    r"""(?i)(["']?(?:api[_-]?key|service[_-]?token|access[_-]?token|secret|password|authorization|x-satya-provider-key)["']?\s*[:=]\s*["']?)([^"',\s\}]+)"""
+    r"""(?i)(["']?(?:api[_-]?key|service[_-]?token|access[_-]?token|secret|password|authorization|x-satya-provider-key|x-goog-api-key)["']?\s*[:=]\s*["']?)([^"',\s\}]+)"""
+)
+_PREFIX_SECRET_RE = re.compile(
+    r"\b(?:sk-ant-[A-Za-z0-9_\-]+|sk-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z_\-]{20,}|satya_[A-Za-z0-9_\-]{10,}|whsec_[A-Za-z0-9_\-]{10,}|[pr]k_(?:live|test)_[A-Za-z0-9_\-]{10,})\b"
 )
 
 _SESSION_ID_VAR: ContextVar[str | None] = ContextVar("satya_session_id", default=None)
@@ -88,6 +91,7 @@ def redact_sensitive_text(text: str) -> str:
         return text
     scrubbed = _BEARER_RE.sub(r"\1[REDACTED]", text)
     scrubbed = _KV_SECRET_RE.sub(r"\1[REDACTED]", scrubbed)
+    scrubbed = _PREFIX_SECRET_RE.sub("[REDACTED]", scrubbed)
     return scrubbed
 
 

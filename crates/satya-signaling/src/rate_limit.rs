@@ -38,6 +38,10 @@ pub enum RateLimitBucket {
     DirectorySearchUser,
     /// Join requests per authenticated user (`"join_request"`).
     JoinRequestUser,
+    /// Billing webhook deliveries per client IP (`"webhook_ip"`).
+    WebhookIp,
+    /// Managed TURN credential minting per authenticated user (`"turn_mint"`).
+    TurnMintUser,
 }
 
 impl RateLimitBucket {
@@ -57,14 +61,22 @@ impl RateLimitBucket {
             Self::CampaignCreateUser => "campaign_create",
             Self::DirectorySearchUser => "dir_search",
             Self::JoinRequestUser => "join_request",
+            Self::WebhookIp => "webhook_ip",
+            Self::TurnMintUser => "turn_mint",
         }
     }
+}
+
+#[derive(Debug, Default)]
+struct RateLimitWindow {
+    timestamps: VecDeque<Instant>,
+    expires_at: Option<Instant>,
 }
 
 /// Sliding-window rate limiter keyed by `(bucket, subject)`.
 #[derive(Debug, Default)]
 pub struct RateLimiter {
-    windows: Mutex<HashMap<(String, String), VecDeque<Instant>>>,
+    windows: Mutex<HashMap<(String, String), RateLimitWindow>>,
 }
 
 impl RateLimiter {
@@ -92,16 +104,34 @@ impl RateLimiter {
         let now = Instant::now();
         let mut guard = self.windows.lock().await;
         if guard.len() > 20_000 {
-            guard.retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < window));
+            // Prune strictly against each entry's own expiration so short-window bursts never
+            // reset long-window (1-hour) buckets.
+            guard.retain(|_, w| w.expires_at.is_some_and(|exp| exp > now));
+            if guard.len() > 20_000 {
+                // Hard cap fallback: evict soonest-expiring entries down to 16_000.
+                let mut by_exp: Vec<((String, String), Option<Instant>)> = guard
+                    .iter()
+                    .map(|(k, w)| (k.clone(), w.expires_at))
+                    .collect();
+                by_exp.sort_by_key(|(_, exp)| *exp);
+                let remove_count = guard.len().saturating_sub(16_000);
+                for (k, _) in by_exp.into_iter().take(remove_count) {
+                    guard.remove(&k);
+                }
+            }
         }
-        let q = guard
+        let entry = guard
             .entry((bucket.to_string(), subject.to_string()))
             .or_default();
-        while q.front().is_some_and(|t| now.duration_since(*t) >= window) {
-            q.pop_front();
+        while entry
+            .timestamps
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= window)
+        {
+            entry.timestamps.pop_front();
         }
-        if q.len() >= limit {
-            let oldest = *q.front().expect("non-empty window queue");
+        if entry.timestamps.len() >= limit {
+            let oldest = *entry.timestamps.front().expect("non-empty window queue");
             let remaining = window.saturating_sub(now.duration_since(oldest));
             let retry_secs = remaining.as_secs().max(1);
             tracing::warn!(
@@ -112,7 +142,8 @@ impl RateLimiter {
             );
             return Err(retry_secs);
         }
-        q.push_back(now);
+        entry.timestamps.push_back(now);
+        entry.expires_at = Some(now + window);
         Ok(())
     }
 
@@ -163,7 +194,11 @@ pub fn extract_client_ip(headers: &HeaderMap, peer_ip: Option<IpAddr>) -> String
                 return addrs[idx].to_string();
             }
         }
-        if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+        if std::env::var("SATYA_TRUST_X_REAL_IP")
+            .ok()
+            .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true"))
+            && let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok())
+        {
             let clean = xri.trim();
             if !clean.is_empty() {
                 return clean.to_string();

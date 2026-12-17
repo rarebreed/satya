@@ -52,7 +52,10 @@ pub async fn fetch_google_doc_or_sheet_text(
         ));
     }
 
-    if clean_id.starts_with("gdoc-demo") || clean_id.starts_with("demo-doc") {
+    let allow_demo_docs = !cfg!(feature = "cloud")
+        || std::env::var("SATYA_ENABLE_DEMO_DOCS")
+            .is_ok_and(|v| matches!(v.trim(), "1" | "true" | "TRUE"));
+    if allow_demo_docs && (clean_id.starts_with("gdoc-demo") || clean_id.starts_with("demo-doc")) {
         return Ok(format!(
             "# Satya Operator Dossier ({clean_id})\n\
              Operator: Sara (Valkyrie) | Control C: 12 | Trauma Surgery N: 3\n\
@@ -60,7 +63,7 @@ pub async fn fetch_google_doc_or_sheet_text(
              GM Secret Hook: Suspects Dr. Aris Thorne tampered with the Sector 4 relay telemetry."
         ));
     }
-    if clean_id.starts_with("gsheet-demo") || clean_id.starts_with("demo-sheet") {
+    if allow_demo_docs && (clean_id.starts_with("gsheet-demo") || clean_id.starts_with("demo-sheet")) {
         return Ok(format!(
             "Item | Mass (kg) | Stance Mod | Notes ({clean_id})\n\
              Valkyrie Exo-Rig | 18.5 | Stability +1 | Sealed EVA hardsuit\n\

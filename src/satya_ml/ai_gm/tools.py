@@ -7,6 +7,7 @@ loading via `langchain-mcp-adapters`.
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import math
@@ -56,6 +57,7 @@ from satya_ml.ai_gm.tool_spec import (
 )
 from satya_ml.signaling_client import (
     OFFLINE_SIGNALING_VALUES as _OFFLINE_SIGNALING_VALUES,
+    build_signaling_url,
     gm_service_token,
     http_delete_json,
     http_delete_json_detailed,
@@ -1034,21 +1036,31 @@ def query_campaign_lore(
     keywords = [w.lower() for w in re.split(r"[^a-zA-Z0-9_-]+", q_clean) if len(w) >= 3]
     matches: list[str] = []
 
-    if session_id:
-        encoded_q = urllib.parse.quote(q_clean)
-        remote_lookup = _http_get_json(
-            f"{_signaling_base_url()}/api/gm/sessions/{urllib.parse.quote(session_id)}/lookup?q={encoded_q}&scope=LORE",
-            timeout=2.0,
-        )
-        if isinstance(remote_lookup, dict):
-            for hit in remote_lookup.get("hits") or []:
-                if not isinstance(hit, dict):
-                    continue
-                title = str(hit.get("title") or "Entry")
-                subtitle = str(hit.get("subtitle") or hit.get("source_kind") or "Lore")
-                snippet = str(hit.get("snippet") or "").strip()[:250]
-                if snippet:
-                    matches.append(f"[Omnisearch · {subtitle} — {title}]: {snippet}")
+    clean_sid = str(session_id or "").strip()
+    if clean_sid:
+        base = _signaling_base_url()
+        if base:
+            remote_lookup = _http_get_json(
+                build_signaling_url(
+                    base,
+                    "api",
+                    "gm",
+                    "sessions",
+                    clean_sid,
+                    "lookup",
+                    query={"q": q_clean, "scope": "LORE"},
+                ),
+                timeout=2.0,
+            )
+            if isinstance(remote_lookup, dict):
+                for hit in remote_lookup.get("hits") or []:
+                    if not isinstance(hit, dict):
+                        continue
+                    title = str(hit.get("title") or "Entry")
+                    subtitle = str(hit.get("subtitle") or hit.get("source_kind") or "Lore")
+                    snippet = str(hit.get("snippet") or "").strip()[:250]
+                    if snippet:
+                        matches.append(f"[Omnisearch · {subtitle} — {title}]: {snippet}")
 
     merged_npcs = dict(load_all_npc_profiles(_repo_root()))
     if session_id:
@@ -1187,7 +1199,7 @@ def query_campaign_lore(
             matches.append(formatted_md)
 
     lance_chat = root / "data" / "lance" / "chat-events.lance"
-    if lance_chat.exists():
+    if clean_sid and lance_chat.exists():
         try:
             import lance
 
@@ -1195,7 +1207,7 @@ def query_campaign_lore(
             tbl = ds.to_table()
             for row in tbl.to_pylist()[-25:]:
                 meta = row.get("metadata") or {}
-                if session_id and meta.get("session_id") != session_id:
+                if meta.get("session_id") != clean_sid:
                     continue
                 content = str(row.get("body") or row.get("content") or "")
                 if not keywords or any(kw in content.lower() for kw in keywords):
@@ -1215,6 +1227,39 @@ def query_campaign_lore(
     return body_out + hint
 
 
+_DOC_TAG_ESCAPE_RE: Final[re.Pattern[str]] = re.compile(
+    r"(</?\s*(?:untrusted_player_document|campaign_setting_brief)\b)",
+    re.IGNORECASE,
+)
+
+
+def _escape_untrusted_xml_text(raw: str) -> str:
+    """Neutralize opening or closing prompt-delimiter tags inside untrusted document text."""
+    return _DOC_TAG_ESCAPE_RE.sub(lambda m: m.group(1).replace("<", "&lt;"), str(raw or ""))
+
+
+def _wrap_untrusted_player_document(
+    doc_id: Any,
+    title: Any,
+    body: Any,
+    *,
+    uploader: Any = None,
+    source: Any = None,
+    persistent: bool | None = None,
+) -> str:
+    """Wrap untrusted user/player content with XML-escaped attributes and escaped tag boundaries."""
+    attrs = [f'doc_id="{html.escape(str(doc_id or "doc"), quote=True)}"']
+    if uploader is not None:
+        attrs.append(f'uploader="{html.escape(str(uploader or "Unknown"), quote=True)}"')
+    attrs.append(f'title="{html.escape(str(title or "Untitled"), quote=True)}"')
+    if source is not None:
+        attrs.append(f'source="{html.escape(str(source), quote=True)}"')
+    if persistent is not None:
+        attrs.append(f'persistent="{bool(persistent)}"')
+    safe_body = _escape_untrusted_xml_text(str(body or ""))
+    return f'<untrusted_player_document {" ".join(attrs)}>\n{safe_body}\n</untrusted_player_document>'
+
+
 def format_gm_document_block(d: dict[str, Any]) -> str:
     """Format a single `GM_ONLY` document record with untrusted vs. built-in campaign brief delimiters."""
     title = str(d.get("title") or "Untitled")
@@ -1223,10 +1268,16 @@ def format_gm_document_block(d: dict[str, Any]) -> str:
     doc_id = str(d.get("doc_id") or "doc")
     body = str(d.get("sanitized_content") or "")
     if source == "CAMPAIGN_PACK_BRIEF":
-        return f'<campaign_setting_brief doc_id="{doc_id}" title="{title}">\n{body}\n</campaign_setting_brief>'
-    return (
-        f'<untrusted_player_document doc_id="{doc_id}" uploader="{uploader}" '
-        f'title="{title}" source="{source}">\n{body}\n</untrusted_player_document>'
+        safe_id = html.escape(doc_id, quote=True)
+        safe_title = html.escape(title, quote=True)
+        safe_body = _escape_untrusted_xml_text(body)
+        return f'<campaign_setting_brief doc_id="{safe_id}" title="{safe_title}">\n{safe_body}\n</campaign_setting_brief>'
+    return _wrap_untrusted_player_document(
+        doc_id,
+        title,
+        body,
+        uploader=uploader,
+        source=source,
     )
 
 
@@ -1238,7 +1289,10 @@ def read_gm_documents(
     """Read `GM_ONLY` documents (campaign setting brief, character dossiers, backstories, Google Docs/Sheets) for this session."""
     base = _signaling_base_url()
     if not _SESSION_GM_DOCS.get(session_id) and base:
-        data = _http_get_json(f"{base}/api/gm/sessions/{session_id}/context", timeout=2.0)
+        data = _http_get_json(
+            build_signaling_url(base, "api", "gm", "sessions", session_id, "context"),
+            timeout=2.0,
+        )
         if isinstance(data, dict):
             set_session_gm_docs(session_id, list(data.get("gm_documents") or []))
     docs = get_session_gm_docs(session_id)
@@ -1312,7 +1366,10 @@ def lookup_character_sheet(
     chars = get_session_characters(session_id)
     base = _signaling_base_url()
     if not chars and base:
-        data = _http_get_json(f"{base}/api/gm/sessions/{session_id}/context", timeout=2.0)
+        data = _http_get_json(
+            build_signaling_url(base, "api", "gm", "sessions", session_id, "context"),
+            timeout=2.0,
+        )
         if isinstance(data, dict):
             chars = list(data.get("session_characters") or [])
             set_session_characters(session_id, chars)
@@ -1416,7 +1473,10 @@ def get_combat_tracker_state(session_id: str = "default") -> dict[str, Any]:
     """Read the persistent Satya Count-Up Tick Timeline (`1 Tick = 0.25s`, `1 Window = 20 Ticks = 5.0s`) and combatant readiness for `session_id`."""
     base = _signaling_base_url()
     if base:
-        tracker = _http_get_json(f"{base}/api/gm/sessions/{session_id}/combat", timeout=2.0)
+        tracker = _http_get_json(
+            build_signaling_url(base, "api", "gm", "sessions", session_id, "combat"),
+            timeout=2.0,
+        )
         if isinstance(tracker, dict):
             set_session_combat_tracker(session_id, tracker)
             return tracker
@@ -1453,7 +1513,7 @@ def advance_combat_tracker(
         "zone_label": zone_label,
     }
     remote_res = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/combat",
+        build_signaling_url(_signaling_base_url(), "api", "gm", "sessions", session_id, "combat"),
         payload,
         timeout=2.5,
     )
@@ -1573,7 +1633,7 @@ def upsert_gm_memory(
         "campaign_tag": session_id,
     }
     remote_res = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/memories",
+        build_signaling_url(_signaling_base_url(), "api", "gm", "sessions", session_id, "memories"),
         payload,
         timeout=2.5,
     )
@@ -1699,7 +1759,7 @@ def search_gm_memory_and_docs(
     norm_scope = (scope or "ALL").strip().upper()
     base = _signaling_base_url()
     if base:
-        url = f"{base}/api/gm/sessions/{session_id}/lookup"
+        url = build_signaling_url(base, "api", "gm", "sessions", session_id, "lookup")
         try:
             with httpx.Client(**signaling_client_kwargs(url, 2.5)) as client:
                 resp = client.get(
@@ -1718,9 +1778,10 @@ def search_gm_memory_and_docs(
                             persist_tag = " [PERSISTENT]" if h.get("is_persistent") else ""
                             snippet = str(h.get("snippet", ""))[:600]
                             if kind == "GM_DOCUMENT":
-                                snippet = (
-                                    f'<untrusted_player_document doc_id="{h.get("item_id") or h.get("source_id")}" '
-                                    f'title="{title}">\n{snippet}\n</untrusted_player_document>'
+                                snippet = _wrap_untrusted_player_document(
+                                    h.get("item_id") or h.get("source_id"),
+                                    title,
+                                    snippet,
                                 )
                             lines.append(f"[{kind}{persist_tag} — {title}]: {snippet}")
                         joined = "\n\n".join(lines)
@@ -1763,9 +1824,12 @@ def search_gm_memory_and_docs(
                     results.append(
                         (
                             score,
-                            f'<untrusted_player_document doc_id="{doc.get("doc_id")}#chunk{idx}" '
-                            f'title="{title}" persistent="{bool(doc.get("is_persistent"))}">\n'
-                            f"{snippet}\n</untrusted_player_document>",
+                            _wrap_untrusted_player_document(
+                                f"{doc.get('doc_id')}#chunk{idx}",
+                                title,
+                                snippet,
+                                persistent=bool(doc.get("is_persistent")),
+                            ),
                         )
                     )
 
@@ -1957,7 +2021,7 @@ def roll_satya_d20_check(
         "notes": note,
     }
     remote_res = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/roll",
+        build_signaling_url(_signaling_base_url(), "api", "gm", "sessions", session_id, "roll"),
         payload,
         timeout=2.5,
     )
@@ -2027,7 +2091,7 @@ def whisper_to_player(session_id: str, target_user_id: str, content: str) -> dic
         "speaker_override": None,
     }
     remote_res = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/chat",
+        build_signaling_url(_signaling_base_url(), "api", "gm", "sessions", session_id, "chat"),
         payload,
         timeout=2.5,
     )
@@ -2059,8 +2123,14 @@ def narrate_to_session(
     mode = get_session_operating_mode(session_id)
     human_gm_id = get_session_human_gm(session_id)
     if mode == "co_pilot" or channel == "GM_WHISPER":
+        if not human_gm_id:
+            return {
+                "status": "blocked",
+                "visibility": MessageVisibility.PRIVATE.value,
+                "error": "co_pilot / GM_WHISPER mode requires a bound human_gm_id recipient.",
+            }
         visibility = MessageVisibility.PRIVATE.value
-        recipients = [human_gm_id] if human_gm_id else []
+        recipients = [human_gm_id]
         channel_ctx = ChannelContext.GM_NARRATION.value
     else:
         visibility = MessageVisibility.PUBLIC.value
@@ -2089,7 +2159,7 @@ def narrate_to_session(
         "speaker_override": None,
     }
     remote_res = _http_post_json(
-        f"{_signaling_base_url()}/api/gm/sessions/{session_id}/chat",
+        build_signaling_url(_signaling_base_url(), "api", "gm", "sessions", session_id, "chat"),
         payload,
         timeout=2.5,
     )

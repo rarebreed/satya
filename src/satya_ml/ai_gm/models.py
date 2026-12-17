@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+import ipaddress
 import os
+import re
+import socket
 import ssl
 from types import MappingProxyType
 from typing import Any, Final, Literal
+import urllib.parse
+from urllib.parse import urlparse
 
 import httpx
 
@@ -16,36 +21,65 @@ from satya_ml.session_store import GM_SESSION_REGISTRY, SessionStore
 ProviderName = Literal["ollama", "google_genai", "openai", "anthropic"]
 
 _ORIG_CREATE_DEFAULT_CONTEXT = ssl.create_default_context
+_SAFE_MODEL_ID_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9._:/-]{1,128}$")
 
 
-def _create_default_context_with_system_fallback(
+def validate_model_id(raw_model_id: str) -> str:
+    """Validate an LLM `model_id` against safe characters without path traversal segments."""
+    cleaned = str(raw_model_id or "").strip()
+    if (
+        not cleaned
+        or ".." in cleaned
+        or cleaned.startswith("/")
+        or "\\" in cleaned
+        or "?" in cleaned
+        or "#" in cleaned
+        or not _SAFE_MODEL_ID_RE.fullmatch(cleaned)
+    ):
+        raise ValueError(f"Unsafe model_id {raw_model_id!r}")
+    return cleaned
+
+
+def _harden_ssl_context(
     purpose: ssl.Purpose = ssl.Purpose.SERVER_AUTH,
     *,
     cafile: str | bytes | os.PathLike[Any] | None = None,
     capath: str | bytes | os.PathLike[Any] | None = None,
     cadata: str | bytes | None = None,
 ) -> ssl.SSLContext:
-    """Create an SSLContext, falling back to OS root certs if `cafile`/`capath` raises `PermissionError`."""
+    """Create an SSLContext enforcing TLS 1.3 minimum and best-effort X25519MLKEM768 key exchange."""
     try:
-        return _ORIG_CREATE_DEFAULT_CONTEXT(
+        ctx = _ORIG_CREATE_DEFAULT_CONTEXT(
             purpose=purpose,
             cafile=cafile,
             capath=capath,
             cadata=cadata,
         )
     except PermissionError:
-        if cafile is not None or capath is not None:
-            return _ORIG_CREATE_DEFAULT_CONTEXT(
+        env_ca = os.environ.get("SSL_CERT_FILE")
+        if cafile is not None and env_ca and os.fspath(cafile) == env_ca:
+            ctx = _ORIG_CREATE_DEFAULT_CONTEXT(
                 purpose=purpose,
                 cafile=None,
-                capath=None,
+                capath=capath,
                 cadata=cadata,
             )
-        raise
+        else:
+            raise
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    set_groups = getattr(ctx, "set_groups", None)
+    if callable(set_groups):
+        for group_spec in ("X25519MLKEM768:X25519", "X25519"):
+            try:
+                set_groups(group_spec)
+                break
+            except (ssl.SSLError, ValueError, OSError):
+                continue
+    return ctx
 
 
-if getattr(ssl.create_default_context, "__name__", "") != "_create_default_context_with_system_fallback":
-    ssl.create_default_context = _create_default_context_with_system_fallback  # type: ignore[assignment]
+if getattr(ssl.create_default_context, "__name__", "") != "_harden_ssl_context":
+    ssl.create_default_context = _harden_ssl_context  # type: ignore[assignment]
 
 
 def redact_api_key(api_key: str | None) -> str:
@@ -110,6 +144,24 @@ def _is_custom_non_loopback_base_url(provider: str, base_url: str | None) -> boo
     return host not in _OFFICIAL_PROVIDER_HOSTS.get(provider, frozenset())
 
 
+def _check_ip_safety(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, *, host: str, allow_loopback: bool) -> None:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+    if (
+        ip_obj.is_unspecified
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+    ):
+        raise ValueError(
+            f"Untrusted provider base_url host '{host}': link-local/metadata/unspecified/reserved IPs are forbidden"
+        )
+    if ip_obj.is_private and not (allow_loopback and ip_obj.is_loopback):
+        raise ValueError(
+            f"Untrusted provider base_url host '{host}': private/internal IP addresses are forbidden"
+        )
+
+
 def _validate_base_url_safety(
     provider: str,
     base_url: str | None,
@@ -124,9 +176,6 @@ def _validate_base_url_safety(
     if not raw:
         return False, None
 
-    import ipaddress
-    from urllib.parse import urlparse
-
     from satya_ml.signaling_client import load_ai_gm_toml_config
 
     parsed = urlparse(raw)
@@ -137,19 +186,8 @@ def _validate_base_url_safety(
     host = (parsed.hostname or "").strip().lower()
     if not host:
         raise ValueError("Untrusted provider base_url: missing hostname")
-
-    try:
-        ip_obj = ipaddress.ip_address(host)
-    except ValueError:
-        ip_obj = None
-
-    if ip_obj is not None and (
-        ip_obj.is_unspecified
-        or ip_obj.is_link_local
-        or ip_obj.is_multicast
-        or ip_obj.is_reserved
-    ):
-        raise ValueError(f"Untrusted provider base_url host '{host}': link-local/metadata/unspecified IPs are forbidden")
+    if host not in _LOOPBACK_HOSTS and scheme != "https":
+        raise ValueError(f"Untrusted provider base_url '{raw}': non-loopback endpoints must use https://")
 
     file_cfg = load_ai_gm_toml_config()
     raw_allowlist = file_cfg.get("allowed_provider_base_urls") or []
@@ -160,6 +198,15 @@ def _validate_base_url_safety(
     }
     req_origin = _origin_of(raw)
 
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        ip_obj = None
+
+    allow_loopback = host in _LOOPBACK_HOSTS or req_origin in allowed_origins
+    if ip_obj is not None:
+        _check_ip_safety(ip_obj, host=host, allow_loopback=allow_loopback)
+
     if provider == "ollama":
         default_ollama_origin = _origin_of(
             str(file_cfg.get("ollama_base_url") or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434")
@@ -168,6 +215,13 @@ def _validate_base_url_safety(
             raise ValueError(
                 f"Untrusted Ollama base_url '{req_origin}': non-loopback Ollama endpoints must be allowlisted in allowed_provider_base_urls"
             )
+        if ip_obj is None and host not in _LOOPBACK_HOSTS:
+            try:
+                for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM):
+                    resolved_ip = ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])
+                    _check_ip_safety(resolved_ip, host=host, allow_loopback=(req_origin in allowed_origins))
+            except OSError:
+                pass
         return False, raw
 
     official_hosts = _OFFICIAL_PROVIDER_HOSTS.get(provider, frozenset())
@@ -178,16 +232,27 @@ def _validate_base_url_safety(
     # environment API keys (`OPENAI_API_KEY`, etc.) are never forwarded to untrusted destinations.
     if not (api_key and api_key.strip()):
         raise ValueError("Explicit BYOK api_key is required when using a custom provider base_url")
+    if host in _LOOPBACK_HOSTS and req_origin not in allowed_origins:
+        raise ValueError(
+            f"Untrusted provider base_url '{req_origin}' for provider '{provider}'; loopback endpoints for cloud providers must be allowlisted in allowed_provider_base_urls"
+        )
     if host not in _LOOPBACK_HOSTS and req_origin not in allowed_origins:
         raise ValueError(
             f"Untrusted provider base_url '{req_origin}' for provider '{provider}'; add to allowed_provider_base_urls to permit"
         )
+    if ip_obj is None and host not in _LOOPBACK_HOSTS:
+        try:
+            for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM):
+                resolved_ip = ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])
+                _check_ip_safety(resolved_ip, host=host, allow_loopback=False)
+        except OSError:
+            pass
     return True, raw
 
 
 def build_gm_chat_model(cfg: SessionLlmConfig, *, for_vision: bool = False) -> Any:
     """Instantiate a LangChain BaseChatModel supporting tool-calling and multimodal inputs."""
-    target_model = cfg.target_model_id(for_vision=for_vision)
+    target_model = validate_model_id(cfg.target_model_id(for_vision=for_vision))
     custom_base, validated_base_url = _validate_base_url_safety(
         cfg.provider,
         cfg.base_url,
@@ -197,9 +262,13 @@ def build_gm_chat_model(cfg: SessionLlmConfig, *, for_vision: bool = False) -> A
     if cfg.provider == "ollama":
         from langchain_ollama import ChatOllama
 
+        _, env_ollama_url = _validate_base_url_safety(
+            "ollama",
+            validated_base_url or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"),
+        )
         return ChatOllama(
             model=target_model,
-            base_url=validated_base_url or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"),
+            base_url=env_ollama_url or "http://127.0.0.1:11434",
             temperature=cfg.temperature,
             num_ctx=cfg.num_ctx,
             num_predict=cfg.num_predict,
@@ -476,10 +545,11 @@ def verify_provider_credentials(
         }
 
     if cfg.provider == "ollama":
-        base = (
-            validated_base_url
-            or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
-        ).rstrip("/")
+        _, raw_ollama_base = _validate_base_url_safety(
+            "ollama",
+            validated_base_url or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"),
+        )
+        base = (raw_ollama_base or "http://127.0.0.1:11434").rstrip("/")
         try:
             with http_client_cls(timeout=5.0) as client:
                 resp = client.get(f"{base}/api/tags")
@@ -533,13 +603,14 @@ def verify_provider_credentials(
                 ),
             }
         base = (validated_base_url or "https://generativelanguage.googleapis.com").rstrip("/")
-        clean_model = cfg.model_id.strip()
+        clean_model = validate_model_id(cfg.model_id)
         if clean_model.startswith("models/"):
             clean_model = clean_model[len("models/") :]
+        encoded_model = urllib.parse.quote(clean_model, safe="")
         try:
             with http_client_cls(timeout=10.0) as client:
                 resp = client.get(
-                    f"{base}/v1beta/models/{clean_model}",
+                    f"{base}/v1beta/models/{encoded_model}",
                     headers={"x-goog-api-key": api_key},
                 )
         except Exception as exc:
@@ -605,10 +676,12 @@ def verify_provider_credentials(
                 "detail": "Missing OpenAI API key (pass session BYOK key or set OPENAI_API_KEY).",
             }
         base = (validated_base_url or "https://api.openai.com").rstrip("/")
+        clean_model = validate_model_id(cfg.model_id)
+        encoded_model = urllib.parse.quote(clean_model, safe="")
         try:
             with http_client_cls(timeout=10.0) as client:
                 resp = client.get(
-                    f"{base}/v1/models/{cfg.model_id.strip()}",
+                    f"{base}/v1/models/{encoded_model}",
                     headers={"Authorization": f"Bearer {api_key}"},
                 )
         except Exception as exc:

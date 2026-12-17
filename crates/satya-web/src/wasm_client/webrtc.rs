@@ -1098,7 +1098,60 @@ fn close_peer_connection(remote_user_id: &str) {
     });
 }
 
+#[derive(serde::Deserialize)]
+struct IceCandidatePayload {
+    #[serde(default)]
+    candidate: Option<String>,
+    #[serde(rename = "sdpMid", default)]
+    sdp_mid: Option<String>,
+    #[serde(rename = "sdpMLineIndex", default)]
+    sdp_m_line_index: Option<u16>,
+}
+
+#[derive(serde::Deserialize)]
+struct SdpPayload {
+    #[serde(default)]
+    sdp: String,
+}
+
+fn is_valid_sdp_payload(sdp: &str) -> bool {
+    !sdp.is_empty()
+        && sdp.len() <= 65_536
+        && sdp.starts_with("v=0")
+        && !sdp.contains('\0')
+}
+
+fn parse_ice_candidate_init(payload: &str) -> Option<RtcIceCandidateInit> {
+    if payload.len() > 8192 {
+        return None;
+    }
+    let parsed: IceCandidatePayload = serde_json::from_str(payload).ok()?;
+    let cand_str = parsed.candidate?;
+    if cand_str.is_empty() || cand_str.contains('\0') {
+        return None;
+    }
+    let init = RtcIceCandidateInit::new(&cand_str);
+    init.set_sdp_mid(parsed.sdp_mid.as_deref());
+    init.set_sdp_m_line_index(parsed.sdp_m_line_index);
+    Some(init)
+}
+
+fn has_p2p_ip_consent_or_safe_transport() -> bool {
+    let hostname = current_location_hostname();
+    with_state(|st| {
+        !should_prompt_stun_ip_disclosure(
+            &hostname,
+            st.media.turn_available,
+            st.media.relay_only,
+            st.media.p2p_ip_consent_accepted,
+        )
+    })
+}
+
 fn initiate_webrtc_mesh(renegotiate: bool) {
+    if !has_p2p_ip_consent_or_safe_transport() {
+        return;
+    }
     let (Some(self_part), roster) =
         with_state(|st| (st.self_participant.clone(), st.roster.clone()))
     else {
@@ -1259,7 +1312,6 @@ fn ensure_peer_connection(
         },
     );
     pc.set_onicecandidate(Some(onice.as_ref().unchecked_ref()));
-    onice.forget();
 
     let uid_track = remote_user_id.to_string();
     let dname_track = remote_display_name.to_string();
@@ -1308,12 +1360,13 @@ fn ensure_peer_connection(
         }
     });
     pc.set_ontrack(Some(ontrack.as_ref().unchecked_ref()));
-    ontrack.forget();
 
     let mut dc_opt = None;
+    let mut on_dc_open_opt = None;
+    let mut on_dc_opt = None;
     if is_initiator {
         let dc = pc.create_data_channel("satya-chat-dc");
-        setup_data_channel(&dc, remote_user_id);
+        on_dc_open_opt = Some(setup_data_channel(&dc, remote_user_id));
         dc_opt = Some(dc);
 
         let pc_offer = pc.clone();
@@ -1357,10 +1410,15 @@ fn ensure_peer_connection(
         let ondc =
             Closure::<dyn FnMut(RtcDataChannelEvent)>::new(move |ev: RtcDataChannelEvent| {
                 let ch = ev.channel();
-                setup_data_channel(&ch, &uid_dc);
+                let cb = setup_data_channel(&ch, &uid_dc);
+                with_state_mut(|st| {
+                    if let Some(entry) = st.media.peers.get_mut(&uid_dc) {
+                        entry.on_dc_open = Some(cb);
+                    }
+                });
             });
         pc.set_ondatachannel(Some(ondc.as_ref().unchecked_ref()));
-        ondc.forget();
+        on_dc_opt = Some(ondc);
     }
 
     with_state_mut(|st| {
@@ -1369,6 +1427,10 @@ fn ensure_peer_connection(
             PeerEntry {
                 pc: pc.clone(),
                 dc: dc_opt,
+                on_ice_candidate: Some(onice),
+                on_track: Some(ontrack),
+                on_data_channel: on_dc_opt,
+                on_dc_open: on_dc_open_opt,
                 remote_desc_set: false,
                 pending_ice_candidates: Vec::new(),
                 last_offer_at_ms: 0.0,
@@ -1379,7 +1441,7 @@ fn ensure_peer_connection(
     Some(pc)
 }
 
-fn setup_data_channel(dc: &RtcDataChannel, remote_user_id: &str) {
+fn setup_data_channel(dc: &RtcDataChannel, remote_user_id: &str) -> Closure<dyn FnMut()> {
     let uid = remote_user_id.to_string();
     let onopen = Closure::<dyn FnMut()>::new(move || {
         let (audio_muted, video_muted) =
@@ -1392,7 +1454,7 @@ fn setup_data_channel(dc: &RtcDataChannel, remote_user_id: &str) {
         });
     });
     dc.set_onopen(Some(onopen.as_ref().unchecked_ref()));
-    onopen.forget();
+    onopen
 }
 
 async fn flush_pending_ice_candidates(remote_user_id: &str, pc: &RtcPeerConnection) {
@@ -1405,13 +1467,11 @@ async fn flush_pending_ice_candidates(remote_user_id: &str, pc: &RtcPeerConnecti
         }
     });
     for cand_payload in pending {
-        if let Ok(parsed_js) = js_sys::JSON::parse(&cand_payload) {
-            let cand_init: RtcIceCandidateInit = parsed_js.unchecked_into();
-            if let Ok(cand) = RtcIceCandidate::new(&cand_init) {
-                let _ =
-                    JsFuture::from(pc.add_ice_candidate_with_opt_rtc_ice_candidate(Some(&cand)))
-                        .await;
-            }
+        if let Some(cand_init) = parse_ice_candidate_init(&cand_payload)
+            && let Ok(cand) = RtcIceCandidate::new(&cand_init)
+        {
+            let _ = JsFuture::from(pc.add_ice_candidate_with_opt_rtc_ice_candidate(Some(&cand)))
+                .await;
         }
     }
 }
@@ -1431,16 +1491,21 @@ async fn handle_webrtc_signal(
             p.user_id == remote_uid && matches!(p.participant_kind, ParticipantKind::Human)
         })
     });
-    if !is_valid_peer {
+    if !is_valid_peer || payload.len() > 65_536 {
         return;
     }
 
-    let Ok(parsed_js) = js_sys::JSON::parse(&payload) else {
-        return;
-    };
-
     match signal_kind {
         WebRtcEventKind::SignalingOffer => {
+            if !has_p2p_ip_consent_or_safe_transport() {
+                return;
+            }
+            let Ok(sdp_obj) = serde_json::from_str::<SdpPayload>(&payload) else {
+                return;
+            };
+            if !is_valid_sdp_payload(&sdp_obj.sdp) {
+                return;
+            }
             let now_ms = js_sys::Date::now();
             let throttled = with_state(|st| {
                 st.media.peers.get(&remote_uid).is_some_and(|e| {
@@ -1462,12 +1527,8 @@ async fn handle_webrtc_signal(
                 }
             });
 
-            let sdp = Reflect::get(&parsed_js, &JsValue::from_str("sdp"))
-                .ok()
-                .and_then(|v| v.as_string())
-                .unwrap_or_default();
             let remote_desc = RtcSessionDescriptionInit::new(RtcSdpType::Offer);
-            remote_desc.set_sdp(&sdp);
+            remote_desc.set_sdp(&sdp_obj.sdp);
             if JsFuture::from(pc.set_remote_description(&remote_desc))
                 .await
                 .is_err()
@@ -1498,17 +1559,22 @@ async fn handle_webrtc_signal(
             }
         }
         WebRtcEventKind::SignalingAnswer => {
+            if !has_p2p_ip_consent_or_safe_transport() {
+                return;
+            }
+            let Ok(sdp_obj) = serde_json::from_str::<SdpPayload>(&payload) else {
+                return;
+            };
+            if !is_valid_sdp_payload(&sdp_obj.sdp) {
+                return;
+            }
             let Some(pc) =
                 ensure_peer_connection(&remote_uid, &from_participant.display_name, false)
             else {
                 return;
             };
-            let sdp = Reflect::get(&parsed_js, &JsValue::from_str("sdp"))
-                .ok()
-                .and_then(|v| v.as_string())
-                .unwrap_or_default();
             let remote_desc = RtcSessionDescriptionInit::new(RtcSdpType::Answer);
-            remote_desc.set_sdp(&sdp);
+            remote_desc.set_sdp(&sdp_obj.sdp);
             if JsFuture::from(pc.set_remote_description(&remote_desc))
                 .await
                 .is_ok()
@@ -1517,6 +1583,9 @@ async fn handle_webrtc_signal(
             }
         }
         WebRtcEventKind::IceCandidate => {
+            let Some(cand_init) = parse_ice_candidate_init(&payload) else {
+                return;
+            };
             let (pc_opt, should_add_now) = with_state_mut(|st| {
                 if let Some(entry) = st.media.peers.get_mut(&remote_uid) {
                     if entry.remote_desc_set {
@@ -1531,14 +1600,14 @@ async fn handle_webrtc_signal(
                     (None, false)
                 }
             });
-            if should_add_now && let Some(pc) = pc_opt {
-                let cand_init: RtcIceCandidateInit = parsed_js.unchecked_into();
-                if let Ok(cand) = RtcIceCandidate::new(&cand_init) {
-                    let _ = JsFuture::from(
-                        pc.add_ice_candidate_with_opt_rtc_ice_candidate(Some(&cand)),
-                    )
-                    .await;
-                }
+            if should_add_now
+                && let Some(pc) = pc_opt
+                && let Ok(cand) = RtcIceCandidate::new(&cand_init)
+            {
+                let _ = JsFuture::from(
+                    pc.add_ice_candidate_with_opt_rtc_ice_candidate(Some(&cand)),
+                )
+                .await;
             }
         }
         _ => {}

@@ -27,7 +27,9 @@ use satya_schema::{
     ParticipantKind, RollResistanceMode, SessionLogEvent, SessionMode, SessionRole,
     TabletopCanvasEvent, TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
 };
-use satya_session_store::validation::{validate_api_key_header_safe, validate_provider_base_url};
+use satya_session_store::validation::{
+    validate_api_key_header_safe, validate_provider_base_url, validate_session_slug,
+};
 use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -83,6 +85,12 @@ async fn require_ai_orchestrator(
     user: &satya_session_store::UserAccount,
     denied_msg: &str,
 ) -> Result<(), ApiError> {
+    if !SessionAccess::session_exists(state, session_id).await {
+        return Err(ApiError::not_found(format!(
+            "Session '{}' does not exist",
+            session_id.trim()
+        )));
+    }
     if SessionAccess::can_orchestrate_ai_session(state, session_id, user).await {
         Ok(())
     } else {
@@ -104,6 +112,7 @@ pub async fn update_session_gm_config_handler(
         "Only the session GM or host can configure the AI GM",
     )
     .await?;
+    validate_session_slug(&session_id).map_err(ApiError::bad_request)?;
 
     if let Some(ref key) = req.api_key
         && !key.trim().is_empty()
@@ -162,6 +171,7 @@ pub async fn verify_session_gm_config_handler(
         "Only the session GM or host can configure the AI GM",
     )
     .await?;
+    validate_session_slug(&session_id).map_err(ApiError::bad_request)?;
 
     let ai_cfg = state.storage.config().ai_gm.clone();
     let vault_opt = state
@@ -236,6 +246,7 @@ pub async fn get_session_gm_usage_handler(
         "Only the session GM or host can configure the AI GM",
     )
     .await?;
+    validate_session_slug(&session_id).map_err(ApiError::bad_request)?;
 
     let ai_cfg = &state.storage.config().ai_gm;
     let billing_url = "https://aistudio.google.com/usage";

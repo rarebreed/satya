@@ -1,7 +1,7 @@
 //! Durable Apache Iggy stream WAL and offset-tracked Apache Avro Object Container
 //! micro-batch storage engine (supporting per-topic Local FS, Amazon S3, and Google Cloud Storage sinks).
 
-use apache_avro::{Codec, Writer, from_avro_datum};
+use apache_avro::{Codec, Writer, from_avro_datum, to_avro_datum};
 use bytes::Bytes;
 use object_store::aws::AmazonS3Builder;
 use object_store::gcp::GoogleCloudStorageBuilder;
@@ -10,9 +10,10 @@ use object_store::path::Path as ObjectPath;
 use object_store::{ObjectStore, PutPayload};
 use satya_schema::{
     AccountSecurityEvent, AiGmTrajectoryEvent, CampaignDirectoryEvent, CharacterSheetEvent,
-    ChatMessageEvent, InteractionDynamicsEvent, SavedMapEvent, SchemaRegistry, SchemaRegistryEvent,
-    SessionAccessEvent, SessionLifecycleEvent, SessionLogEvent, TabletopCanvasEvent,
-    TtrpgMechanicsEvent, WIRE_HEADER_LEN, WebRtcTelemetryEvent, WireFrameHeader, subjects, topics,
+    ChatMessageEvent, GdprSubjectMatchKind, InteractionDynamicsEvent, SavedMapEvent, SchemaRegistry,
+    SchemaRegistryEvent, SessionAccessEvent, SessionLifecycleEvent, SessionLogEvent,
+    TabletopCanvasEvent, TtrpgMechanicsEvent, WIRE_HEADER_LEN, WebRtcTelemetryEvent,
+    WireFrameHeader, ensure_avro_allocation_limit, subjects, topics,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -35,7 +36,7 @@ pub enum IggyBrokerMode {
 }
 
 /// Connection and stream configuration for Apache Iggy.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct IggyConfig {
     /// Whether Apache Iggy stream publishing is enabled.
     pub enabled: bool,
@@ -44,14 +45,30 @@ pub struct IggyConfig {
     pub mode: IggyBrokerMode,
     /// TCP socket address of the external Apache Iggy server.
     pub address: String,
-    /// Username for authenticating with an external Apache Iggy server.
+    /// Username for authenticating with an external Apache Iggy server (falls back to `SATYA_IGGY_USERNAME`).
+    #[serde(default)]
     pub username: String,
-    /// Password for authenticating with an external Apache Iggy server.
+    /// Password for authenticating with an external Apache Iggy server (falls back to `SATYA_IGGY_PASSWORD`).
+    #[serde(default)]
     pub password: String,
     /// Top-level Apache Iggy stream name (e.g. `"satya"`).
     pub stream: String,
     /// Whether to fall back automatically to [`IggyBrokerMode::Embedded`] if the external server is offline.
     pub fallback_if_offline: bool,
+}
+
+impl std::fmt::Debug for IggyConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IggyConfig")
+            .field("enabled", &self.enabled)
+            .field("mode", &self.mode)
+            .field("address", &self.address)
+            .field("username", &self.username)
+            .field("password", &"[REDACTED]")
+            .field("stream", &self.stream)
+            .field("fallback_if_offline", &self.fallback_if_offline)
+            .finish()
+    }
 }
 
 impl Default for IggyConfig {
@@ -60,8 +77,8 @@ impl Default for IggyConfig {
             enabled: true,
             mode: IggyBrokerMode::Embedded,
             address: "127.0.0.1:8090".to_string(),
-            username: "iggy".to_string(),
-            password: "iggy".to_string(),
+            username: String::new(),
+            password: String::new(),
             stream: "satya".to_string(),
             fallback_if_offline: true,
         }
@@ -115,6 +132,9 @@ pub struct TopicStorageConfig {
     pub s3_region: Option<String>,
     /// Optional custom S3 endpoint URL (for MinIO, LocalStack, or R2).
     pub s3_endpoint: Option<String>,
+    /// Explicit opt-in permitting plain `http://` S3-compatible endpoints (`false` by default).
+    #[serde(default)]
+    pub s3_allow_http: bool,
     /// Optional key prefix inside the S3 bucket.
     pub s3_prefix: Option<String>,
     /// Optional Google Cloud Storage bucket name used when `storage_backend` is [`StorageBackendKind::Gcs`].
@@ -295,7 +315,7 @@ impl Default for EmailConfig {
 }
 
 /// Configuration for the Python LangGraph + Ollama / BYOK AI Game Master service (`[ai_gm]` in `config/ai.toml`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiGmConfig {
     /// Whether AI Game Master dispatch is enabled.
@@ -333,6 +353,27 @@ pub struct AiGmConfig {
     pub allowed_ai_player_service_urls: Vec<String>,
     /// Optional allowlist of trusted non-loopback custom provider `base_url` origins.
     pub allowed_provider_base_urls: Vec<String>,
+}
+
+impl std::fmt::Debug for AiGmConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiGmConfig")
+            .field("enabled", &self.enabled)
+            .field("service_url", &self.service_url)
+            .field("service_token", &"[REDACTED]")
+            .field("allow_dev_service_token_fallback", &self.allow_dev_service_token_fallback)
+            .field("default_provider", &self.default_provider)
+            .field("ollama_base_url", &self.ollama_base_url)
+            .field("reasoning_model", &self.reasoning_model)
+            .field("vision_model", &self.vision_model)
+            .field("persona_id", &self.persona_id)
+            .field("campaign_pack", &self.campaign_pack)
+            .field("temperature", &self.temperature)
+            .field("connect_timeout_ms", &self.connect_timeout_ms)
+            .field("request_timeout_secs", &self.request_timeout_secs)
+            .field("fail_fast_when_offline", &self.fail_fast_when_offline)
+            .finish()
+    }
 }
 
 /// Top-level wrapper for `config/ai.toml` containing `[ai_gm]`.
@@ -436,6 +477,7 @@ impl Default for StorageConfig {
                     s3_bucket: Some("satya-analytics-lake".to_string()),
                     s3_region: Some("us-east-1".to_string()),
                     s3_endpoint: None,
+                    s3_allow_http: false,
                     s3_prefix: Some(format!("raw/{name}")),
                     gcs_bucket: Some("satya-analytics-lake".to_string()),
                     gcs_prefix: Some(format!("raw/{name}")),
@@ -573,12 +615,62 @@ pub struct EventLogRouter {
     topic_states: RwLock<HashMap<String, TopicPartitionState>>,
 }
 
+const MAX_WAL_SEGMENT_BYTES: u64 = 32 * 1024 * 1024;
+
+fn validate_relative_storage_path<'a>(raw: &'a str, label: &str) -> anyhow::Result<&'a Path> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.contains('\0') {
+        anyhow::bail!("Unsafe storage path for {label}: {raw:?}");
+    }
+    let p = Path::new(trimmed);
+    for comp in p.components() {
+        if !matches!(comp, std::path::Component::Normal(_)) {
+            anyhow::bail!("Path traversal or root component forbidden in {label}: {raw:?}");
+        }
+    }
+    Ok(p)
+}
+
+fn resolve_safe_local_topic_path(base_dir: &Path, raw_local_path: &str) -> anyhow::Result<PathBuf> {
+    let trimmed = raw_local_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        anyhow::bail!("Unsafe storage path for topic_cfg.local_path: {raw_local_path:?}");
+    }
+    let p = Path::new(trimmed);
+    for comp in p.components() {
+        if matches!(comp, std::path::Component::ParentDir) {
+            anyhow::bail!(
+                "Path traversal ('..') forbidden in topic_cfg.local_path: {raw_local_path:?}"
+            );
+        }
+    }
+    if p.is_absolute() {
+        Ok(p.to_path_buf())
+    } else {
+        Ok(base_dir.join(p))
+    }
+}
+
 impl EventLogRouter {
     /// Initializes a new [`EventLogRouter`], connects to or starts the Apache Iggy broker,
     /// and bootstraps the `schema-registry` topic with all built-in schemas.
-    pub async fn new(config: StorageConfig, base_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
+    pub async fn new(mut config: StorageConfig, base_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
+        ensure_avro_allocation_limit();
         let base_dir = base_dir.into();
         let registry = Arc::new(SchemaRegistry::new_with_builtin_schemas()?);
+
+        if config.iggy.username.trim().is_empty()
+            && let Ok(env_user) = std::env::var("SATYA_IGGY_USERNAME")
+            && !env_user.trim().is_empty()
+        {
+            config.iggy.username = env_user.trim().to_string();
+        }
+        if config.iggy.password.trim().is_empty()
+            && let Ok(env_pass) = std::env::var("SATYA_IGGY_PASSWORD")
+            && !env_pass.trim().is_empty()
+        {
+            config.iggy.password = env_pass.trim().to_string();
+        }
 
         let (iggy_online, active_mode) = if !config.iggy.enabled {
             (false, config.iggy.mode)
@@ -736,14 +828,22 @@ impl EventLogRouter {
     }
 
     async fn append_iggy_wal(&self, topic: &str, framed_payload: &[u8]) -> anyhow::Result<()> {
+        let safe_stream = validate_relative_storage_path(&self.config.iggy.stream, "iggy.stream")?;
+        let safe_topic = validate_relative_storage_path(topic, "topic")?;
         let wal_dir = self
             .base_dir
             .join("data")
             .join("iggy_streams")
-            .join(&self.config.iggy.stream)
-            .join(topic);
+            .join(safe_stream)
+            .join(safe_topic);
         tokio::fs::create_dir_all(&wal_dir).await?;
         let wal_file = wal_dir.join("partition_0.iggylog");
+        if let Ok(meta) = tokio::fs::metadata(&wal_file).await
+            && meta.len().saturating_add(framed_payload.len() as u64) > MAX_WAL_SEGMENT_BYTES
+        {
+            let rotated = wal_dir.join("partition_0.iggylog.1");
+            let _ = tokio::fs::rename(&wal_file, &rotated).await;
+        }
 
         use tokio::io::AsyncWriteExt;
         let mut file = tokio::fs::OpenOptions::new()
@@ -755,6 +855,28 @@ impl EventLogRouter {
         file.write_all(&len_prefix).await?;
         file.write_all(framed_payload).await?;
         Ok(())
+    }
+
+    /// Applies GDPR Art. 17 in-place anonymization via [`RegisteredSchema::anonymize_value_for_subject`]
+    /// to a framed `[WireFrameHeader | Avro Datum]` record, returning the re-framed record.
+    pub fn anonymize_framed_event_for_gdpr(
+        &self,
+        framed_bytes: &[u8],
+        target_user_id: &str,
+        tombstone_id: &str,
+    ) -> anyhow::Result<(GdprSubjectMatchKind, Vec<u8>)> {
+        ensure_avro_allocation_limit();
+        let header = WireFrameHeader::from_bytes(framed_bytes)?;
+        let reg = self.registry.get_by_id(header.schema_id)?;
+        let mut cursor = Cursor::new(&framed_bytes[WIRE_HEADER_LEN..]);
+        let mut value = from_avro_datum(&reg.avro_schema, &mut cursor, None)?;
+        let match_kind =
+            reg.anonymize_value_for_subject(&mut value, target_user_id, tombstone_id);
+        let encoded = to_avro_datum(&reg.avro_schema, value)?;
+        let mut out = Vec::with_capacity(WIRE_HEADER_LEN + encoded.len());
+        out.extend_from_slice(&header.to_bytes());
+        out.extend_from_slice(&encoded);
+        Ok((match_kind, out))
     }
 
     /// Flushes all buffered messages for a topic into offset-tagged Avro Object Container files
@@ -820,6 +942,7 @@ impl EventLogRouter {
                 s3_bucket: None,
                 s3_region: None,
                 s3_endpoint: None,
+                s3_allow_http: false,
                 s3_prefix: None,
                 gcs_bucket: None,
                 gcs_prefix: None,
@@ -884,9 +1007,9 @@ impl EventLogRouter {
         let filename = format!("batch_{start_offset:010}_{end_offset:010}.avro");
         match topic_cfg.storage_backend {
             StorageBackendKind::Local => {
-                let target_dir = self
-                    .base_dir
-                    .join(&topic_cfg.local_path)
+                let topic_base =
+                    resolve_safe_local_topic_path(&self.base_dir, &topic_cfg.local_path)?;
+                let target_dir = topic_base
                     .join(format!("schema_version=v{schema_version}"))
                     .join(format!("partition={partition_id}"));
                 tokio::fs::create_dir_all(&target_dir).await?;
@@ -909,7 +1032,18 @@ impl EventLogRouter {
                     .with_bucket_name(bucket)
                     .with_region(region);
                 if let Some(ep) = &topic_cfg.s3_endpoint {
-                    builder = builder.with_endpoint(ep).with_allow_http(true);
+                    let allow_http = topic_cfg.s3_allow_http
+                        || std::env::var("SATYA_S3_ALLOW_HTTP")
+                            .is_ok_and(|v| matches!(v.trim(), "1" | "true" | "TRUE"));
+                    if ep.trim().to_ascii_lowercase().starts_with("http://") && !allow_http {
+                        anyhow::bail!(
+                            "Plaintext S3 endpoint '{ep}' rejected; set s3_allow_http = true or SATYA_S3_ALLOW_HTTP=1"
+                        );
+                    }
+                    builder = builder.with_endpoint(ep);
+                    if allow_http {
+                        builder = builder.with_allow_http(true);
+                    }
                 }
                 let store = builder.build()?;
                 let key = format!(

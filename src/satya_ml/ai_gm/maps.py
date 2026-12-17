@@ -19,6 +19,7 @@ import base64
 import json
 import logging
 import math
+import re
 import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -43,6 +44,7 @@ from satya_ml.campaign_config import (
 from satya_ml.ai_gm.tool_spec import SessionStore, satya_gm_tool
 from satya_ml.signaling_client import (
     OFFLINE_SIGNALING_VALUES as _OFFLINE_SIGNALING_VALUES,
+    build_signaling_url,
     http_post_json,
     http_post_json_detailed,
     repo_root as _repo_root,
@@ -277,13 +279,18 @@ def render_tactical_svg(
 
 
 def _write_map_svg_file(session_id: str, map_state: dict[str, Any]) -> None:
-    map_id = str(map_state.get("map_id", "map"))
-    maps_dir = _repo_root() / "data" / "maps"
+    safe_sid = re.sub(r"[^A-Za-z0-9._-]", "_", str(session_id or "default")).strip("._") or "default"
+    safe_mid = re.sub(r"[^A-Za-z0-9._-]", "_", str(map_state.get("map_id", "map"))).strip("._") or "map"
+    if ".." in safe_sid or ".." in safe_mid:
+        return
+    maps_dir = (_repo_root() / "data" / "maps").resolve()
     maps_dir.mkdir(parents=True, exist_ok=True)
-    svg_path = maps_dir / f"{session_id}_{map_id}.svg"
+    svg_path = (maps_dir / f"{safe_sid}_{safe_mid}.svg").resolve()
+    if not svg_path.is_relative_to(maps_dir):
+        return
     try:
         svg = render_tactical_svg(
-            map_id,
+            safe_mid,
             str(map_state.get("theme", map_state.get("title", "Tactical Map"))),
             int(map_state.get("grid_width", 16)),
             int(map_state.get("grid_height", 12)),
@@ -356,8 +363,13 @@ def _sync_map_with_signaling(session_id: str, map_state: dict[str, Any]) -> None
     base = _signaling_base_url()
     if not base:
         return
+    try:
+        url = build_signaling_url(base, "api", "gm", "sessions", session_id, "map")
+    except ValueError as exc:
+        logger.warning("[_sync_map_with_signaling] Invalid session_id %r: %s", session_id, exc)
+        return
     _, status_code, err_body = http_post_json_detailed(
-        f"{base}/api/gm/sessions/{session_id}/map",
+        url,
         wire_payload,
         timeout=5.0,
         include_trace=False,
@@ -944,9 +956,19 @@ def inspect_tactical_map(session_id: str, question: str) -> str:
 
     cfg = get_session_llm_config(session_id)
     if cfg is not None and cfg.vision_model_id and HumanMessage is not None:
-        img_rel = str(map_state.get("image_url", "")).lstrip("/")
-        img_path = _repo_root() / "data" / img_rel
-        if img_path.exists() and img_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+        raw_img = str(map_state.get("image_url", "") or "").strip()
+        img_rel = raw_img.lstrip("/\\")
+        data_dir = (_repo_root() / "data").resolve()
+        if img_rel and ".." not in Path(img_rel).parts and not Path(img_rel).is_absolute():
+            img_path = (data_dir / img_rel).resolve()
+        else:
+            img_path = None
+        if (
+            img_path is not None
+            and img_path.is_relative_to(data_dir)
+            and img_path.is_file()
+            and img_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+        ):
             try:
                 b64_img = base64.b64encode(img_path.read_bytes()).decode("ascii")
                 mime = "image/png" if img_path.suffix.lower() == ".png" else "image/jpeg"

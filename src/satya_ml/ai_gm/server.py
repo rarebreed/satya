@@ -93,8 +93,15 @@ def configure_ai_gm_logging(level_override: str | None = None) -> str:
 
     if not has_file:
         try:
+            from logging.handlers import RotatingFileHandler
+
             ai_gm_log_path = get_logs_dir() / "ai-gm.log"
-            file_handler = logging.FileHandler(ai_gm_log_path, encoding="utf-8")
+            file_handler = RotatingFileHandler(
+                ai_gm_log_path,
+                maxBytes=10 * 1024 * 1024,
+                backupCount=3,
+                encoding="utf-8",
+            )
             file_handler.setLevel(numeric_level)
             file_handler.setFormatter(SatyaContextLogFormatter())
             satya_logger.addHandler(file_handler)
@@ -126,7 +133,8 @@ app = FastAPI(
 )
 app.add_middleware(BodySizeLimitMiddleware, max_body_bytes=4 * 1024 * 1024)
 app.include_router(ai_player_router)
-app.include_router(debug_router)
+if is_debug_ui_enabled():
+    app.include_router(debug_router)
 
 _SHARED_CHECKPOINTER = build_default_checkpointer(
     "ai_gm_checkpoints.sqlite",

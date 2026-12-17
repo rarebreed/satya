@@ -58,15 +58,19 @@ fn normalize_authority_for_scheme(authority: &str, scheme: &str) -> String {
 }
 
 fn resolve_request_authority(headers: &HeaderMap, uri_authority: Option<&str>) -> String {
-    if crate::rate_limit::trusted_proxy_hops() > 0
-        && let Some(xfh) = headers
-            .get("x-forwarded-host")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').next())
+    let hops = crate::rate_limit::trusted_proxy_hops();
+    if hops > 0
+        && let Some(xfh_raw) = headers.get("x-forwarded-host").and_then(|v| v.to_str().ok())
+    {
+        let hosts: Vec<String> = xfh_raw
+            .split(',')
             .map(|s| s.trim().to_ascii_lowercase())
             .filter(|s| !s.is_empty())
-    {
-        return xfh;
+            .collect();
+        if !hosts.is_empty() {
+            let idx = hosts.len().saturating_sub(hops);
+            return hosts[idx].clone();
+        }
     }
     if let Some(host) = headers
         .get(header::HOST)
@@ -202,7 +206,7 @@ pub async fn security_headers_middleware(
         header::HeaderName::from_static("content-security-policy"),
         HeaderValue::from_static(
             "default-src 'self'; \
-             script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' https://accounts.google.com https://apis.google.com; \
+             script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com https://apis.google.com; \
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
              font-src 'self' https://fonts.gstatic.com; \
              img-src 'self' data: blob: https:; \

@@ -317,28 +317,172 @@ impl AuthAndSessionManager {
         self.set_user_plan_tier(params.user_id, effective_tier).await
     }
 
-    /// Records a billing webhook `event_id` idempotently. Returns `true` if newly recorded,
-    /// or `false` if this `event_id` was already processed earlier.
+    /// Records a billing webhook `event_id` idempotently scoped by `(provider, event_id)`.
+    /// Returns `true` if newly recorded, or `false` if already processed earlier.
     pub async fn record_webhook_event_if_new(
         &self,
         event_id: &str,
         provider: &str,
         event_type: &str,
     ) -> anyhow::Result<bool> {
+        let mut tx = self.db_pool.begin().await?;
+        let is_new = Self::record_webhook_event_in_tx(&mut tx, event_id, provider, event_type).await?;
+        tx.commit().await?;
+        Ok(is_new)
+    }
+
+    /// Transactional helper recording `(provider, event_id)` in `billing_webhook_events`.
+    pub async fn record_webhook_event_in_tx(
+        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        event_id: &str,
+        provider: &str,
+        event_type: &str,
+    ) -> anyhow::Result<bool> {
         let now_us = Utc::now().timestamp_micros();
+        let composite_id = format!("{}:{}", provider.trim().to_ascii_lowercase(), event_id.trim());
         let res = sqlx::query(
             r#"
             INSERT OR IGNORE INTO billing_webhook_events (event_id, provider, event_type, processed_at_us)
             VALUES (?1, ?2, ?3, ?4)
             "#,
         )
-        .bind(event_id.trim())
+        .bind(&composite_id)
         .bind(provider.trim())
         .bind(event_type.trim())
         .bind(now_us)
-        .execute(&self.db_pool)
+        .execute(&mut **tx)
         .await?;
         Ok(res.rows_affected() > 0)
+    }
+
+    /// Updates in-memory user and auth-token caches to match a committed `plan_tier`.
+    pub async fn sync_user_plan_tier_cache(&self, user_id: &str, plan_tier: PlanTier) {
+        {
+            let mut guard = self.users_by_username.write().await;
+            if let Some(acct) = guard.values_mut().find(|u| u.user_id == user_id) {
+                acct.plan_tier = plan_tier;
+            }
+        }
+        let mut tokens = self.auth_tokens.write().await;
+        for entry in tokens.values_mut() {
+            if entry.account.user_id == user_id {
+                entry.account.plan_tier = plan_tier;
+            }
+        }
+    }
+
+    /// Upserts a subscription and `users.plan_tier` strictly inside `tx`, rejecting stale
+    /// out-of-order events when `event_ts_us` is older than `subscriptions.updated_at_us`.
+    /// Callers must call [`Self::sync_user_plan_tier_cache`] after `tx.commit()`.
+    pub async fn upsert_subscription_in_tx(
+        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        params: UpsertSubscriptionParams<'_>,
+        event_ts_us: Option<i64>,
+    ) -> anyhow::Result<(PlanTier, bool)> {
+        if let Some(ev_ts) = event_ts_us {
+            let prev_ts: Option<i64> = sqlx::query_scalar(
+                "SELECT updated_at_us FROM subscriptions WHERE user_id = ?1",
+            )
+            .bind(params.user_id)
+            .fetch_optional(&mut **tx)
+            .await?;
+            if prev_ts.is_some_and(|existing| existing > ev_ts) {
+                return Ok((params.plan_tier, false));
+            }
+        }
+        let effective_tier = match params.status {
+            SubscriptionStatus::Canceled | SubscriptionStatus::None => PlanTier::Free,
+            SubscriptionStatus::Active
+            | SubscriptionStatus::Trialing
+            | SubscriptionStatus::PastDue => params.plan_tier,
+        };
+        let write_ts = event_ts_us.unwrap_or_else(|| Utc::now().timestamp_micros());
+        sqlx::query(
+            r#"
+            INSERT INTO subscriptions (
+                user_id, provider, external_customer_id, external_subscription_id,
+                plan_tier, status, current_period_end_us, updated_at_us
+            )
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            ON CONFLICT(user_id) DO UPDATE SET
+                provider = excluded.provider,
+                external_customer_id = COALESCE(excluded.external_customer_id, subscriptions.external_customer_id),
+                external_subscription_id = COALESCE(excluded.external_subscription_id, subscriptions.external_subscription_id),
+                plan_tier = excluded.plan_tier,
+                status = excluded.status,
+                current_period_end_us = excluded.current_period_end_us,
+                updated_at_us = excluded.updated_at_us
+            "#,
+        )
+        .bind(params.user_id)
+        .bind(params.provider)
+        .bind(params.external_customer_id)
+        .bind(params.external_subscription_id)
+        .bind(effective_tier.as_db_str())
+        .bind(params.status.as_db_str())
+        .bind(params.current_period_end_us)
+        .bind(write_ts)
+        .execute(&mut **tx)
+        .await?;
+
+        sqlx::query("UPDATE users SET plan_tier = ?1 WHERE user_id = ?2")
+            .bind(effective_tier.as_db_str())
+            .bind(params.user_id)
+            .execute(&mut **tx)
+            .await?;
+
+        Ok((effective_tier, true))
+    }
+
+    /// Grants or refreshes a `.satyapack` module entitlement inside an active SQLite transaction `tx`.
+    pub async fn grant_module_entitlement_in_tx(
+        tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+        user_id: &str,
+        pack_id: &str,
+        license_source: &str,
+        expires_at_us: Option<i64>,
+    ) -> anyhow::Result<ModuleEntitlementRecord> {
+        let norm_pack = pack_id.trim().to_ascii_lowercase();
+        if norm_pack.is_empty() {
+            anyhow::bail!("pack_id cannot be empty");
+        }
+        let now_us = Utc::now().timestamp_micros();
+        sqlx::query(
+            r#"
+            INSERT INTO module_entitlements (user_id, pack_id, license_source, granted_at_us, expires_at_us)
+            VALUES (?1, ?2, ?3, ?4, ?5)
+            ON CONFLICT(user_id, pack_id) DO UPDATE SET
+                license_source = excluded.license_source,
+                granted_at_us = excluded.granted_at_us,
+                expires_at_us = excluded.expires_at_us
+            "#,
+        )
+        .bind(user_id)
+        .bind(&norm_pack)
+        .bind(license_source.trim())
+        .bind(now_us)
+        .bind(expires_at_us)
+        .execute(&mut **tx)
+        .await?;
+
+        Ok(ModuleEntitlementRecord {
+            pack_id: norm_pack,
+            license_source: license_source.trim().to_string(),
+            granted_at_us: now_us,
+            expires_at_us,
+        })
+    }
+
+    /// Returns total uploaded character asset bytes currently persisted for `user_id`.
+    pub async fn total_character_asset_bytes(&self, user_id: &str) -> u64 {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COALESCE(SUM(size_bytes), 0) FROM character_assets WHERE owner_user_id = ?1",
+        )
+        .bind(user_id)
+        .fetch_one(&self.db_pool)
+        .await
+        .unwrap_or(0)
+        .max(0) as u64
     }
 
     /// Grants or refreshes a `.satyapack` module entitlement for `user_id`.

@@ -75,11 +75,7 @@ async fn main() -> anyhow::Result<()> {
         satya_signaling::tls::serve_https(listener, app, bundle.acceptor).await?;
     } else {
         info!("Satya WebRTC & Apache Iggy Event Server listening on http://{addr}");
-        axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .await?;
+        satya_signaling::tls::serve_http_bounded(listener, app).await?;
     }
     Ok(())
 }

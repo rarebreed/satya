@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 from collections.abc import AsyncIterator
 import hashlib
 import hmac
 import json
 import os
 from pathlib import Path
+import secrets
+import threading
+import time
 from typing import Any, Final
 from urllib.parse import urlparse
 
@@ -79,22 +83,82 @@ def _require_debug_enabled() -> None:
 
 
 _DEBUG_SESSION_COOKIE: Final[str] = "satya_debug_session"
+_DEBUG_SESSION_TTL_SECS: Final[float] = 8 * 3600.0
+_DEBUG_MAX_SESSIONS: Final[int] = 256
+_DEBUG_AUTH_WINDOW_SECS: Final[float] = 60.0
+_DEBUG_AUTH_MAX_FAILURES: Final[int] = 10
+
+_DEBUG_SESSION_LOCK = threading.Lock()
+_DEBUG_SESSIONS: OrderedDict[str, tuple[str, float]] = OrderedDict()
+_DEBUG_AUTH_FAILURES: dict[str, list[float]] = {}
 
 
-def _derive_debug_session_cookie(service_token: str) -> str:
-    """Derive an HMAC session cookie value from the configured service token."""
-    return hmac.new(
-        service_token.encode("utf-8"),
-        b"satya-debug-session-v1",
-        hashlib.sha256,
-    ).hexdigest()
+def _token_digest(service_token: str) -> str:
+    return hashlib.sha256(service_token.encode("utf-8")).hexdigest()
+
+
+def _mint_debug_session_cookie(service_token: str) -> str:
+    """Issue a cryptographically random, TTL-bounded session cookie bound to the current service token."""
+    now = time.monotonic()
+    tok_hash = _token_digest(service_token)
+    sid = secrets.token_urlsafe(32)
+    with _DEBUG_SESSION_LOCK:
+        for old_sid in [k for k, (_, exp) in _DEBUG_SESSIONS.items() if exp <= now]:
+            _DEBUG_SESSIONS.pop(old_sid, None)
+        _DEBUG_SESSIONS[sid] = (tok_hash, now + _DEBUG_SESSION_TTL_SECS)
+        while len(_DEBUG_SESSIONS) > _DEBUG_MAX_SESSIONS:
+            _DEBUG_SESSIONS.popitem(last=False)
+    return sid
+
+
+def _is_valid_debug_session_cookie(cookie_val: str, service_token: str) -> bool:
+    if not cookie_val:
+        return False
+    now = time.monotonic()
+    expected_hash = _token_digest(service_token)
+    with _DEBUG_SESSION_LOCK:
+        entry = _DEBUG_SESSIONS.get(cookie_val)
+        if entry is None:
+            return False
+        stored_hash, expires_at = entry
+        if expires_at <= now or not hmac.compare_digest(stored_hash, expected_hash):
+            _DEBUG_SESSIONS.pop(cookie_val, None)
+            return False
+        _DEBUG_SESSIONS.move_to_end(cookie_val)
+        return True
+
+
+def _revoke_debug_session_cookie(cookie_val: str) -> None:
+    if not cookie_val:
+        return
+    with _DEBUG_SESSION_LOCK:
+        _DEBUG_SESSIONS.pop(cookie_val, None)
+
+
+def _check_and_record_auth_failure(client_ip: str, *, failed: bool) -> None:
+    now = time.monotonic()
+    cutoff = now - _DEBUG_AUTH_WINDOW_SECS
+    with _DEBUG_SESSION_LOCK:
+        recent = [ts for ts in _DEBUG_AUTH_FAILURES.get(client_ip, []) if ts >= cutoff]
+        if len(recent) >= _DEBUG_AUTH_MAX_FAILURES:
+            _DEBUG_AUTH_FAILURES[client_ip] = recent
+            raise HTTPException(
+                status_code=429,
+                detail="Too many failed debug authentication attempts; retry shortly.",
+            )
+        if failed:
+            recent.append(now)
+        if recent:
+            _DEBUG_AUTH_FAILURES[client_ip] = recent
+        else:
+            _DEBUG_AUTH_FAILURES.pop(client_ip, None)
 
 
 def _enforce_same_origin_csrf(request: Request) -> None:
-    """Reject cross-origin/cross-site mutating requests via Fetch Metadata & Origin checks."""
+    """Reject cross-origin/cross-site mutating requests via Fetch Metadata & strict same-origin checks."""
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         sec_fetch = (request.headers.get("sec-fetch-site") or "").strip().lower()
-        if sec_fetch and sec_fetch not in {"same-origin", "same-site", "none"}:
+        if sec_fetch and sec_fetch not in {"same-origin", "none"}:
             raise HTTPException(status_code=403, detail="Cross-site debug API mutation rejected")
         origin = (request.headers.get("origin") or "").strip()
         if origin:
@@ -119,7 +183,6 @@ def _require_debug_api_auth(request: Request) -> None:
     auth_hdr = (request.headers.get("authorization") or "").strip()
     debug_hdr = (request.headers.get("x-satya-debug-token") or "").strip()
     cookie_val = (request.cookies.get(_DEBUG_SESSION_COOKIE) or "").strip()
-    expected_cookie = _derive_debug_session_cookie(expected)
     valid_bearer = auth_hdr.startswith("Bearer ") and hmac.compare_digest(
         auth_hdr[7:].strip().encode("utf-8"),
         expected.encode("utf-8"),
@@ -128,10 +191,7 @@ def _require_debug_api_auth(request: Request) -> None:
         debug_hdr.encode("utf-8"),
         expected.encode("utf-8"),
     )
-    valid_cookie = bool(cookie_val) and hmac.compare_digest(
-        cookie_val.encode("utf-8"),
-        expected_cookie.encode("utf-8"),
-    )
+    valid_cookie = _is_valid_debug_session_cookie(cookie_val, expected)
     if not (valid_bearer or valid_debug_hdr or valid_cookie):
         raise HTTPException(status_code=401, detail="Unauthorized debug API access")
 
@@ -350,17 +410,21 @@ def debug_auth_login(payload: DebugAuthPayload, request: Request) -> JSONRespons
             status_code=503,
             detail="Internal debug token is not configured (set SATYA_AI_GM_SERVICE_TOKEN).",
         )
+    client_ip = (request.client.host if request.client else "") or "local"
+    _check_and_record_auth_failure(client_ip, failed=False)
     provided = payload.token.strip()
     if not provided or not hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+        _check_and_record_auth_failure(client_ip, failed=True)
         raise HTTPException(status_code=401, detail="Invalid debug service token")
 
     resp = JSONResponse({"status": "ok"}, headers=dict(_DEBUG_SECURITY_HEADERS))
     resp.set_cookie(
         key=_DEBUG_SESSION_COOKIE,
-        value=_derive_debug_session_cookie(expected),
+        value=_mint_debug_session_cookie(expected),
         httponly=True,
         samesite="strict",
         path="/debug",
+        max_age=int(_DEBUG_SESSION_TTL_SECS),
         secure=(request.url.scheme == "https"),
     )
     return resp
@@ -368,8 +432,9 @@ def debug_auth_login(payload: DebugAuthPayload, request: Request) -> JSONRespons
 
 @router.post("/auth/logout", dependencies=[Depends(_require_debug_enabled)])
 def debug_auth_logout(request: Request) -> JSONResponse:
-    """Clear the HttpOnly debug session cookie."""
+    """Clear and revoke the HttpOnly debug session cookie."""
     _enforce_same_origin_csrf(request)
+    _revoke_debug_session_cookie((request.cookies.get(_DEBUG_SESSION_COOKIE) or "").strip())
     resp = JSONResponse({"status": "ok"}, headers=dict(_DEBUG_SECURITY_HEADERS))
     resp.delete_cookie(key=_DEBUG_SESSION_COOKIE, path="/debug")
     return resp
@@ -389,7 +454,7 @@ def get_debug_topology() -> dict[str, Any]:
         },
         "signaling_url": signaling_base_url(),
         "offline_by_default": True,
-        "trace_dir": str(trace_dir) if trace_dir is not None else None,
+        "trace_persistence_enabled": trace_dir is not None,
     }
 
 
@@ -648,8 +713,13 @@ def run_debug_scenario(payload: DebugScenarioRunPayload) -> JSONResponse:
 
 @_api_router.get("/ollama-logs", dependencies=[Depends(_require_debug_api_auth)])
 def get_debug_ollama_logs(lines: int = 120, high_signal_only: bool = False) -> dict[str, Any]:
-    """Return recent `ollama serve` slot telemetry logs."""
-    return get_recent_ollama_logs(limit=lines, high_signal_only=high_signal_only)
+    """Return recent `ollama serve` slot telemetry logs (without host filesystem paths)."""
+    data = get_recent_ollama_logs(limit=lines, high_signal_only=high_signal_only)
+    sup = dict(data.get("supervisor") or {})
+    sup.pop("log_file", None)
+    sup.pop("source_log_file", None)
+    data["supervisor"] = sup
+    return data
 
 
 router.include_router(_api_router)

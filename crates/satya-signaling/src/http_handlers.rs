@@ -40,6 +40,7 @@ use crate::api_auth::{
 use crate::email_notifier::OutboundEmail;
 use crate::rate_limit::{RateLimitBucket, extract_client_ip};
 use crate::state::SignalingAppState;
+use satya_storage::EmailProviderKind;
 
 fn current_wasm_pkg_version() -> String {
     let wasm_path = std::path::PathBuf::from(crate::resolve_pkg_dir()).join("satya_web_bg.wasm");
@@ -401,7 +402,7 @@ pub async fn request_account_recovery_handler(
                 .email
                 .public_app_url
                 .trim_end_matches('/');
-            let reset_url = format!("{app_url}/?reset_token={}", issued.raw_token);
+            let reset_url = format!("{app_url}/#reset_token={}", issued.raw_token);
             let request_id = format!("rec_{}", uuid::Uuid::now_v7());
             let email_msg = OutboundEmail {
                 to_email: issued.to_email,
@@ -422,10 +423,24 @@ pub async fn request_account_recovery_handler(
                     issued.raw_token,
                 ),
                 request_id: request_id.clone(),
+                redact_body_in_outbox: true,
             };
-            let delivery_channel = match state.email_notifier.send_email(&email_msg).await {
-                Ok(res) => res.channel,
-                Err(_) => DeliveryChannel::EmailFailed,
+            let email_cfg = &state.storage.config().email;
+            let uses_remote_http =
+                email_cfg.enabled && email_cfg.provider != EmailProviderKind::LocalOutbox;
+            let delivery_channel = if uses_remote_http {
+                // Dispatch external HTTP email asynchronously so response timing never reveals
+                // whether an account/email exists.
+                let notifier = state.email_notifier.clone();
+                tokio::spawn(async move {
+                    let _ = notifier.send_email(&email_msg).await;
+                });
+                DeliveryChannel::Email
+            } else {
+                match state.email_notifier.send_email(&email_msg).await {
+                    Ok(res) => res.channel,
+                    Err(_) => DeliveryChannel::EmailFailed,
+                }
             };
             emit_account_security_event(
                 &state,
@@ -543,6 +558,7 @@ pub async fn confirm_password_reset_handler(
         Ok((user, disconnected_sessions)) => {
             state.disconnect_account_sockets(&user.user_id).await;
             state.disconnect_user_session_sockets(&user.user_id).await;
+            state.ai_agent_bridge.revoke_user_tokens(&user.user_id).await;
             for summary in &disconnected_sessions {
                 state
                     .process_session_disconnect(
@@ -722,6 +738,10 @@ pub async fn create_session_handler(
                 return Err(ApiError::bad_request(msg));
             }
         };
+
+    // Clear any stale pre-existing bridge tokens or guardrail state for this session ID.
+    let _ = state.ai_agent_bridge.revoke_session(&req.session_id).await;
+    state.ai_guardrails.clear_session(&req.session_id).await;
 
     if req.session_mode == SessionMode::Ttrpg && req.enable_ai_gm {
         let ai_defaults = &state.storage.config().ai_gm;
@@ -1084,14 +1104,59 @@ pub struct AdminSetRoleResponse {
 /// (requires [`AccountRole::Admin`]).
 pub async fn admin_set_user_role_handler(
     State(state): State<Arc<SignalingAppState>>,
-    _admin: AdminUser,
+    AdminUser(admin): AdminUser,
     Json(req): Json<AdminSetUserRoleRequest>,
 ) -> Result<Json<AdminSetRoleResponse>, ApiError> {
     let updated = state
         .auth
         .set_user_account_role(&req.username, req.account_role)
         .await
-        .map_err(|e| ApiError::not_found(e.to_string()))?;
+        .map_err(|e| {
+            let msg = e.to_string();
+            if msg.contains("last remaining Admin") {
+                ApiError::conflict(msg)
+            } else {
+                ApiError::not_found(msg)
+            }
+        })?;
+
+    if updated.account_role == AccountRole::User {
+        state.ai_agent_bridge.revoke_user_tokens(&updated.user_id).await;
+    }
+    tracing::warn!(
+        admin_user_id = %admin.user_id,
+        target_user_id = %updated.user_id,
+        target_username = %updated.username,
+        new_role = %updated.account_role.as_db_str(),
+        "Admin updated user account role"
+    );
+    if let Ok(meta) = state.storage.registry().build_metadata(
+        state.next_seq(),
+        subjects::SESSION_LOG,
+        1,
+        "admin-audit",
+        SessionMode::Ttrpg,
+    ) {
+        let log_ev = satya_schema::SessionLogEvent {
+            metadata: meta,
+            log_id: format!("log_{}", uuid::Uuid::now_v7()),
+            level: satya_schema::LogLevel::Warn,
+            service_name: "satya-signaling".to_string(),
+            actor: Some(admin.as_participant(SessionRole::Host, None)),
+            trace_id: None,
+            span_id: None,
+            parent_span_id: None,
+            lineage_id: None,
+            parent_lineage_ids: Vec::new(),
+            log_line: format!(
+                "ADMIN_ROLE_CHANGE actor={} target={} new_role={}",
+                admin.user_id,
+                updated.user_id,
+                updated.account_role.as_db_str()
+            ),
+        };
+        let _ = state.storage.log_session_log(&log_ev).await;
+    }
 
     Ok(Json(AdminSetRoleResponse {
         status: "updated",

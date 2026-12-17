@@ -23,6 +23,7 @@ from typing import Any
 from satya_py import combat as _combat, dice as _dice, rules as _rules, tech as _tech
 
 from satya_ml.ai_gm.rolls import roll_2d20_pairs
+from satya_ml.signaling_client import build_signaling_url
 from satya_ml.ai_gm.tools import (
     _gm_headers,
     _http_get_json,
@@ -269,7 +270,21 @@ def fetch_player_context_from_signaling(
     player_user_id: str,
 ) -> dict[str, Any] | None:
     """Fetch player-scoped context from `GET /api/player-ai/sessions/{session_id}/context?user_id={player_user_id}`."""
-    url = f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/context?user_id={player_user_id}"
+    base = _signaling_base_url()
+    if not base:
+        return None
+    try:
+        url = build_signaling_url(
+            base,
+            "api",
+            "player-ai",
+            "sessions",
+            session_id,
+            "context",
+            query={"user_id": player_user_id},
+        )
+    except ValueError:
+        return None
     remote = _http_get_json(url, timeout=2.5)
     if isinstance(remote, dict) and not remote.get("error"):
         return set_player_session_context(session_id, player_user_id, remote)
@@ -359,7 +374,7 @@ def roll_player_d20_action(
     }
 
     remote, status_code, err_body = _http_post_json_detailed(
-        f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/roll",
+        build_signaling_url(_signaling_base_url(), "api", "player-ai", "sessions", session_id, "roll"),
         payload,
         timeout=3.0,
     )
@@ -519,7 +534,7 @@ def toggle_player_door(
         "side": norm_side,
     }
     remote, status_code, err_body = _http_post_json_detailed(
-        f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/door",
+        build_signaling_url(_signaling_base_url(), "api", "player-ai", "sessions", session_id, "door"),
         payload,
         timeout=3.0,
     )
@@ -559,7 +574,7 @@ def send_player_chat(
         "auto_trigger_gm": bool(auto_trigger_gm),
     }
     remote, status_code, err_body = _http_post_json_detailed(
-        f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/chat",
+        build_signaling_url(_signaling_base_url(), "api", "player-ai", "sessions", session_id, "chat"),
         payload,
         timeout=3.0,
     )

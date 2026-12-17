@@ -15,13 +15,14 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Header
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from satya_ml.agent_server import (
     BaseTurnEventPayload,
     BodySizeLimitMiddleware,
     SessionLockPool,
     resolve_turn_llm_config,
+    validate_identifier_slug,
     verify_service_auth,
 )
 from satya_ml.ai_gm.models import redact_api_key
@@ -92,6 +93,11 @@ class AiPlayerTurnEventPayload(BaseTurnEventPayload):
     active_map: dict[str, Any] | None = None
     scene_prompt: str | None = None
     auto_trigger_gm: bool = True
+
+    @field_validator("player_user_id")
+    @classmethod
+    def _validate_player_user_id(cls, value: str) -> str:
+        return validate_identifier_slug(value, "player_user_id")
 
 
 def _verify_service_auth(authorization: str | None) -> None:
@@ -247,7 +253,8 @@ app = FastAPI(
 )
 app.add_middleware(BodySizeLimitMiddleware, max_body_bytes=4 * 1024 * 1024)
 app.include_router(router)
-app.include_router(debug_router)
+if is_debug_ui_enabled():
+    app.include_router(debug_router)
 
 
 @app.get("/health")

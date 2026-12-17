@@ -37,8 +37,7 @@ pub async fn upsert_session_npc_row(
             sheet_json, is_persistent, updated_at_us,
             disposition, faction_id, immediate_agenda, core_drive, dual_psyche_wedge_hint
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
-        ON CONFLICT(character_id) DO UPDATE SET
-            session_id = excluded.session_id,
+        ON CONFLICT(session_id, character_id) DO UPDATE SET
             campaign_tag = CASE WHEN excluded.campaign_tag != '' THEN excluded.campaign_tag ELSE session_npcs.campaign_tag END,
             character_name = excluded.character_name,
             callsign_or_role = excluded.callsign_or_role,
@@ -56,6 +55,7 @@ pub async fn upsert_session_npc_row(
             immediate_agenda = excluded.immediate_agenda,
             core_drive = COALESCE(excluded.core_drive, session_npcs.core_drive),
             dual_psyche_wedge_hint = COALESCE(excluded.dual_psyche_wedge_hint, session_npcs.dual_psyche_wedge_hint)
+        WHERE session_npcs.owner_user_id = excluded.owner_user_id
         "#,
     )
     .bind(&entry.character_id)
@@ -83,28 +83,47 @@ pub async fn upsert_session_npc_row(
     Ok(())
 }
 
-/// Finds existing `character_id`s matching `character_name` in `sid` or persistent `campaign_tag`,
-/// ordered most-recently-updated first.
+/// Finds existing `character_id`s matching `character_name` in `sid` or owner-scoped persistent
+/// `campaign_tag`, ordered most-recently-updated first.
 pub async fn find_npc_ids_by_name(
     pool: &SqlitePool,
     sid: &str,
     campaign_tag: &str,
+    owner_uid: Option<&str>,
     character_name: &str,
 ) -> Vec<String> {
-    sqlx::query_scalar::<_, String>(
-        r#"
-        SELECT character_id FROM session_npcs
-        WHERE (session_id = ?1 OR (campaign_tag = ?2 COLLATE NOCASE AND is_persistent = 1))
-          AND LOWER(TRIM(character_name)) = LOWER(TRIM(?3))
-        ORDER BY updated_at_us DESC
-        "#,
-    )
-    .bind(sid)
-    .bind(campaign_tag)
-    .bind(character_name)
-    .fetch_all(pool)
-    .await
-    .unwrap_or_default()
+    if let Some(uid) = owner_uid {
+        sqlx::query_scalar::<_, String>(
+            r#"
+            SELECT character_id FROM session_npcs
+            WHERE (session_id = ?1
+                   OR (campaign_tag = ?2 COLLATE NOCASE AND is_persistent = 1 AND owner_user_id = ?4))
+              AND LOWER(TRIM(character_name)) = LOWER(TRIM(?3))
+            ORDER BY updated_at_us DESC
+            "#,
+        )
+        .bind(sid)
+        .bind(campaign_tag)
+        .bind(character_name)
+        .bind(uid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default()
+    } else {
+        sqlx::query_scalar::<_, String>(
+            r#"
+            SELECT character_id FROM session_npcs
+            WHERE session_id = ?1
+              AND LOWER(TRIM(character_name)) = LOWER(TRIM(?2))
+            ORDER BY updated_at_us DESC
+            "#,
+        )
+        .bind(sid)
+        .bind(character_name)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default()
+    }
 }
 
 /// Binds a stamped NPC [`CharacterSheetRecord`] into `characters` and `session_characters`
@@ -132,6 +151,7 @@ pub async fn upsert_npc_sheet_binding(
             signature_hex       = excluded.signature_hex,
             sheet_json          = excluded.sheet_json,
             updated_at_us       = excluded.updated_at_us
+        WHERE characters.owner_user_id = excluded.owner_user_id
         "#,
     )
     .bind(&ch.character_id)
@@ -167,22 +187,37 @@ pub async fn upsert_npc_sheet_binding(
 }
 
 /// Fetches a single NPC row `(row_session_id, row_campaign_tag, SessionNpcEntry)` by `character_id`
-/// for editing (`can_see_gm = true`).
+/// scoped to `sid` (or owner-matched persistent `campaign_tag`) for editing (`can_see_gm = true`).
 pub async fn load_npc_row_for_edit(
     pool: &SqlitePool,
     sid: &str,
+    owner_uid: Option<&str>,
     character_id: &str,
 ) -> Option<(String, String, SessionNpcEntry)> {
-    let sql = format!(
-        "SELECT session_id, campaign_tag, {NPC_SELECT_COLS} FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE) LIMIT 1"
-    );
-    let row = sqlx::query(&sql)
-        .bind(character_id)
-        .bind(sid)
-        .fetch_optional(pool)
-        .await
-        .ok()
-        .flatten()?;
+    let row = if let Some(uid) = owner_uid {
+        let sql = format!(
+            "SELECT session_id, campaign_tag, {NPC_SELECT_COLS} FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR (campaign_tag = ?2 COLLATE NOCASE AND owner_user_id = ?3)) LIMIT 1"
+        );
+        sqlx::query(&sql)
+            .bind(character_id)
+            .bind(sid)
+            .bind(uid)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()?
+    } else {
+        let sql = format!(
+            "SELECT session_id, campaign_tag, {NPC_SELECT_COLS} FROM session_npcs WHERE character_id = ?1 AND session_id = ?2 LIMIT 1"
+        );
+        sqlx::query(&sql)
+            .bind(character_id)
+            .bind(sid)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten()?
+    };
     let r_sid = row
         .get_opt_nonempty_str("session_id")
         .unwrap_or_else(|| sid.to_string());
@@ -192,21 +227,34 @@ pub async fn load_npc_row_for_edit(
     Some((r_sid, r_ctag, decode_npc_row(&row, true)))
 }
 
-/// Propagates `is_persistent` across all same-name NPC rows for `sid` / `campaign_tag`.
+/// Propagates `is_persistent` across all same-name NPC rows owned by `owner_uid` in `sid` / `campaign_tag`.
 pub async fn sync_npc_persistence_by_name(
     pool: &SqlitePool,
     sid: &str,
+    owner_uid: Option<&str>,
     character_name: &str,
     is_persistent: bool,
 ) -> anyhow::Result<()> {
-    sqlx::query(
-        "UPDATE session_npcs SET is_persistent = ?1 WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?2)) AND (session_id = ?3 OR campaign_tag = ?3 COLLATE NOCASE)",
-    )
-    .bind(i32::from(is_persistent))
-    .bind(character_name)
-    .bind(sid)
-    .execute(pool)
-    .await?;
+    if let Some(uid) = owner_uid {
+        sqlx::query(
+            "UPDATE session_npcs SET is_persistent = ?1 WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?2)) AND (session_id = ?3 OR (campaign_tag = ?3 COLLATE NOCASE AND owner_user_id = ?4))",
+        )
+        .bind(i32::from(is_persistent))
+        .bind(character_name)
+        .bind(sid)
+        .bind(uid)
+        .execute(pool)
+        .await?;
+    } else {
+        sqlx::query(
+            "UPDATE session_npcs SET is_persistent = ?1 WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?2)) AND session_id = ?3",
+        )
+        .bind(i32::from(is_persistent))
+        .bind(character_name)
+        .bind(sid)
+        .execute(pool)
+        .await?;
+    }
     Ok(())
 }
 
@@ -214,23 +262,53 @@ pub async fn sync_npc_persistence_by_name(
 pub async fn collect_npc_delete_targets(
     pool: &SqlitePool,
     sid: &str,
+    owner_uid: Option<&str>,
     character_id: &str,
 ) -> Vec<String> {
     let mut target_ids = vec![character_id.to_string()];
-    if let Ok(Some(npc_name)) = sqlx::query_scalar::<_, String>(
-        "SELECT character_name FROM session_npcs WHERE character_id = ?1",
-    )
-    .bind(character_id)
-    .fetch_optional(pool)
-    .await
-        && let Ok(dup_ids) = sqlx::query_scalar::<_, String>(
-            "SELECT character_id FROM session_npcs WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?1)) AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE)",
+    let npc_name_opt = if let Some(uid) = owner_uid {
+        sqlx::query_scalar::<_, String>(
+            "SELECT character_name FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR (campaign_tag = ?2 COLLATE NOCASE AND owner_user_id = ?3)) LIMIT 1",
         )
-        .bind(&npc_name)
+        .bind(character_id)
         .bind(sid)
-        .fetch_all(pool)
+        .bind(uid)
+        .fetch_optional(pool)
         .await
-    {
+        .ok()
+        .flatten()
+    } else {
+        sqlx::query_scalar::<_, String>(
+            "SELECT character_name FROM session_npcs WHERE character_id = ?1 AND session_id = ?2 LIMIT 1",
+        )
+        .bind(character_id)
+        .bind(sid)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+    };
+    if let Some(npc_name) = npc_name_opt {
+        let dup_ids = if let Some(uid) = owner_uid {
+            sqlx::query_scalar::<_, String>(
+                "SELECT character_id FROM session_npcs WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?1)) AND (session_id = ?2 OR (campaign_tag = ?2 COLLATE NOCASE AND owner_user_id = ?3))",
+            )
+            .bind(&npc_name)
+            .bind(sid)
+            .bind(uid)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default()
+        } else {
+            sqlx::query_scalar::<_, String>(
+                "SELECT character_id FROM session_npcs WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?1)) AND session_id = ?2",
+            )
+            .bind(&npc_name)
+            .bind(sid)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default()
+        };
         for id in dup_ids {
             if !target_ids.contains(&id) {
                 target_ids.push(id);
@@ -245,20 +323,32 @@ pub async fn collect_npc_delete_targets(
 pub async fn delete_npc_records_by_id(
     auth: &AuthAndSessionManager,
     sid: &str,
+    owner_uid: Option<&str>,
     caller_uid: Option<&str>,
     is_gm_service: bool,
     character_id: &str,
 ) -> bool {
     let pool = auth.db_pool();
-    let deleted = sqlx::query(
-        "DELETE FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE)",
-    )
-    .bind(character_id)
-    .bind(sid)
-    .execute(pool)
-    .await
-    .map(|r| r.rows_affected() > 0)
-    .unwrap_or(false);
+    let deleted = if let Some(uid) = owner_uid {
+        sqlx::query(
+            "DELETE FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR (campaign_tag = ?2 COLLATE NOCASE AND owner_user_id = ?3))",
+        )
+        .bind(character_id)
+        .bind(sid)
+        .bind(uid)
+        .execute(pool)
+        .await
+        .map(|r| r.rows_affected() > 0)
+        .unwrap_or(false)
+    } else {
+        sqlx::query("DELETE FROM session_npcs WHERE character_id = ?1 AND session_id = ?2")
+            .bind(character_id)
+            .bind(sid)
+            .execute(pool)
+            .await
+            .map(|r| r.rows_affected() > 0)
+            .unwrap_or(false)
+    };
     let _ = sqlx::query(
         "DELETE FROM session_characters WHERE session_id = ?1 AND (user_id = ?2 OR character_id = ?3)",
     )
@@ -342,16 +432,25 @@ pub fn decode_npc_row(row: &sqlx::sqlite::SqliteRow, can_see_gm: bool) -> Sessio
     )
 }
 
-/// Queries all deduplicated session/campaign NPC rows for `sid`, applying `can_see_gm` redaction.
+/// Queries all deduplicated session/campaign NPC rows for `sid`, scoping `campaign_tag`
+/// matches to `owner_uid` and applying `can_see_gm` redaction.
 pub async fn query_session_npc_rows(
     pool: &SqlitePool,
     sid: &str,
+    owner_uid: Option<&str>,
     can_see_gm: bool,
 ) -> anyhow::Result<Vec<SessionNpcEntry>> {
-    let sql = format!(
-        "SELECT {NPC_SELECT_COLS} FROM session_npcs WHERE session_id = ?1 OR (campaign_tag = ?1 COLLATE NOCASE AND is_persistent = 1) ORDER BY updated_at_us DESC"
-    );
-    let rows = sqlx::query(&sql).bind(sid).fetch_all(pool).await?;
+    let rows = if let Some(uid) = owner_uid {
+        let sql = format!(
+            "SELECT {NPC_SELECT_COLS} FROM session_npcs WHERE session_id = ?1 OR (campaign_tag = ?1 COLLATE NOCASE AND is_persistent = 1 AND owner_user_id = ?2) ORDER BY updated_at_us DESC"
+        );
+        sqlx::query(&sql).bind(sid).bind(uid).fetch_all(pool).await?
+    } else {
+        let sql = format!(
+            "SELECT {NPC_SELECT_COLS} FROM session_npcs WHERE session_id = ?1 ORDER BY updated_at_us DESC"
+        );
+        sqlx::query(&sql).bind(sid).fetch_all(pool).await?
+    };
 
     let mut seen_names = HashSet::new();
     let mut npcs = Vec::with_capacity(rows.len());

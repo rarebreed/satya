@@ -247,6 +247,9 @@ def _sql_escape(value: str) -> str:
     return value.replace("'", "''")
 
 
+_ALLOWED_CORPORA: frozenset[str] = frozenset({"ttrpg_rules", "campaign_lore", "rust_engine"})
+
+
 def _build_visibility_and_corpus_filter(
     *,
     corpora: Sequence[str] | None,
@@ -254,6 +257,9 @@ def _build_visibility_and_corpus_filter(
 ) -> str:
     clauses: list[str] = []
     if corpora:
+        invalid = [c for c in corpora if str(c) not in _ALLOWED_CORPORA]
+        if invalid:
+            raise ValueError(f"Unsupported RAG corpora requested: {invalid!r}")
         escaped = ", ".join(f"'{_sql_escape(c)}'" for c in corpora)
         clauses.append(f"corpus IN ({escaped})")
     if caller_role.strip().lower() != "gm":
@@ -448,7 +454,7 @@ class SatyaHybridRagIndex:
         query: str,
         *,
         corpora: Sequence[str] | None = None,
-        caller_role: str = "gm",
+        caller_role: str = "player",
         arc_stage: str = "ARC_3",
         top_k: int = 5,
         include_linked_rust: bool = False,
@@ -611,7 +617,7 @@ class SatyaHybridRagIndex:
         self,
         chunk_ids: Sequence[str],
         *,
-        caller_role: str = "gm",
+        caller_role: str = "player",
     ) -> list[dict[str, Any]]:
         """Fetch full-prose chunk records by `chunk_id` while enforcing caller visibility."""
         wanted = [str(cid).strip() for cid in chunk_ids if str(cid).strip()]

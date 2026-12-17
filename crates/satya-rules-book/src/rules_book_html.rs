@@ -637,6 +637,54 @@ fn parse_standalone_markdown_image(trimmed: &str) -> Option<(String, String)> {
     }
 }
 
+const MAX_MARKDOWN_INLINE_DEPTH: usize = 16;
+
+/// Validates that an `<img src>` URL in chat or rules Markdown is same-origin or a safe raster
+/// `data:image/(png|jpeg|webp);base64,` URI (blocking arbitrary external `http(s)://` image beacons).
+pub(crate) fn is_safe_markdown_image_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 4096
+        || trimmed.chars().any(char::is_control)
+        || trimmed.contains("..")
+        || trimmed.starts_with("//")
+    {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("data:image/png;base64,")
+        || lower.starts_with("data:image/jpeg;base64,")
+        || lower.starts_with("data:image/webp;base64,")
+    {
+        return trimmed
+            .split_once(',')
+            .is_some_and(|(_, b64)| !b64.is_empty() && b64.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=')));
+    }
+    if lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("javascript:")
+        || lower.starts_with("data:")
+        || lower.starts_with("vbscript:")
+        || lower.starts_with("file:")
+    {
+        return false;
+    }
+    if trimmed.starts_with("/api/characters/")
+        || trimmed.starts_with("/assets/")
+        || trimmed.starts_with("/docs-assets/")
+        || trimmed.starts_with("/maps/")
+        || trimmed.starts_with("/pkg/")
+    {
+        return true;
+    }
+    !trimmed.starts_with('/')
+        && !trimmed
+            .split(['/', '?', '#'])
+            .next()
+            .unwrap_or("")
+            .contains(':')
+}
+
 /// Validates that a Markdown link or image URL does not use an executable/unsafe URI scheme.
 pub(crate) fn is_safe_markdown_url(raw: &str) -> bool {
     let trimmed = raw.trim();
@@ -670,6 +718,13 @@ pub(crate) fn is_safe_markdown_url(raw: &str) -> bool {
 /// Formats inline Markdown syntax (inline code `` `...` ``, display math `$$...$$`, inline math `$...$`,
 /// bold `**...**`, italic `*...*`, images `![alt](src)`, and links `[label](href)`).
 pub fn format_inline_markdown(line: &str) -> String {
+    format_inline_markdown_depth(line, 0)
+}
+
+fn format_inline_markdown_depth(line: &str, inline_depth: usize) -> String {
+    if inline_depth >= MAX_MARKDOWN_INLINE_DEPTH {
+        return escape_html_text(line);
+    }
     let mut result = String::with_capacity(line.len() + 48);
     let chars: Vec<char> = line.chars().collect();
     let mut i = 0;
@@ -721,7 +776,7 @@ pub fn format_inline_markdown(line: &str) -> String {
             let end_idx = i + 3 + end_offset;
             let inner: String = chars[i + 3..end_idx].iter().collect();
             result.push_str("<strong><em>");
-            result.push_str(&format_inline_markdown(&inner));
+            result.push_str(&format_inline_markdown_depth(&inner, inline_depth + 1));
             result.push_str("</em></strong>");
             i = end_idx + 3;
             continue;
@@ -737,7 +792,7 @@ pub fn format_inline_markdown(line: &str) -> String {
             let bold_end = i + 2 + end_offset;
             let inner: String = chars[i + 2..bold_end].iter().collect();
             result.push_str("<strong>");
-            result.push_str(&format_inline_markdown(&inner));
+            result.push_str(&format_inline_markdown_depth(&inner, inline_depth + 1));
             result.push_str("</strong>");
             i = bold_end + 2;
             continue;
@@ -752,7 +807,7 @@ pub fn format_inline_markdown(line: &str) -> String {
             if !chars[em_end - 1].is_whitespace() {
                 let inner: String = chars[i + 1..em_end].iter().collect();
                 result.push_str("<em>");
-                result.push_str(&format_inline_markdown(&inner));
+                result.push_str(&format_inline_markdown_depth(&inner, inline_depth + 1));
                 result.push_str("</em>");
                 i = em_end + 1;
                 continue;
@@ -763,7 +818,7 @@ pub fn format_inline_markdown(line: &str) -> String {
             && let Some((alt, url, next_i)) = parse_bracket_paren(&chars, i + 1)
         {
             let (resolved_src, layout) = resolve_markdown_image_with_layout(&url);
-            if is_safe_markdown_url(&resolved_src) {
+            if is_safe_markdown_image_url(&resolved_src) {
                 result.push_str("<img class=\"rules-image");
                 if let Some(hint) = layout {
                     result.push_str(" rules-image--");
@@ -805,10 +860,10 @@ pub fn format_inline_markdown(line: &str) -> String {
                     result.push_str("');return false;}\"");
                 }
                 result.push('>');
-                result.push_str(&format_inline_markdown(&label));
+                result.push_str(&format_inline_markdown_depth(&label, inline_depth + 1));
                 result.push_str("</a>");
             } else {
-                result.push_str(&format_inline_markdown(&label));
+                result.push_str(&format_inline_markdown_depth(&label, inline_depth + 1));
             }
             i = next_i;
             continue;
@@ -1481,6 +1536,13 @@ pub fn render_rules_markdown_to_html(markdown: &str) -> String {
 
         if let Some((alt, url)) = parse_standalone_markdown_image(trimmed) {
             let (resolved_src, layout) = resolve_markdown_image_with_layout(&url);
+            if !is_safe_markdown_image_url(&resolved_src) {
+                html.push_str("<p>");
+                html.push_str(&escape_html_text(&alt));
+                html.push_str("</p>");
+                i += 1;
+                continue;
+            }
             html.push_str("<figure class=\"rules-figure");
             if let Some(hint) = layout {
                 html.push_str(" rules-figure--");

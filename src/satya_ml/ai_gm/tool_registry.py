@@ -559,10 +559,11 @@ class GmToolRegistry:
             labels.append("ooc_readonly")
             for name in OOC_READONLY_TOOL_NAMES:
                 _add_tool(name)
-        else:
-            labels.append("core")
-            for name in CORE_GM_TOOL_NAMES:
-                _add_tool(name)
+            return bound, labels
+
+        labels.append("core")
+        for name in CORE_GM_TOOL_NAMES:
+            _add_tool(name)
 
         if combat_active and not is_ooc and "combat" in visible_map:
             labels.append("combat")

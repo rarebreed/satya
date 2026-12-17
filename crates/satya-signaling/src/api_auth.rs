@@ -612,8 +612,22 @@ impl SessionAccess {
         true
     }
 
+    /// Returns `true` if `session_id` exists either in live memory or persisted `saved_sessions`.
+    pub async fn session_exists(state: &SignalingAppState, session_id: &str) -> bool {
+        let sid = session_id.trim();
+        if sid.is_empty() {
+            return false;
+        }
+        if state.auth.sessions.read().await.contains_key(sid) {
+            return true;
+        }
+        state.auth.load_saved_session_meta_from_db(sid).await.is_some()
+    }
+
     /// Checks whether `user` may orchestrate AI GM / AI Player configuration or turn stepping
     /// (`Gm`, `Host`, `SoloGm`, `Player`, or the persisted session host/owner or `Admin`).
+    ///
+    /// Always returns `false` when `session_id` does not exist.
     pub async fn can_orchestrate_ai_session(
         state: &SignalingAppState,
         session_id: &str,
@@ -650,7 +664,7 @@ impl SessionAccess {
         if let Some((host_uid, _, _, _)) = state.auth.load_saved_session_meta_from_db(sid).await {
             return host_uid == user.user_id || user.account_role == AccountRole::Admin;
         }
-        user.account_role.can_host_sessions()
+        false
     }
 }
 
@@ -706,9 +720,25 @@ impl SafeAssetMime {
     }
 
     /// Whether this MIME type is safe to serve inline (`true`) vs forcing `attachment` download.
+    ///
+    /// PDFs are served as `attachment` so untrusted PDF scripts never execute on the app origin.
     #[must_use]
     pub const fn safe_inline(self) -> bool {
-        !matches!(self, Self::OctetStream)
+        !matches!(self, Self::OctetStream | Self::Pdf)
+    }
+
+    /// Verifies that `bytes` starts with the expected magic signature for this MIME type.
+    #[must_use]
+    pub fn matches_magic_bytes(self, bytes: &[u8]) -> bool {
+        match self {
+            Self::Png => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+            Self::Jpeg => bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF,
+            Self::Webp => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+            Self::Gif => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+            Self::Pdf => bytes.starts_with(b"%PDF-"),
+            Self::Glb => bytes.starts_with(b"glTF"),
+            Self::OctetStream => true,
+        }
     }
 }
 

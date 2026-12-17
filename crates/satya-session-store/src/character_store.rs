@@ -22,12 +22,41 @@ use crate::error::StoreError;
 use crate::portable_bundle::{LocalBundleKind, write_local_bundle};
 
 static EPHEMERAL_SIGNING_SECRET: OnceLock<[u8; 32]> = OnceLock::new();
+const MIN_CHARACTER_SIGNING_KEY_BYTES: usize = 32;
 
-fn server_signing_secret() -> Vec<u8> {
+fn is_cloud_mode_env() -> bool {
+    std::env::var("SATYA_CLOUD_MODE")
+        .ok()
+        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+}
+
+fn server_signing_secret() -> Result<(String, Vec<u8>), StoreError> {
+    let kid = std::env::var("SATYA_CHARACTER_SIGNING_KEY_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s.len() <= 24 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+        .unwrap_or_else(|| "k1".to_string());
+
     if let Ok(env_secret) = std::env::var("SATYA_CHARACTER_SIGNING_KEY")
         && !env_secret.trim().is_empty()
     {
-        return env_secret.into_bytes();
+        let raw = env_secret.trim().as_bytes().to_vec();
+        if raw.len() < MIN_CHARACTER_SIGNING_KEY_BYTES {
+            if is_cloud_mode_env() {
+                return Err(StoreError::Validation(format!(
+                    "SATYA_CHARACTER_SIGNING_KEY must be at least {MIN_CHARACTER_SIGNING_KEY_BYTES} bytes in cloud mode"
+                )));
+            }
+            tracing::warn!(
+                "SATYA_CHARACTER_SIGNING_KEY is shorter than {MIN_CHARACTER_SIGNING_KEY_BYTES} bytes; use a 256-bit random key in production"
+            );
+        }
+        return Ok((kid, raw));
+    }
+    if is_cloud_mode_env() && !cfg!(test) {
+        return Err(StoreError::Validation(
+            "SATYA_CHARACTER_SIGNING_KEY must be configured when SATYA_CLOUD_MODE=1".to_string(),
+        ));
     }
     let key = EPHEMERAL_SIGNING_SECRET.get_or_init(|| {
         if !cfg!(test) {
@@ -39,13 +68,45 @@ fn server_signing_secret() -> Vec<u8> {
         OsRng.fill_bytes(&mut buf);
         buf
     });
-    key.to_vec()
+    Ok((kid, key.to_vec()))
+}
+
+fn verify_character_signature(
+    provided: &str,
+    active_kid: &str,
+    active_secret: &[u8],
+    content_sha256: &str,
+) -> bool {
+    let expected_raw_hex = hmac_sha256_hex(active_secret, content_sha256.as_bytes());
+    let expected_versioned = format!("v1:{active_kid}:{expected_raw_hex}");
+    if ct_eq_str(provided, &expected_versioned) || ct_eq_str(provided, &expected_raw_hex) {
+        return true;
+    }
+    // Check optional previous keys formatted as "kid:secret,..."
+    if let Ok(prev_raw) = std::env::var("SATYA_CHARACTER_SIGNING_PREVIOUS_KEYS") {
+        for entry in prev_raw.split(',') {
+            let entry = entry.trim();
+            if entry.is_empty() {
+                continue;
+            }
+            if let Some((pkid, psecret)) = entry.split_once(':')
+                && !pkid.trim().is_empty()
+                && !psecret.trim().is_empty()
+            {
+                let prev_hex = hmac_sha256_hex(psecret.trim().as_bytes(), content_sha256.as_bytes());
+                let prev_ver = format!("v1:{}:{prev_hex}", pkid.trim());
+                if ct_eq_str(provided, &prev_ver) || ct_eq_str(provided, &prev_hex) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Computes the canonical SHA-256 content hash over a [`CharacterSheetRecord`]
 /// (zeroing transient signature, audit, and timestamp fields).
-#[must_use]
-pub fn compute_character_content_sha256(record: &CharacterSheetRecord) -> String {
+pub fn compute_character_content_sha256(record: &CharacterSheetRecord) -> Result<String, StoreError> {
     let mut canonical = record.clone();
     canonical.verification_status = CharacterVerificationStatus::VerifiedOfficial;
     canonical.sp_budget_valid = true;
@@ -54,8 +115,10 @@ pub fn compute_character_content_sha256(record: &CharacterSheetRecord) -> String
     canonical.content_sha256.clear();
     canonical.server_signature_hex = None;
     canonical.updated_at_us = 0;
-    let bytes = serde_json::to_vec(&canonical).unwrap_or_default();
-    sha256_hex(&bytes)
+    let bytes = serde_json::to_vec(&canonical).map_err(|e| {
+        StoreError::Validation(format!("Character sheet contains non-serializable values: {e}"))
+    })?;
+    Ok(sha256_hex(&bytes))
 }
 
 /// Audits a [`CharacterSheetRecord`] using `satya-engine-character` and either:
@@ -66,10 +129,25 @@ pub fn audit_and_stamp_character_record(record: &mut CharacterSheetRecord, sign_
     record.sp_budget_valid = report.sp_budget_valid;
     record.dag_prereqs_valid = report.dag_prereqs_valid;
     record.audit_violations = report.violations.clone();
-    record.content_sha256 = compute_character_content_sha256(record);
+    let Ok(content_hash) = compute_character_content_sha256(record) else {
+        record.content_sha256.clear();
+        record.verification_status = CharacterVerificationStatus::TamperedOrOverBudget;
+        record.server_signature_hex = None;
+        return;
+    };
+    record.content_sha256 = content_hash;
 
-    let secret = server_signing_secret();
-    let expected_sig = hmac_sha256_hex(&secret, record.content_sha256.as_bytes());
+    let Ok((kid, secret)) = server_signing_secret() else {
+        record.verification_status = if report.is_legal {
+            CharacterVerificationStatus::LegalCustom
+        } else {
+            CharacterVerificationStatus::TamperedOrOverBudget
+        };
+        record.server_signature_hex = None;
+        return;
+    };
+    let sig_hex = hmac_sha256_hex(&secret, record.content_sha256.as_bytes());
+    let expected_sig = format!("v1:{kid}:{sig_hex}");
 
     if !report.is_legal {
         record.verification_status = CharacterVerificationStatus::TamperedOrOverBudget;
@@ -80,7 +158,7 @@ pub fn audit_and_stamp_character_record(record: &mut CharacterSheetRecord, sign_
     } else if record
         .server_signature_hex
         .as_deref()
-        .is_some_and(|sig| ct_eq_str(sig, &expected_sig))
+        .is_some_and(|sig| verify_character_signature(sig, &kid, &secret, &record.content_sha256))
     {
         record.verification_status = CharacterVerificationStatus::VerifiedOfficial;
     } else {

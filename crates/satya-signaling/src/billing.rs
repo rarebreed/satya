@@ -8,16 +8,19 @@ use std::sync::Arc;
 
 use axum::{Json, extract::State};
 #[cfg(feature = "cloud")]
-use axum::{body::Bytes, http::HeaderMap};
+use axum::{body::Bytes, extract::ConnectInfo, http::HeaderMap};
 #[cfg(feature = "cloud")]
 use chrono::Utc;
 use satya_schema::{
-    AccountEntitlementsResponse, AdminUpdateEntitlementRequest, PlanTier, SubscriptionStatus,
+    AccountEntitlementsResponse, AdminUpdateEntitlementRequest, PlanTier, SessionMode, SessionRole,
+    SubscriptionStatus, subjects,
 };
 use satya_session_store::{UpsertSubscriptionParams, UserAccount, ct_eq_str, hmac_sha256_hex};
 use serde_json::json;
 
 use crate::api_auth::{AdminUser, ApiError, AuthUser};
+#[cfg(feature = "cloud")]
+use crate::rate_limit::{RateLimitBucket, extract_client_ip};
 use crate::state::SignalingAppState;
 
 /// Replay window (`5 minutes`) enforced on signed Paddle and Stripe webhooks.
@@ -88,7 +91,7 @@ fn verify_hmac_timestamped_signature(
     }
     let (ts_raw, ts, sigs) =
         parse_kv_signature_header(header, scheme.delimiter, scheme.ts_key, scheme.sig_key)?;
-    if (now_unix_secs - ts).abs() > WEBHOOK_REPLAY_TOLERANCE_SECS {
+    if now_unix_secs.abs_diff(ts) > WEBHOOK_REPLAY_TOLERANCE_SECS as u64 {
         return Err("Webhook signature timestamp outside allowed replay window");
     }
     let mut signed = Vec::with_capacity(ts_raw.len() + 1 + raw_body.len());
@@ -137,23 +140,30 @@ fn resolve_tier_from_price_env(
     price_id: Option<&str>,
     pro_env: &str,
     guild_env: &str,
-) -> PlanTier {
-    if let Some(raw) = explicit_tier.map(str::trim).filter(|s| !s.is_empty()) {
-        return PlanTier::from_db_str(raw);
-    }
+) -> Result<PlanTier, ApiError> {
     if let Some(pid) = price_id.map(str::trim).filter(|s| !s.is_empty()) {
         if let Ok(guild_pid) = std::env::var(guild_env)
+            && !guild_pid.trim().is_empty()
             && guild_pid.trim() == pid
         {
-            return PlanTier::Guild;
+            return Ok(PlanTier::Guild);
         }
         if let Ok(pro_pid) = std::env::var(pro_env)
+            && !pro_pid.trim().is_empty()
             && pro_pid.trim() == pid
         {
-            return PlanTier::Pro;
+            return Ok(PlanTier::Pro);
         }
+        return Err(ApiError::bad_request(format!(
+            "Unrecognized billing price_id '{pid}'"
+        )));
     }
-    PlanTier::Pro
+    if let Some(raw) = explicit_tier.map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(PlanTier::from_db_str(raw));
+    }
+    Err(ApiError::bad_request(
+        "Missing authoritative billing price_id or plan_tier",
+    ))
 }
 
 async fn resolve_webhook_user(
@@ -178,15 +188,6 @@ pub async fn process_paddle_webhook_event(
     let event_type = non_empty_str(payload.get("event_type"))
         .ok_or_else(|| ApiError::bad_request("Missing event_type in Paddle webhook"))?;
 
-    let is_new = state
-        .auth
-        .record_webhook_event_if_new(event_id, "paddle", event_type)
-        .await
-        .map_err(|e| ApiError::internal(format!("Failed to record webhook event: {e}")))?;
-    if !is_new {
-        return Ok(json!({ "status": "duplicate", "event_id": event_id }));
-    }
-
     let data = payload
         .get("data")
         .ok_or_else(|| ApiError::bad_request("Missing data object in Paddle webhook"))?;
@@ -198,7 +199,28 @@ pub async fn process_paddle_webhook_event(
     )
     .await?;
 
-    match event_type {
+    let event_ts_us = non_empty_str(payload.get("occurred_at"))
+        .and_then(|iso| chrono::DateTime::parse_from_rfc3339(iso).ok())
+        .map(|dt| dt.timestamp_micros());
+
+    let mut tx = state
+        .auth
+        .db_pool()
+        .begin()
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to start webhook tx: {e}")))?;
+    let is_new = satya_session_store::AuthAndSessionManager::record_webhook_event_in_tx(
+        &mut tx, event_id, "paddle", event_type,
+    )
+    .await
+    .map_err(|e| ApiError::internal(format!("Failed to record webhook event: {e}")))?;
+    if !is_new {
+        let _ = tx.rollback().await;
+        return Ok(json!({ "status": "duplicate", "event_id": event_id }));
+    }
+
+    let mut post_commit_tier: Option<PlanTier> = None;
+    let response = match event_type {
         "subscription.created"
         | "subscription.activated"
         | "subscription.updated"
@@ -223,51 +245,79 @@ pub async fn process_paddle_webhook_event(
                 price_id,
                 "SATYA_PADDLE_PRICE_PRO",
                 "SATYA_PADDLE_PRICE_GUILD",
-            );
+            )?;
             let period_end_us =
                 non_empty_str(data.get("current_billing_period").and_then(|p| p.get("ends_at")))
                     .and_then(|iso| chrono::DateTime::parse_from_rfc3339(iso).ok())
                     .map(|dt| dt.timestamp_micros());
 
-            let updated = state
-                .auth
-                .upsert_subscription(UpsertSubscriptionParams {
-                    user_id: &user.user_id,
-                    provider: "paddle",
-                    external_customer_id: non_empty_str(data.get("customer_id")),
-                    external_subscription_id: non_empty_str(data.get("id")),
-                    plan_tier,
-                    status,
-                    current_period_end_us: period_end_us,
-                })
+            let (effective_tier, applied) =
+                satya_session_store::AuthAndSessionManager::upsert_subscription_in_tx(
+                    &mut tx,
+                    UpsertSubscriptionParams {
+                        user_id: &user.user_id,
+                        provider: "paddle",
+                        external_customer_id: non_empty_str(data.get("customer_id")),
+                        external_subscription_id: non_empty_str(data.get("id")),
+                        plan_tier,
+                        status,
+                        current_period_end_us: period_end_us,
+                    },
+                    event_ts_us,
+                )
                 .await
                 .map_err(|e| ApiError::internal(format!("Failed to update subscription: {e}")))?;
 
-            Ok(json!({
-                "status": "processed",
-                "event_id": event_id,
-                "user_id": updated.user_id,
-                "plan_tier": updated.plan_tier,
-            }))
+            if applied {
+                post_commit_tier = Some(effective_tier);
+                json!({
+                    "status": "processed",
+                    "event_id": event_id,
+                    "user_id": user.user_id,
+                    "plan_tier": effective_tier,
+                })
+            } else {
+                json!({ "status": "stale_ignored", "event_id": event_id })
+            }
         }
         "transaction.completed" => {
-            if let Some(pack_id) = non_empty_str(custom.and_then(|c| c.get("pack_id"))) {
-                let rec = state
-                    .auth
-                    .grant_module_entitlement(&user.user_id, pack_id, "paddle", None)
+            let tx_status = non_empty_str(data.get("status")).unwrap_or("");
+            if !matches!(tx_status.to_ascii_lowercase().as_str(), "completed" | "paid") {
+                json!({ "status": "ignored_unpaid", "event_id": event_id })
+            } else if let Some(pack_id) = non_empty_str(custom.and_then(|c| c.get("pack_id"))) {
+                let rec =
+                    satya_session_store::AuthAndSessionManager::grant_module_entitlement_in_tx(
+                        &mut tx,
+                        &user.user_id,
+                        pack_id,
+                        "paddle",
+                        None,
+                    )
                     .await
                     .map_err(|e| ApiError::bad_request(e.to_string()))?;
-                return Ok(json!({
+                json!({
                     "status": "processed",
                     "event_id": event_id,
                     "user_id": user.user_id,
                     "granted_pack_id": rec.pack_id,
-                }));
+                })
+            } else {
+                json!({ "status": "ignored", "event_id": event_id })
             }
-            Ok(json!({ "status": "ignored", "event_id": event_id }))
         }
-        _ => Ok(json!({ "status": "ignored", "event_id": event_id })),
+        _ => json!({ "status": "ignored", "event_id": event_id }),
+    };
+
+    tx.commit()
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to commit webhook event: {e}")))?;
+    if let Some(tier) = post_commit_tier {
+        state
+            .auth
+            .sync_user_plan_tier_cache(&user.user_id, tier)
+            .await;
     }
+    Ok(response)
 }
 
 /// Processes a verified Stripe webhook JSON payload idempotently.
@@ -280,15 +330,6 @@ pub async fn process_stripe_webhook_event(
     let event_type = non_empty_str(payload.get("type"))
         .ok_or_else(|| ApiError::bad_request("Missing type in Stripe webhook"))?;
 
-    let is_new = state
-        .auth
-        .record_webhook_event_if_new(event_id, "stripe", event_type)
-        .await
-        .map_err(|e| ApiError::internal(format!("Failed to record webhook event: {e}")))?;
-    if !is_new {
-        return Ok(json!({ "status": "duplicate", "event_id": event_id }));
-    }
-
     let obj = payload
         .get("data")
         .and_then(|d| d.get("object"))
@@ -299,7 +340,29 @@ pub async fn process_stripe_webhook_event(
     let username_hint = non_empty_str(meta.and_then(|m| m.get("username")));
     let user = resolve_webhook_user(state, user_id_hint, username_hint).await?;
 
-    match event_type {
+    let event_ts_us = payload
+        .get("created")
+        .and_then(|v| v.as_i64())
+        .map(|secs| secs.saturating_mul(1_000_000));
+
+    let mut tx = state
+        .auth
+        .db_pool()
+        .begin()
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to start webhook tx: {e}")))?;
+    let is_new = satya_session_store::AuthAndSessionManager::record_webhook_event_in_tx(
+        &mut tx, event_id, "stripe", event_type,
+    )
+    .await
+    .map_err(|e| ApiError::internal(format!("Failed to record webhook event: {e}")))?;
+    if !is_new {
+        let _ = tx.rollback().await;
+        return Ok(json!({ "status": "duplicate", "event_id": event_id }));
+    }
+
+    let mut post_commit_tier: Option<PlanTier> = None;
+    let response = match event_type {
         "customer.subscription.created"
         | "customer.subscription.updated"
         | "customer.subscription.deleted" => {
@@ -322,73 +385,116 @@ pub async fn process_stripe_webhook_event(
                 price_id,
                 "SATYA_STRIPE_PRICE_PRO",
                 "SATYA_STRIPE_PRICE_GUILD",
-            );
+            )?;
             let period_end_us = obj
                 .get("current_period_end")
                 .and_then(|v| v.as_i64())
                 .map(|secs| secs.saturating_mul(1_000_000));
 
-            let updated = state
-                .auth
-                .upsert_subscription(UpsertSubscriptionParams {
-                    user_id: &user.user_id,
-                    provider: "stripe",
-                    external_customer_id: non_empty_str(obj.get("customer")),
-                    external_subscription_id: non_empty_str(obj.get("id")),
-                    plan_tier,
-                    status,
-                    current_period_end_us: period_end_us,
-                })
+            let (effective_tier, applied) =
+                satya_session_store::AuthAndSessionManager::upsert_subscription_in_tx(
+                    &mut tx,
+                    UpsertSubscriptionParams {
+                        user_id: &user.user_id,
+                        provider: "stripe",
+                        external_customer_id: non_empty_str(obj.get("customer")),
+                        external_subscription_id: non_empty_str(obj.get("id")),
+                        plan_tier,
+                        status,
+                        current_period_end_us: period_end_us,
+                    },
+                    event_ts_us,
+                )
                 .await
                 .map_err(|e| ApiError::internal(format!("Failed to update subscription: {e}")))?;
 
-            Ok(json!({
-                "status": "processed",
-                "event_id": event_id,
-                "user_id": updated.user_id,
-                "plan_tier": updated.plan_tier,
-            }))
+            if applied {
+                post_commit_tier = Some(effective_tier);
+                json!({
+                    "status": "processed",
+                    "event_id": event_id,
+                    "user_id": user.user_id,
+                    "plan_tier": effective_tier,
+                })
+            } else {
+                json!({ "status": "stale_ignored", "event_id": event_id })
+            }
         }
-        "checkout.session.completed" => {
-            if let Some(pack_id) = non_empty_str(meta.and_then(|m| m.get("pack_id"))) {
-                let rec = state
-                    .auth
-                    .grant_module_entitlement(&user.user_id, pack_id, "stripe", None)
+        "checkout.session.completed" | "checkout.session.async_payment_succeeded" => {
+            let payment_status = non_empty_str(obj.get("payment_status")).unwrap_or("");
+            let is_paid = event_type == "checkout.session.async_payment_succeeded"
+                || matches!(
+                    payment_status.to_ascii_lowercase().as_str(),
+                    "paid" | "no_payment_required"
+                );
+            if !is_paid {
+                json!({ "status": "ignored_unpaid", "event_id": event_id })
+            } else if let Some(pack_id) = non_empty_str(meta.and_then(|m| m.get("pack_id"))) {
+                let rec =
+                    satya_session_store::AuthAndSessionManager::grant_module_entitlement_in_tx(
+                        &mut tx,
+                        &user.user_id,
+                        pack_id,
+                        "stripe",
+                        None,
+                    )
                     .await
                     .map_err(|e| ApiError::bad_request(e.to_string()))?;
-                return Ok(json!({
+                json!({
                     "status": "processed",
                     "event_id": event_id,
                     "user_id": user.user_id,
                     "granted_pack_id": rec.pack_id,
-                }));
-            }
-            if let Some(tier_str) = non_empty_str(meta.and_then(|m| m.get("plan_tier"))) {
+                })
+            } else if let Some(tier_str) = non_empty_str(meta.and_then(|m| m.get("plan_tier"))) {
                 let plan_tier = PlanTier::from_db_str(tier_str);
-                let updated = state
-                    .auth
-                    .upsert_subscription(UpsertSubscriptionParams {
-                        user_id: &user.user_id,
-                        provider: "stripe",
-                        external_customer_id: non_empty_str(obj.get("customer")),
-                        external_subscription_id: non_empty_str(obj.get("subscription")),
-                        plan_tier,
-                        status: SubscriptionStatus::Active,
-                        current_period_end_us: None,
-                    })
+                let (effective_tier, applied) =
+                    satya_session_store::AuthAndSessionManager::upsert_subscription_in_tx(
+                        &mut tx,
+                        UpsertSubscriptionParams {
+                            user_id: &user.user_id,
+                            provider: "stripe",
+                            external_customer_id: non_empty_str(obj.get("customer")),
+                            external_subscription_id: non_empty_str(obj.get("subscription")),
+                            plan_tier,
+                            status: SubscriptionStatus::Active,
+                            current_period_end_us: None,
+                        },
+                        event_ts_us,
+                    )
                     .await
                     .map_err(|e| ApiError::internal(format!("Failed to update subscription: {e}")))?;
-                return Ok(json!({
-                    "status": "processed",
-                    "event_id": event_id,
-                    "user_id": updated.user_id,
-                    "plan_tier": updated.plan_tier,
-                }));
+                if applied {
+                    post_commit_tier = Some(effective_tier);
+                    json!({
+                        "status": "processed",
+                        "event_id": event_id,
+                        "user_id": user.user_id,
+                        "plan_tier": effective_tier,
+                    })
+                } else {
+                    json!({ "status": "stale_ignored", "event_id": event_id })
+                }
+            } else {
+                json!({ "status": "ignored", "event_id": event_id })
             }
-            Ok(json!({ "status": "ignored", "event_id": event_id }))
         }
-        _ => Ok(json!({ "status": "ignored", "event_id": event_id })),
+        "checkout.session.async_payment_failed" => {
+            json!({ "status": "payment_failed_recorded", "event_id": event_id })
+        }
+        _ => json!({ "status": "ignored", "event_id": event_id }),
+    };
+
+    tx.commit()
+        .await
+        .map_err(|e| ApiError::internal(format!("Failed to commit webhook event: {e}")))?;
+    if let Some(tier) = post_commit_tier {
+        state
+            .auth
+            .sync_user_plan_tier_cache(&user.user_id, tier)
+            .await;
     }
+    Ok(response)
 }
 
 /// Returns the caller's plan tier, subscription state, effective limits, monthly usage ledger,
@@ -404,7 +510,7 @@ pub async fn get_account_entitlements_handler(
 /// at `POST /api/admin/billing/entitlements` (requires [`satya_schema::AccountRole::Admin`]).
 pub async fn admin_update_entitlement_handler(
     State(state): State<Arc<SignalingAppState>>,
-    _admin: AdminUser,
+    AdminUser(admin): AdminUser,
     Json(req): Json<AdminUpdateEntitlementRequest>,
 ) -> Result<Json<AccountEntitlementsResponse>, ApiError> {
     let mut target = state
@@ -453,6 +559,42 @@ pub async fn admin_update_entitlement_handler(
             .revoke_module_entitlement(&target.user_id, pack_id)
             .await
             .map_err(|e| ApiError::internal(format!("Failed to revoke pack entitlement: {e}")))?;
+    }
+
+    tracing::warn!(
+        admin_user_id = %admin.user_id,
+        target_user_id = %target.user_id,
+        plan_tier = ?target.plan_tier,
+        grant_pack = ?req.grant_pack_id,
+        revoke_pack = ?req.revoke_pack_id,
+        "Admin updated billing entitlement"
+    );
+    if let Ok(meta) = state.storage.registry().build_metadata(
+        state.next_seq(),
+        subjects::SESSION_LOG,
+        1,
+        "admin-audit",
+        SessionMode::Ttrpg,
+    ) {
+        let log_ev = satya_schema::SessionLogEvent {
+            metadata: meta,
+            log_id: format!("log_{}", uuid::Uuid::now_v7()),
+            level: satya_schema::LogLevel::Warn,
+            service_name: "satya-signaling".to_string(),
+            actor: Some(admin.as_participant(SessionRole::Host, None)),
+            trace_id: None,
+            span_id: None,
+            parent_span_id: None,
+            lineage_id: None,
+            parent_lineage_ids: Vec::new(),
+            log_line: format!(
+                "ADMIN_ENTITLEMENT_UPDATE actor={} target={} tier={}",
+                admin.user_id,
+                target.user_id,
+                target.plan_tier.as_db_str()
+            ),
+        };
+        let _ = state.storage.log_session_log(&log_ev).await;
     }
 
     Ok(Json(state.auth.build_account_entitlements(&target).await))
@@ -506,9 +648,21 @@ pub async fn verify_and_process_stripe_webhook(
 #[cfg(feature = "cloud")]
 pub async fn paddle_webhook_handler(
     State(state): State<Arc<SignalingAppState>>,
+    peer: Option<ConnectInfo<std::net::SocketAddr>>,
     headers: HeaderMap,
     raw_body: Bytes,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    state
+        .rate_limiter
+        .enforce(
+            RateLimitBucket::WebhookIp,
+            &ip,
+            120,
+            std::time::Duration::from_secs(60),
+            "Webhook",
+        )
+        .await?;
     let secret = read_webhook_secret_from_env("SATYA_PADDLE_WEBHOOK_SECRET")?;
     let sig_hdr = headers
         .get("paddle-signature")
@@ -529,9 +683,21 @@ pub async fn paddle_webhook_handler(
 #[cfg(feature = "cloud")]
 pub async fn stripe_webhook_handler(
     State(state): State<Arc<SignalingAppState>>,
+    peer: Option<ConnectInfo<std::net::SocketAddr>>,
     headers: HeaderMap,
     raw_body: Bytes,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    state
+        .rate_limiter
+        .enforce(
+            RateLimitBucket::WebhookIp,
+            &ip,
+            120,
+            std::time::Duration::from_secs(60),
+            "Webhook",
+        )
+        .await?;
     let secret = read_webhook_secret_from_env("SATYA_STRIPE_WEBHOOK_SECRET")?;
     let sig_hdr = headers
         .get("stripe-signature")
@@ -689,6 +855,7 @@ mod tests {
             "data": {
                 "object": {
                     "id": "cs_test_1",
+                    "payment_status": "paid",
                     "metadata": {
                         "username": "host_elena",
                         "pack_id": "awakened"
@@ -752,7 +919,7 @@ mod tests {
         // Signed raw-byte verification + processing end-to-end
         let secret = "whsec_raw_bytes";
         let ts = 1_797_185_000_i64;
-        let raw_stripe = br#"{"id":"evt_signed_stripe_1","type":"checkout.session.completed","data":{"object":{"metadata":{"username":"sara_valkyrie","pack_id":"awakened"}}}}"#;
+        let raw_stripe = br#"{"id":"evt_signed_stripe_1","type":"checkout.session.completed","data":{"object":{"payment_status":"paid","metadata":{"username":"sara_valkyrie","pack_id":"awakened"}}}}"#;
         let msg = [ts.to_string().as_bytes(), b".", raw_stripe].concat();
         let sig = hmac_sha256_hex(secret.as_bytes(), &msg);
         let stripe_out = verify_and_process_stripe_webhook(

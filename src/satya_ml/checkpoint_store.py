@@ -135,6 +135,14 @@ class SqliteCheckpointSaver(
         self.close()
         return None
 
+    def _safe_loads_typed(self, type_tag: str, blob: bytes) -> Any:
+        norm_type = str(type_tag or "").strip().lower()
+        if norm_type == "pickle" or "pickle" in norm_type:
+            raise ValueError(
+                f"Refused unsafe checkpoint deserialization for type='{type_tag}'"
+            )
+        return self.serde.loads_typed((type_tag, blob))
+
     def _load_blobs(
         self,
         thread_id: str,
@@ -153,7 +161,7 @@ class SqliteCheckpointSaver(
             blob_type, blob_bytes = row[0], bytes(row[1])
             if blob_type == "empty":
                 continue
-            result[channel] = self.serde.loads_typed((blob_type, blob_bytes))
+            result[channel] = self._safe_loads_typed(blob_type, blob_bytes)
         return result
 
     def _load_writes(
@@ -173,7 +181,7 @@ class SqliteCheckpointSaver(
             key=lambda r: writes_sort_key(str(r[5]), str(r[0]), int(r[1])),
         )
         return [
-            (str(r[0]), str(r[2]), self.serde.loads_typed((str(r[3]), bytes(r[4]))))
+            (str(r[0]), str(r[2]), self._safe_loads_typed(str(r[3]), bytes(r[4])))
             for r in ordered
         ]
 
@@ -190,8 +198,8 @@ class SqliteCheckpointSaver(
         *,
         explicit_config: RunnableConfig | None = None,
     ) -> CheckpointTuple:
-        checkpoint_: Checkpoint = self.serde.loads_typed((ckpt_type, bytes(ckpt_blob)))
-        metadata: CheckpointMetadata = self.serde.loads_typed((meta_type, bytes(meta_blob)))
+        checkpoint_: Checkpoint = self._safe_loads_typed(ckpt_type, bytes(ckpt_blob))
+        metadata: CheckpointMetadata = self._safe_loads_typed(meta_type, bytes(meta_blob))
         channel_values = self._load_blobs(
             thread_id,
             checkpoint_ns,
@@ -310,7 +318,7 @@ class SqliteCheckpointSaver(
                 if limit is not None and emitted >= limit:
                     break
                 meta_type, meta_blob = str(row[6]), bytes(row[7])
-                metadata: CheckpointMetadata = self.serde.loads_typed((meta_type, meta_blob))
+                metadata: CheckpointMetadata = self._safe_loads_typed(meta_type, meta_blob)
                 if filter and not all(
                     query_value == metadata.get(query_key)
                     for query_key, query_value in filter.items()

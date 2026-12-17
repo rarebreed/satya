@@ -194,22 +194,35 @@ pub fn normalize_and_validate_email(raw: Option<&str>) -> anyhow::Result<Option<
 }
 
 fn is_disallowed_ip(ip: IpAddr) -> bool {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(v4) => {
+            let oct = v4.octets();
+            let is_benchmark = oct[0] == 198 && (18..=19).contains(&oct[1]);
+            let is_future_reserved = oct[0] >= 240;
             v4.is_unspecified()
                 || v4.is_link_local()
                 || v4.is_multicast()
                 || v4.is_broadcast()
-                || (v4.octets()[0] == 169 && v4.octets()[1] == 254)
+                || oct[0] == 0
+                || (oct[0] == 169 && oct[1] == 254)
+                || is_benchmark
+                || is_future_reserved
         }
         IpAddr::V6(v6) => {
-            v6.is_unspecified() || v6.is_multicast() || (v6.segments()[0] & 0xffc0) == 0xfe80
+            let seg = v6.segments();
+            let is_nat64 = seg[0] == 0x0064 && seg[1] == 0xff9b;
+            let is_6to4 = seg[0] == 0x2002;
+            v6.is_unspecified()
+                || v6.is_multicast()
+                || (seg[0] & 0xffc0) == 0xfe80
+                || is_nat64
+                || is_6to4
         }
     }
 }
 
 fn is_private_or_loopback_ip(ip: IpAddr) -> bool {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || is_disallowed_ip(ip),
         IpAddr::V6(v6) => {
             v6.is_loopback() || (v6.segments()[0] & 0xfe00) == 0xfc00 || is_disallowed_ip(ip)
@@ -217,11 +230,15 @@ fn is_private_or_loopback_ip(ip: IpAddr) -> bool {
     }
 }
 
-/// Extracts `(scheme, host_lower, scheme_and_authority)` from an `http://` or `https://` URL.
+/// Extracts `(scheme, host_lower, scheme_and_authority)` from an `http://` or `https://` URL,
+/// rejecting embedded credentials, query strings, or `#` fragments.
 pub fn parse_http_origin(raw_url: &str) -> Result<(String, String, String), String> {
     let trimmed = raw_url.trim().trim_end_matches('/');
     if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("URL cannot be empty or contain whitespace/control characters".to_string());
+    }
+    if trimmed.contains('?') || trimmed.contains('#') {
+        return Err("URL origin cannot contain query strings or '#' fragments".to_string());
     }
     let (scheme, after_scheme) = if let Some(rest) = trimmed.strip_prefix("https://") {
         ("https".to_string(), rest)
@@ -231,7 +248,7 @@ pub fn parse_http_origin(raw_url: &str) -> Result<(String, String, String), Stri
         return Err("URL must use http:// or https:// scheme".to_string());
     };
 
-    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = after_scheme.split('/').next().unwrap_or("");
     if authority.is_empty() || authority.contains('@') {
         return Err("Invalid URL authority".to_string());
     }

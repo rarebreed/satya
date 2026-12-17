@@ -398,12 +398,8 @@ pub async fn decide_join_request_tx(
             )));
         }
 
-        let mult = if owner_acct.account_role == AccountRole::Admin {
-            10
-        } else {
-            1
-        };
-        let total_limit = auth.quotas.max_total_sessions_per_gm.saturating_mul(mult);
+        let effective_limits = auth.effective_limits_for_user(&owner_acct);
+        let total_limit = effective_limits.sessions_limit;
         let total_used: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM saved_sessions WHERE COALESCE(NULLIF(owner_user_id, ''), host_user_id) = ?1",
         )
@@ -417,7 +413,7 @@ pub async fn decide_join_request_tx(
             )));
         }
 
-        let per_camp_limit = auth.quotas.max_sessions_per_campaign.saturating_mul(mult);
+        let per_camp_limit = effective_limits.sessions_per_campaign_limit;
         let camp_used: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1")
                 .bind(&cid)

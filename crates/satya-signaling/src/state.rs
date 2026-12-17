@@ -169,6 +169,7 @@ impl SignalingAppState {
                         break;
                     };
                     st.auth.prune_expired_tokens().await;
+                    st.ai_agent_bridge.prune_expired_tokens().await;
                     let now_us = chrono::Utc::now().timestamp_micros();
                     st.ws_tickets
                         .write()
@@ -388,8 +389,13 @@ impl SignalingAppState {
         target_user_ids: Option<&[String]>,
     ) {
         let _ = self.storage.log_ttrpg_mechanics(event).await;
+        let roll_visibility = if target_user_ids.is_some() {
+            MessageVisibility::GmOnly
+        } else {
+            MessageVisibility::Public
+        };
         self.auth
-            .record_mechanics_event_to_db(session_id, event)
+            .record_mechanics_event_to_db(session_id, event, roll_visibility)
             .await;
         let mech_pkt = ServerWsPacket::TtrpgMechanicsEvent {
             event: Box::new(event.clone()),

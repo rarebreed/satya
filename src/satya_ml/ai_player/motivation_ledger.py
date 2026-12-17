@@ -20,6 +20,7 @@ from satya_ml.session_store import CompositeSessionStore, PLAYER_SESSION_REGISTR
 
 from satya_py import maps as _maps, psyche as _psyche, rules as _rules
 
+from satya_ml.signaling_client import build_signaling_url
 from satya_ml.campaign_config import get_pack_starter_npcs
 
 _PLAYER_MOTIVATION_LEDGERS: Final[CompositeSessionStore[tuple[str, str], dict[str, Any]]] = (
@@ -416,7 +417,16 @@ def move_player_map_token(
         payload["stance_pose"] = stance_pose.strip()
 
     remote, status_code, err_body = _http_post_json_detailed(
-        f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/map/move?user_id={urllib.parse.quote(player_user_id)}",
+        build_signaling_url(
+            _signaling_base_url(),
+            "api",
+            "player-ai",
+            "sessions",
+            session_id,
+            "map",
+            "move",
+            query={"user_id": player_user_id},
+        ),
         payload,
         timeout=3.0,
     )
@@ -662,12 +672,27 @@ def lookup_public_lore_and_npcs(
     """Search Satya public rules, visible NPC public summaries, and public faction rumors (never GM secrets)."""
     from satya_ml.ai_player.tools import _http_get_json, _signaling_base_url, get_player_session_context
 
-    q_param = urllib.parse.quote(query.strip())
-    s_param = urllib.parse.quote(scope.strip() or "ALL")
-    u_param = urllib.parse.quote(player_user_id.strip())
-    remote = _http_get_json(
-        f"{_signaling_base_url()}/api/player-ai/sessions/{session_id}/lookup?user_id={u_param}&q={q_param}&scope={s_param}"
-    )
+    base = _signaling_base_url()
+    remote = None
+    if base:
+        try:
+            remote = _http_get_json(
+                build_signaling_url(
+                    base,
+                    "api",
+                    "player-ai",
+                    "sessions",
+                    session_id,
+                    "lookup",
+                    query={
+                        "user_id": player_user_id.strip(),
+                        "q": query.strip(),
+                        "scope": scope.strip() or "ALL",
+                    },
+                )
+            )
+        except ValueError:
+            remote = None
     if isinstance(remote, dict) and isinstance(remote.get("hits"), list):
         return remote
 

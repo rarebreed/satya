@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use satya_maps::sanitize_and_validate_map;
 use satya_schema::{
-    ImportSessionSnapshotRequest, MessageVisibility, Participant, SavedSessionSummary,
+    AccountRole, ImportSessionSnapshotRequest, MessageVisibility, Participant, SavedSessionSummary,
     SessionHistorySnapshot, SessionMode, SessionRole, SessionSnapshotBundle, SessionTranscriptItem,
     SessionTranscriptItemKind, SessionTranscriptResponse,
 };
@@ -300,30 +300,46 @@ impl AuthAndSessionManager {
             .unwrap_or_else(|| req.bundle.session_id.trim())
             .to_string();
 
-        if target_sid.is_empty() {
-            return Err(StoreError::Validation(
-                "Imported session_id cannot be empty".to_string(),
-            ));
-        }
+        crate::validation::validate_session_slug(&target_sid)
+            .map_err(|e| StoreError::Validation(format!("Invalid imported session_id: {e}")))?;
         if req.session_password.trim().is_empty() {
             return Err(StoreError::Validation(
                 "session_password cannot be empty when importing a session".to_string(),
             ));
         }
+        crate::validation::validate_password_upper_bound(&req.session_password)
+            .map_err(|e| StoreError::Validation(e.to_string()))?;
 
-        let live_exists = self.sessions.read().await.contains_key(&target_sid);
-        let saved_exists = self
-            .load_saved_session_meta_from_db(&target_sid)
+        if req.bundle.chat_events.len() > 5_000
+            || req.bundle.mechanics_events.len() > 5_000
+            || req.bundle.gm_documents.len() > 200
+            || req.bundle.gm_memories.len() > 1_000
+            || req.bundle.roster.len() > 100
+            || req.bundle.ai_players.len() > 16
+        {
+            return Err(StoreError::Validation(
+                "Imported session bundle exceeds maximum allowed record counts".to_string(),
+            ));
+        }
+
+        let live_owner = self
+            .sessions
+            .read()
             .await
-            .is_some();
-        if live_exists || saved_exists {
-            let authorized = match self.resolve_authorized_member_role(&target_sid, user).await {
-                Ok((_, member_role, _)) => member_role.is_human_gm_or_co_gm(),
-                Err(_) => false,
-            };
-            if !authorized {
+            .get(&target_sid)
+            .map(|s| (s.owner_user_id.clone(), s.host_user_id.clone()));
+        let saved_meta = self.load_saved_session_meta_from_db(&target_sid).await;
+        if live_owner.is_some() || saved_meta.is_some() {
+            let is_owner = user.account_role == AccountRole::Admin
+                || live_owner
+                    .as_ref()
+                    .is_some_and(|(o, h)| o == &user.user_id || h == &user.user_id)
+                || saved_meta
+                    .as_ref()
+                    .is_some_and(|(h, _, _, _)| h == &user.user_id);
+            if !is_owner {
                 return Err(StoreError::Forbidden(format!(
-                    "Session '{target_sid}' already exists; only an authorized GM/HOST may import over it"
+                    "Session '{target_sid}' already exists; only the session owner or Admin may import over it"
                 )));
             }
         } else {
@@ -483,7 +499,7 @@ impl AuthAndSessionManager {
         }
         for mut mech_ev in req.bundle.mechanics_events {
             mech_ev.metadata.session_id = target_sid.clone();
-            self.record_mechanics_event_to_db(&target_sid, &mech_ev)
+            self.record_mechanics_event_to_db(&target_sid, &mech_ev, MessageVisibility::Public)
                 .await;
         }
 

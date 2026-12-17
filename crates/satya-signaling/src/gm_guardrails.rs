@@ -198,11 +198,13 @@ impl AiGmGuardrailsManager {
         let mut guard = self.sessions.write().await;
         let entry = guard.entry(session_id.to_string()).or_default();
         if is_cumulative {
-            if amount_usd > entry.reported_spend_usd {
-                entry.reported_spend_usd = amount_usd;
+            let clamped = amount_usd.min(10_000.0);
+            if clamped > entry.reported_spend_usd {
+                entry.reported_spend_usd = clamped;
             }
         } else {
-            entry.reported_spend_usd += amount_usd;
+            let clamped = amount_usd.min(100.0);
+            entry.reported_spend_usd = (entry.reported_spend_usd + clamped).min(10_000.0);
         }
     }
 
@@ -290,6 +292,12 @@ pub async fn update_session_gm_guardrails_handler(
     AuthUser(user): AuthUser,
     Json(req): Json<UpdateAiGmGuardrailsRequest>,
 ) -> Result<Json<AiGmGuardrailsSnapshot>, ApiError> {
+    if !SessionAccess::session_exists(&state, &session_id).await {
+        return Err(ApiError::not_found(format!(
+            "Session '{}' does not exist",
+            session_id.trim()
+        )));
+    }
     let is_orch = SessionAccess::can_orchestrate_ai_session(&state, &session_id, &user).await;
     let _user_ref: &UserAccount = &user;
     if !is_orch {

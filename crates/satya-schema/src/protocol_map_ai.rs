@@ -98,6 +98,22 @@ pub struct GmRollRequest {
     pub visibility: Option<MessageVisibility>,
 }
 
+impl GmRollRequest {
+    /// Validates numeric bounds (`attribute_tn`, `pool_size`, `target_user_ids`) to prevent resource exhaustion.
+    pub fn validate_bounds(&self) -> Result<(), String> {
+        if !(1..=30).contains(&self.attribute_tn) {
+            return Err(format!("attribute_tn {} out of bounds (1..=30)", self.attribute_tn));
+        }
+        if self.pool_size > 20 {
+            return Err(format!("pool_size {} exceeds max 20", self.pool_size));
+        }
+        if self.target_user_ids.len() > 64 {
+            return Err(format!("target_user_ids len {} exceeds max 64", self.target_user_ids.len()));
+        }
+        Ok(())
+    }
+}
+
 fn is_zero_i32(v: &i32) -> bool {
     *v == 0
 }
@@ -749,7 +765,7 @@ fn default_npc_career_terms() -> usize {
 }
 
 /// HTTP request body for `POST /api/sessions/:session_id/npcs/generate` (and `/api/gm/sessions/:session_id/npcs/generate`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GenerateNpcRequest {
     /// Free-text description of the NPC (e.g., `"Terry is a kind general MD, but needs to feel like she belongs"`).
     pub prompt: String,
@@ -776,12 +792,27 @@ pub struct GenerateNpcRequest {
     pub campaign_tag: Option<String>,
 }
 
+impl std::fmt::Debug for GenerateNpcRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GenerateNpcRequest")
+            .field("prompt_len", &self.prompt.len())
+            .field("name_override", &self.name_override)
+            .field("template", &self.template)
+            .field("career_terms", &self.career_terms)
+            .field("seed", &self.seed)
+            .field("gm_secret_notes", &self.gm_secret_notes.as_ref().map(|_| "[REDACTED]"))
+            .field("is_persistent", &self.is_persistent)
+            .field("campaign_tag", &self.campaign_tag)
+            .finish()
+    }
+}
+
 /// Role-filtered NPC summary entry returned in [`SessionNpcsResponse`] and [`GenerateNpcResponse`].
 ///
 /// Players receive only the public fields (`character_id`, `character_name`, `callsign_or_role`,
 /// `age_years`, `public_summary`, `apparent_condition`), whereas Game Masters and Solo-Mode players
 /// also receive `gm_character`, `psyche_summary`, `top_skills`, and `gm_secret_dossier`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionNpcEntry {
     pub character_id: String,
     pub character_name: String,
@@ -818,8 +849,22 @@ pub struct SessionNpcEntry {
     pub dual_psyche_wedge_hint: Option<String>,
 }
 
+impl std::fmt::Debug for SessionNpcEntry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionNpcEntry")
+            .field("character_id", &self.character_id)
+            .field("character_name", &self.character_name)
+            .field("callsign_or_role", &self.callsign_or_role)
+            .field("is_persistent", &self.is_persistent)
+            .field("gm_secret_dossier", &self.gm_secret_dossier.as_ref().map(|_| "[REDACTED]"))
+            .field("disposition", &self.disposition)
+            .field("faction_id", &self.faction_id)
+            .finish()
+    }
+}
+
 /// Request body to patch an existing NPC's live disposition, condition, or notes.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UpdateSessionNpcRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disposition: Option<String>,
@@ -833,6 +878,19 @@ pub struct UpdateSessionNpcRequest {
     pub gm_secret_dossier_append: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_persistent: Option<bool>,
+}
+
+impl std::fmt::Debug for UpdateSessionNpcRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UpdateSessionNpcRequest")
+            .field("disposition", &self.disposition)
+            .field("apparent_condition", &self.apparent_condition)
+            .field("public_summary", &self.public_summary)
+            .field("immediate_agenda", &self.immediate_agenda.as_ref().map(|_| "[REDACTED]"))
+            .field("gm_secret_dossier_append", &self.gm_secret_dossier_append.as_ref().map(|_| "[REDACTED]"))
+            .field("is_persistent", &self.is_persistent)
+            .finish()
+    }
 }
 
 /// Request body to load a canonical campaign starter NPC (`data/npcs/*.toml`) into the active session.

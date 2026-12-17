@@ -272,6 +272,7 @@ impl AuthAndSessionManager {
         quotas: QuotaConfig,
     ) -> anyhow::Result<Self> {
         let base_dir = base_dir.as_ref();
+        let _ = crate::crypto::VaultCipher::from_env()?;
         let is_memory = auth_config.database_url.contains(":memory:");
         let connect_opts = Self::resolve_sqlite_options(base_dir, &auth_config.database_url)?;
 
@@ -724,6 +725,19 @@ impl AuthAndSessionManager {
         let uname = username.trim().to_lowercase();
         let updated = {
             let mut guard = self.users_by_username.write().await;
+            let current_role = guard
+                .get(&uname)
+                .map(|a| a.account_role)
+                .ok_or_else(|| anyhow::anyhow!("Unknown username '{uname}'"))?;
+            if current_role == AccountRole::Admin && role != AccountRole::Admin {
+                let admin_count = guard
+                    .values()
+                    .filter(|a| a.account_role == AccountRole::Admin)
+                    .count();
+                if admin_count <= 1 {
+                    anyhow::bail!("Cannot demote the last remaining Admin account");
+                }
+            }
             let acct = guard
                 .get_mut(&uname)
                 .ok_or_else(|| anyhow::anyhow!("Unknown username '{uname}'"))?;

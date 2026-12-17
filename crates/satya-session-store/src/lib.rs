@@ -40,9 +40,10 @@ pub use character_store::{
     upsert_character_in_sqlite, user_shares_session_with_character,
 };
 pub use crypto::{
-    base64_decode, base64_encode, ct_eq_str, dummy_argon2_hash, fnv1a64, generate_secure_token,
-    hash_auth_token, hash_secret, hash_secret_async, hmac_sha256_hex, sha256_digest, sha256_hex,
-    verify_secret, verify_secret_async,
+    VaultCipher, base64_decode, base64_encode, ct_eq_str, decrypt_vault_column, dummy_argon2_hash,
+    encrypt_vault_column, fnv1a64, generate_secure_token, hash_auth_token, hash_secret,
+    hash_secret_async, hmac_sha256_hex, sha256_digest, sha256_hex, verify_secret,
+    verify_secret_async,
 };
 pub use db::{DbEnum, SessionHistoryEventKind, SqliteRowExt, init_schema};
 pub use error::{GmDocSanitizeError, StoreError};

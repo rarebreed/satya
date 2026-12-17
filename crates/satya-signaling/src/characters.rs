@@ -332,12 +332,33 @@ pub async fn upload_character_asset_handler(
         .filter(|b| !b.is_empty())
         .ok_or_else(|| ApiError::bad_request("Invalid or empty base64 asset data"))?;
 
+    if !safe_mime.matches_magic_bytes(&blob_data) {
+        return Err(ApiError::bad_request(
+            "Uploaded asset bytes do not match declared MIME type",
+        ));
+    }
+
     if blob_data.len() > 25 * 1024 * 1024 {
         return Err(ApiError::payload_too_large(
             "Character asset exceeds 25 MB limit",
         ));
     }
 
+    let limits = state.auth.effective_limits_for_user(&user);
+    if limits.asset_storage_limit_bytes > 0 {
+        let used_bytes = state.auth.total_character_asset_bytes(&user.user_id).await;
+        if used_bytes.saturating_add(blob_data.len() as u64) > limits.asset_storage_limit_bytes {
+            return Err(ApiError::too_many_requests(
+                format!(
+                    "Character asset storage quota exceeded ({} bytes limit)",
+                    limits.asset_storage_limit_bytes
+                ),
+                None,
+            ));
+        }
+    }
+
+    let asset_size_i64 = blob_data.len() as i64;
     let asset_ref = insert_character_asset(
         state.auth.db_pool(),
         &record.character_id,
@@ -348,6 +369,10 @@ pub async fn upload_character_asset_handler(
         &blob_data,
     )
     .await?;
+    let _ = state
+        .auth
+        .increment_monthly_usage(&user.user_id, 0, 0, asset_size_i64)
+        .await;
 
     record.assets.push(asset_ref);
     record.version += 1;

@@ -233,10 +233,31 @@ async fn handle_interactive_authoring(
         .collect();
 
     if let Some(snap) = req.replace_floor_geometry {
+        if snap.wall_edges.len() > 8192 || snap.props.len() > 1024 || snap.surfaces.len() > 1024 {
+            return Err(ApiError::bad_request(
+                "Floor geometry snapshot exceeds maximum allowed element counts",
+            ));
+        }
         for e in &snap.wall_edges {
             if !edge_in_bounds(&map, e.x, e.y, e.side) {
                 return Err(ApiError::bad_request(
                     "Snapshot wall edge out of grid bounds",
+                ));
+            }
+        }
+        for p in &snap.props {
+            let (cx_cm, cy_cm) = p.center_cm();
+            if cx_cm < 0
+                || cy_cm < 0
+                || cx_cm > board_w_cm
+                || cy_cm > board_h_cm
+                || p.w_cells < 1
+                || p.h_cells < 1
+                || p.w_cells > 64
+                || p.h_cells > 64
+            {
+                return Err(ApiError::bad_request(
+                    "Snapshot prop out of grid bounds or invalid size",
                 ));
             }
         }

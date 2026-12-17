@@ -158,15 +158,24 @@ def compact_topic_to_lance(
 
     watermarks: dict[str, int] = {}
     if state_file.exists():
-        watermarks = json.loads(state_file.read_text(encoding="utf-8"))
+        loaded_wm = json.loads(state_file.read_text(encoding="utf-8"))
+        if not isinstance(loaded_wm, dict):
+            raise ValueError(f"Corrupted watermark metadata in {state_file}")
+        watermarks = {
+            str(k): int(v)
+            for k, v in loaded_wm.items()
+            if isinstance(k, str) and isinstance(v, int) and v >= -1
+        }
 
-    high_water = watermarks.get(topic_name, -1)
+    high_water = max(-1, int(watermarks.get(topic_name, -1)))
     new_records: list[dict[str, Any]] = []
     max_offset_seen = high_water
 
     for avro_file in avro_files:
         meta, records = read_avro_batch_with_metadata(avro_file)
         end_offset = int(meta.get("satya.end_offset", -1))
+        if end_offset < 0:
+            raise ValueError(f"Invalid negative satya.end_offset ({end_offset}) in {avro_file}")
         if end_offset <= high_water:
             continue
         for rec in records:

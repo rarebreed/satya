@@ -3,7 +3,7 @@
 # Build from repository root:
 #   docker build -f deploy/gcp/Dockerfile.server -t satya-server:prod .
 
-FROM rust:bookworm AS builder
+FROM rust:trixie AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
@@ -29,7 +29,7 @@ RUN if [ -n "${SATYA_CARGO_FEATURES}" ]; then \
         cargo build --release --locked -p satya-signaling --bin satya-server; \
     fi
 
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
