@@ -218,7 +218,7 @@ mod webgpu_runtime {
         layout: &wgpu::PipelineLayout,
         shader: &wgpu::ShaderModule,
         format: wgpu::TextureFormat,
-        vertex_buffers: &[wgpu::VertexBufferLayout<'_>],
+        vertex_buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
         is_front_pass: bool,
     ) -> wgpu::RenderPipeline {
         let (label, fs_entry, cull_mode, depth_write_enabled) = if is_front_pass {
@@ -263,13 +263,13 @@ mod webgpu_runtime {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth24Plus,
-                depth_write_enabled,
-                depth_compare: wgpu::CompareFunction::LessEqual,
+                depth_write_enabled: Some(depth_write_enabled),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         })
     }
@@ -293,6 +293,7 @@ mod webgpu_runtime {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         gpu.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -395,12 +396,12 @@ mod webgpu_runtime {
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("satya-dice-pipeline-layout"),
-                bind_group_layouts: &[&bind_group_layout],
-                push_constant_ranges: &[],
+                bind_group_layouts: &[Some(&bind_group_layout)],
+                immediate_size: 0,
             });
 
         let vertex_buffers = [
-            wgpu::VertexBufferLayout {
+            Some(wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<DieVertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
                 attributes: &[
@@ -425,8 +426,8 @@ mod webgpu_runtime {
                         shader_location: 3,
                     },
                 ],
-            },
-            wgpu::VertexBufferLayout {
+            }),
+            Some(wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<DieInstanceData>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
                 attributes: &[
@@ -461,7 +462,7 @@ mod webgpu_runtime {
                         shader_location: 9,
                     },
                 ],
-            },
+            }),
         ];
 
         let format = gpu.surface_config.format;
@@ -595,6 +596,7 @@ mod webgpu_runtime {
                 label: Some("satya-dice-pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &color_view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
@@ -616,6 +618,7 @@ mod webgpu_runtime {
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             rpass.set_bind_group(0, &pipe.bind_group, &[]);
@@ -632,7 +635,7 @@ mod webgpu_runtime {
         }
 
         pipe.gpu.queue.submit(std::iter::once(encoder.finish()));
-        frame.present();
+        pipe.gpu.queue.present(frame);
     }
 
     pub fn start_animation_loop_if_needed(ctrl: &mut DiceRendererController) {

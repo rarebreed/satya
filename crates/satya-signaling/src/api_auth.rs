@@ -347,7 +347,6 @@ pub async fn verify_ai_service_or_agent_headers(
 /// Axum extractor authenticating any registered user via `Authorization: Bearer <token>`.
 pub struct AuthUser(pub UserAccount);
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for AuthUser {
     type Rejection = ApiError;
 
@@ -372,7 +371,6 @@ pub struct AuthBearer {
     pub transport: AuthTransport,
 }
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for AuthBearer {
     type Rejection = ApiError;
 
@@ -394,7 +392,6 @@ impl FromRequestParts<Arc<SignalingAppState>> for AuthBearer {
 /// Axum extractor requiring `AccountRole::Admin`.
 pub struct AdminUser(pub UserAccount);
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for AdminUser {
     type Rejection = ApiError;
 
@@ -415,7 +412,6 @@ impl FromRequestParts<Arc<SignalingAppState>> for AdminUser {
 /// Axum extractor requiring GM or Admin privileges (`AccountRole::can_host_sessions`).
 pub struct HostUser(pub UserAccount);
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for HostUser {
     type Rejection = ApiError;
 
@@ -438,7 +434,6 @@ impl FromRequestParts<Arc<SignalingAppState>> for HostUser {
 /// Axum extractor enforcing internal AI GM / AI Player service authentication.
 pub struct AiServiceAuth;
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for AiServiceAuth {
     type Rejection = ApiError;
 
@@ -495,7 +490,6 @@ impl CallerIdentity {
     }
 }
 
-#[axum::async_trait]
 impl FromRequestParts<Arc<SignalingAppState>> for CallerIdentity {
     type Rejection = ApiError;
 

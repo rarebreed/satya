@@ -310,7 +310,7 @@ mod tests {
             }
         }
         let avro_v1_bytes =
-            apache_avro::to_avro_datum(&char_v1_reg.avro_schema, raw_v1_val).unwrap();
+            write_avro_datum(&char_v1_reg.avro_schema, raw_v1_val).unwrap();
         let hdr_v1_wire = WireFrameHeader {
             magic_byte: WIRE_MAGIC_BYTE,
             schema_id: char_v1_reg.schema_id,
@@ -407,7 +407,7 @@ mod tests {
             }
         }
         let avro_v2_bytes =
-            apache_avro::to_avro_datum(&char_v2_reg.avro_schema, raw_v2_val).unwrap();
+            write_avro_datum(&char_v2_reg.avro_schema, raw_v2_val).unwrap();
         let hdr_v2_wire = WireFrameHeader {
             magic_byte: WIRE_MAGIC_BYTE,
             schema_id: char_v2_reg.schema_id,
@@ -482,7 +482,7 @@ mod tests {
             }
         }
         let avro_v3_bytes =
-            apache_avro::to_avro_datum(&char_v3_reg.avro_schema, raw_v3_val).unwrap();
+            write_avro_datum(&char_v3_reg.avro_schema, raw_v3_val).unwrap();
         let hdr_v3_wire = WireFrameHeader {
             magic_byte: WIRE_MAGIC_BYTE,
             schema_id: char_v3_reg.schema_id,
@@ -560,7 +560,7 @@ mod tests {
             }
         }
         let avro_v4_bytes =
-            apache_avro::to_avro_datum(&char_v4_reg.avro_schema, raw_v4_val).unwrap();
+            write_avro_datum(&char_v4_reg.avro_schema, raw_v4_val).unwrap();
         let hdr_v4_wire = WireFrameHeader {
             magic_byte: WIRE_MAGIC_BYTE,
             schema_id: char_v4_reg.schema_id,

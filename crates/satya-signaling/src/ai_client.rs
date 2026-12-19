@@ -173,6 +173,7 @@ impl AiServiceClient {
     /// Builds the pooled HTTP/1.1+TLS client once at server startup with DNS-rebinding SSRF protection.
     #[must_use]
     pub fn new() -> Self {
+        crate::tls::install_pqc_crypto_provider();
         let http = Client::builder()
             .dns_resolver(Arc::new(SafeDnsResolver::from_env()))
             .pool_max_idle_per_host(16)

@@ -433,7 +433,7 @@ async fn handle_ai_agent_socket(
                 _ = &mut cancel_rx => break,
                 maybe_msg = rx.recv() => match maybe_msg {
                     Some(msg) => {
-                        if ws_tx.send(WsMessage::Text(msg)).await.is_err() {
+                        if ws_tx.send(WsMessage::Text(msg.into())).await.is_err() {
                             break;
                         }
                     }

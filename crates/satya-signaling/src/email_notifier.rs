@@ -126,6 +126,7 @@ impl HttpEmailNotifier {
     /// Constructs a new [`HttpEmailNotifier`] with a 10-second HTTP timeout.
     #[must_use]
     pub fn new(config: EmailConfig, db_pool: SqlitePool) -> Self {
+        crate::tls::install_pqc_crypto_provider();
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()

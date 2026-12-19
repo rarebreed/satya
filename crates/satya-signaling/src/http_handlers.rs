@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{
-    Json,
+    Extension, Json,
     extract::{ConnectInfo, Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -64,11 +64,11 @@ pub async fn index_handler() -> Html<String> {
 /// Registers a new user account at `POST /api/auth/register`.
 pub async fn register_handler(
     State(state): State<Arc<SignalingAppState>>,
-    peer: Option<ConnectInfo<SocketAddr>>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
 ) -> Result<Response, ApiError> {
-    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.0.ip()));
     let reg_limit = state
         .storage
         .config()
@@ -108,11 +108,11 @@ pub async fn register_handler(
 /// Authenticates an existing user account at `POST /api/auth/login`.
 pub async fn login_handler(
     State(state): State<Arc<SignalingAppState>>,
-    peer: Option<ConnectInfo<SocketAddr>>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<Response, ApiError> {
-    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.0.ip()));
     let quotas = &state.storage.config().quotas;
     state
         .rate_limiter
@@ -316,11 +316,11 @@ async fn emit_account_security_event(state: &SignalingAppState, audit: AccountSe
 /// Initiates username reminder & single-use password reset email delivery (`POST /api/auth/recovery/request`).
 pub async fn request_account_recovery_handler(
     State(state): State<Arc<SignalingAppState>>,
-    peer: Option<ConnectInfo<SocketAddr>>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<AccountRecoveryRequest>,
 ) -> Result<Json<AccountRecoveryResponse>, ApiError> {
-    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.0.ip()));
     let client_ip_sha256 = Some(sha256_hex(ip.as_bytes()));
     let quotas = &state.storage.config().quotas;
     let trimmed = req.identifier.trim();
@@ -495,11 +495,11 @@ pub async fn request_account_recovery_handler(
 /// active auth/join tokens and live WebSocket sessions (`POST /api/auth/recovery/confirm`).
 pub async fn confirm_password_reset_handler(
     State(state): State<Arc<SignalingAppState>>,
-    peer: Option<ConnectInfo<SocketAddr>>,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     Json(req): Json<PasswordResetConfirmRequest>,
 ) -> Result<Json<PasswordResetConfirmResponse>, ApiError> {
-    let ip = extract_client_ip(&headers, peer.map(|c| c.0.ip()));
+    let ip = extract_client_ip(&headers, peer.map(|c| c.0.0.ip()));
     let client_ip_sha256 = Some(sha256_hex(ip.as_bytes()));
     let limit = state
         .storage

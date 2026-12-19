@@ -1,18 +1,19 @@
 //! Durable Apache Iggy stream WAL and offset-tracked Apache Avro Object Container
 //! micro-batch storage engine (supporting per-topic Local FS, Amazon S3, and Google Cloud Storage sinks).
 
-use apache_avro::{Codec, Writer, from_avro_datum};
+use apache_avro::{Codec, Writer};
 use bytes::Bytes;
 use object_store::aws::AmazonS3Builder;
 use object_store::gcp::GoogleCloudStorageBuilder;
 use object_store::local::LocalFileSystem;
 use object_store::path::Path as ObjectPath;
-use object_store::{ObjectStore, PutPayload};
+use object_store::{ObjectStoreExt, PutPayload};
 use satya_schema::{
     AccountSecurityEvent, AiGmTrajectoryEvent, CampaignDirectoryEvent, CharacterSheetEvent,
     ChatMessageEvent, InteractionDynamicsEvent, SavedMapEvent, SchemaRegistry, SchemaRegistryEvent,
     SessionAccessEvent, SessionLifecycleEvent, SessionLogEvent, TabletopCanvasEvent,
-    TtrpgMechanicsEvent, WIRE_HEADER_LEN, WebRtcTelemetryEvent, WireFrameHeader, subjects, topics,
+    TtrpgMechanicsEvent, WIRE_HEADER_LEN, WebRtcTelemetryEvent, WireFrameHeader, read_avro_datum,
+    subjects, topics,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -779,7 +780,7 @@ impl EventLogRouter {
         let reg_schema = self.registry.get_by_id(first_hdr.schema_id)?;
 
         // Build Avro Object Container File with custom Iggy offset & schema evolution metadata
-        let mut writer = Writer::with_codec(&reg_schema.avro_schema, Vec::new(), Codec::Snappy);
+        let mut writer = Writer::with_codec(&reg_schema.avro_schema, Vec::new(), Codec::Snappy)?;
         writer.add_user_metadata("satya.stream".to_string(), &self.config.iggy.stream)?;
         writer.add_user_metadata("satya.topic".to_string(), topic)?;
         writer.add_user_metadata("satya.partition_id".to_string(), partition_id.to_string())?;
@@ -801,7 +802,7 @@ impl EventLogRouter {
         for msg in &messages {
             let datum_slice = &msg.framed_payload[WIRE_HEADER_LEN..];
             let mut cursor = Cursor::new(datum_slice);
-            let value = from_avro_datum(&reg_schema.avro_schema, &mut cursor, None)?;
+            let value = read_avro_datum(&reg_schema.avro_schema, &mut cursor, None)?;
             writer.append_value_ref(&value)?;
         }
 

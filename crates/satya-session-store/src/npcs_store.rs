@@ -176,7 +176,7 @@ pub async fn load_npc_row_for_edit(
     let sql = format!(
         "SELECT session_id, campaign_tag, {NPC_SELECT_COLS} FROM session_npcs WHERE character_id = ?1 AND (session_id = ?2 OR campaign_tag = ?2 COLLATE NOCASE) LIMIT 1"
     );
-    let row = sqlx::query(&sql)
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(character_id)
         .bind(sid)
         .fetch_optional(pool)
@@ -351,7 +351,7 @@ pub async fn query_session_npc_rows(
     let sql = format!(
         "SELECT {NPC_SELECT_COLS} FROM session_npcs WHERE session_id = ?1 OR (campaign_tag = ?1 COLLATE NOCASE AND is_persistent = 1) ORDER BY updated_at_us DESC"
     );
-    let rows = sqlx::query(&sql).bind(sid).fetch_all(pool).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(sid).fetch_all(pool).await?;
 
     let mut seen_names = HashSet::new();
     let mut npcs = Vec::with_capacity(rows.len());

@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use argon2::password_hash::rand_core::{OsRng, RngCore};
 use chrono::Utc;
 use satya_engine_character::verify_character_sheet_legality;
 use satya_schema::{
@@ -36,7 +35,7 @@ fn server_signing_secret() -> Vec<u8> {
             );
         }
         let mut buf = [0u8; 32];
-        OsRng.fill_bytes(&mut buf);
+        crate::crypto::fill_csprng_bytes(&mut buf);
         buf
     });
     key.to_vec()

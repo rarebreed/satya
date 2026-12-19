@@ -17,6 +17,7 @@ satya-engine-character = { path = "../satya-engine-character" }
 satya-maps = { path = "../satya-maps" }
 satya-campaign = { path = "../satya-campaign" }
 argon2.workspace = true
+rand.workspace = true
 base64.workspace = true
 hex.workspace = true
 chrono.workspace = true

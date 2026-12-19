@@ -231,6 +231,7 @@ mod model_wgpu_runtime {
                 label: Some("satya-model-pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color {
@@ -252,6 +253,7 @@ mod model_wgpu_runtime {
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
             let bg = pipe
                 .active_bind_group
@@ -271,7 +273,7 @@ mod model_wgpu_runtime {
             }
         }
         pipe.gpu.queue.submit(std::iter::once(enc.finish()));
-        frame.present();
+        pipe.gpu.queue.present(frame);
     }
 
     fn attach_listeners_if_needed() {

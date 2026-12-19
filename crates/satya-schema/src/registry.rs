@@ -3,7 +3,10 @@
 
 use crate::events::{subjects, topics};
 use crate::types::{EventMetadata, SessionMode};
-use apache_avro::{Schema as AvroSchema, from_avro_datum, from_value, to_avro_datum, to_value};
+use apache_avro::{
+    Schema as AvroSchema, from_value, reader::datum::GenericDatumReader, to_value,
+    writer::datum::GenericDatumWriter,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -355,6 +358,33 @@ pub const BUILTIN_SCHEMAS: &[(u32, &str, &str, u16, &str)] = &[
     ),
 ];
 
+/// Decodes an Avro datum into an [`apache_avro::types::Value`] via [`GenericDatumReader`].
+pub fn read_avro_datum(
+    writer_schema: &AvroSchema,
+    reader: &mut impl std::io::Read,
+    reader_schema: Option<&AvroSchema>,
+) -> Result<apache_avro::types::Value, apache_avro::Error> {
+    match reader_schema {
+        Some(rs) => GenericDatumReader::builder(writer_schema)
+            .reader_schema(rs)
+            .build()?
+            .read_value(reader),
+        None => GenericDatumReader::builder(writer_schema)
+            .build()?
+            .read_value(reader),
+    }
+}
+
+/// Encodes an [`apache_avro::types::Value`] into Avro datum bytes via [`GenericDatumWriter`].
+pub fn write_avro_datum(
+    schema: &AvroSchema,
+    value: apache_avro::types::Value,
+) -> Result<Vec<u8>, apache_avro::Error> {
+    GenericDatumWriter::builder(schema)
+        .build()?
+        .write_value_to_vec(value)
+}
+
 impl SchemaRegistry {
     /// Creates a [`SchemaRegistry`] pre-populated with all built-in Satya `v1` and `v2` Avro schemas.
     pub fn new_with_builtin_schemas() -> Result<Self, SchemaError> {
@@ -467,7 +497,7 @@ impl SchemaRegistry {
         };
 
         let value = to_value(event)?;
-        let avro_bytes = to_avro_datum(&reg.avro_schema, value)?;
+        let avro_bytes = write_avro_datum(&reg.avro_schema, value)?;
 
         let mut out = Vec::with_capacity(WIRE_HEADER_LEN + avro_bytes.len());
         out.extend_from_slice(&header.to_bytes());
@@ -495,13 +525,13 @@ impl SchemaRegistry {
         let mut cursor = Cursor::new(&framed_bytes[WIRE_HEADER_LEN..]);
         let avro_value = if let Some(target_ver) = reader_version {
             let reader_reg = self.get_by_subject_version(&writer_reg.subject, target_ver)?;
-            from_avro_datum(
+            read_avro_datum(
                 &writer_reg.avro_schema,
                 &mut cursor,
                 Some(&reader_reg.avro_schema),
             )?
         } else {
-            from_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?
+            read_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?
         };
 
         let decoded: T = from_value(&avro_value)?;

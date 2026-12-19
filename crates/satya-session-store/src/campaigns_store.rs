@@ -218,7 +218,7 @@ pub async fn list_join_requests_for_user(
             "{JOIN_REQUEST_SELECT_SQL} WHERE r.requester_user_id = ?1 ORDER BY r.updated_at_us DESC LIMIT 50"
         )
     };
-    let rows = sqlx::query(&sql)
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(user_id)
         .fetch_all(pool)
         .await
@@ -261,7 +261,7 @@ pub async fn decide_join_request_tx(
     expire_stale_join_requests(pool, now_us).await;
 
     let sql = format!("{JOIN_REQUEST_SELECT_SQL} WHERE r.request_id = ?1");
-    let row = sqlx::query(&sql)
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(rid)
         .fetch_optional(pool)
         .await?

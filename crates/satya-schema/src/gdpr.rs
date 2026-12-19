@@ -3,8 +3,9 @@
 
 use crate::registry::{
     RegisteredSchema, SchemaError, SchemaRegistry, WIRE_HEADER_LEN, WireFrameHeader,
+    read_avro_datum, write_avro_datum,
 };
-use apache_avro::{Schema as AvroSchema, from_avro_datum, from_value, to_avro_datum};
+use apache_avro::{Schema as AvroSchema, from_value};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Cursor;
@@ -121,7 +122,7 @@ impl SchemaRegistry {
         }
 
         let mut cursor = Cursor::new(&framed_bytes[WIRE_HEADER_LEN..]);
-        let mut avro_value = from_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?;
+        let mut avro_value = read_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?;
         let match_kind =
             writer_reg.anonymize_value_for_subject(&mut avro_value, target_user_id, tombstone_id);
 
@@ -129,7 +130,7 @@ impl SchemaRegistry {
             return Ok((GdprSubjectMatchKind::NoMatch, framed_bytes.to_vec()));
         }
 
-        let avro_bytes = to_avro_datum(&writer_reg.avro_schema, avro_value)?;
+        let avro_bytes = write_avro_datum(&writer_reg.avro_schema, avro_value)?;
         let mut out = Vec::with_capacity(WIRE_HEADER_LEN + avro_bytes.len());
         out.extend_from_slice(&header.to_bytes());
         out.extend_from_slice(&avro_bytes);
@@ -154,7 +155,7 @@ impl SchemaRegistry {
         }
 
         let mut cursor = Cursor::new(&framed_bytes[WIRE_HEADER_LEN..]);
-        let avro_value = from_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?;
+        let avro_value = read_avro_datum(&writer_reg.avro_schema, &mut cursor, None)?;
         let Some((match_kind, masked_val)) =
             writer_reg.project_dsar_value_for_subject(&avro_value, target_user_id)
         else {
@@ -172,7 +173,7 @@ fn collect_named_records<'a>(
     match schema {
         AvroSchema::Record(rec) => {
             map.insert(rec.name.fullname(None), rec);
-            map.insert(rec.name.name.clone(), rec);
+            map.insert(rec.name.name().to_string(), rec);
             for f in &rec.fields {
                 collect_named_records(&f.schema, map);
             }
@@ -245,7 +246,7 @@ fn walk_schema_for_pii<'a>(
             let full = name.fullname(None);
             if let Some(rec) = named_records
                 .get(&full)
-                .or_else(|| named_records.get(&name.name))
+                .or_else(|| named_records.get(name.name()))
             {
                 for field in &rec.fields {
                     let path = if prefix.is_empty() {
@@ -317,7 +318,7 @@ fn resolve_record_schema<'a>(
             let full = name.fullname(None);
             named_records
                 .get(&full)
-                .or_else(|| named_records.get(&name.name))
+                .or_else(|| named_records.get(name.name()))
                 .copied()
         }
         AvroSchema::Union(u) => u

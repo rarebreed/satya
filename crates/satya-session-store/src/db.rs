@@ -7,7 +7,7 @@ use sqlx::{
     Decode, Encode, Row, Sqlite, SqlitePool, Type,
     encode::IsNull,
     error::BoxDynError,
-    sqlite::{SqliteArgumentValue, SqliteRow, SqliteTypeInfo, SqliteValueRef},
+    sqlite::{SqliteArgumentsBuffer, SqliteRow, SqliteTypeInfo, SqliteValueRef},
 };
 
 define_wire_enum! {
@@ -44,12 +44,8 @@ impl<T> Type<Sqlite> for DbEnum<T> {
 }
 
 impl<'q, T: CodedEnum> Encode<'q, Sqlite> for DbEnum<T> {
-    fn encode_by_ref(
-        &self,
-        args: &mut Vec<SqliteArgumentValue<'q>>,
-    ) -> Result<IsNull, BoxDynError> {
-        args.push(SqliteArgumentValue::Text(self.0.code().into()));
-        Ok(IsNull::No)
+    fn encode_by_ref(&self, args: &mut SqliteArgumentsBuffer) -> Result<IsNull, BoxDynError> {
+        <&str as Encode<'q, Sqlite>>::encode_by_ref(&self.0.code(), args)
     }
 }
 

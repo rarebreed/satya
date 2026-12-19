@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
-use argon2::password_hash::rand_core::{OsRng, RngCore};
 use chrono::Utc;
 use satya_schema::{
     AccountQuotaUsage, AiProviderKind, CombatTrackerState, GmDocumentRecord, GmMapUpdateRequest,
@@ -849,7 +848,7 @@ impl AuthAndSessionManager {
         }
 
         let mut raw_bytes = [0u8; 32];
-        OsRng.fill_bytes(&mut raw_bytes);
+        crate::crypto::fill_csprng_bytes(&mut raw_bytes);
         let raw_token = format!("satya_rst_{}", hex::encode(raw_bytes));
         let token_hash = sha256_hex(raw_token.as_bytes());
 

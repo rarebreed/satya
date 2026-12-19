@@ -5,13 +5,11 @@ use std::sync::{Arc, OnceLock};
 
 use argon2::{
     Argon2,
-    password_hash::{
-        PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
-        rand_core::{OsRng, RngCore},
-    },
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD as BASE64_STANDARD, URL_SAFE_NO_PAD as BASE64_URL_SAFE_NO_PAD};
+use rand::TryRng as _;
 use tokio::sync::Semaphore;
 
 const SHA256_K: [u32; 64] = [
@@ -155,11 +153,21 @@ pub fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
         .map_err(|err| format!("Invalid Base64 payload: {err}"))
 }
 
+/// Fills `buf` with cryptographically secure random bytes from the OS CSPRNG.
+///
+/// # Panics
+/// Panics if the underlying OS CSPRNG fails.
+pub fn fill_csprng_bytes(buf: &mut [u8]) {
+    if let Err(err) = rand::rngs::SysRng.try_fill_bytes(buf) {
+        panic!("OS CSPRNG failure: {err}");
+    }
+}
+
 /// Generates a 256-bit CSPRNG token encoded with URL-safe unpadded Base64 and prefixed with `prefix`.
 #[must_use]
 pub fn generate_secure_token(prefix: &str) -> String {
     let mut bytes = [0u8; 32];
-    OsRng.fill_bytes(&mut bytes);
+    fill_csprng_bytes(&mut bytes);
     let encoded = BASE64_URL_SAFE_NO_PAD.encode(bytes);
     format!("{prefix}{encoded}")
 }
@@ -199,10 +207,9 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
 
 /// Hashes a password or secret synchronously with Argon2id.
 pub fn hash_secret(secret: &str) -> anyhow::Result<String> {
-    let salt = SaltString::generate(&mut OsRng);
     let argon2 = Argon2::default();
     let hash = argon2
-        .hash_password(secret.as_bytes(), &salt)
+        .hash_password(secret.as_bytes())
         .map_err(|e| anyhow::anyhow!("Argon2 password hashing failed: {e}"))?;
     Ok(hash.to_string())
 }

@@ -34,9 +34,9 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
     canvas.set_width(width);
     canvas.set_height(height);
 
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::BROWSER_WEBGPU,
-        ..Default::default()
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
     let surface = instance
         .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
@@ -46,18 +46,20 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
+            ..Default::default()
         })
         .await;
-    if adapter.is_none() {
+    if adapter.is_err() {
         adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::LowPower,
                 compatible_surface: Some(&surface),
                 force_fallback_adapter: true,
+                ..Default::default()
             })
             .await;
     }
-    let adapter = adapter.ok_or_else(|| "WebGPU unavailable (showing SVG fallback)".to_string())?;
+    let adapter = adapter.map_err(|e| format!("WebGPU unavailable (showing SVG fallback): {e}"))?;
     let adapter_limits = adapter.limits();
     let limit_tiers = [
         wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter_limits),
@@ -68,15 +70,13 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
     let mut last_err = String::new();
     for limits in limit_tiers {
         match adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    label: Some(canvas_id),
-                    required_features: wgpu::Features::empty(),
-                    required_limits: limits,
-                    memory_hints: wgpu::MemoryHints::Performance,
-                },
-                None,
-            )
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some(canvas_id),
+                required_features: wgpu::Features::empty(),
+                required_limits: limits,
+                memory_hints: wgpu::MemoryHints::Performance,
+                ..Default::default()
+            })
             .await
         {
             Ok(pair) => {
@@ -90,7 +90,7 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
     }
     let (device, queue) = device_pair.ok_or(last_err)?;
     let log_prefix = canvas_id.to_string();
-    device.on_uncaptured_error(Box::new(move |err| {
+    device.on_uncaptured_error(std::sync::Arc::new(move |err| {
         web_sys::console::error_1(&format!("[satya-wgpu:{log_prefix}] {err}").into());
     }));
 
@@ -99,7 +99,7 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
         .formats
         .iter()
         .copied()
-        .find(|f| !f.is_srgb())
+        .find(|f| !f.has_srgb_suffix())
         .or_else(|| caps.formats.first().copied())
         .ok_or_else(|| "No supported WebGPU surface format".to_string())?;
     let alpha_mode = if caps
@@ -122,6 +122,7 @@ pub async fn init_wgpu_canvas_context(canvas_id: &str) -> Result<WgpuCanvasConte
         alpha_mode,
         view_formats: vec![],
         desired_maximum_frame_latency: 2,
+        color_space: wgpu::SurfaceColorSpace::Srgb,
     };
     surface.configure(&device, &surface_config);
     Ok((canvas, surface, device, queue, surface_config))
@@ -149,6 +150,7 @@ pub fn create_depth_view(
         format: wgpu::TextureFormat::Depth24Plus,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     tex.create_view(&wgpu::TextureViewDescriptor::default())
 }
@@ -189,13 +191,19 @@ pub fn acquire_surface_frame_with_retry(
     surface_config: &wgpu::SurfaceConfiguration,
 ) -> Option<wgpu::SurfaceTexture> {
     match surface.get_current_texture() {
-        Ok(frame) => Some(frame),
-        Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+        wgpu::CurrentSurfaceTexture::Success(frame)
+        | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
+        wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
             surface.configure(device, surface_config);
-            surface.get_current_texture().ok()
+            match surface.get_current_texture() {
+                wgpu::CurrentSurfaceTexture::Success(frame)
+                | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
+                _ => None,
+            }
         }
-        Err(err) => {
-            web_sys::console::error_1(&format!("[satya-wgpu] surface frame error: {err:?}").into());
+        wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => None,
+        wgpu::CurrentSurfaceTexture::Validation => {
+            web_sys::console::error_1(&"[satya-wgpu] surface frame validation error".into());
             None
         }
     }
@@ -316,6 +324,7 @@ pub fn create_diorama_albedo_bind_group(
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
@@ -424,10 +433,10 @@ pub fn create_shared_diorama_pipelines(
     });
     let playout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label_prefix),
-        bind_group_layouts: &[&bind_group_layout],
-        push_constant_ranges: &[],
+        bind_group_layouts: &[Some(&bind_group_layout)],
+        immediate_size: 0,
     });
-    let vbuffers = shared_glb_vertex_buffer_layouts();
+    let vbuffers = shared_glb_vertex_buffer_layouts().map(Some);
     let build_pipe = |vs_entry: &str, fs_entry: &str, cull_mode: Option<wgpu::Face>| {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label_prefix),
@@ -456,13 +465,13 @@ pub fn create_shared_diorama_pipelines(
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth24Plus,
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::LessEqual,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         })
     };

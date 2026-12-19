@@ -1,7 +1,6 @@
 //! WebSocket session handler (`/ws/session`), real-time chat routing, WebRTC signaling relay,
 //! interaction dynamics ingestion, and live TTRPG task resolution.
 
-use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -211,7 +210,7 @@ async fn handle_ws_client(
     let uid_for_close = user_id.clone();
     let forward_task = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
-            if ws_tx.send(WsMessage::Text(msg)).await.is_err() {
+            if ws_tx.send(WsMessage::Text(msg.into())).await.is_err() {
                 break;
             }
         }
@@ -221,7 +220,7 @@ async fn handle_ws_client(
         {
             Some(CloseFrame {
                 code: WS_CLOSE_SUPERSEDED,
-                reason: Cow::Borrowed("Superseded by a newer connection to this session"),
+                reason: "Superseded by a newer connection to this session".into(),
             })
         } else {
             None

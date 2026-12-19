@@ -108,7 +108,7 @@ async fn handle_notifications_socket(
     let (closed_tx, mut closed_rx) = tokio::sync::oneshot::channel::<()>();
     let forward_task = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
-            if ws_tx.send(WsMessage::Text(msg)).await.is_err() {
+            if ws_tx.send(WsMessage::Text(msg.into())).await.is_err() {
                 break;
             }
         }

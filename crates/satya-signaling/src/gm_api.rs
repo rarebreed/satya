@@ -9,7 +9,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use rand::Rng;
+use rand::RngExt as _;
 use satya_engine::{
     BotchRule, CarryMode, CascadeEventContext, CascadeTaskParams, ContestedCascadeTaskParams,
     ContestedTieRule, GmResistanceMode, TacticalPoolEnvelope, TechniqueTriadResolution, Triad,
@@ -644,12 +644,12 @@ pub(crate) async fn execute_cascade_roll_request(
     }
 
     let (rolled_pairs, gm_pairs, physics_seed) = {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let pairs: Vec<(i32, i32)> = (0..n_pairs)
-            .map(|_| (rng.gen_range(1..=20), rng.gen_range(1..=20)))
+            .map(|_| (rng.random_range(1..=20), rng.random_range(1..=20)))
             .collect();
-        let gm = vec![(rng.gen_range(1..=20), rng.gen_range(1..=20))];
-        let seed: i64 = rng.r#gen::<i64>().abs();
+        let gm = vec![(rng.random_range(1..=20), rng.random_range(1..=20))];
+        let seed: i64 = rng.random::<i64>().abs();
         (pairs, gm, seed)
     };
 

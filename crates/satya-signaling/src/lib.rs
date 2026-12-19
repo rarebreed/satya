@@ -105,7 +105,7 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
     let router = Router::new()
         .route("/", get(index_handler))
         .nest_service("/pkg", tower_http::services::ServeDir::new(pkg_dir))
-        .route("/maps/*file", get(get_data_map_asset_handler))
+        .route("/maps/{*file}", get(get_data_map_asset_handler))
         .nest_service("/book", tower_http::services::ServeDir::new("docs/book"))
         .nest_service(
             "/campaign-book",
@@ -134,7 +134,7 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             )),
         )
         .route("/api/rules", get(list_rules_handler))
-        .route("/api/rules/:chapter_id", get(get_rules_chapter_handler))
+        .route("/api/rules/{chapter_id}", get(get_rules_chapter_handler))
         .route("/api/auth/register", post(register_handler))
         .route("/api/auth/login", post(login_handler))
         .route("/api/auth/logout", post(logout_handler))
@@ -164,17 +164,17 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             get(list_my_campaigns_handler).post(create_campaign_handler),
         )
         .route(
-            "/api/campaigns/:campaign_id",
+            "/api/campaigns/{campaign_id}",
             patch(update_campaign_handler).delete(delete_campaign_handler),
         )
         .route(
-            "/api/campaigns/:campaign_id/session-requests",
+            "/api/campaigns/{campaign_id}/session-requests",
             post(create_campaign_session_request_handler),
         )
         .route("/api/directory/search", get(search_gm_directory_handler))
-        .route("/api/sessions/:session_id", delete(delete_session_handler))
+        .route("/api/sessions/{session_id}", delete(delete_session_handler))
         .route(
-            "/api/sessions/:session_id/join-requests",
+            "/api/sessions/{session_id}/join-requests",
             post(create_join_request_handler),
         )
         .route(
@@ -186,11 +186,11 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             get(list_incoming_join_requests_handler),
         )
         .route(
-            "/api/join-requests/:request_id/decide",
+            "/api/join-requests/{request_id}/decide",
             post(decide_join_request_handler),
         )
         .route(
-            "/api/join-requests/:request_id",
+            "/api/join-requests/{request_id}",
             delete(cancel_join_request_handler),
         )
         .route(
@@ -208,76 +208,76 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             post(import_session_snapshot_handler),
         )
         .route(
-            "/api/sessions/:session_id/export",
+            "/api/sessions/{session_id}/export",
             get(export_session_snapshot_handler),
         )
         .route(
-            "/api/sessions/:session_id/transcript",
+            "/api/sessions/{session_id}/transcript",
             get(export_session_transcript_handler),
         )
         .route(
-            "/api/sessions/:session_id/gm-config",
+            "/api/sessions/{session_id}/gm-config",
             post(update_session_gm_config_handler),
         )
         .route(
-            "/api/sessions/:session_id/gm-config/verify",
+            "/api/sessions/{session_id}/gm-config/verify",
             post(verify_session_gm_config_handler),
         )
         .route(
-            "/api/sessions/:session_id/gm-config/usage",
+            "/api/sessions/{session_id}/gm-config/usage",
             get(get_session_gm_usage_handler),
         )
         .route(
-            "/api/sessions/:session_id/gm-config/guardrails",
+            "/api/sessions/{session_id}/gm-config/guardrails",
             get(get_session_gm_guardrails_handler).post(update_session_gm_guardrails_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-agent/token",
+            "/api/sessions/{session_id}/ai-agent/token",
             post(issue_ai_agent_token_handler).delete(revoke_ai_agent_token_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-agent/status",
+            "/api/sessions/{session_id}/ai-agent/status",
             get(get_ai_agent_status_handler),
         )
         .route(
-            "/api/sessions/:session_id/ice-servers",
+            "/api/sessions/{session_id}/ice-servers",
             get(get_session_ice_servers_handler),
         )
         .route("/ws/ai-agent", get(ws_ai_agent_handler))
         .route(
-            "/api/sessions/:session_id/docs",
+            "/api/sessions/{session_id}/docs",
             get(list_session_gm_docs_handler).post(submit_session_gm_doc_handler),
         )
         .route(
-            "/api/sessions/:session_id/docs/:doc_id",
+            "/api/sessions/{session_id}/docs/{doc_id}",
             delete(delete_session_gm_doc_handler),
         )
         .route(
-            "/api/sessions/:session_id/docs/:doc_id/persist",
+            "/api/sessions/{session_id}/docs/{doc_id}/persist",
             post(toggle_session_gm_doc_persistence_handler),
         )
         .route(
-            "/api/sessions/:session_id/memories",
+            "/api/sessions/{session_id}/memories",
             get(list_session_gm_memories_handler).post(upsert_session_gm_memory_handler),
         )
         .route(
-            "/api/sessions/:session_id/memories/:memory_id",
+            "/api/sessions/{session_id}/memories/{memory_id}",
             delete(delete_session_gm_memory_handler),
         )
         .route(
-            "/api/sessions/:session_id/memories/:memory_id/persist",
+            "/api/sessions/{session_id}/memories/{memory_id}/persist",
             post(toggle_session_gm_memory_persistence_handler),
         )
         .route(
-            "/api/sessions/:session_id/combat",
+            "/api/sessions/{session_id}/combat",
             get(get_session_combat_tracker_handler).post(update_session_combat_tracker_handler),
         )
         .route(
-            "/api/sessions/:session_id/map",
+            "/api/sessions/{session_id}/map",
             get(get_session_map_handler).post(session_generate_or_edit_map_handler),
         )
         .route(
-            "/api/sessions/:session_id/map/move",
+            "/api/sessions/{session_id}/map/move",
             post(session_move_map_token_handler),
         )
         .route(
@@ -285,20 +285,20 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             get(list_saved_maps_handler).post(save_map_handler),
         )
         .route(
-            "/api/maps/:map_id",
+            "/api/maps/{map_id}",
             get(get_saved_map_handler).delete(delete_saved_map_handler),
         )
-        .route("/api/maps/:map_id/export", get(export_saved_map_handler))
+        .route("/api/maps/{map_id}/export", get(export_saved_map_handler))
         .route(
-            "/api/sessions/:session_id/lookup",
+            "/api/sessions/{session_id}/lookup",
             get(gm_omnisearch_lookup_handler),
         )
         .route(
-            "/api/sessions/:session_id/lore",
+            "/api/sessions/{session_id}/lore",
             get(campaign_lore::list_session_lore_handler),
         )
         .route(
-            "/api/sessions/:session_id/lore/chapter",
+            "/api/sessions/{session_id}/lore/chapter",
             get(campaign_lore::get_session_lore_chapter_handler),
         )
         .route(
@@ -310,123 +310,123 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
             get(campaign_lore::get_public_lore_chapter_handler),
         )
         .route(
-            "/api/sessions/:session_id/npcs",
+            "/api/sessions/{session_id}/npcs",
             get(list_session_npcs_handler),
         )
         .route(
-            "/api/sessions/:session_id/npcs/generate",
+            "/api/sessions/{session_id}/npcs/generate",
             post(generate_session_npc_handler),
         )
         .route(
-            "/api/sessions/:session_id/npcs/load-starter",
+            "/api/sessions/{session_id}/npcs/load-starter",
             post(load_starter_npc_handler),
         )
         .route(
-            "/api/sessions/:session_id/npcs/:character_id",
+            "/api/sessions/{session_id}/npcs/{character_id}",
             patch(update_session_npc_handler).delete(delete_session_npc_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/context",
+            "/api/gm/sessions/{session_id}/context",
             get(gm_session_context_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/memories",
+            "/api/gm/sessions/{session_id}/memories",
             get(list_session_gm_memories_handler).post(upsert_session_gm_memory_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/memories/:memory_id",
+            "/api/gm/sessions/{session_id}/memories/{memory_id}",
             delete(delete_session_gm_memory_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/combat",
+            "/api/gm/sessions/{session_id}/combat",
             get(get_session_combat_tracker_handler).post(update_session_combat_tracker_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/lookup",
+            "/api/gm/sessions/{session_id}/lookup",
             get(gm_omnisearch_lookup_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/npcs",
+            "/api/gm/sessions/{session_id}/npcs",
             get(list_session_npcs_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/npcs/generate",
+            "/api/gm/sessions/{session_id}/npcs/generate",
             post(generate_session_npc_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/npcs/load-starter",
+            "/api/gm/sessions/{session_id}/npcs/load-starter",
             post(load_starter_npc_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/npcs/:character_id",
+            "/api/gm/sessions/{session_id}/npcs/{character_id}",
             patch(update_session_npc_handler).delete(delete_session_npc_handler),
         )
         .route(
-            "/api/sessions/:session_id/world-ledger",
+            "/api/sessions/{session_id}/world-ledger",
             get(get_session_world_ledger_handler).post(update_session_world_ledger_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/world-ledger",
+            "/api/gm/sessions/{session_id}/world-ledger",
             get(get_session_world_ledger_handler).post(update_session_world_ledger_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/chat",
+            "/api/gm/sessions/{session_id}/chat",
             post(gm_session_chat_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/roll",
+            "/api/gm/sessions/{session_id}/roll",
             post(gm_session_roll_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/map",
+            "/api/gm/sessions/{session_id}/map",
             post(gm_session_map_handler),
         )
         .route(
-            "/api/gm/sessions/:session_id/trajectory",
+            "/api/gm/sessions/{session_id}/trajectory",
             post(gm_session_trajectory_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-players",
+            "/api/sessions/{session_id}/ai-players",
             get(list_session_ai_players_handler).post(upsert_session_ai_player_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-players/step",
+            "/api/sessions/{session_id}/ai-players/step",
             post(step_session_ai_player_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-players/rally",
+            "/api/sessions/{session_id}/ai-players/rally",
             post(update_session_ai_rally_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-gm/opening-scene",
+            "/api/sessions/{session_id}/ai-gm/opening-scene",
             post(trigger_ai_gm_opening_scene_handler),
         )
         .route(
-            "/api/sessions/:session_id/ai-players/:player_user_id",
+            "/api/sessions/{session_id}/ai-players/{player_user_id}",
             delete(remove_session_ai_player_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/context",
+            "/api/player-ai/sessions/{session_id}/context",
             get(player_ai_session_context_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/door",
+            "/api/player-ai/sessions/{session_id}/door",
             post(player_ai_session_door_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/chat",
+            "/api/player-ai/sessions/{session_id}/chat",
             post(player_ai_session_chat_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/roll",
+            "/api/player-ai/sessions/{session_id}/roll",
             post(player_ai_session_roll_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/map/move",
+            "/api/player-ai/sessions/{session_id}/map/move",
             post(player_ai_move_map_token_handler),
         )
         .route(
-            "/api/player-ai/sessions/:session_id/lookup",
+            "/api/player-ai/sessions/{session_id}/lookup",
             get(player_ai_public_lookup_handler),
         )
         .route("/api/storage/metrics", get(storage_metrics_handler))
@@ -437,19 +437,19 @@ pub fn build_router(state: Arc<SignalingAppState>) -> Router {
         )
         .route("/api/characters/import", post(import_character_handler))
         .route(
-            "/api/characters/:character_id/export",
+            "/api/characters/{character_id}/export",
             get(export_character_handler),
         )
         .route(
-            "/api/characters/:character_id/bind-session",
+            "/api/characters/{character_id}/bind-session",
             post(bind_character_session_handler),
         )
         .route(
-            "/api/characters/:character_id/assets",
+            "/api/characters/{character_id}/assets",
             post(upload_character_asset_handler),
         )
         .route(
-            "/api/characters/:character_id/assets/:asset_id",
+            "/api/characters/{character_id}/assets/{asset_id}",
             get(get_character_asset_handler),
         )
         .route(
