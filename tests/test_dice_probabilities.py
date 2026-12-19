@@ -502,6 +502,9 @@ def test_satya_py_contested_cascade_and_plotly_builders() -> None:
         classify_contested_outcome,
         compute_contested_cascade_odds,
         plot_clt_sum_pools,
+        plot_contested_bimodality_preservation,
+        plot_contested_difficulty_sweep,
+        plot_four_factor_task_comparison,
         plot_signed_margin_spectrum,
         using_satya_py_backend,
     )
@@ -528,8 +531,19 @@ def test_satya_py_contested_cascade_and_plotly_builders() -> None:
 
     fig_clt = plot_clt_sum_pools()
     assert len(fig_clt.data) == 8
+
+    fig_four = plot_four_factor_task_comparison()
+    assert any("TN_eff=21" in (ann.text or "") for ann in fig_four.layout.annotations)
+
     fig_spec = plot_signed_margin_spectrum()
     assert len(fig_spec.data) == 6
+    assert any("TN_eff=21" in (ann.text or "") for ann in fig_spec.layout.annotations)
+
+    fig_bimod = plot_contested_bimodality_preservation()
+    assert len(fig_bimod.data) == 10
+
+    fig_diff = plot_contested_difficulty_sweep()
+    assert len(fig_diff.data) == 11
 
 
 def test_satya_py_stub_matches_compiled_extension_exports() -> None:

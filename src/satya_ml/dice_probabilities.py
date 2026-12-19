@@ -477,7 +477,7 @@ def plot_success_counting_and_satya_d20() -> "go.Figure":
         cols=2,
         subplot_titles=(
             "Binomial Success Pools: Skewed at Extreme TN, Normal at Large N",
-            "Satya d20 Roll-Under Pool (Nat 1 = 2 Successes)",
+            "Legacy Roll-Under d20 Pool (Pre-Cascade d20 <= TN, Nat 1 = 2x)",
         ),
     )
 
@@ -504,9 +504,9 @@ def plot_success_counting_and_satya_d20() -> "go.Figure":
         )
 
     satya_configs = [
-        ("Satya 2d20 <= TN 8 (Crit 1 = 2x)", count_successes_pmf(2, 20, 8, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[0]),
-        ("Satya 4d20 <= TN 10 (Crit 1 = 2x)", count_successes_pmf(4, 20, 10, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[1]),
-        ("Satya 6d20 <= TN 13 (Crit 1 = 2x)", count_successes_pmf(6, 20, 13, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[3]),
+        ("Legacy 2d20 <= TN 8 (Crit 1 = 2x)", count_successes_pmf(2, 20, 8, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[0]),
+        ("Legacy 4d20 <= TN 10 (Crit 1 = 2x)", count_successes_pmf(4, 20, 10, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[1]),
+        ("Legacy 6d20 <= TN 13 (Crit 1 = 2x)", count_successes_pmf(6, 20, 13, roll_under=True, crit_on_one_double=True), SATYA_PALETTE[3]),
     ]
     for label, pmf, color in satya_configs:
         stats = compute_stats(pmf)
@@ -530,7 +530,7 @@ def plot_success_counting_and_satya_d20() -> "go.Figure":
     fig.update_yaxes(title_text="Probability (%)", row=1, col=2)
     return _apply_satya_theme(
         fig,
-        "6. Success-Counting Pools: Binomial Skewness vs. Satya d20 Critical-1 Pool",
+        "6. Success-Counting Pools: Binomial Skewness vs. Legacy Roll-Under d20 Pool",
     )
 
 
@@ -695,23 +695,29 @@ def plot_positive_vs_negative_feedback(num_pairs: int = 5, sides: int = 6) -> "g
     )
 
 
+def _canonical_roll_over_t0(sides: int) -> int:
+    """Return canonical roll-over anchor T_0 (31 for 2d20 per 1.5*K + 1, else 2*K + 2)."""
+    return 31 if sides == 20 else (2 * sides + 2)
+
+
 def plot_four_factor_task_comparison(
-    characteristic_c: int = 13,
-    external_mod: int = 3,
-    sides: int = 10,
+    characteristic_c: int = 10,
+    external_mod: int = 0,
+    sides: int = 20,
     num_pairs: int = 5,
 ) -> "go.Figure":
-    """Compare Fresh Expert, Fatigued Expert, and Fresh Novice on the same 4-Factor Task (Roll-Over).
+    """Compare Uncontested Baseline Four-Factor Cascade profiles (Roll-Over).
 
-    Models a Roll-Over Cascade on 2d`sides` where:
-      - Fixed Universal Target T_0 = 2 * sides + 2 (e.g., 22 on 2d10), so
-        effective dice target TN_eff = (2 * sides + 2) - characteristic_c + external_mod
-        (equivalently: A_n + B_n + mod_n + C - external_mod > 22)
-      - Rolling OVER TN_eff (> TN_eff) counts as a success and ADDS `+delta_over` (skill bonus)
-      - Rolling UNDER TN_eff (< TN_eff) counts as a miss and SUBTRACTS `-delta_under` (fatigue penalty)
+    Models the single-side Roll-Over Cascade on 2d`sides` where:
+      - Canonical Universal Target T_0 = 31 on 2d20 (1.5K + 1; 2K + 2 for smaller dice), so
+        effective dice target TN_eff = T_0 - characteristic_c + external_mod
+        (equivalently: A_n + B_n + mod_n + C - external_mod > T_0)
+      - Rolling OVER TN_eff (> TN_eff) counts as a success and ADDS `+delta_over`
+      - Rolling UNDER TN_eff (<= TN_eff) counts as a miss and SUBTRACTS `-delta_under`
     """
     go, make_subplots = _require_plotly()
-    tn_eff = (2 * sides + 2) - characteristic_c + external_mod
+    t0 = _canonical_roll_over_t0(sides)
+    tn_eff = t0 - characteristic_c + external_mod
     fig = make_subplots(
         rows=1,
         cols=2,
@@ -721,11 +727,19 @@ def plot_four_factor_task_comparison(
         ),
     )
 
-    profiles = [
-        ("Fresh Expert (Skill Bonus=+3, Fatigue Penalty=-1)", 3, 1, SATYA_PALETTE[3]),
-        ("Fatigued Expert (Skill Bonus=+3, Fatigue Penalty=-4)", 3, 4, SATYA_PALETTE[1]),
-        ("Fresh Novice (Skill Bonus=+0, Fatigue Penalty=-1)", 0, 1, SATYA_PALETTE[0]),
-    ]
+    if sides == 20:
+        profiles = [
+            ("Focused (Delta_int=-2 -> +6 / -4)", 6, 4, SATYA_PALETTE[0]),
+            ("Fresh Baseline (Delta_int=0 -> +6 / -6)", 6, 6, SATYA_PALETTE[3]),
+            ("Battered (Delta_int=+6 -> +6 / -12)", 6, 12, SATYA_PALETTE[4]),
+            ("Exhausted (Delta_int=+10 -> +6 / -16)", 6, 16, SATYA_PALETTE[1]),
+        ]
+    else:
+        profiles = [
+            ("Fresh Expert (Skill Bonus=+3, Fatigue Penalty=-1)", 3, 1, SATYA_PALETTE[3]),
+            ("Fatigued Expert (Skill Bonus=+3, Fatigue Penalty=-4)", 3, 4, SATYA_PALETTE[1]),
+            ("Fresh Novice (Skill Bonus=+0, Fatigue Penalty=-1)", 0, 1, SATYA_PALETTE[0]),
+        ]
 
     for label, skill_bon, fatigue_pen, color in profiles:
         succ_pmf, final_y_pmf = paired_list_cascade_pmfs(
@@ -768,33 +782,42 @@ def plot_four_factor_task_comparison(
     fig.update_yaxes(title_text="Probability (%)", row=1, col=2)
     return _apply_satya_theme(
         fig,
-        "9. Four-Factor Task Resolution (Roll-Over): Fresh Expert vs. Fatigued Expert vs. Fresh Novice",
+        "9. Uncontested Baseline Four-Factor Cascade (TN_eff = T_0 - C + Ext)",
     )
 
 
 def plot_signed_margin_spectrum(
-    characteristic_c: int = 13,
-    external_mod: int = 3,
-    sides: int = 10,
+    characteristic_c: int = 10,
+    external_mod: int = 0,
+    sides: int = 20,
     num_pairs: int = 5,
 ) -> "go.Figure":
     """Plot the full `-N .. +N` Signed Margin Spectrum (Degrees of Failure & Success) in Roll-Over mode."""
     go, make_subplots = _require_plotly()
-    tn_eff = (2 * sides + 2) - characteristic_c + external_mod
+    t0 = _canonical_roll_over_t0(sides)
+    tn_eff = t0 - characteristic_c + external_mod
+    tier_tn_eff = tn_eff if sides == 20 else 14
     fig = make_subplots(
         rows=1,
         cols=2,
         subplot_titles=(
             f"Signed Margin (-{num_pairs}..+{num_pairs}) at TN_eff={tn_eff} (Floor Breach < 2)",
-            "Closest-Miss Rule Across Skill Tiers (Novice N=2 vs. Journeyman N=4 vs. Master N=6)",
+            f"Closest-Miss Rule Across Skill Tiers at TN_eff={tier_tn_eff}",
         ),
     )
 
-    profiles = [
-        ("Fresh Expert (Skill=+3, Fatigue=-1)", 3, 1, SATYA_PALETTE[3]),
-        ("Fatigued Expert (Skill=+3, Fatigue=-4)", 3, 4, SATYA_PALETTE[1]),
-        ("Fatigued Novice (Skill=+0, Fatigue=-4)", 0, 4, SATYA_PALETTE[5]),
-    ]
+    if sides == 20:
+        profiles = [
+            ("Fresh (Delta_int=0, +6 / -6)", 6, 6, SATYA_PALETTE[3]),
+            ("Battered (Delta_int=+6, +6 / -12)", 6, 12, SATYA_PALETTE[4]),
+            ("Exhausted (Delta_int=+10, +6 / -16)", 6, 16, SATYA_PALETTE[5]),
+        ]
+    else:
+        profiles = [
+            ("Fresh Expert (Skill=+3, Fatigue=-1)", 3, 1, SATYA_PALETTE[3]),
+            ("Fatigued Expert (Skill=+3, Fatigue=-4)", 3, 4, SATYA_PALETTE[1]),
+            ("Fatigued Novice (Skill=+0, Fatigue=-4)", 0, 4, SATYA_PALETTE[5]),
+        ]
 
     for label, skill_bon, fatigue_pen, color in profiles:
         res = paired_list_signed_margin_pmfs(
@@ -821,21 +844,27 @@ def plot_signed_margin_spectrum(
             col=1,
         )
 
-    # Right subplot: Closest-Miss Rule across increasing Skill (N=2 Novice vs N=4 Journeyman vs N=6 Master)
-    hard_tn_eff = 14
-    skill_tiers = [
-        ("Novice (N=2 pairs, Skill=+0)", 2, 0, SATYA_PALETTE[5]),
-        ("Journeyman (N=4 pairs, Skill=+2)", 4, 2, SATYA_PALETTE[4]),
-        ("Master (N=6 pairs, Skill=+4)", 6, 4, SATYA_PALETTE[3]),
-    ]
+    # Right subplot: Closest-Miss Rule across increasing Skill
+    if sides == 20:
+        skill_tiers = [
+            ("Novice (N=1, +6 / -6)", 1, 6, 6, SATYA_PALETTE[5]),
+            ("Journeyman (N=3, +6 / -6)", 3, 6, 6, SATYA_PALETTE[4]),
+            ("Grandmaster (N=8, +6 / -6)", 8, 6, 6, SATYA_PALETTE[3]),
+        ]
+    else:
+        skill_tiers = [
+            ("Novice (N=2 pairs, Skill=+0)", 2, 0, 3, SATYA_PALETTE[5]),
+            ("Journeyman (N=4 pairs, Skill=+2)", 4, 2, 3, SATYA_PALETTE[4]),
+            ("Master (N=6 pairs, Skill=+4)", 6, 4, 3, SATYA_PALETTE[3]),
+        ]
 
-    for label, n_p, skill_bon, color in skill_tiers:
+    for label, n_p, skill_bon, under_pen, color in skill_tiers:
         res_tier = paired_list_signed_margin_pmfs(
             num_pairs=n_p,
             sides=sides,
-            characteristic_c=hard_tn_eff,
+            characteristic_c=tier_tn_eff,
             delta_over=skill_bon,
-            delta_under=3,
+            delta_under=under_pen,
             mode=CarryMode.MARKOV_STEP.value,
             count_under_as_success=False,
             botch_rule=BotchRule.CLOSEST_MISS.value,
@@ -872,6 +901,226 @@ def plot_signed_margin_spectrum(
     return _apply_satya_theme(
         fig,
         "10. Degrees of Failure & Success: Full -N to +N Signed Outcome Spectrum",
+    )
+
+
+_CONTESTED_OUTCOME_SERIES: tuple[tuple[str, str, str], ...] = (
+    ("Extraordinary Success", "prob_extraordinary_success", "#38bdf8"),
+    ("Clean Success", "prob_clean_success", "#34d399"),
+    ("Success w/ Floor Breach", "prob_floor_breach_partial", "#a78bfa"),
+    ("Grazing Tie Success", "prob_grazing_tie_partial", "#fbbf24"),
+    ("Lucky Break Success", "prob_lucky_break_partial", "#f472b6"),
+    ("Clean Failure", "prob_clean_failure", "#94a3b8"),
+    ("Botch Failure", "prob_botch_failure", "#fb7185"),
+)
+
+
+def plot_contested_bimodality_preservation() -> "go.Figure":
+    """Plot §6.1 Bimodality Preservation and §6.4 Skill Calibration under 1-Pair Tiered GM Resistance."""
+    go, make_subplots = _require_plotly()
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Snowball (N_P=5, C_P=10): 1-Pair Tiered GM Preserves Bimodality (BC > 0.555)",
+            "7-Way Contested Outcomes Across Skill N_P=1..8 (Markov, C_P=10, Ext=0)",
+        ),
+    )
+
+    uncontested = paired_list_signed_margin_pmfs(
+        num_pairs=5,
+        sides=20,
+        characteristic_c=21,
+        delta_over=6,
+        delta_under=6,
+        mode=CarryMode.CUMULATIVE_SNOWBALL.value,
+        count_under_as_success=False,
+        botch_rule=BotchRule.CLOSEST_MISS.value,
+    )
+    u_stats = compute_stats(uncontested.signed_margin_pmf)
+    u_bc = (u_stats.skewness ** 2 + 1.0) / (u_stats.excess_kurtosis + 3.0)
+
+    tiered_1p = compute_contested_cascade_odds(
+        player_skill_n=5,
+        player_control_c=10,
+        player_internal_mod=0,
+        player_known_tool_mod=0,
+        gm_pairs=1,
+        hidden_external_difficulty=0,
+        tie_rule=ContestedTieRule.HYBRID_SIGNED_MARGIN.value,
+        carry_mode=CarryMode.CUMULATIVE_SNOWBALL.value,
+        gm_mode="tiered_single_pair",
+        gm_over_tier_step=4,
+    )
+    full_3p = compute_contested_cascade_odds(
+        player_skill_n=5,
+        player_control_c=10,
+        player_internal_mod=0,
+        player_known_tool_mod=0,
+        gm_pairs=3,
+        hidden_external_difficulty=0,
+        tie_rule=ContestedTieRule.HYBRID_SIGNED_MARGIN.value,
+        carry_mode=CarryMode.CUMULATIVE_SNOWBALL.value,
+        gm_mode="full_cascade",
+        gm_over_tier_step=4,
+    )
+
+    curves = [
+        (f"Uncontested Player (BC={u_bc:.3f})", uncontested.signed_margin_pmf, SATYA_PALETTE[0]),
+        (
+            f"1-Pair Tiered GM (BC={tiered_1p['bimodality_coefficient']:.3f})",
+            tiered_1p["net_signed_margin_pmf"],
+            SATYA_PALETTE[3],
+        ),
+        (
+            f"3-Pair Full GM Cascade (BC={full_3p['bimodality_coefficient']:.3f})",
+            full_3p["net_signed_margin_pmf"],
+            SATYA_PALETTE[5],
+        ),
+    ]
+    for label, pmf, color in curves:
+        xs = sorted(pmf.keys())
+        ys = [pmf[x] * 100 for x in xs]
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="lines+markers",
+                name=label,
+                line=dict(color=color, width=2.5),
+            ),
+            row=1,
+            col=1,
+        )
+
+    skill_levels = list(range(1, 9))
+    skill_odds = [
+        compute_contested_cascade_odds(
+            player_skill_n=n_p,
+            player_control_c=10,
+            player_internal_mod=0,
+            player_known_tool_mod=0,
+            gm_pairs=1,
+            hidden_external_difficulty=0,
+            tie_rule=ContestedTieRule.HYBRID_SIGNED_MARGIN.value,
+            carry_mode=CarryMode.MARKOV_STEP.value,
+            gm_mode="tiered_single_pair",
+            gm_over_tier_step=4,
+        )
+        for n_p in skill_levels
+    ]
+    x_labels = [f"N={n_p}" for n_p in skill_levels]
+    for label, key, color in _CONTESTED_OUTCOME_SERIES:
+        fig.add_trace(
+            go.Bar(
+                x=x_labels,
+                y=[row[key] * 100 for row in skill_odds],
+                name=label,
+                marker_color=color,
+            ),
+            row=1,
+            col=2,
+        )
+
+    fig.update_layout(barmode="stack")
+    fig.update_xaxes(title_text="Net Signed Margin (M_P - M_GM)", dtick=1, row=1, col=1)
+    fig.update_yaxes(title_text="Probability (%)", row=1, col=1)
+    fig.update_xaxes(title_text="Player Skill Level (N_P)", row=1, col=2)
+    fig.update_yaxes(title_text="Outcome Share (%)", range=[0, 100], row=1, col=2)
+    return _apply_satya_theme(
+        fig,
+        "11a. 1-Pair Tiered GM Resistance: Bimodality Preservation & Skill Calibration",
+        height=490,
+    )
+
+
+def plot_contested_difficulty_sweep(
+    player_skill_n: int = 3,
+    player_control_c: int = 10,
+    player_internal_mod: int = 0,
+    player_known_tool_mod: int = 0,
+) -> "go.Figure":
+    """Plot §6.5 Hidden External Difficulty Sweep (Trivial -8 to Heroic +16) under 1-Pair Tiered GM."""
+    go, make_subplots = _require_plotly()
+    tn_p = 31 - player_control_c + player_known_tool_mod
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            f"7-Way Outcome Share vs. Hidden Difficulty (N_P={player_skill_n}, TN_P={tn_p})",
+            "Net Signed Margin PMF Across Key Difficulty Tiers",
+        ),
+    )
+
+    tiers: tuple[tuple[str, int], ...] = (
+        ("Trivial (-8)", -8),
+        ("Easy (-4)", -4),
+        ("Standard (0)", 0),
+        ("Challenging (+4)", 4),
+        ("Hard (+8)", 8),
+        ("Extreme (+12)", 12),
+        ("Heroic (+16)", 16),
+    )
+    tier_results = {
+        ext: compute_contested_cascade_odds(
+            player_skill_n=player_skill_n,
+            player_control_c=player_control_c,
+            player_internal_mod=player_internal_mod,
+            player_known_tool_mod=player_known_tool_mod,
+            gm_pairs=1,
+            hidden_external_difficulty=ext,
+            tie_rule=ContestedTieRule.HYBRID_SIGNED_MARGIN.value,
+            carry_mode=CarryMode.MARKOV_STEP.value,
+            gm_mode="tiered_single_pair",
+            gm_over_tier_step=4,
+        )
+        for _, ext in tiers
+    }
+
+    tier_labels = [f"{name}<br>TN_GM={21 - ext}" for name, ext in tiers]
+    for label, key, color in _CONTESTED_OUTCOME_SERIES:
+        fig.add_trace(
+            go.Bar(
+                x=tier_labels,
+                y=[tier_results[ext][key] * 100 for _, ext in tiers],
+                name=label,
+                marker_color=color,
+            ),
+            row=1,
+            col=1,
+        )
+
+    pmf_tiers = (
+        ("Easy (Ext=-4, TN_GM=25)", -4, SATYA_PALETTE[3]),
+        ("Standard (Ext=0, TN_GM=21)", 0, SATYA_PALETTE[0]),
+        ("Challenging (Ext=+4, TN_GM=17)", 4, SATYA_PALETTE[4]),
+        ("Hard (Ext=+8, TN_GM=13)", 8, SATYA_PALETTE[5]),
+    )
+    for label, ext, color in pmf_tiers:
+        pmf = tier_results[ext]["net_signed_margin_pmf"]
+        xs = sorted(pmf.keys())
+        ys = [pmf[x] * 100 for x in xs]
+        fig.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="lines+markers",
+                name=label,
+                line=dict(color=color, width=2.5),
+            ),
+            row=1,
+            col=2,
+        )
+
+    fig.update_layout(barmode="stack")
+    fig.update_xaxes(title_text="Hidden External Difficulty Tier (Delta_ext & TN_GM)", row=1, col=1)
+    fig.update_yaxes(title_text="Outcome Share (%)", range=[0, 100], row=1, col=1)
+    fig.update_xaxes(title_text="Net Signed Margin (Delta M = M_P - M_GM)", dtick=1, row=1, col=2)
+    fig.update_yaxes(title_text="Probability (%)", row=1, col=2)
+    return _apply_satya_theme(
+        fig,
+        "11b. Always-Contested Difficulty Ladder & Bidirectional Epistemic Uncertainty",
+        height=490,
     )
 
 
