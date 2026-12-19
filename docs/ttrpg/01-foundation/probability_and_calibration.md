@@ -73,13 +73,14 @@ In many dice-pool RPGs (such as classic *World of Darkness* or *Shadowrun* varia
 
 1. **Monotonic Worst-Case Recovery (`closest_miss` / `BotchRule::ClosestMiss` — Default):**
    - A botch failure **only occurs when `total_successes == 0`**.
-   - Severity is determined by the character's **best attempt across all $N$ pairs**, $Y_{\text{best}} = \max(Y_1, \dots, Y_N)$, binned into $4$-point ($K/5 = 4$) tiers below $\text{TN}_{\text{eff}}$:
-     - If $\text{TN}_{\text{eff}} - 4 \le Y_{\text{best}} < \text{TN}_{\text{eff}}$, the result is **`0` (Clean Failure / Near Miss)**.
-     - Every additional $4$-point tier below $\text{TN}_{\text{eff}}$ adds `-1` botch severity (`-1` to `-5`).
+   - Severity is determined by the character's **best attempt across all $N$ pairs**, $Y_{\text{best}} = \max(Y_1, \dots, Y_N)$, using a symmetric **`8`-point ($2 \times K/5 = 8$, `~1σ` of `2d20`) Clean-Miss Buffer** before $4$-point ($K/5 = 4$) botch tiers below $\text{TN}_{\text{eff}}$:
+     - If $\text{TN}_{\text{eff}} - 7 \le Y_{\text{best}} < \text{TN}_{\text{eff}}$ (missing by $0\text{–}7$ points), the result is **`0` (Clean Failure / Near Miss)**.
+     - Every additional $4$-point tier starting at $8+$ points below $\text{TN}_{\text{eff}}$ adds `-1` botch severity (`8–11` $\to$ `-1`, `12–15` $\to$ `-2`, …, `24+` $\to$ `-5`).
    - **Proof of Monotonicity:** Because $\max(Y_1, \dots, Y_N, Y_{N+1}) \ge \max(Y_1, \dots, Y_N)$ for every realization of $Y_{N+1}$, adding another skill pair $N \to N+1$ **strictly decreases** both overall failure probability and botch severity across every tier.
-2. **Impossible Floor Breach (`ceiling_breach` & `SuccessWithComplication`):**
-   - Because two `d20` dice have a physical minimum sum of $2$, an adjusted pair total $Y_n = A_n + B_n - \delta_{\text{under}}$ can only drop **below $2$ ($Y_n < 2$)** if the character *failed the previous pair* (incurring $-\delta_{\text{under}}$) **and** rolled near snake-eyes on the current pair (`raw_botches += 1`).
-   - When `total_successes >= 1` **and** `raw_botches >= 1`, the cascade produces **`SuccessWithComplication` (`OutcomeTier::PartialSuccess`)**—modeling a skilled operator who recovers from an early stumble to complete the task, but suffers strain, noise, or equipment wear from the floor-breach step.
+2. **Skill-Buffered Floor Breach (`ceiling_breach` & `SuccessWithComplication`):**
+   - Because two `d20` dice have a physical minimum sum of $2$ and Skill $N$ absorbs up to $N$ points of negative stumble carry, an adjusted pair total $Y_n = A_n + B_n + \text{Carry}_n$ triggers a **Floor Breach (`raw_botches += 1`)** only when **$Y_n < 2 - N$**.
+   - A fresh Grandmaster ($N \ge 6$, threshold $2 - N \le -4$) never suffers random floor breaches ($Y_n \ge 2 - 6 = -4$), whereas fatigue, wounds, or strain ($\Delta_{\text{int}} > 0$) push $-\delta_{\text{under}}$ down to `-16` (`min Y_n = -14`), re-introducing genuine floor-breach risk when compromised.
+   - When `total_successes >= 1` **and** `raw_botches >= 1`, the cascade produces **`SuccessWithComplication` (`OutcomeTier::PartialSuccess`)**—modeling a skilled operator who recovers from a severe stumble to complete the task, but suffers strain, noise, or equipment wear from the floor-breach step.
 
 ---
 
@@ -126,15 +127,15 @@ Skill levels across the population follow a **positively skewed (right-skewed) p
 
 | Skill Level $N$ | Narrative Tier | `P(Succ >= 1)` ($C=10, \delta=\pm 6$) | `P(BotchFail)` (`closest_miss`) | `P(Succ+Botch)` *(Complication)* | Expected Margin `E[Margin]` |
 |---:|:---|---:|---:|---:|---:|
-| **1** | Untrained / Novice Talent (`TAL`) | 47.50% | 34.00% | 0.00% | -0.17 |
-| **2** | Apprentice / Dabbler | 60.68% | 20.99% | 0.00% | +0.64 |
-| **3** | **Competent / Journeyman (Trained Avg)** | **70.10%** | **12.96%** | **1.13%** | **+1.27** |
-| **4** | **Professional (Operative Avg)** | **77.25%** | **8.01%** | **3.02%** | **+1.82** |
-| **5** | **Veteran / Specialist** | **82.69%** | **4.94%** | **5.31%** | **+2.35** |
-| **6** | Expert | 86.83% | 3.05% | 7.81% | +2.85 |
-| **7** | Master | 89.98% | 1.88% | 10.36% | +3.35 |
-| **8** | **Grandmaster (Standard Max)** | **92.37%** | **1.16%** | **12.90%** | **+3.84** |
-| **10** | Mythic Cap | 95.59% | 0.44% | 17.76% | +4.81 |
+| **1** | Untrained / Novice Talent (`TAL`) | 47.50% | 19.50% | 0.00% | +0.17 |
+| **2** | Apprentice / Dabbler | 60.68% | 8.34% | 0.00% | +0.85 |
+| **3** | **Competent / Journeyman (Trained Avg)** | **70.10%** | **3.56%** | **0.32%** | **+1.40** |
+| **4** | **Professional (Operative Avg)** | **77.25%** | **1.52%** | **0.44%** | **+1.90** |
+| **5** | **Veteran / Specialist** | **82.69%** | **0.65%** | **0.26%** | **+2.40** |
+| **6** | Expert | 86.83% | 0.28% | 0.00% | +2.88 |
+| **7** | Master | 89.98% | 0.12% | 0.00% | +3.37 |
+| **8** | **Grandmaster (Standard Max)** | **92.37%** | **0.05%** | **0.00%** | **+3.85** |
+| **10** | Mythic Cap | 95.59% | 0.01% | 0.00% | +4.81 |
 
 ### 4.4 Cascade Step Sizes ($\delta_{\text{over}}, \delta_{\text{under}}$) & Internal Modifiers ($\Delta_{\text{int}}$)
 - **Baseline Success Bonus ($\delta_{\text{over}}$):** **`+6`** ($0.3K$, with complementary `KNO` $\to$ `PHY` setup synergy boosting $\delta_{\text{over}}$ to **`+8`**).
@@ -144,11 +145,11 @@ Skill levels across the population follow a **positively skewed (right-skewed) p
 
 | Internal State | $\Delta_{\text{int}}$ | Total $-\delta_{\text{under}}$ | Skill $N=3$ `P(Succ>=1)` | Skill $N=3$ `P(BotchFail)` | Skill $N=5$ `P(Succ>=1)` | Skill $N=8$ `P(Succ>=1)` |
 |:---|---:|---:|---:|---:|---:|---:|
-| **Focused / Conviction Surge** | -2 | **-4** | 75.26% | 9.37% | 88.23% | 96.14% |
-| **Fresh (Standard Baseline)** | 0 | **-6** | **70.10%** | **12.96%** | **82.69%** | **92.37%** |
-| **Winded / Distracted** | +4 | **-10** | 60.78% | 20.29% | 69.84% | 79.67% |
-| **Battered / Shaken** | +6 | **-12** | 56.96% | 23.71% | 63.50% | 71.50% |
-| **Exhausted / Agonized (Max)** | +10 | **-16** | **51.66%** | **29.41%** | **53.57%** | **56.29%** |
+| **Focused / Conviction Surge** | -2 | **-4** | 75.26% | 2.25% | 88.23% | 96.14% |
+| **Fresh (Standard Baseline)** | 0 | **-6** | **70.10%** | **3.56%** | **82.69%** | **92.37%** |
+| **Winded / Distracted** | +4 | **-10** | 60.78% | 7.44% | 69.84% | 79.67% |
+| **Battered / Shaken** | +6 | **-12** | 56.96% | 9.56% | 63.50% | 71.50% |
+| **Exhausted / Agonized (Max)** | +10 | **-16** | **51.66%** | **13.60%** | **53.57%** | **56.29%** |
 
 ---
 
@@ -186,61 +187,61 @@ A core pillar of Satya's design philosophy is **Epistemic Fog of War**: a player
 
 > **See this in play**: [Guide 02 — The Heart of Satya: Known `TN_P` vs. Hidden `TN_GM`](../../ttrpg-examples/02-cascading-dice-and-tasks.md#3-the-heart-of-satya-known-tn_p-vs-hidden-tn_gm) walks through a live lock-bypass check showing both sides of the GM screen.
 
-### 6.1 Why Convolving Two Multi-Pair Cascades Destroys Bimodality (and How 1-Pair Tiered GM Resistance Preserves It)
+### 6.1 Why 1-Pair Tiered GM Resistance Beats Convolving Two Multi-Pair Cascades
 
-If the GM rolled an independent multi-pair cascade ($N_{GM} = 3$) against the player's cascade ($N_P = 5$), the net margin $\Delta M = M_P - M_{GM}$ would be the **cross-correlation (convolution of $P_P(m)$ with $P_{GM}(-m)$)** of two distributions:
-- **Variance Inflation & Skewness Cancellation:** Because $\text{Var}(M_P - M_{GM}) = \text{Var}(M_P) + \text{Var}(M_{GM})$ and the third central moment subtracts ($\mu_3(M_P - M_{GM}) = \mu_3(M_P) - \mu_3(M_{GM})$), a symmetric multi-pair GM cascade cancels out the player's skewness and pulls the net distribution back toward a Gaussian bell curve.
-- **Valley In-Filling in High-Stakes (`CumulativeSnowball`) Mode:** In uncontested `CumulativeSnowball` ($N_P = 5, C_P = 10$), the player's distribution is starkly bimodal (**Sarle's Bimodality Coefficient $\text{BC} = 0.678 > 0.555$**), with peaks at `-1` and `+5` separated by a deep bimodal valley at `+1..+3`. If the GM also rolls a bimodal $N_{GM} = 3$ cascade (peaks at `-1` and `+3`), then **`Player High (+5) - GM High (+3) = +2`** and **`Player Low (-1) - GM Low (-1) = 0`** dump **`16.0%`** of the total probability mass directly into the middle of the valley—collapsing $\text{BC}$ from **`0.678` (bimodal)** down to **`0.453` (unimodal)**!
+If the GM rolled an independent multi-pair cascade ($N_{GM} = 3$) against the player's cascade ($N_P = 5$), the net margin $\Delta M = M_P - M_{GM}$ would be the **cross-correlation (convolution of $P_P(m)$ with $P_{GM}(-m)$)** of two multi-step distributions:
+- **Variance Inflation & Skewness Cancellation:** Because $\text{Var}(M_P - M_{GM}) = \text{Var}(M_P) + \text{Var}(M_{GM})$ and the third central moment subtracts ($\mu_3(M_P - M_{GM}) = \mu_3(M_P) - \mu_3(M_{GM})$), a symmetric multi-pair GM cascade cancels out the player's negative skewness and pulls the net distribution back toward a Gaussian bell curve.
+- **Valley In-Filling in High-Stakes (`CumulativeSnowball`) Mode:** In uncontested `CumulativeSnowball` ($N_P = 5, C_P = 10$), the player's distribution is starkly bimodal (**Sarle's Bimodality Coefficient $\text{BC} = 0.744 > 0.555$**, skewness `-0.037`), with peaks at `0` and `+5` separated by a deep bimodal valley. If the GM also rolls a bimodal $N_{GM} = 3$ cascade (peaks at `0` and `+3`), then **`Player High (+5) - GM High (+3) = +2`** and **`Player Low (0) - GM Low (0) = 0`** dump probability mass directly into an artificial `+2` spike inside the valley—collapsing $\text{BC}$ from **`0.744` down to `0.491`**!
 
 By contrast, when the GM rolls a **Single `2d20` Pair (`1-Pair Tiered GM Resistance`)** for environmental and passive tasks:
-- The GM's single `2d20` roll is a compact, unimodal triangular distribution with no multi-step carry-over.
-- Convolving the player's $N_P$-pair cascade with a single `2d20` GM pair **preserves the bimodal split (`BC = 0.585 > 0.555`) and negative skewness (`-0.146`)** in `CumulativeSnowball`, while requiring only **one hidden `2d20` roll** from the GM.
+- The GM's single `2d20` roll is a compact, unimodal triangular distribution with no multi-step carry-over (`BC = 0.437`, negative skewness `-0.077`), avoiding the `3-Pair Full GM` `+2` peak-cancellation spike.
+- It preserves exact `4`-point diagonal shift-invariance across difficulty tiers while requiring only **one hidden `2d20` roll** from the GM.
 
-### 6.2 The Canonical 4-Point Over-Tier & Under-Botch Formula (`TieredSinglePair { step_size: 4 }`)
+### 6.2 The Canonical 4-Point Over-Tier & 8-Point-Buffered Under-Botch Formula (`TieredSinglePair { step_size: 4 }`)
 
 If a single-pair GM roll only ever generated `0` or `1` success, it would saturate on **Challenging ($\Delta_{\text{ext}} = +4$)** and **Hard ($\Delta_{\text{ext}} = +8$)** tasks once $\Delta_{\text{ext}}$ is moved off the player's target number—because a competent player ($N_P = 3$ pairs, $C_P = 10$) rolling against their personal $\text{TN}_P = 21$ achieves `2+` successes **`48.00%`** of the time, which a binary `0/1` GM roll could never beat!
 
-To give the GM's single `2d20` roll ($X_{GM} = A_{GM} + B_{GM}$, where $A_{GM}, B_{GM} \in [1, 20]$ are the GM's two `d20` dice) full multi-success scaling and botch depth using the **exact same `4`-point ($K/5 = 4$) tier ruler** on both sides of $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$:
+To give the GM's single `2d20` roll ($X_{GM} = A_{GM} + B_{GM}$, where $A_{GM}, B_{GM} \in [1, 20]$ are the GM's two `d20` dice) full multi-success scaling and symmetric `8`-point (`~1σ`) botch depth against $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$:
 - **GM Resistance Successes ($S_{GM}$ — Over-Tiers of `4` Points):**
   When the GM's hidden `2d20` sum $X_{GM} = A_{GM} + B_{GM}$ beats $\text{TN}_{GM}$ ($X_{GM} > \text{TN}_{GM}$ in strict mode, or $\ge$ in roll-over), let $S_{GM}$ be the **GM's Success Count**, $B_{GM}$ be the **GM's Botch Count**, and $M_{GM}$ be the **GM's Signed Margin**:
   $$S_{GM} = 1 + \left\lfloor \frac{X_{GM} - \text{TN}_{GM} - 1}{4} \right\rfloor, \qquad B_{GM} = 0, \qquad M_{GM} = +S_{GM}$$
   - Rolling $1\text{–}4$ points over $\text{TN}_{GM}$ scores **`1` GM Success** ($S_{GM} = 1, M_{GM} = +1$).
   - Rolling $5\text{–}8$ points over $\text{TN}_{GM}$ scores **`2` GM Successes** ($S_{GM} = 2, M_{GM} = +2$).
   - Rolling $9\text{–}12$ points over $\text{TN}_{GM}$ scores **`3` GM Successes** ($S_{GM} = 3, M_{GM} = +3$, and so on, up to `5+` on extreme difficulties).
-- **GM Clean `0` or Environmental Botch ($B_{GM}$ — Under-Tiers of `4` Points):**
+- **GM Clean `0` or Environmental Botch ($B_{GM}$ — Symmetric `8`-Point Clean Buffer + `4`-Point Under-Tiers):**
   When $X_{GM} \le \text{TN}_{GM}$:
-  $$S_{GM} = 0, \qquad B_{GM} = \min\!\left(5,\; \left\lfloor \frac{\text{TN}_{GM} - X_{GM}}{4} \right\rfloor\right), \qquad M_{GM} = -B_{GM}$$
-  - Missing by $0\text{–}3$ points ($\text{TN}_{GM} - 3 \le X_{GM} \le \text{TN}_{GM}$) is a **GM Clean `0`** ($B_{GM} = 0, M_{GM} = 0$).
-  - Missing by $4+$ points ($\text{TN}_{GM} - X_{GM} \ge 4$) is a **GM Botch** ($B_{GM} \in [1, 5], M_{GM} \in [-1, -5]$), representing an unexpected weak spot, structural flaw, or momentary lapse in the obstacle!
+  $$S_{GM} = 0, \qquad B_{GM} = \begin{cases} 0 & \text{if } \text{TN}_{GM} - X_{GM} < 8 \\ \min\!\left(5,\; 1 + \left\lfloor \dfrac{\text{TN}_{GM} - X_{GM} - 8}{4} \right\rfloor\right) & \text{if } \text{TN}_{GM} - X_{GM} \ge 8 \end{cases}, \qquad M_{GM} = -B_{GM}$$
+  - Missing by $0\text{–}7$ points ($\text{TN}_{GM} - 7 \le X_{GM} \le \text{TN}_{GM}$) is a **GM Clean `0`** ($B_{GM} = 0, M_{GM} = 0$).
+  - Missing by $8+$ points ($\text{TN}_{GM} - X_{GM} \ge 8$) is a **GM Botch** ($B_{GM} \in [1, 5], M_{GM} \in [-1, -5]$), representing an unexpected weak spot, structural flaw, or momentary lapse in the obstacle!
 
 ### 6.3 The 7-Way Contested Outcome Matrix (`ContestedTieRule::HybridSignedMargin`)
 
-Comparing the **Player's cascade result $(S_P, B_P, M_P)$**—where $S_P$ is Player Success Count, $B_P$ is Player Floor-Breach Count, and $M_P$ is Player Signed Margin—against the **GM's hidden roll $(S_{GM}, B_{GM}, M_{GM})$** with **Net Contested Signed Margin $\Delta M = M_P - M_{GM}$** yields seven distinct narrative and mechanical outcomes (`ContestedOutcomeKind`):
+Comparing the **Player's cascade result $(S_P, B_P, M_P)$**—where $S_P$ is Player Success Count, $B_P$ is Player Skill-Buffered Floor-Breach Count, and $M_P$ is Player Signed Margin—against the **GM's hidden roll $(S_{GM}, B_{GM}, M_{GM})$** with **Net Contested Signed Margin $\Delta M = M_P - M_{GM}$** yields seven distinct narrative and mechanical outcomes (`ContestedOutcomeKind`):
 
 | Contested Outcome (`ContestedOutcomeKind`) | `OutcomeTier` | Mathematical Condition | Narrative & Mechanical Meaning |
 | :--- | :--- | :--- | :--- |
 | **1. `ExtraordinarySuccess`** | `EXTRAORDINARY_SUCCESS` | $S_P > S_{GM}$, $\Delta M \ge +3$, and $(B_P = 0 \text{ or } M_{GM} < 0)$ | **Masterwork Triumph:** Decisive victory (`-15%` duration per net success above 1, silent execution, bonus yield, or `-4` $\Delta_{\text{ext}}$ setup synergy). Note that a GM botch ($M_{GM} < 0$) boosts $\Delta M = S_P - (-B_{GM}) = S_P + B_{GM}$ and cancels a player floor breach! |
 | **2. `CleanSuccess`** | `SUCCESS` | $S_P > S_{GM}$, $1 \le \Delta M \le 2$, and $(B_P = 0 \text{ or } M_{GM} < 0)$ | **Clean Professional Execution:** The player cleanly overcomes the obstacle's resistance with no complication. |
-| **3. `SuccessWithFloorBreach`** | `PARTIAL_SUCCESS` | $S_P > S_{GM}$, $B_P \ge 1$, and $M_{GM} \ge 0$ | **Success with Stumble Complication:** The player out-rolled the GM's successes, but suffered an uncancelled floor breach ($Y_n < 2$) during their cascade (tool wear, noise, or `+2` $\Delta_{\text{int}}$ strain). |
+| **3. `SuccessWithFloorBreach`** | `PARTIAL_SUCCESS` | $S_P > S_{GM}$, $B_P \ge 1$, and $M_{GM} \ge 0$ | **Success with Stumble Complication:** The player out-rolled the GM's successes, but suffered an uncancelled Skill-buffered floor breach ($Y_n < 2 - N_P$) during their cascade (tool wear, noise, or `+2` $\Delta_{\text{int}}$ strain). |
 | **4. `GrazingTieSuccess`** | `PARTIAL_SUCCESS` | $S_P = S_{GM} \ge 1$ | **Positive Tie (Success at a Minor Cost):** Both the player and the obstacle pushed to the same positive tier ($1\text{–}1$, $2\text{–}2$, $3\text{–}3$). The player succeeds by the skin of their teeth, incurring `+25%` Tick Cost (`TC`), minor noise, or reduced effect. |
 | **5. `LuckyBreakSuccess`** | `PARTIAL_SUCCESS` | $S_P = 0, M_P = 0$ (Player Clean Miss) **and** $M_{GM} < 0$ (GM Botch) | **GM Botch Rescues Player Near-Miss:** The player stalled (`0` successes, `0` botches), **but** the environment/obstacle critically failed (a corroded lock pin sheared in their favor, a guard glanced away at a notification). The player scrapes through by sheer luck! |
-| **6. `CleanFailure`** | `FAILURE` | $(S_P < S_{GM}, M_P \ge 0, B_P = 0)$ **or** $(M_P = 0 \text{ and } M_{GM} = 0)$ | **Clean Failure / Stalemate:** The obstacle held firm without catastrophic fallout; time (`TC`) is spent. |
-| **7. `BotchFailure`** | `CRITICAL_FAILURE` | $M_P < 0$ **or** $(S_P < S_{GM} \text{ and } B_P \ge 1)$ | **Catastrophic Botch:** The player failed to overcome the obstacle *and* botched (or suffered a floor breach on a failed attempt). Note: if **both** the player and GM botch ($M_P < 0, M_{GM} < 0$), the player still fails, but the GM's botch softens the severity ($\Delta M = M_P - M_{GM}$). |
+| **6. `CleanFailure`** | `FAILURE` | $(S_P < S_{GM}, M_P \ge 0, B_P = 0)$ **or** $(M_P = 0 \text{ and } M_{GM} = 0)$ **or** $((M_P < 0 \text{ or } B_P \ge 1) \text{ and } \Delta M \ge 0)$ | **Clean Failure / Cushioned Slip:** The obstacle held firm without catastrophic fallout—including when a player botch or floor breach is cushioned by a larger GM botch ($\Delta M \ge 0$); time (`TC`) is spent. |
+| **7. `BotchFailure`** | `CRITICAL_FAILURE` | $(M_P < 0 \text{ or } (S_P < S_{GM} \text{ and } B_P \ge 1))$ **and** $\Delta M < 0$ | **Catastrophic Botch:** The player failed to overcome the obstacle, botched (or suffered a floor breach on a failed attempt), **and** finished net-negative against the GM ($\Delta M < 0$). |
 
 ### 6.4 Calibration Sweep Across Skill Levels ($N_P = 1 \dots 8$, $C_P = 10, \Delta_{\text{ext}} = 0$)
 
-Below is the exact combinatorial distribution for an average character ($C_P = 10 \implies \text{TN}_P = 21$) against a Standard Benchmark obstacle ($\Delta_{\text{ext}} = 0 \implies \text{TN}_{GM} = 21$) under the **1-Pair Tiered GM Resistance Rule (`4`-pt over-tiers)**:
+Below is the exact combinatorial distribution for an average character ($C_P = 10 \implies \text{TN}_P = 21$) against a Standard Benchmark obstacle ($\Delta_{\text{ext}} = 0 \implies \text{TN}_{GM} = 21$) under the **1-Pair Tiered GM Resistance Rule (`4`-pt over-tiers, `8`-pt clean-miss buffer)**:
 
 | Skill $N_P$ | Uncontested `P(S>=1)` | **Contested `TotalWin%`** *(All Wins + Partials)* | **`CleanWin%`** ($S_P > S_{GM}$, No Breach) | **`ExtrWin%`** ($\Delta M \ge +3$) | **`GrazeTie%`** ($S_P = S_{GM} \ge 1$) | **`LuckyBrk%`** ($M_P=0, M_{GM}<0$) | **`FlrBrch%`** ($S_P>S_{GM}, B_P\ge 1$) | `CleanFail%` | `BotchFail%` | Expected Net `E[ΔM]` |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **1** | 47.50% | **39.54%** | **24.94%** | 9.26% | 8.31% | 6.29% | 0.00% | 26.46% | 34.00% | -0.55 |
-| **2** | 60.68% | **53.44%** | **37.99%** | 16.91% | 9.22% | 6.23% | 0.00% | 25.23% | 21.33% | +0.26 |
-| **3 (Avg)** | **70.10%** | **63.76%** | **48.48%** | **25.41%** | **9.31%** | **5.76%** | **0.21%** | **22.15%** | **14.09%** | **+0.89** |
-| **4** | 77.25% | **71.56%** | **56.90%** | 33.81% | 8.92% | 5.01% | 0.73% | 18.56% | 9.88% | +1.45 |
-| **5** | 82.69% | **77.41%** | **63.48%** | 41.50% | 8.16% | 4.20% | 1.56% | 15.23% | 7.36% | +1.97 |
-| **6** | 86.83% | **81.91%** | **68.42%** | 48.32% | 7.38% | 3.44% | 2.67% | 12.32% | 5.77% | +2.48 |
-| **7** | 89.98% | **85.46%** | **72.07%** | 54.18% | 6.63% | 2.77% | 4.00% | 9.83% | 4.71% | +2.97 |
-| **8 (Max)** | 92.37% | **88.29%** | **74.73%** | 59.06% | 5.88% | 2.20% | 5.49% | 7.76% | 3.95% | +3.46 |
+| **1** | 47.50% | **39.69%** | **24.94%** | 4.28% | 8.31% | 6.44% | 0.00% | 43.51% | 16.81% | -0.55 |
+| **2** | 60.68% | **53.25%** | **37.99%** | 9.14% | 9.22% | 6.04% | 0.00% | 39.44% | 7.31% | +0.13 |
+| **3 (Avg)** | **70.10%** | **63.14%** | **48.58%** | **19.87%** | **9.31%** | **5.14%** | **0.11%** | **33.42%** | **3.44%** | **+0.68** |
+| **4** | 77.25% | **70.69%** | **57.46%** | 28.86% | 8.92% | 4.14% | 0.17% | 27.69% | 1.62% | +1.19 |
+| **5** | 82.69% | **76.45%** | **64.93%** | 37.22% | 8.16% | 3.25% | 0.11% | 22.87% | 0.68% | +1.68 |
+| **6** | 86.83% | **80.98%** | **71.09%** | 44.99% | 7.38% | 2.51% | 0.00% | 18.79% | 0.23% | +2.17 |
+| **7** | 89.98% | **84.63%** | **76.07%** | 52.05% | 6.63% | 1.93% | 0.00% | 15.28% | 0.10% | +2.65 |
+| **8 (Max)** | 92.37% | **87.57%** | **80.21%** | 58.36% | 5.88% | 1.48% | 0.00% | 12.38% | 0.04% | +3.14 |
 
 ### 6.5 Diagonal Shift-Invariance & Epistemic Uncertainty Table
 
@@ -248,17 +249,17 @@ Because Satya's difficulty tiers ($\Delta_{\text{ext}} \in \{-8, -4, 0, +4, +8, 
 
 | Hidden Difficulty Tier | $\Delta_{\text{ext}}$ | Hidden $\text{TN}_{GM}$ | `P(GM >= 1)` *(Threatens $S_P=1$)* | `P(GM >= 2)` *(Threatens $S_P=2$)* | `P(GM >= 3)` *(Threatens $S_P=3$)* | `P(GM >= 4)` | `P(GM >= 5)` | `P(GM Botch < 0)` *(Rescues $M_P=0$!)* | $N_P=3, C_P=10$ **`CleanWin%`** | $N_P=3, C_P=10$ **`TotalWin%`** |
 | :--- |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Trivial / Routine** | `-8` | `29` | 16.50% | 7.00% | 1.50% | 0.00% | 0.00% | **70.00%** | 64.36% | 80.08% |
-| **Easy** | `-4` | `25` | 30.00% | 16.50% | 7.00% | 1.50% | 0.00% | **52.50%** | 57.81% | 73.41% |
-| **Standard Benchmark** | **`0`** | **`21`** | **47.50%** | **30.00%** | **16.50%** | **7.00%** | **1.50%** | **34.00%** | **48.48%** | **63.76%** |
-| **Challenging** | `+4` | `17` | 66.00% | 47.50% | 30.00% | 16.50% | 7.00% | **19.50%** | 37.07% | 51.99% |
-| **Hard** | `+8` | `13` | 80.50% | 66.00% | 47.50% | 30.00% | 16.50% | **9.00%** | 25.29% | 38.76% |
-| **Extreme** | `+12` | `9` | 91.00% | 80.50% | 66.00% | 47.50% | 30.00% | **2.50%** | 15.02% | 25.83% |
-| **Heroic** | `+16` | `5` | 97.50% | 91.00% | 80.50% | 66.00% | 47.50% | **0.00%** | 7.82% | 15.07% |
+| **Trivial / Routine** | `-8` | `29` | 16.50% | 7.00% | 1.50% | 0.00% | 0.00% | **52.50%** | 64.41% | 82.05% |
+| **Easy** | `-4` | `25` | 30.00% | 16.50% | 7.00% | 1.50% | 0.00% | **34.00%** | 57.89% | 73.47% |
+| **Standard Benchmark** | **`0`** | **`21`** | **47.50%** | **30.00%** | **16.50%** | **7.00%** | **1.50%** | **19.50%** | **48.58%** | **63.14%** |
+| **Challenging** | `+4` | `17` | 66.00% | 47.50% | 30.00% | 16.50% | 7.00% | **9.00%** | 37.15% | 51.06% |
+| **Hard** | `+8` | `13` | 80.50% | 66.00% | 47.50% | 30.00% | 16.50% | **2.50%** | 25.35% | 37.89% |
+| **Extreme** | `+12` | `9` | 91.00% | 80.50% | 66.00% | 47.50% | 30.00% | **0.00%** | 15.07% | 25.41% |
+| **Heroic** | `+16` | `5` | 97.50% | 91.00% | 80.50% | 66.00% | 47.50% | **0.00%** | 7.58% | 15.10% |
 
 This guarantees **bidirectional epistemic uncertainty** on every roll:
 1. **Even when the player rolls all `3` out of `3` successes ($S_P = 3$):** They still face a **`16.50%`** chance of a tie/loss on a Standard task, **`30.00%`** on a Challenging task, **`47.50%`** on a Hard task, and **`66.00%`** on an Extreme task.
-2. **Even when the player rolls `0` successes (a Clean Near-Miss, $M_P = 0$):** They are **not guaranteed to fail**—there is a **`34.00%`** chance on a Standard task (`52.50%` on Easy, `19.50%` on Challenging) that the GM's hidden roll botches ($M_{GM} < 0$), rescuing them with a `LuckyBreakSuccess`!
+2. **Even when the player rolls `0` successes (a Clean Near-Miss, $M_P = 0$):** They are **not guaranteed to fail**—there is a **`19.50%`** chance on a Standard task (`34.00%` on Easy, `9.00%` on Challenging) that the GM's hidden roll botches ($M_{GM} < 0$), rescuing them with a `LuckyBreakSuccess`!
 
 ---
 

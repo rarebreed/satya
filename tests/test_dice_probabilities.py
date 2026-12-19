@@ -545,6 +545,38 @@ def test_satya_py_contested_cascade_and_plotly_builders() -> None:
     fig_diff = plot_contested_difficulty_sweep()
     assert len(fig_diff.data) == 11
 
+    # Verify CleanFailure > BotchFailure across Trivial..Hard for N=3, C=10
+    for ext in (-8, -4, 0, 8):
+        tier_odds = compute_contested_cascade_odds(
+            player_skill_n=3,
+            player_control_c=10,
+            hidden_external_difficulty=ext,
+            gm_mode="tiered_single_pair",
+            gm_over_tier_step=4,
+        )
+        assert tier_odds["prob_clean_failure"] > tier_odds["prob_botch_failure"]
+
+    # Verify GM botch cushions minor player botch to CLEAN_FAILURE when ΔM >= 0
+    assert classify_contested_outcome(0, 0, -1, 0, 0, -2, "hybrid_signed_margin") == (
+        "CLEAN_FAILURE",
+        1,
+    )
+    assert classify_contested_outcome(0, 0, -2, 0, 0, -1, "hybrid_signed_margin") == (
+        "BOTCH_FAILURE",
+        -1,
+    )
+
+    # Verify fresh Grandmaster (N=8, C=10, Ext=0) has 0% floor-breach complication & <0.1% botch
+    gm_odds = compute_contested_cascade_odds(
+        player_skill_n=8,
+        player_control_c=10,
+        hidden_external_difficulty=0,
+        gm_mode="tiered_single_pair",
+        gm_over_tier_step=4,
+    )
+    assert math.isclose(gm_odds["prob_floor_breach_partial"], 0.0, abs_tol=1e-12)
+    assert gm_odds["prob_botch_failure"] < 0.001
+
 
 def test_satya_py_stub_matches_compiled_extension_exports() -> None:
     """Verify ``src/satya_py/_native.pyi`` matches ``satya_py._native`` exports, signatures & defaults."""

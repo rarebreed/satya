@@ -146,10 +146,25 @@ pub(crate) struct CascadeDpResult {
     pub overshoot_raw: HashMap<i32, f64>,
 }
 
+/// Computes the tiered Closest-Miss / GM Under-Botch severity (`0..=5`) from miss distance `dist`
+/// using a `2 * tier_step` (`8`-point on `2d20`) clean-miss buffer before `tier_step` (`4`-point) tiers.
+#[inline]
+pub(crate) const fn closest_miss_botch_tier(dist: i32, tier_step: i32) -> i32 {
+    let step = if tier_step < 1 { 1 } else { tier_step };
+    let clean_buffer = 2 * step;
+    if dist < clean_buffer {
+        0
+    } else {
+        let tier = 1 + (dist - clean_buffer) / step;
+        if tier > 5 { 5 } else { tier }
+    }
+}
+
 #[inline]
 fn evaluate_step_success_and_botch(
     y_val: i32,
     sides: i32,
+    skill_n: i32,
     characteristic_c: i32,
     count_under_as_success: bool,
     botch_rule: BotchRule,
@@ -158,14 +173,14 @@ fn evaluate_step_success_and_botch(
         (
             i32::from(y_val < characteristic_c),
             (y_val - characteristic_c).max(0),
-            i32::from(y_val > 2 * sides),
+            i32::from(y_val > 2 * sides + skill_n),
             i32::from(y_val > characteristic_c + sides),
         )
     } else {
         (
             i32::from(y_val > characteristic_c),
             (characteristic_c - y_val).max(0),
-            i32::from(y_val < 2),
+            i32::from(y_val < 2 - skill_n),
             i32::from(y_val < characteristic_c - sides),
         )
     };
@@ -192,6 +207,7 @@ pub(crate) fn run_cascade_dp(num_pairs: usize, cfg: &CascadeRollConfig) -> Casca
     let mut final_y_pmf: HashMap<i32, f64> = HashMap::new();
     let mut overshoot_raw: HashMap<i32, f64> = HashMap::new();
 
+    let skill_n = num_pairs as i32;
     for step in 1..=num_pairs {
         let is_last = step == num_pairs;
         let mut next_states: HashMap<(i32, i32, i32, i32), f64> = HashMap::new();
@@ -201,13 +217,14 @@ pub(crate) fn run_cascade_dp(num_pairs: usize, cfg: &CascadeRollConfig) -> Casca
                 let (sn, bn, mn) = evaluate_step_success_and_botch(
                     yn,
                     cfg.sides,
+                    skill_n,
                     cfg.characteristic_c,
                     cfg.count_under_as_success,
                     cfg.botch_rule,
                 );
                 let new_succ = succ_so_far + sn;
                 let new_botch = botch_so_far + bn;
-                let new_min_miss = min_miss_so_far.min((mn / tier_step).min(5));
+                let new_min_miss = min_miss_so_far.min(closest_miss_botch_tier(mn, tier_step));
                 let joint_p = p_state * px;
 
                 if is_last {
@@ -541,6 +558,7 @@ pub fn evaluate_cascade_roll(pairs: &[(i32, i32)], cfg: &CascadeRollConfig) -> C
     let mut min_miss_tier = 5;
     let mut final_pair_y = 0;
 
+    let skill_n = pairs.len() as i32;
     for (idx, &(die_a, die_b)) in pairs.iter().enumerate() {
         let raw_sum = die_a + die_b;
         let carry_in = mod_n;
@@ -548,13 +566,14 @@ pub fn evaluate_cascade_roll(pairs: &[(i32, i32)], cfg: &CascadeRollConfig) -> C
         let (sn, bn, mn) = evaluate_step_success_and_botch(
             yn,
             cfg.sides,
+            skill_n,
             cfg.characteristic_c,
             cfg.count_under_as_success,
             cfg.botch_rule,
         );
         total_successes += sn;
         raw_botches += bn;
-        min_miss_tier = min_miss_tier.min((mn / tier_step).min(5));
+        min_miss_tier = min_miss_tier.min(closest_miss_botch_tier(mn, tier_step));
         final_pair_y = yn;
 
         let next_mod =

@@ -264,9 +264,9 @@ fn test_probability_md_k20_calibration_and_game_engine_evaluator() {
     let odds = params.exact_odds();
     let stats = compute_stats(&odds.signed_margin_pmf);
     assert_close(odds.prob_any_success * 100.0, 70.10, 0.01);
-    assert_close(odds.prob_botch_failure * 100.0, 12.96, 0.01);
-    assert_close(odds.prob_success_with_complication * 100.0, 1.13, 0.01);
-    assert_close(stats.mean, 1.27, 0.01);
+    assert_close(odds.prob_botch_failure * 100.0, 3.56, 0.01);
+    assert_close(odds.prob_success_with_complication * 100.0, 0.32, 0.01);
+    assert_close(stats.mean, 1.40, 0.01);
 
     let registry = SchemaRegistry::default();
     let meta = registry
@@ -362,9 +362,9 @@ fn test_contested_cascade_hybrid_and_live_rolls() {
         1.0,
         1e-9,
     );
-    assert_close(odds.prob_clean_or_extraordinary_win * 100.0, 59.39, 0.05);
+    assert_close(odds.prob_clean_or_extraordinary_win * 100.0, 59.50, 0.05);
     assert_close(odds.prob_grazing_tie_partial * 100.0, 10.50, 0.05);
-    assert_close(odds.prob_lucky_break_partial * 100.0, 5.76, 0.05);
+    assert_close(odds.prob_lucky_break_partial * 100.0, 5.14, 0.05);
 
     // Live roll check: Grazing Tie (Player rolls 1 success, GM rolls 1 success)
     let graze_roll =
@@ -407,6 +407,68 @@ fn test_contested_cascade_hybrid_and_live_rolls() {
         tiered_roll.contested_kind,
         ContestedOutcomeKind::GrazingTieSuccess
     );
+
+    // Verify CleanFailure > BotchFailure across Trivial..Hard for N=3, C=10
+    for ext in [-8, -4, 0, 8] {
+        let tier_odds = ContestedCascadeTaskParams::new_tiered_environment(
+            3,
+            10,
+            0,
+            0,
+            ext,
+            ContestedTieRule::HybridSignedMargin,
+        )
+        .exact_contested_odds();
+        assert!(
+            tier_odds.prob_clean_failure > tier_odds.prob_botch_failure,
+            "expected clean_failure > botch_failure at ext={ext}: clean={} botch={}",
+            tier_odds.prob_clean_failure,
+            tier_odds.prob_botch_failure
+        );
+    }
+
+    // Verify GM botch cushions minor player botch when ΔM >= 0, while ΔM < 0 stays BotchFailure
+    assert_eq!(
+        classify_contested_outcome(0, 0, -1, 0, 0, -2, ContestedTieRule::HybridSignedMargin),
+        (ContestedOutcomeKind::CleanFailure, 1)
+    );
+    assert_eq!(
+        classify_contested_outcome(0, 0, -2, 0, 0, -1, ContestedTieRule::HybridSignedMargin),
+        (ContestedOutcomeKind::BotchFailure, -1)
+    );
+
+    // Fresh Grandmaster (N=8, C=10, Ext=0) has 0.0% floor-breach complications and <0.1% botch failure
+    let gm_odds = ContestedCascadeTaskParams::new_tiered_environment(
+        8,
+        10,
+        0,
+        0,
+        0,
+        ContestedTieRule::HybridSignedMargin,
+    )
+    .exact_contested_odds();
+    assert_close(gm_odds.prob_floor_breach_partial, 0.0, 1e-12);
+    assert!(gm_odds.prob_botch_failure < 0.001);
+
+    // Battered (Δ_int = +6) botch failure still decreases monotonically with Skill N
+    let mut prev_botch = 1.0;
+    for n in [1, 3, 5, 8] {
+        let battered_odds = ContestedCascadeTaskParams::new_tiered_environment(
+            n,
+            10,
+            6,
+            0,
+            0,
+            ContestedTieRule::HybridSignedMargin,
+        )
+        .exact_contested_odds();
+        assert!(
+            battered_odds.prob_botch_failure < prev_botch,
+            "expected battered botch to decrease at N={n}: curr={} prev={prev_botch}",
+            battered_odds.prob_botch_failure
+        );
+        prev_botch = battered_odds.prob_botch_failure;
+    }
 }
 
 #[test]
@@ -537,12 +599,12 @@ fn test_worked_examples_7_1_and_7_2_and_master_benchmarks() {
         ContestedOutcomeKind::CleanSuccess
     );
 
-    // §7.2 Marcus's Trauma Surgery (delta_under = 6 - 1 = 5; Floor breach on Pair 2: (3,3) - 5 = 1 < 2)
+    // §7.2 Marcus's Trauma Surgery (delta_under = 6 - 1 = 5; Floor breach on Pair 2: (1,1) - 5 = -3 < 2 - 4 = -2)
     let marcus = get_canonical_task_preset("marcus_surgery").to_contested_params();
     assert_eq!(marcus.player.tn_eff(), 15);
     assert_eq!(marcus.gm.tn_eff(), 17);
     let marcus_roll =
-        marcus.evaluate_contested_pairs(&[(8, 6), (3, 3), (12, 11), (9, 8)], &[(10, 6)]);
+        marcus.evaluate_contested_pairs(&[(8, 6), (1, 1), (12, 11), (9, 8)], &[(10, 6)]);
     assert_eq!(marcus_roll.player_outcome.total_successes, 2);
     assert_eq!(marcus_roll.player_outcome.raw_botches, 1);
     assert_eq!(marcus_roll.gm_outcome.total_successes, 0);

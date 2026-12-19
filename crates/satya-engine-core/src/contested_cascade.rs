@@ -18,7 +18,7 @@ use crate::dice_pools::{
 use crate::dice_probabilities::{
     CarryMode, CascadeDpResult, CascadeEventContext, CascadeEventRollSummary, CascadeOutcomeKind,
     CascadeRollConfig, CascadeRollOutcome, CascadeStepTrace, CascadeTaskParams, MarginAggregation,
-    build_cascade_mechanics_event, evaluate_cascade_roll, run_cascade_dp,
+    build_cascade_mechanics_event, closest_miss_botch_tier, evaluate_cascade_roll, run_cascade_dp,
 };
 // ---------------------------------------------------------------------------
 // 10. Contested & Hybrid-Contested 2d20xN Cascade Resolution Engine
@@ -45,9 +45,9 @@ define_coded_enum! {
         GrazingTieSuccess => { code: "GRAZING_TIE_SUCCESS", label: "Grazing Tie Success" },
         /// Player rolled a Clean Failure ($S_P == 0, M_P == 0$), but the GM botched ($M_{GM} < 0$), creating an opportunistic opening.
         LuckyBreakSuccess => { code: "LUCKY_BREAK_SUCCESS", label: "Lucky Break Success" },
-        /// Player failed to beat GM without botching ($M_P \ge 0$, or stalemate $0 == 0$).
+        /// Player failed to beat GM without botching ($M_P \ge 0$, stalemate $0 == 0$, or GM botch cushioned a minor player botch to $\Delta M \ge 0$).
         CleanFailure => { code: "CLEAN_FAILURE", label: "Clean Failure" },
-        /// Player botched ($M_P < 0$) or failed while suffering a floor breach.
+        /// Player botched ($M_P < 0$) or failed while suffering a floor breach AND finished net-negative ($\Delta M < 0$).
         BotchFailure => { code: "BOTCH_FAILURE", label: "Botch Failure" },
     }
 }
@@ -331,7 +331,7 @@ pub fn classify_contested_outcome(
                 ContestedOutcomeKind::GrazingTieSuccess
             } else if sp == 0 && mp == 0 && mg < 0 {
                 ContestedOutcomeKind::LuckyBreakSuccess
-            } else if mp < 0 || bp >= 1 {
+            } else if (mp < 0 || bp >= 1) && net_margin < 0 {
                 ContestedOutcomeKind::BotchFailure
             } else {
                 ContestedOutcomeKind::CleanFailure
@@ -346,7 +346,7 @@ pub fn classify_contested_outcome(
                 } else {
                     ContestedOutcomeKind::CleanSuccess
                 }
-            } else if mp < 0 || bp >= 1 {
+            } else if (mp < 0 || bp >= 1) && net_margin < 0 {
                 ContestedOutcomeKind::BotchFailure
             } else {
                 ContestedOutcomeKind::CleanFailure
@@ -373,7 +373,8 @@ fn cascade_joint_outcome_pmf(params: &CascadeTaskParams) -> HashMap<(i32, i32, i
 
 /// Evaluates a single GM `2dK` resistance pair using the Tiered Over-Success & Under-Botch rule:
 /// - If $X_{GM} > \text{TN}_{GM}$, $S_{GM} = 1 + \lfloor (X_{GM} - \text{TN}_{GM} - 1) / \text{step\_size} \rfloor$.
-/// - If $X_{GM} \le \text{TN}_{GM}$, $S_{GM} = 0$ and $B_{GM} = \min(5, \lfloor (\text{TN}_{GM} - X_{GM}) / 4 \rfloor)$.
+/// - If $X_{GM} \le \text{TN}_{GM}$, $S_{GM} = 0$ and $B_{GM}$ uses the symmetric `2 * under_step` (`8`-pt on `2d20`)
+///   clean-miss buffer before `under_step` (`4`-pt) tiers (`0..=5`).
 ///
 /// Origin: `docs/ttrpg/01-foundation/probability_and_calibration.md` (§6.2),
 /// `docs/ttrpg/01-foundation/mathematical_notation_glossary.md` (§2.2), and
@@ -397,7 +398,7 @@ pub fn evaluate_tiered_single_pair_gm_roll(
         (1 + (raw_sum - tn_gm - 1) / over_step, 0, 0)
     } else {
         let dist = tn_gm - raw_sum;
-        (0, (dist / under_step).min(5), dist)
+        (0, closest_miss_botch_tier(dist, under_step), dist)
     };
     let signed_margin =
         MarginAggregation::PiecewiseZeroFloor.compute(total_successes, effective_botches);
@@ -442,7 +443,7 @@ fn tiered_single_pair_gm_joint_pmf(
             let s = 1 + (x - tn_gm - 1) / over_step;
             (s, s)
         } else {
-            let b = ((tn_gm - x) / under_step).min(5);
+            let b = closest_miss_botch_tier(tn_gm - x, under_step);
             (0, -b)
         };
         *joint.entry((succ, 0, signed_margin)).or_insert(0.0) += prob;

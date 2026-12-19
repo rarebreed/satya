@@ -801,7 +801,7 @@ def plot_signed_margin_spectrum(
         rows=1,
         cols=2,
         subplot_titles=(
-            f"Signed Margin (-{num_pairs}..+{num_pairs}) at TN_eff={tn_eff} (Floor Breach < 2)",
+            f"Signed Margin (-{num_pairs}..+{num_pairs}) at TN_eff={tn_eff} (Floor Breach < 2 - N)",
             f"Closest-Miss Rule Across Skill Tiers at TN_eff={tier_tn_eff}",
         ),
     )
@@ -916,14 +916,14 @@ _CONTESTED_OUTCOME_SERIES: tuple[tuple[str, str, str], ...] = (
 
 
 def plot_contested_bimodality_preservation() -> "go.Figure":
-    """Plot §6.1 Bimodality Preservation and §6.4 Skill Calibration under 1-Pair Tiered GM Resistance."""
+    """Plot §6.1 Snowball Net Margin and §6.4 Skill Calibration under 1-Pair Tiered GM Resistance."""
     go, make_subplots = _require_plotly()
     fig = make_subplots(
         rows=1,
         cols=2,
         subplot_titles=(
-            "Snowball (N_P=5, C_P=10): 1-Pair Tiered GM Preserves Bimodality (BC > 0.555)",
-            "7-Way Contested Outcomes Across Skill N_P=1..8 (Markov, C_P=10, Ext=0)",
+            "Snowball Net Margin (N_P=5, C_P=10, Ext=0)",
+            "7-Way Outcomes Across Skill N_P=1..8 (Markov)",
         ),
     )
 
@@ -1029,7 +1029,7 @@ def plot_contested_bimodality_preservation() -> "go.Figure":
     fig.update_yaxes(title_text="Outcome Share (%)", range=[0, 100], row=1, col=2)
     return _apply_satya_theme(
         fig,
-        "11a. 1-Pair Tiered GM Resistance: Bimodality Preservation & Skill Calibration",
+        "11a. 1-Pair Tiered GM Resistance: Snowball Margin & Skill Calibration",
         height=490,
     )
 

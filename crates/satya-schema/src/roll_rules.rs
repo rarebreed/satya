@@ -49,16 +49,17 @@ impl CarryMode {
 crate::define_flexible_wire_enum! {
     /// Botch / complication evaluation rule for cascading `2d20xN` resolution.
     ///
-    /// Origin: `docs/ttrpg/01-foundation/probability_and_calibration.md` (§3.1–§3.3),
+    /// Origin: `docs/ttrpg/01-foundation/probability_and_calibration.md` (§2, §4.3),
     /// `docs/ttrpg/01-foundation/mathematical_notation_glossary.md` (§2.1–§2.2), and
-    /// `docs/ttrpg/02-core-mechanics/cascading_d20_and_tasks.md` (§3.2–§3.3).
+    /// `docs/ttrpg/02-core-mechanics/cascading_d20_and_tasks.md` (§3.2–§4.1).
     #[derive(Default)]
     pub enum BotchRule [count = 3] {
         /// Monotonic / Anti-Paradox rule: when `successes == 0`, failure severity is determined by the closest pair
-        /// to `C_eff` across all `N` pairs, binned every `max(2, K / 5)` points (`0..=5`).
+        /// to `C_eff` across all `N` pairs, using a `2 * max(2, K / 5)` clean-miss buffer (`8` pts on `2d20`) before
+        /// `max(2, K / 5)`-point (`4`-pt) tiers (`0..=5`).
         #[default]
         ClosestMiss => ("closest_miss", "Closest Miss"),
-        /// Physical dice bound breach: `Y_n > 2K` (in Roll-Under) or `Y_n < 2` (in Roll-Over).
+        /// Skill-buffered physical dice bound breach: `Y_n > 2K + N` (in Roll-Under) or `Y_n < 2 - N` (in Roll-Over).
         CeilingBreach => ("ceiling_breach", "Ceiling Breach"),
         /// Relative overrun: `Y_n > C_eff + K` (in Roll-Under) or `Y_n < C_eff - K` (in Roll-Over).
         OverrunK => ("overrun_k", "Overrun K"),
@@ -84,7 +85,7 @@ crate::define_flexible_wire_enum! {
     /// `docs/ttrpg/02-core-mechanics/cascading_d20_and_tasks.md` (§4.1–§4.2, §5).
     #[derive(Default)]
     pub enum ContestedTieRule [count = 3] {
-        /// Recommended Hybrid Rule: positive ties succeed at a grazing cost; GM botches rescue player clean misses.
+        /// Recommended Hybrid Rule: positive ties succeed at a grazing cost; GM botches rescue player clean misses and cushion player botches into `CleanFailure` when `ΔM >= 0`.
         #[default]
         HybridSignedMargin => ("hybrid_signed_margin", "Hybrid Signed Margin"),
         /// Strict Signed Margin ($M_P > M_{GM}$): positive ties fail; GM botches still rescue player clean misses.

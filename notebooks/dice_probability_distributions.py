@@ -256,9 +256,9 @@ def _(mo, plot_signed_margin_spectrum):
             mo.md(
                 """
                 ## 10. Degrees of Failure & Success: Full `-N` to `+N` Signed Outcome Spectrum (`2d20`)
-                - **Anti-Paradox Closest-Miss Rule (`4`-point $K/5 = 4$ tiers below $\\text{TN}_{\\text{eff}}$ when `Successes == 0`)**:
-                  Failure severity is determined by **how close the character's *best* pair got to $\\text{TN}_{\\text{eff}}$** across all $N$ pairs ($Y_{\\text{best}} = \\max_n Y_n$). Rolling more pairs $N$ strictly decreases both overall failure probability and botch severity.
-                - **Floor Breach (`Y_n < 2`)**: When negative carry $-\\delta_{\\text{under}}$ pushes a subsequent pair below the physical `2d20` minimum of `2`, `raw_botches` increments, producing `SuccessWithComplication` if the cascade still scores at least `1` success.
+                - **Anti-Paradox Closest-Miss Rule (`8`-point $2 \\times K/5 = 8$ Clean-Miss Buffer + `4`-point tiers below $\\text{TN}_{\\text{eff}}$ when `Successes == 0`)**:
+                  Failure severity is determined by **how close the character's *best* pair got to $\\text{TN}_{\\text{eff}}$** across all $N$ pairs ($Y_{\\text{best}} = \\max_n Y_n$). Missing by `0–7` points (`~1σ` of `2d20`) is a **Clean Miss (`0`)**, and rolling more pairs $N$ strictly decreases both overall failure probability and botch severity.
+                - **Skill-Buffered Floor Breach (`Y_n < 2 - N`)**: Skill $N$ absorbs up to $N$ points of negative carry before a stumble triggers a floor breach (`raw_botches`). Fresh Masters ($N \\ge 6$) never randomly floor-breach, whereas fatigue/wounds ($\\Delta_{\\text{int}} > 0$) re-introduce complication risk (`SuccessWithComplication`) if the cascade still scores at least `1` success.
                 """
             ),
             mo.ui.plotly(
@@ -287,8 +287,8 @@ def _(
                 ## 11. Final `2d20xN` Always-Contested System: 1-Pair Tiered GM Resistance & Epistemic Fog of War
                 In Satya's final resolution architecture ([Section 6 of `probability_and_calibration.md`](docs/ttrpg/01-foundation/probability_and_calibration.md)), **every task is contested** to preserve epistemic fog of war:
                 - **Player Rolls Against Known Personal Target ($\\text{TN}_P$)**: $\\text{TN}_P = 31 - C_P + \\Delta_{\\text{tool}}$ (incorporating known tool/loadout modifiers $\\Delta_{\\text{tool}}$, never hidden task difficulty).
-                - **GM Secretly Rolls 1-Pair Tiered Resistance Against Hidden $\\text{TN}_{GM}$**: $\\text{TN}_{GM} = 21 - \\Delta_{\\text{ext}}$, using **`4`-point ($K/5 = 4$) over-tiers and under-botches** (`S_GM` for beating $\\text{TN}_{GM}$, `B_GM` when missing by `4+` points).
-                - **Why 1-Pair Tiered Over Full GM Cascade**: Convolving two multi-pair cascades fills in the bimodal valley (`BC` collapses from `0.678` to `0.453`), whereas a single `2d20` GM pair preserves `CumulativeSnowball` bimodality (`BC = 0.585 > 0.555`) while enabling the **7-Way `HybridSignedMargin` Matrix** (`ExtraordinarySuccess`, `CleanSuccess`, `SuccessWithFloorBreach`, `GrazingTieSuccess`, `LuckyBreakSuccess`, `CleanFailure`, `BotchFailure`).
+                - **GM Secretly Rolls 1-Pair Tiered Resistance Against Hidden $\\text{TN}_{GM}$**: $\\text{TN}_{GM} = 21 - \\Delta_{\\text{ext}}$, using **`4`-point ($K/5 = 4$) over-tiers** (`S_GM` for beating $\\text{TN}_{GM}$) and a symmetric **`8`-point Clean-Miss buffer** before `4`-point under-botches (`B_GM` when missing by `8+` points).
+                - **Net-Margin Botch Gate (`ΔM < 0`) & 1-Pair Tiered Shape**: A losing player botch/breach only becomes `BotchFailure` when net margin $\\Delta M = M_P - M_{GM} < 0$; a larger GM botch cushions minor slips into `CleanFailure`. In `CumulativeSnowball` (`N_P=5, C_P=10`), uncontested player outcomes are starkly bimodal (`BC = 0.744`), while `1-Pair Tiered GM` produces a smooth unimodal plateau (`BC = 0.437`) without the `3-Pair Full GM` `+2` peak-cancellation spike (`BC = 0.491`), driving the **7-Way `HybridSignedMargin` Matrix**.
                 """
             ),
             mo.ui.plotly(plot_contested_bimodality_preservation()),
@@ -549,11 +549,11 @@ def _(mo):
     )
     botch_rule_dropdown = mo.ui.dropdown(
         options={
-            "Closest Miss (min_n(|Y_n - TN|) — Anti-Paradox)": "closest_miss",
-            "Floor/Ceiling Breach (Y_n < 2 or Y_n > 2K)": "ceiling_breach",
+            "Closest Miss (8-pt buffer + 4-pt tiers — Anti-Paradox)": "closest_miss",
+            "Skill-Buffered Floor/Ceiling Breach (Y_n < 2 - N or > 2K + N)": "ceiling_breach",
             "Overrun Margin (|Y_n - TN| > K)": "overrun_k",
         },
-        value="Closest Miss (min_n(|Y_n - TN|) — Anti-Paradox)",
+        value="Closest Miss (8-pt buffer + 4-pt tiers — Anti-Paradox)",
         label="Botch / Failure Severity Rule",
     )
     margin_agg_dropdown = mo.ui.dropdown(

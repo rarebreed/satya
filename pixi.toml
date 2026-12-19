@@ -50,6 +50,7 @@ build = { cmd = "cargo build --workspace", description = "Build debug binaries f
 build-release = { cmd = "cargo build --workspace --release", description = "Build optimized release binaries" }
 build-py = { cmd = "cargo build -p satya-py --release && rm -f src/satya_py.pyd && cp target/release/satya_py.dll src/satya_py/_native.pyd", description = "Compile the satya-py PyO3 Rust extension and install src/satya_py/_native.pyd" }
 build-wasm = { cmd = "wasm-pack build crates/satya-web --target web --no-opt --out-dir ../../pkg", description = "Compile satya-web Rust/Leptos frontend to WebAssembly in pkg/" }
+audit-deps = { cmd = "python -m satya_ml.audit_deps", env = { PYTHONPATH = "src" }, description = "Audit Rust (Cargo) and Python (Pixi/PyPI) dependencies for outdated versions and OSV CVEs" }
 
 # --- Granular & Unified Test Suites ---
 test-schema = { cmd = "cargo test -p satya-schema", description = "Run Avro schema, CRC-64 fingerprint, and v1->v2 evolution tests" }

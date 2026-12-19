@@ -270,9 +270,9 @@ fn test_chat_events_and_cascade_task_formatters() {
         wasm_client::format_cascade_odds_summary(3, 10, 0, 0, "markov_step", "closest_miss");
     assert_eq!(pill, "TN_eff: 21 · P(Succ≥1): 70.1%");
     assert!(readout.contains("P(Succ ≥ 1): 70.10%"));
-    assert!(readout.contains("P(BotchFail): 12.96%"));
-    assert!(readout.contains("P(Succ+Botch): 1.13%"));
-    assert!(readout.contains("E[Margin]: +1.27"));
+    assert!(readout.contains("P(BotchFail): 3.56%"));
+    assert!(readout.contains("P(Succ+Botch): 0.32%"));
+    assert!(readout.contains("E[Margin]: +1.40"));
 
     let (c_pill, c_readout) = wasm_client::format_contested_cascade_odds_summary(
         3,

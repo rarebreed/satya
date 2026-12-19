@@ -146,7 +146,7 @@ pub struct PyCascadeStepTrace {
     pub tn_eff: i32,
     /// Whether step $n$ achieved a success ($Y_n > \text{TN}_{\text{eff}}$).
     pub succeeded: bool,
-    /// Whether step $n$ breached the physical floor ($Y_n < 2$).
+    /// Whether step $n$ breached the Skill-buffered physical floor ($Y_n < 2 - N$).
     pub step_botch: bool,
     /// Non-negative miss distance from $\text{TN}_{\text{eff}}$.
     pub miss_distance: i32,
@@ -178,7 +178,7 @@ pub struct PyCascadeRollOutcome {
     /// Total successes scored across all $N$ pairs (`0..=N`).
     #[pyo3(get)]
     pub total_successes: i32,
-    /// Raw floor breaches ($Y_n < 2$) across all $N$ pairs.
+    /// Raw Skill-buffered floor breaches ($Y_n < 2 - N$) across all $N$ pairs.
     #[pyo3(get)]
     pub raw_botches: i32,
     /// Effective botch severity (`0..=N`) under the active botch rule when `total_successes == 0`.
@@ -511,7 +511,7 @@ pub struct PyTaskGateResolution {
     pub gate_delta_ext: i32,
     /// Known player tool modifier ($\Delta_{\text{tool}}$) shifting $\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}$.
     pub tool_delta_mod: i32,
-    /// Whether any Floor Breach ($Y_n < 2$) automatically inflicts 1 step of equipment wear/degradation.
+    /// Whether any Skill-buffered Floor Breach ($Y_n < 2 - N$) automatically inflicts 1 step of equipment wear/degradation.
     pub improvised_wear_on_floor_breach: bool,
     /// Whether the character used Talent (`Class A`) or sibling-skill (`Class B`) defaulting.
     pub used_defaulting: bool,

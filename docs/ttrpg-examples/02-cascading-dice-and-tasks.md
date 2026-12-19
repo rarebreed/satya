@@ -112,8 +112,8 @@ While Sam lines up his dice, here is what **Maya does privately behind her scree
 3. Maya picks up **just ONE pair of `2d20`** ($X_{GM} = A_{GM} + B_{GM}$):
    - If $X_{GM} > 17$: the lock scores **`1` base resistance success plus `+1` per `4` full points above `17`** (`18–21` = `1`, `22–25` = `2`, `26–29` = `3`, etc.):
      $$S_{GM} = 1 + \left\lfloor \frac{X_{GM} - \text{TN}_{GM} - 1}{4} \right\rfloor$$
-   - If $X_{GM} \le 17$: the lock scores **`0` successes**—and if it falls **`4+` points below `17`** (`13` or less), it scores an **Environmental Botch ($M_{GM} = -1$ to $-5$)**:
-     $$B_{GM} = \min\!\left(5,\; \left\lfloor \frac{\text{TN}_{GM} - X_{GM}}{4} \right\rfloor\right), \qquad M_{GM} = -B_{GM}$$
+   - If $X_{GM} \le 17$: the lock scores **`0` successes**—and if it falls **`8+` points below `17`** (`9` or less), it scores an **Environmental Botch ($M_{GM} = -1$ to $-5$)** (`0–7` below is a Clean `0`):
+     $$B_{GM} = \begin{cases} 0 & \text{if } \text{TN}_{GM} - X_{GM} < 8 \\ \min\!\left(5,\; 1 + \left\lfloor \dfrac{\text{TN}_{GM} - X_{GM} - 8}{4} \right\rfloor\right) & \text{if } \text{TN}_{GM} - X_{GM} \ge 8 \end{cases}, \qquad M_{GM} = -B_{GM}$$
 
 > [!TIP]
 > **GM Coaching — Why `1`-Pair Tiered GM Resistance Is Fast at the Table**
@@ -161,17 +161,17 @@ Maya flips her notebook to show how ties work:
 - **Now suppose Sam had scored `3` successes (`M_P = +3`) against `S_GM = 0` (`ΔM = +3`)**:
   - **Extraordinary Success**: Any un-botched win with **Net Margin $\Delta M \ge +3$** finishes **`-15%` faster per net success above `1`** (`-30%` at `+3`!), leaves zero scratches on the lock, and grants **`-4` $\Delta_{\text{ext}}$** setup advantage on the next linked stealth entry!
 
-### 4.3 Vignette C: **Floor Breach** (`Y_n < 2`)
+### 4.3 Vignette C: **Floor Breach** (`Y_n < 2 - N`)
 
 ![Floor Breach: Snapped Hook Pick — Rain-wet gloved hands freezing as a steel hook pick tip snaps inside a commercial deadbolt under red penlight](../assets/160_floor_breach_snapped_pick_style_c.jpg)
 
-"Hold on," Sam says, pointing at the cascade table. "What is a **Floor Breach (`Y_n < 2`)**?"
+"Hold on," Sam says, pointing at the cascade table. "What is a **Floor Breach (`Y_n < 2 - N`)**?"
 
-"Watch what happens when an exhausted or unlucky character pushes through a terrible stumble," Maya explains:
+"Watch what happens when a winded or unlucky character pushes through a terrible stumble," Maya explains. "Because Mateo has Skill `N = 3`, his training absorbs up to `3` points of negative carry, lowering his physical floor from `2` down to **`2 - 3 = -1`** (fresh Grandmasters at `N >= 6` never floor-breach randomly unless fatigue or wounds pile on!):"
 - Suppose on **Pair 1**, Sam rolled `4 + 5 = 9 <= 20` (Miss -> `Carry_2 = -8`).
-- On **Pair 2**, Sam rolls `3 + 5 = 8`. Subtract `-8`:
-  $$Y_2 = 8 - 8 = \mathbf{0 < 2}$$
-- **Two `d20`s can physically never roll below `2` (snake-eyes)!** Whenever your modified total $Y_n$ drops **below `2`**, you mark **`+1` Floor Breach (`B_P = 1`)**.
+- On **Pair 2**, Sam rolls `2 + 4 = 6`. Subtract `-8`:
+  $$Y_2 = 6 - 8 = \mathbf{-2 < -1}$$
+- **Two `d20`s can physically never roll below `2` (snake-eyes), and Skill `N` only cushions down to `2 - N`!** Whenever your modified total $Y_n$ drops **below `2 - N`**, you mark **`+1` Floor Breach (`B_P = 1`)**.
 - Now suppose on **Pair 3**, Sam rolls `15 + 14 = 29`, minus `-8` = `21 > 20` (`S_P = 1`), while Maya's hidden die rolled `16 <= 17` (`S_GM = 0, M_GM = 0` — Clean `0`).
 - Mateo still beats the lock (`S_P = 1 > S_GM = 0`), **but** his uncancelled floor breach turns it into a **Success with a Floor Breach (`Partial Success`)**:
   *"The lock turns open—and the tip of your hook pick snaps clean off inside the keyway! If you need to pick another mechanical lock tonight, you're improvising at `+4 Δ_tool` unless you have a spare."*
@@ -187,32 +187,32 @@ Devon rolls `2` pairs (`TN_P = 20`, fresh `Δ_int = 0` so `δ_under = -6`):
 
 Devon sighs and tosses the dice aside. "Ugh—`0` successes, missed by `1` point. Guess I failed."
 
-"Don't pack up your dice yet!" Maya says, glancing behind her screen. "First, check whether Amara **botched** or had a **Clean Miss** using the `4`-point Closest-Miss rule:"
+"Don't pack up your dice yet!" Maya says, glancing behind her screen. "First, check whether Amara **botched** or had a **Clean Miss** using the **`8`-point Clean-Miss buffer** (`0–7` shy = Clean Miss; `8+` shy = Botch in `4`-point tiers):"
 
-$$B_{\text{eff}} = \min\!\left(5,\; \left\lfloor \frac{\text{TN}_P - Y_{\text{best}}}{4} \right\rfloor\right) = \left\lfloor \frac{20 - 19}{4} \right\rfloor = \mathbf{0} \implies M_P = 0\text{ (Player Clean Miss)}$$
+$$B_{\text{eff}} = 0 \quad (\text{since } 20 - 19 = 1 < 8) \implies M_P = 0\text{ (Player Clean Miss)}$$
 
 "Amara didn't mess up—she just stalled `1` short. **Meanwhile, look at what my hidden `2d20` rolled against `TN_GM = 17`:**"
-Maya lifts her screen to show **`5 + 3 = 8`!**
+Maya lifts her screen to show **`5 + 3 = 8`** (`9` below `17`, inside the `8–11` first botch tier)!
 
-$$B_{GM} = \min\!\left(5,\; \left\lfloor \frac{17 - 8}{4} \right\rfloor\right) = \left\lfloor \frac{9}{4} \right\rfloor = \mathbf{2} \implies M_{GM} = \mathbf{-2\text{ (GM Obstacle Botch!)}}$$
+$$B_{GM} = \min\!\left(5,\; 1 + \left\lfloor \frac{17 - 8 - 8}{4} \right\rfloor\right) = 1 + \left\lfloor \frac{1}{4} \right\rfloor = \mathbf{1} \implies M_{GM} = \mathbf{-1\text{ (GM Obstacle Botch!)}}$$
 
 Devon stares. "Wait—*my* miss turns into a **success**?!"
 
-"A **Lucky Break (`Partial Success`)**!" Maya beams. "Because Amara stayed poised (`M_P = 0`) while the rusted latch botched internally (`M_GM = -2`), the net margin is `ΔM = 0 - (-2) = +2`! Just as Amara puts steady leverage on the pry bar, a corroded retaining clip inside the frame snaps on its own and the hatch clicks ajar—maybe startling a pigeon off the parapet as it pops."
+"A **Lucky Break (`Partial Success`)**!" Maya beams. "Because Amara stayed poised (`M_P = 0`) while the rusted latch botched internally (`M_GM = -1`), the net margin is `ΔM = 0 - (-1) = +1`! Just as Amara puts steady leverage on the pry bar, a corroded retaining clip inside the frame snaps on its own and the hatch clicks ajar—maybe startling a pigeon off the parapet as it pops."
 
-"And what if I had rolled terribly—like `Y_best = 14`, missing `20` by `6` points?" Devon asks.
+"And what if I had rolled terribly—like `Y_best = 10`, missing `20` by `10` points?" Devon asks.
 
-"Then $B_{\text{eff}} = \lfloor 6 / 4 \rfloor = 1 \implies M_P = -1$ (**Player Botch!**)," Maya clarifies. "Once **you** botch (`M_P < 0`), an obstacle botch softens the disaster slightly, *but* it **can never become a Lucky Break**—you trigger a **Botch (`Critical Failure`)**, bending your bar and screaming metal down the alley!"
+"Then $B_{\text{eff}} = 1 + \lfloor (10 - 8) / 4 \rfloor = 1 \implies M_P = -1$ (**Player Botch!**)," Maya clarifies. "Once **you** botch (`M_P < 0`), it **can never become a Lucky Break**. If the obstacle held firm or botched less than you (`M_GM >= 0`, so `ΔM < 0`), you trigger a **Botch (`Critical Failure`)**, bending your bar and screaming metal down the alley! *(Though on an easy or forgiving obstacle that botched even worse than you—say `M_GM = -2`, giving `ΔM = +1 >= 0`—the rotten latch cushions your slip into a **Clean Failure** instead of a catastrophe!)*"
 
 | Player Roll (`M_P`) | Hidden GM Roll (`M_GM`) | Contested Outcome | What Happened in the Fiction |
 | :--- | :--- | :--- | :--- |
 | `S_P > S_GM`, `ΔM >= +3`, no uncancelled `B_P` | Any lower | **Extraordinary Success** | Masterwork execution (`-15%` time per extra success; `-4 Δ_ext` setup bonus). |
 | `S_P > S_GM`, `1 <= ΔM <= 2`, no uncancelled `B_P` | Any lower | **Clean Success** | Solid professional execution; clean pass. |
-| `S_P > S_GM`, `B_P >= 1` (`Y_n < 2`) | `M_GM >= 0` (no GM botch) | **Success with Floor Breach** | Task succeeds, *but* tool snaps, strain spikes (`+2 Δ_int`), or noise leaks. |
+| `S_P > S_GM`, `B_P >= 1` (`Y_n < 2 - N_P`) | `M_GM >= 0` (no GM botch) | **Success with Floor Breach** | Task succeeds, *but* tool snaps, strain spikes (`+2 Δ_int`), or noise leaks. |
 | `S_P == S_GM >= 1` | Positive tie | **Grazing Tie** | Succeeds by skin of teeth (`+25%` Time Cost or minor noise/strain). |
 | `S_P = 0, M_P = 0` (Clean Miss) | `M_GM < 0` (GM Botch) | **Lucky Break** | Obstacle fails on its own (`corroded clip snaps`, `guard sneezes`)! |
-| `S_P < S_GM, M_P >= 0` or `0 == 0` | `M_GM >= 0` | **Clean Failure** | Resistance holds; time spent, no disaster. |
-| `M_P < 0` (missed best by `4+`) | Any | **Botch** | Catastrophic error: alarms, broken gear, or immediate hazard. |
+| `S_P < S_GM, M_P >= 0`, `0 == 0`, or botch with `ΔM >= 0` | Any holding or cushioning (`ΔM >= 0`) | **Clean Failure** | Resistance holds (or cushions a minor slip); time spent, no disaster. |
+| `M_P < 0` (missed best by `8+`) or failing `B_P >= 1` | `ΔM < 0` | **Botch** | Catastrophic error: alarms, broken gear, or immediate hazard. |
 
 ---
 

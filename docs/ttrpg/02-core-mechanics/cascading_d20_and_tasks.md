@@ -140,12 +140,12 @@ To ensure the player can roll and resolve their entire sequential `2d20` cascade
 
 | Task Difficulty Tier | Hidden $\Delta_{\text{ext}}$ | Hidden $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$ | `P(GM >= 1)` | `P(GM >= 2)` | `P(GM >= 3)` | `P(GM Botch < 0)` | Example Situational Conditions |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Trivial / Routine** | `-8` | **`29`** | `16.50%` | `7.00%` | `1.50%` | **`70.00%`** | Ideal lab conditions, abundant time, poorly maintained civilian hardware. |
-| **Easy** | `-4` | **`25`** | `30.00%` | `16.50%` | `7.00%` | **`52.50%`** | Good lighting, favorable terrain, distracted or low-grade opposition. |
-| **Standard Benchmark** | **`0`** | **`21`** *(Exact `2d20` midpoint)* | **`47.50%`** | **`30.00%`** | **`16.50%`** | **`34.00%`** | Standard professional challenge under field conditions. |
-| **Challenging** | `+4` | **`17`** | `66.00%` | `47.50%` | `30.00%` | **`19.50%`** | Poor lighting, rain, rushed execution, commercial high-security hardware. |
-| **Hard** | `+8` | **`13`** | `80.50%` | `66.00%` | `47.50%` | **`9.00%`** | Pitch darkness, active combat stress, encrypted military-grade countermeasures. |
-| **Extreme** | `+12` | **`9`** | `91.00%` | `80.50%` | `66.00%` | **`2.50%`** | Hardened black-site systems or severe environmental storms. |
+| **Trivial / Routine** | `-8` | **`29`** | `16.50%` | `7.00%` | `1.50%` | **`52.50%`** | Ideal lab conditions, abundant time, poorly maintained civilian hardware. |
+| **Easy** | `-4` | **`25`** | `30.00%` | `16.50%` | `7.00%` | **`34.00%`** | Good lighting, favorable terrain, distracted or low-grade opposition. |
+| **Standard Benchmark** | **`0`** | **`21`** *(Exact `2d20` midpoint)* | **`47.50%`** | **`30.00%`** | **`16.50%`** | **`19.50%`** | Standard professional challenge under field conditions. |
+| **Challenging** | `+4` | **`17`** | `66.00%` | `47.50%` | `30.00%` | **`9.00%`** | Poor lighting, rain, rushed execution, commercial high-security hardware. |
+| **Hard** | `+8` | **`13`** | `80.50%` | `66.00%` | `47.50%` | **`2.50%`** | Pitch darkness, active combat stress, encrypted military-grade countermeasures. |
+| **Extreme** | `+12` | **`9`** | `91.00%` | `80.50%` | `66.00%` | **`0.00%`** | Hardened black-site systems or severe environmental storms. |
 | **Heroic / Nearly Impossible** | `+16` | **`5`** | `97.50%` | `91.00%` | `80.50%` | **`0.00%`** | Achievable only by elite specialists chaining `3+` successes against near-certain resistance. |
 
 ---
@@ -170,16 +170,16 @@ Once $N_P$, $\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}$, $\delta_{\text{over
    - Compare $Y_n$ against $\text{TN}_P$:
      - If $Y_n > \text{TN}_P$ *(or $\ge \text{TN}_P$)*: Record **`+1` Player Success ($S_P \mathrel{+}= 1$)**!
      - If $Y_n \le \text{TN}_P$: Record **`0` Successes** on Pair $n$.
-     - If $Y_n < 2$ (dropping below the physical `2d20` minimum of snake-eyes `2` due to negative carry $-\delta_{\text{under}}$): Record **`+1` Floor Breach ($B_P \mathrel{+}= 1$)**.
+     - If $Y_n < 2 - N_P$ (dropping below the Skill-buffered physical `2d20` floor due to negative carry $-\delta_{\text{under}}$): Record **`+1` Floor Breach ($B_P \mathrel{+}= 1$)**.
    - Update $\text{Carry}_{n+1}$ according to the task's **Carry Mode**:
      - **Standard Carry Mode (`markov_step` / `CarryMode::MarkovStep` — Default)**: $\text{Carry}_{n+1} = +\delta_{\text{over}}$ (`+6`) if Pair $n$ succeeded, or $-\delta_{\text{under}}$ (`-4` to `-16`) if Pair $n$ failed. Carry does not stack beyond a single step, allowing a skilled practitioner who stumbles on Pair 1 to fight through $-\delta_{\text{under}}$ on Pair 2 or 3 and flip the cascade back into positive `+6` momentum!
      - **High-Stakes Carry Mode (`cumulative_snowball` / `CarryMode::CumulativeSnowball`)**: $\text{Carry}_{n+1} = \text{Carry}_n + \delta_{\text{over}}$ on success, or $\text{Carry}_n - \delta_{\text{under}}$ on failure. Used for unforgiving high-stakes procedures (*Neurosurgery*, *EOD Disarming*, *Orbital Docking*) where early mistakes compound rapidly.
      - **Linear Margin Carry Mode (`linear_margin` / `CarryMode::LinearMargin`)**: Exact difference carry ($\text{Carry}_{n+1} = Y_n - \text{TN}_P$).
 3. **Player's Signed Margin ($M_P$)**:
    - If $S_P \ge 1$, then $M_P = +S_P$.
-   - If $S_P = 0$, the player's closest attempt $Y_{\text{best}} = \max(Y_1, \dots, Y_{N_P})$ is measured in `4`-point ($K/5 = 4$) tiers below $\text{TN}_P$:
-     $$B_{\text{eff}} = \min\!\left(5,\; \left\lfloor \frac{\text{TN}_P - Y_{\text{best}}}{4} \right\rfloor\right), \qquad M_P = -B_{\text{eff}}$$
-     (So missing by $0\text{–}3$ points yields a **Player Clean Miss ($M_P = 0$)**, while missing by $4+$ points yields a **Player Botch ($M_P \in [-1, -5]$)**).
+   - If $S_P = 0$, the player's closest attempt $Y_{\text{best}} = \max(Y_1, \dots, Y_{N_P})$ is measured against a symmetric **`8`-point ($2 \times K/5 = 8$, `~1σ`) Clean-Miss Buffer**, followed by `4`-point ($K/5 = 4$) botch tiers below $\text{TN}_P$:
+     $$B_{\text{eff}} = \begin{cases} 0 & \text{if } \text{TN}_P - Y_{\text{best}} < 8 \\ \min\!\left(5,\; 1 + \left\lfloor \dfrac{\text{TN}_P - Y_{\text{best}} - 8}{4} \right\rfloor\right) & \text{if } \text{TN}_P - Y_{\text{best}} \ge 8 \end{cases}, \qquad M_P = -B_{\text{eff}}$$
+     (So missing by $0\text{–}7$ points yields a **Player Clean Miss ($M_P = 0$)**, while missing by $8+$ points yields a **Player Botch ($M_P \in [-1, -5]$)**).
 
 ### 4.2 The GM's Hidden Resistance Roll (`1-Pair Tiered` vs. `Full Cascade`)
 
@@ -189,10 +189,10 @@ Simultaneously, the GM resolves the opposing resistance using one of two modes (
    - The GM secretly rolls **a single `2d20` pair** ($X_{GM} = A_{GM} + B_{GM} \in [2, 40]$) against the hidden resistance target $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$.
    - **GM Resistance Successes ($S_{GM}$ — `4`-Point Over-Tiers):** If $X_{GM} > \text{TN}_{GM}$ *(or $\ge \text{TN}_{GM}$)*, the obstacle scores `1` base success plus **`+1` additional success for every `4` points above $\text{TN}_{GM}$**:
      $$S_{GM} = 1 + \left\lfloor \frac{X_{GM} - \text{TN}_{GM} - 1}{4} \right\rfloor, \qquad B_{GM} = 0, \qquad M_{GM} = +S_{GM}$$
-   - **GM Clean `0` or Environmental Botch ($B_{GM}$ — `4`-Point Under-Tiers):** If $X_{GM} \le \text{TN}_{GM}$, the obstacle scores $S_{GM} = 0$ successes and `1` botch tier for every `4` points below $\text{TN}_{GM}$:
-     $$S_{GM} = 0, \qquad B_{GM} = \min\!\left(5,\; \left\lfloor \frac{\text{TN}_{GM} - X_{GM}}{4} \right\rfloor\right), \qquad M_{GM} = -B_{GM}$$
-     - If $\text{TN}_{GM} - 3 \le X_{GM} \le \text{TN}_{GM}$, the GM rolled a **Clean `0`** ($M_{GM} = 0$).
-     - If $X_{GM} \le \text{TN}_{GM} - 4$, the GM rolled an **Environmental/Obstacle Botch** ($M_{GM} \in [-1, -5]$)—an unexpected flaw, brittle pin, or lucky opening!
+   - **GM Clean `0` or Environmental Botch ($B_{GM}$ — `8`-Point Clean Buffer + `4`-Point Under-Tiers):** If $X_{GM} \le \text{TN}_{GM}$, the obstacle scores $S_{GM} = 0$ successes, `0` botches for missing by $0\text{–}7$ points, and `1` botch tier for every `4` points from $8+$ below $\text{TN}_{GM}$:
+     $$S_{GM} = 0, \qquad B_{GM} = \begin{cases} 0 & \text{if } \text{TN}_{GM} - X_{GM} < 8 \\ \min\!\left(5,\; 1 + \left\lfloor \dfrac{\text{TN}_{GM} - X_{GM} - 8}{4} \right\rfloor\right) & \text{if } \text{TN}_{GM} - X_{GM} \ge 8 \end{cases}, \qquad M_{GM} = -B_{GM}$$
+     - If $\text{TN}_{GM} - 7 \le X_{GM} \le \text{TN}_{GM}$, the GM rolled a **Clean `0`** ($M_{GM} = 0$).
+     - If $X_{GM} \le \text{TN}_{GM} - 8$, the GM rolled an **Environmental/Obstacle Botch** ($M_{GM} \in [-1, -5]$)—an unexpected flaw, brittle pin, or lucky opening!
 2. **Mode B — Active Opponent Full Cascade (`GmResistanceMode::FullCascade` — For Opposed NPC Combat, Social & Stealth Exchanges):**
    - When the task directly opposes an active NPC with their own Skill Level $N_{NPC}$ and Controller $C_{NPC}$ (e.g., *Melee Parry*, *Counter-Surveillance*, *Social Interrogation*), the GM rolls the NPC's full $N_{NPC}$-pair cascade against $\text{TN}_{NPC} = 31 - C_{NPC} + \Delta_{\text{tool,NPC}}$, producing $(S_{GM}, B_{GM}, M_{GM})$.
 
@@ -211,7 +211,7 @@ Once both the Player $(S_P, B_P, M_P)$ and the GM $(S_{GM}, B_{GM}, M_{GM})$ hav
 - **Positive Ties ($S_P = S_{GM} \ge 1 \implies$ `GrazingTieSuccess`):** When both the player and the GM score the same positive number of successes (`1 vs 1`, `2 vs 2`, `3 vs 3`), the player **succeeds at a minor cost (`OutcomeTier::PartialSuccess`)**—accomplishing the core objective, but taking `+25%` extra time (`TC`), making minor noise, or achieving reduced yield.
 - **Zero Ties ($S_P = 0, M_P = 0$ vs. $M_{GM} = 0 \implies$ `CleanFailure`):** If neither side scores a success and neither side botches (`0 vs 0`), the status quo holds and the player's attempt fails cleanly.
 - **Lucky Break ($S_P = 0, M_P = 0$ vs. $M_{GM} < 0 \implies$ `LuckyBreakSuccess`):** If the player rolled `0` successes without botching (a Clean Near-Miss, $M_P = 0$) **and the GM botched ($M_{GM} < 0$)**, the obstacle's internal failure rescues the player! They scrape through with a **`LuckyBreakSuccess` (`OutcomeTier::PartialSuccess`)**.
-- **Player Botch ($M_P < 0 \implies$ `BotchFailure`):** If the player botched ($M_P < 0$), an environmental botch by the GM ($M_{GM} < 0$) cannot turn a player botch into a success, though it softens the net botch severity ($\Delta M = M_P - M_{GM}$).
+- **Player Botch & Net-Margin Gate ($M_P < 0$):** If the player botched ($M_P < 0$) or suffered a floor breach on a losing attempt, an obstacle botch by the GM ($M_{GM} < 0$) can never turn it into a Lucky Break—**however**, if the GM botched at least as badly ($\Delta M = M_P - M_{GM} \ge 0$), the forgiving obstacle **cushions** the slip into a **`CleanFailure`**. Only when **$\Delta M < 0$** as well does the roll resolve as **`BotchFailure`**.
 
 ### 5.2 Canonical 7-Way Contested Outcome Table
 
@@ -219,11 +219,11 @@ Once both the Player $(S_P, B_P, M_P)$ and the GM $(S_{GM}, B_{GM}, M_{GM})$ hav
 | :--- | :--- | :--- | :--- |
 | **`ExtraordinarySuccess`** | `EXTRAORDINARY_SUCCESS` | $S_P > S_{GM}$, $\Delta M = M_P - M_{GM} \ge +3$, and $(B_P = 0 \text{ or } M_{GM} < 0)$ | **Masterwork Triumph**: Accomplishes the task faster (`-15%` duration per net success above 1), silently, with bonus yield, or grants `-4` $\Delta_{\text{ext}}$ setup synergy. |
 | **`CleanSuccess`** | `SUCCESS` | $S_P > S_{GM}$, $1 \le \Delta M \le 2$, and $(B_P = 0 \text{ or } M_{GM} < 0)$ | **Clean Professional Execution**: The character cleanly overcomes the obstacle with no complication. |
-| **`SuccessWithFloorBreach`** | `PARTIAL_SUCCESS` | $S_P > S_{GM}$, $B_P \ge 1$ ($Y_n < 2$ on a failed pair), and $M_{GM} \ge 0$ | **Success with Stumble Complication**: The character beats the GM's resistance, but their floor-breach pair causes a complication (e.g., snapping a lockpick inside the cylinder after it turns, weapon stovepipe jam if `B_P > Rel`, or taking `+2` $\Delta_{\text{int}}$ strain). |
+| **`SuccessWithFloorBreach`** | `PARTIAL_SUCCESS` | $S_P > S_{GM}$, $B_P \ge 1$ ($Y_n < 2 - N_P$ on a failed pair), and $M_{GM} \ge 0$ | **Success with Stumble Complication**: The character beats the GM's resistance, but their Skill-buffered floor-breach pair causes a complication (e.g., snapping a lockpick inside the cylinder after it turns, weapon stovepipe jam if `B_P > Rel`, or taking `+2` $\Delta_{\text{int}}$ strain). |
 | **`GrazingTieSuccess`** | `PARTIAL_SUCCESS` | $S_P = S_{GM} \ge 1$ *(Positive Tie)* | **Grazing Success (Tie Goes to Action at a Cost)**: Both sides matched successes (`1–1`, `2–2`, etc.). The task succeeds by the skin of the character's teeth, incurring `+25%` Tick Cost (`TC`), minor noise, or reduced effect. |
 | **`LuckyBreakSuccess`** | `PARTIAL_SUCCESS` | $S_P = 0, M_P = 0$ *(Player Clean Miss)* **AND** $M_{GM} < 0$ *(GM Botch)* | **Lucky Break**: The character's technique stalled (`0` successes, `0` botches), **but** the obstacle/environment suffered a botch (a rusted bolt sheared, a sensor glitched, a guard looked away). The character succeeds through sheer fortune! |
-| **`CleanFailure`** | `FAILURE` | $(S_P < S_{GM}, M_P \ge 0, B_P = 0)$ **OR** $(M_P = 0 \text{ and } M_{GM} = 0)$ | **Clean Failure / Near Miss**: The obstacle's resistance holds firm and time (`TC`) is spent, but no catastrophic mistake occurs. |
-| **`BotchFailure`** | `CRITICAL_FAILURE` | $M_P < 0$ **OR** $(S_P < S_{GM} \text{ and } B_P \ge 1)$ | **Catastrophic Botch**: Something goes actively wrong—tools jam, alarms trigger, patient destabilizes, or the character exposes themselves to counterattack. |
+| **`CleanFailure`** | `FAILURE` | $(S_P < S_{GM}, M_P \ge 0, B_P = 0)$ **OR** $(M_P = 0 \text{ and } M_{GM} = 0)$ **OR** $((M_P < 0 \text{ or } B_P \ge 1) \text{ and } \Delta M \ge 0)$ | **Clean Failure / Cushioned Slip**: The obstacle's resistance holds firm and time (`TC`) is spent—or a minor player slip was cushioned by an equal/larger GM botch ($\Delta M \ge 0$)—with no catastrophic fallout. |
+| **`BotchFailure`** | `CRITICAL_FAILURE` | $(M_P < 0 \text{ OR } (S_P < S_{GM} \text{ and } B_P \ge 1))$ **AND** $\Delta M < 0$ | **Catastrophic Botch**: Something goes actively wrong—tools jam, alarms trigger, patient destabilizes, or the character exposes themselves to counterattack. |
 
 ---
 
@@ -315,14 +315,14 @@ When characters are between active scenes—recovering from surgery, engineering
 ### 7.2 Worked Example 2: Floor Breach (`SuccessWithFloorBreach`) & Lucky Break (`LuckyBreakSuccess`)
 
 1. **Floor Breach Complication (`SuccessWithFloorBreach`)**:
-   - Suppose on **Pair 1** above, Sarah rolled $A_1 = 4, B_1 = 5 \implies Y_1 = 9 \le 19$ (Miss, $\text{Carry}_2 = -8$), and on **Pair 2** she rolled $A_2 = 3, B_2 = 5 \implies Y_2 = 3 + 5 - 8 = \mathbf{0} < 2$!
-   - Because $Y_2 < 2$ drops below the physical minimum of `2d20`, Pair 2 triggers a **Floor Breach ($B_P = 1$)**.
+   - Suppose on **Pair 1** above, Sarah rolled $A_1 = 4, B_1 = 5 \implies Y_1 = 9 \le 19$ (Miss, $\text{Carry}_2 = -8$), and on **Pair 2** she rolled $A_2 = 2, B_2 = 4 \implies Y_2 = 2 + 4 - 8 = \mathbf{-2 < -1}$ ($2 - N_P = 2 - 3 = -1$)!
+   - Because $Y_2 < 2 - N_P$ drops below her Skill-buffered `2d20` floor, Pair 2 triggers a **Floor Breach ($B_P = 1$)**.
    - If she then rolled $A_3 = 15, B_3 = 15 \implies Y_3 = 30 - 8 = \mathbf{22} > 19$ on Pair 3 ($S_P = 1, B_P = 1$) while the GM rolled $X_{GM} = 16 \le 17$ ($S_{GM} = 0, M_{GM} = 0$), Sarah wins ($S_P = 1 > S_{GM} = 0$) with an uncancelled floor breach: **`ContestedOutcomeKind::SuccessWithFloorBreach` (`OutcomeTier::PartialSuccess`)**—she pops the lock open, **but** snaps the tip of her hook pick off inside the keyway!
 2. **Lucky Break via GM Botch (`LuckyBreakSuccess`)**:
-   - Suppose Sarah missed all three pairs with a best attempt of $Y_{\text{best}} = 18$ against $\text{TN}_P = 19$. Because $\lfloor(19 - 18)/4\rfloor = 0$, she has a **Player Clean Miss ($S_P = 0, M_P = 0$)**—she thinks she failed!
-   - However, the GM secretly rolls $A_{GM} = 4, B_{GM} = 5 \implies X_{GM} = \mathbf{9}$ against $\text{TN}_{GM} = 17$:
-     $$B_{GM} = \left\lfloor \frac{17 - 9}{4} \right\rfloor = \mathbf{2} \implies M_{GM} = \mathbf{-2}\text{ (GM Botch!)}$$
-   - Under `HybridSignedMargin`, Sarah's Clean Miss ($M_P = 0$) against the GM's Botch ($M_{GM} = -2$) resolves as **`ContestedOutcomeKind::LuckyBreakSuccess` (`OutcomeTier::PartialSuccess`)**: as Sarah twists her tension wrench in frustration, a corroded internal spring inside the weathered lock snaps on its own and the shackle pops free!
+   - Suppose Sarah missed all three pairs with a best attempt of $Y_{\text{best}} = 18$ against $\text{TN}_P = 19$ (missing by `1 < 8`, well inside the `8`-point Clean-Miss buffer), giving a **Player Clean Miss ($S_P = 0, M_P = 0$)**—she thinks she failed!
+   - However, the GM secretly rolls $A_{GM} = 4, B_{GM} = 5 \implies X_{GM} = \mathbf{9}$ against $\text{TN}_{GM} = 17$ (missing by `8`):
+     $$B_{GM} = 1 + \left\lfloor \frac{17 - 9 - 8}{4} \right\rfloor = \mathbf{1} \implies M_{GM} = \mathbf{-1}\text{ (GM Botch!)}$$
+   - Under `HybridSignedMargin`, Sarah's Clean Miss ($M_P = 0$) against the GM's Botch ($M_{GM} = -1$) resolves as **`ContestedOutcomeKind::LuckyBreakSuccess` (`OutcomeTier::PartialSuccess`)**: as Sarah twists her tension wrench in frustration, a corroded internal spring inside the weathered lock snaps on its own and the shackle pops free!
 
 ---
 

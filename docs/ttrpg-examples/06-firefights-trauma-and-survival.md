@@ -46,9 +46,10 @@ Look at how firearm physics catches sloppy gunfighting:
 - Compute **Unbraced Recoil Dispersion Penalty**:
   $$\Delta_{\text{ext, recoil}} = \max(0,\; R_{\text{eff}} - F) = 8 - 4 = \mathbf{+4}$$
   The lightweight `9mm` kicks upward wildly (`+4 Δ_ext`, plus `Acc -2`!) across the concrete wall.
-- Maya rolls his `N = 2` cascade (`TN_P = 21`):
-  - **Pair 1**: `13 + 9 = 22 > 21` (**`1` stray tumbling bullet tags Mateo's pillar side!**).
-  - **Pair 2**: `3 + 4 - 6 = 1 < 2` (**Floor Breach (`1`), Success with Complication!**).
+- Maya rolls his `N = 3` cascade (`TN_P = 21`, Floor Breach `< 2 - 3 = -1`):
+  - **Pair 1**: `7 + 6 = 13 <= 21` (Miss, `-6` carry).
+  - **Pair 2**: `2 + 2 - 6 = -2 < -1` (**Floor Breach (`1`)!**).
+  - **Pair 3**: `16 + 15 - 6 = 25 > 21` (**`1` stray tumbling bullet tags Mateo's pillar side — Success with Floor Breach!**).
 - **Malfunction Check**: Because **Floor Breaches (`1`) exceed Weapon Reliability (`-2`)**, the `50-rd` drum feeds crookedly! One stray `9mm` round clips Mateo—**and the machine pistol stovepipes (`Minor Malfunction`: `12 Ticks` / `3.0s` just to tap-rack and clear!)**.
 
 > [!TIP]
@@ -215,7 +216,7 @@ Everyone checks their starting Tick bead and gear limits:
 - **`Tick 8` (Mateo's `Cover Peek`)**: Glock in hand, Sam leans Mateo carefully around Pillar A (**`Cover Peek`: `+3 Cover Guard`, `Base TC 7`**) committing **`7 Tempo / 12 Control / 5 Force`** (`24` Pool, `TC 8 -> Tick 16`) toward `E2`.
 - **`Tick 10` (Amara's Braced Aim)**: Brace complete (`R_eff = 0`, `-1 Δ_ext`), Devon lines up a **`Deliberate Aimed Shot`** (`Base TC 12 × 1.25 = 15 Ticks`) on `E2`. Respecting her Tier 3 **`T_max 4` ceiling**, Devon commits **`4 Tempo / 12 Control / 5 Force`** (`4 <= 4`, `12 <= 13`, `5 <= 11`, sum `21`, `+1` Exertion `1/19`), pushing completion to `15 - (4 - 7) = 18 Ticks` (**`Tick 28`**).
 - **`Tick 14` (`E2` Hits Kevlar — And Jams!)**:
-  - `E2` rolls `2` pairs (`TN_P = 21`): Pair 1 lands `13 + 9 = 22 > 21` (a stray `9mm` tags Mateo's chest, `1d20 = 12`!), while Pair 2 crashes into a **Floor Breach (`3 + 4 - 6 = 1 < 2`)**!
+  - `E2` rolls `3` pairs (`TN_P = 21`, Floor Breach `< -1`): Pair 1 misses (`7 + 6 = 13`), Pair 2 crashes into a **Floor Breach (`2 + 2 - 6 = -2 < -1`)**, and Pair 3 recovers (`16 + 15 - 6 = 25 > 21`—a stray `9mm` tags Mateo's chest, `1d20 = 12`!)!
   - **Damage Taken (Mateo — `BABT 5` Cracked Rib)**: `Pen 2 <= PR 4`, so Mateo's Kevlar vest stops the bullet with **zero bleeding**—*but* the blunt impact punches through (`7 - BTD 2 = 5`, **`Tier 2` Cracked Rib**!). Mateo's **`Force Cap` drops `-5` (`11 -> 6`)**, he takes **`+1` Wound Shock** (`Pool 24 -> 22`, `1.25×` slowdown), and Sam passes his **`WSR` save (`14 + 8 = 22 > 20`)** to stay on his feet!
   - **Drum Jam (`E2`)**: Because `E2`'s `1` Floor Breach exceeds his drum's `Rel -2`, his `"Switch"` **Stovepipes**—forcing him out of the fight for **`12 Ticks` (`Tick 14 -> Tick 26`)** just to clear it!
 - **`Tick 16` (Double Exchange — Mateo Clips `E2`, Then Takes a Rifle Round!)**:
