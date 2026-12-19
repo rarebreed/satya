@@ -1,0 +1,5 @@
+[Unit]
+Description=Caddy runtime config volume
+
+[Volume]
+VolumeName=caddy_config

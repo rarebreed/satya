@@ -1,9 +1,8 @@
-# syntax=docker/dockerfile:1.7
 # Multi-stage build for `satya-server` (Rust signaling + SSR + Wasm frontend).
 # Build from repository root:
-#   docker build -f deploy/gcp/Dockerfile.server -t satya-server:prod .
+#   podman build -f deploy/gcp/Containerfile.server -t localhost/satya-server:prod .
 
-FROM rust:bookworm AS builder
+FROM docker.io/library/rust:bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
@@ -29,14 +28,14 @@ RUN if [ -n "${SATYA_CARGO_FEATURES}" ]; then \
         cargo build --release --locked -p satya-signaling --bin satya-server; \
     fi
 
-FROM debian:bookworm-slim AS runtime
+FROM docker.io/library/debian:bookworm-slim AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system satya \
-    && useradd --system --gid satya --home-dir /app --shell /usr/sbin/nologin satya
+    && groupadd --gid 1000 satya \
+    && useradd --uid 1000 --gid 1000 --home-dir /app --shell /usr/sbin/nologin satya
 
 WORKDIR /app
 COPY --from=builder /src/target/release/satya-server /app/satya-server
@@ -45,10 +44,15 @@ COPY --from=builder /src/assets /app/assets
 COPY --from=builder /src/config /app/config
 COPY --from=builder /src/deploy/gcp/storage.gcp.toml /app/config/storage.gcp.toml
 
-RUN mkdir -p /var/lib/satya/data/auth /var/lib/satya/data/topics /var/lib/satya/data/iggy_streams \
+RUN mkdir -p \
+        /var/lib/satya/data/auth \
+        /var/lib/satya/data/topics \
+        /var/lib/satya/data/iggy_streams \
+        /var/lib/satya/data/logs \
+        /var/lib/satya/data/lance \
     && chown -R satya:satya /app /var/lib/satya
 
-USER satya
+USER 1000:1000
 ENV SATYA_HOST=0.0.0.0 \
     PORT=3000 \
     SATYA_DATA_DIR=/var/lib/satya \
@@ -56,10 +60,8 @@ ENV SATYA_HOST=0.0.0.0 \
     SATYA_STORAGE_BACKEND=gcs \
     SATYA_CLOUD_MODE=1 \
     SATYA_TRUSTED_PROXY_HOPS=1 \
-    SATYA_MAX_CONNECTIONS=8192
+    SATYA_MAX_CONNECTIONS=8192 \
+    RUST_LOG=info,satya_signaling=info,satya_storage=info
 
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:3000/api/rules >/dev/null || exit 1
-
 ENTRYPOINT ["/app/satya-server"]

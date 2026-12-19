@@ -1,0 +1,22 @@
+[Unit]
+Description=Litestream continuous SQLite replication to GCS for Satya
+After=network-online.target satya-server.service
+Wants=network-online.target satya-server.service
+
+[Container]
+Image=docker.io/litestream/litestream:0.3
+ContainerName=litestream
+User=1000:1000
+Network=satya.network
+Exec=replicate -config /etc/litestream.yml
+EnvironmentFile=%h/.config/satya/satya.env
+Volume=%h/.config/satya/litestream.yml:/etc/litestream.yml:ro
+Volume=satya-data.volume:/var/lib/satya
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

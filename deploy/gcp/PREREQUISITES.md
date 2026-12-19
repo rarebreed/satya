@@ -17,8 +17,8 @@ Complete this one-time checklist **before** running [`bootstrap-gce.sh`](bootstr
      ```bash
      MACHINE_TYPE=e2-standard-4 PROJECT_ID=your-gcp-project-id ./deploy/gcp/bootstrap-gce.sh
      ```
-     - `e2-standard-4` (4 vCPU / 16 GB RAM) handles Rust + Wasm Docker builds smoothly.
-     - If you choose `e2-standard-2` (2 vCPU / 8 GB RAM), add a 4 GB swapfile on the VM before running `docker compose build` so `cargo build --release` does not run out of memory.
+     - `e2-standard-4` (4 vCPU / 16 GB RAM) handles Rust + Wasm container builds smoothly.
+     - If you choose `e2-standard-2` (2 vCPU / 8 GB RAM), add a 4 GB swapfile on the VM before running `./deploy/gcp/install-quadlets.sh` so `cargo build --release` does not run out of memory.
 5. **Close public port 22 on the default VPC:**
    - Fresh GCP projects include a `default-allow-ssh` firewall rule allowing `tcp:22` from `0.0.0.0/0`.
    - [`bootstrap-gce.sh`](bootstrap-gce.sh) creates `satya-allow-iap-ssh`, restricting SSH to Google Identity-Aware Proxy (`35.235.240.0/20`).
@@ -58,16 +58,16 @@ Complete this one-time checklist **before** running [`bootstrap-gce.sh`](bootstr
 
 ---
 
-## 4. On-VM First-Boot Setup (Debian 12)
+## 4. On-VM First-Boot Setup (Debian 13 + Rootless Podman)
 
 After connecting via IAP (`gcloud compute ssh satya-prod-1 --zone=us-central1-a --tunnel-through-iap`):
 
-1. **Install Git and Docker Engine + Compose plugin:**
+1. **Install Git, Podman, rootless namespace helpers (`uidmap`, `passt`), and enable user lingering + rootless ports 80/443:**
    ```bash
-   sudo apt-get update && sudo apt-get install -y git curl
-   curl -fsSL https://get.docker.com | sudo sh
-   sudo usermod -aG docker "$USER"
-   newgrp docker
+   sudo apt-get update && sudo apt-get install -y git curl podman uidmap passt
+   sudo loginctl enable-linger "$USER"
+   echo 'net.ipv4.ip_unprivileged_port_start=80' | sudo tee /etc/sysctl.d/99-podman-ports.conf
+   sudo sysctl --system
    ```
 2. **Optional 4 GB swapfile (recommended if using an 8 GB RAM VM like `e2-standard-2`):**
    ```bash
@@ -80,9 +80,9 @@ After connecting via IAP (`gcloud compute ssh satya-prod-1 --zone=us-central1-a 
 3. **Clone Satya on the VM:**
    - If your repository is **private**, generate an SSH key on the VM (`ssh-keygen -t ed25519 -N ""`), add `~/.ssh/id_ed25519.pub` under *GitHub Repo -> Settings -> Deploy keys* (read-only), and clone via `git clone git@github.com:<org>/<repo>.git`.
 4. **Configure your production Admin username in [`storage.gcp.toml`](storage.gcp.toml):**
-   - `Dockerfile.server` mounts `deploy/gcp/storage.gcp.toml` as `SATYA_STORAGE_CONFIG=/app/config/storage.gcp.toml`, where `seed_demo_accounts = false` and `bootstrap_admins = []` by default.
+   - `Containerfile.server` copies `deploy/gcp/storage.gcp.toml` as `SATYA_STORAGE_CONFIG=/app/config/storage.gcp.toml`, where `seed_demo_accounts = false` and `bootstrap_admins = []` by default.
    - Set your account username before launching (e.g., `bootstrap_admins = ["your_admin_username"]`), then register that username in the web UI after launch.
-5. **Create `deploy/gcp/.env`** (`chmod 600 deploy/gcp/.env`) as documented in [`README.md`](README.md) and launch with `docker compose -f deploy/gcp/docker-compose.yml up -d --build`.
+5. **Create `~/.config/satya/satya.env`** (`chmod 600 ~/.config/satya/satya.env`) as documented in [`README.md`](README.md) and launch with `./deploy/gcp/install-quadlets.sh`.
 
 ---
 

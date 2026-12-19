@@ -1,0 +1,57 @@
+# Multi-stage build for `satya-ai-gm` (Python FastAPI + LangGraph + PyO3 `satya_py`).
+# Uses Pixi (`pixi.toml` + `pixi.lock`) for reproducible, lockfile-pinned Python dependencies.
+# Build from repository root:
+#   podman build -f deploy/gcp/Containerfile.ai-gm -t localhost/satya-ai-gm:prod .
+
+FROM ghcr.io/prefix-dev/pixi:bookworm AS pixi-builder
+
+WORKDIR /app
+COPY pixi.toml pixi.lock ./
+
+RUN pixi install --locked -e ai-gm
+
+# Generate shell-hook activation script so the runtime stage needs neither pixi nor conda.
+# `/app` WORKDIR must match the runtime stage so prefix paths in `/shell-hook` align.
+RUN pixi shell-hook -e ai-gm -s bash > /shell-hook \
+    && echo '#!/bin/bash' > /app/entrypoint.sh \
+    && cat /shell-hook >> /app/entrypoint.sh \
+    && echo 'exec "$@"' >> /app/entrypoint.sh
+
+FROM docker.io/library/rust:bookworm AS pyo3-builder
+
+COPY --from=pixi-builder /app/.pixi/envs/ai-gm /app/.pixi/envs/ai-gm
+ENV PYO3_PYTHON=/app/.pixi/envs/ai-gm/bin/python
+
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked -p satya-py
+
+FROM docker.io/library/debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 satya \
+    && useradd --uid 1000 --gid 1000 --home-dir /app --shell /usr/sbin/nologin satya
+
+WORKDIR /app
+COPY --from=pixi-builder /app/.pixi/envs/ai-gm /app/.pixi/envs/ai-gm
+COPY --from=pixi-builder --chmod=0755 /app/entrypoint.sh /app/entrypoint.sh
+COPY src /app/src
+COPY config /app/config
+COPY docs/ttrpg /app/docs/ttrpg
+COPY --from=pyo3-builder /src/target/release/libsatya_py.so /app/src/satya_py/_native.abi3.so
+
+RUN mkdir -p /app/data/logs /var/lib/satya/data/logs /var/lib/satya/data/lance \
+    && chown -R satya:satya /app/data /var/lib/satya
+
+USER 1000:1000
+ENV PYTHONPATH=/app/src \
+    SATYA_AI_GM_HOST=0.0.0.0 \
+    SATYA_AI_GM_PORT=8090 \
+    SATYA_AI_GM_CHECKPOINT_DB=/var/lib/satya/data/ai_gm_checkpoints.sqlite
+
+EXPOSE 8090
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["python", "-m", "satya_ml.ai_gm.server", "--no-manage-ollama"]

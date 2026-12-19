@@ -1,0 +1,26 @@
+[Unit]
+Description=Satya hosted LangGraph + FastAPI AI GM service
+After=network-online.target satya-server.service
+Wants=network-online.target satya-server.service
+
+[Container]
+Image=localhost/satya-ai-gm:prod
+ContainerName=satya-ai-gm
+Network=satya.network
+EnvironmentFile=%h/.config/satya/satya.env
+Environment=SATYA_SIGNALING_URL=http://satya-server:3000
+Volume=satya-data.volume:/var/lib/satya
+Ulimit=core=0:0
+HealthCmd=curl -fsS http://127.0.0.1:8090/health
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=15s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,34 @@
+[Unit]
+Description=Satya signaling, SSR, and storage server
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=localhost/satya-server:prod
+ContainerName=satya-server
+Network=satya.network
+Volume=satya-data.volume:/var/lib/satya
+EnvironmentFile=%h/.config/satya/satya.env
+Environment=SATYA_HOST=0.0.0.0
+Environment=PORT=3000
+Environment=SATYA_DATA_DIR=/var/lib/satya
+Environment=SATYA_STORAGE_CONFIG=/app/config/storage.gcp.toml
+Environment=SATYA_STORAGE_BACKEND=gcs
+Environment=SATYA_TRUSTED_PROXY_HOPS=1
+Environment=SATYA_MAX_CONNECTIONS=8192
+Ulimit=core=0:0
+Ulimit=nofile=65536:65536
+HealthCmd=curl -fsS http://127.0.0.1:3000/api/rules
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=10s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+LimitNOFILE=65536
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,5 @@
+[Unit]
+Description=Satya private container network
+
+[Network]
+NetworkName=satya_net

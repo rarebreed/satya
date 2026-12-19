@@ -1,0 +1,5 @@
+[Unit]
+Description=Satya persistent SQLite, Iggy, and AI GM data volume
+
+[Volume]
+VolumeName=satya_data

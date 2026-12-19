@@ -9,7 +9,7 @@ This directory packages **Stage 1** cloud hosting for Satya on a single Google C
 - **Event Lake**: Embedded Apache Iggy WAL flushing Snappy `.avro` micro-batches directly to **Google Cloud Storage** (`SATYA_STORAGE_BACKEND=gcs`).
 - **Continuous SQLite Backups**: **Litestream** replicating `users.db` WAL changes every second to a private GCS backup bucket.
 - **WebRTC**: Zero-config STUN default, or short-lived **Cloudflare Realtime TURN** credentials via `SATYA_CF_TURN_TOKEN_ID` + `SATYA_CF_TURN_API_TOKEN`.
-- **Optional Hosted AI GM**: `satya-ai-gm` (`--profile ai-gm`) running on the private Docker network only (while GMs can also connect their own local AI GM over outbound `wss://.../ws/ai-agent`).
+- **Optional Hosted AI GM**: `satya-ai-gm` (`--with-ai-gm`) running on the private Podman network only (while GMs can also connect their own local AI GM over outbound `wss://.../ws/ai-agent`).
 
 ---
 
@@ -43,11 +43,11 @@ Connect over Google Identity-Aware Proxy (no public SSH port 22 exposed):
 gcloud compute ssh satya-prod-1 --zone=us-central1-a --tunnel-through-iap
 ```
 
-Install Docker + Compose plugin, clone the repo, and create `deploy/gcp/.env` (`chmod 600 deploy/gcp/.env`):
+After completing the Debian 13 + rootless Podman setup in [`PREREQUISITES.md`](PREREQUISITES.md), clone the repo and create `~/.config/satya/satya.env` (`mkdir -p ~/.config/satya && chmod 600 ~/.config/satya/satya.env`):
 
 ```dotenv
 SATYA_DOMAIN=app.yourdomain.com
-SATYA_ANALYTICS_BUCKET=your-gcp-project-id-satya-analytics
+SATYA_GCS_BUCKET=your-gcp-project-id-satya-analytics
 SATYA_BACKUP_BUCKET=your-gcp-project-id-satya-backups
 
 # Generate with: openssl rand -hex 32
@@ -60,7 +60,7 @@ SATYA_CF_TURN_API_TOKEN=
 # Optional: Outbound email (Resend) for offline join-request / recovery alerts
 SATYA_EMAIL_API_KEY=
 
-# Cloud tiers & billing webhooks (--features cloud enabled by default in Dockerfile.server)
+# Cloud tiers & billing webhooks (--features cloud enabled by default in Containerfile.server)
 SATYA_CLOUD_MODE=1
 SATYA_PADDLE_WEBHOOK_SECRET=
 SATYA_STRIPE_WEBHOOK_SECRET=
@@ -78,18 +78,29 @@ Ensure `SATYA_STORAGE_BACKEND=gcs` uses the GCE VM's attached `satya-vm-sa` IAM 
 
 ---
 
-## 4. Launch
+## 4. Launch (Rootless Podman + Systemd Quadlets)
+
+[`install-quadlets.sh`](install-quadlets.sh) builds the local container images from [`Containerfile.server`](Containerfile.server) (and [`Containerfile.ai-gm`](Containerfile.ai-gm) when `--with-ai-gm` is passed), installs the Quadlet units from [`quadlets/`](quadlets/) into `~/.config/containers/systemd/`, reloads systemd user units, and starts the services (persisting across VM reboots via `loginctl enable-linger`).
 
 Without hosted Python AI GM (GMs bring local AI GM bridge or BYOK via hosted container later):
 
 ```bash
-docker compose -f deploy/gcp/docker-compose.yml up -d --build
+chmod +x deploy/gcp/install-quadlets.sh
+./deploy/gcp/install-quadlets.sh
 ```
 
-With hosted Python AI GM container (`--profile ai-gm`):
+With hosted Python AI GM container (`--with-ai-gm`):
 
 ```bash
-docker compose -f deploy/gcp/docker-compose.yml --profile ai-gm up -d --build
+./deploy/gcp/install-quadlets.sh --with-ai-gm
+```
+
+Manage services with standard `systemd` user commands:
+
+```bash
+systemctl --user status satya-server.service caddy.service litestream.service
+journalctl --user -u satya-server.service -f
+podman ps
 ```
 
 ---
@@ -103,14 +114,14 @@ docker compose -f deploy/gcp/docker-compose.yml --profile ai-gm up -d --build
    Confirm `Protocol: TLSv1.3` and `Negotiated TLS1.3 group: X25519MLKEM768`.
 2. **Verify Litestream Replication**:
    ```bash
-   docker compose -f deploy/gcp/docker-compose.yml logs -n 30 litestream
+   journalctl --user -u litestream.service -n 30
    gcloud storage ls "gs://${SATYA_BACKUP_BUCKET}/sqlite/"
    ```
 3. **Restore Drill (before opening to users)**:
    ```bash
    litestream restore -o /tmp/restored.db "gcs://${SATYA_BACKUP_BUCKET}/sqlite/users.db"
    ```
-4. **Verify Avro GCS Flush**: Trigger an event or `/api/storage/flush` as Admin and confirm `.avro` objects appear in `gs://${SATYA_ANALYTICS_BUCKET}/raw/`.
+4. **Verify Avro GCS Flush**: Trigger an event or `/api/storage/flush` as Admin and confirm `.avro` objects appear in `gs://${SATYA_GCS_BUCKET}/raw/`.
 
 ---
 

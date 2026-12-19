@@ -73,7 +73,7 @@ if ! gcloud compute instances describe "${VM_NAME}" --zone="${ZONE}" >/dev/null 
   gcloud compute instances create "${VM_NAME}" \
     --zone="${ZONE}" \
     --machine-type="${MACHINE_TYPE}" \
-    --image-family=debian-12 \
+    --image-family=debian-13 \
     --image-project=debian-cloud \
     --boot-disk-type=pd-ssd \
     --boot-disk-size=100GB \
@@ -92,5 +92,5 @@ echo ""
 echo "Next steps:"
 echo "  1. Point DNS A record for app.yourdomain.com -> ${STATIC_IP} (DNS-Only / grey cloud if using Cloudflare)."
 echo "  2. SSH via IAP: gcloud compute ssh ${VM_NAME} --zone=${ZONE} --tunnel-through-iap"
-echo "  3. Install Docker Engine + Compose plugin, clone Satya, create deploy/gcp/.env, and run:"
-echo "     docker compose -f deploy/gcp/docker-compose.yml up -d --build"
+echo "  3. Install rootless Podman (podman uidmap passt), clone Satya, create ~/.config/satya/satya.env, and run:"
+echo "     ./deploy/gcp/install-quadlets.sh"

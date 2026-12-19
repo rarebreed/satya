@@ -1,0 +1,42 @@
+# Exclude local build artifacts, caches, environments, and secrets from container build contexts
+.git/
+.github/
+.pixi/
+.venv/
+.vscode/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+target/
+pkg/
+pkg-e2e/
+data/
+e2e/
+notebooks/
+tests/
+
+# Exclude generated HTML books and manual/prose-only docs not embedded or served at runtime
+docs/book/
+docs/campaign-book/
+docs/manuals/
+docs/manuals-book/
+docs/ttrpg-examples/
+docs/ttrpg-examples-book/
+docs/assets/
+
+# Exclude compiled Windows/local extensions and Python bytecode
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/*.so
+**/*.dll
+
+# Exclude local secrets and TLS dev keys
+.env
+.env.*
+deploy/gcp/.env
+deploy/gcp/*.env
+*.pem
+*.key
