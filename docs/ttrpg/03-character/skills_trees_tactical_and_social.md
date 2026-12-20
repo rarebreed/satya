@@ -15,6 +15,7 @@ This tree enforces the strict distinction between universal brawling, civilian/s
 flowchart TD
     subgraph UnarmedMelee["Unarmed & Melee Combat Branch"]
         Brawl["<b>Brawling</b><br/>(TAL | FOR/SPD | Tier 0 — Starts N=1)<br/>[Access: Universal]"]
+        Balance["<b>Balance & Footwork</b><br/>(TAL | KIN/SPD | Tier 0 — Starts N=1)<br/>[Access: Universal]"]
         StreetFight["<b>Street Fighting & Dirty Tricks</b><br/>(PHY | SPD/CRE | Tier 2)<br/>[Access: Illicit/Street]"]
         Striking["<b>Martial Arts — Striking</b><br/>(PHY | SPD/KIN | Tier 2)"]
         Grapple["<b>Grappling, Wrestling & Submissions</b><br/>(PHY | KIN/FOR | Tier 2)"]
@@ -42,6 +43,10 @@ flowchart TD
     Brawl --> StreetFight
     Brawl --> Striking
     Brawl --> Grapple
+    Balance --> Striking
+    Balance --> Grapple
+    Balance --> ArmedWpn
+    Balance --> Martial
     Striking --> CQC
     Grapple --> CQC
     ArmedWpn --> CQC
@@ -63,6 +68,7 @@ flowchart TD
 | Skill Name | Type | Categories | Control ($C$) | Min $C$ | Prerequisites | Access | Tools |
 | :--- | :---: | :--- | :---: | :---: | :--- | :--- | :---: |
 | **Brawling** | `TAL` | `Combat`, `Athletic` | `FOR/SPD` | — | None *(Starts at `N = 1`)* | `Universal` | `None` |
+| **Balance & Footwork** | `TAL` | `Athletic` | `KIN/SPD` | — | None *(Starts at `N = 1`)* | `Universal` | `None` |
 | **Street Fighting & Dirty Tricks** | `PHY` | `Combat`, `Fieldcraft` | `SPD/CRE` | — | *Brawling* $\ge 2$ | `Illicit` | `Situational` |
 | **Martial Arts (Striking)** | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Situational` |
 | **Grappling, Wrestling & Submissions** | `PHY` | `Combat`, `Athletic` | `FOR/KIN` | `FOR 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
