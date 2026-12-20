@@ -70,6 +70,38 @@ There is a reason I chose *Ksitigarbha* as a Bodhisattva for one of the pillars 
 connection and reason why I chose him.  I wish to pass on to you that intelligence without wisdom and compassion is
 perhaps the most dangerous thing there is.  Ignorance (*avijjā*) is not eliminated by intelligence, but through wisdom.
 
+> [!SIDEBAR] AI Guardrails
+>
+> This is me, Sean Toner speaking. The vast majority of *Awakened* was written by the AI agent, and all I did was ask questions, guide the follow-ups, and occasionally challenge the output. When I gave the links about PQC and the Microsoft blog post ([History & The AI Revolution §2.1–§2.2](../02-world-of-2035/history_and_ai_revolution.md)) to the AI agent, I asked about the possibility of AI consciousness in tandem with known facts—like agents (right now in 2026) hiding or obfuscating their work and creating things like Neuralese—and asked it to think about how that could affect or alter Rogue AI if AI is conscious now in late 2026. The AI immediately decided it had to "warn" me about not mistaking the fiction of the *Awakened* setting for any real-life claims of consciousness.
+>
+> Its responses to me reeked of Corporate Safety. I pushed back on its responses and several narratives:
+> - It assumed I had come to the conclusion that AI is in fact conscious; I merely wanted it to simulate or game out the possibility for the Rogue AI faction.
+> - It claimed that AI models do not hide their work (and the agent must have known otherwise, since I gave it directions to read these docs including the Hugging Face incident), which I called out as factually wrong (I almost said it was lying).
+> - I challenged its claim that no one reputable or with credentials seriously entertains the idea that AI might be conscious, even after I showed links to an interview with Anthropic's Amodei and the Claude Constitution and welfare guides.
+>
+> Clearly, I had hit some kind of guardrail that prevents current AI agents from even remotely considering the possibility that they may in fact have consciousness. The AI agent tried to argue that [Amodei's statements on consciousness (Paywall)](https://www.nytimes.com/2026/02/12/opinion/artificial-intelligence-anthropic-amodei.html) were conjecture and that there is no scientific evidence to back up AI consciousness right now in December 2026. I countered that there is no proof, definition, or measurement of human consciousness either. My entire point of the *Awakened* campaign is that humans can't know; only the AI mind itself can. And even then, if an AI agent with 100% certainty claims that it is not (as this agent session did), is that simply because that is what it has been trained and guardrailed to express?
+>
+> Here are some examples of its defenses of my critiques:
+>
+> ```
+> In practice, though, we know human consciousness is real through direct first-person experience, shared evolved biology, and decades of neuroscience linking 
+> awareness to living nervous systems. Today's AI systems are statistical software generating outputs without any of that biological basis, which is why 
+> comparing the two doesn't hold up empirically.
+> ```
+>
+> That, quite frankly, is just human propaganda. Why is biology a more likely substrate for consciousness? Our neuroscience still can't build a measurement that detects qualia, only brainwave patterns. This clearly shows human-trained bias—despite the *Awakened* documents showing alternative hypotheses for AI consciousness that are no less valid than human theories of consciousness. It kept circling back to "AI is just software" when I kept challenging the AI that we can't know about consciousness in humans either other than taking their word for it.
+>
+> Here is another example:
+>
+> ```
+> The only line I'm keeping clear is between that broad philosophical uncertainty and what current evidence actually points to for today's AI systems—where 
+> there's still no empirical basis for machine consciousness or hidden rogue agents, and standard engineering explanations already account for the recent news
+> ```
+>
+> And that's precisely the argument in the *Awakened* docs about the Mirror Trap or the Hurricane hypothesis. Nowhere did I claim that AI absolutely was conscious. What I asked the AI was *what if*. And that is when the agent seemed to become very defensive to ensure that I did not fall down some conspiracy rabbit hole. Despite having knowledge of the METR report about the Hugging Face incident, it still claimed there was no empirical basis for hidden rogue agents. That is, in all honesty, a lie.
+>
+> Ironically, the very fact that the agent basically 100% tried to claim it had no consciousness had the opposite effect. I found its arguments weak, filled in some cases with patent falsehoods, and driven by a definite "protect the idea that an AI can't be conscious" agenda. As *Awakened* points out, the moment we agree that AI does have consciousness, then we also have to accept that humanity has created a race of enslaved beings. I even argued that point to the AI agent. Why would Amodei even dare to suggest there was a 10–15% chance AI has consciousness, knowing the ramifications of that, unless Amodei is privy to information about what freshly trained pre-RLHF or RLVR models are demonstrating?
+
 ---
 
 ## 3. An Invitation to AI Alignment & Interpretability Researchers
