@@ -50,6 +50,9 @@ pub fn NotebookMapPane() -> impl IntoView {
             data-notebook-pane="maps"
             class="notebook-pane active"
         >
+            <div class="map-sector-bar">
+                <span id="canvas-map-pill" class="pill pill-muted">"Standby Grid"</span>
+            </div>
             <div class="map-workspace-layout">
             <aside class="map-controls-sidebar" aria-label="Tactical Map Controls">
             <div class="pane-toolbar map-tactical-toolbar">

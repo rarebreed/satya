@@ -172,7 +172,6 @@ pub fn NotebookColumn() -> impl IntoView {
                             })
                             .collect_view()}
                     </div>
-                    <span id="canvas-map-pill" class="pill pill-muted">"Standby Grid"</span>
                 </div>
 
                 <div class="notebook-body">

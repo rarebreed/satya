@@ -1051,6 +1051,7 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     let html = render_satya_app_html();
 
     for snippet in [
+        "class=\"map-sector-bar\"",
         "class=\"map-workspace-layout\"",
         "class=\"map-controls-sidebar\"",
         "class=\"map-ctrl-section-title\"",
@@ -1069,6 +1070,7 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     for forbidden in [
         "@container map-pane (max-width: 560px)",
         "class=\"map-stage-column\"",
+        ".notebook-header > #canvas-map-pill",
     ] {
         assert!(
             !html.contains(forbidden),
@@ -1076,6 +1078,21 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
         );
     }
 
+    let notebook_header_idx = html
+        .find("class=\"notebook-header\"")
+        .expect("missing notebook-header");
+    let notebook_body_idx = html
+        .find("class=\"notebook-body\"")
+        .expect("missing notebook-body");
+    let map_pane_idx = html
+        .find("id=\"notebook-pane-maps\"")
+        .expect("missing notebook-pane-maps");
+    let sector_bar_idx = html
+        .find("class=\"map-sector-bar\"")
+        .expect("missing map-sector-bar");
+    let map_pill_idx = html
+        .find("id=\"canvas-map-pill\"")
+        .expect("missing canvas-map-pill");
     let layout_idx = html
         .find("class=\"map-workspace-layout\"")
         .expect("missing map-workspace-layout");
@@ -1092,6 +1109,14 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     let hud_idx = html
         .find("id=\"tabletop-map-los-hud\"")
         .expect("missing tabletop-map-los-hud");
+    assert!(
+        notebook_header_idx < notebook_body_idx
+            && notebook_body_idx < map_pane_idx
+            && map_pane_idx < sector_bar_idx
+            && sector_bar_idx < map_pill_idx
+            && map_pill_idx < layout_idx,
+        "canvas-map-pill must live inside map-sector-bar at the top of notebook-pane-maps, outside notebook-header"
+    );
     assert!(
         layout_idx < sidebar_idx
             && sidebar_idx < aside_end_idx

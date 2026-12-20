@@ -39,11 +39,6 @@
     flex: 1 1 240px;
     min-inline-size: 0;
 }
-.notebook-header > #canvas-map-pill {
-    flex-shrink: 0;
-    margin-left: auto;
-    max-inline-size: 100%;
-}
 .notebook-tab {
     display: inline-flex;
     align-items: center;
@@ -705,6 +700,19 @@ input[type="range"].dice-opacity-slider:focus-visible {
  * 3D/2D WebGPU Tactical Map Diorama (`#notebook-pane-maps`) & `.glb` Viewer
  * ========================================================================== */
 
+.map-sector-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+.map-sector-bar > #canvas-map-pill {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
 .map-workspace-layout {
     display: flex;
     flex-direction: row;
