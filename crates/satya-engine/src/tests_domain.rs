@@ -212,7 +212,7 @@ fn test_universal_childhood_talents_and_8_trees() {
     assert_eq!(talents.get("brawling_unarmed_striking"), Some(&1));
     assert_eq!(talents.get("alertness_situational_awareness"), Some(&1));
     assert_eq!(talents.len(), 21);
-    assert_eq!(CANONICAL_SKILL_TREES.len(), 142);
+    assert_eq!(CANONICAL_SKILL_TREES.len(), 144);
 }
 
 #[test]
@@ -3560,11 +3560,11 @@ fn test_pillar_style_builder_presets_and_day1_unlocks() {
         );
     }
 
-    // 3. Custom Style Builder: valid custom upright Silat + budget/pillar rejection checks
+    // 3. Custom Style Builder: valid custom upright Silat + pillar_skills + duplicate/armed validation checks
     let custom_upright_silat = MartialStyleDefinition {
         id: "silat_cimande_custom".to_string(),
         name: "Custom Silat Cimande".to_string(),
-        governing_skill_id: "systematized_martial_arts".to_string(),
+        governing_skill_id: "hand_striking".to_string(),
         primary_pillars: vec![StylePillarId::HandStriking, StylePillarId::ArmedWeaponry],
         secondary_pillars: vec![StylePillarId::TrappingAndCounters],
         tertiary_pillars: Vec::new(),
@@ -3584,19 +3584,22 @@ fn test_pillar_style_builder_presets_and_day1_unlocks() {
     assert!(compiled_custom.valid);
     assert!(!compiled_custom.ground_trained);
     assert_eq!(compiled_custom.budget_points, 9);
+    assert_eq!(
+        compiled_custom
+            .pillar_skills
+            .iter()
+            .map(|slot| slot.skill_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["hand_striking", "armed_melee_weaponry", "trapping_and_counters"]
+    );
 
-    let over_budget = MartialStyleDefinition {
-        governing_skill_id: "martial_arts_striking".to_string(),
-        primary_pillars: vec![
-            StylePillarId::HandStriking,
-            StylePillarId::KickingFullLimb,
-            StylePillarId::ClinchAndThrows,
-        ],
+    let duplicate_pillar = MartialStyleDefinition {
+        governing_skill_id: "hand_striking".to_string(),
+        primary_pillars: vec![StylePillarId::HandStriking],
+        secondary_pillars: vec![StylePillarId::HandStriking],
         ..Default::default()
     };
-    let compiled_over = build_martial_style(&over_budget);
-    assert!(!compiled_over.valid);
-    assert!(compiled_over.budget_points > compiled_over.budget_cap);
+    assert!(!build_martial_style(&duplicate_pillar).valid);
 
     let missing_armed_pillar = MartialStyleDefinition {
         primary_pillars: vec![StylePillarId::HandStriking],
@@ -3808,7 +3811,7 @@ fn test_cut_impale_crush_melee_wounds_and_legacy_skill_aliases() {
         .iter()
         .any(|c| c.contains("Nausea")));
 
-    // 4. Legacy Tree 5 skill ID aliasing resolves to unified armed_melee_weaponry
+    // 4. Legacy Tree 5 skill ID aliasing resolves to canonical 6-Pillar skills
     assert_eq!(
         canonicalize_skill_id("short_blades_knife_fighting"),
         "armed_melee_weaponry"
@@ -3820,6 +3823,22 @@ fn test_cut_impale_crush_melee_wounds_and_legacy_skill_aliases() {
     assert_eq!(
         canonicalize_skill_id("blunt_impact_weapons_polearms"),
         "armed_melee_weaponry"
+    );
+    assert_eq!(
+        canonicalize_skill_id("armed_weaponry"),
+        "armed_melee_weaponry"
+    );
+    assert_eq!(
+        canonicalize_skill_id("martial_arts_striking"),
+        "hand_striking"
+    );
+    assert_eq!(
+        canonicalize_skill_id("grappling_wrestling_submissions"),
+        "clinch_and_throws"
+    );
+    assert_eq!(
+        canonicalize_skill_id("systematized_martial_arts"),
+        "trapping_and_counters"
     );
     assert_eq!(
         lookup_skill_node("swords_fencing_long_blades").map(|s| s.id),
@@ -3980,4 +3999,160 @@ fn test_weapon_balance_profiles_and_4tier_familiarity() {
         .resolve_for_grip(Some(WeaponGripMode::HalfSwordRicasso))
         .expect("Bastard longsword supports HalfSwordRicasso");
     assert_eq!(half_sword.balance_profile, B::Thruster);
+}
+
+#[test]
+fn test_six_pillar_skills_sp_pricing_and_direct_pillar_access() {
+    // 1. All 6 Pillar skills are Tier 1, Diff 2 under Balance & Footwork >= 1 (no Brawling prereq)
+    for pillar in StylePillarId::ALL {
+        let spec = lookup_skill_node(pillar.skill_id()).expect("pillar skill in catalog");
+        assert_eq!(spec.tier, 1);
+        assert_eq!(spec.difficulty, 2);
+        assert_eq!(spec.parent_prereqs, &[("balance_footwork", 1)]);
+        assert_eq!(StylePillarId::from_skill_id(spec.id), Some(pillar));
+    }
+
+    // 2. Starter Formal SP totals scale strictly with pillars trained:
+    //    Boxing (2 pillars) < Kali (3 upright) < Silat Harimau (4 with Ground) < MMA/CQC (5)
+    let chars = CharacterCharacteristics::default();
+    let apts = CharacterAptitudes::default();
+    let sum_formal = |ranks: &[(&str, usize)]| -> usize {
+        let mut total = 0;
+        for &(sid, target_n) in ranks {
+            for n in 1..=target_n {
+                total += compute_skill_step_sp_cost(
+                    sid,
+                    n,
+                    SkillTrainingMode::FormalTraining,
+                    &chars,
+                    &apts,
+                )
+                .final_sp_cost;
+            }
+        }
+        total
+    };
+
+    let boxing_sp = sum_formal(&[("hand_striking", 2), ("trapping_and_counters", 1)]);
+    let kali_sp = sum_formal(&[
+        ("armed_melee_weaponry", 2),
+        ("trapping_and_counters", 1),
+        ("hand_striking", 1),
+    ]);
+    let silat_harimau_sp = sum_formal(&[
+        ("hand_striking", 2),
+        ("armed_melee_weaponry", 2),
+        ("ground_fighting", 1),
+        ("trapping_and_counters", 1),
+    ]);
+    let mma_cqc_sp = sum_formal(&[
+        ("hand_striking", 2),
+        ("clinch_and_throws", 2),
+        ("kicking_full_limb", 1),
+        ("ground_fighting", 1),
+        ("armed_melee_weaponry", 1),
+    ]);
+    assert!(boxing_sp < kali_sp);
+    assert!(kali_sp < silat_harimau_sp);
+    assert!(silat_harimau_sp < mma_cqc_sp);
+
+    // 3. Direct per-pillar technique & ground-training evaluation
+    let kali_pillars = [
+        (StylePillarId::ArmedWeaponry, 2),
+        (StylePillarId::TrappingAndCounters, 1),
+        (StylePillarId::HandStriking, 1),
+    ];
+    let kali_fams = [
+        WeaponErgonomicFamily::Unarmed,
+        WeaponErgonomicFamily::SticksAndBatons,
+        WeaponErgonomicFamily::ShortBlades,
+        WeaponErgonomicFamily::OneHandedSwords,
+    ];
+    let kali_focus = [
+        (
+            WeaponErgonomicFamily::ShortBlades,
+            WeaponBalanceProfile::HybridCutThrust,
+        ),
+        (
+            WeaponErgonomicFamily::OneHandedSwords,
+            WeaponBalanceProfile::HybridCutThrust,
+        ),
+    ];
+
+    for tech in [
+        CombatTechniqueId::Swing,
+        CombatTechniqueId::Thrust,
+        CombatTechniqueId::Disarm,
+        CombatTechniqueId::Punch,
+        CombatTechniqueId::Parry,
+    ] {
+        let res = evaluate_pillar_skills_access(
+            &kali_pillars,
+            &kali_fams,
+            &kali_focus,
+            true,
+            &[],
+            tech,
+            None,
+            None,
+        );
+        assert_eq!(res.status, TechniqueAccessStatus::Unlocked, "{tech:?}");
+        assert!(!res.ground_trained);
+    }
+
+    for locked_tech in [CombatTechniqueId::Lock, CombatTechniqueId::Throw] {
+        let res = evaluate_pillar_skills_access(
+            &kali_pillars,
+            &kali_fams,
+            &kali_focus,
+            true,
+            &[],
+            locked_tech,
+            None,
+            None,
+        );
+        assert_eq!(
+            res.status,
+            TechniqueAccessStatus::LockedRequiresTraining,
+            "{locked_tech:?}"
+        );
+        assert!(!res.allowed);
+    }
+
+    // Adding GroundFighting N=1 unlocks Lock, sets ground_trained, and waives prone Tempo cap
+    // in GroundNeutral / GroundAdvantage (not GroundDominant)
+    let cross_trained = [
+        (StylePillarId::ArmedWeaponry, 2),
+        (StylePillarId::TrappingAndCounters, 1),
+        (StylePillarId::HandStriking, 1),
+        (StylePillarId::GroundFighting, 1),
+    ];
+    let lock_res = evaluate_pillar_skills_access(
+        &cross_trained,
+        &kali_fams,
+        &kali_focus,
+        true,
+        &[],
+        CombatTechniqueId::Lock,
+        None,
+        None,
+    );
+    assert_eq!(lock_res.status, TechniqueAccessStatus::Unlocked);
+    assert!(lock_res.ground_trained);
+    assert_eq!(
+        lock_res.governing_skill_id.as_deref(),
+        Some("ground_fighting")
+    );
+    assert!(pillar_skills_waive_prone_tempo_penalty(
+        1,
+        MeasureBand::GroundNeutral
+    ));
+    assert!(pillar_skills_waive_prone_tempo_penalty(
+        1,
+        MeasureBand::GroundAdvantage
+    ));
+    assert!(!pillar_skills_waive_prone_tempo_penalty(
+        1,
+        MeasureBand::GroundDominant
+    ));
 }

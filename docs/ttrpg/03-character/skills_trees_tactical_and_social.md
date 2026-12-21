@@ -13,15 +13,17 @@ This tree enforces the strict distinction between universal brawling, civilian/s
 
 ```mermaid
 flowchart TD
-    subgraph UnarmedMelee["Unarmed & Melee Combat Branch"]
+    subgraph UnarmedMelee["Unarmed & Melee Combat Branch (6 Training Pillars)"]
         Brawl["<b>Brawling</b><br/>(TAL | FOR/SPD | Tier 0 — Starts N=1)<br/>[Access: Universal]"]
         Balance["<b>Balance & Footwork</b><br/>(TAL | KIN/SPD | Tier 0 — Starts N=1)<br/>[Access: Universal]"]
-        StreetFight["<b>Street Fighting & Dirty Tricks</b><br/>(PHY | SPD/CRE | Tier 2)<br/>[Access: Illicit/Street]"]
-        Striking["<b>Martial Arts — Striking</b><br/>(PHY | SPD/KIN | Tier 2)"]
-        Grapple["<b>Grappling, Wrestling & Submissions</b><br/>(PHY | KIN/FOR | Tier 2)"]
-        ArmedWpn["<b>Armed Melee & Weapon Arts</b><br/>(PHY | SPD/DEX | Tier 1)<br/>Fencing, Kendo, Blades, Sticks & Polearms"]
-        Martial["<b>Systematized Martial Arts</b><br/>(PHY | KIN/DIS ≥ 10 | Tier 3)<br/>Silat, Kali/FMA, Savate, HEMA, MMA"]
-        CQC["<b>Lethal Close-Quarters Combat (CQC)</b><br/>(PHY | SPD/KIN, Min DIS ≥ 11 | Tier 3)<br/>[Access: Restricted]"]
+        StreetFight["<b>Street Fighting & Dirty Tricks</b><br/>(PHY | SPD/CRE | Tier 2 · Diff 2)<br/>[Access: Illicit/Street]"]
+        HandStrike["<b>Hand Striking</b><br/>(PHY | SPD/KIN | Tier 1 · Diff 2)<br/>Boxing, Panantukan & Close Elbows"]
+        KickLimb["<b>Kicking & Full-Limb</b><br/>(PHY | SPD/KIN | Tier 1 · Diff 2)<br/>Muay Thai, Karate & Savate"]
+        ClinchThrow["<b>Standing Clinch & Throws</b><br/>(PHY | FOR/KIN | Tier 1 · Diff 2)<br/>Wrestling, Judo, Dumog & Ringen"]
+        GroundFight["<b>Ground Fighting & Submissions</b><br/>(PHY | KIN/FOR | Tier 1 · Diff 2)<br/>BJJ, Ne-waza & Harimau"]
+        TrapCounter["<b>Trapping, Binds & Counters</b><br/>(PHY | KIN/DEX | Tier 1 · Diff 2)<br/>Hubud, Winding & Silat"]
+        ArmedWpn["<b>Armed Weaponry</b><br/>(PHY | SPD/DEX | Tier 1 · Diff 2)<br/>Fencing, Kendo, Blades, Sticks & Polearms"]
+        CQC["<b>Lethal Close-Quarters Combat (CQC)</b><br/>(PHY | SPD/KIN, Min DIS ≥ 11 | Tier 2 · Diff 3)<br/>[Access: Restricted]"]
     end
 
     subgraph RangedOrdnance["Ranged Weapons & Heavy Ordnance Branch"]
@@ -41,16 +43,18 @@ flowchart TD
     end
 
     Brawl --> StreetFight
-    Brawl --> Striking
-    Brawl --> Grapple
-    Balance --> Striking
-    Balance --> Grapple
+    Balance --> HandStrike
+    Balance --> KickLimb
+    Balance --> ClinchThrow
+    Balance --> GroundFight
+    Balance --> TrapCounter
     Balance --> ArmedWpn
-    Balance --> Martial
-    Striking --> CQC
-    Grapple --> CQC
+    HandStrike --> CQC
+    KickLimb --> CQC
+    ClinchThrow --> CQC
+    GroundFight --> CQC
+    TrapCounter --> CQC
     ArmedWpn --> CQC
-    Martial --> CQC
 
     Throw --> Grenade
     Pistol --> StreetShoot
@@ -70,11 +74,13 @@ flowchart TD
 | **Brawling** | `TAL` | `Combat`, `Athletic` | `FOR/SPD` | — | None *(Starts at `N = 1`)* | `Universal` | `None` |
 | **Balance & Footwork** | `TAL` | `Athletic` | `KIN/SPD` | — | None *(Starts at `N = 1`)* | `Universal` | `None` |
 | **Street Fighting & Dirty Tricks** | `PHY` | `Combat`, `Fieldcraft` | `SPD/CRE` | — | *Brawling* $\ge 2$ | `Illicit` | `Situational` |
-| **Martial Arts (Striking)** | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Situational` |
-| **Grappling, Wrestling & Submissions** | `PHY` | `Combat`, `Athletic` | `FOR/KIN` | `FOR 9, KIN 9` | *Brawling* $\ge 1$, *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
-| **Armed Melee & Weapon Arts** | `PHY` | `Combat`, `Athletic` | `SPD/DEX` | `SPD 9, DEX 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
-| **Systematized Martial Arts** | `PHY` | `Combat`, `Athletic` | `KIN/DIS` | `KIN 10, DIS 10, SPD 10` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` | `None` / `Situational` |
-| **Lethal Close-Quarters Combat (CQC)** | `PHY` | `Combat` | `SPD/KIN` | `SPD 11, KIN 11, DIS 11` | *Striking* $\ge 2$, *Grappling* $\ge 2$, *Armed Melee* $\ge 2$, or *Systematized* $\ge 2$ | `Restricted` | `Situational` |
+| **Hand Striking** *(Boxing, Panantukan & Close Elbows)* | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Kicking & Full-Limb** *(Muay Thai, Karate & Savate)* | `PHY` | `Combat`, `Athletic` | `SPD/KIN` | `SPD 9, KIN 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Standing Clinch & Throws** *(Wrestling, Judo, Dumog & Ringen)* | `PHY` | `Combat`, `Athletic` | `FOR/KIN` | `FOR 9, KIN 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Ground Fighting & Submissions** *(BJJ, Ne-waza & Harimau)* | `PHY` | `Combat`, `Athletic` | `KIN/FOR` | `KIN 9, FOR 8` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Trapping, Binds & Counters** *(Hubud, Winding & Silat)* | `PHY` | `Combat`, `Athletic` | `KIN/DEX` | `KIN 10, DEX 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `None` |
+| **Armed Weaponry** *(Fencing, Kendo, Blades, Sticks & Polearms)* | `PHY` | `Combat`, `Athletic` | `SPD/DEX` | `SPD 9, DEX 9` | *Balance & Footwork* $\ge 1$ | `Universal` / `Vocational` / `Restricted` / `Illicit` | `Mandatory` |
+| **Lethal Close-Quarters Combat (CQC)** | `PHY` | `Combat` | `SPD/KIN` | `SPD 11, KIN 11, DIS 11` | Any Pillar skill $\ge 2$ | `Restricted` | `Situational` |
 | **Throwing** | `TAL` | `Combat`, `Athletic` | `DEX/FOR` | — | None *(Starts at `N = 1`)* | `Universal` | `Situational` |
 | **Grenades & Thrown Explosives** | `PHY` | `Combat` | `DEX/DIS` | `DIS 9, FOR 8` | *Throwing* $\ge 2$ | `Restricted` / `Illicit` | `Mandatory` |
 | **Pistols & Revolvers (Semi-Auto/Manual)** | `PHY` | `Combat` | `DEX/SIG` | — | None | `Universal` / `Licensed` / `Illicit` | `Mandatory` |
@@ -95,10 +101,10 @@ flowchart TD
 
 #### Pillar-Driven Martial Style Builder, Weapon Ergonomic Families & `N = 1..3` Curricula
 
-When a character acquires a Tree 5 melee skill (*Brawling*, *Martial Arts — Striking*, *Grappling, Wrestling & Submissions*, *Armed Melee & Weapon Arts*, *Systematized Martial Arts*, or *Lethal CQC*), the skill's rank **`N`** sets their `2d20xN` dice pool and `Tactical Pool` ($P_{\text{base}} = C_{\text{combat}} + 3N$), while their **Martial Style Curriculum (`MartialStyleId` or custom `MartialStyleDefinition`)** defines which **Training Pillars** (`HandStriking`, `KickingFullLimb`, `ClinchAndThrows`, `GroundFighting`, `TrappingAndCounters`, `ArmedWeaponry`) and **Weapon Ergonomic Families** (`ShortBlades`, `SticksAndBatons`, `OneHandedHafted`, `OneHandedSwords`, `TwoHandedSwords`, `TwoHandedHeavyHafted`, `PolearmsAndStaves`, `Shields`) are unlocked at **`N = 1..3`**:
-- **Day-1 Pillar Fundamentals (`N = 1`)**: Primary pillars unlock their defining core moves immediately at `N = 1` (e.g., *Fencing* and *Kendo* unlock `Thrust`, `Swing`, and `Parry` at `N = 1` without unarmed prerequisites; *Kali/Eskrima* and *Silat* unlock blades/sticks/staves at `N = 1`; *Judo* unlocks `Throw` at `N = 1`).
-- **Separated Presets & Opt-In Ground Training**: *Dumog* (`Clinch + Trapping + Ground`) is separated from *Kali/Eskrima* (`Weapons-First + Trapping + Hands`, upright), and *Silat (Upright Cimande/Setia Hati)* is separated from *Silat Harimau/Buaya* (`Ground-Trained`).
-- **Weapon Weight & Balance Transfer**: Handling a weapon outside your style's trained **Ergonomic Families** incurs `+2` $\Delta_{\text{ext}}$ / `+1` `TC_act` for an **Ergonomic Cousin** (e.g., `Sabre` $\leftrightarrow$ `Katana`, or `Rattan Stick` $\leftrightarrow$ `1H Mace`), or `+4` $\Delta_{\text{ext}}$ / `+2` `TC_decide` / `+1` Exposure for a **Foreign** balance class. See **[Melee Combat §4.3 — Pillar-Driven Martial Style Builder & 16 Canonical Presets](../05-combat/melee_combat.md#43-pillar-driven-martial-style-builder-weapon-ergonomic-familiarity--n--13-curricula)** for the complete builder rules, budget, and preset matrix.
+The **6 Training Pillars** (*Hand Striking*, *Kicking & Full-Limb*, *Standing Clinch & Throws*, *Ground Fighting & Submissions*, *Trapping, Binds & Counters*, and *Armed Weaponry*) **are** the Tree 5 melee skills—each `Tier 1, Diff 2` (`1.25x` SP) directly under *Balance & Footwork* (`N >= 1`), with zero *Brawling* tax. For any technique you execute, the governing Pillar skill's rank **`N`** sets your `2d20xN` dice pool and `Tactical Pool` ($P_{\text{base}} = C_{\text{combat}} + 3N$), while your **Martial Style Curriculum (`MartialStyleId` or custom `MartialStyleDefinition`)** serves as a training template specifying which Pillars, **Weapon Ergonomic Families**, balance sub-profiles, and signature `N = 1` promotions your art teaches:
+- **Pay Strictly for What You Train (`Diff 2` per Pillar)**: Narrow styles train fewer skills and stay cheaper in SP (e.g., *Boxing* trains `2` pillars: *Hand Striking* + *Trapping*; *Fencing* trains `2`: *Armed Weaponry* + *Trapping*), upright *Kali/Eskrima* pays for `3` pillars (*Armed Weaponry*, *Trapping*, *Hand Striking*) with **no** grappling cost, *Silat Harimau/Buaya* pays more because it adds *Ground Fighting* (`4` pillars), and *MMA/CQC* spans `5` pillars.
+- **Day-1 Pillar Fundamentals (`N = 1`) & Mastery (`N = 2`)**: Holding a Pillar skill at `N = 1` unlocks its `Core` moves immediately on Day 1 (e.g., *Armed Weaponry* `N = 1` unlocks `Thrust`, `Swing`, `Parry`, `Block`, `Probe`, `Dodge`; *Ground Fighting* `N = 1` sets `ground_trained = true` and unlocks `Lock`), while `N = 2` unlocks the Pillar's `Mastery` techniques (unless promoted to `N = 1` as a style signature).
+- **Weapon Weight & Balance Transfer**: Handling a weapon outside your style's trained **Ergonomic Families** incurs `+2` $\Delta_{\text{ext}}$ / `+1` `TC_act` for an **Ergonomic Cousin** (e.g., `Sabre` $\leftrightarrow$ `Katana`, or `Rattan Stick` $\leftrightarrow$ `1H Mace`), or `+4` $\Delta_{\text{ext}}$ / `+2` `TC_decide` / `+1` Exposure for a **Foreign** balance class. See **[Melee Combat §4.3 — Pillar-Driven Martial Style Builder & 17 Canonical Presets](../05-combat/melee_combat.md#43-pillar-driven-martial-style-builder-weapon-ergonomic-familiarity--n--13-curricula)** for the complete builder rules and preset matrix.
 
 ---
 

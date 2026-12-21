@@ -311,20 +311,18 @@ Every landed melee attack resolves through **`resolve_melee_wound`** (`melee_dam
 
 ### 4.3 Pillar-Driven Martial Style Builder, Weapon Ergonomic Familiarity & `N = 1..3` Curricula
 
-Instead of a closed list of styles or redundant weapon-skill taxes, Satya uses a composable **6-Pillar Martial Style Builder** (`MartialStyleDefinition` / `build_martial_style`), **9 Weapon Ergonomic Families × 5 Balance Profiles**, and **17 Canonical Presets**:
+Instead of a closed list of styles, redundant weapon-skill taxes, or flat bucket prices that charge upright *Kali/Eskrima* the same as ground-trained *Silat Harimau*, Satya promotes the **6 Training Pillars** directly to `Tier 1, Diff 2` (`1.25x` SP) Tree 5 skills under *Balance & Footwork* (`N >= 1`), paired with **9 Weapon Ergonomic Families × 5 Balance Profiles** and **17 Canonical Curriculum Presets** (`MartialStyleDefinition` / `build_martial_style`):
 
-1. **The 6 Training Pillars (`StylePillarId`)**:
-   - **`HandStriking`** (`Core`: `Punch`, `Block`, `Dodge`, `Probe` · `Mastery`: `Parry`, `Feint`, `Elbow`)
-   - **`KickingFullLimb`** (`Core`: `Kick`, `Block`, `Dodge`, `Probe` · `Mastery`: `Knee`, `Elbow`, `Root`)
-   - **`ClinchAndThrows`** (`Core`: `Grab`, `Push`, `Takedown`, `Root`, `Escape` · `Mastery`: `Throw`, `Feint`, `HeadButt`)
-   - **`GroundFighting`** (`Core`: `Grab`, `Escape`, `Root`, `Lock` · `Mastery`: `Trap`, `Takedown`, `Feint` · **Sets `ground_trained = true`**, waiving the `-4` Prone `Tempo Cap` penalty in `GroundNeutral`/`GroundAdvantage`)
-   - **`TrappingAndCounters`** (`Core`: `Parry`, `Trap`, `Probe` · `Mastery`: `Counter`, `Disarm`, `Feint`)
-   - **`ArmedWeaponry`** (`Core`: `Thrust`, `Swing`, `Block`, `Parry`, `Probe`, `Dodge` · `Mastery`: `Feint`, `Trap`, `Counter`, `Disarm`, `Push`, `Root` · Grants trained `WeaponErgonomicFamily` classes)
-2. **Pillar Tiers (`N = 1..3`) & Curriculum Budget**:
-   - **`Primary` (`3` pts)**: Core moves unlocked on Day 1 at **`N = 1`**, Mastery at **`N = 2`**.
-   - **`Secondary` (`2` pts)**: Core moves at **`N = 2`**, Mastery at **`N = 3`**.
-   - **`Tertiary` (`1` pt)**: Core moves at **`N = 3`**.
-   - **Armed Weapon Families**: First armed family is free with `ArmedWeaponry`; each additional family costs **`+1` pt**. Single-domain skills (*Striking*, *Grappling*, *Armed Melee*) cap at **`7` pts**; integrated arts (*Systematized Martial Arts*, *Lethal CQC*) cap at **`11` pts**. Up to **`2`** signature techniques may be promoted to `N = 1`.
+1. **The 6 Training Pillar Skills (`StylePillarId` $\leftrightarrow$ Tree 5 Skills, each `Diff 2`)**:
+   - **`HandStriking`** (`hand_striking`, `SPD/KIN`) — `Core (N=1)`: `Punch`, `Block`, `Dodge`, `Probe` · `Mastery (N=2)`: `Parry`, `Feint`, `Elbow`
+   - **`KickingFullLimb`** (`kicking_full_limb`, `SPD/KIN`) — `Core (N=1)`: `Kick`, `Block`, `Dodge`, `Probe` · `Mastery (N=2)`: `Knee`, `Elbow`, `Root`
+   - **`ClinchAndThrows`** (`clinch_and_throws`, `FOR/KIN`) — `Core (N=1)`: `Grab`, `Push`, `Takedown`, `Root`, `Escape` · `Mastery (N=2)`: `Throw`, `Feint`, `HeadButt`
+   - **`GroundFighting`** (`ground_fighting`, `KIN/FOR`) — `Core (N=1)`: `Grab`, `Escape`, `Root`, `Lock` · `Mastery (N=2)`: `Trap`, `Takedown`, `Feint` · **Sets `ground_trained = true` at `N >= 1`**, waiving the `-4` Prone `Tempo Cap` penalty in `GroundNeutral`/`GroundAdvantage`
+   - **`TrappingAndCounters`** (`trapping_and_counters`, `KIN/DEX`) — `Core (N=1)`: `Parry`, `Trap`, `Probe` · `Mastery (N=2)`: `Counter`, `Disarm`, `Feint`
+   - **`ArmedWeaponry`** (`armed_melee_weaponry`, `SPD/DEX`) — `Core (N=1)`: `Thrust`, `Swing`, `Block`, `Parry`, `Probe`, `Dodge` · `Mastery (N=2)`: `Feint`, `Trap`, `Counter`, `Disarm`, `Push`, `Root` · Grants trained `WeaponErgonomicFamily` classes
+2. **Direct Pillar Advancement & Curriculum Templates (`N = 1..3`)**:
+   - **Pay Strictly for the Pillars You Train**: When advancing individual Pillar skills (`evaluate_pillar_skills_access`), `Core` techniques unlock at Pillar **`N = 1`** and `Mastery` techniques at Pillar **`N = 2`** (a specialist can focus SP into `Armed Weaponry N=3` while keeping `Hand Striking N=1`).
+   - **Curriculum Templates (`MartialStyleId` / `MartialStyleDefinition`)**: Presets act as doctrine templates recommending **Primary** (`N = 2` target, `3` pts), **Secondary** (`N = 1` target, `2` pts), and **Tertiary** (`1` pt) pillar ratios, trained weapon families (`1st` family free with `ArmedWeaponry`, additional families unlocked as you broaden training), and up to **`2`** signature `N = 1` technique promotions (e.g., Judo `Throw`, Muay Thai `Knee`/`Punch`).
 3. **2-Axis Weapon Familiarity (`WeaponErgonomicFamily` × `WeaponBalanceProfile` via `evaluate_weapon_familiarity`)**:
    Swords (`OneHandedSwords`, `TwoHandedSwords`), Polearms/Staves (`PolearmsAndStaves`), and Short Blades (`ShortBlades`) carry a sub-family balance profile (**`Thruster`**, **`Slasher`**, **`Chopper`**, **`HybridCutThrust`**, or **`Neutral`**), while `SticksAndBatons`, `OneHandedHafted`, `TwoHandedHeavyHafted`, `Shields`, and `Unarmed` remain **`Neutral`**:
    - **`Trained`**: Same family **and** trained balance profile (or any balance in a trained family at **`N >= 3`** when `broad_family_mastery_at_n3 = true`): **`0` penalty**.
@@ -335,25 +333,25 @@ Instead of a closed list of styles or redundant weapon-skill taxes, Satya uses a
    - **Basic Physical Moves Out-of-Style / Below `N`**: Allowed as **Improvised** (`+4` $\Delta_{\text{ext}}$, `+2` `TC_decide`, `+2` Exposure).
    - **Technical Mastery Moves** (`Parry`, `Counter`, `Feint`, `Throw`, `Trap`, `Lock`, `Disarm`): **Hard Technical Gate (`Locked`)** without curriculum access at the required `N`.
 
-| Martial Style (`MartialStyleId`) | Tree 5 Governing Skill | Primary (`N=1` Core) | Secondary (`N=2` Core) / Tertiary | Trained Weapon Families & Balance Focus (`N>=3` Broad?) | Ground Trained |
+| Martial Style (`MartialStyleId`) | Lead Pillar Skill (Total Pillars) | Primary (`N=1` Core) | Secondary (`N=2` Core) / Tertiary | Trained Weapon Families & Balance Focus (`N>=3` Broad?) | Ground Trained |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **`BrawlingStreet`** | *Brawling* (`TAL`) | `HandStriking`, `ClinchAndThrows` (`HeadButt` @ `N=1`) | `KickingFullLimb` (`T`, excl. `Parry`/`Feint`/`Throw`) | `Unarmed` (`—`) | No |
-| **`Boxing`** | *Striking* | `HandStriking` | `TrappingAndCounters` (excl. `Elbow`/`Disarm`) | `Unarmed` (`—`) | No |
-| **`KarateTaekwondo`** | *Striking* | `KickingFullLimb`, `HandStriking` | — | `Unarmed` (`—`) | No |
-| **`MuayThaiKickboxing`** | *Striking* | `KickingFullLimb` (`Punch`, `Knee` @ `N=1`) | `HandStriking`, `ClinchAndThrows` | `Unarmed` (`—`) | No |
-| **`SavateLaCanne`** | *Systematized* | `KickingFullLimb`, `HandStriking` | `ArmedWeaponry` (excl. `Elbow`/`Knee`) | `Unarmed`, `SticksAndBatons`, `ShortBlades` (`HybridCutThrust`, `N>=3`) | No |
-| **`WrestlingFolkstyleGreco`** | *Grappling* | `ClinchAndThrows` | `GroundFighting` (excl. `Lock`/`HeadButt`) | `Unarmed` (`—`) | **Yes** |
-| **`JudoSambo`** | *Grappling* | `ClinchAndThrows` (`Throw` @ `N=1`) | `GroundFighting` (excl. `HeadButt`) | `Unarmed` (`—`) | **Yes** |
-| **`BrazilianJiuJitsu`** | *Grappling* | `GroundFighting` | `ClinchAndThrows` (excl. `HeadButt`) | `Unarmed` (`—`) | **Yes** |
-| **`DumogFilipinoGrappling`** | *Grappling* | `ClinchAndThrows` | `TrappingAndCounters`, `GroundFighting` | `Unarmed` (`—`) | **Yes** |
-| **`KaliEskrimaFma`** | *Systematized* | `ArmedWeaponry` | `TrappingAndCounters`, `HandStriking` | `Unarmed`, `SticksAndBatons`, `ShortBlades` (`Hybrid`), `OneHandedSwords` (`Hybrid`, `N>=3`) | No |
-| **`SilatUpright`** *(Cimande/Setia Hati)* | *Systematized* | `HandStriking`, `ArmedWeaponry` | `TrappingAndCounters`, `KickingFullLimb` (`T`) | `Unarmed`, `ShortBlades` (`Slasher`), `OneHandedSwords` (`Hybrid`), `PolearmsAndStaves` (`Neutral`, `N>=3`) | No |
-| **`SilatHarimauBuaya`** | *Systematized* | `HandStriking`, `ArmedWeaponry` | `GroundFighting`, `TrappingAndCounters` (`T`) | `Unarmed`, `ShortBlades` (`Slasher`), `OneHandedSwords` (`Hybrid`), `PolearmsAndStaves` (`Neutral`, `N>=3`) | **Yes** |
-| **`FencingClassicalSport`** *(Foil / Épée)* | *Armed Melee* | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `OneHandedSwords` (`Thruster` only — narrow) | No |
-| **`FencingSabre`** | *Armed Melee* | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `OneHandedSwords` (`Slasher` only — narrow) | No |
-| **`KendoKenjutsu`** | *Armed Melee* | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `TwoHandedSwords` (`HybridCutThrust` only — narrow) | No |
-| **`HemaLongswordRingen`** | *Systematized* | `ArmedWeaponry` | `ClinchAndThrows`, `TrappingAndCounters` | `Unarmed`, `ShortBlades` (`Hybrid`), `TwoHandedSwords` (`Thruster`, `N>=3`) | No |
-| **`MmaCqcHybrid`** | *Lethal CQC* | `HandStriking`, `ClinchAndThrows` (`Kick` @ `N=1`) | `KickingFullLimb`, `GroundFighting`, `ArmedWeaponry` (`T`) | `Unarmed`, `ShortBlades` (`Hybrid`, `N>=3`) | **Yes** |
+| **`BrawlingStreet`** | *Brawling* (`TAL`, 3) | `HandStriking`, `ClinchAndThrows` (`HeadButt` @ `N=1`) | `KickingFullLimb` (`T`, excl. `Parry`/`Feint`/`Throw`) | `Unarmed` (`—`) | No |
+| **`Boxing`** | *Hand Striking* (2) | `HandStriking` | `TrappingAndCounters` (excl. `Elbow`/`Disarm`) | `Unarmed` (`—`) | No |
+| **`KarateTaekwondo`** | *Kicking & Full-Limb* (2) | `KickingFullLimb`, `HandStriking` | — | `Unarmed` (`—`) | No |
+| **`MuayThaiKickboxing`** | *Kicking & Full-Limb* (3) | `KickingFullLimb` (`Punch`, `Knee` @ `N=1`) | `HandStriking`, `ClinchAndThrows` | `Unarmed` (`—`) | No |
+| **`SavateLaCanne`** | *Kicking & Full-Limb* (3) | `KickingFullLimb`, `HandStriking` | `ArmedWeaponry` (excl. `Elbow`/`Knee`) | `Unarmed`, `SticksAndBatons`, `ShortBlades` (`HybridCutThrust`, `N>=3`) | No |
+| **`WrestlingFolkstyleGreco`** | *Standing Clinch & Throws* (2) | `ClinchAndThrows` | `GroundFighting` (excl. `Lock`/`HeadButt`) | `Unarmed` (`—`) | **Yes** |
+| **`JudoSambo`** | *Standing Clinch & Throws* (2) | `ClinchAndThrows` (`Throw` @ `N=1`) | `GroundFighting` (excl. `HeadButt`) | `Unarmed` (`—`) | **Yes** |
+| **`BrazilianJiuJitsu`** | *Ground Fighting* (2) | `GroundFighting` | `ClinchAndThrows` (excl. `HeadButt`) | `Unarmed` (`—`) | **Yes** |
+| **`DumogFilipinoGrappling`** | *Standing Clinch & Throws* (3) | `ClinchAndThrows` | `TrappingAndCounters`, `GroundFighting` | `Unarmed` (`—`) | **Yes** |
+| **`KaliEskrimaFma`** | *Armed Weaponry* (3) | `ArmedWeaponry` | `TrappingAndCounters`, `HandStriking` | `Unarmed`, `SticksAndBatons`, `ShortBlades` (`Hybrid`), `OneHandedSwords` (`Hybrid`, `N>=3`) | No |
+| **`SilatUpright`** *(Cimande/Setia Hati)* | *Hand Striking* (4) | `HandStriking`, `ArmedWeaponry` | `TrappingAndCounters`, `KickingFullLimb` (`T`) | `Unarmed`, `ShortBlades` (`Slasher`), `OneHandedSwords` (`Hybrid`), `PolearmsAndStaves` (`Neutral`, `N>=3`) | No |
+| **`SilatHarimauBuaya`** | *Hand Striking* (4) | `HandStriking`, `ArmedWeaponry` | `GroundFighting`, `TrappingAndCounters` (`T`) | `Unarmed`, `ShortBlades` (`Slasher`), `OneHandedSwords` (`Hybrid`), `PolearmsAndStaves` (`Neutral`, `N>=3`) | **Yes** |
+| **`FencingClassicalSport`** *(Foil / Épée)* | *Armed Weaponry* (2) | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `OneHandedSwords` (`Thruster` only — narrow) | No |
+| **`FencingSabre`** | *Armed Weaponry* (2) | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `OneHandedSwords` (`Slasher` only — narrow) | No |
+| **`KendoKenjutsu`** | *Armed Weaponry* (2) | `ArmedWeaponry` (**Weapons-Only**) | `TrappingAndCounters` | `TwoHandedSwords` (`HybridCutThrust` only — narrow) | No |
+| **`HemaLongswordRingen`** | *Armed Weaponry* (3) | `ArmedWeaponry` | `ClinchAndThrows`, `TrappingAndCounters` | `Unarmed`, `ShortBlades` (`Hybrid`), `TwoHandedSwords` (`Thruster`, `N>=3`) | No |
+| **`MmaCqcHybrid`** | *Hand Striking* (5) | `HandStriking`, `ClinchAndThrows` (`Kick` @ `N=1`) | `KickingFullLimb`, `GroundFighting`, `ArmedWeaponry` (`T`) | `Unarmed`, `ShortBlades` (`Hybrid`, `N>=3`) | **Yes** |
 
 ---
 

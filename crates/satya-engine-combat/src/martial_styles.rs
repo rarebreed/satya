@@ -119,6 +119,52 @@ impl StylePillarId {
             Self::ArmedWeaponry => &[T::Feint, T::Trap, T::Counter, T::Disarm, T::Push, T::Root],
         }
     }
+
+    /// Canonical Tree 5 skill ID in `satya-engine-character::skills_catalog` for this pillar.
+    #[must_use]
+    pub const fn skill_id(self) -> &'static str {
+        match self {
+            Self::HandStriking => "hand_striking",
+            Self::KickingFullLimb => "kicking_full_limb",
+            Self::ClinchAndThrows => "clinch_and_throws",
+            Self::GroundFighting => "ground_fighting",
+            Self::TrappingAndCounters => "trapping_and_counters",
+            Self::ArmedWeaponry => "armed_melee_weaponry",
+        }
+    }
+
+    /// Resolves a Tree 5 pillar skill ID (or legacy melee bucket alias) to its [`StylePillarId`].
+    #[must_use]
+    pub fn from_skill_id(skill_id: &str) -> Option<Self> {
+        let trimmed = skill_id.trim();
+        if trimmed.eq_ignore_ascii_case("hand_striking")
+            || trimmed.eq_ignore_ascii_case("martial_arts_striking")
+        {
+            Some(Self::HandStriking)
+        } else if trimmed.eq_ignore_ascii_case("kicking_full_limb") {
+            Some(Self::KickingFullLimb)
+        } else if trimmed.eq_ignore_ascii_case("clinch_and_throws")
+            || trimmed.eq_ignore_ascii_case("grappling_wrestling_submissions")
+            || trimmed.eq_ignore_ascii_case("grappling_wrestling_clinch")
+        {
+            Some(Self::ClinchAndThrows)
+        } else if trimmed.eq_ignore_ascii_case("ground_fighting") {
+            Some(Self::GroundFighting)
+        } else if trimmed.eq_ignore_ascii_case("trapping_and_counters")
+            || trimmed.eq_ignore_ascii_case("systematized_martial_arts")
+        {
+            Some(Self::TrappingAndCounters)
+        } else if trimmed.eq_ignore_ascii_case("armed_melee_weaponry")
+            || trimmed.eq_ignore_ascii_case("armed_weaponry")
+            || trimmed.eq_ignore_ascii_case("short_blades_knife_fighting")
+            || trimmed.eq_ignore_ascii_case("swords_fencing_long_blades")
+            || trimmed.eq_ignore_ascii_case("blunt_impact_weapons_polearms")
+        {
+            Some(Self::ArmedWeaponry)
+        } else {
+            None
+        }
+    }
 }
 
 /// Composable input recipe for the Pillar-Driven Martial Style Builder
@@ -128,8 +174,8 @@ impl StylePillarId {
 pub struct MartialStyleDefinition {
     pub id: String,
     pub name: String,
-    /// Governing Tree 5 skill ID (`brawling_unarmed_striking`, `martial_arts_striking`,
-    /// `grappling_wrestling_submissions`, `armed_melee_weaponry`, `systematized_martial_arts`, `lethal_cqc`).
+    /// Lead Tree 5 Pillar skill ID (`hand_striking`, `kicking_full_limb`, `clinch_and_throws`,
+    /// `ground_fighting`, `trapping_and_counters`, `armed_melee_weaponry`, or `brawling_unarmed_striking`).
     pub governing_skill_id: String,
     pub primary_pillars: Vec<StylePillarId>,
     pub secondary_pillars: Vec<StylePillarId>,
@@ -153,7 +199,7 @@ impl Default for MartialStyleDefinition {
         Self {
             id: "custom_style".to_string(),
             name: "Custom Martial Style".to_string(),
-            governing_skill_id: "systematized_martial_arts".to_string(),
+            governing_skill_id: "hand_striking".to_string(),
             primary_pillars: vec![StylePillarId::HandStriking],
             secondary_pillars: Vec::new(),
             tertiary_pillars: Vec::new(),
@@ -166,13 +212,24 @@ impl Default for MartialStyleDefinition {
     }
 }
 
+/// Recommended Tree 5 Pillar skill slot derived from a [`MartialStyleDefinition`] curriculum template.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PillarSkillSlot {
+    pub pillar: StylePillarId,
+    pub skill_id: String,
+    pub tier: StylePillarTier,
+    pub recommended_starter_n: usize,
+}
+
 /// Compiled output of [`build_martial_style`], containing derived technique unlocks,
-/// trained weapon families & balance sub-profiles, ground-fighting capability, and curriculum budget validation.
+/// recommended Tree 5 pillar skill slots, trained weapon families & balance sub-profiles,
+/// ground-fighting capability, and curriculum point validation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledMartialStyle {
     pub id: String,
     pub name: String,
     pub governing_skill_id: String,
+    pub pillar_skills: Vec<PillarSkillSlot>,
     pub ground_trained: bool,
     pub weapons_only: bool,
     pub trained_weapon_families: Vec<WeaponErgonomicFamily>,
@@ -185,13 +242,11 @@ pub struct CompiledMartialStyle {
     pub violations: Vec<String>,
 }
 
-/// Canonical curriculum budget cap for a Tree 5 governing skill (`7` single-domain, `11` integrated multi-domain).
+/// Maximum curriculum breadth (`18` = all `6` Tree 5 Pillars at Primary cost `3`), since Option A
+/// prices each Pillar directly via its own `Diff 2` skill in `skills_catalog.rs`.
 #[must_use]
-pub fn style_budget_cap_for_skill(governing_skill_id: &str) -> usize {
-    match governing_skill_id {
-        "systematized_martial_arts" | "lethal_cqc" => 11,
-        _ => 7,
-    }
+pub fn style_budget_cap_for_skill(_governing_skill_id: &str) -> usize {
+    18
 }
 
 /// Compiles and validates a [`MartialStyleDefinition`] using the Pillar-Driven Style Builder rules
@@ -328,10 +383,24 @@ pub fn build_martial_style(def: &MartialStyleDefinition) -> CompiledMartialStyle
         trained_weapon_families.insert(0, WeaponErgonomicFamily::Unarmed);
     }
 
+    let pillar_skills = tiered_pillars
+        .iter()
+        .map(|&(pillar, tier)| PillarSkillSlot {
+            pillar,
+            skill_id: pillar.skill_id().to_string(),
+            tier,
+            recommended_starter_n: match tier {
+                StylePillarTier::Primary => 2,
+                StylePillarTier::Secondary | StylePillarTier::Tertiary => 1,
+            },
+        })
+        .collect();
+
     CompiledMartialStyle {
         id: def.id.clone(),
         name: def.name.clone(),
         governing_skill_id: def.governing_skill_id.clone(),
+        pillar_skills,
         ground_trained: seen_pillars.contains(&StylePillarId::GroundFighting),
         weapons_only: has_armed_pillar && !has_unarmed_training,
         trained_weapon_families,
@@ -358,67 +427,67 @@ define_coded_enum! {
             label: "Brawling & Street Fighting",
             aliases: ["brawling", "street", "street_fighting"]
         },
-        /// Western Boxing (`martial_arts_striking`).
+        /// Western Boxing (`hand_striking`).
         Boxing => {
             code: "boxing",
             label: "Boxing (Sweet Science)",
             aliases: ["western_boxing"]
         },
-        /// Karate / Taekwondo (`martial_arts_striking`).
+        /// Karate / Taekwondo (`kicking_full_limb`).
         KarateTaekwondo => {
             code: "karate_taekwondo",
             label: "Karate / Taekwondo",
             aliases: ["karate", "taekwondo", "tkd"]
         },
-        /// Muay Thai / Kickboxing (`martial_arts_striking`).
+        /// Muay Thai / Kickboxing (`kicking_full_limb`).
         MuayThaiKickboxing => {
             code: "muay_thai_kickboxing",
             label: "Muay Thai / Kickboxing",
             aliases: ["muay_thai", "kickboxing", "nak_muay"]
         },
-        /// French Savate + La Canne / Cane & Knife (`systematized_martial_arts`).
+        /// French Savate + La Canne / Cane & Knife (`kicking_full_limb`).
         SavateLaCanne => {
             code: "savate_la_canne",
             label: "Savate (Boxe Française & La Canne)",
             aliases: ["savate", "la_canne", "boxe_francaise"]
         },
-        /// Folkstyle / Freestyle / Greco-Roman Wrestling (`grappling_wrestling_submissions`).
+        /// Folkstyle / Freestyle / Greco-Roman Wrestling (`clinch_and_throws`).
         WrestlingFolkstyleGreco => {
             code: "wrestling_folkstyle_greco",
             label: "Wrestling (Folkstyle / Greco-Roman)",
             aliases: ["wrestling", "folkstyle", "greco"]
         },
-        /// Judo / Sambo (`grappling_wrestling_submissions`).
+        /// Judo / Sambo (`clinch_and_throws`).
         JudoSambo => {
             code: "judo_sambo",
             label: "Judo / Sambo",
             aliases: ["judo", "sambo"]
         },
-        /// Brazilian Jiu-Jitsu (`grappling_wrestling_submissions`).
+        /// Brazilian Jiu-Jitsu (`ground_fighting`).
         BrazilianJiuJitsu => {
             code: "brazilian_jiu_jitsu",
             label: "Brazilian Jiu-Jitsu (BJJ)",
             aliases: ["bjj", "jiu_jitsu", "jiujitsu"]
         },
-        /// Filipino Dumog Stand-Up & Ground Grappling (`grappling_wrestling_submissions`).
+        /// Filipino Dumog Stand-Up & Ground Grappling (`clinch_and_throws`).
         DumogFilipinoGrappling => {
             code: "dumog_filipino_grappling",
             label: "Dumog (Filipino Clinch & Grappling)",
             aliases: ["dumog"]
         },
-        /// Kali / Eskrima / Arnis FMA Weapons-First (`systematized_martial_arts`; non-ground).
+        /// Kali / Eskrima / Arnis FMA Weapons-First (`armed_melee_weaponry`; non-ground).
         KaliEskrimaFma => {
             code: "kali_eskrima_fma",
             label: "Kali / Eskrima / Arnis (FMA)",
             aliases: ["kali", "eskrima", "arnis", "fma", "dumog_kali_fma"]
         },
-        /// Upright Pencak Silat (*Cimande* / *Setia Hati* — blades, staves & striking; non-ground).
+        /// Upright Pencak Silat (*Cimande* / *Setia Hati* — blades, staves & striking; non-ground, lead `hand_striking`).
         SilatUpright => {
             code: "silat_upright",
             label: "Silat (Upright Cimande / Setia Hati)",
             aliases: ["silat", "cimande", "setia_hati"]
         },
-        /// Ground-Fighting Silat (*Harimau* / *Buaya* — blades, staves, striking & ground sweeps).
+        /// Ground-Fighting Silat (*Harimau* / *Buaya* — blades, staves, striking & ground sweeps, lead `hand_striking`).
         SilatHarimauBuaya => {
             code: "silat_harimau_buaya",
             label: "Silat Harimau / Silat Buaya (Ground-Trained)",
@@ -442,13 +511,13 @@ define_coded_enum! {
             label: "Kendo / Kenjutsu (2H Katana — Weapons-Only)",
             aliases: ["kendo", "kenjutsu", "iaido"]
         },
-        /// HEMA Longsword + *Ringen* Grappling (`systematized_martial_arts`; 2H Longsword, Dagger & Takedowns).
+        /// HEMA Longsword + *Ringen* Grappling (`armed_melee_weaponry`; 2H Longsword, Dagger & Takedowns).
         HemaLongswordRingen => {
             code: "hema_longsword_ringen",
             label: "HEMA Longsword & Ringen",
             aliases: ["hema", "longsword", "ringen", "kunst_des_fechtens"]
         },
-        /// Mixed Martial Arts / Lethal CQC Hybrid (`lethal_cqc` / `systematized_martial_arts`).
+        /// Mixed Martial Arts / Lethal CQC Hybrid (`hand_striking` / `lethal_cqc`).
         MmaCqcHybrid => {
             code: "mma_cqc_hybrid",
             label: "MMA / Lethal CQC Hybrid",
@@ -779,7 +848,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::Boxing,
             name: "Boxing (Sweet Science)",
-            governing_skill_id: "martial_arts_striking",
+            governing_skill_id: "hand_striking",
             ground_trained: false,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -793,7 +862,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::KarateTaekwondo,
             name: "Karate / Taekwondo",
-            governing_skill_id: "martial_arts_striking",
+            governing_skill_id: "kicking_full_limb",
             ground_trained: false,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -806,7 +875,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::MuayThaiKickboxing,
             name: "Muay Thai / Kickboxing",
-            governing_skill_id: "martial_arts_striking",
+            governing_skill_id: "kicking_full_limb",
             ground_trained: false,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -821,7 +890,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::SavateLaCanne,
             name: "Savate (Boxe Française & La Canne)",
-            governing_skill_id: "systematized_martial_arts",
+            governing_skill_id: "kicking_full_limb",
             ground_trained: false,
             weapon_families: &[W::Unarmed, W::ShortBlades, W::SticksAndBatons],
             weapon_balance_focus: &[(W::ShortBlades, B::HybridCutThrust)],
@@ -835,7 +904,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::WrestlingFolkstyleGreco,
             name: "Wrestling (Folkstyle / Greco-Roman)",
-            governing_skill_id: "grappling_wrestling_submissions",
+            governing_skill_id: "clinch_and_throws",
             ground_trained: true,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -849,7 +918,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::JudoSambo,
             name: "Judo / Sambo",
-            governing_skill_id: "grappling_wrestling_submissions",
+            governing_skill_id: "clinch_and_throws",
             ground_trained: true,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -863,7 +932,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::BrazilianJiuJitsu,
             name: "Brazilian Jiu-Jitsu (BJJ)",
-            governing_skill_id: "grappling_wrestling_submissions",
+            governing_skill_id: "ground_fighting",
             ground_trained: true,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -877,7 +946,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::DumogFilipinoGrappling,
             name: "Dumog (Filipino Clinch & Grappling)",
-            governing_skill_id: "grappling_wrestling_submissions",
+            governing_skill_id: "clinch_and_throws",
             ground_trained: true,
             weapon_families: &[W::Unarmed],
             weapon_balance_focus: &[],
@@ -892,7 +961,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::KaliEskrimaFma,
             name: "Kali / Eskrima / Arnis (FMA)",
-            governing_skill_id: "systematized_martial_arts",
+            governing_skill_id: "armed_melee_weaponry",
             ground_trained: false,
             weapon_families: &[W::Unarmed, W::ShortBlades, W::SticksAndBatons, W::OneHandedSwords],
             weapon_balance_focus: &[
@@ -910,7 +979,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::SilatUpright,
             name: "Silat (Upright Cimande / Setia Hati)",
-            governing_skill_id: "systematized_martial_arts",
+            governing_skill_id: "hand_striking",
             ground_trained: false,
             weapon_families: &[W::Unarmed, W::ShortBlades, W::OneHandedSwords, W::PolearmsAndStaves],
             weapon_balance_focus: &[
@@ -930,7 +999,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::SilatHarimauBuaya,
             name: "Silat Harimau / Silat Buaya (Ground-Trained)",
-            governing_skill_id: "systematized_martial_arts",
+            governing_skill_id: "hand_striking",
             ground_trained: true,
             weapon_families: &[W::Unarmed, W::ShortBlades, W::OneHandedSwords, W::PolearmsAndStaves],
             weapon_balance_focus: &[
@@ -989,7 +1058,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::HemaLongswordRingen,
             name: "HEMA Longsword & Ringen",
-            governing_skill_id: "systematized_martial_arts",
+            governing_skill_id: "armed_melee_weaponry",
             ground_trained: false,
             weapon_families: &[W::Unarmed, W::ShortBlades, W::TwoHandedSwords],
             weapon_balance_focus: &[
@@ -1007,7 +1076,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
         MartialStyleCurriculum {
             id: MartialStyleId::MmaCqcHybrid,
             name: "MMA / Lethal CQC Hybrid",
-            governing_skill_id: "lethal_cqc",
+            governing_skill_id: "hand_striking",
             ground_trained: true,
             weapon_families: &[W::Unarmed, W::ShortBlades],
             weapon_balance_focus: &[(W::ShortBlades, B::HybridCutThrust)],
@@ -1283,6 +1352,253 @@ pub const fn style_waives_prone_tempo_penalty(
     measure: MeasureBand,
 ) -> bool {
     style.spec().ground_trained
+        && matches!(
+            measure,
+            MeasureBand::GroundNeutral | MeasureBand::GroundAdvantage
+        )
+}
+
+/// Result of directly evaluating a character's trained Tree 5 Pillar skill ranks
+/// (`hand_striking`, `kicking_full_limb`, `clinch_and_throws`, `ground_fighting`,
+/// `trapping_and_counters`, `armed_melee_weaponry`) against a [`CombatTechniqueId`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PillarTechniqueAccessResult {
+    pub governing_pillar: Option<StylePillarId>,
+    pub governing_skill_id: Option<String>,
+    pub governing_skill_n: usize,
+    pub ground_trained: bool,
+    pub technique: CombatTechniqueId,
+    pub status: TechniqueAccessStatus,
+    pub allowed: bool,
+    pub required_skill_n: usize,
+    pub delta_ext_penalty: i32,
+    pub tc_decide_penalty: i32,
+    pub tc_act_penalty: i32,
+    pub exposure_penalty: i32,
+    pub weapon_familiarity: WeaponFamiliarityStatus,
+    pub reason: Option<String>,
+}
+
+/// Evaluates whether a character's per-pillar Tree 5 skill ranks `(StylePillarId, N)` unlock
+/// `technique` (Core at Pillar `N >= 1`, Mastery at Pillar `N >= 2` or `N >= 1` if in
+/// `signature_n1_promotions`) and checks 2-axis weapon familiarity when `weapon_id` is supplied.
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn evaluate_pillar_skills_access(
+    pillar_ranks: &[(StylePillarId, usize)],
+    trained_weapon_families: &[WeaponErgonomicFamily],
+    trained_weapon_balance_focus: &[(WeaponErgonomicFamily, WeaponBalanceProfile)],
+    broad_family_mastery_at_n3: bool,
+    signature_n1_promotions: &[CombatTechniqueId],
+    technique: CombatTechniqueId,
+    weapon_id: Option<MeleeWeaponId>,
+    weapon_grip: Option<WeaponGripMode>,
+) -> PillarTechniqueAccessResult {
+    let tech_spec = technique.spec();
+    let ground_trained = pillar_ranks
+        .iter()
+        .any(|&(p, n)| p == StylePillarId::GroundFighting && n >= 1);
+    let armed_n = pillar_ranks
+        .iter()
+        .filter(|&&(p, _)| p == StylePillarId::ArmedWeaponry)
+        .map(|&(_, n)| n)
+        .max()
+        .unwrap_or(0);
+
+    let familiarity = resolve_weapon_profile(weapon_id, weapon_grip)
+        .map(|(fam, bal)| {
+            evaluate_weapon_familiarity(
+                trained_weapon_families,
+                trained_weapon_balance_focus,
+                broad_family_mastery_at_n3,
+                armed_n as i32,
+                fam,
+                bal,
+            )
+        })
+        .unwrap_or(WeaponFamiliarityResult {
+            weapon_family: WeaponErgonomicFamily::Unarmed,
+            balance_profile: WeaponBalanceProfile::Neutral,
+            status: WeaponFamiliarityStatus::Trained,
+            delta_ext_penalty: 0,
+            tc_act_penalty: 0,
+            tc_decide_penalty: 0,
+            exposure_penalty: 0,
+        });
+
+    let mut best_match: Option<(StylePillarId, usize, usize)> = None;
+    for &(pillar, n) in pillar_ranks {
+        if n == 0 {
+            continue;
+        }
+        let req_opt = if pillar.core_techniques().contains(&technique) {
+            Some(1)
+        } else if pillar.mastery_techniques().contains(&technique) {
+            Some(if signature_n1_promotions.contains(&technique) {
+                1
+            } else {
+                2
+            })
+        } else {
+            None
+        };
+        let Some(req_n) = req_opt else {
+            continue;
+        };
+        best_match = match best_match {
+            None => Some((pillar, n, req_n)),
+            Some((bp, bn, breq)) => {
+                let cur_unlocked = n >= req_n;
+                let best_unlocked = bn >= breq;
+                let replace = match (cur_unlocked, best_unlocked) {
+                    (true, false) => true,
+                    (false, true) => false,
+                    (true, true) => n > bn || (n == bn && req_n < breq),
+                    (false, false) => {
+                        let cur_gap = req_n - n;
+                        let best_gap = breq - bn;
+                        cur_gap < best_gap || (cur_gap == best_gap && n > bn)
+                    }
+                };
+                if replace {
+                    Some((pillar, n, req_n))
+                } else {
+                    Some((bp, bn, breq))
+                }
+            }
+        };
+    }
+
+    let (
+        governing_pillar,
+        governing_skill_id,
+        governing_skill_n,
+        status,
+        allowed,
+        required_skill_n,
+        base_dext,
+        base_tcd,
+        base_exp,
+        mut reason,
+    ) = match best_match {
+        Some((pillar, n, req_n)) if n >= req_n => (
+            Some(pillar),
+            Some(pillar.skill_id().to_string()),
+            n,
+            TechniqueAccessStatus::Unlocked,
+            true,
+            req_n,
+            0,
+            0,
+            0,
+            None,
+        ),
+        Some((pillar, n, req_n)) if tech_spec.is_technical_gate => (
+            Some(pillar),
+            Some(pillar.skill_id().to_string()),
+            n,
+            TechniqueAccessStatus::LockedRequiresTraining,
+            false,
+            req_n,
+            0,
+            0,
+            0,
+            Some(format!(
+                "{} requires {} at N >= {req_n} (current N = {n}).",
+                technique.label(),
+                pillar.label()
+            )),
+        ),
+        Some((pillar, n, req_n)) => (
+            Some(pillar),
+            Some(pillar.skill_id().to_string()),
+            n,
+            TechniqueAccessStatus::ImprovisedPenalty,
+            true,
+            req_n,
+            4,
+            2,
+            2,
+            Some(format!(
+                "{} attempted below {} N >= {req_n}: Improvised (+4 Δ_ext, +2 TC_decide, +2 Exposure).",
+                technique.label(),
+                pillar.label()
+            )),
+        ),
+        None if tech_spec.is_technical_gate => (
+            None,
+            None,
+            0,
+            TechniqueAccessStatus::LockedRequiresTraining,
+            false,
+            tech_spec.min_skill_n.max(2),
+            0,
+            0,
+            0,
+            Some(format!(
+                "{} requires training in a governing Pillar skill.",
+                technique.label()
+            )),
+        ),
+        None => (
+            None,
+            None,
+            0,
+            TechniqueAccessStatus::ImprovisedPenalty,
+            true,
+            tech_spec.min_skill_n,
+            4,
+            2,
+            2,
+            Some(format!(
+                "{} is outside trained Pillars: Improvised (+4 Δ_ext, +2 TC_decide, +2 Exposure).",
+                technique.label()
+            )),
+        ),
+    };
+
+    if allowed && familiarity.status != WeaponFamiliarityStatus::Trained {
+        let fam_note = format!(
+            "Weapon balance '{} ({})' is {} (+{} Δ_ext, +{} TC_act, +{} TC_decide).",
+            familiarity.weapon_family.label(),
+            familiarity.balance_profile.label(),
+            familiarity.status.label(),
+            familiarity.delta_ext_penalty,
+            familiarity.tc_act_penalty,
+            familiarity.tc_decide_penalty,
+        );
+        reason = Some(match reason {
+            Some(prev) => format!("{prev} {fam_note}"),
+            None => fam_note,
+        });
+    }
+
+    PillarTechniqueAccessResult {
+        governing_pillar,
+        governing_skill_id,
+        governing_skill_n,
+        ground_trained,
+        technique,
+        status,
+        allowed,
+        required_skill_n,
+        delta_ext_penalty: base_dext + familiarity.delta_ext_penalty,
+        tc_decide_penalty: base_tcd + familiarity.tc_decide_penalty,
+        tc_act_penalty: familiarity.tc_act_penalty,
+        exposure_penalty: base_exp + familiarity.exposure_penalty,
+        weapon_familiarity: familiarity.status,
+        reason,
+    }
+}
+
+/// Returns `true` when the character holds `ground_fighting >= 1` and fights in
+/// `GroundNeutral` or `GroundAdvantage`, waiving the standard `-4` Prone `Tempo Cap` penalty.
+#[must_use]
+pub const fn pillar_skills_waive_prone_tempo_penalty(
+    ground_fighting_n: usize,
+    measure: MeasureBand,
+) -> bool {
+    ground_fighting_n >= 1
         && matches!(
             measure,
             MeasureBand::GroundNeutral | MeasureBand::GroundAdvantage

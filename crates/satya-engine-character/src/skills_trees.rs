@@ -67,29 +67,24 @@ pub struct SkillAdvancementValidation {
 fn skill_level_from_map(current_skills: &BTreeMap<SkillId, usize>, skill_id: &str) -> usize {
     let canonical = canonicalize_skill_id(skill_id);
     let direct = current_skills.get(canonical).copied().unwrap_or(0);
-    if canonical == "armed_melee_weaponry" {
-        direct
-            .max(
-                current_skills
-                    .get("short_blades_knife_fighting")
-                    .copied()
-                    .unwrap_or(0),
-            )
-            .max(
-                current_skills
-                    .get("swords_fencing_long_blades")
-                    .copied()
-                    .unwrap_or(0),
-            )
-            .max(
-                current_skills
-                    .get("blunt_impact_weapons_polearms")
-                    .copied()
-                    .unwrap_or(0),
-            )
-    } else {
-        direct
-    }
+    let aliases: &[&str] = match canonical {
+        "armed_melee_weaponry" => &[
+            "short_blades_knife_fighting",
+            "swords_fencing_long_blades",
+            "blunt_impact_weapons_polearms",
+            "armed_weaponry",
+        ],
+        "hand_striking" => &["martial_arts_striking"],
+        "clinch_and_throws" => &[
+            "grappling_wrestling_submissions",
+            "grappling_wrestling_clinch",
+        ],
+        "trapping_and_counters" => &["systematized_martial_arts"],
+        _ => &[],
+    };
+    aliases.iter().fold(direct, |acc, alias| {
+        acc.max(current_skills.get(*alias).copied().unwrap_or(0))
+    })
 }
 
 /// Validate whether a character meets all 4 canonical gates to learn or advance `skill_id` to `target_level`

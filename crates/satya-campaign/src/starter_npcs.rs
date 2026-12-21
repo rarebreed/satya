@@ -253,7 +253,7 @@ pub fn normalize_starter_skill_id(raw: &str) -> &str {
     match trimmed {
         "computer_science" => "algorithms_systems_architecture",
         "cryptography" => "cryptography_quantum_computing",
-        "close_combat" => "martial_arts_striking",
+        "close_combat" => "hand_striking",
         "small_arms" => "pistols_handguns",
         "athletics" => "running_sprinting",
         "medicine" => "clinical_diagnosis_internal_medicine",

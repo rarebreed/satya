@@ -460,9 +460,15 @@ def _select_npc_combat_technique_and_triad(
         "heavy_weapons_ordnance",
     )
     melee_keys = (
-        "close_combat",
-        "brawling_unarmed_striking",
+        "hand_striking",
+        "kicking_full_limb",
+        "clinch_and_throws",
+        "ground_fighting",
+        "trapping_and_counters",
         "armed_melee_weaponry",
+        "lethal_cqc",
+        "brawling_unarmed_striking",
+        "close_combat",
         "grappling_wrestling_clinch",
     )
     best_ranged_skill = "small_arms"
