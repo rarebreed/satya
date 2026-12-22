@@ -182,20 +182,22 @@ She rolls *Cybersecurity* (`N = 2`, `TN_P = 19`, **`δ_under = -4`**, zero slowd
 
 ---
 
-## 4. Quick Reference: The Five Morale Conditions Under Fire
+## 4. Quick Reference: Morale Conditions & Coolness Under Fire (`CUF`)
 
-Before we race into melee and gunfire in Guides `05` and `06`, Maya slides a half-sheet **Morale & Psychological Triggers** reference card across the table:
+Before we race into melee and gunfire in Guides `05` and `06`, Maya slides a half-sheet **Morale, `CUF` & OODA** reference card across the table:
 
 "Remember," Maya says, "a fighter's will often breaks long before their bones do. Whenever `25%+` of a side goes down, heavy automatic fire pins cover (`Δ_morale = floor(F/2)`), or an `AGG 15 / EGO 15` fighter gets taunted, roll **`DIS + Δ_mot`** (`TN_P = 31 - C_morale` vs. hidden `TN_GM = 21 - Δ_morale`). Failing cleanly drops Morale **`1` Step**; botching drops it **`2` Steps**!"
 
-| Morale State | Pool Change ($\Delta P$) | What You Are Forced to Do With Your Tactical Triad (`T / C / F`) |
-| :--- | :---: | :--- |
-| **High** | **`+2` Pool** | No limits (`+1` to `F_max` or `T_max`); eager to press forward. |
-| **Steady** | **`0` Pool** | Baseline composure; split `T / C / F` freely up to ceilings. |
-| **Rage** *(Trigger)* | **`+2` Pool** | Adrenaline tunnel vision: **must put `F >= floor(P_eff / 2)`**, while **Control is capped at `C <= floor(P_eff / 4)`**. |
-| **Wavering** | **`-2` Pool** | Doubt creeps in: **`Force` cannot exceed `Control` (`F <= C`)**; favors cover over risky attacks. |
-| **Broken** | **`-4` Pool** | Active offensive **`Force = 0`**; all points locked into **`Control + Tempo`** to parry, cover, and retreat. |
-| **Panic** | **`-4` Pool** | **`Control = 0, Force = 0`** (`100% Pure Tempo`); turns back (`Guard = 0`) and sprints away! |
+- **How `[CUF]` Sets Your Dice Pairs (`N = 0–6`)**: Your **[Crisis Composure / Coolness Under Fire (`CUF`)](../ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md#35-crisis-composure--coolness-under-fire-cuf "Crisis Composure / Coolness Under Fire — conditioned stress inoculation (0–6; safe training capped at 1)")** rank measures *nervous-system conditioning*, distinct from innate willpower (`DIS`). Safe training caps `CUF` at **`N = 1`**; ranks **`2–6`** come only from surviving real crises across four broad domains (*Lethal Violence*, *Medical Trauma*, *Technical Catastrophe*, and *Coercive Interrogation*—transferring at `-1`, min `1`, in unfamiliar domains). Untested **`CUF 0`** rolls **`1` pair at `+2` $\Delta_{\text{int}}$** startle strain; **`CUF 1`** rolls **`1` pair** clean; **`CUF 2–6`** rolls **`N_CUF` pairs**!
+
+| Morale State | Pool Change ($\Delta P$) | Tactical Triad Constraint (`T / C / F`) | `OODA` & Pivot Impact |
+| :--- | :---: | :--- | :--- |
+| **High** | **`+2` Pool** | No limits (`+1` to `F_max` or `T_max`); eager to press forward. | **`+2` `D_cog`**, **`+1` `Orient`**, **`-1` OODA Pivot** |
+| **Steady** | **`0` Pool** | Baseline composure; split `T / C / F` freely up to ceilings. | Baseline `D_cog`, `Orient`, and Pivot |
+| **Rage** *(Trigger)* | **`+2` Pool** | Adrenaline tunnel vision: **must put `F >= floor(P_eff / 2)`**, **Control capped at `C <= floor(P_eff / 4)`**. | **`0` `D_cog`**, **`-4` `Orient`**, **`+2` Pivot** *(blind sideways!)* |
+| **Wavering** | **`-2` Pool** | Doubt creeps in: **`Force` cannot exceed `Control` (`F <= C`)**; favors cover over risky attacks. | **`-2` `D_cog` & `Orient`**, **`+1` OODA Pivot** |
+| **Broken** | **`-4` Pool** | Active offensive **`Force = 0`**; all points locked into **`Control + Tempo`** to parry, cover, and retreat. | **`-4` `D_cog` & `Orient`**, **`+1` drilled hesitation**, **`+2` Pivot** |
+| **Panic** | **`-4` Pool** | **`Control = 0, Force = 0`** (`100% Pure Tempo`); turns back (`Guard = 0`) and sprints away! | **`-6` `D_cog` & `Orient`**, **`+2` drilled**, **Pivot locked `5`** |
 
 ---
 

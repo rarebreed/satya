@@ -63,7 +63,7 @@ Elena leans forward—her character Linnea Cho lives in this block. "Wait, why f
 - **Insight ([INS](../ttrpg/03-character/characteristics_and_aptitudes.md "Insight — pattern recognition and reading motives"))** spots hidden patterns—medical diagnosis, reading motives, smelling a double-cross.
 - **Creativity ([CRE](../ttrpg/03-character/characteristics_and_aptitudes.md "Creativity — lateral thinking and improvisation"))** invents outside the box—improvised tools, smooth lies on the fly, lateral ambushes.
 - **Discipline ([DIS](../ttrpg/03-character/characteristics_and_aptitudes.md "Discipline — willpower, grit, and study habits"))** vs. **Focus ([FOC](../ttrpg/03-character/characteristics_and_aptitudes.md "Focus — sustained concentration"))**:
-  - **Discipline** is grit, willpower, and study habits (resisting panic, enduring interrogation, pushing past your own Psyche impulses, and acing school exams).
+  - **Discipline** is grit, willpower, and study habits (resisting panic, enduring interrogation, pushing past your own Psyche impulses, and acing school exams)—distinct from **[CUF](../ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md#35-crisis-composure--coolness-under-fire-cuf "Crisis Composure / Coolness Under Fire — experiential stress inoculation (0–6; safe training capped at 1)")**, your conditioned stress inoculation (`0–6`) where safe drills cap at `N = 1` and higher ranks (`N = 2–6`) come only from surviving real *Lethal Violence*, *Medical Trauma*, *Technical Catastrophe*, or *Coercive Interrogation*.
   - **Focus** is sustained concentration (holding sights steady between heartbeats, micro-suturing, or scanning a foggy parking lot for an hour).
 
 ### 2.3 Six Social Traits & Six Separate Senses
@@ -160,7 +160,7 @@ Maya draws a crisp line under Mateo's math column:
     5. **Training Mode (`M_train`)**: Structured syndicate or career mentoring (`0.85 × [1 - 0.03(FOC-10) - 0.03(INS-10)] = 0.85 × 0.88 = 0.748×`).
     - Multiply together (`1.25 × 0.92 × 1.00 × 0.748 = 0.8602`) and round (minimum `3 SP`): `N=1` costs **`5 SP`**, `N=2` costs **`9 SP`**, `N=3` costs **`14 SP`**, and `N=4` costs **`21 SP`** (**`49 SP` cumulative** across all four ranks!). Self-teaching from Experience SP without instruction uses `1.00×`–`1.25×` base instead of `0.85×`, rewarding real mentoring.
   - **Adolescent Hobby (`50 Experience SP`)**: Sam picks **Combat Sports & Martial Arts Gym** (neighborhood youth boxing gym), granting a **`0.85x` (`-15%`) club discount** to raise *Unarmed Striking* to `N = 3` and giving him an honest veteran **Boxing Coach Contact** who still tries to pull Mateo off the streets.
-  - **Adult Life Event (`2d20 = 38` — Wrongful Accusation / Deepfake Framing)**: Corporate drone brokers burned Mateo's crew with forged voice telemetry—dropping Trust to **`TRS 5`**, giving **`Operational Heat = 2`**, and leaving him at **Wealth `4`, Institutional Status `2`, Street Cred `3`, Manageable Debt (`Tier 1`)**. When *Satyang*'s *Vajrapani* cell offered clean protective work against those same brokers, Mateo took the deal.
+  - **Adult Life Event (`2d20 = 38` — Wrongful Accusation / Deepfake Framing)**: Corporate drone brokers burned Mateo's crew with forged voice telemetry—dropping Trust to **`TRS 5`**, giving **`Operational Heat = 2`**, and leaving him at **Wealth `4`, Institutional Status `2`, Street Cred `3`, Manageable Debt (`Tier 1`)**, and **`CUF 2`** (*Lethal Violence* — gym boxing alone caps training at `1`, while real street ambushes earned `2`). When *Satyang*'s *Vajrapani* cell offered clean protective work against those same brokers, Mateo took the deal.
 
 ---
 
@@ -183,7 +183,7 @@ Elena builds a character who had every academic door open—and chose to slam he
   - Elena doesn't hesitate. "She walks out the front door with encrypted audit hashes."
   - Linnea's Conformity drops to **`CNF 6`**, Compassion rockets to **`CPS 17`**, and she carries **`Operational Heat = 1`**.
 - **Stage 5 Term 3 (`Ages 26–29`: Grassroots Organizing & Citizen [OSINT](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "Open-Source Intelligence — verifying public data, satellite feeds, and deepfakes"))**:
-  - Using a `4`-year Career Pivot and the **Citizen OSINT & Deepfake Verification** hobby, Linnea trains *Cybersecurity & Network Intrusion* `N=2`, *Empathy* `N=3`, *Negotiation* `N=2`, and *First Aid* `N=1`—ending Session Zero at **Wealth `5`, Institutional Status `4`, Street Cred `3`, Manageable Debt (`Tier 1`)**.
+  - Using a `4`-year Career Pivot and the **Citizen OSINT & Deepfake Verification** hobby, Linnea trains *Cybersecurity & Network Intrusion* `N=2`, *Empathy* `N=3`, *Negotiation* `N=2`, and *First Aid* `N=1`—ending Session Zero at **Wealth `5`, Institutional Status `4`, Street Cred `3`, Manageable Debt (`Tier 1`)**, and **`CUF 0` (*Untested*)** (plenty of innate grit at `DIS 13`, yet never tested under live gunfire).
 
 ---
 
@@ -194,7 +194,7 @@ Devon raises an eyebrow. "Wait—Amara grew up in a rural village and stopped fo
 "Great question—no!" Maya points to **Path 4C (Rural, Agrarian & Developing-Region Youth)**.
 - **Origin (`SQM +4`)**: Rural frontier school grants an early **Foraging & Campcraft `N = 2`** bonus alongside *Reading* `N=2`, *Arithmetic* `N=2`, *Biology* `N=2`, *Stealth* `N=2`, and *First Aid* `N=1`.
 - **Path 4C Freeze Without Crime**: Leaving classroom schooling at `15` still freezes `[Access: Academic]` (so Amara has `0` *Calculus* or *Machine Learning*), **but** she starts at **`Heat = 0`**, unlocks **`[Access: Vocational / Licensed]`**, and trains **Biology/Ethnobotany** and **Survival & Hunting**: *Hunting & Trapping* `N=4`, *Wilderness Survival* `N=3`, *Long Guns* `N=3`, *Herbalism* `N=2`, *Land Navigation* `N=2`, *Camouflage* `N=2` (**Wealth `4`, Institutional Status `3`, Street Cred `2`, Debt-Free**).
-- **Hobby & Life Event (`2d20 = 19`)**: **Village Archery & Mutual Aid Clinic** plus surviving a **Drought & Megafire Displacement** (`-1 Wealth`, `+1 StreetCred`, `CPS 15`, `TRS 7`, plus a **Mutual-Aid Relief Coordinator Contact**).
+- **Hobby & Life Event (`2d20 = 19`)**: **Village Archery & Mutual Aid Clinic** plus surviving a **Drought & Megafire Displacement** (`-1 Wealth`, `+1 StreetCred`, `CPS 15`, `TRS 7`, **`CUF 2`** in *Technical Catastrophe & Medical Trauma*—transferring partially as `CUF 1` into sudden gunfights—plus a **Mutual-Aid Relief Coordinator Contact**).
 
 ---
 

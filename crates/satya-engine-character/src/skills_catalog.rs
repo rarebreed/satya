@@ -1,4 +1,4 @@
-//! Canonical 144-Node Skill Catalog across the 8 Hierarchical Skill Trees
+//! Canonical 145-Node Skill Catalog across the 8 Hierarchical Skill Trees
 //! (docs/ttrpg/03-character/skills_and_trees.md §3.1–§3.9).
 //!
 //! Separated from [crate::skills_trees] so that the static DAG catalog and the
@@ -897,6 +897,20 @@ pub const CANONICAL_SKILL_TREES: &[SkillNodeSpec] = &[
     sn!(T7, "land_navigation_cartography", "Land Navigation & Cartography", (2, 2, Kno), [Fieldcraft, Technical], (ANA, Some(SIG)), [(ANA, 8)], AllOf [("alertness_situational_awareness", 1), ("elementary_algebra_geometry", 1)], [Universal, Academic, Restricted], Situational, true, AptQnt),
     sn!(T7, "surveillance_reconnaissance_countersurveillance", "Surveillance, Reconnaissance & Countersurveillance", (2, 3, PhyKno), [Fieldcraft, Cyber], (SIG, Some(FOC)), [(FOC, 10), (SIG, 9)], AllOf [("alertness_situational_awareness", 2), ("stealth_sneaking_hiding", 2)], [Restricted, Illicit], Situational, true, AptAud),
     sn!(T7, "forensics_crime_scene_investigation", "Forensics & Crime Scene Investigation", (3, 4, Kno), [Science, Fieldcraft, Medical], (ANA, Some(SIG)), [(ANA, 10), (SIG, 10)], AllOf [("alertness_situational_awareness", 2), ("general_chemistry", 1), ("anatomy_physiology", 1)], [Academic, Restricted], Mandatory, false, AptBio),
+    sn!(
+        T7,
+        "crisis_composure_coolness_under_fire",
+        "Crisis Composure / Coolness Under Fire (CUF)",
+        (1, 2, PhyKno),
+        [Fieldcraft, Combat, Medical, Social],
+        (DIS, Some(FOC)),
+        [],
+        AllOf[],
+        [Universal],
+        None,
+        true,
+        AptSoc
+    ),
     // === Tree8VisualMusicalCulinaryArts ===
     sn!(T8, "singing_vocal_rhythm", "Singing & Vocal Rhythm", (0, 1, Tal), [Artistic, Social], (HEA, Some(ELO)), [], AllOf [], [Universal], None, true, AptAud),
     sn!(T8, "sketching_doodling", "Sketching & Doodling", (0, 1, Tal), [Artistic], (DEX, Some(SIG)), [], AllOf [], [Universal], Situational, true, AptFin),
@@ -981,6 +995,11 @@ pub fn canonicalize_skill_id(id: &str) -> &str {
         "clinch_and_throws"
     } else if trimmed.eq_ignore_ascii_case("systematized_martial_arts") {
         "trapping_and_counters"
+    } else if trimmed.eq_ignore_ascii_case("cuf")
+        || trimmed.eq_ignore_ascii_case("coolness_under_fire")
+        || trimmed.eq_ignore_ascii_case("crisis_composure")
+    {
+        "crisis_composure_coolness_under_fire"
     } else {
         trimmed
     }

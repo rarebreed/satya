@@ -908,6 +908,150 @@ pub struct CombatMoraleEffect {
 /// Outcome of a Contested Combat Morale Roll (`§3.4`).
 pub type CombatMoraleRollOutcome = ContestedCheck<CombatMoraleEffect>;
 
+/// Maximum `CUF` rank reachable through safe or simulated training (`N_cuf = 1`, `§3.5`).
+pub const CUF_TRAINING_CAP: usize = 1;
+
+/// Maximum `CUF` rank reachable through live crisis exposure (`N_cuf = 6`, `§3.5`).
+pub const CUF_MAX_RANK: usize = 6;
+
+define_coded_enum! {
+    /// Canonical stress-conditioning domains for Crisis Composure / Coolness Under Fire (`CUF`, `§3.5`).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum StressDomainKind [count = 4] {
+        LethalViolence => { code: "LETHAL_VIOLENCE", label: "Lethal Violence & Combat", aliases: ["COMBAT", "FIREFIGHT", "VIOLENCE"] },
+        MedicalTrauma => { code: "MEDICAL_TRAUMA", label: "Medical Trauma & Triage", aliases: ["MEDICAL", "TRAUMA", "ER"] },
+        TechnicalCatastrophe => { code: "TECHNICAL_CATASTROPHE", label: "Technical / Environmental Catastrophe", aliases: ["TECHNICAL", "EOD", "HAZARD", "AVIATION"] },
+        CoerciveInterrogation => { code: "COERCIVE_INTERROGATION", label: "Coercive Interrogation & Captivity", aliases: ["INTERROGATION", "SERE", "CAPTIVITY"] },
+    }
+}
+
+/// Computes effective `CUF` rank in `active_domain`: full `cuf_n` if `active_domain` is in
+/// `conditioned_domains`, otherwise partial cross-domain transfer `max(1, cuf_n - 1)` when `cuf_n >= 1` (`§3.5`).
+#[must_use]
+pub fn effective_cuf_rank(
+    cuf_n: usize,
+    conditioned_domains: &[StressDomainKind],
+    active_domain: StressDomainKind,
+) -> usize {
+    let clamped = cuf_n.min(CUF_MAX_RANK);
+    if clamped == 0 {
+        return 0;
+    }
+    if conditioned_domains.contains(&active_domain) {
+        clamped
+    } else {
+        (clamped - 1).max(1)
+    }
+}
+
+/// Maps effective `CUF` rank (`0..=6`) to `(n_p_pairs, unblooded_startle_delta_int)` for Morale Checks (`§3.4`, `§3.5`):
+/// - `CUF 0`: `1` pair at `+2` $\Delta_{\text{int}}$ startle strain
+/// - `CUF 1..=6`: `N_cuf` pairs at `0` startle strain
+#[must_use]
+pub const fn cuf_morale_check_params(effective_cuf_n: usize) -> (usize, i32) {
+    if effective_cuf_n == 0 {
+        (1, 2)
+    } else if effective_cuf_n > CUF_MAX_RANK {
+        (CUF_MAX_RANK, 0)
+    } else {
+        (effective_cuf_n, 0)
+    }
+}
+
+/// Live Crisis Exposure Marks required to advance `CUF` from `current_cuf_n` (`§3.5`):
+/// $$\text{Threshold} = \max(2,\; N_{\text{CUF}} + 1)$$
+#[must_use]
+pub const fn cuf_exposure_threshold(current_cuf_n: usize) -> i32 {
+    let next = current_cuf_n as i32 + 1;
+    if next < 2 { 2 } else { next }
+}
+
+/// How `CUF` advancement is being attempted (`§3.5`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CufAdvancementSource {
+    /// Safe/simulated drills (sparring, range, boot camp, mock ER, classroom SERE): capped at `N = 1`.
+    SafeOrSimulatedTraining,
+    /// Surviving genuine life-or-death or catastrophic stress.
+    LiveCrisisExposure { marks_gained: i32 },
+}
+
+/// Result of applying training or live crisis exposure toward `CUF` progression (`§3.5`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CufAdvancementResult {
+    pub previous_cuf_n: usize,
+    pub new_cuf_n: usize,
+    pub remaining_exposure_marks: i32,
+    pub exposure_threshold: i32,
+    pub advanced: bool,
+    pub blocked_by_training_cap: bool,
+    pub newly_conditioned_domain: Option<StressDomainKind>,
+}
+
+/// Evaluates `CUF` progression (`0 -> 1` via training or exposure; `1 -> 6` via live crisis exposure only) (`§3.5`).
+#[must_use]
+pub fn apply_cuf_advancement(
+    current_cuf_n: usize,
+    current_exposure_marks: i32,
+    active_domain: StressDomainKind,
+    source: CufAdvancementSource,
+) -> CufAdvancementResult {
+    let prev = current_cuf_n.min(CUF_MAX_RANK);
+    let threshold = cuf_exposure_threshold(prev);
+    let marks = current_exposure_marks.max(0);
+    match source {
+        CufAdvancementSource::SafeOrSimulatedTraining => {
+            if prev >= CUF_TRAINING_CAP {
+                CufAdvancementResult {
+                    previous_cuf_n: prev,
+                    new_cuf_n: prev,
+                    remaining_exposure_marks: marks,
+                    exposure_threshold: threshold,
+                    advanced: false,
+                    blocked_by_training_cap: true,
+                    newly_conditioned_domain: None,
+                }
+            } else {
+                CufAdvancementResult {
+                    previous_cuf_n: prev,
+                    new_cuf_n: prev + 1,
+                    remaining_exposure_marks: 0,
+                    exposure_threshold: cuf_exposure_threshold(prev + 1),
+                    advanced: true,
+                    blocked_by_training_cap: false,
+                    newly_conditioned_domain: Some(active_domain),
+                }
+            }
+        }
+        CufAdvancementSource::LiveCrisisExposure { marks_gained } => {
+            let total_marks = marks + marks_gained.max(0);
+            if prev < CUF_MAX_RANK && total_marks >= threshold {
+                let next_n = prev + 1;
+                CufAdvancementResult {
+                    previous_cuf_n: prev,
+                    new_cuf_n: next_n,
+                    remaining_exposure_marks: total_marks - threshold,
+                    exposure_threshold: cuf_exposure_threshold(next_n),
+                    advanced: true,
+                    blocked_by_training_cap: false,
+                    newly_conditioned_domain: Some(active_domain),
+                }
+            } else {
+                CufAdvancementResult {
+                    previous_cuf_n: prev,
+                    new_cuf_n: prev,
+                    remaining_exposure_marks: total_marks,
+                    exposure_threshold: threshold,
+                    advanced: false,
+                    blocked_by_training_cap: false,
+                    newly_conditioned_domain: None,
+                }
+            }
+        }
+    }
+}
+
 /// Input parameters for [`evaluate_combat_morale_roll`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CombatMoraleRollInput<'a> {
@@ -916,6 +1060,8 @@ pub struct CombatMoraleRollInput<'a> {
     pub delta_int: i32,
     pub delta_morale: i32,
     pub is_veteran_or_sere: bool,
+    /// Optional effective `CUF` rank (`0..=6`) overriding `is_veteran_or_sere` (`§3.4`, `§3.5`).
+    pub cuf_n: Option<usize>,
     pub current_morale: MoraleState,
     pub player_pairs: &'a [(i32, i32)],
     pub gm_pair: (i32, i32),
@@ -923,7 +1069,8 @@ pub struct CombatMoraleRollInput<'a> {
 
 /// Evaluates a Contested Combat Morale Roll (`§3.4 Rolling for Morale`):
 /// - $C_{\text{morale}} = \text{DIS} + \Delta_{\text{mot}}$
-/// - $N_P = 2$ if veteran/SERE/Command trained, else $N_P = 1$
+/// - When `cuf_n` is `Some(cuf)`: $N_P = \max(1, \min(6, cuf))$ with `+2` $\Delta_{\text{int}}$ if `cuf == 0`
+/// - Legacy fallback (`cuf_n == None`): $N_P = 2$ if veteran/SERE/Command trained, else $N_P = 1$
 /// - $\text{TN}_P = 31 - C_{\text{morale}}$ vs. GM 1-Pair Tiered Resistance $\text{TN}_{GM} = 21 - \Delta_{\text{morale}}$
 /// - **Extraordinary Success** ($\Delta M \ge +2$): Rallies `+1` step toward `High`.
 /// - **Clean / Partial Success**: Holds current Morale State (`0` steps).
@@ -931,12 +1078,15 @@ pub struct CombatMoraleRollInput<'a> {
 /// - **Botch Failure**: Drops `2` Condition Steps (`-2`).
 pub fn evaluate_combat_morale_roll(input: &CombatMoraleRollInput<'_>) -> CombatMoraleRollOutcome {
     let c_morale = (input.dis + input.delta_mot).clamp(1, 25);
-    let n_p = if input.is_veteran_or_sere { 2 } else { 1 };
+    let (n_p, cuf_startle_delta_int) = match input.cuf_n {
+        Some(cuf) => cuf_morale_check_params(cuf),
+        None => (if input.is_veteran_or_sere { 2 } else { 1 }, 0),
+    };
     let save = TieredSaveEval::run(satya_engine_core::primitives::TieredSaveInput {
         player: satya_engine_core::primitives::PlayerCheckInput {
             skill_n: n_p,
             control_c: c_morale,
-            internal_mod: input.delta_int,
+            internal_mod: input.delta_int + cuf_startle_delta_int,
             known_tool_mod: 0,
             pairs: input.player_pairs,
         },

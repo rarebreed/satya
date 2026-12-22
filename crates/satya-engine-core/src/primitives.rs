@@ -779,6 +779,56 @@ impl MoraleState {
             Self::Broken | Self::Panic => -4,
         }
     }
+
+    /// Cognitive Decision Score ($D_{\text{cog}}$) modifier from psychological / morale state
+    /// (`docs/ttrpg/02-core-mechanics/action_economy_and_ooda.md` §5.2.1).
+    #[must_use]
+    pub const fn d_cog_modifier(self) -> i32 {
+        match self {
+            Self::High => 2,
+            Self::Steady | Self::Rage => 0,
+            Self::Wavering => -2,
+            Self::Broken => -4,
+            Self::Panic => -6,
+        }
+    }
+
+    /// Contextual `Orient` (`INS`) modifier from psychological / morale state
+    /// (`docs/ttrpg/02-core-mechanics/action_economy_and_ooda.md` §2.1, §5.2.1).
+    #[must_use]
+    pub const fn orient_ins_modifier(self) -> i32 {
+        match self {
+            Self::High => 1,
+            Self::Steady => 0,
+            Self::Wavering => -2,
+            Self::Rage | Self::Broken => -4,
+            Self::Panic => -6,
+        }
+    }
+
+    /// Cognitive hesitation ticks added to `TC_decide` on drilled actions under severe morale collapse
+    /// (`docs/ttrpg/02-core-mechanics/action_economy_and_ooda.md` §5.2.1).
+    #[must_use]
+    pub const fn drilled_tc_decide_hesitation(self) -> i32 {
+        match self {
+            Self::High | Self::Steady | Self::Rage | Self::Wavering => 0,
+            Self::Broken => 1,
+            Self::Panic => 2,
+        }
+    }
+
+    /// Tick delta applied to OODA Reset / Action Pivot latency from morale state
+    /// (`docs/ttrpg/02-core-mechanics/action_economy_and_ooda.md` §5.2.1, §5.5).
+    #[must_use]
+    pub const fn ooda_reset_tick_delta(self) -> i32 {
+        match self {
+            Self::High => -1,
+            Self::Steady => 0,
+            Self::Wavering => 1,
+            Self::Rage | Self::Broken => 2,
+            Self::Panic => 5,
+        }
+    }
 }
 
 impl ConditionSource for MoraleState {

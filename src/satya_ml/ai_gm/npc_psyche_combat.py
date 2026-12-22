@@ -90,6 +90,7 @@ class CombatMoraleRequest(ContestedRollRequest, ContextToolRequest[_MoraleContex
     leader_incapacitated_or_comms_cut: bool = False
     position_overrun_flanked_or_ambushed: bool = False
     is_veteran_or_sere: bool = False
+    cuf_n: int | None = None
 
     def execute(self, context: _MoraleContext, /) -> _MoraleOutcome:
         sit = {
@@ -98,7 +99,7 @@ class CombatMoraleRequest(ContestedRollRequest, ContextToolRequest[_MoraleContex
             "leader_incapacitated_or_comms_cut": bool(self.leader_incapacitated_or_comms_cut),
             "position_overrun_flanked_or_ambushed": bool(self.position_overrun_flanked_or_ambushed),
         }
-        n_p = 2 if self.is_veteran_or_sere else 1
+        n_p = max(1, min(6, int(self.cuf_n))) if self.cuf_n is not None else (2 if self.is_veteran_or_sere else 1)
         p_pairs = [list(pair) for pair in self.resolved_pairs(n_p)]
         g_pair = list(self.resolved_gm_pair())
         engine_res = _psyche.evaluate_combat_morale_roll(
@@ -112,6 +113,7 @@ class CombatMoraleRequest(ContestedRollRequest, ContextToolRequest[_MoraleContex
             context["current_morale"],
             p_pairs,
             g_pair,
+            cuf_n=self.cuf_n,
         )
         roll_out = engine_res.get("roll_outcome") if isinstance(engine_res.get("roll_outcome"), dict) else {}
         new_morale = str(

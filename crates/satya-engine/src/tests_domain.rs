@@ -212,7 +212,8 @@ fn test_universal_childhood_talents_and_8_trees() {
     assert_eq!(talents.get("brawling_unarmed_striking"), Some(&1));
     assert_eq!(talents.get("alertness_situational_awareness"), Some(&1));
     assert_eq!(talents.len(), 21);
-    assert_eq!(CANONICAL_SKILL_TREES.len(), 144);
+    assert_eq!(CANONICAL_SKILL_TREES.len(), 145);
+    assert!(lookup_skill_node("cuf").is_some());
 }
 
 #[test]
@@ -387,6 +388,8 @@ fn test_two_component_action_cost_and_reflex_compression() {
         weapon_balance_b: 0,
         min_total_tc_floor: 2,
         time_factor_params: &params,
+        effective_cuf_n: None,
+        is_unoriented_crisis: false,
     });
     assert_eq!(cost.delta_tc_decide, -3);
     assert_eq!(cost.skill_reflex_compression, 1);
@@ -403,6 +406,7 @@ fn test_encumbrance_and_concussed_action_time_factor() {
         encumbrance_tier: EncumbranceTier::Tier4OverloadedStaggering,
         status_time_penalty: 0.25,
         is_concussed_or_dazed: true,
+        morale_state: MoraleState::Steady,
     };
     // Physical: 1.0 + 0.10 + 0.25 + 0.50 (Tier 4) + 0.25 (status) = 2.10
     assert!((params.physical_action_time_factor() - 2.10).abs() < 1e-6);
@@ -419,6 +423,7 @@ fn test_encumbrance_and_concussed_action_time_factor() {
         encumbrance_tier: EncumbranceTier::Tier0Unencumbered,
         status_time_penalty: 0.0,
         is_concussed_or_dazed: false,
+        morale_state: MoraleState::Steady,
     };
     let strike_cost = evaluate_combat_action_cost(CombatActionCostInput {
         base_tc_decide: 3,
@@ -430,6 +435,8 @@ fn test_encumbrance_and_concussed_action_time_factor() {
         weapon_balance_b: 0,
         min_total_tc_floor: 2,
         time_factor_params: &compound,
+        effective_cuf_n: None,
+        is_unoriented_crisis: false,
     });
     assert_eq!(strike_cost.effective_tc_decide, 5);
     assert_eq!(strike_cost.effective_tc_act, 12);
@@ -456,6 +463,8 @@ fn test_starting_tick_and_interrupt_spoiling() {
         weapon_balance_b: 0,
         min_total_tc_floor: 2,
         time_factor_params: &params,
+        effective_cuf_n: None,
+        is_unoriented_crisis: false,
     });
     let interrupt = evaluate_action_interrupt(2, &heavy_cost, 9, true, 2);
     assert!(interrupt.action_spoiled);
@@ -4155,4 +4164,301 @@ fn test_six_pillar_skills_sp_pricing_and_direct_pillar_access() {
         1,
         MeasureBand::GroundDominant
     ));
+}
+
+#[test]
+fn test_cuf_training_cap_live_exposure_and_domain_transfer() {
+    // Training advances 0 -> 1, then blocks at CUF_TRAINING_CAP = 1
+    let r0 = apply_cuf_advancement(
+        0,
+        0,
+        StressDomainKind::LethalViolence,
+        CufAdvancementSource::SafeOrSimulatedTraining,
+    );
+    assert!(r0.advanced);
+    assert!(!r0.blocked_by_training_cap);
+    assert_eq!(r0.new_cuf_n, 1);
+    assert_eq!(
+        r0.newly_conditioned_domain,
+        Some(StressDomainKind::LethalViolence)
+    );
+
+    let r1_blocked = apply_cuf_advancement(
+        1,
+        0,
+        StressDomainKind::LethalViolence,
+        CufAdvancementSource::SafeOrSimulatedTraining,
+    );
+    assert!(!r1_blocked.advanced);
+    assert!(r1_blocked.blocked_by_training_cap);
+    assert_eq!(r1_blocked.new_cuf_n, 1);
+
+    // Live crisis exposure advances 1 -> 2 at threshold max(2, 1 + 1) = 2 marks, up to 6
+    let partial = apply_cuf_advancement(
+        1,
+        0,
+        StressDomainKind::MedicalTrauma,
+        CufAdvancementSource::LiveCrisisExposure { marks_gained: 1 },
+    );
+    assert!(!partial.advanced);
+    assert_eq!((partial.new_cuf_n, partial.remaining_exposure_marks), (1, 1));
+
+    let promoted = apply_cuf_advancement(
+        1,
+        1,
+        StressDomainKind::MedicalTrauma,
+        CufAdvancementSource::LiveCrisisExposure { marks_gained: 1 },
+    );
+    assert!(promoted.advanced);
+    assert_eq!(
+        (promoted.new_cuf_n, promoted.remaining_exposure_marks, promoted.exposure_threshold),
+        (2, 0, 3)
+    );
+
+    // Cap at CUF_MAX_RANK = 6
+    let capped = apply_cuf_advancement(
+        6,
+        5,
+        StressDomainKind::LethalViolence,
+        CufAdvancementSource::LiveCrisisExposure { marks_gained: 4 },
+    );
+    assert!(!capped.advanced);
+    assert_eq!(capped.new_cuf_n, 6);
+
+    // Broad domain suitability: full in conditioned domain, max(1, N - 1) in unfamiliar domain
+    let trained_domains = [StressDomainKind::MedicalTrauma];
+    assert_eq!(effective_cuf_rank(0, &trained_domains, StressDomainKind::LethalViolence), 0);
+    assert_eq!(effective_cuf_rank(4, &trained_domains, StressDomainKind::MedicalTrauma), 4);
+    assert_eq!(effective_cuf_rank(4, &trained_domains, StressDomainKind::LethalViolence), 3);
+    assert_eq!(effective_cuf_rank(1, &trained_domains, StressDomainKind::LethalViolence), 1);
+}
+
+#[test]
+fn test_cuf_morale_and_ooda_skill_gating() {
+    // CUF 0 rolls 1 pair with +2 unblooded startle Delta_int; CUF 1 rolls 1 pair with 0 startle;
+    // CUF 3 rolls 3 pairs with 0 startle.
+    assert_eq!(cuf_morale_check_params(0), (1, 2));
+    assert_eq!(cuf_morale_check_params(1), (1, 0));
+    assert_eq!(cuf_morale_check_params(3), (3, 0));
+
+    let green = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 12,
+        delta_mot: 0,
+        delta_int: 0,
+        delta_morale: 4,
+        is_veteran_or_sere: false,
+        cuf_n: Some(0),
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(5, 5)],
+        gm_pair: (10, 10),
+    });
+    // CUF 0 vs CUF 1 with identical miss: CUF 0 has +2 startle Delta_int (carry_out=-8 vs -6)
+    let drilled = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 12,
+        delta_mot: 0,
+        delta_int: 0,
+        delta_morale: 4,
+        is_veteran_or_sere: false,
+        cuf_n: Some(1),
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(5, 5)],
+        gm_pair: (10, 10),
+    });
+    assert_eq!(green.contested_roll.player_outcome.steps[0].carry_out, -8);
+    assert_eq!(drilled.contested_roll.player_outcome.steps[0].carry_out, -6);
+
+    let vet = evaluate_combat_morale_roll(&CombatMoraleRollInput {
+        dis: 12,
+        delta_mot: 0,
+        delta_int: 0,
+        delta_morale: 4,
+        is_veteran_or_sere: false,
+        cuf_n: Some(3),
+        current_morale: MoraleState::Steady,
+        player_pairs: &[(10, 10), (11, 11), (12, 12)],
+        gm_pair: (10, 10),
+    });
+    assert_eq!(vet.contested_roll.player_outcome.steps.len(), 3);
+
+    // Brave raw recruit (DIS 14, CUF 0) vs trained recruit (CUF 1) vs veteran (CUF 3, Tactics N=3)
+    let default_ctx = StartingTickContext {
+        ooda: 12,
+        awareness_margin: 2,
+        base_surprise_penalty_ticks: 10,
+        d_cog: 14,
+        dis: 12,
+        ..Default::default()
+    };
+    assert_eq!(
+        compute_starting_tick_with_context(&default_ctx).starting_tick,
+        compute_starting_tick(12, 2, 10, 14, 12)
+    );
+
+    let brave_recruit = compute_starting_tick_with_context(&StartingTickContext {
+        ooda: 11,
+        awareness_margin: 0,
+        base_surprise_penalty_ticks: 8,
+        d_cog: 10,
+        dis: 14,
+        domain_skill_n: 0,
+        effective_cuf_n: Some(0),
+        morale_state: MoraleState::Steady,
+        is_live_crisis_shock: true,
+    });
+    let trained_recruit = compute_starting_tick_with_context(&StartingTickContext {
+        ooda: 11,
+        awareness_margin: 0,
+        base_surprise_penalty_ticks: 8,
+        d_cog: 10,
+        dis: 14,
+        domain_skill_n: 2,
+        effective_cuf_n: Some(1),
+        morale_state: MoraleState::Steady,
+        is_live_crisis_shock: true,
+    });
+    let veteran = compute_starting_tick_with_context(&StartingTickContext {
+        ooda: 11,
+        awareness_margin: 0,
+        base_surprise_penalty_ticks: 8,
+        d_cog: 10,
+        dis: 14,
+        domain_skill_n: 4,
+        effective_cuf_n: Some(3),
+        morale_state: MoraleState::Steady,
+        is_live_crisis_shock: true,
+    });
+    assert_eq!(brave_recruit.unblooded_startle_ticks, 4);
+    assert_eq!(trained_recruit.unblooded_startle_ticks, 2);
+    assert_eq!(veteran.unblooded_startle_ticks, 0);
+    assert!(veteran.starting_tick < trained_recruit.starting_tick);
+    assert!(trained_recruit.starting_tick < brave_recruit.starting_tick);
+
+    // Tournament martial artist (Hand Striking N=5, CUF 1): full compression in ring, gated in sudden ambush
+    let ring_params = ActionTimeFactorParams::default();
+    let in_ring = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 3,
+        base_tc_act: 4,
+        d_cog: 10,
+        skill_level_n: 5,
+        apply_cognitive_offset: true,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &ring_params,
+        effective_cuf_n: Some(1),
+        is_unoriented_crisis: false,
+    });
+    let street_ambush = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 3,
+        base_tc_act: 4,
+        d_cog: 10,
+        skill_level_n: 5,
+        apply_cognitive_offset: true,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &ring_params,
+        effective_cuf_n: Some(0),
+        is_unoriented_crisis: true,
+    });
+    assert_eq!(in_ring.skill_reflex_compression, 1);
+    assert_eq!(street_ambush.skill_reflex_compression, 0);
+    assert_eq!(in_ring.effective_tc_decide + 1, street_ambush.effective_tc_decide);
+}
+
+#[test]
+fn test_morale_states_affect_ooda_d_cog_and_pivot() {
+    // Canonical baseline benchmarks for compute_ooda_reset_pivot_ticks: 15+15 -> 1, 10+10 -> 3, 6+6 -> 5
+    assert_eq!(compute_ooda_reset_pivot_ticks(15, 15), 1);
+    assert_eq!(compute_ooda_reset_pivot_ticks(10, 10), 3);
+    assert_eq!(compute_ooda_reset_pivot_ticks(6, 6), 5);
+
+    // All 6 MoraleState values across D_cog, Contextual Orient, and OODA Reset Pivot
+    let mut d_cogs = Vec::new();
+    let mut orients = Vec::new();
+    let mut pivots = Vec::new();
+    for state in MoraleState::ALL {
+        let tf = ActionTimeFactorParams {
+            morale_state: state,
+            ..Default::default()
+        };
+        d_cogs.push((state, tf.effective_d_cog(12)));
+        orients.push((
+            state,
+            compute_contextual_orient_score(12, 4, Some(2), state, false),
+        ));
+        pivots.push((
+            state,
+            compute_ooda_reset_pivot_with_context(10, 10, 4, Some(2), state, false),
+        ));
+    }
+    assert_eq!(
+        d_cogs,
+        vec![
+            (MoraleState::High, 14),
+            (MoraleState::Steady, 12),
+            (MoraleState::Rage, 12),
+            (MoraleState::Wavering, 10),
+            (MoraleState::Broken, 8),
+            (MoraleState::Panic, 6),
+        ]
+    );
+    // Rage preserves D_cog (12) for straight-ahead aggression, yet tanks Orient (-4 -> 10) and slows Pivot (+2)!
+    assert_eq!(
+        orients,
+        vec![
+            (MoraleState::High, 15),
+            (MoraleState::Steady, 14),
+            (MoraleState::Rage, 10),
+            (MoraleState::Wavering, 12),
+            (MoraleState::Broken, 10),
+            (MoraleState::Panic, 8),
+        ]
+    );
+    assert_eq!(
+        pivots,
+        vec![
+            (MoraleState::High, 2),
+            (MoraleState::Steady, 3),
+            (MoraleState::Rage, 5),
+            (MoraleState::Wavering, 4),
+            (MoraleState::Broken, 5),
+            (MoraleState::Panic, 5),
+        ]
+    );
+
+    // Drilled action hesitation under Broken (+1) and Panic (+2)
+    let steady_tf = ActionTimeFactorParams::default();
+    let broken_tf = ActionTimeFactorParams {
+        morale_state: MoraleState::Broken,
+        ..Default::default()
+    };
+    let drilled_steady = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 2,
+        base_tc_act: 5,
+        d_cog: 12,
+        skill_level_n: 2,
+        apply_cognitive_offset: false,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &steady_tf,
+        effective_cuf_n: None,
+        is_unoriented_crisis: false,
+    });
+    let drilled_broken = evaluate_combat_action_cost(CombatActionCostInput {
+        base_tc_decide: 2,
+        base_tc_act: 5,
+        d_cog: 12,
+        skill_level_n: 2,
+        apply_cognitive_offset: false,
+        tempo_allocated: 0,
+        weapon_balance_b: 0,
+        min_total_tc_floor: 2,
+        time_factor_params: &broken_tf,
+        effective_cuf_n: None,
+        is_unoriented_crisis: false,
+    });
+    assert_eq!(drilled_steady.effective_tc_decide, 2);
+    assert_eq!(drilled_broken.effective_tc_decide, 3);
 }

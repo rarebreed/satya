@@ -522,7 +522,7 @@ pub fn evaluate_emotional_trigger(
 
 /// Evaluates a Contested Combat Morale Roll (`§3.4`) combining motivation & battlefield penalties.
 #[pyfunction]
-#[pyo3(signature = (target_psyche, dis, motivation_kind, command_intact, delta_int, situation, is_veteran_or_sere, current_morale, player_pairs, gm_pair))]
+#[pyo3(signature = (target_psyche, dis, motivation_kind, command_intact, delta_int, situation, is_veteran_or_sere, current_morale, player_pairs, gm_pair, cuf_n=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_combat_morale_roll(
     py: Python<'_>,
@@ -536,6 +536,7 @@ pub fn evaluate_combat_morale_roll(
     current_morale: PyEnum<MoraleState>,
     player_pairs: PyListInput<'_>,
     gm_pair: PyListInput<'_>,
+    cuf_n: Option<usize>,
 ) -> PyResult<PyJsonDict> {
     let psyche = parse_psyche_profile_value(&py_to_json_value(&target_psyche, "target_psyche")?)?;
     let mot = parse_combat_motivation_kind(motivation_kind, command_intact);
@@ -554,6 +555,7 @@ pub fn evaluate_combat_morale_roll(
             delta_int,
             delta_morale,
             is_veteran_or_sere,
+            cuf_n,
             current_morale: current_morale.0,
             player_pairs: &p_pairs,
             gm_pair: g_pair,
@@ -962,6 +964,7 @@ mod tests {
                 PyEnum(MoraleState::Steady),
                 py_s("[[4, 3]]"),
                 py_s("[19, 18]"),
+                None,
             )
             .unwrap();
             let mr_val = py_to_value(morale_roll.bind(py)).unwrap();

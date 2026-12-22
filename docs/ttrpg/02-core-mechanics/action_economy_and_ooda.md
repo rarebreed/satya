@@ -60,7 +60,7 @@ flowchart LR
 
 1. **Cognitive Phase (`Observe` $\to$ `Orient` $\to$ `Decide`) — "Quick Thinking" ($\text{TC}_{\text{decide}}$)**:
    - **Observe (`ITU`, `SIG`, `HEA`, `TAC`)**: Raw sensory intake and pre-conscious threat detection (`ITU` serves as the canonical **Observe** pillar in `OODA`).
-   - **Orient (`INS`, `MEM`)**: Situational synthesis—reading an opponent's body language, intent, or feint (`INS` serves as the canonical **Orient** pillar in `OODA`) and recalling tactical doctrine (`MEM`).
+   - **Orient (`INS`, `MEM` + Domain Skill + `CUF` & Morale)**: Situational synthesis—reading an opponent's body language, intent, or feint (`INS` serves as the canonical **Orient** pillar in `OODA`), recalling doctrine (`MEM`), and applying **Domain Skill Pattern Recognition (`+floor(N/2)` up to `+3`)** from relevant tactical, martial, or technical skills. During an unoriented lethal or catastrophic crisis, effective Orient edge is **gated by [Crisis Composure / Coolness Under Fire (`CUF`)](../04-psyche-and-social/psyche_morale_and_social_combat.md#35-crisis-composure--coolness-under-fire-cuf)** (`N_cuf = 0..1`) and degraded by **Wavering / Rage / Broken / Panic** morale states.
    - **Decide ($D_{\text{cog}}$: `ANA`, `CRE`, `FOC`)**:
      - **`ANA` (Analysis)**: Rapid tactical geometry, calculating risk/reward, and selecting the optimal target, angle, or counter-move.
      - **`CRE` (Creativity)**: Snap improvisation when a plan breaks down—spotting an unorthodox environmental interaction or lateral solution on the fly.
@@ -94,7 +94,7 @@ $$\text{Effective TC} = \max\!\Big(2,\; \text{round}\big(\text{Base TC} \times \
 
 1. **Drilled / Reflexive Actions (Low $\text{TC}_{\text{decide}} = 1\text{–}2\text{ Ticks}$, High $\text{TC}_{\text{act}}$)**:
    - A practiced boxing jab, parry, or speed-reload uses Boyd's *"Implicit Guidance & Control"* pathway (`Orient` $\to$ `Act`), bypassing slow conscious deliberation ($\Delta\text{TC}_{\text{decide}} = 0$).
-   - **Skill Level ($N$) Reflex Compression**: Higher skill proficiency ($N$) converts conscious `Decide` ticks into conditioned muscle memory, reducing $\text{TC}_{\text{decide}}$ by **`-1 Tick` at $N \ge 4$** and **`-2 Ticks` at $N \ge 6$** (to a floor of `0–1 Tick`).
+   - **Skill Level ($N$) Reflex Compression & `CUF` Stress Gate**: Higher skill proficiency ($N$) converts conscious `Decide` ticks into conditioned muscle memory, reducing $\text{TC}_{\text{decide}}$ by **`-1 Tick` at $N \ge 4$** and **`-2 Ticks` at $N \ge 6$** (to a floor of `0–1 Tick`). However, during a sudden **unoriented crisis** (ambush, surprise gunfire, unexpected street knife), an unblooded combatant (`CUF 0`) or drill-only trainee (`CUF 1`) has their effective reflex compression **capped at `CUF`** (`0` at `CUF 0`, max `1` at `CUF 1`) until they orient—so a tournament martial artist (`Hand Striking N = 5, CUF 0`) executes effortlessly inside a sanctioned ring, yet hesitates on the opening exchange of a real street ambush.
 2. **Complex, Novel & Tactical Actions (High $\text{TC}_{\text{decide}} = 3\text{–}8\text{ Ticks}$, Low-to-Moderate $\text{TC}_{\text{act}}$)**:
    - Re-assessing a shifting battlefield, improvising an environmental trap or dirty trick, redirecting an aborted action mid-stream, issuing a coordinated squad command, or operating unfamiliar equipment ($\Delta\text{TC}_{\text{decide}} = -\lfloor(D_{\text{cog}} - 10)/2\rfloor$).
    - **Where "Quick Thinking" Beats Raw Muscle Speed**:
@@ -107,12 +107,12 @@ $$\text{Effective TC} = \max\!\Big(2,\; \text{round}\big(\text{Base TC} \times \
 
 ## 3. How the Continuous Count-Up Clock Works
 
-1. **Entering the Clock (`Starting Tick` via 4-Pillar `OODA`)**:
-   - When a time-sensitive scene or combat begins, each participant calculates their **4-Pillar OODA Initiative**, where each term corresponds directly to one phase of Boyd's loop — **O**bserve (`ITU`), **O**rient (`INS`), **D**ecide ($D_{\text{cog}}$), and **A**ct (`SPD`):
+1. **Entering the Clock (`Starting Tick` via 4-Pillar `OODA`, Domain Skill & `CUF`)**:
+   - When a time-sensitive scene or combat begins, each participant calculates their static **4-Pillar OODA Initiative** (used as the baseline readiness score so skill $N$ is never double-counted in $P_{\text{base}}$), where each term corresponds directly to one phase of Boyd's loop — **O**bserve (`ITU`), **O**rient (`INS`), **D**ecide ($D_{\text{cog}}$), and **A**ct (`SPD`):
      $$\text{OODA} = \left\lfloor \frac{\text{ITU} + \text{INS} + D_{\text{cog}} + \text{SPD}}{4} \right\rfloor \quad \text{where} \quad D_{\text{cog}} = \left\lfloor \frac{\max(\text{ANA}, \text{CRE}) + \text{FOC}}{2} \right\rfloor$$
-   - Aware, ready participants enter the clock at:
-     $$\text{Tick}_{\text{start}} = \max(1,\; 15 - \text{OODA} - \text{Awareness Margin})$$
-   - **Surprise / Ambush Penalty (Orientation Freeze)**: An unaware or ambushed character adds **`+8` to `+12` Ticks** (`2.0–3.0 seconds` of startle/OODA orientation freeze) to their $\text{Tick}_{\text{start}}$, reduced by their **Quick Thinking** offset $\lfloor(D_{\text{cog}} - 10)/2\rfloor$ and **Discipline (`DIS`)**.
+   - Aware, ready participants enter the clock with a **Domain Skill Orient Edge** ($\text{Orient}_{\text{skill}} = \min(3, \lfloor N_{\text{domain}}/2 \rfloor)$, capped at `CUF` during an unblooded crisis):
+     $$\text{Tick}_{\text{start}} = \max(1,\; 15 - \text{OODA} - \text{Awareness Margin} - \text{Orient}_{\text{skill}}) + \text{Freeze} + \text{Startle}_{\text{CUF}}$$
+   - **Surprise / Ambush Penalty & Unblooded Startle (`CUF`)**: An unaware or ambushed character adds **`+8` to `+12` Ticks** (`2.0–3.0 seconds` of startle/OODA orientation freeze) reduced by Quick Thinking $\lfloor(D_{\text{cog, eff}} - 10)/2\rfloor$, **Discipline (`DIS`)**, **Effective `CUF` ($N_{\text{CUF}}$)**, and $\text{Orient}_{\text{skill}}$. Additionally, on initial exposure to a live lethal or catastrophic shock, an unblooded character (`CUF 0`) suffers **`+4` Startle Ticks** (or **`+2` Ticks** at training-capped `CUF 1`, `0` at `CUF >= 2`)—explaining why a brave raw recruit (`DIS 14, CUF 0`) still flinches in their first firefight while a seasoned veteran (`CUF 3, Tactics N = 4`) snaps straight into action.
 2. **Lowest Tick Acts Next**:
    - The clock counts upward (`Tick 1, 2, 3, ...`). Whoever is currently at the **lowest Tick** declares and initiates their action.
    - Ties on the same Tick are resolved simultaneously (or ordered by higher `OODA`, then $D_{\text{cog}}$, then `SPD`).
@@ -241,8 +241,21 @@ Before physical execution begins, the character's mind must complete the `Observ
 
 $$\text{TC}_{\text{decide, eff}} = \max\!\left(\text{TC}_{\text{floor}},\; \text{round}\big(\text{TC}_{\text{decide}} \times \text{mental\_time\_factor}\big) - \left\lfloor \frac{D_{\text{cog}} - 10}{2} \right\rfloor - \Delta\text{TC}_{\text{skill}}\right)$$
 
-- **Quick Thinking Offset ($\lfloor(D_{\text{cog}} - 10)/2\rfloor$)**: Driven by $\lfloor(\max(\text{ANA}, \text{CRE}) + \text{FOC}) / 2\rfloor$. Shaves `-1 Tick` per `2` points of $D_{\text{cog}}$ above `10` (`-1` at `12`, `-2` at `14`, `-3` at `16`, `-4` at `18`).
-- **Skill Reflex Compression ($\Delta\text{TC}_{\text{skill}}$)**: For drilled techniques within a trained skill (`N >= 4` shaves `-1 Tick`, `N >= 6` shaves `-2 Ticks`), training compresses conscious `Decide` time down to a conditioned reflex floor ($\text{TC}_{\text{floor}} = 0\text{ or }1$).
+- **Quick Thinking Offset ($\lfloor(D_{\text{cog}} - 10)/2\rfloor$)**: Driven by $\lfloor(\max(\text{ANA}, \text{CRE}) + \text{FOC}) / 2\rfloor$, adjusted by Concussion/Daze (`-4`) and active **Morale State**. Shaves `-1 Tick` per `2` points of effective $D_{\text{cog}}$ above `10` (`-1` at `12`, `-2` at `14`, `-3` at `16`, `-4` at `18`).
+- **Skill Reflex Compression ($\Delta\text{TC}_{\text{skill}}$)**: For drilled techniques within a trained skill (`N >= 4` shaves `-1 Tick`, `N >= 6` shaves `-2 Ticks`), training compresses conscious `Decide` time down to a conditioned reflex floor ($\text{TC}_{\text{floor}} = 0\text{ or }1$), gated by `CUF` during an unoriented crisis (`0` at `CUF 0`, `1` at `CUF 1`, full at `CUF >= 2`).
+
+#### 5.2.1 Psychological & Morale Impact on OODA (`MoraleState`)
+
+Psychological and morale states directly alter **Cognitive Processing (`D_cog`, `Orient`, `TC_decide`, and `OODA Reset`)** without artificially multiplying pure physical muscle twitch (`TC_act`):
+
+| Morale State | $D_{\text{cog}}$ Mod | `Orient` (`INS`) Mod | Drilled `TC_decide` Hesitation | `OODA` Reset Pivot Delta | Cognitive & Tactical Effect |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`High` / Conviction Surge** | **`+2`** | **`+1`** | `0` | **`-1 Tick`** | Flow state; reads threats early and adapts effortlessly. |
+| **`Steady`** | `0` | `0` | `0` | `0` | Baseline composed OODA loop. |
+| **`Wavering`** *(Shaken / Suppressed)* | **`-2`** | **`-2`** | `0` | **`+1 Tick`** | Doubt slows tactical improvisation and mid-action pivots; drilled reflexes remain intact. |
+| **`Broken`** | **`-4`** | **`-4`** | **`+1 Tick`** | **`+2 Ticks`** | Cognitive narrowing; even drilled cover/disengage actions hesitate slightly. |
+| **`Panic`** | **`-6`** | **`-6`** | **`+2 Ticks`** | **Locked `5 Ticks`** | Amygdala hijack; cannot pivot out of flight without external rally or intervention. |
+| **`Rage`** *(Asymmetric Tunnel Vision)* | **`0`** | **`-4`** | `0` | **`+2 Ticks`** | **Fast forward, blind sideways**: retains full `D_cog` for straight-line aggression, but tunnel vision degrades situational `Orient` and slows reaction to flankers, traps, or feints! |
 
 ### 5.3 Layer 3: Combat & Athletic Physical Execution (`Tempo` $T$ & `SPD`)
 
@@ -273,12 +286,12 @@ What happens if a character starts a `12-tick` aimed shot or heavy melee swing o
 > **See this in play**: [Guide 03 — The Surprise Interruption at `Tick 6` (`OODA Reset`)](../../ttrpg-examples/03-ooda-clock-and-stealth.md#51-the-surprise-interruption-at-tick-6-ooda-reset).
 
 - A character is never locked into suicidal inaction: on any Tick, they may **abort their in-progress action** and pivot to a new reaction (e.g., diving behind cover or firing a snap-shot).
-- **The `OODA` Reset Penalty (Where `D_cog` & `ITU` Shine)**:
-  Abandoning a committed motor program mid-execution, dumping the old mental plan, and orienting to a new threat costs a **Pivot Penalty** governed directly by **Quick Thinking ($D_{\text{cog}}$)** and **Intuition (`ITU`)**:
-  $$\text{OODA Reset Ticks} = \max\!\left(1,\; 5 - \left\lfloor \frac{D_{\text{cog}} + \text{ITU}}{5} \right\rfloor\right)$$
-  - **Adaptive Genius / High-Speed Operator ($D_{\text{cog}} = 15, \text{ITU} = 15$)**: Pivots in **`1 tick` (`0.25s`)**—almost zero hesitation between aborting the old action and initiating the new response.
-  - **Average Combatant ($D_{\text{cog}} = 10, \text{ITU} = 10$)**: Pivots in **`3 ticks` (`0.75s`)**.
-  - **Sluggish, Tunnel-Visioned, or Concussed Combatant ($D_{\text{cog}} = 6, \text{ITU} = 6$)**: Takes **`4–5 ticks` (`1.0–1.25s`)** just to mentally dump their old plan and re-orient before their new action's ticks begin counting.
+- **The `OODA` Reset Penalty (Where `D_cog`, `ITU`, Skill `Orient`, `CUF` & Morale Shine)**:
+  Abandoning a committed motor program mid-execution, dumping the old mental plan, and orienting to a new threat costs a **Pivot Penalty** governed by **Quick Thinking ($D_{\text{cog}}$)**, **Intuition (`ITU`)**, **Contextual Orient** ($\text{Orient}_{\text{skill}} + N_{\text{CUF}}$), and active **Morale State** (clamped `1–5` Ticks; `Panic` locked at `5` Ticks):
+  $$\text{OODA Reset Ticks} = \text{clamp}\!\left(7 - \left\lfloor \frac{D_{\text{cog}} + \text{ITU} + \text{Orient}_{\text{skill}} + N_{\text{CUF}}}{5} \right\rfloor + \Delta\text{Pivot}_{\text{morale}},\; 1,\; 5\right)$$
+  - **Adaptive Genius / High-Speed Operator ($D_{\text{cog}} = 15, \text{ITU} = 15$, baseline)**: Pivots in **`1 tick` (`0.25s`)**—almost zero hesitation between aborting the old action and initiating the new response.
+  - **Average Combatant ($D_{\text{cog}} = 10, \text{ITU} = 10$, baseline)**: Pivots in **`3 ticks` (`0.75s`)**.
+  - **Sluggish, Tunnel-Visioned, or Concussed Combatant ($D_{\text{cog}} = 6, \text{ITU} = 6$, baseline)**: Takes **`5 ticks` (`1.25s`)** just to mentally dump their old plan and re-orient before their new action's ticks begin counting.
 
 ---
 

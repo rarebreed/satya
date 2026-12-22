@@ -98,26 +98,26 @@ Maya writes the two quick formulas on the corner of the map:
 
 $$D_{\text{cog}} = \left\lfloor \frac{\max(\text{ANA}, \text{CRE}) + \text{FOC}}{2} \right\rfloor, \qquad \text{OODA} = \left\lfloor \frac{\text{ITU} + \text{INS} + D_{\text{cog}} + \text{SPD}}{4} \right\rfloor$$
 
-$$\text{Tick}_{\text{start}} = \max(1,\; 15 - \text{OODA} - \text{Awareness Margin})$$
+$$\text{Tick}_{\text{start}} = \max(1,\; 15 - \text{OODA} - \text{Awareness Margin} - \text{Orient}_{\text{skill}}) + \text{Freeze} + \text{Startle}_{\text{CUF}}$$
 
 "Look at the four letters of **O-O-D-A**," Maya points out while everyone checks their sheet:
 - **Observe (`ITU`)**: Spotting the danger first.
-- **Orient (`INS`)**: Understanding what that shadow actually means.
+- **Orient (`INS` + Domain Skill + [CUF](../ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md#35-crisis-composure--coolness-under-fire-cuf "Crisis Composure / Coolness Under Fire — stress inoculation (0–6; training capped at 1)"))**: Understanding what that shadow actually means—combining innate `INS` with **Domain Skill Pattern Recognition** (`+floor(N / 2)`, up to `+3`), gated by `CUF` (`0` or `1`) during unexpected crises and degraded if Morale falters.
 - **Decide ([D_cog](../ttrpg/02-core-mechanics/action_economy_and_ooda.md "Quick Thinking — average of highest Analysis/Creativity and Focus, shaving Decide Ticks"): `ANA` or `CRE` + `FOC`)**: **"Quick Thinking"**—choosing a move fast without freezing!
 - **Act (`SPD`)**: Physical muscle snap.
 
-Watch how the glass beads land on the paper strip:
+Watch how the glass beads land on the paper strip *(because the crew already heard the door click and prepared, nobody suffers unexpected crisis startle—though in a zero-warning ambush, an unblooded character at `CUF 0` eats **`+4` Startle Ticks** and `CUF 1` eats **`+2`**, while `CUF 2+` never flinches)*:
 
-1. **Elena (Linnea Cho)** — `SPD 10`, `ANA 13 / CRE 12 / FOC 13 -> D_cog = 13`, `ITU 14`, `INS 15`:
+1. **Elena (Linnea Cho, `CUF 0`)** — `SPD 10`, `ANA 13 / CRE 12 / FOC 13 -> D_cog = 13`, `ITU 14`, `INS 15`:
    $$\text{OODA} = \left\lfloor \frac{14 + 15 + 13 + 10}{4} \right\rfloor = \left\lfloor \frac{52}{4} \right\rfloor = \mathbf{13} \implies \text{Tick}_{\text{start}} = 15 - 13 = \mathbf{Tick\ 2}$$
-   *(Notice Elena's jaw drop: even though Linnea has average Speed `10`, her razor-sharp Intuition `14`, Insight `15`, and Quick Thinking `13` put the non-combatant ethicist **ahead** of Mateo on the clock!)*
-2. **Sam (Mateo Vance)** — `SPD 14`, `ANA 13 / CRE 10 / FOC 12 -> D_cog = 12`, `ITU 13`, `INS 12`:
+   *(Notice Elena's jaw drop: because she spotted the door click first, Linnea's sharp Intuition `14`, Insight `15`, and Quick Thinking `13` put the non-combatant ethicist **ahead** of Mateo on a planned entry—whereas in a sudden gunfight ambush, her untested `CUF 0` would tack on **`+4` Startle Ticks**!)*
+2. **Sam (Mateo Vance, `CUF 2` *Lethal Violence*)** — `SPD 14`, `ANA 13 / CRE 10 / FOC 12 -> D_cog = 12`, `ITU 13`, `INS 12`:
    $$\text{OODA} = \left\lfloor \frac{13 + 12 + 12 + 14}{4} \right\rfloor = \left\lfloor \frac{51}{4} \right\rfloor = \mathbf{12} \implies \text{Tick}_{\text{start}} = 15 - 12 = \mathbf{Tick\ 3}$$
-3. **Devon (Amara Okafor)** — `SPD 10`, `D_cog = 10`, `ITU 10`, `INS 14`:
+3. **Devon (Amara Okafor, `CUF 2` *Catastrophe/Medical* $\to$ `CUF 1` *Violence*)** — `SPD 10`, `D_cog = 10`, `ITU 10`, `INS 14`:
    $$\text{OODA} = \left\lfloor \frac{10 + 14 + 10 + 10}{4} \right\rfloor = \mathbf{11} \implies \text{Tick}_{\text{start}} = 15 - 11 = \mathbf{Tick\ 4}$$
-4. **The Startled Guard (`Level 0` Unaware — Ambushed!)**:
-   - Base `OODA 9` would put him on `Tick 6`—**but** because Amara smelled him coming and Linnea read the door click while he walked blind out of bright breakroom light into darkness, he suffers a **`+8` to `+12` Tick Orientation Freeze**!
-   - Maya drops his bead all the way back at **`Tick 14`** (`6 + 8` freeze Ticks = `2.0 seconds` of *"Wait—who's there?!"* confusion).
+4. **The Startled Guard (`Level 0` Unaware — Ambushed, `CUF 0`)**:
+   - Base `OODA 9` would put him on `Tick 6`—**but** because Amara smelled him coming and Linnea read the door click while he walked blind out of bright breakroom light into darkness, he eats **`+4` Surprise Freeze** plus **`+4` unblooded `CUF 0` Startle Ticks**!
+   - Maya drops his bead all the way back at **`Tick 14`** (`6 + 4 + 4` Ticks = `2.0 seconds` of *"Wait—who's there?!"* confusion).
 
 ---
 
@@ -129,7 +129,7 @@ Watch how the glass beads land on the paper strip:
 
 $$\text{Base TC} = \text{TC}_{\text{decide}} + \text{TC}_{\text{act}}$$
 
-- **Drilled Reflexes (`TC_decide = 1–2`)**: A jab, a parry, or dropping an empty magazine uses muscle memory (`Orient -> Act`), bypassing long deliberation. Even better, once a skill reaches **`N >= 4`**, **Skill Reflex Compression** shaves `-1 Tick` off `TC_decide` (`-2 Ticks` at `N >= 6`)!
+- **Drilled Reflexes (`TC_decide = 1–2`)**: A jab, a parry, or dropping an empty magazine uses muscle memory (`Orient -> Act`), bypassing long deliberation. Even better, once a skill reaches **`N >= 4`**, **Skill Reflex Compression** shaves `-1 Tick` off `TC_decide` (`-2 Ticks` at `N >= 6`)—though during a **sudden unoriented crisis**, `CUF 0` caps compression at `0` and `CUF 1` caps it at `1`, so a tournament martial artist (`N = 5, CUF 0`) executes effortlessly in a sanctioned ring yet hesitates on the opening exchange of a real street ambush!
 - **Complex or Improvised Decisions (`TC_decide = 3–6`)**: Scanning a chaotic room, faking out a defender, clearing a mystery jam, or improvising an environmental trick forces your brain to think—and **Quick Thinking (`D_cog`)** shaves **`-1 Tick` per `+2` points above `10`**:
   $$\Delta\text{TC}_{\text{decide}} = -\left\lfloor \frac{D_{\text{cog}} - 10}{2} \right\rfloor$$
 
@@ -169,21 +169,21 @@ Sam freezes. "Wait—Mateo isn't done gliding toward Guard #1 until `Tick 13`! I
 
 "Never!" Maya shakes her head. "In *Satya*, you can **abort any in-progress action on the spot** and pivot to a new reaction—like diving behind a heavy cryo-freezer cart or drawing your Glock. You only pay the **`OODA Reset Penalty`** to dump your old plan and lock onto the new threat:"
 
-$$\text{OODA Reset Ticks} = \max\!\left(1,\; 5 - \left\lfloor \frac{D_{\text{cog}} + \text{ITU}}{5} \right\rfloor\right)$$
+$$\text{OODA Reset Ticks} = \text{clamp}\!\left(7 - \left\lfloor \frac{D_{\text{cog}} + \text{ITU} + \text{Orient}_{\text{skill}} + N_{\text{CUF}}}{5} \right\rfloor + \Delta\text{Pivot}_{\text{morale}},\; 1,\; 5\right)$$
 
-Sam runs Mateo's numbers (`D_cog 12`, `ITU 13`):
-1. Add Quick Thinking and Intuition: `12 + 13 = 25`.
-2. Divide by `5`: `floor(25 / 5) = 5`.
-3. Subtract from `5` (minimum `1` Tick):
-   $$\text{OODA Reset} = \max(1,\; 5 - 5) = \mathbf{1\text{ Tick}}\text{ (`0.25s`)!}$$
+Sam runs Mateo's numbers (`D_cog 12`, `ITU 13`, *Pistols / Street* `N = 4 -> +2` Orient, `CUF 2`, **Steady** Morale):
+1. Add Quick Thinking, Intuition, Domain Skill Orient, and `CUF`: `12 + 13 + 2 + 2 = 29`.
+2. Divide by `5`: `floor(29 / 5) = 5`.
+3. Subtract from `7` (`+0` Steady Morale, clamped `1–5` Ticks):
+   $$\text{OODA Reset} = 7 - 5 = \mathbf{2\text{ Ticks}}\text{ (`0.50s`)!}$$
 
-"Mateo dumps his old plan in **one single quarter-second (`Tick 6 -> Tick 7`)**," Maya announces, "and immediately drops behind the steel freezer cart (**Drop Behind Cover: `3 Ticks`** -> finished by **`Tick 10`**)!"
+"Mateo dumps his old plan in **half a second (`Tick 6 -> Tick 8`)**," Maya announces, "and immediately drops behind the steel freezer cart (**Drop Behind Cover: `3 Ticks`** -> finished by **`Tick 11`**)!"
 
-"Compare what happens if a tunnel-visioned guard (`D_cog 7, ITU 7 -> 14`, $\lfloor 14/5 \rfloor = 2$) tries to pivot mid-swing," Maya adds. "He burns **`5 - 2 = 3 Ticks` (`0.75s`)** just getting his brain out of gear before he can even start moving! When both minds and bodies run on the same `0.25`-second clock, sharp awareness and clear thinking keep you alive."
+"Compare what happens if a tunnel-visioned green guard (`D_cog 7, ITU 7, N = 0, CUF 0` -> `14`, $\lfloor 14/5 \rfloor = 2$) tries to pivot mid-swing," Maya adds. "He burns **`7 - 2 = 5 Ticks` (`1.25s`)** just getting his brain out of gear—and if he's **Wavering** (`+1`), **Broken** (`+2`), **Enraged** (`+2` tunnel vision), or **Panicked** (locked at `5`), his pivot stalls out completely! When both minds and bodies run on the same `0.25`-second clock, conditioned composure, skill, and clear thinking keep you alive."
 
 - **Tick 7 (Linnea finishes her Scan!)**: Linnea's blue bead lands right on `Tick 7`. From her quick read, Maya whispers to Elena: *"Guard #1 isn't some hardened mercenary—his hand is shaking near a cheap plastic zip-tie pouch, and his *Translucent* contractor patch looks three weeks old. He's terrified."*
 
-### 5.2 Wait—What Slows Ticks Down? (Action Slowdown Multiplier & Reflexes)
+### 5.2 Wait—What Slows Ticks Down? (Action Slowdown Multiplier, Morale & Reflexes)
 
 "Quick question before we jump into the server room," Devon checks. "What if Amara was exhausted (**Fatigue Level `2`**) and wounded (**Wound Shock `1`**)—does her `10-Tick` sprint or tourniquet still take `10 Ticks`?"
 
@@ -192,7 +192,8 @@ Sam runs Mateo's numbers (`D_cog 12`, `ITU 13`):
 $$\text{Slowdown Multiplier} = 1.0 + (0.10 \times \text{Fatigue Level}) + (0.25 \times \text{Wound Shock}) + \Delta_{\text{encumbrance}}$$
 
 - **Fatigue `2` (`+0.20`) + Wound Shock `1` (`+0.25`)** puts your body at **`1.45×`**! A crisp `10-Tick` (`2.5s`) action suddenly stretches to **`round(10 × 1.45) = 15 Ticks` (`3.75s`)**—while draining **`-6`** off your Tactical Pool so you can't easily buy that time back with `Tempo`!
-- Conversely, **drilled mastery (`N >= 4`)** unlocks Boyd's *Implicit Guidance & Control* shortcut, shaving **`-1` Decide Tick** (`-2` at `N >= 6`) down to the reflex floor so practiced hands keep moving smoothly even under chaos.
+- **Psychological States Slow the Mind (`D_cog`, `Orient` & Pivots)**: **Wavering** (`-2` `D_cog` & `Orient`, `+1` Pivot), **Broken** (`-4` `D_cog` & `Orient`, `+1` drilled hesitation, `+2` Pivot), and **Panic** (`-6`, Pivot locked `5`) bog down cognitive processing without multiplying raw muscle twitch—while **Rage** creates asymmetric **tunnel vision** (`0` $D_{\text{cog}}$ loss straight ahead, yet **`-4` `Orient` and `+2` Pivot** against flankers or feints).
+- Conversely, **drilled mastery (`N >= 4`)** unlocks Boyd's *Implicit Guidance & Control* shortcut, shaving **`-1` Decide Tick** (`-2` at `N >= 6`, once past any unblooded `CUF 0–1` shock gate) down to the reflex floor so practiced hands keep moving smoothly even under chaos.
 
 ### 5.3 Table Cheat Sheet: Watching the Beads Move (`Tick 1` $\to$ `Tick 14`)
 
@@ -203,7 +204,7 @@ Here is exactly how Maya's `0–40` paper strip looked across those `3.5 seconds
 | `Tick 2` | Blue | **Linnea** enters (`OODA 13`) | Starts *Active Room Scan* (`5 Ticks`) | `Tick 7` |
 | `Tick 3` | Red | **Mateo** enters (`OODA 12`) | Starts *Combat Glide + Mic Grab* (`10 Ticks`) | `Tick 13` |
 | `Tick 4` | Green | **Amara** enters (`OODA 11`) | Takes *Overwatch / Ready* on stairwell (`4 Ticks`) | `Tick 8` |
-| `Tick 6` | Interrupt! | Guard #2 opens stairwell! | **Mateo aborts (`1-Tick` OODA Reset)** -> *Drop Behind Cover* (`3 Ticks`) | `Tick 10` |
+| `Tick 6` | Interrupt! | Guard #2 opens stairwell! | **Mateo aborts (`2-Tick` OODA Reset)** -> *Drop Behind Cover* (`3 Ticks`) | `Tick 11` |
 | `Tick 7` | Blue | **Linnea** finishes Scan | Spots Guard #1's nervous contractor badge & shaking hand | `Tick 7` (Next move) |
 | `Tick 8` | Green | **Amara** ready trigger | Steps smoothly to intercept Guard #2 before he drops his coffee! | `Tick 14` |
 | `Tick 14` | Black | **Guard #1** (`Tick 6 + 8` freeze) | Finally finishes blinking out of bright light—too late! | — |

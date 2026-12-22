@@ -657,6 +657,10 @@ pub struct TechniqueTriadEvalParams {
     pub weapon_grip: Option<WeaponGripMode>,
     /// Optional custom Martial Style Builder definition (takes precedence over `martial_style` when set).
     pub custom_style: Option<MartialStyleDefinition>,
+    /// Optional effective `CUF` rank (`0..=6`) in the active stress domain (`None` skips crisis gating).
+    pub effective_cuf_n: Option<usize>,
+    /// True during sudden unoriented crisis / opening shock where low `CUF` (`0..=1`) gates reflex compression.
+    pub is_unoriented_crisis: bool,
 }
 
 impl Default for TechniqueTriadEvalParams {
@@ -689,6 +693,8 @@ impl Default for TechniqueTriadEvalParams {
             weapon_id: None,
             weapon_grip: None,
             custom_style: None,
+            effective_cuf_n: None,
+            is_unoriented_crisis: false,
         }
     }
 }
@@ -947,6 +953,13 @@ pub fn evaluate_technique_with_triad(
                 | CombatTechniqueId::CoverPeekSlicePie
         );
 
+    let mut tf_params = params.time_factor_params;
+    if tf_params.morale_state == satya_engine_core::primitives::MoraleState::Steady
+        && params.envelope.morale_state != satya_engine_core::primitives::MoraleState::Steady
+    {
+        tf_params.morale_state = params.envelope.morale_state;
+    }
+
     let mut action_cost = evaluate_combat_action_cost(CombatActionCostInput {
         base_tc_decide: spec.base_tc_decide + style_tc_pen,
         base_tc_act: base_act,
@@ -956,7 +969,9 @@ pub fn evaluate_technique_with_triad(
         tempo_allocated: params.alloc.tempo,
         weapon_balance_b: params.envelope.neutral_baseline_b,
         min_total_tc_floor: spec.min_floor_ticks,
-        time_factor_params: &params.time_factor_params,
+        time_factor_params: &tf_params,
+        effective_cuf_n: params.effective_cuf_n,
+        is_unoriented_crisis: params.is_unoriented_crisis,
     });
 
     let posture_spec = params.posture.spec();

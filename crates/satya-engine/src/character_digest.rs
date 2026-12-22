@@ -45,7 +45,7 @@ pub fn satya_core_rules_cheatsheet() -> String {
     format!(
         "[SATYA CORE RULES & SKILL DISCIPLINE]\n\
 - Resolution: `2d20xN` cascade roll-over (`N` pairs for Skill Rank `N`) vs `TN_eff = 31 - C + Delta_ext + Delta_tool` (`+6` momentum carry on success; `-delta_under` carry on failure). Zero metacurrency.\n\
-- Broad Categories vs. Canonical Skills (`144` Skills): [{cats}] are **broad query filter categories ONLY — NEVER skill names**! NEVER ask a player to roll `'Fieldcraft'`, `'Cyber'`, `'Technical'`, or `'Social'`, and NEVER invent generic names like `'Perception'` or `'Hacking'`.\n\
+- Broad Categories vs. Canonical Skills (`145` Skills): [{cats}] are **broad query filter categories ONLY — NEVER skill names**! NEVER ask a player to roll `'Fieldcraft'`, `'Cyber'`, `'Technical'`, or `'Social'`, and NEVER invent generic names like `'Perception'` or `'Hacking'`.\n\
   * Choosing a Skill Check: Call `lookup_character_sheet(character, section=\"skills\", category=...)` to inspect the character's relevant `TRAINED` / `DEFAULT` canonical Satya skills in that category (`base_tn`, `secondary_char`, `+4`/`+8`/`NO_DEFAULT` tree default, `tool` dependency), then name that exact skill.\n\
   * OOC Skill-Applicability Questions: When a player asks OOC whether a skill applies to a task, call `lookup_character_sheet(character, section=\"skills\", query=...)` to inspect their rank, tree, and prerequisites, and call `query_satya_rules(\"<skill name>\")` if the skill name alone is not enough to confirm its scope.\n\
 - Equipment & Tool Discipline: Check each PC's `[GM Vault & Session Index]` line (`WPN:`, `ARM:`, `TOOLS:`, `PACK:`). Items under `PACK:` (`~`) are stowed and cost ticks to retrieve; missing a `MANDATORY` tool blocks the check; missing a `SITUATIONAL` tool adds `+8/+12 Delta_ext`; kit `tool_mod` (e.g. `-1`, `-2`) applies `Delta_tool`.\n\
@@ -755,7 +755,7 @@ fn tool_dependency_upper(dep: ToolDependency) -> &'static str {
     }
 }
 
-/// Resolves canonical Satya skills from [`CANONICAL_SKILL_TREES`] (`144` skills) for `sheet`
+/// Resolves canonical Satya skills from [`CANONICAL_SKILL_TREES`] (`145` skills) for `sheet`
 /// (or catalog-only when `sheet` is `None`), optionally filtered by [`SkillCategory`] and substring `query_filter`.
 #[must_use]
 pub fn query_character_skills_digest(
@@ -1125,9 +1125,9 @@ mod tests {
         assert!(bad.error.as_deref().is_some_and(|e| e.contains("CYBER")));
         assert_eq!(bad.valid_categories.as_ref().map(Vec::len), Some(10));
 
-        // Sheet-less lookup returns all 144 when queried by empty/category
+        // Sheet-less lookup returns all 145 when queried by empty/category
         let catalog = query_character_skills_digest(None, "", "");
-        assert_eq!(catalog.skill_count, 144);
+        assert_eq!(catalog.skill_count, 145);
         assert_eq!(
             catalog.available_categories.as_ref().map(BTreeMap::len),
             Some(10)

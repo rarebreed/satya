@@ -1528,7 +1528,7 @@ pub fn compute_dual_skill_pool(skill_n1: usize, skill_n2: usize) -> usize {
 
 /// Evaluates a two-component ($\text{TC}_{\text{decide}} + \text{TC}_{\text{act}}$) action cost per `action_economy_and_ooda.md` (§2.3, §5.1–§5.3).
 #[pyfunction]
-#[pyo3(signature = (base_tc_decide, base_tc_act, d_cog, skill_level_n=1, apply_cognitive_offset=true, tempo_allocated=0, weapon_balance_b=0, min_total_tc_floor=2, fatigue_level=0, wound_shock_index=0.0, encumbrance_tier=0, status_time_penalty=0.0, is_concussed_or_dazed=false))]
+#[pyo3(signature = (base_tc_decide, base_tc_act, d_cog, skill_level_n=1, apply_cognitive_offset=true, tempo_allocated=0, weapon_balance_b=0, min_total_tc_floor=2, fatigue_level=0, wound_shock_index=0.0, encumbrance_tier=0, status_time_penalty=0.0, is_concussed_or_dazed=false, morale_state=None, effective_cuf_n=None, is_unoriented_crisis=false))]
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_two_component_action_cost(
     py: Python<'_>,
@@ -1545,6 +1545,9 @@ pub fn evaluate_two_component_action_cost(
     encumbrance_tier: u8,
     status_time_penalty: f64,
     is_concussed_or_dazed: bool,
+    morale_state: Option<PyEnum<MoraleState>>,
+    effective_cuf_n: Option<usize>,
+    is_unoriented_crisis: bool,
 ) -> PyResult<PyJsonDict> {
     let tf = satya_engine::ActionTimeFactorParams {
         fatigue_level,
@@ -1552,6 +1555,7 @@ pub fn evaluate_two_component_action_cost(
         encumbrance_tier: satya_engine::EncumbranceTier::from_load_tier_0_to_4(encumbrance_tier),
         status_time_penalty,
         is_concussed_or_dazed,
+        morale_state: unwrap_py_enum_or(morale_state, MoraleState::Steady),
     };
     let res = satya_engine::evaluate_combat_action_cost(satya_engine::CombatActionCostInput {
         base_tc_decide,
@@ -1563,33 +1567,60 @@ pub fn evaluate_two_component_action_cost(
         weapon_balance_b,
         min_total_tc_floor,
         time_factor_params: &tf,
+        effective_cuf_n,
+        is_unoriented_crisis,
     });
     to_py_object(py, &res)
 }
 
 /// Computes Starting Tick on the continuous timeline, including Surprise / Ambush Orientation Freeze (`action_economy_and_ooda.md` §3.1).
 #[pyfunction]
-#[pyo3(signature = (ooda, awareness_margin=0, base_surprise_penalty_ticks=0, d_cog=10, dis=10))]
+#[pyo3(signature = (ooda, awareness_margin=0, base_surprise_penalty_ticks=0, d_cog=10, dis=10, domain_skill_n=0, effective_cuf_n=None, morale_state=None, is_live_crisis_shock=false))]
+#[allow(clippy::too_many_arguments)]
 pub fn compute_starting_tick(
     ooda: i32,
     awareness_margin: i32,
     base_surprise_penalty_ticks: i32,
     d_cog: i32,
     dis: i32,
+    domain_skill_n: usize,
+    effective_cuf_n: Option<usize>,
+    morale_state: Option<PyEnum<MoraleState>>,
+    is_live_crisis_shock: bool,
 ) -> i32 {
-    satya_engine::compute_starting_tick(
+    satya_engine::compute_starting_tick_with_context(&satya_engine::StartingTickContext {
         ooda,
         awareness_margin,
         base_surprise_penalty_ticks,
         d_cog,
         dis,
-    )
+        domain_skill_n,
+        effective_cuf_n,
+        morale_state: unwrap_py_enum_or(morale_state, MoraleState::Steady),
+        is_live_crisis_shock,
+    })
+    .starting_tick
 }
 
 /// Computes the OODA Reset / Action Pivot Penalty in ticks (`action_economy_and_ooda.md` §5.5).
 #[pyfunction]
-pub fn compute_ooda_reset_pivot_ticks(d_cog: i32, itu: i32) -> i32 {
-    satya_engine::compute_ooda_reset_pivot_ticks(d_cog, itu)
+#[pyo3(signature = (d_cog, itu, domain_skill_n=0, effective_cuf_n=None, morale_state=None, is_unoriented_crisis=false))]
+pub fn compute_ooda_reset_pivot_ticks(
+    d_cog: i32,
+    itu: i32,
+    domain_skill_n: usize,
+    effective_cuf_n: Option<usize>,
+    morale_state: Option<PyEnum<MoraleState>>,
+    is_unoriented_crisis: bool,
+) -> i32 {
+    satya_engine::compute_ooda_reset_pivot_with_context(
+        d_cog,
+        itu,
+        domain_skill_n,
+        effective_cuf_n,
+        unwrap_py_enum_or(morale_state, MoraleState::Steady),
+        is_unoriented_crisis,
+    )
 }
 
 /// Evaluates a Lifepath Educational Advancement Roll (`2d20` with $N=2$ pairs against $\text{TN}_{\text{edu}} = 31 - C_{\text{study}} + \text{SQM}$; `lifepaths_and_economy.md` §1.2).
@@ -2037,6 +2068,7 @@ pub fn evaluate_combat_technique_triad(
                 ),
                 status_time_penalty: 0.0,
                 is_concussed_or_dazed: false,
+                morale_state: morale,
             },
             armed_weapon_base_tc,
             armed_weapon_pow_mult,
@@ -2454,11 +2486,11 @@ mod tests {
 
             // 2. Two-component action cost honors encumbrance_tier (Tier 4 > Tier 0)
             let light = evaluate_two_component_action_cost(
-                py, 2, 4, 12, 2, true, 0, 0, 2, 0, 0.0, 0, 0.0, false,
+                py, 2, 4, 12, 2, true, 0, 0, 2, 0, 0.0, 0, 0.0, false, None, None, false,
             )
             .unwrap();
             let heavy = evaluate_two_component_action_cost(
-                py, 2, 4, 12, 2, true, 0, 0, 2, 0, 0.0, 4, 0.0, false,
+                py, 2, 4, 12, 2, true, 0, 0, 2, 0, 0.0, 4, 0.0, false, None, None, false,
             )
             .unwrap();
             let light_dict = light.bind(py);

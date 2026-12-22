@@ -70,13 +70,13 @@ While Amara lines up her shot, Devon asks how other 2035 hardware behaves in a s
 
 Concrete dust explodes off the pillar inches from Linnea's face as the security rifleman (`Force = 6` -> **`Δ_morale = floor(6 / 2) = +3`**) opens up down the lane!
 
-- **Linnea's Composure Check**:
+- **Linnea's Composure Check (Brave but Untested `CUF 0`)**:
   - Even hiding behind a wall, cracking supersonic `5.56mm` rounds force a **Suppression Morale Check**.
-  - Linnea has `DIS 13`, plus **`-2` Motivation (`SLF 5`, shielding her crew)** $\implies C_{\text{morale}} = 15 \implies \text{TN}_P = 31 - 15 = \mathbf{16}$ (`N = 1` pair).
-  - Against Maya's hidden `TN_GM = 21 - 3 = 18`: Elena rolls `11 + 8 = 19 > 16` (`1` Success) vs. Maya's `15 <= 18` (`0`). Linnea stays **`Steady`**!
+  - Linnea has strong willpower (`DIS 13`) plus **`+2` Motivation (`SLF 5`, shielding her crew)** $\implies C_{\text{morale}} = 15 \implies \text{TN}_P = 31 - 15 = \mathbf{16}$. Because she is **untested under live fire (`CUF 0`)**, she rolls **`N = 1` pair with `+2` $\Delta_{\text{int}}$** startle strain (widening a miss stumble to `-8`!).
+  - Against Maya's hidden `TN_GM = 21 - 3 = 18`: Elena rolls `11 + 8 = 19 > 16` (`1` Success) vs. Maya's `15 <= 18` (`0`). Linnea stays **`Steady`**—and surviving tonight's firefight earns her first **Live Crisis Exposure Mark** toward `CUF 1`!
 - **Wait—watch what happens to the `"Switch"` Gunner!**
   - Two seconds later, Amara's braced carbine round punches cleanly into the `"Switch"` gunner's thigh, while bullets snap overhead (`Δ_morale = +4`).
-  - He has weak Discipline (`DIS 9`) and mercenary motives (`SLF 14, BLG 7 -> +2` penalty, $\text{TN}_P = 24$). He fails cleanly once (`Steady -> Wavering`: **`-2` Pool**, **`Force <= Control`**), then fails a second shock check (`Wavering -> Broken`: **`-4` Pool**, **active offensive `Force = 0`**)—dropping back behind a concrete pillar trying desperately to disengage!
+  - He has weak Discipline (`DIS 9`), mercenary motives (`SLF 14, BLG 7 -> -2` penalty, $\text{TN}_P = 24$), and training-only **`CUF 1`** (`1` pair). He fails cleanly once (`Steady -> Wavering`: **`-2` Pool**, **`Force <= Control`**, **`-2` `D_cog` / `Orient`**, **`+1` OODA Pivot**), then fails a second shock check (`Wavering -> Broken`: **`-4` Pool**, **active offensive `Force = 0`**, **`-4` `D_cog` / `Orient`**, **`+1` drilled hesitation**, **`+2` Pivot**)—dropping back behind a concrete pillar trying desperately to disengage!
 
 ---
 

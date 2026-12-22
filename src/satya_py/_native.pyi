@@ -293,7 +293,14 @@ def compute_lifepath_skill_progression(
     instruction_quality: float = 1.0,
     aptitude_bonus: int = 0,
 ) -> dict[str, Any]: ...
-def compute_ooda_reset_pivot_ticks(d_cog: int, itu: int) -> int: ...
+def compute_ooda_reset_pivot_ticks(
+    d_cog: int,
+    itu: int,
+    domain_skill_n: int = 0,
+    effective_cuf_n: int | None = None,
+    morale_state: str | None = None,
+    is_unoriented_crisis: bool = False,
+) -> int: ...
 def compute_social_dissonance_check(
     argument_margin: int,
     target_conviction: int,
@@ -307,6 +314,10 @@ def compute_starting_tick(
     base_surprise_penalty_ticks: int = 0,
     d_cog: int = 10,
     dis: int = 10,
+    domain_skill_n: int = 0,
+    effective_cuf_n: int | None = None,
+    morale_state: str | None = None,
+    is_live_crisis_shock: bool = False,
 ) -> int: ...
 def compute_stats(pmf: Mapping[int, float]) -> DistributionStats: ...
 def compute_supporting_characteristic_shortfall_penalty(supporting_c: int, min_required_c: int) -> int: ...
@@ -477,6 +488,9 @@ def evaluate_two_component_action_cost(
     encumbrance_tier: int = 0,
     status_time_penalty: float = 0.0,
     is_concussed_or_dazed: bool = False,
+    morale_state: str | None = None,
+    effective_cuf_n: int | None = None,
+    is_unoriented_crisis: bool = False,
 ) -> dict[str, Any]: ...
 def exploding_pool_keep_highest_pmf(
     pool_size: int,
@@ -741,6 +755,7 @@ def evaluate_combat_morale_roll(
     current_morale: str,
     player_pairs: Sequence[Any] | str,
     gm_pair: Sequence[Any] | str,
+    cuf_n: int | None = None,
 ) -> dict[str, Any]: ...
 def evaluate_combat_motivation(
     target_psyche: Mapping[str, Any] | str,

@@ -15,7 +15,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::characteristics::{compute_d_cog_score, compute_ooda_score};
-use crate::primitives::{ConditionImpact, ConditionSource, Triad};
+use crate::primitives::{ConditionImpact, ConditionSource, MoraleState, Triad};
 /// The 6 canonical time scales of the Satya Engine (§1.1, calibrated at `1 Tick = 0.25s`, `4 Ticks = 1s`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -190,6 +190,9 @@ pub struct ActionTimeFactorParams {
     /// Status penalty (`+0.25` to `+0.50`) from Concussed / Dazed / Acute Mental Shock (`0.0` if none)
     pub status_time_penalty: f64,
     pub is_concussed_or_dazed: bool,
+    /// Active psychological / morale state modifying effective $D_{\text{cog}}$ and hesitation (§5.2.1).
+    #[serde(default)]
+    pub morale_state: MoraleState,
 }
 
 impl Default for ActionTimeFactorParams {
@@ -200,6 +203,7 @@ impl Default for ActionTimeFactorParams {
             encumbrance_tier: EncumbranceTier::Tier0Unencumbered,
             status_time_penalty: 0.0,
             is_concussed_or_dazed: false,
+            morale_state: MoraleState::Steady,
         }
     }
 }
@@ -224,14 +228,11 @@ impl ActionTimeFactorParams {
         1.0 + fatigue + shock + status
     }
 
-    /// Effective $D_{\text{cog}}$ after applying the `-4` Concussed / Dazed penalty (§5.1).
+    /// Effective $D_{\text{cog}}$ after applying the `-4` Concussed / Dazed penalty and [`MoraleState`] modifier (§5.1, §5.2.1).
     #[must_use]
     pub const fn effective_d_cog(&self, base_d_cog: i32) -> i32 {
-        let raw = if self.is_concussed_or_dazed {
-            base_d_cog - 4
-        } else {
-            base_d_cog
-        };
+        let concussed_delta = if self.is_concussed_or_dazed { -4 } else { 0 };
+        let raw = base_d_cog + concussed_delta + self.morale_state.d_cog_modifier();
         if raw < 1 {
             1
         } else if raw > 20 {
@@ -286,13 +287,77 @@ pub const fn compute_skill_reflex_compression(skill_level_n: usize) -> i32 {
     }
 }
 
+/// Compute the Domain Skill `Orient` pattern-recognition bonus (`+floor(N / 2)`, capped at `+3`),
+/// gated by effective `CUF` when caught in an unoriented lethal/catastrophic crisis (§2.1, §2.3).
+#[must_use]
+pub const fn compute_orient_skill_bonus(
+    domain_skill_n: usize,
+    effective_cuf_n: Option<usize>,
+    is_unoriented_crisis: bool,
+) -> i32 {
+    let half = domain_skill_n / 2;
+    let raw = if half > 3 { 3 } else { half as i32 };
+    if is_unoriented_crisis {
+        if let Some(cuf) = effective_cuf_n {
+            if cuf < 2 && raw > cuf as i32 {
+                return cuf as i32;
+            }
+        }
+    }
+    raw
+}
+
+/// Compute the live Contextual `Orient` score (`INS` + domain skill pattern recognition + Morale modifier),
+/// clamped to `1..=20` (`action_economy_and_ooda.md` §2.1, §5.2.1).
+#[must_use]
+pub const fn compute_contextual_orient_score(
+    ins: i32,
+    domain_skill_n: usize,
+    effective_cuf_n: Option<usize>,
+    morale_state: MoraleState,
+    is_unoriented_crisis: bool,
+) -> i32 {
+    let bonus = compute_orient_skill_bonus(domain_skill_n, effective_cuf_n, is_unoriented_crisis);
+    let raw = ins + bonus + morale_state.orient_ins_modifier();
+    if raw < 1 {
+        1
+    } else if raw > 20 {
+        20
+    } else {
+        raw
+    }
+}
+
+/// Compute Skill Level ($N$) Reflex Compression gated by effective `CUF` during an unoriented crisis
+/// (`action_economy_and_ooda.md` §2.3, §5.2).
+///
+/// In controlled/expected bouts or once oriented (`!is_unoriented_crisis`), or with $N_{\text{CUF}} \ge 2$,
+/// full [`compute_skill_reflex_compression`] applies. When `is_unoriented_crisis` is true and
+/// `effective_cuf_n == Some(0 | 1)`, reflex compression is capped at `cuf`.
+#[must_use]
+pub const fn compute_effective_skill_reflex_compression(
+    skill_level_n: usize,
+    effective_cuf_n: Option<usize>,
+    is_unoriented_crisis: bool,
+) -> i32 {
+    let base = compute_skill_reflex_compression(skill_level_n);
+    if is_unoriented_crisis {
+        if let Some(cuf) = effective_cuf_n {
+            if cuf < 2 && base > cuf as i32 {
+                return cuf as i32;
+            }
+        }
+    }
+    base
+}
+
 /// Result of evaluating a two-component ($\text{TC}_{\text{decide}} + \text{TC}_{\text{act}}$) action cost (`action_economy_and_ooda.md` §2.3, §3.2, §5.1–§5.3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TwoComponentActionCost {
     pub base_tc_decide: i32,
     pub base_tc_act: i32,
     pub base_total_tc: i32,
-    /// Effective $D_{\text{cog}}$ after Concussed/Dazed penalty.
+    /// Effective $D_{\text{cog}}$ after Concussed/Dazed and Morale penalties.
     pub effective_d_cog: i32,
     /// Cognitive decision offset $\Delta\text{TC}_{\text{decide}}$.
     pub delta_tc_decide: i32,
@@ -317,6 +382,10 @@ pub struct CombatActionCostInput<'a> {
     pub weapon_balance_b: i32,
     pub min_total_tc_floor: i32,
     pub time_factor_params: &'a ActionTimeFactorParams,
+    /// Effective `CUF` rank (`0..=6`) in the active stress domain (`None` skips unoriented crisis gating).
+    pub effective_cuf_n: Option<usize>,
+    /// True during sudden unoriented crisis / opening shock where low `CUF` (`0..=1`) gates reflex compression.
+    pub is_unoriented_crisis: bool,
 }
 
 /// Evaluate the canonical two-component Combat / Tactical Action Tick Cost (`action_economy_and_ooda.md` §2.3, §5.1–§5.3).
@@ -324,7 +393,8 @@ pub struct CombatActionCostInput<'a> {
 /// - Splits `Base TC = base_tc_decide + base_tc_act`.
 /// - Scales $\text{TC}_{\text{decide}}$ by `cognitive_action_time_factor()` (§5.1–§5.2: Fatigue, Wound Shock, and Status slow both `TC_decide` and `TC_act`)
 ///   and applies $\Delta\text{TC}_{\text{decide}} = -\lfloor(D_{\text{cog}} - 10)/2\rfloor$ (when `apply_cognitive_offset` is true)
-///   and Skill Level Reflex Compression ($N \ge 4 \implies -1$, $N \ge 6 \implies -2$).
+///   and `CUF`-gated Skill Level Reflex Compression ($N \ge 4 \implies -1$, $N \ge 6 \implies -2$).
+/// - Adds morale hesitation on drilled actions when `Broken` (`+1`) or `Panic` (`+2`).
 /// - Scales $\text{TC}_{\text{act}}$ by the physical `action_time_factor` and subtracts `(tempo_allocated - weapon_balance_b)`.
 /// - Enforces `min_total_tc_floor` (`2` ticks for standard actions, `1` tick for reflexes/free callouts).
 #[must_use]
@@ -339,6 +409,8 @@ pub fn evaluate_combat_action_cost(input: CombatActionCostInput<'_>) -> TwoCompo
         weapon_balance_b,
         min_total_tc_floor,
         time_factor_params,
+        effective_cuf_n,
+        is_unoriented_crisis,
     } = input;
     let base_decide = base_tc_decide.max(0);
     let base_act = base_tc_act.max(0);
@@ -351,13 +423,18 @@ pub fn evaluate_combat_action_cost(input: CombatActionCostInput<'_>) -> TwoCompo
         0
     };
     let skill_reflex_compression = if base_decide > 0 {
-        compute_skill_reflex_compression(skill_level_n)
+        compute_effective_skill_reflex_compression(
+            skill_level_n,
+            effective_cuf_n,
+            is_unoriented_crisis,
+        )
     } else {
         0
     };
 
-    // Floor for TC_decide: if base_decide > 0, N >= 6 can compress it to 0, otherwise floor is 1.
-    let decide_floor = if base_decide == 0 || skill_level_n >= 6 {
+    // Floor for TC_decide: if base_decide > 0, N >= 6 with full compression (>= 2) can compress it to 0, otherwise floor is 1.
+    let decide_floor = if base_decide == 0 || (skill_level_n >= 6 && skill_reflex_compression >= 2)
+    {
         0
     } else {
         1
@@ -368,7 +445,13 @@ pub fn evaluate_combat_action_cost(input: CombatActionCostInput<'_>) -> TwoCompo
     } else {
         0
     };
-    let raw_decide = scaled_decide + delta_tc_decide - skill_reflex_compression;
+    let morale_hesitation = if !apply_cognitive_offset && base_decide > 0 {
+        time_factor_params.morale_state.drilled_tc_decide_hesitation()
+    } else {
+        0
+    };
+    let raw_decide =
+        scaled_decide + delta_tc_decide + morale_hesitation - skill_reflex_compression;
     let effective_tc_decide = raw_decide.max(decide_floor);
 
     let physical_time_factor = if base_act > 0 {
@@ -545,6 +628,90 @@ pub fn compute_starting_tick(
     base_start + effective_surprise
 }
 
+/// Context inputs for [`compute_starting_tick_with_context`] factoring in Domain Skill (`Orient`),
+/// effective `CUF` rank, [`MoraleState`], and live crisis startle shock (§3.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartingTickContext {
+    pub ooda: i32,
+    pub awareness_margin: i32,
+    pub base_surprise_penalty_ticks: i32,
+    pub d_cog: i32,
+    pub dis: i32,
+    /// Relevant tactical / combat / domain skill level $N$ (`0..=8`).
+    pub domain_skill_n: usize,
+    /// Effective `CUF` rank (`0..=6`) in the active stress domain (`None` omits `CUF` startle/mitigation).
+    pub effective_cuf_n: Option<usize>,
+    pub morale_state: MoraleState,
+    /// True when entering an unexpected lethal / catastrophic crisis (applies unblooded startle ticks for `CUF 0..=1`).
+    pub is_live_crisis_shock: bool,
+}
+
+impl Default for StartingTickContext {
+    fn default() -> Self {
+        Self {
+            ooda: 10,
+            awareness_margin: 0,
+            base_surprise_penalty_ticks: 0,
+            d_cog: 10,
+            dis: 10,
+            domain_skill_n: 0,
+            effective_cuf_n: None,
+            morale_state: MoraleState::Steady,
+            is_live_crisis_shock: false,
+        }
+    }
+}
+
+/// Breakdown returned by [`compute_starting_tick_with_context`] (§3.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartingTickOutcome {
+    pub base_start: i32,
+    pub orient_skill_edge: i32,
+    pub effective_surprise_freeze: i32,
+    pub unblooded_startle_ticks: i32,
+    pub starting_tick: i32,
+}
+
+/// Compute Starting Tick factoring in Domain Skill (`Orient`), `CUF`, [`MoraleState`], and live crisis shock (§3.1).
+///
+/// With default context (`domain_skill_n = 0`, `effective_cuf_n = None`, `morale_state = Steady`,
+/// `is_live_crisis_shock = false`), returns the exact same `starting_tick` as [`compute_starting_tick`].
+#[must_use]
+pub fn compute_starting_tick_with_context(ctx: &StartingTickContext) -> StartingTickOutcome {
+    let orient_skill_edge = compute_orient_skill_bonus(
+        ctx.domain_skill_n,
+        ctx.effective_cuf_n,
+        ctx.is_live_crisis_shock,
+    );
+    let base_start = (15 - ctx.ooda - ctx.awareness_margin - orient_skill_edge).max(1);
+    let unblooded_startle_ticks = if ctx.is_live_crisis_shock {
+        match ctx.effective_cuf_n {
+            Some(0) => 4,
+            Some(1) => 2,
+            _ => 0,
+        }
+    } else {
+        0
+    };
+    let effective_surprise_freeze = if ctx.base_surprise_penalty_ticks <= 0 {
+        0
+    } else {
+        let eff_d_cog = (ctx.d_cog + ctx.morale_state.d_cog_modifier()).clamp(1, 20);
+        let cog_mit = ((eff_d_cog - 10).div_euclid(2)).max(0);
+        let dis_mit = ((ctx.dis - 10).div_euclid(2)).max(0);
+        let cuf_mit = ctx.effective_cuf_n.unwrap_or(0).min(6) as i32;
+        (ctx.base_surprise_penalty_ticks - cog_mit - dis_mit - cuf_mit - orient_skill_edge).max(0)
+    };
+    let starting_tick = base_start + effective_surprise_freeze + unblooded_startle_ticks;
+    StartingTickOutcome {
+        base_start,
+        orient_skill_edge,
+        effective_surprise_freeze,
+        unblooded_startle_ticks,
+        starting_tick,
+    }
+}
+
 /// Combatant entry on the continuous Count-Up Tick Timeline (`action_economy_and_ooda.md` §3 Items 1–4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TickTimelineCombatant {
@@ -576,12 +743,58 @@ pub fn sort_tick_timeline(combatants: &mut [TickTimelineCombatant]) {
 
 /// Compute the OODA Reset / Action Pivot Penalty in ticks when aborting a declared action mid-stream (`action_economy_and_ooda.md` §3.2, §5.5).
 ///
-/// $$\text{OODA Reset Ticks} = \max\left(1, 5 - \left\lfloor\frac{D_{\text{cog}} + \text{ITU}}{5}\right\rfloor\right)$$
+/// $$\text{OODA Reset Ticks} = \text{clamp}\!\left(7 - \left\lfloor\frac{D_{\text{cog}} + \text{ITU}}{5}\right\rfloor,\; 1,\; 5\right)$$
+///
+/// Matches the canonical benchmarks: `(15, 15) -> 1`, `(10, 10) -> 3`, `(6, 6) -> 5`.
 #[must_use]
 pub const fn compute_ooda_reset_pivot_ticks(d_cog: i32, itu: i32) -> i32 {
     let bonus = (d_cog + itu).div_euclid(5);
-    let raw = 5 - bonus;
-    if raw < 1 { 1 } else { raw }
+    let raw = 7 - bonus;
+    if raw < 1 {
+        1
+    } else if raw > 5 {
+        5
+    } else {
+        raw
+    }
+}
+
+/// Compute the OODA Reset / Action Pivot Penalty factoring in Domain Skill (`Orient`),
+/// effective `CUF` rank, and [`MoraleState`] (`action_economy_and_ooda.md` §5.2.1, §5.5).
+#[must_use]
+pub const fn compute_ooda_reset_pivot_with_context(
+    d_cog: i32,
+    itu: i32,
+    domain_skill_n: usize,
+    effective_cuf_n: Option<usize>,
+    morale_state: MoraleState,
+    is_unoriented_crisis: bool,
+) -> i32 {
+    if matches!(morale_state, MoraleState::Panic) {
+        return 5;
+    }
+    let cuf_bonus = match effective_cuf_n {
+        Some(c) => {
+            if c > 6 {
+                6
+            } else {
+                c as i32
+            }
+        }
+        None => 0,
+    };
+    let orient_bonus =
+        compute_orient_skill_bonus(domain_skill_n, effective_cuf_n, is_unoriented_crisis)
+            + cuf_bonus;
+    let base = compute_ooda_reset_pivot_ticks(d_cog, itu + orient_bonus);
+    let adjusted = base + morale_state.ooda_reset_tick_delta();
+    if adjusted < 1 {
+        1
+    } else if adjusted > 5 {
+        5
+    } else {
+        adjusted
+    }
 }
 
 /// Outcome of checking whether an incoming fast attack or suppression interrupts a declared action (`action_economy_and_ooda.md` §3.2).

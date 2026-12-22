@@ -156,7 +156,7 @@ A character's **Base Morale Controller ($C_{\text{morale}}$)** is anchored by th
 
 $$C_{\text{morale}} = \text{DIS} + \Delta_{\text{mot}}$$
 
-Whenever a Morale Trigger occurs, the character rolls a contested `2d20` cascade check (`N_P = 1` pair for civilians, `N_P = 2` for hardened combat veterans or characters trained in *SERE* / *Command*) against their personal target $\text{TN}_P = 31 - C_{\text{morale}}$, opposed by the GM's hidden **1-Pair Tiered Resistance Roll** against $\text{TN}_{GM} = 21 - \Delta_{\text{morale}}$ (`4`-point over-tiers):
+Whenever a Morale Trigger occurs, the character rolls a contested `2d20` cascade check anchored by their **Crisis Composure / Coolness Under Fire (`CUF`)** rank (`N_P = max(1, N_CUF)` pairs; untested `CUF 0` characters roll `N_P = 1` pair with **`+2` $\Delta_{\text{int}}$ unblooded startle strain**) against their personal target $\text{TN}_P = 31 - C_{\text{morale}}$, opposed by the GM's hidden **1-Pair Tiered Resistance Roll** against $\text{TN}_{GM} = 21 - \Delta_{\text{morale}}$ (`4`-point over-tiers):
 
 $$\text{TN}_P = 31 - C_{\text{morale}}, \qquad \text{TN}_{GM} = 21 - \Delta_{\text{morale}}$$
 
@@ -166,13 +166,31 @@ $$\text{TN}_P = 31 - C_{\text{morale}}, \qquad \text{TN}_{GM} = 21 - \Delta_{\te
 
 #### The Five Conditions of Morale
 
-| Morale Condition | Pool Mod ($\Delta P_{\text{morale}}$) | Tactical Triad (`Tempo / Control / Force`) Allocation Constraint | Behavioral Description |
+| Morale Condition | Pool Mod ($\Delta P_{\text{morale}}$) | Tactical Triad (`Tempo / Control / Force`) Allocation Constraint | Behavioral & OODA Loop Description |
 | :--- | :---: | :--- | :--- |
-| **1. High** | **`+2` Pool** | No restriction (`+1` to $F_{\max}$ or $T_{\max}$). | Eager and ready to take the fight to the enemy. |
+| **1. High** | **`+2` Pool** | No restriction (`+1` to $F_{\max}$ or $T_{\max}$). | Eager and ready to take the fight to the enemy (`+2` $D_{\text{cog}}$, `+1` `Orient`, `-1` OODA Pivot). |
 | **2. Steady** | **`0` Pool** | Full freedom of allocation up to normal Aspect Ceilings. | Default composed state; equally capable of offense and defense. |
-| **3. Wavering** | **`-2` Pool** | **Force cannot exceed Control ($F \le C$)**. | Doubt creeps in; switches to a cautious mode prioritizing cover/guard over commitment. |
-| **4. Broken** | **`-4` Pool** | **Active offensive `Force = 0`** (`Control + Tempo` only). | Will to attack collapses; tries to disengage using cover, dodges, parries, or blind covering fire. |
-| **5. Panic** | **`-4` Pool** | **`Control = 0` and `Force = 0`** (`100% Pure Tempo`). | Full-blown rout; turns back to the enemy (`Guard = 0`) and flees at maximum speed (or surrenders on a `DIS`/`INS` check if flight is hopeless). |
+| **3. Wavering** | **`-2` Pool** | **Force cannot exceed Control ($F \le C$)**. | Doubt creeps in (`-2` $D_{\text{cog}}$ / `Orient`, `+1` OODA Pivot); prioritizes cover/guard over commitment. |
+| **4. Broken** | **`-4` Pool** | **Active offensive `Force = 0`** (`Control + Tempo` only). | Will to attack collapses (`-4` $D_{\text{cog}}$ / `Orient`, `+1` drilled hesitation, `+2` OODA Pivot); disengages under cover. |
+| **5. Panic** | **`-4` Pool** | **`Control = 0` and `Force = 0`** (`100% Pure Tempo`). | Full-blown rout (`-6` $D_{\text{cog}}$ / `Orient`, OODA Pivot locked `5`); flees at max speed or surrenders. |
+
+---
+
+### 3.5 Crisis Composure / Coolness Under Fire (`CUF`)
+
+Satya separates **Bravery / Willpower** (**Discipline `DIS`** + **Psyche** drives) from **Nervous-System Stress Inoculation** (**Crisis Composure / Coolness Under Fire (`CUF`)**). A brave raw recruit (`DIS 14, CUF 0`) may refuse to desert their post yet still flinch under incoming rounds, while a cynical mercenary veteran (`DIS 9, SLF 15, CUF 4`) never freezes—executing a crisp, calm withdrawal even as their morale breaks toward self-preservation.
+
+1. **Hybrid Characteristic + Experiential Skill (`DIS/FOC`, $N_{\text{CUF}} \in [0, 6]$)**:
+   - Listed in Tree 7/8 Fieldcraft (`crisis_composure_coolness_under_fire`, `PHY/KNO`, controlled by `DIS/FOC`, or `DIS + Δ_mot` on Combat Morale Checks).
+   - **Untested (`CUF 0`)**: Rolls `1` pair on Morale/Startle checks with **`+2` $\Delta_{\text{int}}$**, adds **`+4` Startle Ticks** in live crisis shocks, and caps unoriented Skill Reflex Compression at `0`.
+   - **Training-Inoculated (`CUF 1`)**: Rolls `1` pair with `0` startle $\Delta_{\text{int}}$, adds **`+2` Startle Ticks** in live crisis shocks, and caps unoriented Reflex Compression at `1`.
+   - **Battle-Conditioned (`CUF 2–6`)**: Rolls $N_{\text{CUF}}$ pairs (`2–6`), suffers `0` unblooded Startle Ticks, shaves `-N_CUF` ticks off Surprise Orientation Freeze, and unlocks full Skill Reflex Compression from Tick 1.
+2. **Strict Training Cap (`CUF_TRAINING_CAP = 1`) & Live Crisis Exposure Marks**:
+   - Safe or simulated training (sparring, range drills, boot camp, mock ER simulations, classroom SERE) can advance `CUF` from **`0` $\to$ `1` ONLY** and can **never** raise $N_{\text{CUF}} > 1$.
+   - Advancing `CUF` from **`1` $\to$ `6`** requires surviving **genuine life-or-death or catastrophic crises** (campaign play or high-jeopardy Lifepath career terms), earning **Live Crisis Exposure Marks** toward a threshold of **$\max(2, N_{\text{CUF}} + 1)$ marks** per rank.
+3. **Broad Crisis Suitability (`StressDomainKind`)**:
+   - `CUF` tracks four canonical stress domains: **`LethalViolence`** (gunfights, lethal melee, ambushes), **`MedicalTrauma`** (mass-casualty triage, arterial surgery under crisis), **`TechnicalCatastrophe`** (EOD, hull breaches, structural collapse), and **`CoerciveInterrogation`** (captivity, SERE resistance).
+   - A character applies their **full $N_{\text{CUF}}$** in any domain where they have been conditioned, and transfers partial composure at **$\max(1, N_{\text{CUF}} - 1)$** (when $N_{\text{CUF}} \ge 1$) into unfamiliar crisis domains.
 
 ---
 
