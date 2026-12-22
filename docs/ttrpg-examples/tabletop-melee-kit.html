@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Satya Tabletop Melee Kit — 3-Page Printable Pen-and-Paper Aid</title>
+  <title>Satya Tabletop Melee &amp; OODA Kit — 4-Page Printable Pen-and-Paper Aid</title>
   <style>
     :root {
       --ink: #141619;
@@ -466,15 +466,30 @@
       line-height: 1.25;
     }
 
-    /* Page 3: Wheel & Technique Card */
+    /* Page 3: 3-Disc Wheel & Technique Card */
     .wheel-stage {
-      display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 10px;
-      align-items: center;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       border: 1px solid var(--soft-line);
       padding: 6px 8px;
       border-radius: 4px;
+    }
+
+    .wheel-row-top {
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .wheel-row-hub {
+      display: grid;
+      grid-template-columns: 48mm 1fr;
+      gap: 10px;
+      align-items: center;
+      border-top: 1px dashed var(--soft-line);
+      padding-top: 5px;
     }
 
     .wheel-card {
@@ -485,14 +500,20 @@
     }
 
     .wheel-svg-base {
-      width: 110mm;
-      height: 110mm;
+      width: 92mm;
+      height: 92mm;
       max-width: 100%;
     }
 
     .wheel-svg-top {
-      width: 100mm;
-      height: 100mm;
+      width: 83.5mm;
+      height: 83.5mm;
+      max-width: 100%;
+    }
+
+    .wheel-svg-hub {
+      width: 38.9mm;
+      height: 38.9mm;
       max-width: 100%;
     }
 
@@ -529,6 +550,165 @@
       left: 12px;
       transition: transform 0.25s ease;
       transform-origin: center center;
+    }
+
+    .preview-stack svg.hub-preview {
+      width: 110px;
+      height: 110px;
+      top: 75px;
+      left: 75px;
+      transition: transform 0.25s ease;
+      transform-origin: center center;
+    }
+
+    /* Page 4: Nested 20-Tick OODA Slide-Rule Clock & Pocket Morale Dials */
+    .clock-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border: 1px solid var(--soft-line);
+      padding: 6px 8px;
+      border-radius: 4px;
+    }
+
+    .clock-row-top {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .clock-row-hub {
+      display: grid;
+      grid-template-columns: 44mm 1fr;
+      gap: 10px;
+      align-items: center;
+      border-top: 1px dashed var(--soft-line);
+      padding-top: 5px;
+    }
+
+    .clock-svg-base {
+      width: 100mm;
+      height: 100mm;
+      max-width: 100%;
+    }
+
+    .clock-svg-mid {
+      width: 74.5mm;
+      height: 74.5mm;
+      max-width: 100%;
+    }
+
+    .clock-svg-hub {
+      width: 36.6mm;
+      height: 36.6mm;
+      max-width: 100%;
+    }
+
+    .clock-preview-grid {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .clock-preview-stack {
+      position: relative;
+      width: 290px;
+      height: 290px;
+      flex-shrink: 0;
+    }
+
+    .clock-preview-stack svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 290px;
+      height: 290px;
+    }
+
+    .clock-preview-stack svg.clock-mid-preview {
+      width: 216px;
+      height: 216px;
+      top: 37px;
+      left: 37px;
+      transition: transform 0.22s ease;
+      transform-origin: center center;
+    }
+
+    .clock-preview-stack svg.clock-hub-preview {
+      width: 106px;
+      height: 106px;
+      top: 92px;
+      left: 92px;
+      transition: transform 0.22s ease;
+      transform-origin: center center;
+    }
+
+    .pocket-preview-stack {
+      position: relative;
+      width: 174px;
+      height: 174px;
+      flex-shrink: 0;
+      margin: 0 auto;
+    }
+
+    .pocket-preview-stack svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 174px;
+      height: 174px;
+    }
+
+    .pocket-preview-stack svg.pocket-top-preview {
+      width: 158px;
+      height: 158px;
+      top: 8px;
+      left: 8px;
+      transition: transform 0.22s ease;
+      transform-origin: center center;
+    }
+
+    .pocket-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      align-items: center;
+      border: 1px solid var(--soft-line);
+      padding: 6px;
+      border-radius: 4px;
+    }
+
+    .pocket-svg-base {
+      width: 47mm;
+      height: 47mm;
+      max-width: 100%;
+    }
+
+    .pocket-svg-top {
+      width: 42.7mm;
+      height: 42.7mm;
+      max-width: 100%;
+    }
+
+    .mini-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .btn-dark {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+      padding: 4px 8px;
+      font-size: 8pt;
+    }
+
+    .btn-dark:hover {
+      background: #374151;
     }
 
     .tech-columns {
@@ -611,12 +791,16 @@
   <!-- SCREEN-ONLY TOOLBAR -->
   <div class="toolbar no-print">
     <div>
-      <div class="toolbar-title">SATYA TTRPG — TABLETOP MELEE KIT (3 PAGES)</div>
+      <div class="toolbar-title">SATYA TTRPG — TABLETOP MELEE &amp; OODA KIT (4 PAGES)</div>
       <div class="toolbar-sub">Print at 100% scale (Letter or A4) with Background Graphics ON. Print Page 2 once per fighter + GM.</div>
     </div>
     <div class="toolbar-actions">
-      <button class="btn" type="button" onclick="rotateWheel(-60)">Rotate Wheel -60°</button>
-      <button class="btn" type="button" onclick="rotateWheel(60)">Rotate Wheel +60°</button>
+      <button class="btn" type="button" onclick="rotateWheel(-60)">Melee -60&deg;</button>
+      <button class="btn" type="button" onclick="rotateWheel(60)">Melee +60&deg;</button>
+      <button class="btn" type="button" onclick="rotateMeleeHub(-60)">Hub Morale -60&deg;</button>
+      <button class="btn" type="button" onclick="rotateMeleeHub(60)">Hub Morale +60&deg;</button>
+      <button class="btn" type="button" onclick="rotateClockTick(1)">Clock Tick +1</button>
+      <button class="btn" type="button" onclick="rotateClockWindow(1)">Window +1</button>
       <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
     </div>
   </div>
@@ -1008,12 +1192,12 @@
   </section>
 
   <!-- ===================================================================== -->
-  <!-- PAGE 3: SATYA MELEE WHEEL (2-DISC SVG) & HIGHLIGHTER TECHNIQUE CARD   -->
+  <!-- PAGE 3: 3-DISC NESTED MELEE WHEEL & HIGHLIGHTER TECHNIQUE CARD        -->
   <!-- ===================================================================== -->
   <section class="sheet">
     <div class="sheet-header">
-      <h1>Page 3 · Cut-Out "Satya Melee Wheel" &amp; Highlighter Technique Card</h1>
-      <span class="sheet-tag">Assemble Wheel with Brass Brad &middot; Highlight Unlocked Moves</span>
+      <h1>Page 3 · Cut-Out 3-Disc "Satya Melee Wheel" &amp; Technique Card</h1>
+      <span class="sheet-tag">Pin 3 Nested Discs on Brass Brad &middot; Highlight Unlocked Moves</span>
     </div>
 
     <!-- Screen-Only Interactive Preview -->
@@ -1021,24 +1205,41 @@
       <div class="preview-stack">
         <svg viewBox="-130 -130 260 260" id="previewBaseSvg"></svg>
         <svg viewBox="-118 -118 236 236" id="previewTopSvg" class="top-preview"></svg>
+        <svg viewBox="-55 -55 110 110" id="previewHubSvg" class="hub-preview"></svg>
       </div>
-      <div style="font-size:8.5pt; line-height:1.35;">
-        <strong>Interactive Wheel Preview (Screen Only — Prints as Separate Cut-Out Discs Below):</strong><br/>
-        Use the toolbar buttons above to rotate the top disc 60&deg; per click. Align the top notch to your <strong>Triad Archetype</strong> to check strengths/counters and read your <strong>Commitment Exposure</strong> (<span class="mono">F - B</span>) directly in the inner window. On paper, cut both dashed circles below and pin them through the center <span class="mono">&oplus;</span> mark with a small brass fastener.
+      <div style="font-size:8.4pt; line-height:1.35;">
+        <strong>Interactive 3-Disc Wheel Preview (Screen Only — Prints as Separate Cut-Out Discs Below):</strong><br/>
+        Spin <strong>Disc 2 (Middle)</strong> 60&deg; per click to align the top notch with your <strong>Triad Archetype</strong> and read <strong>Exposure</strong> (<span class="mono">F - B</span>). Spin <strong>Disc 3 (Inner Morale Hub)</strong> independently to reveal your active <strong>Morale State</strong> (<span class="mono">Pool / Triad / D_cog / Orient / Pivot</span>) inside the hub window. On paper, cut all 3 dashed circles below and pin them through <span class="mono">&oplus;</span> on one brass brad!
+        <div class="mini-controls">
+          <button class="btn btn-dark" type="button" onclick="rotateWheel(-60)">Stance -60&deg;</button>
+          <button class="btn btn-dark" type="button" onclick="rotateWheel(60)">Stance +60&deg;</button>
+          <button class="btn btn-dark" type="button" onclick="rotateMeleeHub(-60)">Morale Hub -60&deg;</button>
+          <button class="btn btn-dark" type="button" onclick="rotateMeleeHub(60)">Morale Hub +60&deg;</button>
+        </div>
       </div>
     </div>
 
-    <!-- Cut-Out 2-Disc Wheel -->
+    <!-- Cut-Out 3-Disc Wheel -->
     <div>
-      <h2>1. Cut-Out 2-Disc Satya Melee Wheel (Cut Dashed Circles &middot; Pin at &oplus;)</h2>
+      <h2>1. Cut-Out 3-Disc Nested Melee Wheel (Cut Dashed Circles &middot; Pin at &oplus;)</h2>
       <div class="wheel-stage">
-        <div class="wheel-card">
-          <svg viewBox="-130 -130 260 260" class="wheel-svg-base" id="printBaseSvg" aria-label="Satya Melee Base Wheel"></svg>
-          <div class="small-note"><strong>DISC 1 (BOTTOM BASE):</strong> Outer Ring = 6 Triad Stances &middot; Inner Ring = Exposure (<span class="mono">F - B = 0..+5</span>)</div>
+        <div class="wheel-row-top">
+          <div class="wheel-card">
+            <svg viewBox="-130 -130 260 260" class="wheel-svg-base" id="printBaseSvg" aria-label="Satya Melee Base Wheel"></svg>
+            <div class="small-note"><strong>DISC 1 (BOTTOM, 92mm):</strong> Outer = 6 Triad Stances &middot; Inner = Exposure (<span class="mono">F - B</span>)</div>
+          </div>
+          <div class="wheel-card">
+            <svg viewBox="-118 -118 236 236" class="wheel-svg-top" id="printTopSvg" aria-label="Satya Melee Middle Pointer Wheel"></svg>
+            <div class="small-note"><strong>DISC 2 (MIDDLE, 83.5mm):</strong> Cut outer circle &amp; <span class="mono">r=46..114</span> top wedge; inner core holds 6 Morale wedges</div>
+          </div>
         </div>
-        <div class="wheel-card">
-          <svg viewBox="-118 -118 236 236" class="wheel-svg-top" id="printTopSvg" aria-label="Satya Melee Top Pointer Wheel"></svg>
-          <div class="small-note"><strong>DISC 2 (TOP OVERLAY):</strong> Cut along outer dashed circle &amp; open the top wedge window, then pin at <span class="mono">&oplus;</span></div>
+        <div class="wheel-row-hub">
+          <div class="wheel-card">
+            <svg viewBox="-55 -55 110 110" class="wheel-svg-hub" id="printHubSvg" aria-label="Satya Melee Inner Morale Hub Wheel"></svg>
+          </div>
+          <div class="small-note" style="line-height:1.3;">
+            <strong>DISC 3 (TOP HUB, 38.9mm — Nested Morale &amp; OODA Dial):</strong> Cut outer dashed circle (keep bottom thumb-tab) &amp; cut out top wedge (<span class="mono">r=13..46</span>). Stack <strong>Disc 1 &rarr; Disc 2 &rarr; Disc 3</strong> and pin at <span class="mono">&oplus;</span>. Use Page 4's dedicated Clock &amp; Pocket Dials if you don't want stance spins shifting your Morale!
+          </div>
         </div>
       </div>
     </div>
@@ -1115,6 +1316,98 @@
     </div>
   </section>
 
+  <!-- ===================================================================== -->
+  <!-- PAGE 4: 3-DISC NESTED 20-TICK OODA CLOCK & POCKET MORALE/OODA DIALS   -->
+  <!-- ===================================================================== -->
+  <section class="sheet">
+    <div class="sheet-header">
+      <h1>Page 4 · Nested 20-Tick OODA Slide-Rule Clock &amp; Pocket Morale Dials</h1>
+      <span class="sheet-tag">Scissors-Only 3-Disc Table Clock &middot; 2 Per-Fighter Pocket Wheels</span>
+    </div>
+
+    <!-- Screen-Only Interactive Preview for Clock + Pocket Mini-Wheel -->
+    <div class="preview-box no-print">
+      <div class="clock-preview-grid" style="width:100%;">
+        <div class="clock-preview-stack">
+          <svg viewBox="-145 -145 290 290" id="clockPrevBase"></svg>
+          <svg viewBox="-108 -108 216 216" id="clockPrevMid" class="clock-mid-preview"></svg>
+          <svg viewBox="-53 -53 106 106" id="clockPrevHub" class="clock-hub-preview"></svg>
+        </div>
+        <div style="font-size:8.2pt; line-height:1.33;">
+          <strong>Interactive 3-Disc OODA Slide-Rule Clock:</strong><br/>
+          <div id="clockReadout" class="mono" style="margin:4px 0; padding:4px 6px; background:#fff; border:1px solid var(--ink); font-weight:700;">NOW: Tick 0 &middot; Window W1 (0.0s / 5s)</div>
+          Turn <strong>Disc 2 (Middle)</strong> so <strong>NOW (0)</strong> points to the active fighter's outer Tick bead, read <strong>+Effective TC</strong> directly onto the outer rim (wraps <span class="mono">0&ndash;19</span> automatically!), and click <strong>Disc 3 (Inner Hub)</strong> <span class="mono">+1</span> whenever <span class="mono">NOW</span> crosses <span class="mono">0</span> to track <strong>1-Minute Bleed/Breath</strong> (<span class="mono">W12 = 60s</span>).
+          <div class="mini-controls">
+            <button class="btn btn-dark" type="button" onclick="rotateClockTick(-1)">Tick -1</button>
+            <button class="btn btn-dark" type="button" onclick="rotateClockTick(1)">Tick +1</button>
+            <button class="btn btn-dark" type="button" onclick="rotateClockTick(4)">+1s (+4t)</button>
+            <button class="btn btn-dark" type="button" onclick="rotateClockWindow(1)">Window +1</button>
+            <button class="btn btn-dark" type="button" onclick="resetClock()">Reset</button>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <div class="pocket-preview-stack">
+            <svg viewBox="-87 -87 174 174" id="pocketPrevBase"></svg>
+            <svg viewBox="-79 -79 158 158" id="pocketPrevTop" class="pocket-top-preview"></svg>
+          </div>
+          <div class="mini-controls" style="justify-content:center;">
+            <button class="btn btn-dark" type="button" onclick="rotatePocketPreview(-60)">Morale -60&deg;</button>
+            <button class="btn btn-dark" type="button" onclick="rotatePocketPreview(60)">Morale +60&deg;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Cut-Out 3-Disc 20-Tick OODA Slide-Rule Clock -->
+    <div>
+      <h2>1. Shared Table: 3-Disc Nested 20-Tick OODA Slide-Rule Clock (Scissors-Only Circles &middot; Pin at &oplus;)</h2>
+      <div class="clock-stage">
+        <div class="clock-row-top">
+          <div class="wheel-card">
+            <svg viewBox="-145 -145 290 290" class="clock-svg-base" id="clockBaseSvg" aria-label="20-Tick OODA Clock Base"></svg>
+            <div class="small-note"><strong>CLOCK DISC 1 (BOTTOM, 100mm):</strong> Outer Bead Rim (<span class="mono">0&ndash;19</span> Ticks = 5s Window)</div>
+          </div>
+          <div class="wheel-card">
+            <svg viewBox="-108 -108 216 216" class="clock-svg-mid" id="clockMidSvg" aria-label="OODA Slide Rule Middle Disc"></svg>
+            <div class="small-note"><strong>CLOCK DISC 2 (MIDDLE, 74.5mm):</strong> <span class="mono">NOW (0)</span> + <span class="mono">OODA Pivot (+1..+5)</span> + <span class="mono">+TC</span> Slide Rule</div>
+          </div>
+        </div>
+        <div class="clock-row-hub">
+          <div class="wheel-card">
+            <svg viewBox="-53 -53 106 106" class="clock-svg-hub" id="clockHubSvg" aria-label="12-Window 1-Minute Inner Hub"></svg>
+          </div>
+          <div class="small-note" style="line-height:1.3;">
+            <strong>CLOCK DISC 3 (TOP HUB, 36.6mm — 12-Window / 1-Minute Tracker):</strong> Plain scissors cuts only (no interior cutouts!). Stack <strong>Disc 1 &rarr; Disc 2 &rarr; Disc 3</strong> on one brass brad at <span class="mono">&oplus;</span>.<br/>
+            &bull; <strong>How to Run:</strong> Place fighter beads on outer rim (<span class="mono">max(1, 15 - OODA - AWR - ORI) + Freeze + CUF</span>). Turn <strong>NOW</strong> to lowest bead &rarr; read <strong>+Effective TC</strong> directly onto outer rim to move bead &rarr; shaded <strong>+1..+5</strong> shows <strong>OODA Reset / Pivot</strong> cost &rarr; advance Disc 3 under <strong>WIN &#9660;</strong> each time <strong>NOW</strong> passes <span class="mono">0</span> (<strong>W12 = 60s</strong> Bleed/Breath).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Two Per-Fighter Pocket Morale & OODA Mini-Wheels -->
+    <div>
+      <h2>2. Per-Fighter Pocket Morale &amp; OODA Mini-Wheels (Print Extra Copies for 3+ Fighters &middot; Pin at &oplus;)</h2>
+      <div class="pocket-grid">
+        <div class="wheel-card">
+          <svg viewBox="-87 -87 174 174" class="pocket-svg-base" id="pocketBaseA" aria-label="Fighter A Morale Base"></svg>
+          <div class="small-note"><strong>FIGHTER A BASE</strong> (50mm)</div>
+        </div>
+        <div class="wheel-card">
+          <svg viewBox="-79 -79 158 158" class="pocket-svg-top" id="pocketTopA" aria-label="Fighter A Morale & OODA Top"></svg>
+          <div class="small-note"><strong>FIGHTER A TOP</strong> (Cut Wedge)</div>
+        </div>
+        <div class="wheel-card">
+          <svg viewBox="-87 -87 174 174" class="pocket-svg-base" id="pocketBaseB" aria-label="Fighter B Morale Base"></svg>
+          <div class="small-note"><strong>FIGHTER B BASE</strong> (50mm)</div>
+        </div>
+        <div class="wheel-card">
+          <svg viewBox="-79 -79 158 158" class="pocket-svg-top" id="pocketTopB" aria-label="Fighter B Morale & OODA Top"></svg>
+          <div class="small-note"><strong>FIGHTER B TOP</strong> (Cut Wedge)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <script>
     (function () {
       const ARCHETYPES = [
@@ -1180,6 +1473,45 @@
         }
       ];
 
+      const MORALES = [
+        {
+          name: "STEADY",
+          pool: "0 Pool · Free T/C/F",
+          ooda: "D_cog 0 · Ori 0 · Pv 0",
+          dark: false
+        },
+        {
+          name: "HIGH",
+          pool: "+2 Pool · +1 F/T max",
+          ooda: "D_cog +2 · Ori +1 · Pv -1",
+          dark: false
+        },
+        {
+          name: "RAGE",
+          pool: "+2 Pool · F≥P/2 C≤P/4",
+          ooda: "D_cog 0 · Ori -4 · Pv +2",
+          dark: true
+        },
+        {
+          name: "WAVERING",
+          pool: "-2 Pool · F ≤ C Cap",
+          ooda: "D_cog -2 · Ori -2 · Pv +1",
+          dark: false
+        },
+        {
+          name: "BROKEN",
+          pool: "-4 Pool · F = 0",
+          ooda: "D/O -4 · Drl +1 · Pv +2",
+          dark: false
+        },
+        {
+          name: "PANIC",
+          pool: "-4 Pool · 100% Tempo",
+          ooda: "D/O -6 · Drl +2 · Pv 5",
+          dark: true
+        }
+      ];
+
       function polar(r, deg) {
         const rad = (deg - 90) * Math.PI / 180;
         return [r * Math.cos(rad), r * Math.sin(rad)];
@@ -1193,6 +1525,14 @@
         return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${rOut} ${rOut} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)} A ${rIn} ${rIn} 0 0 0 ${x3.toFixed(2)} ${y3.toFixed(2)} Z`;
       }
 
+      function bradCrosshair(r = 5) {
+        return [
+          `<circle cx="0" cy="0" r="${r}" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>`,
+          `<line x1="${-(r + 1)}" y1="0" x2="${r + 1}" y2="0" stroke="#141619" stroke-width="1"/>`,
+          `<line x1="0" y1="${-(r + 1)}" x2="0" y2="${r + 1}" stroke="#141619" stroke-width="1"/>`
+        ].join("");
+      }
+
       function buildBaseSvg(svg) {
         const parts = [];
         parts.push('<circle cx="0" cy="0" r="126" fill="#ffffff" stroke="#141619" stroke-width="1.5" stroke-dasharray="4 3"/>');
@@ -1203,80 +1543,334 @@
           const fillOuter = idx % 2 === 0 ? "#ffffff" : "#f3f4f6";
           const fillInner = idx % 2 === 0 ? "#e5e7eb" : "#f9fafb";
 
-          parts.push(`<path d="${sectorPath(68, 122, a0, a1)}" fill="${fillOuter}" stroke="#141619" stroke-width="1.1"/>`);
-          parts.push(`<path d="${sectorPath(26, 68, a0, a1)}" fill="${fillInner}" stroke="#141619" stroke-width="1.0"/>`);
+          parts.push(`<path d="${sectorPath(74, 122, a0, a1)}" fill="${fillOuter}" stroke="#141619" stroke-width="1.1"/>`);
+          parts.push(`<path d="${sectorPath(46, 74, a0, a1)}" fill="${fillInner}" stroke="#141619" stroke-width="1.0"/>`);
 
           parts.push(`<g transform="rotate(${centerDeg})">`);
-          parts.push(`<text x="0" y="-108" text-anchor="middle" font-size="7.6" font-weight="800" fill="#141619">${item.title}</text>`);
-          parts.push(`<text x="0" y="-99" text-anchor="middle" font-size="5.6" font-weight="700" fill="#374151">${item.bias}</text>`);
-          parts.push(`<text x="0" y="-89" text-anchor="middle" font-size="5.4" fill="#141619">${item.line1}</text>`);
-          parts.push(`<text x="0" y="-81" text-anchor="middle" font-size="5.4" fill="#141619">${item.line2}</text>`);
-          parts.push(`<text x="0" y="-73" text-anchor="middle" font-size="5.1" font-weight="700" fill="#141619">${item.weak}</text>`);
+          parts.push(`<text x="0" y="-110" text-anchor="middle" font-size="7.2" font-weight="800" fill="#141619">${item.title}</text>`);
+          parts.push(`<text x="0" y="-101" text-anchor="middle" font-size="5.3" font-weight="700" fill="#374151">${item.bias}</text>`);
+          parts.push(`<text x="0" y="-92" text-anchor="middle" font-size="5.1" fill="#141619">${item.line1}</text>`);
+          parts.push(`<text x="0" y="-85" text-anchor="middle" font-size="5.1" fill="#141619">${item.line2}</text>`);
+          parts.push(`<text x="0" y="-78" text-anchor="middle" font-size="4.8" font-weight="700" fill="#141619">${item.weak}</text>`);
 
-          parts.push(`<text x="0" y="-56" text-anchor="middle" font-size="6.4" font-weight="800" fill="#141619">${item.expLabel}</text>`);
-          parts.push(`<text x="0" y="-47" text-anchor="middle" font-size="4.8" font-weight="700" fill="#141619">${item.expLine1}</text>`);
-          parts.push(`<text x="0" y="-39" text-anchor="middle" font-size="4.4" fill="#374151">${item.expLine2}</text>`);
+          parts.push(`<text x="0" y="-65" text-anchor="middle" font-size="5.8" font-weight="800" fill="#141619">${item.expLabel}</text>`);
+          parts.push(`<text x="0" y="-57" text-anchor="middle" font-size="4.5" font-weight="700" fill="#141619">${item.expLine1}</text>`);
+          parts.push(`<text x="0" y="-50" text-anchor="middle" font-size="4.1" fill="#374151">${item.expLine2}</text>`);
           parts.push("</g>");
         });
 
-        parts.push('<circle cx="0" cy="0" r="26" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
-        parts.push('<text x="0" y="-12" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619">SATYA</text>');
-        parts.push('<text x="0" y="16" text-anchor="middle" font-size="4.8" font-weight="700" fill="#374151">PIN BRAD</text>');
-        parts.push('<circle cx="0" cy="0" r="5" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
-        parts.push('<line x1="-6" y1="0" x2="6" y2="0" stroke="#141619" stroke-width="1"/>');
-        parts.push('<line x1="0" y1="-6" x2="0" y2="6" stroke="#141619" stroke-width="1"/>');
+        parts.push('<circle cx="0" cy="0" r="46" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<text x="0" y="-22" text-anchor="middle" font-size="5.2" font-weight="800" fill="#141619">SATYA 3-DISC</text>');
+        parts.push('<text x="0" y="25" text-anchor="middle" font-size="4.6" font-weight="700" fill="#374151">PIN BRAD &oplus;</text>');
+        parts.push(bradCrosshair(5));
         svg.innerHTML = parts.join("");
       }
 
       function buildTopSvg(svg, transparentWindow) {
         const parts = [];
-        // Outer disc r=114 with a 56-deg cutout wedge at top (-28 to +28 deg) from r=26 to r=114
+        // Outer disc r=114 with a 56-deg cutout wedge at top (-28 to +28 deg) from r=46 to r=114
         const [nx0, ny0] = polar(114, 28);
         const [nx1, ny1] = polar(114, -28);
-        const [ix0, iy0] = polar(26, -28);
-        const [ix1, iy1] = polar(26, 28);
+        const [ix0, iy0] = polar(46, -28);
+        const [ix1, iy1] = polar(46, 28);
 
         const discPath = [
           `M ${nx0.toFixed(2)} ${ny0.toFixed(2)}`,
           `A 114 114 0 1 1 ${nx1.toFixed(2)} ${ny1.toFixed(2)}`,
           `L ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
-          `A 26 26 0 0 1 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
+          `A 46 46 0 0 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
           "Z"
         ].join(" ");
 
-        parts.push(`<path d="${discPath}" fill="${transparentWindow ? "rgba(255,255,255,0.93)" : "#ffffff"}" stroke="#141619" stroke-width="1.6" stroke-dasharray="4 3"/>`);
-        parts.push(`<path d="${sectorPath(26, 114, -28, 28)}" fill="none" stroke="#141619" stroke-width="1.3" stroke-dasharray="3 2"/>`);
+        parts.push(`<path d="${discPath}" fill="${transparentWindow ? "rgba(255,255,255,0.95)" : "#ffffff"}" stroke="#141619" stroke-width="1.6" stroke-dasharray="4 3"/>`);
+        parts.push(`<path d="${sectorPath(46, 114, -28, 28)}" fill="none" stroke="#141619" stroke-width="1.3" stroke-dasharray="3 2"/>`);
 
-        parts.push('<text x="0" y="-96" text-anchor="middle" font-size="6.4" font-weight="800" fill="#141619">CUT OUT WEDGE</text>');
-        parts.push('<text x="0" y="-87" text-anchor="middle" font-size="5.2" font-weight="700" fill="#374151">(STANCE + EXP)</text>');
+        parts.push('<text x="0" y="-98" text-anchor="middle" font-size="6.1" font-weight="800" fill="#141619">CUT OUT WEDGE</text>');
+        parts.push('<text x="0" y="-89" text-anchor="middle" font-size="5.0" font-weight="700" fill="#374151">(STANCE + EXP)</text>');
 
-        // Posture triangle & quick rules on the lower half of the top disc
-        parts.push('<text x="0" y="42" text-anchor="middle" font-size="7.4" font-weight="800" fill="#141619">POSTURE COUNTER LOOP</text>');
-        parts.push('<text x="0" y="55" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">NEUTRAL beats AGGRESSIVE</text>');
-        parts.push('<text x="0" y="66" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">AGGRESSIVE pressures DEFENSIVE</text>');
-        parts.push('<text x="0" y="77" text-anchor="middle" font-size="6.2" font-weight="700" fill="#141619">DEFENSIVE outlasts NEUTRAL</text>');
-        parts.push('<text x="0" y="92" text-anchor="middle" font-size="5.4" fill="#374151">Switch: 0 Ticks in Maneuver · 2 Ticks standalone</text>');
+        // Inner core (r=13..46) holds the 6 Morale States revealed by Disc 3!
+        MORALES.forEach((m, idx) => {
+          const deg = idx * 60;
+          const fill = m.dark ? "#e5e7eb" : (idx % 2 === 0 ? "#ffffff" : "#f3f4f6");
+          parts.push(`<path d="${sectorPath(13, 46, deg - 30, deg + 30)}" fill="${fill}" stroke="#141619" stroke-width="0.9"/>`);
+          parts.push(`<g transform="rotate(${deg})">`);
+          parts.push(`<text x="0" y="-37" text-anchor="middle" font-size="4.4" font-weight="800" fill="#141619">${m.name}</text>`);
+          parts.push(`<text x="0" y="-30.5" text-anchor="middle" font-size="3.4" font-weight="700" fill="#141619">${m.pool}</text>`);
+          parts.push(`<text x="0" y="-24.5" text-anchor="middle" font-size="3.2" fill="#374151">${m.ooda}</text>`);
+          parts.push("</g>");
+        });
 
-        parts.push('<text x="-68" y="4" text-anchor="middle" font-size="5.8" font-weight="800" fill="#141619" transform="rotate(-90 -68 4)">CLEAN OPENING: DECIDE=0 · -2 TC · &frac12; EXP</text>');
-        parts.push('<text x="68" y="4" text-anchor="middle" font-size="5.8" font-weight="800" fill="#141619" transform="rotate(90 68 4)">NAKED ATTACK: +2 &Delta;_ext · +2 EXP · COUNTER</text>');
+        // Posture triangle & quick rules on the lower outer face (below r=46)
+        parts.push('<text x="0" y="60" text-anchor="middle" font-size="6.8" font-weight="800" fill="#141619">POSTURE COUNTER LOOP</text>');
+        parts.push('<text x="0" y="71" text-anchor="middle" font-size="5.6" font-weight="700" fill="#141619">NEUTRAL beats AGGRESSIVE</text>');
+        parts.push('<text x="0" y="80" text-anchor="middle" font-size="5.6" font-weight="700" fill="#141619">AGGRESSIVE pressures DEFENSIVE</text>');
+        parts.push('<text x="0" y="89" text-anchor="middle" font-size="5.6" font-weight="700" fill="#141619">DEFENSIVE outlasts NEUTRAL</text>');
+        parts.push('<text x="0" y="100" text-anchor="middle" font-size="4.8" fill="#374151">Switch: 0t Maneuver · 2t standalone</text>');
 
-        parts.push('<circle cx="0" cy="0" r="16" fill="#f3f4f6" stroke="#141619" stroke-width="1.2"/>');
-        parts.push('<circle cx="0" cy="0" r="5" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
-        parts.push('<line x1="-6" y1="0" x2="6" y2="0" stroke="#141619" stroke-width="1"/>');
-        parts.push('<line x1="0" y1="-6" x2="0" y2="6" stroke="#141619" stroke-width="1"/>');
+        parts.push('<text x="-74" y="4" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619" transform="rotate(-90 -74 4)">CLEAN OPENING: DEC=0 · -2t · ½ EXP</text>');
+        parts.push('<text x="74" y="4" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619" transform="rotate(90 74 4)">NAKED ATK: +2 Δ_ext · +2 EXP</text>');
+
+        parts.push('<circle cx="0" cy="0" r="13" fill="#f3f4f6" stroke="#141619" stroke-width="1.1"/>');
+        parts.push(bradCrosshair(4.5));
         svg.innerHTML = parts.join("");
       }
 
+      function buildMeleeHubSvg(svg, transparentWindow) {
+        const parts = [];
+        // r=46 disc with bottom thumb tab (r=52 at 165..195 deg) and top cutout wedge (-27..+27 deg, r=13..46)
+        const [wx0, wy0] = polar(46, 27);
+        const [tb0x, tb0y] = polar(46, 165);
+        const [tbMx, tbMy] = polar(52, 180);
+        const [tb1x, tb1y] = polar(46, 195);
+        const [wx1, wy1] = polar(46, -27);
+        const [ix0, iy0] = polar(13, -27);
+        const [ix1, iy1] = polar(13, 27);
+
+        const hubPath = [
+          `M ${wx0.toFixed(2)} ${wy0.toFixed(2)}`,
+          `A 46 46 0 0 1 ${tb0x.toFixed(2)} ${tb0y.toFixed(2)}`,
+          `Q ${tbMx.toFixed(2)} ${tbMy.toFixed(2)} ${tb1x.toFixed(2)} ${tb1y.toFixed(2)}`,
+          `A 46 46 0 0 1 ${wx1.toFixed(2)} ${wy1.toFixed(2)}`,
+          `L ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
+          `A 13 13 0 0 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+
+        parts.push(`<path d="${hubPath}" fill="${transparentWindow ? "rgba(255,255,255,0.95)" : "#ffffff"}" stroke="#141619" stroke-width="1.3" stroke-dasharray="3.5 2.5"/>`);
+        parts.push(`<path d="${sectorPath(13, 46, -27, 27)}" fill="none" stroke="#141619" stroke-width="1.0" stroke-dasharray="2.5 2"/>`);
+        parts.push('<text x="0" y="-36" text-anchor="middle" font-size="3.6" font-weight="800" fill="#141619">MORALE</text>');
+        parts.push('<text x="0" y="-31" text-anchor="middle" font-size="3.0" font-weight="700" fill="#374151">(CUT WEDGE)</text>');
+
+        parts.push('<text x="0" y="19" text-anchor="middle" font-size="4.3" font-weight="800" fill="#141619">OODA: OBS &rarr; ORI &rarr; DEC &rarr; ACT</text>');
+        parts.push('<text x="0" y="27" text-anchor="middle" font-size="3.8" font-weight="700" fill="#374151">CUF Shock: 0:+4t · 1:+2t · 2+:0t</text>');
+        parts.push('<text x="0" y="34" text-anchor="middle" font-size="3.4" fill="#374151">Ring=Full · Unori Crisis Cap=CUF</text>');
+        parts.push('<text x="0" y="47.5" text-anchor="middle" font-size="3.3" font-weight="800" fill="#141619">MORALE TAB</text>');
+
+        parts.push('<circle cx="0" cy="0" r="10" fill="#f3f4f6" stroke="#141619" stroke-width="1.0"/>');
+        parts.push(bradCrosshair(3.8));
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildClockBaseSvg(svg) {
+        const parts = [];
+        parts.push('<circle cx="0" cy="0" r="140" fill="#ffffff" stroke="#141619" stroke-width="1.6" stroke-dasharray="4 3"/>');
+        for (let i = 0; i < 20; i++) {
+          const deg = i * 18;
+          const isSec = i % 4 === 0;
+          const fill = isSec ? "#e5e7eb" : (i % 2 === 0 ? "#ffffff" : "#f9fafb");
+          parts.push(`<path d="${sectorPath(104, 138, deg - 9, deg + 9)}" fill="${fill}" stroke="#141619" stroke-width="${isSec ? "1.3" : "0.8"}"/>`);
+          parts.push(`<g transform="rotate(${deg})">`);
+          parts.push(`<text x="0" y="-121" text-anchor="middle" font-size="${isSec ? "10.5" : "9.0"}" font-weight="800" fill="#141619">${i}</text>`);
+          if (isSec) {
+            const secLbl = i === 0 ? "0s +1W" : `${i / 4}.0s`;
+            parts.push(`<text x="0" y="-110" text-anchor="middle" font-size="4.6" font-weight="800" fill="#141619">${secLbl}</text>`);
+          } else {
+            parts.push(`<circle cx="0" cy="-111" r="1.4" fill="#9ca3af"/>`);
+          }
+          parts.push("</g>");
+        }
+        parts.push('<circle cx="0" cy="0" r="104" fill="#ffffff" stroke="#141619" stroke-width="1.4"/>');
+        parts.push('<text x="0" y="-82" text-anchor="middle" font-size="7.5" font-weight="800" fill="#141619">20-TICK OODA CLOCK RIM (5.0s WINDOW)</text>');
+        parts.push('<text x="0" y="76" text-anchor="middle" font-size="5.8" font-weight="700" fill="#374151">Place fighter beads in outer 0–19 ring · Lowest Tick acts next</text>');
+        parts.push('<text x="0" y="86" text-anchor="middle" font-size="5.4" fill="#374151">Start = max(1, 15 - OODA - AWR - ORI) + Freeze + CUF</text>');
+        parts.push(bradCrosshair(5));
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildClockMidSvg(svg) {
+        const parts = [];
+        parts.push('<circle cx="0" cy="0" r="104" fill="#ffffff" stroke="#141619" stroke-width="1.5" stroke-dasharray="4 3"/>');
+        const tags = { 6: "Snap", 9: "Sight", 12: "Aim", 14: "Pwr" };
+        for (let i = 0; i < 20; i++) {
+          const deg = i * 18;
+          const isNow = i === 0;
+          const isPivot = i >= 1 && i <= 5;
+          const isWrap = i === 19;
+          const fill = isNow ? "#141619" : (isPivot ? "#d1d5db" : (i % 2 === 0 ? "#ffffff" : "#f3f4f6"));
+          parts.push(`<path d="${sectorPath(68, 102, deg - 9, deg + 9)}" fill="${fill}" stroke="#141619" stroke-width="0.9"/>`);
+          parts.push(`<g transform="rotate(${deg})">`);
+          if (isNow) {
+            parts.push('<polygon points="0,-104 -4,-98 4,-98" fill="#141619"/>');
+            parts.push('<text x="0" y="-87" text-anchor="middle" font-size="7.2" font-weight="800" fill="#ffffff">NOW</text>');
+            parts.push('<text x="0" y="-76" text-anchor="middle" font-size="6.0" font-weight="800" fill="#ffffff">(0)</text>');
+          } else if (isWrap) {
+            parts.push('<text x="0" y="-87" text-anchor="middle" font-size="5.6" font-weight="800" fill="#141619">WRAP</text>');
+            parts.push('<text x="0" y="-76" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619">+1W</text>');
+          } else {
+            parts.push(`<text x="0" y="-86" text-anchor="middle" font-size="7.8" font-weight="800" fill="#141619">+${i}</text>`);
+            if (isPivot) {
+              parts.push(`<text x="0" y="-75" text-anchor="middle" font-size="4.3" font-weight="800" fill="#141619">${i === 3 ? "PIVOT" : "Pvt"}</text>`);
+            } else if (tags[i]) {
+              parts.push(`<text x="0" y="-75" text-anchor="middle" font-size="4.4" font-weight="700" fill="#374151">${tags[i]}</text>`);
+            }
+          }
+          parts.push("</g>");
+        }
+        parts.push('<circle cx="0" cy="0" r="68" fill="#ffffff" stroke="#141619" stroke-width="1.2"/>');
+        parts.push('<text x="0" y="-56" text-anchor="middle" font-size="5.4" font-weight="800" fill="#141619">TURN NOW TO BEAD &rarr; READ +TC</text>');
+        // Inward Window Pointer at 6 o'clock pointing at Disc 3 (r=51)
+        parts.push('<polygon points="0,51 -5,59 5,59" fill="#141619"/>');
+        parts.push('<text x="0" y="65" text-anchor="middle" font-size="5.2" font-weight="800" fill="#141619">WIN</text>');
+        parts.push(bradCrosshair(4.5));
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildClockHubSvg(svg) {
+        const parts = [];
+        parts.push('<circle cx="0" cy="0" r="51" fill="#ffffff" stroke="#141619" stroke-width="1.4" stroke-dasharray="3.5 2.5"/>');
+        for (let i = 0; i < 12; i++) {
+          // Place W1 at 180 deg (6 o'clock under WIN pointer), stepping -30 deg per subsequent W so +1 rotation brings W2..W12 under pointer
+          const deg = 180 - i * 30;
+          const isMin = i === 11;
+          const fill = isMin ? "#141619" : (i % 2 === 0 ? "#f3f4f6" : "#ffffff");
+          const ink = isMin ? "#ffffff" : "#141619";
+          parts.push(`<path d="${sectorPath(27, 50, deg - 15, deg + 15)}" fill="${fill}" stroke="#141619" stroke-width="0.9"/>`);
+          parts.push(`<g transform="rotate(${deg - 180})">`);
+          parts.push(`<text x="0" y="38" text-anchor="middle" font-size="6.4" font-weight="800" fill="${ink}">W${i + 1}</text>`);
+          parts.push(`<text x="0" y="46" text-anchor="middle" font-size="4.3" font-weight="700" fill="${ink}">${isMin ? "60s*" : `${(i + 1) * 5}s`}</text>`);
+          parts.push("</g>");
+        }
+        parts.push('<circle cx="0" cy="0" r="27" fill="#ffffff" stroke="#141619" stroke-width="1.1"/>');
+        parts.push('<text x="0" y="-14" text-anchor="middle" font-size="4.6" font-weight="800" fill="#141619">1-MIN HUB</text>');
+        parts.push('<text x="0" y="-7" text-anchor="middle" font-size="3.6" fill="#374151">W12 = Bleed</text>');
+        parts.push('<text x="0" y="13" text-anchor="middle" font-size="3.8" font-weight="700" fill="#141619">CUF Startle:</text>');
+        parts.push('<text x="0" y="19" text-anchor="middle" font-size="3.6" fill="#374151">0:+4t · 1:+2t</text>');
+        parts.push(bradCrosshair(4));
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildPocketBaseSvg(svg) {
+        const parts = [];
+        parts.push('<circle cx="0" cy="0" r="84" fill="#ffffff" stroke="#141619" stroke-width="1.4" stroke-dasharray="4 3"/>');
+        MORALES.forEach((m, idx) => {
+          const deg = idx * 60;
+          const fill = m.dark ? "#e5e7eb" : (idx % 2 === 0 ? "#ffffff" : "#f3f4f6");
+          parts.push(`<path d="${sectorPath(24, 82, deg - 30, deg + 30)}" fill="${fill}" stroke="#141619" stroke-width="1.0"/>`);
+          parts.push(`<g transform="rotate(${deg})">`);
+          parts.push(`<text x="0" y="-68" text-anchor="middle" font-size="7.2" font-weight="800" fill="#141619">${m.name}</text>`);
+          parts.push(`<text x="0" y="-56" text-anchor="middle" font-size="5.3" font-weight="700" fill="#141619">${m.pool}</text>`);
+          parts.push(`<text x="0" y="-44" text-anchor="middle" font-size="4.8" fill="#374151">${m.ooda}</text>`);
+          parts.push("</g>");
+        });
+        parts.push('<circle cx="0" cy="0" r="24" fill="#ffffff" stroke="#141619" stroke-width="1.1"/>');
+        parts.push('<text x="0" y="-11" text-anchor="middle" font-size="4.6" font-weight="800" fill="#141619">MORALE</text>');
+        parts.push('<text x="0" y="15" text-anchor="middle" font-size="4.2" font-weight="700" fill="#374151">PIN &oplus;</text>');
+        parts.push(bradCrosshair(4.5));
+        svg.innerHTML = parts.join("");
+      }
+
+      function buildPocketTopSvg(svg, transparentWindow) {
+        const parts = [];
+        const [nx0, ny0] = polar(76, 28);
+        const [nx1, ny1] = polar(76, -28);
+        const [ix0, iy0] = polar(24, -28);
+        const [ix1, iy1] = polar(24, 28);
+
+        const topPath = [
+          `M ${nx0.toFixed(2)} ${ny0.toFixed(2)}`,
+          `A 76 76 0 1 1 ${nx1.toFixed(2)} ${ny1.toFixed(2)}`,
+          `L ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
+          `A 24 24 0 0 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+
+        parts.push(`<path d="${topPath}" fill="${transparentWindow ? "rgba(255,255,255,0.95)" : "#ffffff"}" stroke="#141619" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+        parts.push(`<path d="${sectorPath(24, 76, -28, 28)}" fill="none" stroke="#141619" stroke-width="1.1" stroke-dasharray="3 2"/>`);
+        parts.push('<text x="0" y="-63" text-anchor="middle" font-size="5.2" font-weight="800" fill="#141619">CUT WEDGE</text>');
+        parts.push('<text x="0" y="-55" text-anchor="middle" font-size="4.2" fill="#374151">(MORALE)</text>');
+
+        parts.push('<text x="0" y="34" text-anchor="middle" font-size="5.0" font-weight="800" fill="#141619">FIGHTER: __________</text>');
+        parts.push('<text x="0" y="45" text-anchor="middle" font-size="4.6" font-weight="800" fill="#141619">OODA: [O] [O] [D] [A]</text>');
+        parts.push('<text x="0" y="56" text-anchor="middle" font-size="4.3" font-weight="700" fill="#374151">&#9744; Unoriented  &#9744; Oriented</text>');
+        parts.push('<text x="0" y="66" text-anchor="middle" font-size="4.0" fill="#374151">CUF N:__ (0:+4t 1:+2t)</text>');
+
+        parts.push('<circle cx="0" cy="0" r="13" fill="#f3f4f6" stroke="#141619" stroke-width="1.0"/>');
+        parts.push(bradCrosshair(4));
+        svg.innerHTML = parts.join("");
+      }
+
+      // Build Page 3 SVGs
       buildBaseSvg(document.getElementById("printBaseSvg"));
       buildTopSvg(document.getElementById("printTopSvg"), false);
+      buildMeleeHubSvg(document.getElementById("printHubSvg"), false);
       buildBaseSvg(document.getElementById("previewBaseSvg"));
       buildTopSvg(document.getElementById("previewTopSvg"), true);
+      buildMeleeHubSvg(document.getElementById("previewHubSvg"), true);
+
+      // Build Page 4 Clock & Pocket SVGs
+      buildClockBaseSvg(document.getElementById("clockBaseSvg"));
+      buildClockMidSvg(document.getElementById("clockMidSvg"));
+      buildClockHubSvg(document.getElementById("clockHubSvg"));
+      buildClockBaseSvg(document.getElementById("clockPrevBase"));
+      buildClockMidSvg(document.getElementById("clockPrevMid"));
+      buildClockHubSvg(document.getElementById("clockPrevHub"));
+
+      buildPocketBaseSvg(document.getElementById("pocketBaseA"));
+      buildPocketTopSvg(document.getElementById("pocketTopA"), false);
+      buildPocketBaseSvg(document.getElementById("pocketBaseB"));
+      buildPocketTopSvg(document.getElementById("pocketTopB"), false);
+      buildPocketBaseSvg(document.getElementById("pocketPrevBase"));
+      buildPocketTopSvg(document.getElementById("pocketPrevTop"), true);
 
       let angle = 0;
+      let hubAngle = 0;
+      let pocketAngle = 0;
+      let clockTick = 0;
+      let clockWindow = 1;
+
+      function syncClockTransforms() {
+        const midDeg = clockTick * 18;
+        // Hub rotates with Disc 2 so WIN pointer at 6 o'clock tracks active Window W1..W12
+        const hubDeg = midDeg + (clockWindow - 1) * 30;
+        document.getElementById("clockPrevMid").style.transform = `rotate(${midDeg}deg)`;
+        document.getElementById("clockPrevHub").style.transform = `rotate(${hubDeg}deg)`;
+        const totalSec = ((clockWindow - 1) * 5 + clockTick * 0.25).toFixed(2);
+        const alarm = clockWindow === 12 ? " · 1-MIN ALARM!" : "";
+        document.getElementById("clockReadout").textContent =
+          `NOW: Tick ${clockTick} (${(clockTick * 0.25).toFixed(2)}s) · Window W${clockWindow} (${totalSec}s total)${alarm}`;
+      }
+
       window.rotateWheel = function (delta) {
         angle += delta;
         document.getElementById("previewTopSvg").style.transform = `rotate(${angle}deg)`;
       };
+
+      window.rotateMeleeHub = function (delta) {
+        hubAngle += delta;
+        document.getElementById("previewHubSvg").style.transform = `rotate(${hubAngle}deg)`;
+      };
+
+      window.rotatePocketPreview = function (delta) {
+        pocketAngle += delta;
+        document.getElementById("pocketPrevTop").style.transform = `rotate(${pocketAngle}deg)`;
+      };
+
+      window.rotateClockTick = function (steps) {
+        const raw = clockTick + steps;
+        if (raw >= 20) {
+          clockTick = raw % 20;
+          clockWindow = (clockWindow % 12) + 1;
+        } else if (raw < 0) {
+          clockTick = ((raw % 20) + 20) % 20;
+          clockWindow = clockWindow === 1 ? 12 : clockWindow - 1;
+        } else {
+          clockTick = raw;
+        }
+        syncClockTransforms();
+      };
+
+      window.rotateClockWindow = function (steps) {
+        clockWindow = (((clockWindow - 1 + steps) % 12) + 12) % 12 + 1;
+        syncClockTransforms();
+      };
+
+      window.resetClock = function () {
+        clockTick = 0;
+        clockWindow = 1;
+        syncClockTransforms();
+      };
+
+      syncClockTransforms();
     })();
   </script>
 </body>

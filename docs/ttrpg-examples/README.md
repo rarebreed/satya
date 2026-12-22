@@ -99,6 +99,6 @@ Read these in order for a complete campaign-style walkthrough, or jump straight 
 Nothing in these guides requires software. At a kitchen table, all you need is:
 - Two pairs of differently colored `d20`s (or four `d20`s rolled in sequence).
 - An index card or scratchpad with your precomputed $\text{TN}_P = 31 - C_P$ for your common skills and your combat `Envelope` (`P_base`, `B`, `T_max / C_max / F_max`).
-- A strip of paper numbered `1` to `40` with pennies or bottle caps as Tick markers for combat—or print the 3-page **[Satya Tabletop Melee Kit](tabletop-melee-kit.html)** (browser-printable Tick Strip, 7-Rung Measure Ladder, Cut-Out *Suki* & Morale Tokens, per-fighter `T / C / F` Bead Mat, Brass-Brad Melee Wheel, and Highlighter Technique Card).
+- A strip of paper numbered `1` to `40` with pennies or bottle caps as Tick markers for combat—or print the 4-page **[Satya Tabletop Melee & OODA Kit](tabletop-melee-kit.html)** (browser-printable Tick Strip, 7-Rung Measure Ladder, Cut-Out *Suki* & Morale Tokens, per-fighter `T / C / F` Bead Mat, 3-Disc Nested Brass-Brad Melee/Morale Wheel, Highlighter Technique Card, and Page 4's Nested 20-Tick `OODA` Slide-Rule Clock & Pocket Morale Dials).
 
 If your group plays through the **Satya [CARPG](../ttrpg/SUMMARY.md "Computer-Assisted Roleplaying Game — the Rust and Web client") Web Client** (solo with the AI GM or multi-player with a human GM), the software automates the exact same math instantaneously behind the scenes while keeping enemy stats and hidden GM resistance behind true Fog of War.
