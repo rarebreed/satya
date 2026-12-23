@@ -59,17 +59,28 @@ Always build on the shared primitives in [`crates/satya-engine-core/src/primitiv
 
 ---
 
-## 5. Bidirectional `docs/ttrpg/` <-> `satya-engine` Synchronization Checklist
+## 5. Bidirectional `docs/ttrpg/` <-> `satya-engine` & Downstream `docs/ttrpg-examples/` Sync
 
-> [!NOTE]
-> **`docs/ttrpg-examples/` Boundary**: Verbose human-only prose play tutorials live separately in [`docs/ttrpg-examples/`](../../../docs/ttrpg-examples/AGENTS.md) and are intentionally excluded from `STATIC_CHAPTERS` and PyLance RAG. Do **not** read, grep, or sync `docs/ttrpg-examples/` unless the user explicitly requests it.
+> Only the 25 `docs/ttrpg/*.md` chapters are embedded at compile time (`include_str!` in [`crates/satya-rules-book/src/lib.rs`](../../../crates/satya-rules-book/src/lib.rs)); `docs/campaign/` and `docs/ttrpg-examples/` are **not** embedded in Rust and remain excluded from `STATIC_CHAPTERS` and PyLance RAG. `pixi run build-book` (`docs/book/` HTML generation) triggers a `--release` `build-py` compile and is optional/on-demand unless requested or structurally needed.
 
-> Only the 25 `docs/ttrpg/*.md` chapters are embedded at compile time (`include_str!` in [`crates/satya-rules-book/src/lib.rs`](../../../crates/satya-rules-book/src/lib.rs)); `docs/campaign/` and `docs/ttrpg-examples/` are **not** embedded in Rust. `pixi run build-book` (`docs/book/` HTML generation) triggers a `--release` `build-py` compile and is optional/on-demand unless requested or structurally needed.
-
-Whenever adding, renaming, or splitting a `docs/ttrpg/` markdown chapter or changing a canonical formula:
+### 5.1 Adding, Renaming, or Splitting a `docs/ttrpg/` Chapter
 1. Update [`docs/ttrpg/SUMMARY.md`](../../../docs/ttrpg/SUMMARY.md) (Table of Contents + Reciprocal Rust Engine Module Index) and ensure the chapter has a `> **Rust Engine Implementation**:` callout at the top.
 2. Update `STATIC_CHAPTERS` in [`crates/satya-rules-book/src/lib.rs`](../../../crates/satya-rules-book/src/lib.rs) and `resolve_markdown_link_chapter_id` in [`crates/satya-rules-book/src/rules_book_html.rs`](../../../crates/satya-rules-book/src/rules_book_html.rs).
 3. Update the relative link map in [`crates/satya-rules-book/src/bin/build_rules_book.rs`](../../../crates/satya-rules-book/src/bin/build_rules_book.rs).
 4. Update `BOOK_CHAPTER_SPECS` in [`src/satya_ml/build_rules_book.py`](../../../src/satya_ml/build_rules_book.py) and `CHAPTER_SPECS` in [`notebooks/satya_rules_book.py`](../../../notebooks/satya_rules_book.py).
 5. Update `_CANONICAL_RULES_FILES` in [`src/satya_ml/ai_gm/tools.py`](../../../src/satya_ml/ai_gm/tools.py).
-6. Run the targeted test `pixi run test-rules-book` (~1s) to verify `test_rules_book_catalog_search_and_rendering` (ensuring zero raw LaTeX leaks, zero `&amp;amp;` double-escaping, quoted Mermaid labels, valid currency strings, and intact external cross-links) without running unrelated procedural map or engine suites.
+6. Run the targeted test `pixi run test-rules-book` (~1s) to verify `test_rules_book_catalog_search_and_rendering` (zero raw LaTeX leaks, zero `&amp;amp;` double-escaping, quoted Mermaid labels, valid currency strings, and intact external cross-links).
+
+### 5.2 Downstream `docs/ttrpg-examples/` Sync (When Player-Facing Rules Change)
+Never read `docs/ttrpg-examples/` as a rules reference during coding/lookup. **Whenever** you modify player-facing **mechanics, formulas, skill names/trees, or combat/morale/trauma tables** in `docs/ttrpg/` or `crates/satya-engine*` (skip for internal refactors or wording-only typos):
+1. Identify the affected guide(s) from the map below instead of scanning all guides:
+   - `01-foundation`, `03-character` (Characteristics, Lifepaths, Skills) → `01-lifepath-session-zero.md`, `README.md`
+   - `02-core-mechanics/cascading_d20_and_tasks.md`, `task_requirements_catalog.md` → `02-cascading-dice-and-tasks.md`
+   - `02-core-mechanics/action_economy_and_ooda.md`, `stealth_awareness_and_investigation.md` → `03-ooda-clock-and-stealth.md`, `07-tradecraft-contacts-cover-and-investigation.md`, `tabletop-melee-kit.html`
+   - `04-psyche-and-social/` (Psyche, Morale, `CUF`, Social Combat) → `04-psyche-morale-and-social-combat.md`, `06-firefights-trauma-and-survival.md`, `tabletop-melee-kit.html`
+   - `05-combat/tactical_triad_and_pools.md`, `melee_combat.md`, Tree 5 melee skills → `05-melee-and-tactical-triad.md`, `tabletop-melee-kit.html`, `01-lifepath-session-zero.md`, `README.md`
+   - `05-combat/firearms_and_ballistics.md`, `ranged_combat_and_armor.md`, `arsenal_*`, `06-health-and-survival/` → `06-firefights-trauma-and-survival.md`
+   - `03-character` (Contacts/Cover/Heat) → `07-tradecraft-contacts-cover-and-investigation.md`
+   - `07-engineering-and-tech/` (Engineering/Robotics vs. EW) → `08-engineering-workshops-and-custom-gear.md`, `09-electronic-warfare-and-surveillance.md`
+2. Run a targeted `rg -n` for the changed skill names, formulas, or table labels across only the mapped file(s).
+3. Update stale passages surgically following [`docs/ttrpg-examples/AGENTS.md`](../../../docs/ttrpg-examples/AGENTS.md) (human-first prose, zero raw Rust identifiers, CommonMark hover-tip acronyms, escaped `$` currency, LF line endings) and verify with a follow-up `rg` that removed/renamed terms have zero remaining hits.

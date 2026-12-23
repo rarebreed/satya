@@ -689,6 +689,34 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
     combined_html.push_str(&combat_tracker_html);
     combined_html.push('\n');
     combined_html.push_str(&triad_warn_html);
+    combined_html.push('\n');
+    combined_html.push_str(&satya_web::wasm_client::default_combat_tick_strip_html());
+    combined_html.push('\n');
+    combined_html.push_str(&satya_web::wasm_client::format_combat_technique_catalog_html(
+        satya_web::wasm_client::CombatTabMode::Melee,
+        Some(satya_engine::CombatTechniqueId::Punch),
+        satya_engine::MeasureBand::Pocket,
+        satya_engine::GroundRole::Standing,
+        2,
+        2,
+        1,
+        satya_engine::OpeningTier::None,
+        None,
+        3,
+    ));
+    combined_html.push('\n');
+    combined_html.push_str(&satya_web::wasm_client::format_combat_technique_catalog_html(
+        satya_web::wasm_client::CombatTabMode::Ranged,
+        Some(satya_engine::CombatTechniqueId::SnapShot),
+        satya_engine::MeasureBand::OutOfMeasure,
+        satya_engine::GroundRole::Standing,
+        2,
+        2,
+        1,
+        satya_engine::OpeningTier::None,
+        None,
+        3,
+    ));
     for preset_id in [
         "wpn_suppressed_300blk",
         "wpn_atgm_top_attack",

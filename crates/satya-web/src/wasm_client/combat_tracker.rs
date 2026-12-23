@@ -4,15 +4,27 @@
 
 use crate::wasm_client::character_sheet::{BoneFractureStatus, CharacterSheetState};
 use crate::wasm_client::dom::{
-    escape_html, escape_js_single_quoted_attr, fetch_json, get_element, select_value,
-    set_input_value, set_text,
+    escape_html, escape_js_single_quoted_attr, fetch_json, get_element, input_checked, input_value,
+    select_value, set_button_disabled, set_class, set_display, set_html, set_input_value,
+    set_select_value, set_text,
 };
 use crate::wasm_client::notebook::satya_select_notebook_tab;
 use crate::wasm_client::npcs::can_viewer_see_npc_secrets;
 use crate::wasm_client::state::{
-    PlannedCombatActionState, SECONDS_PER_TICK, with_state, with_state_mut,
+    CombatTabMode, PlannedCombatActionState, SECONDS_PER_TICK, with_state, with_state_mut,
 };
-use satya_engine::HemorrhageGrade;
+use crate::wasm_client::ttrpg_drawer_triad::{
+    satya_apply_triad_preset, satya_on_combat_tracker_technique_change,
+    satya_update_drawer_triad_preview,
+};
+use satya_engine::{
+    CombatMoveCategory, CombatPostureMode, CombatTechniqueId, EffectiveReachInput, GroundRole,
+    HemorrhageGrade, MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier,
+    TechniqueAccessStatus, TechniqueMeasureLegalityInput, WeaponGripMode,
+    canonical_combat_technique_catalog, compute_effective_melee_reach,
+    evaluate_preset_style_access, evaluate_technique_measure_legality,
+    technique_base_commitment,
+};
 use satya_schema::{
     CharacterSheetRecord, CombatantTickEntry, Participant, ParticipantKind, SessionNpcEntry,
     SessionRole,
@@ -255,15 +267,27 @@ fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
                     parts.push(format!("PAG {pag}"));
                 }
             }
-            let state_cls = match planned.style_access {
-                satya_engine::TechniqueAccessStatus::Unlocked => "pill-muted",
-                satya_engine::TechniqueAccessStatus::ImprovisedPenalty => {
-                    parts.push("Improvised".to_string());
-                    "pill-warn"
-                }
-                satya_engine::TechniqueAccessStatus::LockedRequiresTraining => {
-                    parts.push("Locked".to_string());
-                    "pill-danger"
+            let state_cls = if planned.measure_illegal {
+                parts.push("Illegal Measure".to_string());
+                "pill-danger"
+            } else {
+                match planned.style_access {
+                    satya_engine::TechniqueAccessStatus::LockedRequiresTraining => {
+                        parts.push("Locked".to_string());
+                        "pill-danger"
+                    }
+                    satya_engine::TechniqueAccessStatus::ImprovisedPenalty => {
+                        parts.push("Improvised".to_string());
+                        "pill-warn"
+                    }
+                    satya_engine::TechniqueAccessStatus::Unlocked => {
+                        if planned.reach_blitz_warning {
+                            parts.push("Reach Blitz!".to_string());
+                            "pill-warn"
+                        } else {
+                            "pill-muted"
+                        }
+                    }
                 }
             };
             html.push_str(&format_pill(state_cls, &parts.join(" · ")));
@@ -515,8 +539,414 @@ pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> 
     render_combatant_row_html("combatant-row is-self", &main_html, &pills)
 }
 
-/// Re-renders `#combat-tracker-list` from current [`SatyaWasmState`].
+/// Formats the 20-Tick Count-Up Clock Strip (`0..=19` per 5.0s window) highlighting `current_tick`,
+/// planned completion tick (`current_tick + planned_tc`), and combatant tick pips.
+#[must_use]
+pub fn format_combat_tick_strip_html(
+    round: u32,
+    current_tick: u32,
+    combatants: &[CombatantTickEntry],
+    planned_tc: Option<i32>,
+) -> String {
+    let window = round.max(1);
+    let now_slot = current_tick % 20;
+    let planned_abs = planned_tc
+        .filter(|&tc| tc > 0)
+        .map(|tc| current_tick + (tc as u32));
+    let planned_slot = planned_abs.map(|t| t % 20);
+    let window_start = (current_tick / 20) * 20;
+
+    let mut cells = String::with_capacity(20 * 140);
+    for slot in 0..20u32 {
+        let abs_tick = window_start + slot;
+        let is_now = slot == now_slot;
+        let is_planned = planned_slot == Some(slot);
+        let is_sec_end = slot % 4 == 3;
+        let mut cls = String::from("combat-tick-cell");
+        if is_sec_end {
+            cls.push_str(" sec-end");
+        }
+        if is_now {
+            cls.push_str(" is-now");
+        }
+        if is_planned {
+            cls.push_str(" is-planned");
+        }
+        let sec_tag = if slot == 0 {
+            format!("W{window}")
+        } else if is_sec_end {
+            format!("{}s", (slot + 1) / 4)
+        } else {
+            String::new()
+        };
+        let now_badge = if is_now {
+            r#"<span class="tick-badge tick-now">NOW</span>"#
+        } else if is_planned {
+            r#"<span class="tick-badge tick-act">ACT</span>"#
+        } else {
+            ""
+        };
+        let pips: Vec<String> = combatants
+            .iter()
+            .filter(|c| c.next_action_tick % 20 == slot)
+            .take(3)
+            .map(|c| {
+                let initial = c
+                    .display_name
+                    .chars()
+                    .next()
+                    .unwrap_or('?')
+                    .to_ascii_uppercase();
+                format!(
+                    r#"<span class="tick-pip" title="{} (Tick {})">{initial}</span>"#,
+                    escape_html(&c.display_name),
+                    c.next_action_tick
+                )
+            })
+            .collect();
+        let pips_html = if pips.is_empty() {
+            String::new()
+        } else {
+            format!(r#"<span class="tick-pips">{}</span>"#, pips.join(""))
+        };
+        cells.push_str(&format!(
+            r#"<div class="{cls}" title="Tick {abs_tick}"><span class="tick-num">{abs_tick}</span>{now_badge}{pips_html}<span class="tick-sec">{sec_tag}</span></div>"#
+        ));
+    }
+
+    let wrap_note = planned_abs
+        .map(|end_tick| {
+            let next_w = (end_tick / 20) + 1;
+            format!(
+                " · Planned completion: <strong>Tick {end_tick}</strong> (W{next_w}, {:.2}s)",
+                f64::from(end_tick) * SECONDS_PER_TICK
+            )
+        })
+        .unwrap_or_default();
+
+    format!(
+        r#"<div class="combat-tick-strip-head">
+            <span><strong>Count-Up Tick Clock (0.25s/Tick · 20 Ticks = 5.0s)</strong>{wrap_note}</span>
+            <span class="mono">Lowest Tick Acts First</span>
+        </div>
+        <div class="combat-tick-grid">{cells}</div>"#
+    )
+}
+
+/// Default SSR HTML for `#combat-tick-strip`.
+#[must_use]
+pub fn default_combat_tick_strip_html() -> String {
+    format_combat_tick_strip_html(1, 0, &[], None)
+}
+
+/// Formats the mode-filtered clickable Technique Reference Table inside `#combat-technique-catalog-wrap`.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn format_combat_technique_catalog_html(
+    mode: CombatTabMode,
+    selected: Option<CombatTechniqueId>,
+    measure: MeasureBand,
+    ground_role: GroundRole,
+    attacker_reach_idx: i32,
+    opponent_reach_idx: i32,
+    weapon_max_reach: i32,
+    opening: OpeningTier,
+    martial_style: Option<MartialStyleId>,
+    skill_n: usize,
+) -> String {
+    let mut rows = String::with_capacity(4096);
+    for spec in canonical_combat_technique_catalog() {
+        let include = match mode {
+            CombatTabMode::Melee => matches!(
+                spec.category,
+                CombatMoveCategory::Control
+                    | CombatMoveCategory::Strike
+                    | CombatMoveCategory::Intercept
+                    | CombatMoveCategory::Maneuver
+            ),
+            CombatTabMode::Ranged => {
+                matches!(
+                    spec.category,
+                    CombatMoveCategory::RangedShot | CombatMoveCategory::RangedManeuver
+                ) || matches!(
+                    spec.id,
+                    CombatTechniqueId::Dodge | CombatTechniqueId::Escape
+                )
+            }
+        };
+        if !include {
+            continue;
+        }
+
+        let code = spec.id.as_str();
+        let js_code = escape_js_single_quoted_attr(code);
+        let is_selected = selected == Some(spec.id);
+
+        if mode == CombatTabMode::Melee {
+            let eff_role = if measure.is_ground() && ground_role == GroundRole::Standing {
+                GroundRole::NeutralGround
+            } else if measure.is_ground() {
+                ground_role
+            } else {
+                GroundRole::Standing
+            };
+            let leg = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
+                technique: spec.id,
+                measure,
+                ground_role: eff_role,
+                attacker_tech_reach_index: attacker_reach_idx,
+                defender_outer_reach_index: opponent_reach_idx,
+                weapon_max_reach,
+                opening_tier: opening,
+            });
+            let (status_cls, status_lbl) = if !leg.legal {
+                ("pill-danger", "Blocked")
+            } else if leg.requires_reach_blitz {
+                ("pill-warn", "Blitz!")
+            } else if leg.crowding_delta_ext > 0 {
+                ("pill-warn", "Crowd +4")
+            } else {
+                ("pill-active", "OK")
+            };
+            let style_badge = martial_style
+                .map(|st| {
+                    let acc = evaluate_preset_style_access(st, skill_n, spec.id, None, None);
+                    match acc.status {
+                        TechniqueAccessStatus::Unlocked => {
+                            r#" <span class="pill pill-muted">Style OK</span>"#
+                        }
+                        TechniqueAccessStatus::ImprovisedPenalty => {
+                            r#" <span class="pill pill-warn">Improv</span>"#
+                        }
+                        TechniqueAccessStatus::LockedRequiresTraining => {
+                            r#" <span class="pill pill-danger">Locked</span>"#
+                        }
+                    }
+                })
+                .unwrap_or("");
+            let mut row_cls = String::from("combat-tech-row");
+            if is_selected {
+                row_cls.push_str(" is-selected");
+            }
+            if !leg.legal {
+                row_cls.push_str(" is-illegal");
+            }
+            let cmt = technique_base_commitment(spec.id);
+            rows.push_str(&format!(
+                r#"<tr class="{row_cls}" onclick="window.satyaSelectCombatTechnique('{js_code}')">
+                    <td><strong>{}: {}</strong></td>
+                    <td><span class="pill {status_cls}">{status_lbl}</span>{style_badge}</td>
+                    <td class="mono">{} TC ({}d+{}a)</td>
+                    <td class="mono">{cmt}</td>
+                    <td class="mono">{:.2}&times; (G {:+}, R {:+})</td>
+                    <td>{}</td>
+                </tr>"#,
+                escape_html(spec.category.label()),
+                escape_html(spec.name),
+                spec.base_total_tc,
+                spec.base_tc_decide,
+                spec.base_tc_act,
+                spec.pow_multiplier,
+                spec.guard_mod,
+                spec.root_mod,
+                escape_html(spec.tcf_interplay_notes),
+            ));
+        } else {
+            let mut row_cls = String::from("combat-tech-row");
+            if is_selected {
+                row_cls.push_str(" is-selected");
+            }
+            let acc_lbl = if spec.uses_full_weapon_acc {
+                "Full Acc"
+            } else {
+                "Pos Acc 0"
+            };
+            rows.push_str(&format!(
+                r#"<tr class="{row_cls}" onclick="window.satyaSelectCombatTechnique('{js_code}')">
+                    <td><strong>{}: {}</strong></td>
+                    <td class="mono">{} TC ({}d+{}a)</td>
+                    <td class="mono">R {:+} · {acc_lbl}</td>
+                    <td class="mono">{:+}</td>
+                    <td>{}</td>
+                </tr>"#,
+                escape_html(spec.category.label()),
+                escape_html(spec.name),
+                spec.base_total_tc,
+                spec.base_tc_decide,
+                spec.base_tc_act,
+                spec.recoil_adder,
+                spec.delta_ext_mod,
+                escape_html(spec.tcf_interplay_notes),
+            ));
+        }
+    }
+
+    if mode == CombatTabMode::Melee {
+        format!(
+            r#"<table class="metrics-table">
+                <thead>
+                    <tr>
+                        <th>Melee Technique (Click to Select)</th>
+                        <th>Measure / Style</th>
+                        <th>Base TC</th>
+                        <th>Cmt</th>
+                        <th>POW&times; / G / R</th>
+                        <th>TCF Triad Notes</th>
+                    </tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>"#
+        )
+    } else {
+        format!(
+            r#"<table class="metrics-table">
+                <thead>
+                    <tr>
+                        <th>Ranged Technique (Click to Select)</th>
+                        <th>Base TC</th>
+                        <th>Recoil / Acc</th>
+                        <th>&Delta;_ext</th>
+                        <th>TCF Triad Notes</th>
+                    </tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>"#
+        )
+    }
+}
+
+/// Default SSR HTML for `#combat-technique-catalog-wrap` (Melee mode at `Pocket`).
+#[must_use]
+pub fn default_combat_technique_catalog_html() -> String {
+    format_combat_technique_catalog_html(
+        CombatTabMode::Melee,
+        None,
+        MeasureBand::Pocket,
+        GroundRole::Standing,
+        2,
+        2,
+        1,
+        OpeningTier::None,
+        None,
+        3,
+    )
+}
+
+fn sync_combat_workbench_dom() {
+    let style_raw = select_value("ttrpg-martial-style");
+    let martial_style = if style_raw.trim().is_empty() {
+        None
+    } else {
+        MartialStyleId::from_code_str(&style_raw)
+    };
+    let posture = CombatPostureMode::from_code_str(&select_value("ttrpg-combat-posture"))
+        .unwrap_or(CombatPostureMode::Neutral);
+    let measure = MeasureBand::from_code_str(&select_value("ttrpg-melee-measure"))
+        .unwrap_or(MeasureBand::Pocket);
+    let opening =
+        OpeningTier::from_code_str(&select_value("ttrpg-melee-opening")).unwrap_or(OpeningTier::None);
+    let skill_n = input_value("ttrpg-skill-level")
+        .parse::<usize>()
+        .unwrap_or(3)
+        .clamp(1, 10);
+
+    let (tick_html, catalog_html, wb_mode, morale_state) = with_state(|st| {
+        let wb = &st.combat_workbench;
+        let planned = &st.planned_combat_action;
+        let chars = &st.character_sheet.characteristics;
+        let hgt_m = if chars.hgt_m > 0.5 { chars.hgt_m } else { 1.75 };
+        let kin = if chars.kin > 0 { chars.kin } else { 10 };
+        let weapon_max_reach = wb
+            .melee_weapon
+            .and_then(|w| w.spec().resolve_for_grip(Some(wb.weapon_grip)).ok())
+            .map_or(1, |eff| eff.max_reach);
+        let reach_res = compute_effective_melee_reach(EffectiveReachInput {
+            hgt_m,
+            kin,
+            weapon_or_tech_reach_tier: weapon_max_reach,
+            elevation_diff_m: wb.elevation_diff_m,
+        });
+        let tick_html = format_combat_tick_strip_html(
+            st.combat_round,
+            st.combat_tick,
+            &st.combat_combatants,
+            planned.effective_tc,
+        );
+        let catalog_html = format_combat_technique_catalog_html(
+            wb.mode,
+            planned.technique,
+            measure,
+            wb.ground_role,
+            reach_res.effective_reach_index,
+            wb.opponent_reach_index,
+            weapon_max_reach,
+            opening,
+            martial_style,
+            skill_n,
+        );
+        (tick_html, catalog_html, wb.mode, wb.morale_state)
+    });
+
+    set_html("combat-tick-strip", &tick_html);
+    set_html("combat-technique-catalog-wrap", &catalog_html);
+
+    let (melee_cls, ranged_cls, melee_disp, ranged_disp) = match wb_mode {
+        CombatTabMode::Melee => (
+            "btn btn-sm combat-mode-btn is-active",
+            "btn btn-sm combat-mode-btn",
+            "flex",
+            "none",
+        ),
+        CombatTabMode::Ranged => (
+            "btn btn-sm combat-mode-btn",
+            "btn btn-sm combat-mode-btn is-active",
+            "none",
+            "flex",
+        ),
+    };
+    set_class("combat-mode-btn-melee", melee_cls);
+    set_class("combat-mode-btn-ranged", ranged_cls);
+    set_display("combat-melee-panel", melee_disp);
+    set_display("combat-ranged-panel", ranged_disp);
+
+    for m in MeasureBand::ALL {
+        let id = format!("combat-measure-btn-{}", m.as_str());
+        let mut cls = String::from("btn-chip combat-measure-btn");
+        if m.is_ground() {
+            cls.push_str(" is-ground");
+        }
+        if m == measure {
+            cls.push_str(" is-active");
+        }
+        set_class(&id, &cls);
+    }
+    for p in CombatPostureMode::ALL {
+        let id = format!("combat-posture-btn-{}", p.as_str());
+        let allowed = p.is_allowed_under_morale(morale_state);
+        let mut cls = String::from("combat-posture-btn");
+        if p == posture {
+            cls.push_str(" is-active");
+        }
+        if !allowed {
+            cls.push_str(" is-disabled");
+        }
+        set_class(&id, &cls);
+        set_button_disabled(&id, !allowed);
+    }
+    for o in OpeningTier::ALL {
+        let id = format!("combat-opening-btn-{}", o.as_str());
+        let cls = if o == opening {
+            "btn-chip combat-opening-btn is-active"
+        } else {
+            "btn-chip combat-opening-btn"
+        };
+        set_class(&id, cls);
+    }
+}
+
+/// Re-renders `#combat-tracker-list` and Combat Workbench interactive controls from [`SatyaWasmState`].
 pub(crate) fn render_combat_tracker() {
+    sync_combat_workbench_dom();
     let html = with_state(|st| {
         let can_see_gm = can_viewer_see_npc_secrets(
             st.session_id.as_deref(),
@@ -660,11 +1090,256 @@ pub fn satya_open_combatant_details(kind: String, target_id: String) {
     satya_select_notebook_tab("character".to_string());
 }
 
+fn ensure_posture_allowed_for_morale(morale: MoraleState) {
+    let current = CombatPostureMode::from_code_str(&select_value("ttrpg-combat-posture"))
+        .unwrap_or(CombatPostureMode::Neutral);
+    if !current.is_allowed_under_morale(morale) {
+        let fallback = CombatPostureMode::recommended_for_psyche(10, 10, morale);
+        set_select_value("ttrpg-combat-posture", fallback.as_str());
+    }
+}
+
+/// Switches `#notebook-pane-combat` between **Melee** and **Ranged** combat workbenches.
+#[wasm_bindgen]
+pub fn satya_set_combat_mode(mode_raw: String) {
+    let target = CombatTabMode::from_code_str(&mode_raw);
+    with_state_mut(|st| {
+        st.combat_workbench.mode = target;
+    });
+    let current_code = select_value("ttrpg-action-technique");
+    let current_tid = CombatTechniqueId::from_code_str(&current_code);
+    let next_code = match (target, current_tid) {
+        (CombatTabMode::Ranged, Some(tid))
+            if !tid.spec().allowed_ranged
+                && !matches!(tid, CombatTechniqueId::Dodge | CombatTechniqueId::Escape) =>
+        {
+            Some("combat_sighted_shot")
+        }
+        (CombatTabMode::Ranged, None) => Some("combat_sighted_shot"),
+        (CombatTabMode::Melee, Some(tid))
+            if tid.spec().allowed_ranged && !tid.spec().allowed_unarmed =>
+        {
+            Some("punch")
+        }
+        (CombatTabMode::Melee, None) => Some("punch"),
+        _ => None,
+    };
+    if let Some(code) = next_code {
+        set_select_value("ttrpg-stance", code);
+        set_select_value("ttrpg-action-technique", code);
+        satya_on_combat_tracker_technique_change();
+    } else {
+        satya_apply_triad_preset();
+    }
+}
+
+/// Selects a Combat Technique directly from a clickable catalog row inside `#notebook-pane-combat`.
+#[wasm_bindgen]
+pub fn satya_select_combat_technique(code: String) {
+    if let Some(tid) = CombatTechniqueId::from_code_str(&code) {
+        let spec = tid.spec();
+        with_state_mut(|st| {
+            if spec.allowed_ranged && !spec.allowed_unarmed {
+                st.combat_workbench.mode = CombatTabMode::Ranged;
+            } else if !spec.allowed_ranged {
+                st.combat_workbench.mode = CombatTabMode::Melee;
+            }
+        });
+        set_select_value("ttrpg-stance", tid.as_str());
+        set_select_value("ttrpg-action-technique", tid.as_str());
+        satya_on_combat_tracker_technique_change();
+    }
+}
+
+/// Selects an active `CombatPostureMode` from the Combat tab posture pad.
+#[wasm_bindgen]
+pub fn satya_set_combat_posture(code: String) {
+    if let Some(posture) = CombatPostureMode::from_code_str(&code) {
+        let allowed = with_state(|st| posture.is_allowed_under_morale(st.combat_workbench.morale_state));
+        if allowed {
+            set_select_value("ttrpg-combat-posture", posture.as_str());
+            satya_update_drawer_triad_preview();
+        }
+    }
+}
+
+/// Selects a `MeasureBand` rung on the Combat tab Measure ladder (auto-syncing `GroundRole`).
+#[wasm_bindgen]
+pub fn satya_set_combat_measure(code: String) {
+    if let Some(measure) = MeasureBand::from_code_str(&code) {
+        set_select_value("ttrpg-melee-measure", measure.as_str());
+        let next_role = with_state_mut(|st| {
+            let role = if measure.is_ground() {
+                if st.combat_workbench.ground_role == GroundRole::Standing {
+                    GroundRole::NeutralGround
+                } else {
+                    st.combat_workbench.ground_role
+                }
+            } else {
+                GroundRole::Standing
+            };
+            st.combat_workbench.ground_role = role;
+            role
+        });
+        set_select_value("combat-ground-role", next_role.as_str());
+        satya_update_drawer_triad_preview();
+    }
+}
+
+/// Selects an `OpeningTier` (*Suki*) inside the Combat tab.
+#[wasm_bindgen]
+pub fn satya_set_combat_opening(code: String) {
+    if let Some(opening) = OpeningTier::from_code_str(&code) {
+        set_select_value("ttrpg-melee-opening", opening.as_str());
+        satya_update_drawer_triad_preview();
+    }
+}
+
+/// Increments or decrements `T`, `C`, or `F` directly inside `#notebook-pane-combat`,
+/// switches the preset to `"custom"`, and syncs with `#ttrpg-drawer`.
+#[wasm_bindgen]
+pub fn satya_nudge_combat_triad(axis: String, delta: i32) {
+    let mut t = input_value("combat-pool-tempo")
+        .parse::<i32>()
+        .or_else(|_| input_value("ttrpg-pool-tempo").parse::<i32>())
+        .unwrap_or(6);
+    let mut c = input_value("combat-pool-control")
+        .parse::<i32>()
+        .or_else(|_| input_value("ttrpg-pool-control").parse::<i32>())
+        .unwrap_or(6);
+    let mut f = input_value("combat-pool-force")
+        .parse::<i32>()
+        .or_else(|_| input_value("ttrpg-pool-force").parse::<i32>())
+        .unwrap_or(6);
+
+    match axis.trim().to_ascii_lowercase().as_str() {
+        "t" | "tempo" => t = (t + delta).clamp(0, 30),
+        "c" | "control" => c = (c + delta).clamp(0, 30),
+        _ => f = (f + delta).clamp(0, 30),
+    }
+
+    set_select_value("ttrpg-triad-preset", "custom");
+    set_select_value("combat-triad-preset", "custom");
+    set_input_value("ttrpg-pool-tempo", &t.to_string());
+    set_input_value("ttrpg-pool-control", &c.to_string());
+    set_input_value("ttrpg-pool-force", &f.to_string());
+    set_input_value("combat-pool-tempo", &t.to_string());
+    set_input_value("combat-pool-control", &c.to_string());
+    set_input_value("combat-pool-force", &f.to_string());
+    satya_update_drawer_triad_preview();
+}
+
+/// Syncs Combat Workbench selects/inputs (`Morale`, `CUF`, `GroundRole`, `MeleeWeapon`, `Grip`,
+/// `Style`, `Elevation`, `Opp R_eff`, `Defender Guard`, `Firearm`, `Distance`, `Braced`, `Cover`,
+/// `Triad`) into `SatyaWasmState` + `#ttrpg-*` drawer controls and re-evaluates the exchange.
+#[wasm_bindgen]
+pub fn satya_on_combat_workbench_input() {
+    let morale_raw = select_value("combat-morale-select");
+    let morale = MoraleState::from_code_str(&morale_raw).unwrap_or(MoraleState::Steady);
+    let cuf_n = input_value("combat-cuf-rank")
+        .parse::<usize>()
+        .unwrap_or(1)
+        .clamp(0, 6);
+    let crisis = input_checked("combat-unoriented-crisis");
+    let ground_role = GroundRole::from_code_str(&select_value("combat-ground-role"))
+        .unwrap_or(GroundRole::Standing);
+    let weapon_raw = select_value("combat-melee-weapon");
+    let melee_weapon = if weapon_raw.trim().is_empty() {
+        None
+    } else {
+        MeleeWeaponId::from_code_str(&weapon_raw)
+    };
+    let mut grip = WeaponGripMode::from_code_str(&select_value("combat-weapon-grip"))
+        .unwrap_or(WeaponGripMode::OneHanded);
+    if let Some(wid) = melee_weapon {
+        let prof = wid.spec();
+        if prof.resolve_for_grip(Some(grip)).is_err() {
+            grip = prof.default_grip;
+            set_select_value("combat-weapon-grip", grip.as_str());
+        }
+    }
+    let style_raw = select_value("combat-martial-style");
+    set_select_value("ttrpg-martial-style", &style_raw);
+    let elev = select_value("combat-elevation").parse::<f64>().unwrap_or(0.0);
+    let opp_reach = input_value("combat-opp-reach")
+        .parse::<i32>()
+        .unwrap_or(2)
+        .clamp(0, 14);
+    let def_guard = input_value("combat-def-guard")
+        .parse::<i32>()
+        .unwrap_or(7)
+        .clamp(0, 25);
+    let poised_opp = input_checked("combat-poised-opp");
+
+    let firearm_id = select_value("combat-firearm-preset");
+    let dist_m = input_value("combat-ranged-distance")
+        .parse::<f64>()
+        .unwrap_or(25.0)
+        .clamp(0.0, 2000.0);
+    let braced = input_checked("combat-ranged-braced");
+    let cover_mod = select_value("combat-ranged-cover")
+        .parse::<i32>()
+        .unwrap_or(0)
+        .clamp(0, 10);
+
+    let wb_preset = select_value("combat-triad-preset");
+    if !wb_preset.is_empty() {
+        set_select_value("ttrpg-triad-preset", &wb_preset);
+    }
+    if wb_preset == "custom" {
+        if let Ok(t) = input_value("combat-pool-tempo").parse::<i32>() {
+            set_input_value("ttrpg-pool-tempo", &t.max(0).to_string());
+        }
+        if let Ok(c) = input_value("combat-pool-control").parse::<i32>() {
+            set_input_value("ttrpg-pool-control", &c.max(0).to_string());
+        }
+        if let Ok(f) = input_value("combat-pool-force").parse::<i32>() {
+            set_input_value("ttrpg-pool-force", &f.max(0).to_string());
+        }
+    }
+
+    with_state_mut(|st| {
+        st.character_sheet.morale_state = morale;
+        st.combat_workbench.morale_state = morale;
+        st.combat_workbench.effective_cuf_n = cuf_n;
+        st.combat_workbench.is_unoriented_crisis = crisis;
+        st.combat_workbench.ground_role = ground_role;
+        st.combat_workbench.melee_weapon = melee_weapon;
+        st.combat_workbench.weapon_grip = grip;
+        st.combat_workbench.elevation_diff_m = elev;
+        st.combat_workbench.opponent_reach_index = opp_reach;
+        st.combat_workbench.defender_guard_ref = def_guard;
+        st.combat_workbench.is_poised_opponent = poised_opp;
+        if !firearm_id.trim().is_empty() {
+            st.combat_workbench.firearm_preset_id = firearm_id;
+        }
+        st.combat_workbench.ranged_distance_m = dist_m;
+        st.combat_workbench.ranged_braced = braced;
+        st.combat_workbench.ranged_cover_mod = cover_mod;
+    });
+
+    ensure_posture_allowed_for_morale(morale);
+    if wb_preset == "custom" {
+        satya_update_drawer_triad_preview();
+    } else {
+        satya_apply_triad_preset();
+    }
+}
+
+/// Advances the Count-Up Clock by the planned action's `Effective TC` (minimum `1` tick).
+#[wasm_bindgen]
+pub fn satya_commit_planned_combat_action() {
+    let tc = with_state(|st| st.planned_combat_action.effective_tc.unwrap_or(1).max(1));
+    satya_advance_combat_tick(tc);
+}
+
 fn sync_conditions_inner(push_to_server: bool) {
-    let (delta_int, fatigue, shock, sync_target) = with_state_mut(|st| {
+    let (delta_int, fatigue, shock, morale_state, sync_target) = with_state_mut(|st| {
         let delta_int = st.character_sheet.total_task_delta_int();
         let fatigue = st.character_sheet.effective_fatigue_level();
         let shock = st.character_sheet.effective_wound_shock_index();
+        let morale_state = st.character_sheet.morale_state;
+        st.combat_workbench.morale_state = morale_state;
         let target = if let (Some(sid), Some(tok), Some(me)) = (
             st.session_id.as_ref(),
             st.auth_token.as_ref(),
@@ -689,9 +1364,11 @@ fn sync_conditions_inner(push_to_server: bool) {
         } else {
             None
         };
-        (delta_int, fatigue, shock, target)
+        (delta_int, fatigue, shock, morale_state, target)
     });
 
+    set_select_value("combat-morale-select", morale_state.as_str());
+    ensure_posture_allowed_for_morale(morale_state);
     set_input_value("ttrpg-internal-mod", &delta_int.to_string());
     set_input_value("ttrpg-fatigue", &fatigue.to_string());
     set_input_value("ttrpg-wound-shock", &shock.to_string());
@@ -891,5 +1568,65 @@ mod tests {
         assert!(offline_html.contains("Fatigue L"));
         assert!(offline_html.contains("Intact"));
         assert!(offline_html.contains("Sheet ↗"));
+    }
+
+    #[test]
+    fn test_combat_tick_strip_and_mode_filtered_technique_catalog() {
+        assert_eq!(CombatTabMode::from_code_str("ranged"), CombatTabMode::Ranged);
+        assert_eq!(CombatTabMode::from_code_str("melee"), CombatTabMode::Melee);
+
+        let combatants = vec![CombatantTickEntry {
+            entity_id: "u-sara".to_string(),
+            display_name: "Sara".to_string(),
+            role_or_faction: "Player".to_string(),
+            ooda_score: 13,
+            next_action_tick: 17,
+            active_stance: None,
+            fatigue_level: 0,
+            wound_shock: 0,
+            grid_x: None,
+            grid_y: None,
+            zone_label: None,
+            visibility: MessageVisibility::Public,
+        }];
+        let strip = format_combat_tick_strip_html(1, 17, &combatants, Some(7));
+        assert!(strip.contains("is-now"));
+        assert!(strip.contains("is-planned"));
+        assert!(strip.contains("Planned completion: <strong>Tick 24</strong> (W2, 6.00s)"));
+
+        let melee_outer = format_combat_technique_catalog_html(
+            CombatTabMode::Melee,
+            Some(CombatTechniqueId::Punch),
+            MeasureBand::OuterEdge,
+            GroundRole::Standing,
+            2,
+            4,
+            1,
+            OpeningTier::None,
+            Some(MartialStyleId::Boxing),
+            3,
+        );
+        assert!(melee_outer.contains("Melee Technique"));
+        assert!(melee_outer.contains("Blitz!"));
+        assert!(melee_outer.contains("Blocked"));
+        assert!(melee_outer.contains("is-selected"));
+        assert!(!melee_outer.contains("Deliberate Aimed Shot"));
+
+        let ranged_cat = format_combat_technique_catalog_html(
+            CombatTabMode::Ranged,
+            Some(CombatTechniqueId::DeliberateAimedShot),
+            MeasureBand::OutOfMeasure,
+            GroundRole::Standing,
+            2,
+            2,
+            1,
+            OpeningTier::None,
+            None,
+            3,
+        );
+        assert!(ranged_cat.contains("Ranged Technique"));
+        assert!(ranged_cat.contains("Deliberate Aimed Shot"));
+        assert!(ranged_cat.contains("Full Acc"));
+        assert!(!ranged_cat.contains("Head Butt"));
     }
 }

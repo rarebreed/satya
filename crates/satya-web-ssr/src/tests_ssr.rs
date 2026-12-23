@@ -175,6 +175,24 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
     let rules_pane_idx = html.find(r#"id="notebook-pane-rules""#).unwrap();
     let stance_idx = html.find(r#"id="ttrpg-stance""#).unwrap();
     assert!(stance_idx > combat_pane_idx && stance_idx < rules_pane_idx);
+    for id in [
+        "combat-mode-btn-melee",
+        "combat-mode-btn-ranged",
+        "combat-tick-strip",
+        "combat-workbench-panel",
+        "combat-melee-panel",
+        "combat-ranged-panel",
+        "combat-technique-catalog-wrap",
+        "combat-morale-select",
+        "combat-firearm-preset",
+    ] {
+        assert!(
+            html.contains(&format!(r#"id="{id}""#)),
+            "missing Combat Tab workbench id=\"{id}\" in SSR HTML"
+        );
+    }
+    assert!(!html.contains("Melee: Heavy Power Strike"));
+    assert!(!html.contains("Ranged: Aimed Single Shot"));
 
     for spec in satya_engine::canonical_combat_technique_catalog() {
         let code = spec.id.as_str();

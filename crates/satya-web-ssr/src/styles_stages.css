@@ -609,6 +609,305 @@ input[type="range"].dice-opacity-slider:focus-visible {
     margin-bottom: 0;
     flex-shrink: 0;
 }
+.combat-mode-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    overflow: hidden;
+    background: var(--bg-0);
+}
+.combat-mode-btn {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 5px 11px;
+}
+.combat-mode-btn.is-active {
+    background: var(--accent-strong);
+    color: #fff;
+    font-weight: 700;
+}
+.combat-tick-strip {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.combat-tick-strip-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+.combat-tick-grid {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 2px;
+}
+.combat-tick-cell {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-2);
+    min-height: 36px;
+    padding: 2px 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.68rem;
+}
+.combat-tick-cell.sec-end {
+    border-right: 2px solid var(--accent);
+}
+.combat-tick-cell.is-now {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
+}
+.combat-tick-cell.is-planned {
+    border-color: var(--emerald);
+    background: color-mix(in srgb, var(--emerald) 18%, var(--bg-2));
+}
+.tick-num {
+    font-family: monospace;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.tick-sec {
+    font-size: 0.6rem;
+    color: var(--text-muted);
+}
+.tick-badge {
+    font-size: 0.56rem;
+    font-weight: 800;
+    padding: 0 3px;
+    border-radius: 3px;
+    text-transform: uppercase;
+}
+.tick-now {
+    background: var(--accent-strong);
+    color: #fff;
+}
+.tick-act {
+    background: var(--emerald);
+    color: #06281c;
+}
+.tick-pips {
+    display: flex;
+    gap: 1px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.tick-pip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    border-radius: 999px;
+    background: var(--amber);
+    color: #111827;
+    font-size: 0.58rem;
+    font-weight: 800;
+}
+.combat-workbench-panel {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.combat-triad-row,
+.combat-workbench-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 7px 10px;
+}
+.combat-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    min-width: 120px;
+}
+.combat-field.combat-field-sm {
+    min-width: 84px;
+    max-width: 112px;
+}
+.combat-field.combat-field-xs {
+    min-width: 64px;
+    max-width: 78px;
+}
+.combat-field input,
+.combat-field select {
+    background: var(--bg-0);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    padding: 3px 6px;
+    font-size: 0.74rem;
+}
+.combat-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    color: var(--text-primary);
+    padding-bottom: 4px;
+    cursor: pointer;
+}
+.combat-triad-stepper {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.combat-stepper-lbl {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+.combat-stepper-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+.combat-stepper-ctrl input {
+    width: 44px;
+    text-align: center;
+    background: var(--bg-0);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    padding: 3px 4px;
+    font-family: monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+.combat-mode-subpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border-top: 1px dashed var(--border);
+    padding-top: 7px;
+}
+.combat-sub-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.combat-sub-label {
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.combat-measure-ladder {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+.combat-measure-btn {
+    padding: 4px 5px;
+    font-size: 0.69rem;
+    text-align: center;
+    line-height: 1.2;
+}
+.combat-measure-btn.is-ground {
+    border-style: dashed;
+}
+.combat-measure-btn.is-active,
+.combat-opening-btn.is-active {
+    background: var(--accent-strong);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+.combat-workbench-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 8px;
+    align-items: center;
+}
+.combat-posture-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+}
+.combat-posture-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 5px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-2);
+    color: var(--text-primary);
+    font-size: 0.68rem;
+    text-align: left;
+    cursor: pointer;
+}
+.combat-posture-btn strong {
+    font-size: 0.74rem;
+}
+.combat-posture-btn span {
+    color: var(--text-muted);
+}
+.combat-posture-btn.is-active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
+}
+.combat-posture-btn.is-disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+.combat-opening-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+.combat-alert-row {
+    margin-top: 4px;
+}
+.combat-tech-row {
+    cursor: pointer;
+}
+.combat-tech-row:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.combat-tech-row.is-selected {
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
+    outline: 1px solid var(--accent);
+}
+.combat-tech-row.is-illegal {
+    opacity: 0.58;
+}
+@media (max-width: 900px) {
+    .combat-tick-grid {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+    .combat-measure-ladder {
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    }
+    .combat-workbench-grid {
+        grid-template-columns: 1fr;
+    }
+    .combat-posture-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 .combatant-row {
     display: flex;
     flex-wrap: wrap;

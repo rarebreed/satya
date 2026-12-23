@@ -1,10 +1,10 @@
-# `docs/ttrpg-examples/` — Human-Only Prose Play Guides (Opt-In Only for AI Agents)
+# `docs/ttrpg-examples/` — Human-Only Prose Play Guides (Read-Off-Limits as Spec, Required Downstream Sync)
 
 > [!IMPORTANT]
-> **Opt-In Reading Rule for AI Agents & Research Subagents**:
-> This directory contains verbose, conversational, human-oriented play examples written to teach new Game Masters and players how *Satya* works at a table.
-> **DO NOT** automatically read, grep, summarize, or cite files in `docs/ttrpg-examples/` during coding, engine, AI GM, web, or rules-lookup tasks unless the user **explicitly instructs** you to create, read, review, or modify `docs/ttrpg-examples/`.
-> For terse, canonical mechanics and exact formulas, always read [`docs/ttrpg/`](../ttrpg/SUMMARY.md) and [`crates/satya-engine/`](../../crates/satya-engine/src/lib.rs).
+> **Read-vs-Sync Boundary for AI Agents & Research Subagents**:
+> This directory contains verbose, conversational, human-oriented play examples (`01–09`, `README.md`, `tabletop-melee-kit.html`) excluded from `STATIC_CHAPTERS` and PyLance RAG.
+> - **Never read or cite as a reference**: For canonical mechanics and exact formulas, always read [`docs/ttrpg/`](../ttrpg/SUMMARY.md) and [`crates/satya-engine/`](../../crates/satya-engine/src/lib.rs).
+> - **Always sync downstream on rule changes**: Whenever a task changes player-facing mechanics, skill names/trees, formulas, or combat/morale tables in `docs/ttrpg/` or `crates/satya-engine*`, use targeted `rg` on only the affected guide(s) (see the mapping table in [`.agents/skills/satya-rust-engine/SKILL.md`](../../.agents/skills/satya-rust-engine/SKILL.md)) and update them surgically following the rules below.
 
 ---
 

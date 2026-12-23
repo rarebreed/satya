@@ -6,43 +6,13 @@ pub use crate::views_notebook_gm::*;
 
 use leptos::prelude::*;
 
-/// Static table of Combat Stance reference rows (`(code, name, tc_label, windup_label, effect)`).
-const COMBAT_STANCE_TABLE_ROWS: &[(&str, &str, &str, &str, &str)] = &[
-    (
-        "MANEUVER",
-        "Melee: Maneuver / Probe",
-        "11 TC (4 decide + 7 act)",
-        "8 wind-up · 2 floor",
-        "INS/CRE/KIN; +1 defensive parry margin; D_cog & N>=4 compress TC_decide",
-    ),
-    (
-        "POWER",
-        "Melee: Heavy Power Strike",
-        "14 TC (3 decide + 11 act)",
-        "9 wind-up · 2 floor",
-        "FOR/SPD/MAS; +2 Wound Shock on hit; vulnerable to fast interrupts",
-    ),
-    (
-        "STABILITY",
-        "Melee: Defensive Guard / Stability",
-        "9 TC (3 decide + 6 act)",
-        "6 wind-up · 2 floor",
-        "KIN/INS/SPD; braced stance resists knockdown & boosts Guard Pool",
-    ),
-    (
-        "RANGED_AIMED",
-        "Ranged: Aimed Single Shot",
-        "12 TC (5 decide + 7 act)",
-        "9 wind-up · 2 floor",
-        "SIG/FOC/DEX; deliberate sight acquisition (-2 to -4 to TN)",
-    ),
-    (
-        "RANGED_SNAP",
-        "Ranged: Snap Shot",
-        "7 TC (2 decide + 5 act)",
-        "5 wind-up · 2 floor",
-        "SPD/DEX/ITU; rapid reaction shot (-2 precision penalty)",
-    ),
+const COMBAT_DRAWER_CATEGORIES: [satya_engine::CombatMoveCategory; 6] = [
+    satya_engine::CombatMoveCategory::Control,
+    satya_engine::CombatMoveCategory::Strike,
+    satya_engine::CombatMoveCategory::Intercept,
+    satya_engine::CombatMoveCategory::Maneuver,
+    satya_engine::CombatMoveCategory::RangedShot,
+    satya_engine::CombatMoveCategory::RangedManeuver,
 ];
 
 /// Renders the Combat Tracker, Rules Book, [`NotebookGmAndNpcPanes`], and Apache Iggy panes
@@ -50,7 +20,7 @@ const COMBAT_STANCE_TABLE_ROWS: &[(&str, &str, &str, &str, &str)] = &[
 #[component]
 pub fn NotebookReferencePanes() -> impl IntoView {
     view! {
-        // --- TAB 5: COMBAT TRACKER ---
+        // --- TAB 5: COMBAT TRACKER (SELECTABLE MELEE & RANGED WORKBENCH) ---
         <div
             id="notebook-pane-combat"
             role="tabpanel"
@@ -61,7 +31,24 @@ pub fn NotebookReferencePanes() -> impl IntoView {
         >
             <div class="pane-toolbar">
                 <div class="model-controls-row">
-                    <span class="subtitle">"Satya Count-Up Tick Timeline (1 Tick = 0.25s) · 30 Combat Techniques × TCF Triad"</span>
+                    <div class="combat-mode-toggle" role="group" aria-label="Combat Mode">
+                        <button
+                            id="combat-mode-btn-melee"
+                            type="button"
+                            class="btn btn-sm combat-mode-btn is-active"
+                            onclick="window.satyaSetCombatMode('melee')"
+                        >
+                            "Melee Combat"
+                        </button>
+                        <button
+                            id="combat-mode-btn-ranged"
+                            type="button"
+                            class="btn btn-sm combat-mode-btn"
+                            onclick="window.satyaSetCombatMode('ranged')"
+                        >
+                            "Ranged Firefight"
+                        </button>
+                    </div>
                     <label class="inline-label" for="ttrpg-stance">
                         <span>"Combat Action / Technique"</span>
                         <select
@@ -69,31 +56,42 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                             onchange="window.satyaOnCombatTrackerTechniqueChange()"
                         >
                             <option value="">"Non-Combat Task (TC 10)"</option>
-                            {COMBAT_STANCE_TABLE_ROWS
+                            {COMBAT_DRAWER_CATEGORIES
                                 .iter()
                                 .copied()
-                                .map(|(code, name, tc, _, _)| view! { <option value={code}>{format!("{name} ({tc})")}</option> })
-                                .collect_view()}
-                            {satya_engine::canonical_combat_technique_catalog()
-                                .iter()
-                                .map(|spec| {
-                                    let code = spec.id.as_str();
-                                    let label = format!(
-                                        "[{}] {} ({} TC = {}d + {}a)",
-                                        spec.category.label(),
-                                        spec.name,
-                                        spec.base_total_tc,
-                                        spec.base_tc_decide,
-                                        spec.base_tc_act,
-                                    );
-                                    view! { <option value={code}>{label}</option> }
+                                .map(|cat| {
+                                    let group_label = cat.label();
+                                    let opts = satya_engine::canonical_combat_technique_catalog()
+                                        .iter()
+                                        .filter(move |spec| spec.category == cat)
+                                        .map(|spec| {
+                                            let code = spec.id.as_str();
+                                            let label = format!(
+                                                "{} ({} TC = {}d + {}a)",
+                                                spec.name,
+                                                spec.base_total_tc,
+                                                spec.base_tc_decide,
+                                                spec.base_tc_act,
+                                            );
+                                            view! { <option value={code}>{label}</option> }
+                                        })
+                                        .collect_view();
+                                    view! { <optgroup label=group_label>{opts}</optgroup> }
                                 })
                                 .collect_view()}
                         </select>
                     </label>
                 </div>
                 <div class="btn-row-compact">
-                    <span id="combat-round-pill" class="pill pill-active">"Round 1 · Tick 0"</span>
+                    <span id="combat-round-pill" class="pill pill-active">"Window 1 · Tick 0 (0.00s)"</span>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-accent"
+                        onclick="window.satyaCommitPlannedCombatAction()"
+                        title="Advance clock by planned action's Effective TC"
+                    >
+                        "+Commit (+TC)"
+                    </button>
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
@@ -110,13 +108,372 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                     </button>
                     <button
                         type="button"
-                        class="btn btn-sm btn-accent"
+                        class="btn btn-sm btn-secondary"
                         onclick="window.satyaAdvanceCombatTick(0)"
                     >
                         "Reset Clock"
                     </button>
                 </div>
             </div>
+
+            <div
+                id="combat-tick-strip"
+                class="combat-tick-strip"
+                inner_html=satya_web::wasm_client::default_combat_tick_strip_html()
+            ></div>
+
+            <div id="combat-workbench-panel" class="combat-workbench-panel">
+                <div class="combat-triad-row">
+                    <label class="combat-field">
+                        <span>"Triad Preset"</span>
+                        <select
+                            id="combat-triad-preset"
+                            onchange="window.satyaOnCombatWorkbenchInput()"
+                        >
+                            <option value="balanced" selected>"Balanced (B / B / B)"</option>
+                            <option value="blitz_tempo">"Blitz Tempo (Max T)"</option>
+                            <option value="max_control">"Precision & Guard (Max C)"</option>
+                            <option value="heavy_force">"Heavy Force (Max F)"</option>
+                            <option value="custom">"Custom T / C / F"</option>
+                        </select>
+                    </label>
+                    <div class="combat-triad-stepper">
+                        <span class="combat-stepper-lbl">"Tempo (T)"</span>
+                        <div class="combat-stepper-ctrl">
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('t', -1)">"-"</button>
+                            <input
+                                id="combat-pool-tempo"
+                                type="number"
+                                min="0"
+                                max="30"
+                                value="6"
+                                oninput="window.satyaNudgeCombatTriad('t', 0)"
+                            />
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('t', 1)">"+"</button>
+                        </div>
+                    </div>
+                    <div class="combat-triad-stepper">
+                        <span class="combat-stepper-lbl">"Control (C)"</span>
+                        <div class="combat-stepper-ctrl">
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('c', -1)">"-"</button>
+                            <input
+                                id="combat-pool-control"
+                                type="number"
+                                min="0"
+                                max="30"
+                                value="6"
+                                oninput="window.satyaNudgeCombatTriad('c', 0)"
+                            />
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('c', 1)">"+"</button>
+                        </div>
+                    </div>
+                    <div class="combat-triad-stepper">
+                        <span class="combat-stepper-lbl">"Force (F)"</span>
+                        <div class="combat-stepper-ctrl">
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('f', -1)">"-"</button>
+                            <input
+                                id="combat-pool-force"
+                                type="number"
+                                min="0"
+                                max="30"
+                                value="6"
+                                oninput="window.satyaNudgeCombatTriad('f', 0)"
+                            />
+                            <button type="button" class="btn-chip" onclick="window.satyaNudgeCombatTriad('f', 1)">"+"</button>
+                        </div>
+                    </div>
+                    <label class="combat-field">
+                        <span>"Morale"</span>
+                        <select
+                            id="combat-morale-select"
+                            onchange="window.satyaOnCombatWorkbenchInput()"
+                        >
+                            {satya_engine::MoraleState::ALL
+                                .iter()
+                                .copied()
+                                .map(|m| {
+                                    let code = m.as_str();
+                                    let is_def = m == satya_engine::MoraleState::Steady;
+                                    let label = format!("{} ({:+} Pool)", m.label(), m.pool_modifier());
+                                    view! { <option value={code} selected=is_def>{label}</option> }
+                                })
+                                .collect_view()}
+                        </select>
+                    </label>
+                    <label class="combat-field combat-field-xs">
+                        <span>"CUF Rank"</span>
+                        <input
+                            id="combat-cuf-rank"
+                            type="number"
+                            min="0"
+                            max="6"
+                            value="1"
+                            oninput="window.satyaOnCombatWorkbenchInput()"
+                        />
+                    </label>
+                    <label class="combat-check">
+                        <input
+                            id="combat-unoriented-crisis"
+                            type="checkbox"
+                            onchange="window.satyaOnCombatWorkbenchInput()"
+                        />
+                        <span>"Crisis Shock"</span>
+                    </label>
+                </div>
+
+                <div id="combat-melee-panel" class="combat-mode-subpanel" style="display: flex;">
+                    <div class="combat-sub-section">
+                        <span class="combat-sub-label">"Standing + Ground Measure:"</span>
+                        <div class="combat-measure-ladder">
+                            {satya_engine::MeasureBand::ALL
+                                .iter()
+                                .copied()
+                                .map(|m| {
+                                    let code = m.as_str();
+                                    let id = format!("combat-measure-btn-{code}");
+                                    let js_arg = format!("window.satyaSetCombatMeasure('{code}')");
+                                    let mut cls = String::from("btn-chip combat-measure-btn");
+                                    if m.is_ground() {
+                                        cls.push_str(" is-ground");
+                                    }
+                                    if m == satya_engine::MeasureBand::Pocket {
+                                        cls.push_str(" is-active");
+                                    }
+                                    view! {
+                                        <button id={id} type="button" class={cls} onclick={js_arg}>
+                                            {m.label()}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
+                    </div>
+
+                    <div class="combat-workbench-grid">
+                        <div class="combat-posture-grid" role="group" aria-label="Combat Posture">
+                            {satya_engine::CombatPostureMode::ALL
+                                .iter()
+                                .copied()
+                                .map(|p| {
+                                    let code = p.as_str();
+                                    let id = format!("combat-posture-btn-{code}");
+                                    let js_arg = format!("window.satyaSetCombatPosture('{code}')");
+                                    let spec = p.spec();
+                                    let cls = if p == satya_engine::CombatPostureMode::Neutral {
+                                        "combat-posture-btn is-active"
+                                    } else {
+                                        "combat-posture-btn"
+                                    };
+                                    let stats = format!(
+                                        "G {:+} · R {:+} · TC {:+}{}",
+                                        spec.guard_mod,
+                                        spec.root_mod,
+                                        spec.attack_tc_mod,
+                                        if spec.armed_reflex_counter { " · Counter" } else { "" },
+                                    );
+                                    view! {
+                                        <button id={id} type="button" class={cls} onclick={js_arg}>
+                                            <strong>{p.label()}</strong>
+                                            <span>{stats}</span>
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
+                        <div class="combat-opening-row">
+                            <span class="combat-sub-label">"Opening (Suki):"</span>
+                            {satya_engine::OpeningTier::ALL
+                                .iter()
+                                .copied()
+                                .map(|o| {
+                                    let code = o.as_str();
+                                    let id = format!("combat-opening-btn-{code}");
+                                    let js_arg = format!("window.satyaSetCombatOpening('{code}')");
+                                    let cls = if o == satya_engine::OpeningTier::None {
+                                        "btn-chip combat-opening-btn is-active"
+                                    } else {
+                                        "btn-chip combat-opening-btn"
+                                    };
+                                    view! {
+                                        <button id={id} type="button" class={cls} onclick={js_arg}>
+                                            {o.label()}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                            <label class="combat-field">
+                                <span>"Ground Role"</span>
+                                <select
+                                    id="combat-ground-role"
+                                    onchange="window.satyaOnCombatWorkbenchInput()"
+                                >
+                                    {satya_engine::GroundRole::ALL
+                                        .iter()
+                                        .copied()
+                                        .map(|g| {
+                                            let code = g.as_str();
+                                            let is_def = g == satya_engine::GroundRole::Standing;
+                                            view! { <option value={code} selected=is_def>{g.label()}</option> }
+                                        })
+                                        .collect_view()}
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="combat-workbench-row">
+                        <label class="combat-field">
+                            <span>"Melee Weapon"</span>
+                            <select
+                                id="combat-melee-weapon"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                <option value="" selected>"Unarmed (Natural Weapons)"</option>
+                                {satya_engine::MELEE_WEAPON_CATALOG
+                                    .iter()
+                                    .map(|w| {
+                                        let code = w.id.as_str();
+                                        let label = format!("{} (Rch {}-{})", w.name, w.min_reach, w.max_reach);
+                                        view! { <option value={code}>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="combat-field">
+                            <span>"Grip"</span>
+                            <select
+                                id="combat-weapon-grip"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                {satya_engine::WeaponGripMode::ALL
+                                    .iter()
+                                    .copied()
+                                    .map(|g| {
+                                        let code = g.as_str();
+                                        let is_def = g == satya_engine::WeaponGripMode::OneHanded;
+                                        view! { <option value={code} selected=is_def>{g.label()}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="combat-field">
+                            <span>"Martial Style"</span>
+                            <select
+                                id="combat-martial-style"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                <option value="" selected>"Any / Unrestricted"</option>
+                                {satya_engine::canonical_martial_styles()
+                                    .iter()
+                                    .map(|s| {
+                                        let code = s.id.as_str();
+                                        let label = if s.ground_trained {
+                                            format!("{} [Ground]", s.name)
+                                        } else {
+                                            s.name.to_string()
+                                        };
+                                        view! { <option value={code}>{label}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="combat-field combat-field-sm">
+                            <span>"Elevation"</span>
+                            <select
+                                id="combat-elevation"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                <option value="-1.5">"-1.5m Uphill"</option>
+                                <option value="0" selected>"0m Level"</option>
+                                <option value="1.5">"+1.5m High (+1 Rch)"</option>
+                            </select>
+                        </label>
+                        <label class="combat-field combat-field-xs">
+                            <span>"Opp R_eff"</span>
+                            <input
+                                id="combat-opp-reach"
+                                type="number"
+                                min="0"
+                                max="14"
+                                value="2"
+                                oninput="window.satyaOnCombatWorkbenchInput()"
+                            />
+                        </label>
+                        <label class="combat-field combat-field-xs">
+                            <span>"Opp Guard"</span>
+                            <input
+                                id="combat-def-guard"
+                                type="number"
+                                min="0"
+                                max="25"
+                                value="7"
+                                oninput="window.satyaOnCombatWorkbenchInput()"
+                            />
+                        </label>
+                        <label class="combat-check">
+                            <input
+                                id="combat-poised-opp"
+                                type="checkbox"
+                                checked
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            />
+                            <span>"Poised Opp"</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="combat-ranged-panel" class="combat-mode-subpanel" style="display: none;">
+                    <div class="combat-workbench-row">
+                        <label class="combat-field">
+                            <span>"Firearm Platform"</span>
+                            <select
+                                id="combat-firearm-preset"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                {satya_engine::CANONICAL_FIREARM_PRESETS
+                                    .iter()
+                                    .map(|(id, spec)| {
+                                        let is_def = *id == "hk416_carbine_556";
+                                        view! { <option value={*id} selected=is_def>{spec.name}</option> }
+                                    })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label class="combat-field combat-field-sm">
+                            <span>"Distance (m)"</span>
+                            <input
+                                id="combat-ranged-distance"
+                                type="number"
+                                min="0"
+                                max="2000"
+                                value="25"
+                                oninput="window.satyaOnCombatWorkbenchInput()"
+                            />
+                        </label>
+                        <label class="combat-field">
+                            <span>"Target Cover"</span>
+                            <select
+                                id="combat-ranged-cover"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            >
+                                <option value="0" selected>"0 · Open Target"</option>
+                                <option value="2">"+2 Δ_ext · Partial / Foliage"</option>
+                                <option value="4">"+4 Δ_ext · Hard Cover"</option>
+                                <option value="6">"+6 Δ_ext · Micro-Exposure / Slit"</option>
+                            </select>
+                        </label>
+                        <label class="combat-check">
+                            <input
+                                id="combat-ranged-braced"
+                                type="checkbox"
+                                onchange="window.satyaOnCombatWorkbenchInput()"
+                            />
+                            <span>"Braced (-3 Recoil R)"</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
             <div
                 id="combat-action-mode-readout"
                 class="ttrpg-odds-readout combat-action-mode-card"
@@ -129,61 +486,11 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                     <span class="pill pill-muted">"Join or create a session to populate active combatants."</span>
                 </div>
             </div>
-            <div class="metrics-table-wrap">
-                <table class="metrics-table">
-                    <thead>
-                        <tr>
-                            <th>"Category / Technique (What You Do)"</th>
-                            <th>"Base TC (TC_decide + TC_act)"</th>
-                            <th>"Floor / Impact"</th>
-                            <th>"TCF Triad Execution (Tempo / Control / Force)"</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {COMBAT_STANCE_TABLE_ROWS
-                            .iter()
-                            .copied()
-                            .map(|(_, stance_name, tc_label, windup, effect)| {
-                                view! {
-                                    <tr>
-                                        <td><strong>{stance_name}</strong></td>
-                                        <td><span class="mono">{tc_label}</span></td>
-                                        <td>{windup}</td>
-                                        <td>{effect}</td>
-                                    </tr>
-                                }
-                            })
-                            .collect_view()}
-                        {satya_engine::canonical_combat_technique_catalog()
-                            .iter()
-                            .map(|spec| {
-                                let name_col = format!("{}: {}", spec.category.label(), spec.name);
-                                let tc_col = format!(
-                                    "{} TC ({} decide + {} act)",
-                                    spec.base_total_tc,
-                                    spec.base_tc_decide,
-                                    spec.base_tc_act,
-                                );
-                                let floor_col = format!(
-                                    "{} floor · {:.2}× POW (Guard {:+}, Root {:+})",
-                                    spec.min_floor_ticks,
-                                    spec.pow_multiplier,
-                                    spec.guard_mod,
-                                    spec.root_mod,
-                                );
-                                view! {
-                                    <tr>
-                                        <td><strong>{name_col}</strong></td>
-                                        <td><span class="mono">{tc_col}</span></td>
-                                        <td>{floor_col}</td>
-                                        <td>{spec.tcf_interplay_notes}</td>
-                                    </tr>
-                                }
-                            })
-                            .collect_view()}
-                    </tbody>
-                </table>
-            </div>
+            <div
+                id="combat-technique-catalog-wrap"
+                class="metrics-table-wrap"
+                inner_html=satya_web::wasm_client::default_combat_technique_catalog_html()
+            ></div>
         </div>
 
         // --- TAB 6: SATYA TTRPG RULES BOOK ---

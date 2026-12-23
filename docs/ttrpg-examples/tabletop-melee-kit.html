@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Satya Tabletop Melee &amp; OODA Kit — 4-Page Printable Pen-and-Paper Aid</title>
+  <title>Satya Tabletop Melee &amp; OODA Kit — 5-Page Printable Pen-and-Paper Aid</title>
   <style>
     :root {
       --ink: #141619;
@@ -755,6 +755,122 @@
       border-radius: 2px;
     }
 
+    /* Page 5: Measure Matrix, Reach Ruler & Guard-Exposure Slide-Rule */
+    table.matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 6.45pt;
+      line-height: 1.12;
+    }
+
+    table.matrix-table th,
+    table.matrix-table td {
+      border: 1px solid var(--soft-line);
+      padding: 1.8px 3px;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    table.matrix-table th {
+      background: var(--ink);
+      color: #fff;
+      font-size: 6.2pt;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    table.matrix-table td.tech-col,
+    table.matrix-table th.tech-col {
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    table.matrix-table tr.cat-row td {
+      background: var(--tint-dark);
+      font-weight: 800;
+      text-align: left;
+      text-transform: uppercase;
+      font-size: 6.2pt;
+      letter-spacing: 0.04em;
+    }
+
+    table.matrix-table td.cell-ban {
+      background: #e5e7eb;
+      color: #4b5563;
+      font-weight: 700;
+    }
+
+    table.matrix-table td.cell-blitz {
+      background: #f3f4f6;
+      font-weight: 800;
+    }
+
+    .ruler-box {
+      border: 1.5px solid var(--ink);
+      border-radius: 4px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #fff;
+    }
+
+    .ruler-track {
+      display: grid;
+      border-top: 1.5px solid var(--ink);
+      border-left: 1.5px solid var(--ink);
+    }
+
+    .ruler-track.reach-13 {
+      grid-template-columns: repeat(13, 1fr);
+    }
+
+    .ruler-track.guard-21 {
+      grid-template-columns: repeat(21, 1fr);
+    }
+
+    .ruler-cell {
+      border-right: 1px solid var(--soft-line);
+      border-bottom: 1.5px solid var(--ink);
+      height: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 7.4pt;
+    }
+
+    .ruler-cell.major {
+      border-right: 2px solid var(--ink);
+      background: var(--tint);
+      font-weight: 900;
+    }
+
+    .beat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .beat-card {
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      padding: 4px 6px;
+      font-size: 6.9pt;
+      line-height: 1.22;
+      background: var(--tint);
+    }
+
+    .beat-card strong {
+      display: block;
+      font-size: 7.2pt;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--soft-line);
+      padding-bottom: 2px;
+      margin-bottom: 2px;
+    }
+
     @page {
       size: letter portrait;
       margin: 0.32in;
@@ -791,7 +907,7 @@
   <!-- SCREEN-ONLY TOOLBAR -->
   <div class="toolbar no-print">
     <div>
-      <div class="toolbar-title">SATYA TTRPG — TABLETOP MELEE &amp; OODA KIT (4 PAGES)</div>
+      <div class="toolbar-title">SATYA TTRPG — TABLETOP MELEE &amp; OODA KIT (5 PAGES)</div>
       <div class="toolbar-sub">Print at 100% scale (Letter or A4) with Background Graphics ON. Print Page 2 once per fighter + GM.</div>
     </div>
     <div class="toolbar-actions">
@@ -1404,6 +1520,204 @@
           <svg viewBox="-79 -79 158 158" class="pocket-svg-top" id="pocketTopB" aria-label="Fighter B Morale & OODA Top"></svg>
           <div class="small-note"><strong>FIGHTER B TOP</strong> (Cut Wedge)</div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 5: LEGALITY MATRIX, REACH RULER & GUARD-EXPOSURE SLIDE-RULE      -->
+  <!-- ===================================================================== -->
+  <section class="sheet">
+    <div class="sheet-header">
+      <h1>Page 5 · Melee Legality Matrix, Reach Ruler &amp; Guard-Exposure Slide-Rule</h1>
+      <span class="sheet-tag">Zero-Mental-Math Print Reference &middot; Clips or Counters</span>
+    </div>
+
+    <!-- 1. 22 x 7 Measure x Technique Legality Matrix -->
+    <div>
+      <h2>1. Measure &times; Technique Legality Matrix (Exact Engine Rules)</h2>
+      <table class="matrix-table" aria-label="22 by 7 Measure Legality Matrix">
+        <thead>
+          <tr>
+            <th class="tech-col">Technique</th>
+            <th>TC</th>
+            <th>Cmt</th>
+            <th>G / R</th>
+            <th>0 Out</th>
+            <th>1 Outer</th>
+            <th>2 Pocket</th>
+            <th>3 Clinch</th>
+            <th>4 Grd-N</th>
+            <th>5 Grd-Adv (T/B)</th>
+            <th>6 Grd-Dom (T/B)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="cat-row"><td colspan="11">Control / Grappling (7)</td></tr>
+          <tr>
+            <td class="tech-col"><strong>Grab</strong></td><td>7</td><td>1</td><td>+0/+1</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Disarm</strong> <span class="gate-tag">G</span></td><td>8</td><td>2</td><td>+0/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check; (R3+ +4)</td><td>&check; (R3+&times;)</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Takedown</strong></td><td>9</td><td>3</td><td>-1/+1</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Throw</strong> <span class="gate-tag">G</span></td><td>9</td><td>3</td><td>+1/+1</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Trap</strong> <span class="gate-tag">G</span></td><td>7</td><td>1</td><td>+1/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check; (R3+ +4)</td><td>&check; (R3+&times;)</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Lock</strong> <span class="gate-tag">G</span></td><td>9</td><td>2</td><td>+0/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>&check; / B*</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Push</strong></td><td>7</td><td>2</td><td>+0/+1</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check; (R3+ +4)</td><td>&check; (R3+&times;)</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+
+          <tr class="cat-row"><td colspan="11">Unarmed Strikes (5)</td></tr>
+          <tr>
+            <td class="tech-col"><strong>Punch</strong></td><td>7</td><td>2</td><td>+0/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Elbow</strong></td><td>6</td><td>1</td><td>+1/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Knee</strong></td><td>7</td><td>2</td><td>+0/-1</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Kick</strong></td><td>9</td><td>3</td><td>-1/-2</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Head Butt</strong></td><td>5</td><td>1</td><td>+0/+1</td>
+            <td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td class="cell-ban">&times;</td><td>&check;</td><td>&check;</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+
+          <tr class="cat-row"><td colspan="11">Armed Strikes (2) — Weapon Max Reach Rules Apply</td></tr>
+          <tr>
+            <td class="tech-col"><strong>Thrust</strong> <em>(Arm)</em></td><td>W-1</td><td>1</td><td>+1/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check; (R3+ +4)</td><td>&check; (R3+&times;)</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Swing</strong> <em>(Arm)</em></td><td>W+1</td><td>3</td><td>-1/+0</td>
+            <td class="cell-ban">&times;</td><td class="cell-blitz">&#9889;</td><td>&check;</td><td>&check; (R3+&times;)</td><td>&check; (R3+&times;)</td><td>T&check; / B&times;</td><td>T&check; / B&times;</td>
+          </tr>
+
+          <tr class="cat-row"><td colspan="11">Intercepts (3 · 0 Exposure) &amp; Maneuvers (5 · 0 Exposure) — Legal in All Measures</td></tr>
+          <tr>
+            <td class="tech-col"><strong>Block</strong></td><td>6</td><td>0</td><td>+2/+1</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Parry</strong> <span class="gate-tag">G</span></td><td>6</td><td>0</td><td>+3/+0</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Counter</strong> <span class="gate-tag">G</span></td><td>6</td><td>0</td><td>+2/+1</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Feint</strong> <span class="gate-tag">G</span></td><td>5</td><td>0</td><td>+1/+0</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Dodge</strong></td><td>6</td><td>0</td><td>+1/-1</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Escape</strong></td><td>7</td><td>0</td><td>+1/+0</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Probe</strong></td><td>5</td><td>0</td><td>+2/+0</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+          <tr>
+            <td class="tech-col"><strong>Root</strong></td><td>6</td><td>0</td><td>+1/+4</td>
+            <td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check;</td><td>&check; / &check;</td><td>&check; / &check;</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="small-note" style="margin-top:3px;">
+        <strong>Key:</strong> <span class="gate-tag">G</span> Locked if untrained · <strong>&check;</strong> Clean · <strong>&times;</strong> Forbidden · <strong>&#9889;</strong> Clean if <span class="mono">R_eff &ge; Def R_eff</span>, else triggers <strong>ReachBlitzStopHit</strong> (<span class="mono">Clean</span> counter)! · <strong>R3+ +4 / &times;</strong> Reach 3+ weapon crowded (+4 &Delta;_ext) or banned · <strong>B*</strong> Bottom <span class="mono">Lock</span> only off Counter-Opening · <strong>Grd-Adv:</strong> Top -2 / Bot +2 &Delta;_ext · <strong>Grd-Dom:</strong> Top -4 &Delta;_ext + <strong>Clean Suki</strong> / Bot +4 &Delta;_ext.
+      </div>
+    </div>
+
+    <!-- 2. Effective Reach Comparison Ruler -->
+    <div>
+      <h2>2. Effective Reach (R_eff) Comparison Ruler (Clip Both Fighters Here for Outer Edge Checks)</h2>
+      <div class="ruler-box">
+        <div class="small-note" style="display:flex; justify-content:space-between; gap:8px;">
+          <span><strong>Formula:</strong> <span class="mono">R_eff = (2 &times; Tier) + trunc((HGT - 1.75m)/0.15m) + floor((KIN - 10)/4) [+1 if &ge;1.5m uphill]</span></span>
+          <span><strong>Outer Edge:</strong> If <span class="mono">Att R_eff &lt; Def R_eff</span> &rarr; <strong>ReachBlitzStopHit</strong>!</span>
+        </div>
+        <div class="ruler-track reach-13" aria-label="Effective Reach Ruler 0 to 12">
+          <div class="ruler-cell major">0</div><div class="ruler-cell">1</div><div class="ruler-cell major">2</div><div class="ruler-cell">3</div><div class="ruler-cell major">4</div>
+          <div class="ruler-cell">5</div><div class="ruler-cell major">6</div><div class="ruler-cell">7</div><div class="ruler-cell major">8</div><div class="ruler-cell">9</div>
+          <div class="ruler-cell major">10</div><div class="ruler-cell">11</div><div class="ruler-cell major">12</div>
+        </div>
+        <div class="small-note" style="display:flex; justify-content:space-between; gap:6px;">
+          <span><strong>1:</strong> 1.60m Jab</span>
+          <span><strong>2:</strong> 1.75m Punch</span>
+          <span><strong>3:</strong> 1.95m Punch / 1.75m Kick</span>
+          <span><strong>4:</strong> Baton / Knife (1.75m)</span>
+          <span><strong>6:</strong> Sword / Cane</span>
+          <span><strong>8–10:</strong> Bo Staff / Spear (Keep-Out +4)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Guard vs. Commitment Exposure Paperclip Slide-Rule -->
+    <div>
+      <h2>3. Guard vs. Commitment Exposure Paperclip Slide-Rule (Clip Guard &rarr; Step Left by Exposure)</h2>
+      <div class="ruler-box">
+        <div class="small-note">
+          <strong>Step 1:</strong> Clip paperclip on <strong>Start Guard</strong> = <span class="mono">C + Guard_tech + Guard_wpn + Guard_posture</span>. &nbsp;
+          <strong>Step 2:</strong> Count <strong>LEFT</strong> by <span class="mono">Exposure = BaseCommit (1/2/3) + max(0, F - B) + [+2 Naked]</span> (<strong>&divide;2</strong> rounded down if <strong>Clean Suki</strong>; <strong>0</strong> if Intercept/Maneuver). &nbsp;
+          <strong>Step 3:</strong> Read <strong>PAG</strong> under clip!
+        </div>
+        <div class="ruler-track guard-21" aria-label="Guard and Exposure Ruler 0 to 20">
+          <div class="ruler-cell major">0</div><div class="ruler-cell">1</div><div class="ruler-cell">2</div><div class="ruler-cell">3</div><div class="ruler-cell">4</div>
+          <div class="ruler-cell major">5</div><div class="ruler-cell">6</div><div class="ruler-cell">7</div><div class="ruler-cell">8</div><div class="ruler-cell">9</div>
+          <div class="ruler-cell major">10</div><div class="ruler-cell">11</div><div class="ruler-cell">12</div><div class="ruler-cell">13</div><div class="ruler-cell">14</div>
+          <div class="ruler-cell major">15</div><div class="ruler-cell">16</div><div class="ruler-cell">17</div><div class="ruler-cell">18</div><div class="ruler-cell">19</div>
+          <div class="ruler-cell major">20</div>
+        </div>
+        <div class="small-note">
+          <strong>Counter Trigger:</strong> If Strike/Control <strong>Misses</strong> (or <strong>Naked Graze</strong> with <span class="mono">Margin=1, Exp&ge;4</span>) against armed Neutral/Defensive defender and <span class="mono">Def Guard &gt; Att PAG</span> &rarr; <strong>Reflex Counter</strong> (<span class="mono">Clean</span> on Miss, <span class="mono">Minor</span> on Graze) + <strong>Seize Initiative</strong> (<span class="mono">Def Guard - Att PAG</span> ticks; <strong>2&times;</strong> on <strong>Parry</strong>)!
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Compact 4-Beat Exchange Checklist -->
+    <div class="beat-strip">
+      <div class="beat-card">
+        <strong>1. Posture &amp; Morale</strong>
+        Check Morale caps (<span class="mono">Rage</span>&rarr;Agg, <span class="mono">Panic</span>&rarr;Dis). Free Posture swap on Maneuver (<span class="mono">2t</span> standalone, <span class="mono">1t</span> if <span class="mono">D_cog&ge;14/N&ge;4</span>).
+      </div>
+      <div class="beat-card">
+        <strong>2. Measure &amp; Reach</strong>
+        Check Matrix row &times; Measure rung. Compare clips on Reach Ruler at <strong>Outer Edge</strong> (<span class="mono">&#9889;</span> = Blitz Stop-Hit if shorter).
+      </div>
+      <div class="beat-card">
+        <strong>3. Technique &amp; T / C / F</strong>
+        Secretly split <span class="mono">P_eff</span> beads &rarr; reveal &amp; check <strong>Interrupt</strong> on OODA Clock (<span class="mono">Start + Effective TC</span>).
+      </div>
+      <div class="beat-card">
+        <strong>4. Exposure &amp; Counters</strong>
+        Slide Guard clip left &rarr; read <strong>PAG</strong> &rarr; check Naked/Miss Counter &amp; award <strong>Minor / Clean Suki</strong> chip + Exertion!
       </div>
     </div>
   </section>

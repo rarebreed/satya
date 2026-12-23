@@ -16,8 +16,8 @@
 use crate::wasm_client::notebook::{NotebookTab, ReaderSourceMode};
 use crate::wasm_client::workspace_drawers::FloatingPaneKind;
 use satya_engine::{
-    CombatPostureMode, CombatTechniqueId, MartialStyleId, MeasureBand, OpeningTier,
-    TechniqueAccessStatus, Triad,
+    CombatPostureMode, CombatTechniqueId, GroundRole, MartialStyleId, MeasureBand, MeleeWeaponId,
+    MoraleState, OpeningTier, TechniqueAccessStatus, Triad, WeaponGripMode,
 };
 use satya_schema::{
     AccountQuotaUsage, AuthSuccessResponse, CampaignLoreChapterSummary, CampaignSummary,
@@ -90,22 +90,98 @@ pub enum SessionSelectionKey {
 /// Canonical temporal granularity across the UI and engine (`1 Tick = 0.25s`, `20 Ticks = 5.0s`).
 pub const SECONDS_PER_TICK: f64 = 0.25;
 
+/// Active workbench mode inside `#notebook-pane-combat` (`Melee` vs. `Ranged`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CombatTabMode {
+    #[default]
+    Melee,
+    Ranged,
+}
+
+impl CombatTabMode {
+    /// Canonical lowercase DOM/wire identifier (`"melee"` or `"ranged"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Melee => "melee",
+            Self::Ranged => "ranged",
+        }
+    }
+
+    /// Parses `"melee"` / `"ranged"` (case-insensitive), defaulting to `Melee`.
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        if raw.trim().eq_ignore_ascii_case("ranged") {
+            Self::Ranged
+        } else {
+            Self::Melee
+        }
+    }
+}
+
+/// Interactive Combat Tracker workbench state (`#notebook-pane-combat`) holding Melee & Ranged
+/// geometry, weapon/ballistics selections, Morale, and Coolness Under Fire (`CUF`) context.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CombatWorkbenchState {
+    pub mode: CombatTabMode,
+    pub morale_state: MoraleState,
+    pub effective_cuf_n: usize,
+    pub is_unoriented_crisis: bool,
+    pub ground_role: GroundRole,
+    pub melee_weapon: Option<MeleeWeaponId>,
+    pub weapon_grip: WeaponGripMode,
+    pub elevation_diff_m: f64,
+    pub opponent_reach_index: i32,
+    pub defender_guard_ref: i32,
+    pub is_poised_opponent: bool,
+    pub firearm_preset_id: String,
+    pub ranged_distance_m: f64,
+    pub ranged_braced: bool,
+    pub ranged_cover_mod: i32,
+}
+
+impl Default for CombatWorkbenchState {
+    fn default() -> Self {
+        Self {
+            mode: CombatTabMode::Melee,
+            morale_state: MoraleState::Steady,
+            effective_cuf_n: 1,
+            is_unoriented_crisis: false,
+            ground_role: GroundRole::Standing,
+            melee_weapon: None,
+            weapon_grip: WeaponGripMode::OneHanded,
+            elevation_diff_m: 0.0,
+            opponent_reach_index: 2,
+            defender_guard_ref: 7,
+            is_poised_opponent: true,
+            firearm_preset_id: "hk416_carbine_556".to_string(),
+            ranged_distance_m: 25.0,
+            ranged_braced: false,
+            ranged_cover_mod: 0,
+        }
+    }
+}
+
 /// Snapshot of the player's currently planned Action Mode and Tactical Triad (`Tempo` / `Control` / `Force`)
 /// shared between `#ttrpg-drawer` (`Task Resolution & Action Pool`) and `#notebook-pane-combat` (`Combat Tracker`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedCombatActionState {
     /// Selected [`CombatTechniqueId`] when a combat technique is active; `None` for Non-Combat.
     pub technique: Option<CombatTechniqueId>,
+    /// Active Combat Tab domain (`Melee` vs. `Ranged`).
+    pub combat_mode: CombatTabMode,
     /// Planned Tactical Triad (`Tempo` / `Control` / `Force`) allocation.
     pub triad: Triad,
     /// Character's effective Tactical Pool (`P_eff`) for the active parameters.
     pub p_eff: i32,
     /// Effective Count-Up Tick cost (`effective_tc`) when a combat technique is active.
     pub effective_tc: Option<i32>,
-    /// Whether the planned `T / C / F` split respects `P_eff`, aspect caps, Measure, and Style Curriculum.
+    /// Whether the planned `T / C / F` split respects `P_eff`, aspect caps, Measure, Morale, and Style Curriculum.
     pub valid: bool,
     /// Tactical Triad archetype descriptor (e.g. `"Balanced"`, `"Blitz Tempo"`).
     pub archetype_label: Option<String>,
+    /// Active [`MoraleState`] governing pool deltas, Triad clamps, and OODA modifiers.
+    pub morale_state: MoraleState,
     /// Active close-quarters [`CombatPostureMode`] (`Neutral` default).
     pub posture: CombatPostureMode,
     /// Active Standing + Ground [`MeasureBand`] (`Pocket` default).
@@ -120,6 +196,10 @@ pub struct PlannedCombatActionState {
     pub post_action_guard: Option<i32>,
     /// Structural Commitment Exposure incurred by the planned strike/control (`0` for Intercept/Maneuver).
     pub commitment_exposure: i32,
+    /// True when an `OuterEdge` strike has lower `R_eff` than the defender and triggers `ReachBlitzStopHit`.
+    pub reach_blitz_warning: bool,
+    /// True when the planned technique is disallowed in the current `MeasureBand` / `GroundRole`.
+    pub measure_illegal: bool,
 }
 
 impl PlannedCombatActionState {
@@ -140,11 +220,13 @@ impl Default for PlannedCombatActionState {
     fn default() -> Self {
         Self {
             technique: None,
+            combat_mode: CombatTabMode::Melee,
             triad: Triad::new(7, 7, 7),
             p_eff: 0,
             effective_tc: None,
             valid: true,
             archetype_label: None,
+            morale_state: MoraleState::Steady,
             posture: CombatPostureMode::Neutral,
             measure: MeasureBand::Pocket,
             opening: OpeningTier::None,
@@ -152,6 +234,8 @@ impl Default for PlannedCombatActionState {
             style_access: TechniqueAccessStatus::Unlocked,
             post_action_guard: None,
             commitment_exposure: 0,
+            reach_blitz_warning: false,
+            measure_illegal: false,
         }
     }
 }
@@ -421,6 +505,8 @@ pub struct SatyaWasmState {
     pub ttrpg_odds_table_expanded: bool,
     /// Planned Action Mode and `T / C / F` allocation synchronized between Task Resolution and Combat Tracker.
     pub planned_combat_action: PlannedCombatActionState,
+    /// Rich Melee/Ranged workbench selections inside `#notebook-pane-combat`.
+    pub combat_workbench: CombatWorkbenchState,
     /// Solo Co-GM optional Spoiler Shield (`false` by default = full Co-GM access; `true` = player-safe view).
     pub solo_spoiler_shield: bool,
     /// Active campaign pack name reported by `/api/sessions/:id/npcs` (e.g. `"awakened"`).
@@ -504,6 +590,7 @@ impl Default for SatyaWasmState {
             character_sheet: crate::wasm_client::character_sheet::CharacterSheetState::default(),
             ttrpg_odds_table_expanded: false,
             planned_combat_action: PlannedCombatActionState::default(),
+            combat_workbench: CombatWorkbenchState::default(),
             solo_spoiler_shield: false,
             campaign_pack_name: "awakened".to_string(),
             campaign_npcs: Vec::new(),
