@@ -211,75 +211,111 @@ pub fn satya_toggle_map_inspect_mode() {
     sync_hover_tooltip_dom();
 }
 
+const HOVER_POINT_EPSILON_M: f32 = 0.001;
+
+/// Which UI/render targets need updating after applying a continuous hover point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HoverUpdateOutcome {
+    pub hud_dirty: bool,
+    pub redraw_2d_overlay: bool,
+    pub redraw_3d_wgpu: bool,
+}
+
+pub(crate) fn apply_hover_map_point(
+    ui: &mut TacticalMapUiState,
+    x_m: f32,
+    y_m: f32,
+    allow_ctrl_aim: bool,
+) -> HoverUpdateOutcome {
+    let (bw, bh) = ui.map.board_size_m();
+    if !x_m.is_finite() || !y_m.is_finite() || x_m < 0.0 || y_m < 0.0 || x_m > bw || y_m > bh {
+        let had = ui.hovered_point_m.is_some() || ui.hover_inspection.is_some();
+        ui.hovered_point_m = None;
+        ui.hovered_cell = None;
+        ui.hover_inspection = None;
+        if had {
+            ui.recompute_hover_los();
+            return HoverUpdateOutcome {
+                hud_dirty: true,
+                redraw_2d_overlay: ui.view_battlemap,
+                redraw_3d_wgpu: !ui.view_battlemap,
+            };
+        }
+        return HoverUpdateOutcome {
+            hud_dirty: false,
+            redraw_2d_overlay: false,
+            redraw_3d_wgpu: false,
+        };
+    }
+    let cell_m = ui.map.cell_size_m().max(0.25);
+    let cell = (
+        (x_m / cell_m)
+            .floor()
+            .clamp(0.0, (ui.map.grid_width - 1) as f32) as i32,
+        (y_m / cell_m)
+            .floor()
+            .clamp(0.0, (ui.map.grid_height - 1) as f32) as i32,
+    );
+    let point_moved = ui
+        .hovered_point_m
+        .is_none_or(|(px, py)| (px - x_m).hypot(py - y_m) >= HOVER_POINT_EPSILON_M);
+    let prev_ref = ui.hover_inspection.as_ref().map(|i| i.target_ref.clone());
+    let next_ins = compute_hover_inspection(ui, x_m, y_m);
+    let next_ref = next_ins.as_ref().map(|i| i.target_ref.clone());
+    let ref_changed = prev_ref != next_ref;
+
+    ui.hovered_point_m = Some((x_m, y_m));
+    ui.hovered_cell = Some(cell);
+    ui.hover_inspection = next_ins;
+    let mut aim_changed = false;
+    if ui.ctrl_aim_held
+        && allow_ctrl_aim
+        && let Some(sel_id) = ui.selected_entity_id.as_deref()
+        && ui.map.token_floor(sel_id) == ui.map.active_floor
+        && let Some(tok) = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)
+    {
+        let origin_m = ui.map.token_pos_m(tok);
+        if let Some(deg) = facing_deg_toward_point(origin_m, (x_m, y_m))
+            && set_selected_token_facing_local(ui, deg).is_some()
+        {
+            ui.ctrl_aim_dirty = true;
+            aim_changed = true;
+        }
+    }
+    if point_moved || ref_changed || aim_changed {
+        ui.recompute_hover_los();
+        HoverUpdateOutcome {
+            hud_dirty: true,
+            redraw_2d_overlay: ui.view_battlemap,
+            redraw_3d_wgpu: !ui.view_battlemap,
+        }
+    } else {
+        HoverUpdateOutcome {
+            hud_dirty: false,
+            redraw_2d_overlay: false,
+            redraw_3d_wgpu: false,
+        }
+    }
+}
+
 /// Updates continuous hover inspection at `(x_m, y_m)`.
 #[wasm_bindgen]
 pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32) {
-    let (redraw_overlay, redraw_wgpu) = with_map_ui_mut(|ui| {
-        let (bw, bh) = ui.map.board_size_m();
-        if !x_m.is_finite() || !y_m.is_finite() || x_m < 0.0 || y_m < 0.0 || x_m > bw || y_m > bh {
-            let had = ui.hovered_point_m.is_some();
-            ui.hovered_point_m = None;
-            ui.hovered_cell = None;
-            ui.hover_inspection = None;
-            if had {
-                ui.recompute_overlays();
-            }
-            return (had, false);
-        }
-        let cell_m = ui.map.cell_size_m().max(0.25);
-        let cell = (
-            (x_m / cell_m)
-                .floor()
-                .clamp(0.0, (ui.map.grid_width - 1) as f32) as i32,
-            (y_m / cell_m)
-                .floor()
-                .clamp(0.0, (ui.map.grid_height - 1) as f32) as i32,
-        );
-        let prev_ref = ui.hover_inspection.as_ref().map(|i| i.target_ref.clone());
-        let prev_cell = ui.hovered_cell;
-        let next_ins = compute_hover_inspection(ui, x_m, y_m);
-        let next_ref = next_ins.as_ref().map(|i| i.target_ref.clone());
-
-        ui.hovered_point_m = Some((x_m, y_m));
-        ui.hovered_cell = Some(cell);
-        ui.hover_inspection = next_ins;
-        let mut aim_changed = false;
-        if ui.ctrl_aim_held
-            && !crate::wasm_client::map_editor::is_editor_active()
-            && !crate::wasm_client::tutorial::is_tutorial_mode_active()
-            && let Some(sel_id) = ui.selected_entity_id.as_deref()
-            && ui.map.token_floor(sel_id) == ui.map.active_floor
-            && let Some(tok) = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)
-        {
-            let origin_m = ui.map.token_pos_m(tok);
-            if let Some(deg) = facing_deg_toward_point(origin_m, (x_m, y_m))
-                && set_selected_token_facing_local(ui, deg).is_some()
-            {
-                ui.ctrl_aim_dirty = true;
-                aim_changed = true;
-            }
-        }
-        let significant = prev_ref != next_ref
-            || prev_cell != ui.hovered_cell
-            || ui.interaction_mode != crate::wasm_client::map_3d::MapInteractionMode::MoveOrSelect;
-        if significant {
-            ui.recompute_overlays();
-        }
-        (
-            significant || aim_changed || !ui.view_battlemap,
-            (significant || aim_changed) && !ui.view_battlemap,
-        )
-    });
+    let allow_ctrl_aim = !crate::wasm_client::map_editor::is_editor_active()
+        && !crate::wasm_client::tutorial::is_tutorial_mode_active();
+    let outcome = with_map_ui_mut(|ui| apply_hover_map_point(ui, x_m, y_m, allow_ctrl_aim));
 
     sync_hover_tooltip_dom();
-    if redraw_overlay {
+    if outcome.hud_dirty {
         set_html(
             "tabletop-map-los-hud",
             &with_map_ui(format_map_tactical_hud_html),
         );
+    }
+    if outcome.redraw_2d_overlay {
         sync_battlemap_svg_host();
     }
-    if redraw_wgpu {
+    if outcome.redraw_3d_wgpu {
         mark_map_wgpu_dirty();
         refresh_map_wgpu_if_active();
     }
@@ -288,25 +324,30 @@ pub fn satya_hover_map_point(x_m: f32, y_m: f32, _client_x: f32, _client_y: f32)
 /// Clears hover reticle & hides the floating inspector tooltip when the pointer exits the map.
 #[wasm_bindgen]
 pub fn satya_leave_map_hover() {
-    let changed = with_map_ui_mut(|ui| {
+    let battlemap_on = with_map_ui_mut(|ui| {
         let had = ui.hovered_point_m.is_some() || ui.hover_inspection.is_some();
         ui.hovered_point_m = None;
         ui.hovered_cell = None;
         ui.hover_inspection = None;
         if had {
-            ui.recompute_overlays();
+            ui.recompute_hover_los();
+            Some(ui.view_battlemap)
+        } else {
+            None
         }
-        had
     });
     sync_hover_tooltip_dom();
-    if changed {
+    if let Some(is_2d) = battlemap_on {
         set_html(
             "tabletop-map-los-hud",
             &with_map_ui(format_map_tactical_hud_html),
         );
-        sync_battlemap_svg_host();
-        mark_map_wgpu_dirty();
-        refresh_map_wgpu_if_active();
+        if is_2d {
+            sync_battlemap_svg_host();
+        } else {
+            mark_map_wgpu_dirty();
+            refresh_map_wgpu_if_active();
+        }
     }
 }
 
@@ -750,5 +791,92 @@ mod tests {
         ui.recompute_overlays();
         let hud_rear = format_map_tactical_hud_html(&ui);
         assert!(hud_rear.contains(">Blindspot<"), "{hud_rear}");
+    }
+
+    #[test]
+    fn continuous_hover_tracks_free_floating_los_within_single_grid_cell() {
+        use crate::wasm_client::map_2d_art::BATTLEMAP_CELL_PX;
+        use crate::wasm_client::map_2d_art_overlay::format_battlemap_overlay_inner;
+
+        let mut ui = TacticalMapUiState {
+            interaction_mode: crate::wasm_client::map_3d::MapInteractionMode::MoveOrSelect,
+            view_battlemap: true,
+            ..Default::default()
+        };
+        let expected_strips_len = ui.reachable_strips.len();
+        assert!(expected_strips_len > 0);
+
+        let first = apply_hover_map_point(&mut ui, 4.05, 5.15, true);
+        assert_eq!(
+            first,
+            HoverUpdateOutcome {
+                hud_dirty: true,
+                redraw_2d_overlay: true,
+                redraw_3d_wgpu: false,
+            }
+        );
+        assert_eq!(ui.hovered_cell, Some((4, 5)));
+
+        // Move within the exact same (4, 5) grid cell in MoveOrSelect mode
+        let inside_cell = apply_hover_map_point(&mut ui, 4.62, 5.73, true);
+        assert_eq!(
+            inside_cell,
+            HoverUpdateOutcome {
+                hud_dirty: true,
+                redraw_2d_overlay: true,
+                redraw_3d_wgpu: false,
+            }
+        );
+        assert_eq!(ui.hovered_cell, Some((4, 5)));
+        let los = ui.last_los.as_ref().expect("last_los should be present");
+        assert!((los.target_m.0 - 4.62).abs() < 1e-4);
+        assert!((los.target_m.1 - 5.73).abs() < 1e-4);
+        assert_eq!(ui.reachable_strips.len(), expected_strips_len);
+
+        let svg = format_battlemap_overlay_inner(&ui);
+        let expected_x2 = format!("x2=\"{:.1}\"", 4.62 * BATTLEMAP_CELL_PX as f32);
+        let expected_y2 = format!("y2=\"{:.1}\"", 5.73 * BATTLEMAP_CELL_PX as f32);
+        assert!(
+            svg.contains(&expected_x2) && svg.contains(&expected_y2),
+            "SVG LoS line endpoint must follow sub-cell cursor ({expected_x2}, {expected_y2})"
+        );
+
+        // Repeating the identical point must not trigger redundant redraws
+        let repeat = apply_hover_map_point(&mut ui, 4.62, 5.73, true);
+        assert_eq!(
+            repeat,
+            HoverUpdateOutcome {
+                hud_dirty: false,
+                redraw_2d_overlay: false,
+                redraw_3d_wgpu: false,
+            }
+        );
+
+        // 3D Diorama mode must mark wgpu dirty inside the same cell without rebuilding 2D SVG
+        ui.view_battlemap = false;
+        let inside_3d = apply_hover_map_point(&mut ui, 4.85, 5.90, true);
+        assert_eq!(
+            inside_3d,
+            HoverUpdateOutcome {
+                hud_dirty: true,
+                redraw_2d_overlay: false,
+                redraw_3d_wgpu: true,
+            }
+        );
+        let los_3d = ui.last_los.as_ref().expect("last_los in 3D");
+        assert!((los_3d.target_m.0 - 4.85).abs() < 1e-4);
+        assert!((los_3d.target_m.1 - 5.90).abs() < 1e-4);
+
+        // Moving out of bounds clears hover and marks 3D wgpu dirty
+        let oob = apply_hover_map_point(&mut ui, -1.0, 5.0, true);
+        assert_eq!(
+            oob,
+            HoverUpdateOutcome {
+                hud_dirty: true,
+                redraw_2d_overlay: false,
+                redraw_3d_wgpu: true,
+            }
+        );
+        assert!(ui.hovered_point_m.is_none());
     }
 }

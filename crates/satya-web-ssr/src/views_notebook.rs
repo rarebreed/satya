@@ -1,7 +1,7 @@
 //! Left-column Tabbed Tabletop Notebook (`NotebookColumn`) rendering the tab header and
 //! the primary interactive stages (`Maps`, `Dice`, `Models`, `Character Sheet`,
 //! and `Character Wizard`), plus [`NotebookReferencePanes`] for `Equipment`, `NPCs`,
-//! `Combat`, `Rules`, `GM Docs`, and `Apache Iggy`.
+//! `Combat`, `Rules`, `Campaign`, and `Apache Iggy`.
 
 pub use crate::views_notebook_docs::*;
 pub use crate::views_notebook_map::*;

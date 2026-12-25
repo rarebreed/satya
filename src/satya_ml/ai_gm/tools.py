@@ -2068,12 +2068,23 @@ def roll_satya_d20_check(
 
 
 from satya_ml.ai_gm.scenario_director import (
+    COMBAT_ESCALATION_SLUGS,
+    COMBAT_SIM_FLOW_MODES,
+    DIRECTOR_DISABLED_FLOW_MODES,
     SCENARIO_DIRECTOR_TASKS,
+    advance_game_clock,
+    build_combat_simulator_opening_directive,
+    build_combat_simulator_system_prompt,
+    build_subjective_pacing_advisory,
     compute_normalized_probabilities,
     configure_scenario_director,
     default_event_weights,
+    estimate_narrative_minutes_for_turn,
+    format_game_clock_index_line,
     get_session_scenario_director,
     normalize_event_weights,
+    preview_scenario_beat_candidates,
+    record_turn_game_time,
     resolve_task_slug,
     select_next_scenario_beat,
     set_session_scenario_director,

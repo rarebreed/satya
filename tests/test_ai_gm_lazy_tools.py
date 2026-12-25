@@ -68,8 +68,8 @@ class _BoundProxy:
 def test_builtin_tool_partition_and_exports() -> None:
     builtin_tools = get_builtin_gm_tools()
     builtin_names = [t.name for t in builtin_tools]
-    assert len(builtin_names) == 48
-    assert len(set(builtin_names)) == 48
+    assert len(builtin_names) == 49
+    assert len(set(builtin_names)) == 49
 
     core_set = set(CORE_GM_TOOL_NAMES)
     assert len(CORE_GM_TOOL_NAMES) == 12
@@ -79,8 +79,8 @@ def test_builtin_tool_partition_and_exports() -> None:
     for spec in DEFERRED_TOOL_PACKS.values():
         deferred_names.extend(spec.tool_names)
 
-    assert len(deferred_names) == 36
-    assert len(set(deferred_names)) == 36
+    assert len(deferred_names) == 37
+    assert len(set(deferred_names)) == 37
     assert core_set.isdisjoint(set(deferred_names))
     assert (core_set | set(deferred_names)) == set(builtin_names)
 
@@ -512,7 +512,7 @@ def test_eager_mode_small_custom_tools_and_external_mcp_packs() -> None:
             },
             config={"configurable": {"thread_id": sid_eager}},
         )
-        assert len(model_eager.bound_history[0]) == 48
+        assert len(model_eager.bound_history[0]) == 49
         assert LOAD_GM_TOOLS_NAME not in model_eager.bound_history[0]
         assert model_eager.system_prompts[0].startswith(AUTONOMOUS_SYSTEM_PROMPT)
 
@@ -629,7 +629,7 @@ def test_satya_gm_tool_spec_registry_parity() -> None:
 
     specs = get_registered_tool_specs(include_meta=False)
     builtin_tools = get_builtin_gm_tools()
-    assert len(specs) == 48
+    assert len(specs) == 49
     assert set(specs) == {t.name for t in builtin_tools}
     assert set(CORE_GM_TOOL_NAMES) == set(get_core_tool_names())
     assert set(OOC_READONLY_TOOL_NAMES) == set(get_ooc_readonly_tool_names())
@@ -842,5 +842,66 @@ def test_ooc_npc_creation_preactivates_tool_and_syncs_authoritative_list(
         assert "warning" in fallback_res
     finally:
         reset_session_npcs(sid)
+
+
+def test_all_ai_gm_and_player_tools_emit_valid_gemini_array_schemas() -> None:
+    """Every AI GM and AI Player tool schema must serialize ARRAY fields with `items` for Gemini."""
+    from langchain_core.messages import HumanMessage
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    from satya_ml.ai_gm.rolls import ContestedRollRequest
+    from satya_ml.ai_gm.tech_and_tradecraft import VehicleChaseRequest
+    from satya_ml.ai_player.tools import get_builtin_player_tools
+
+    llm = ChatGoogleGenerativeAI(model="gemini-4-hydrogen", google_api_key="dummy-key")
+
+    def _walk(node: Any, path: str, issues: list[str]) -> None:
+        if isinstance(node, dict):
+            node_type = str(node.get("type", "")).upper()
+            if node_type.endswith("ARRAY") and not node.get("items"):
+                issues.append(f"{path}: ARRAY missing items -> {node}")
+            if "prefixItems" in node or "prefix_items" in node:
+                issues.append(f"{path}: forbidden prefixItems -> {list(node.keys())}")
+            for key, val in node.items():
+                _walk(val, f"{path}.{key}", issues)
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                _walk(item, f"{path}[{idx}]", issues)
+
+    for group, tools in (
+        ("ai_gm", [*get_builtin_gm_tools(), load_gm_tools]),
+        ("ai_player", list(get_builtin_player_tools())),
+    ):
+        bound = llm.bind_tools(tools)
+        bound_kwargs: dict[str, Any] = getattr(bound, "kwargs", {})
+        req = llm._prepare_request(
+            messages=[HumanMessage(content="hi")],
+            tools=bound_kwargs["tools"],
+        )
+        cfg = req["config"].model_dump(mode="json", exclude_none=True)
+        issues: list[str] = []
+        for tool_obj in cfg.get("tools", []):
+            for fd in tool_obj.get("function_declarations", []):
+                _walk(fd, f"{group}.{fd.get('name', '?')}", issues)
+        assert not issues, "\n".join(issues)
+
+    roll_from_lists = ContestedRollRequest(player_pairs=[[12, 14]], gm_pair=[8, 9])
+    assert roll_from_lists.resolved_pairs() == [(12, 14)]
+    assert roll_from_lists.resolved_gm_pair() == (8, 9)
+
+    roll_from_tuples = ContestedRollRequest.model_validate(
+        {"player_pairs": [(11, 13)], "gm_pair": (7, 10)}
+    )
+    assert roll_from_tuples.resolved_pairs() == [(11, 13)]
+    assert roll_from_tuples.resolved_gm_pair() == (7, 10)
+
+    chase_from_lists = VehicleChaseRequest(pilot_triad=[15, 13, 11], opponent_triad=[11, 11, 10])
+    assert "next_band" in chase_from_lists.execute()
+
+    chase_from_tuples = VehicleChaseRequest.model_validate(
+        {"pilot_triad": (14, 14, 10), "opponent_triad": (12, 12, 10)}
+    )
+    assert "next_band" in chase_from_tuples.execute()
+
 
 

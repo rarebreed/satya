@@ -195,6 +195,10 @@ class ScenarioBeatRequestPayload(BaseModel):
     event_weights: dict[str, float] | None = None
     beat_probability_per_turn: float | None = None
     beat_interval_turns: int | None = None
+    pacing_mode: str | None = None
+    narrative_beat_target_minutes: float | None = None
+    combat_beat_policy: str | None = None
+    combat_beat_interval_sec: float | None = None
     rng_seed: int | None = None
     operating_mode: str = "AUTONOMOUS"
     provider: str | None = None
@@ -472,6 +476,14 @@ def _execute_scenario_beat(
         updates["beat_probability_per_turn"] = payload.beat_probability_per_turn
     if payload.beat_interval_turns is not None:
         updates["beat_interval_turns"] = payload.beat_interval_turns
+    if payload.pacing_mode is not None:
+        updates["pacing_mode"] = payload.pacing_mode
+    if payload.narrative_beat_target_minutes is not None:
+        updates["narrative_beat_target_minutes"] = payload.narrative_beat_target_minutes
+    if payload.combat_beat_policy is not None:
+        updates["combat_beat_policy"] = payload.combat_beat_policy
+    if payload.combat_beat_interval_sec is not None:
+        updates["combat_beat_interval_sec"] = payload.combat_beat_interval_sec
     if updates:
         set_session_scenario_director(payload.session_id, updates)
 

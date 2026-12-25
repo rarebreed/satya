@@ -232,7 +232,6 @@ impl TacticalMapUiState {
         }
 
         let (board_w_m, board_h_m) = self.map.board_size_m();
-        let cell_m = self.map.cell_size_m();
         if let Some(sel_id) = self.selected_entity_id.as_deref()
             && self.map.token_floor(sel_id) == self.map.active_floor
             && let Some(sel_tok) = self.map.tokens.iter().find(|t| t.entity_id == sel_id)
@@ -268,7 +267,32 @@ impl TacticalMapUiState {
             );
             self.reachable_strips = field.merged_row_runs();
             self.reachable_field = Some(field);
+        } else {
+            self.reachable_field = None;
+            self.reachable_strips.clear();
+        }
+        self.recompute_hover_los();
+        self.recompute_selected_fov();
+    }
 
+    /// Recomputes only [`Self::last_los`] and [`Self::last_ballistic`] from the selected miniature
+    /// to [`Self::hovered_point_m`] (falling back to [`Self::hovered_cell`] or another token)
+    /// without re-running the gait flood-fill or FOV raycasts.
+    pub fn recompute_hover_los(&mut self) {
+        let (board_w_m, board_h_m) = self.map.board_size_m();
+        let cell_m = self.map.cell_size_m();
+        if let Some(sel_id) = self.selected_entity_id.as_deref()
+            && self.map.token_floor(sel_id) == self.map.active_floor
+            && let Some(sel_tok) = self.map.tokens.iter().find(|t| t.entity_id == sel_id)
+        {
+            let start_m = self.map.token_pos_m(sel_tok);
+            let scene = TacticalSceneView {
+                width_m: board_w_m,
+                height_m: board_h_m,
+                edges: &self.map.wall_edges,
+                props: &self.map.props,
+                surfaces: &self.map.surfaces,
+            };
             let target_m = self
                 .hovered_point_m
                 .or_else(|| {
@@ -300,12 +324,9 @@ impl TacticalMapUiState {
             });
             self.last_los = last_los;
         } else {
-            self.reachable_field = None;
-            self.reachable_strips.clear();
             self.last_los = None;
             self.last_ballistic = None;
         }
-        self.recompute_selected_fov();
     }
 
     /// Recomputes [`Self::selected_fov`] when `show_fov_overlay` or `ctrl_aim_held` is active.

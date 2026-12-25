@@ -1,18 +1,72 @@
-"""Proactive Scenario Director & Weighted Event Pacing for the Satya LangGraph AI GM.
+"""Proactive Scenario Director, Game-Time Pacing & Combat Simulator Modes for the Satya AI GM.
 
-Supports three composable flow modes (`flow_mode`):
+Supports six composable flow modes (`flow_mode`):
+- `"hybrid"` (default): Blends non-railroaded plot milestones with weighted probability sampling across 12 TTRPG event sub-routines.
 - `"scenario_driven"`: Overarching plot milestones (`planned_beats`) adapted organically to player choices (never railroaded).
 - `"free_form"`: Emergent world events sampled from player/GM-tunable probability dials (`event_weights`, `0..=100`).
-- `"hybrid"` (default): Blends non-railroaded plot milestones with weighted probability sampling across 12 TTRPG event sub-routines.
+- `"disabled"`: Scenario Director disabled (zero automatic beats; still tracks passive game time).
+- `"melee_combat_sim"`: Close-quarters Melee Combat Simulator (Action Mode referee/adversary; zero story beats).
+- `"ranged_combat_sim"`: Ballistic Firefight Ranged Combat Simulator (Action Mode referee/adversary; zero story beats).
+
+Supports two beat pacing modes (`pacing_mode`):
+- `"game_time_subjective"` (default): Tracks strict tick time (`0.25s/tick`) in combat and narrative minutes in roleplay, surfacing subjective pacing advisories so the AI GM lands beats at natural dramatic moments.
+- `"turn_count"`: Legacy fixed chat-turn interval / per-turn probability gate.
 """
 
 from __future__ import annotations
 
 import json
 import random
+import re
 from typing import Any, Final
 
 from satya_ml.ai_gm.tool_spec import SessionStore, satya_gm_tool
+
+SECONDS_PER_TICK: Final[float] = 0.25
+VALID_FLOW_MODES: Final[frozenset[str]] = frozenset(
+    {
+        "hybrid",
+        "scenario_driven",
+        "free_form",
+        "disabled",
+        "melee_combat_sim",
+        "ranged_combat_sim",
+    }
+)
+COMBAT_SIM_FLOW_MODES: Final[frozenset[str]] = frozenset(
+    {"melee_combat_sim", "ranged_combat_sim"}
+)
+DIRECTOR_DISABLED_FLOW_MODES: Final[frozenset[str]] = frozenset(
+    {"disabled", "melee_combat_sim", "ranged_combat_sim"}
+)
+VALID_PACING_MODES: Final[frozenset[str]] = frozenset({"game_time_subjective", "turn_count"})
+VALID_COMBAT_BEAT_POLICIES: Final[frozenset[str]] = frozenset({"paused", "strict_game_time"})
+COMBAT_ESCALATION_SLUGS: Final[tuple[str, ...]] = (
+    "combat_encounter",
+    "environmental_hazard",
+    "ticking_clock_escalation",
+)
+
+_FLOW_MODE_ALIASES: Final[dict[str, str]] = {
+    "off": "disabled",
+    "none": "disabled",
+    "melee_sim": "melee_combat_sim",
+    "melee": "melee_combat_sim",
+    "ranged_sim": "ranged_combat_sim",
+    "ranged": "ranged_combat_sim",
+}
+
+_TIME_EXPR_PATTERNS: Final[tuple[tuple[re.Pattern[str], float], ...]] = (
+    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:days?|nights?)\b", re.IGNORECASE), 480.0),
+    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\b", re.IGNORECASE), 60.0),
+    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:mins?|minutes?)\b", re.IGNORECASE), 1.0),
+)
+_PHRASE_MINUTES: Final[tuple[tuple[tuple[str, ...], float], ...]] = (
+    (("overnight", "until morning", "until dawn", "sleep through", "rest for the night"), 360.0),
+    (("until dusk", "until night", "until dark", "until evening", "half a day"), 180.0),
+    (("stake out", "stakeout", "watch the", "drive across", "travel to", "head across town", "commute"), 30.0),
+    (("search the", "sweep the", "canvas", "investigate", "patch up", "triage", "treat wounds", "interrogate"), 10.0),
+)
 
 
 SCENARIO_DIRECTOR_TASKS: dict[str, dict[str, Any]] = {
@@ -307,11 +361,23 @@ def _load_starter_scenario_defaults() -> tuple[str, list[str], str]:
     return premise, beats, active_pack
 
 
+def _normalize_flow_mode(raw: Any) -> str:
+    norm = str(raw or "hybrid").strip().lower().replace("-", "_").replace(" ", "_")
+    norm = _FLOW_MODE_ALIASES.get(norm, norm)
+    return norm if norm in VALID_FLOW_MODES else "hybrid"
+
+
 def _default_director_state() -> dict[str, Any]:
     weights = default_event_weights()
     starter_premise, starter_beats, active_pack = _load_starter_scenario_defaults()
     return {
         "flow_mode": "hybrid",
+        "pacing_mode": "game_time_subjective",
+        "narrative_beat_target_minutes": 20.0,
+        "combat_beat_policy": "paused",
+        "combat_beat_interval_sec": 60.0,
+        "combat_sim_opponent_template": "COMBAT_SOLDIER",
+        "combat_sim_sector_preset": "",
         "campaign_premise": starter_premise,
         "player_desires": ["intrigue", "combat", "thought_provoking_discussions"],
         "planned_beats": starter_beats,
@@ -323,6 +389,12 @@ def _default_director_state() -> dict[str, Any]:
         "probability_gate_active": False,
         "beat_interval_turns": 3,
         "turns_since_last_beat": 0,
+        "elapsed_game_seconds": 0.0,
+        "narrative_minutes_since_last_beat": 0.0,
+        "combat_seconds_since_last_beat": 0.0,
+        "last_observed_combat_tick": None,
+        "in_world_clock_label": "",
+        "last_pacing_readiness": "quiet",
         "completed_beats": [],
         "active_mandate": None,
     }
@@ -348,15 +420,45 @@ def set_session_scenario_director(session_id: str, state: dict[str, Any]) -> dic
     sid = session_id or "default"
     current = _SESSION_SCENARIO_DIRECTORS.get(sid) or _default_director_state()
     merged = {**current, **state}
-    fm = str(merged.get("flow_mode", "hybrid")).strip().lower()
-    if fm not in {"hybrid", "scenario_driven", "free_form"}:
-        fm = "hybrid"
-    merged["flow_mode"] = fm
+    merged["flow_mode"] = _normalize_flow_mode(merged.get("flow_mode", "hybrid"))
+
+    if "pacing_mode" in state and state["pacing_mode"] is not None:
+        pm = str(state["pacing_mode"]).strip().lower()
+        merged["pacing_mode"] = pm if pm in VALID_PACING_MODES else "game_time_subjective"
+    elif (
+        ("beat_interval_turns" in state or "beat_probability_per_turn" in state)
+        and "narrative_beat_target_minutes" not in state
+        and "combat_beat_policy" not in state
+        and "combat_beat_interval_sec" not in state
+        and "pacing_mode" not in state
+    ):
+        merged["pacing_mode"] = "turn_count"
+    else:
+        pm = str(merged.get("pacing_mode", "game_time_subjective")).strip().lower()
+        merged["pacing_mode"] = pm if pm in VALID_PACING_MODES else "game_time_subjective"
+
+    cb_policy = str(merged.get("combat_beat_policy", "paused")).strip().lower()
+    merged["combat_beat_policy"] = (
+        cb_policy if cb_policy in VALID_COMBAT_BEAT_POLICIES else "paused"
+    )
+    merged["narrative_beat_target_minutes"] = max(
+        5.0, min(240.0, float(merged.get("narrative_beat_target_minutes", 20.0) or 20.0))
+    )
+    merged["combat_beat_interval_sec"] = max(
+        10.0, min(600.0, float(merged.get("combat_beat_interval_sec", 60.0) or 60.0))
+    )
     merged["beat_interval_turns"] = max(1, int(merged.get("beat_interval_turns", 3)))
     merged["beat_probability_per_turn"] = max(
         0.0, min(1.0, float(merged.get("beat_probability_per_turn", 0.35)))
     )
     merged["probability_gate_active"] = bool(merged.get("probability_gate_active", False))
+    merged["elapsed_game_seconds"] = max(0.0, float(merged.get("elapsed_game_seconds", 0.0) or 0.0))
+    merged["narrative_minutes_since_last_beat"] = max(
+        0.0, float(merged.get("narrative_minutes_since_last_beat", 0.0) or 0.0)
+    )
+    merged["combat_seconds_since_last_beat"] = max(
+        0.0, float(merged.get("combat_seconds_since_last_beat", 0.0) or 0.0)
+    )
     weights = normalize_event_weights(
         merged.get("event_weights"),
         merged.get("player_desires"),
@@ -379,7 +481,11 @@ def sync_scenario_director_from_memories(
             continue
         mid = str(m.get("memory_id", ""))
         title = str(m.get("title", ""))
-        if mid == "mem-scenario-director" or title == "Scenario Director & Campaign Pacing Guide":
+        if (
+            mid == "mem-scenario-director"
+            or mid.startswith("mem-scenario-director-")
+            or title == "Scenario Director & Campaign Pacing Guide"
+        ):
             content = str(m.get("content", "")).strip()
             if content.startswith("{"):
                 try:
@@ -389,6 +495,99 @@ def sync_scenario_director_from_memories(
                 except Exception:
                     pass
     return get_session_scenario_director(session_id)
+
+
+def estimate_narrative_minutes_for_turn(content: str) -> float:
+    """Estimate in-game narrative minutes elapsed during a roleplay turn from explicit time cues or action scope."""
+    text = str(content or "").strip()
+    if not text:
+        return 1.5
+    explicit_minutes = 0.0
+    for pattern, mult in _TIME_EXPR_PATTERNS:
+        for match in pattern.finditer(text):
+            try:
+                explicit_minutes = max(explicit_minutes, float(match.group(1)) * mult)
+            except (TypeError, ValueError):
+                pass
+    if explicit_minutes > 0.0:
+        return max(1.0, min(720.0, explicit_minutes))
+    low = text.lower()
+    for phrases, mins in _PHRASE_MINUTES:
+        if any(phrase in low for phrase in phrases):
+            return mins
+    return 1.5 if len(text) < 120 else 3.0
+
+
+def compute_pacing_readiness(dir_state: dict[str, Any], *, combat_active: bool) -> str:
+    """Classify subjective pacing readiness (`disabled`, `combat_paused`, `quiet`, `simmering`, `ready`, `overdue`)."""
+    flow_mode = _normalize_flow_mode(dir_state.get("flow_mode", "hybrid"))
+    if flow_mode in DIRECTOR_DISABLED_FLOW_MODES:
+        return "disabled"
+    if combat_active:
+        policy = str(dir_state.get("combat_beat_policy", "paused")).lower()
+        if policy != "strict_game_time":
+            return "combat_paused"
+        interval_sec = max(10.0, float(dir_state.get("combat_beat_interval_sec", 60.0) or 60.0))
+        elapsed_sec = float(dir_state.get("combat_seconds_since_last_beat", 0.0) or 0.0)
+        ratio = elapsed_sec / interval_sec
+        if ratio < 0.5:
+            return "quiet"
+        if ratio < 1.0:
+            return "simmering"
+        if ratio < 1.5:
+            return "ready"
+        return "overdue"
+    target_min = max(5.0, float(dir_state.get("narrative_beat_target_minutes", 20.0) or 20.0))
+    elapsed_min = float(dir_state.get("narrative_minutes_since_last_beat", 0.0) or 0.0)
+    ratio = elapsed_min / target_min
+    if ratio < 0.5:
+        return "quiet"
+    if ratio < 1.0:
+        return "simmering"
+    if ratio < 2.0:
+        return "ready"
+    return "overdue"
+
+
+def record_turn_game_time(
+    session_id: str,
+    *,
+    combat_active: bool,
+    current_tick: int | None = None,
+    trigger_content: str = "",
+) -> dict[str, Any]:
+    """Advance the session's strict combat clock (`0.25s/tick`) or narrative game-time clock for the turn."""
+    state = get_session_scenario_director(session_id)
+    elapsed_total = float(state.get("elapsed_game_seconds", 0.0) or 0.0)
+    narrative_mins = float(state.get("narrative_minutes_since_last_beat", 0.0) or 0.0)
+    combat_secs = float(state.get("combat_seconds_since_last_beat", 0.0) or 0.0)
+    prev_tick = state.get("last_observed_combat_tick")
+
+    if combat_active:
+        tick_val = max(0, int(current_tick)) if current_tick is not None else None
+        if tick_val is not None and isinstance(prev_tick, int) and tick_val > prev_tick:
+            delta_sec = (tick_val - prev_tick) * SECONDS_PER_TICK
+            elapsed_total += delta_sec
+            combat_secs += delta_sec
+        last_tick = tick_val
+    else:
+        delta_mins = estimate_narrative_minutes_for_turn(trigger_content)
+        elapsed_total += delta_mins * 60.0
+        narrative_mins += delta_mins
+        last_tick = None
+
+    updated = set_session_scenario_director(
+        session_id,
+        {
+            "elapsed_game_seconds": round(elapsed_total, 2),
+            "narrative_minutes_since_last_beat": round(narrative_mins, 2),
+            "combat_seconds_since_last_beat": round(combat_secs, 2),
+            "last_observed_combat_tick": last_tick,
+        },
+    )
+    readiness = compute_pacing_readiness(updated, combat_active=combat_active)
+    updated = set_session_scenario_director(session_id, {"last_pacing_readiness": readiness})
+    return updated
 
 
 def _match_task_for_planned_beat(beat_text: str, weights: dict[str, float]) -> str:
@@ -529,23 +728,17 @@ def _collect_hook_and_manifest_context(
     return boosted_slugs, best_hook_for_slug, top_hook, manifest_summary, world_summary
 
 
-def select_next_scenario_beat(
-    session_id: str,
+def _choose_director_task(
+    state: dict[str, Any],
+    *,
     task_slug: str = "auto",
-    custom_context: str = "",
     rng_seed: int | None = None,
     party_hooks: dict[str, Any] | None = None,
     narrative_manifest: dict[str, Any] | None = None,
     world_ledger: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Select the next Scenario Director beat according to `flow_mode`, `planned_beats`, `event_weights`, PC hooks, sector layout, and world heat/clocks.
-
-    - In `"scenario_driven"` mode, prioritizes unconsumed `planned_beats` adapted to player actions without railroading.
-    - In `"free_form"` mode, samples purely from the player/GM's `event_weights` probability dials (`w_i > 0`).
-    - In `"hybrid"` mode, alternates between unconsumed `planned_beats` and weighted probability sampling.
-    """
-    state = get_session_scenario_director(session_id)
-    flow_mode = str(state.get("flow_mode", "hybrid"))
+    allowed_slugs: tuple[str, ...] | None = None,
+) -> tuple[str, str, str | None, dict[str, Any] | None, str, str]:
+    flow_mode = _normalize_flow_mode(state.get("flow_mode", "hybrid"))
     weights: dict[str, float] = dict(state.get("event_weights") or default_event_weights())
     planned_beats: list[str] = list(state.get("planned_beats") or [])
     completed: list[dict[str, Any]] = list(state.get("completed_beats") or [])
@@ -561,34 +754,40 @@ def select_next_scenario_beat(
         world_ledger,
     )
 
+    allowed_set = set(allowed_slugs) if allowed_slugs is not None else None
     explicit = resolve_task_slug(task_slug) if task_slug and task_slug.lower() != "auto" else None
     planned_beat_used: str | None = None
     beat_source = "weighted_probability"
 
-    if explicit is not None:
+    if explicit is not None and (allowed_set is None or explicit in allowed_set):
         chosen_slug = explicit
         beat_source = "explicit_override"
-    elif remaining_planned and (
-        flow_mode == "scenario_driven"
-        or (flow_mode == "hybrid" and len(completed) % 2 == 0)
+    elif (
+        allowed_set is None
+        and remaining_planned
+        and (
+            flow_mode == "scenario_driven"
+            or (flow_mode == "hybrid" and len(completed) % 2 == 0)
+        )
     ):
         planned_beat_used = remaining_planned[0]
         chosen_slug = _match_task_for_planned_beat(planned_beat_used, weights)
         beat_source = "planned_plot_milestone"
     else:
-        # Weighted probability sample across all tasks with weight > 0 (0.0 stays strictly excluded)
         positive_items = [
             (slug, float(w))
             for slug, w in weights.items()
-            if slug in SCENARIO_DIRECTOR_TASKS and float(w) > 0.0
+            if slug in SCENARIO_DIRECTOR_TASKS
+            and float(w) > 0.0
+            and (allowed_set is None or slug in allowed_set)
         ]
         if not positive_items:
-            # If user set every single dial to 0, fall back to a gentle world/pacing beat
-            chosen_slug = "ticking_clock_escalation"
+            chosen_slug = (
+                next((s for s in (allowed_slugs or ()) if s in SCENARIO_DIRECTOR_TASKS), "ticking_clock_escalation")
+            )
         elif len(positive_items) == 1:
             chosen_slug = positive_items[0][0]
         else:
-            # Apply 0.25x cooldown on preceding task and +25% salience boost for active PC hooks / sector affordances
             adjusted: list[tuple[str, float]] = []
             for slug, w in positive_items:
                 adj_w = w * 0.25 if slug == last_task else w
@@ -606,8 +805,209 @@ def select_next_scenario_beat(
                     chosen_slug = slug
                     break
 
-    spec = SCENARIO_DIRECTOR_TASKS[chosen_slug]
     matched_hook = best_hook_for_slug.get(chosen_slug) or top_hook
+    return chosen_slug, beat_source, planned_beat_used, matched_hook, manifest_summary, world_summary
+
+
+def preview_scenario_beat_candidates(
+    session_id: str,
+    *,
+    party_hooks: dict[str, Any] | None = None,
+    narrative_manifest: dict[str, Any] | None = None,
+    world_ledger: dict[str, Any] | None = None,
+    allowed_slugs: tuple[str, ...] | None = None,
+    limit: int = 2,
+) -> list[dict[str, Any]]:
+    """Return 1-2 non-mutating weighted candidate beats for a subjective pacing advisory."""
+    state = get_session_scenario_director(session_id)
+    weights = dict(state.get("event_weights") or default_event_weights())
+    allowed_set = set(allowed_slugs) if allowed_slugs is not None else None
+    planned_beats: list[str] = list(state.get("planned_beats") or [])
+    completed: list[dict[str, Any]] = list(state.get("completed_beats") or [])
+    completed_plot = {str(b.get("planned_beat_text")) for b in completed if b.get("planned_beat_text")}
+    remaining_planned = [b for b in planned_beats if b not in completed_plot]
+
+    candidates: list[dict[str, Any]] = []
+    seen_slugs: set[str] = set()
+
+    if allowed_set is None and remaining_planned and state.get("flow_mode") in {"hybrid", "scenario_driven"}:
+        plot_text = remaining_planned[0]
+        plot_slug = _match_task_for_planned_beat(plot_text, weights)
+        spec = SCENARIO_DIRECTOR_TASKS[plot_slug]
+        candidates.append(
+            {
+                "task_slug": plot_slug,
+                "title": spec["title"],
+                "summary": f"Plot milestone: \"{plot_text}\" ({spec['summary']})",
+                "source": "planned_plot_milestone",
+            }
+        )
+        seen_slugs.add(plot_slug)
+
+    boosted_slugs, best_hook_for_slug, _, _, _ = _collect_hook_and_manifest_context(
+        party_hooks, narrative_manifest, world_ledger
+    )
+    ranked = sorted(
+        [
+            (
+                slug,
+                float(w) * (1.25 if slug in boosted_slugs else 1.0),
+            )
+            for slug, w in weights.items()
+            if slug in SCENARIO_DIRECTOR_TASKS
+            and float(w) > 0.0
+            and slug not in seen_slugs
+            and (allowed_set is None or slug in allowed_set)
+        ],
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    for slug, _ in ranked:
+        if len(candidates) >= max(1, limit):
+            break
+        spec = SCENARIO_DIRECTOR_TASKS[slug]
+        hook = best_hook_for_slug.get(slug)
+        hook_note = f" [Hook: {hook.get('title')}]" if isinstance(hook, dict) and hook.get("title") else ""
+        candidates.append(
+            {
+                "task_slug": slug,
+                "title": spec["title"],
+                "summary": f"{spec['summary']}{hook_note}",
+                "source": "weighted_dial",
+            }
+        )
+        seen_slugs.add(slug)
+    return candidates
+
+
+def format_game_clock_index_line(dir_state: dict[str, Any], combat_active: bool) -> str:
+    """Return a compact game-time summary line for `[GM Vault & Session Index]`."""
+    elapsed_sec = float(dir_state.get("elapsed_game_seconds", 0.0) or 0.0)
+    clock_lbl = str(dir_state.get("in_world_clock_label") or "").strip()
+    prefix = f"{clock_lbl} · " if clock_lbl else ""
+    if combat_active:
+        c_sec = float(dir_state.get("combat_seconds_since_last_beat", 0.0) or 0.0)
+        policy = str(dir_state.get("combat_beat_policy", "paused"))
+        return f"Game Clock: {prefix}Combat Strict Time ({c_sec:.1f}s since last beat, policy={policy})"
+    n_min = float(dir_state.get("narrative_minutes_since_last_beat", 0.0) or 0.0)
+    target = float(dir_state.get("narrative_beat_target_minutes", 20.0) or 20.0)
+    readiness = str(dir_state.get("last_pacing_readiness") or "quiet")
+    total_mins = int(round(elapsed_sec / 60.0))
+    return (
+        f"Game Clock: {prefix}{total_mins}m total elapsed · "
+        f"{n_min:.1f}m/{target:.0f}m narrative since last beat ({readiness})"
+    )
+
+
+def build_subjective_pacing_advisory(
+    dir_state: dict[str, Any],
+    candidates: list[dict[str, Any]],
+    *,
+    combat_active: bool = False,
+) -> str:
+    """Build a non-railroading subjective pacing advisory prompt block for the AI GM."""
+    readiness = str(dir_state.get("last_pacing_readiness") or "ready").upper()
+    premise = str(dir_state.get("campaign_premise") or "").strip()
+    premise_line = f"\n- Campaign Premise: {premise}" if premise else ""
+    cand_lines = "\n".join(
+        f"  - `{c['task_slug']}` ({c['title']}): {c['summary']}" for c in candidates
+    )
+    if not cand_lines:
+        cand_lines = "  - `ticking_clock_escalation` (Off-screen faction movement or clock pressure)"
+    if combat_active:
+        c_sec = float(dir_state.get("combat_seconds_since_last_beat", 0.0) or 0.0)
+        interval_sec = float(dir_state.get("combat_beat_interval_sec", 60.0) or 60.0)
+        return (
+            f"[SCENARIO DIRECTOR COMBAT ESCALATION ADVISORY — readiness={readiness} | "
+            f"{c_sec:.1f}s / {interval_sec:.0f}s strict combat time since last beat]{premise_line}\n"
+            f"- Combat-Appropriate Candidates:\n{cand_lines}\n"
+            "- Subjective Pacing Guidance: Only introduce a tactical complication (reinforcements, hazard, clock tick) "
+            "if it organically elevates the current firefight. If you land one, call `trigger_scenario_beat(task_slug=...)` "
+            "or `advance_game_clock(mark_beat_landed=True)`."
+        )
+    n_min = float(dir_state.get("narrative_minutes_since_last_beat", 0.0) or 0.0)
+    target = float(dir_state.get("narrative_beat_target_minutes", 20.0) or 20.0)
+    return (
+        f"[SCENARIO DIRECTOR SUBJECTIVE PACING ADVISORY — readiness={readiness} | "
+        f"~{n_min:.1f}m / ~{target:.0f}m narrative game time since last beat]{premise_line}\n"
+        f"- Weighted Candidate Beats:\n{cand_lines}\n"
+        "- Subjective Pacing Guidance: Beats are NOT locked to chat turn counts. Use your judgment as GM: "
+        "if the scene has reached a natural lull, transition, or dramatic hinge, weave in one of the candidates above "
+        "(or call `trigger_scenario_beat(task_slug=...)` / `advance_game_clock(mark_beat_landed=True)` to reset the beat clock). "
+        "If active player dialogue or tense investigation is still unfolding, hold the beat for a better moment."
+    )
+
+
+def build_combat_simulator_system_prompt(flow_mode: str) -> str:
+    """Return the dedicated Action Mode referee/adversary system prompt for Melee or Ranged Combat Simulator."""
+    is_ranged = flow_mode == "ranged_combat_sim"
+    mode_label = "RANGED FIREFIGHT COMBAT SIMULATOR" if is_ranged else "MELEE COMBAT SIMULATOR"
+    focus_rules = (
+        "Enforce ballistic range bands, line-of-sight, cover `Delta_ext` (`+2` Light, `+4` Medium, `+6` Heavy), "
+        "suppression / `CUF` Shock checks, recoil/reload ticks, and 13-zone ballistic trauma & bleeding."
+        if is_ranged
+        else "Enforce Combat Posture (`Aggressive` / `Neutral` / `Defensive` / `Disengaging`), "
+        "Standing + Ground Measure (`OutOfMeasure`, `OuterEdge`, `Pocket`, `Clinch`, `GroundNeutral`, `GroundAdvantage`, `GroundDominant`), "
+        "Effective Reach (`HGT` + `KIN` + Weapon), Openings (*Suki*), Commitment Exposure, and Reflex Counter / Stop-Hit windows."
+    )
+    return (
+        f"[COMBAT SIMULATOR MODE ACTIVE — {mode_label}]\n"
+        "You are operating strictly as a Satya Tactical Combat Referee & Hostile Adversary.\n"
+        "- Story beats, Scenario Director interruptions, and off-topic campaign lore are DISABLED.\n"
+        "- Run every exchange in Count-Up Tick Action Mode (`1 Tick = 0.25s`, `1 Window = 20 Ticks = 5.0s`), "
+        "always displaying `> **[ACTION MODE · Window W · Tick T (X.Xs)]**` with combatant ticks, map coordinates, and `T/C/F` pool options.\n"
+        f"- {focus_rules}\n"
+        "- Resolve every player and hostile attack with authoritative `roll_satya_d20_check` / `resolve_melee_exchange_and_sync` / "
+        "`evaluate_ballistic_shot_on_map` and `advance_combat_tracker` tool calls—never invent dice results."
+    )
+
+
+def build_combat_simulator_opening_directive(flow_mode: str, hud_block: str) -> str:
+    """Return the opening tactical briefing directive for Melee or Ranged Combat Simulator."""
+    mode_label = (
+        "Ranged Firefight Combat Simulator"
+        if flow_mode == "ranged_combat_sim"
+        else "Melee Combat Simulator"
+    )
+    return (
+        f"[COMBAT SIMULATOR OPENING BRIEFING — {mode_label}]\n"
+        f"{hud_block}\n"
+        "- Present the arena terrain, cover/measure geometry, and hostile adversary cleanly in Markdown.\n"
+        "- Do NOT introduce unrelated plot twists or story hooks. Prompt the player directly for their first Action Mode declaration "
+        "(Posture/Technique + `Tempo / Control / Force` split, or a roll from `#ttrpg-drawer`)."
+    )
+
+
+def select_next_scenario_beat(
+    session_id: str,
+    task_slug: str = "auto",
+    custom_context: str = "",
+    rng_seed: int | None = None,
+    party_hooks: dict[str, Any] | None = None,
+    narrative_manifest: dict[str, Any] | None = None,
+    world_ledger: dict[str, Any] | None = None,
+    allowed_slugs: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """Select the next Scenario Director beat according to `flow_mode`, `planned_beats`, `event_weights`, PC hooks, sector layout, and world heat/clocks.
+
+    - In `"scenario_driven"` mode, prioritizes unconsumed `planned_beats` adapted to player actions without railroading.
+    - In `"free_form"` mode, samples purely from the player/GM's `event_weights` probability dials (`w_i > 0`).
+    - In `"hybrid"` mode, alternates between unconsumed `planned_beats` and weighted probability sampling.
+    """
+    state = get_session_scenario_director(session_id)
+    flow_mode = _normalize_flow_mode(state.get("flow_mode", "hybrid"))
+    completed: list[dict[str, Any]] = list(state.get("completed_beats") or [])
+    chosen_slug, beat_source, planned_beat_used, matched_hook, manifest_summary, world_summary = _choose_director_task(
+        state,
+        task_slug=task_slug,
+        rng_seed=rng_seed,
+        party_hooks=party_hooks,
+        narrative_manifest=narrative_manifest,
+        world_ledger=world_ledger,
+        allowed_slugs=allowed_slugs,
+    )
+
+    spec = SCENARIO_DIRECTOR_TASKS[chosen_slug]
     matched_hook_title = str(matched_hook.get("title") or "").strip() if isinstance(matched_hook, dict) else ""
     premise = str(state.get("campaign_premise") or "").strip()
     anti_railroad_note = (
@@ -676,6 +1076,9 @@ def select_next_scenario_beat(
     completed.append(beat_record)
     state["completed_beats"] = completed
     state["turns_since_last_beat"] = 0
+    state["narrative_minutes_since_last_beat"] = 0.0
+    state["combat_seconds_since_last_beat"] = 0.0
+    state["last_pacing_readiness"] = "quiet"
     state["active_mandate"] = beat_record
     _SESSION_SCENARIO_DIRECTORS[session_id or "default"] = state
     return beat_record
@@ -690,14 +1093,18 @@ def configure_scenario_director(
     planned_beats: list[str] | None = None,
     event_weights: dict[str, float] | None = None,
     beat_probability_per_turn: float | None = None,
-    beat_interval_turns: int = 3,
+    beat_interval_turns: int | None = None,
+    pacing_mode: str | None = None,
+    narrative_beat_target_minutes: float | None = None,
+    combat_beat_policy: str | None = None,
+    combat_beat_interval_sec: float | None = None,
     seed_pack_starter: bool = False,
 ) -> dict[str, Any]:
-    """Configure the session's Scenario Director (`flow_mode`, `campaign_premise`, `planned_beats`, and tunable `event_weights` probability dials).
+    """Configure the session's Scenario Director (`flow_mode`, `pacing_mode`, game-time targets, `campaign_premise`, `planned_beats`, and `event_weights`).
 
-    - `flow_mode`: `"hybrid"` (plot milestones + probability dials), `"scenario_driven"` (non-railroaded plot adaptation), or `"free_form"` (pure probability dials).
-    - `event_weights`: Dict mapping any of the 12 TTRPG event slugs (or shorthand pillar names like `"combat"`, `"drama"`, `"intrigue"`, `"thought_provoking_discussion"`) to weights `>= 0.0`. Setting a weight to `0` disables that event completely; higher numbers increase its relative probability.
-    - `seed_pack_starter`: When `True`, populates `campaign_premise` and `planned_beats` from the active campaign pack's `starter_scenario` whenever explicit overrides are omitted.
+    - `flow_mode`: `"hybrid"`, `"scenario_driven"`, `"free_form"`, `"disabled"`, `"melee_combat_sim"`, or `"ranged_combat_sim"`.
+    - `pacing_mode`: `"game_time_subjective"` (recommended) or `"turn_count"`.
+    - `combat_beat_policy`: `"paused"` (default during combat) or `"strict_game_time"`.
     """
     current = get_session_scenario_director(session_id)
     starter_premise = ""
@@ -739,30 +1146,98 @@ def configure_scenario_director(
         if (custom_premise_only or seed_pack_starter or planned_beats is not None)
         else bool(current.get("auto_seeded_starter", False))
     )
-    updated = set_session_scenario_director(
-        session_id,
-        {
-            "flow_mode": flow_mode,
-            "campaign_premise": resolved_premise,
-            "player_desires": player_desires if player_desires is not None else current.get("player_desires", []),
-            "planned_beats": resolved_beats,
-            "auto_seeded_starter": auto_seeded,
-            "event_weights": base_weights,
-            "beat_probability_per_turn": effective_prob,
-            "probability_gate_active": prob_gate_active,
-            "beat_interval_turns": beat_interval_turns,
-        },
-    )
+    payload: dict[str, Any] = {
+        "flow_mode": flow_mode,
+        "campaign_premise": resolved_premise,
+        "player_desires": player_desires if player_desires is not None else current.get("player_desires", []),
+        "planned_beats": resolved_beats,
+        "auto_seeded_starter": auto_seeded,
+        "event_weights": base_weights,
+        "probability_gate_active": prob_gate_active,
+    }
+    if beat_probability_per_turn is not None:
+        payload["beat_probability_per_turn"] = effective_prob
+    if beat_interval_turns is not None:
+        payload["beat_interval_turns"] = int(beat_interval_turns)
+    if pacing_mode is not None:
+        payload["pacing_mode"] = pacing_mode
+    if narrative_beat_target_minutes is not None:
+        payload["narrative_beat_target_minutes"] = float(narrative_beat_target_minutes)
+    if combat_beat_policy is not None:
+        payload["combat_beat_policy"] = combat_beat_policy
+    if combat_beat_interval_sec is not None:
+        payload["combat_beat_interval_sec"] = float(combat_beat_interval_sec)
+
+    updated = set_session_scenario_director(session_id, payload)
     return {
         "status": "configured",
         "session_id": session_id,
         "flow_mode": updated["flow_mode"],
+        "pacing_mode": updated["pacing_mode"],
+        "narrative_beat_target_minutes": updated["narrative_beat_target_minutes"],
+        "combat_beat_policy": updated["combat_beat_policy"],
+        "combat_beat_interval_sec": updated["combat_beat_interval_sec"],
         "campaign_premise": updated["campaign_premise"],
         "planned_beats": updated["planned_beats"],
         "beat_probability_per_turn": updated["beat_probability_per_turn"],
         "beat_interval_turns": updated["beat_interval_turns"],
         "event_weights": updated["event_weights"],
         "normalized_probabilities": updated["normalized_probabilities"],
+    }
+
+
+@satya_gm_tool(pack="world_and_director", tier="TIER_2_RULESET_ENGINE")
+def advance_game_clock(
+    session_id: str,
+    delta_minutes: float = 0.0,
+    clock_label: str = "",
+    mark_beat_landed: bool = False,
+    beat_summary: str = "",
+) -> dict[str, Any]:
+    """Advance narrative game time (`delta_minutes`), update `clock_label`, or mark a subjective beat landed to reset the beat clock."""
+    state = get_session_scenario_director(session_id)
+    mins_added = max(0.0, float(delta_minutes or 0.0))
+    elapsed_sec = float(state.get("elapsed_game_seconds", 0.0) or 0.0) + mins_added * 60.0
+    narrative_mins = float(state.get("narrative_minutes_since_last_beat", 0.0) or 0.0) + mins_added
+    updates: dict[str, Any] = {
+        "elapsed_game_seconds": round(elapsed_sec, 2),
+        "narrative_minutes_since_last_beat": round(narrative_mins, 2),
+    }
+    if clock_label.strip():
+        updates["in_world_clock_label"] = clock_label.strip()
+    if mark_beat_landed:
+        completed = list(state.get("completed_beats") or [])
+        completed.append(
+            {
+                "task_slug": "subjective_gm_beat",
+                "title": beat_summary.strip() or "Subjective Narrative Beat",
+                "flow_mode": state.get("flow_mode", "hybrid"),
+                "beat_source": "subjective_gm_discretion",
+                "planned_beat_text": None,
+                "custom_context": beat_summary.strip(),
+            }
+        )
+        updates.update(
+            {
+                "completed_beats": completed,
+                "turns_since_last_beat": 0,
+                "narrative_minutes_since_last_beat": 0.0,
+                "combat_seconds_since_last_beat": 0.0,
+                "last_pacing_readiness": "quiet",
+                "active_mandate": None,
+            }
+        )
+    updated = set_session_scenario_director(session_id, updates)
+    readiness = compute_pacing_readiness(updated, combat_active=False)
+    updated = set_session_scenario_director(session_id, {"last_pacing_readiness": readiness})
+    return {
+        "status": "updated",
+        "session_id": session_id,
+        "elapsed_game_seconds": updated["elapsed_game_seconds"],
+        "narrative_minutes_since_last_beat": updated["narrative_minutes_since_last_beat"],
+        "in_world_clock_label": updated["in_world_clock_label"],
+        "last_pacing_readiness": updated["last_pacing_readiness"],
+        "mark_beat_landed": bool(mark_beat_landed),
     }
 
 

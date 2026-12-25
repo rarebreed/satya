@@ -1329,16 +1329,26 @@ pub enum ScenarioFlowMode {
     Hybrid,
     /// Pure emergent sandbox driven strictly by weighted probability dials.
     FreeForm,
+    /// Scenario Director disabled (no automatic story/world beats injected).
+    Disabled,
+    /// Close-quarters Melee Combat Simulator (Action Mode referee/adversary; zero story beats).
+    MeleeCombatSim,
+    /// Ballistic Firefight Ranged Combat Simulator (Action Mode referee/adversary; zero story beats).
+    RangedCombatSim,
 }
 
 impl ScenarioFlowMode {
-    /// Wire slug (`"scenario_driven"`, `"hybrid"`, or `"free_form"`).
+    /// Wire slug (`"scenario_driven"`, `"hybrid"`, `"free_form"`, `"disabled"`,
+    /// `"melee_combat_sim"`, or `"ranged_combat_sim"`).
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ScenarioDriven => "scenario_driven",
             Self::Hybrid => "hybrid",
             Self::FreeForm => "free_form",
+            Self::Disabled => "disabled",
+            Self::MeleeCombatSim => "melee_combat_sim",
+            Self::RangedCombatSim => "ranged_combat_sim",
         }
     }
 
@@ -1348,7 +1358,97 @@ impl ScenarioFlowMode {
         match raw.trim().to_ascii_lowercase().as_str() {
             "scenario_driven" => Self::ScenarioDriven,
             "free_form" => Self::FreeForm,
+            "disabled" | "off" | "none" => Self::Disabled,
+            "melee_combat_sim" | "melee_sim" | "melee" => Self::MeleeCombatSim,
+            "ranged_combat_sim" | "ranged_sim" | "ranged" => Self::RangedCombatSim,
             _ => Self::Hybrid,
+        }
+    }
+
+    /// Returns `true` when this mode runs a Melee or Ranged Combat Simulator.
+    #[must_use]
+    pub const fn is_combat_simulator(self) -> bool {
+        matches!(self, Self::MeleeCombatSim | Self::RangedCombatSim)
+    }
+
+    /// Returns `true` when automatic Scenario Director story beats are disabled (`Disabled` or simulator).
+    #[must_use]
+    pub const fn is_director_disabled(self) -> bool {
+        matches!(
+            self,
+            Self::Disabled | Self::MeleeCombatSim | Self::RangedCombatSim
+        )
+    }
+
+    /// Returns `"melee"` / `"ranged"` for combat simulator modes, or `None` otherwise.
+    #[must_use]
+    pub const fn combat_sim_mode_slug(self) -> Option<&'static str> {
+        match self {
+            Self::MeleeCombatSim => Some("melee"),
+            Self::RangedCombatSim => Some("ranged"),
+            _ => None,
+        }
+    }
+}
+
+/// How Scenario Director beats decide when the pacing window is ready.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BeatPacingMode {
+    /// Track narrative game minutes in roleplay and strict ticks in combat, advising the AI GM subjectively.
+    #[default]
+    GameTimeSubjective,
+    /// Legacy fixed chat-turn interval & probability gate.
+    TurnCount,
+}
+
+impl BeatPacingMode {
+    /// Wire slug (`"game_time_subjective"` or `"turn_count"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::GameTimeSubjective => "game_time_subjective",
+            Self::TurnCount => "turn_count",
+        }
+    }
+
+    /// Parses a wire/select slug into [`BeatPacingMode`], defaulting unknown inputs to [`Self::GameTimeSubjective`].
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "turn_count" => Self::TurnCount,
+            _ => Self::GameTimeSubjective,
+        }
+    }
+}
+
+/// Scenario Director behavior while `combat_active` is `true`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CombatBeatPolicy {
+    /// Pause Scenario Director beats during active combat (default).
+    #[default]
+    Paused,
+    /// Allow combat-appropriate escalations (reinforcements, hazards, clocks) based on strict combat game time.
+    StrictGameTime,
+}
+
+impl CombatBeatPolicy {
+    /// Wire slug (`"paused"` or `"strict_game_time"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Paused => "paused",
+            Self::StrictGameTime => "strict_game_time",
+        }
+    }
+
+    /// Parses a wire/select slug into [`CombatBeatPolicy`], defaulting unknown inputs to [`Self::Paused`].
+    #[must_use]
+    pub fn from_code_str(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "strict_game_time" => Self::StrictGameTime,
+            _ => Self::Paused,
         }
     }
 }
@@ -1532,6 +1632,18 @@ fn default_scenario_beat_interval() -> u32 {
     3
 }
 
+fn default_narrative_beat_target_minutes() -> u32 {
+    20
+}
+
+fn default_combat_beat_interval_sec() -> u32 {
+    60
+}
+
+fn default_combat_sim_opponent_template() -> String {
+    "COMBAT_SOLDIER".to_string()
+}
+
 /// JSON configuration persisted in `mem-scenario-director` and read by `src/satya_ml/ai_gm/scenario_director.py`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScenarioDirectorConfig {
@@ -1549,6 +1661,18 @@ pub struct ScenarioDirectorConfig {
     pub beat_interval_turns: u32,
     #[serde(default)]
     pub event_weights: std::collections::BTreeMap<String, f64>,
+    #[serde(default)]
+    pub pacing_mode: BeatPacingMode,
+    #[serde(default = "default_narrative_beat_target_minutes")]
+    pub narrative_beat_target_minutes: u32,
+    #[serde(default)]
+    pub combat_beat_policy: CombatBeatPolicy,
+    #[serde(default = "default_combat_beat_interval_sec")]
+    pub combat_beat_interval_sec: u32,
+    #[serde(default = "default_combat_sim_opponent_template")]
+    pub combat_sim_opponent_template: String,
+    #[serde(default)]
+    pub combat_sim_sector_preset: String,
 }
 
 impl Default for ScenarioDirectorConfig {
@@ -1570,6 +1694,12 @@ impl Default for ScenarioDirectorConfig {
             beat_probability_per_turn: default_scenario_beat_prob(),
             beat_interval_turns: default_scenario_beat_interval(),
             event_weights,
+            pacing_mode: BeatPacingMode::GameTimeSubjective,
+            narrative_beat_target_minutes: default_narrative_beat_target_minutes(),
+            combat_beat_policy: CombatBeatPolicy::Paused,
+            combat_beat_interval_sec: default_combat_beat_interval_sec(),
+            combat_sim_opponent_template: default_combat_sim_opponent_template(),
+            combat_sim_sector_preset: String::new(),
         }
     }
 }
@@ -1627,5 +1757,64 @@ mod combat_target_protocol_tests {
         };
         assert!(req.has_self_tactical_or_condition_fields());
         assert!(req.is_condition_only());
+    }
+
+    #[test]
+    fn test_scenario_director_config_legacy_and_extended_roundtrip() {
+        let legacy_json = r#"{
+            "flow_mode": "hybrid",
+            "campaign_premise": "Sector 4 quarantine",
+            "planned_beats": ["Beacon"],
+            "beat_probability_per_turn": 0.4,
+            "beat_interval_turns": 4
+        }"#;
+        let legacy: ScenarioDirectorConfig = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(legacy.flow_mode, ScenarioFlowMode::Hybrid);
+        assert_eq!(legacy.pacing_mode, BeatPacingMode::GameTimeSubjective);
+        assert_eq!(legacy.narrative_beat_target_minutes, 20);
+        assert_eq!(legacy.combat_beat_policy, CombatBeatPolicy::Paused);
+        assert_eq!(legacy.combat_beat_interval_sec, 60);
+        assert_eq!(legacy.combat_sim_opponent_template, "COMBAT_SOLDIER");
+        assert_eq!(legacy.combat_sim_sector_preset, "");
+
+        for mode in [
+            ScenarioFlowMode::ScenarioDriven,
+            ScenarioFlowMode::Hybrid,
+            ScenarioFlowMode::FreeForm,
+            ScenarioFlowMode::Disabled,
+            ScenarioFlowMode::MeleeCombatSim,
+            ScenarioFlowMode::RangedCombatSim,
+        ] {
+            let roundtrip: ScenarioFlowMode =
+                serde_json::from_str(&serde_json::to_string(&mode).unwrap()).unwrap();
+            assert_eq!(roundtrip, mode);
+            assert_eq!(ScenarioFlowMode::from_code_str(mode.as_str()), mode);
+        }
+        assert!(ScenarioFlowMode::Disabled.is_director_disabled());
+        assert!(!ScenarioFlowMode::Disabled.is_combat_simulator());
+        assert!(ScenarioFlowMode::MeleeCombatSim.is_combat_simulator());
+        assert!(ScenarioFlowMode::MeleeCombatSim.is_director_disabled());
+        assert_eq!(
+            ScenarioFlowMode::MeleeCombatSim.combat_sim_mode_slug(),
+            Some("melee")
+        );
+        assert_eq!(
+            ScenarioFlowMode::RangedCombatSim.combat_sim_mode_slug(),
+            Some("ranged")
+        );
+
+        let full = ScenarioDirectorConfig {
+            flow_mode: ScenarioFlowMode::RangedCombatSim,
+            pacing_mode: BeatPacingMode::TurnCount,
+            narrative_beat_target_minutes: 35,
+            combat_beat_policy: CombatBeatPolicy::StrictGameTime,
+            combat_beat_interval_sec: 90,
+            combat_sim_opponent_template: "SYNDICATE_ENFORCER".to_string(),
+            combat_sim_sector_preset: "parking_garage".to_string(),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_string(&full).unwrap();
+        let decoded: ScenarioDirectorConfig = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, full);
     }
 }

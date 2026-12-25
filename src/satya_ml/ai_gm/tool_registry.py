@@ -144,7 +144,7 @@ _PACK_DESCRIPTORS: Final[Mapping[DeferredPackId, _PackDescriptor]] = MappingProx
             ),
         ),
         "world_and_director": _PackDescriptor(
-            summary="Operational Heat & faction progress clocks, Scenario Director pacing/weights/beats, and explicit multi-channel narration.",
+            summary="Operational Heat & faction progress clocks, Scenario Director pacing/weights/beats, game clock, and explicit multi-channel narration.",
             keywords=(
                 "clock",
                 "faction",
@@ -158,6 +158,11 @@ _PACK_DESCRIPTORS: Final[Mapping[DeferredPackId, _PackDescriptor]] = MappingProx
                 "weights",
                 "narrate",
                 "broadcast",
+                "time",
+                "minutes",
+                "hours",
+                "game clock",
+                "simulator",
             ),
         ),
         "tech_and_tradecraft": _PackDescriptor(

@@ -36,6 +36,37 @@ const NPC_ARCHETYPE_OPTIONS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Quick Scenario Director mode chips (`(mode_id, label)`).
+const SCENARIO_MODE_CHIP_SPECS: &[(&str, &str)] = &[
+    ("disabled", "Disable Director"),
+    ("melee_combat_sim", "Melee Combat Sim"),
+    ("ranged_combat_sim", "Ranged Combat Sim"),
+];
+
+/// Combat Simulator arena preset `<option>` pairs (`(code, label)`).
+const COMBAT_SIM_MAP_PRESET_OPTIONS: &[(&str, &str)] = &[
+    ("", "Auto Arena (Alley for Melee · Parking Garage for Ranged)"),
+    ("urban_back_alley", "Urban Back Alley & Service Corridor"),
+    ("parking_garage", "Multi-Level Parking Garage"),
+    ("warehouse", "Logistics & High-Bay Warehouse"),
+    ("derelict_corridor", "Breached Utility Tunnel & Sub-Level"),
+    ("orbital_airlock", "Pressurized Transfer Airlock"),
+    ("brownout_logistics_depot", "Brownout Logistics Depot & Substation"),
+    ("community_clinic_annex", "Community Clinic Annex (2035)"),
+    ("corporate_server_bunker", "Corporate AI 2.0 Server Bunker"),
+];
+
+/// Combat Simulator starting distance / measure `<option>` pairs (`(code, label)`).
+const COMBAT_SIM_START_RANGE_OPTIONS: &[(&str, &str)] = &[
+    ("auto", "Auto Starting Distance (Pocket for Melee · 25m Cover for Ranged)"),
+    ("clinch", "Melee: Clinch (0.5m)"),
+    ("pocket", "Melee: Pocket (1.5m)"),
+    ("outer_edge", "Melee: Outer Edge (3m)"),
+    ("ranged_close_12m", "Ranged: Close Engagement (12m)"),
+    ("ranged_mid_25m", "Ranged: Mid Cover Firefight (25m)"),
+    ("ranged_long_45m", "Ranged: Long Lane (45m)"),
+];
+
 /// Quick Scenario Director dial preset chips (`(preset_id, label)`).
 const SCENARIO_PRESET_SPECS: &[(&str, &str)] = &[
     ("balanced", "Balanced Mix"),
@@ -253,7 +284,7 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
             </div>
         </div>
 
-        // --- TAB 7: GM_ONLY DOCUMENTS (TEXT/MARKDOWN & GOOGLE DOCS/SHEETS) ---
+        // --- TAB 10: CAMPAIGN (SCENARIO DIRECTOR, COMBAT SIMULATORS, GM_ONLY VAULT & MEMORIES) ---
         <div
             id="notebook-pane-docs"
             role="tabpanel"
@@ -265,7 +296,7 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
             <div class="pane-toolbar">
                 <div>
                     <span class="subtitle">
-                        "GM_ONLY Document Vault, Persistent GM Memory & Omnisearch (`Player -> GM & AI GM Only` · Campaign/Session Persistence)"
+                        "Campaign & Scenario Director, Combat Simulators, GM_ONLY Vault, Persistent Memory & Omnisearch"
                     </span>
                 </div>
                 <div class="btn-row-compact">
@@ -281,24 +312,24 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                 </div>
             </div>
 
-            // --- SCENARIO & CAMPAIGN DIRECTOR DESIGNER (PLOT GUIDE + EVENT PROBABILITY DIALS) ---
+            // --- SCENARIO & CAMPAIGN DIRECTOR DESIGNER (PLOT GUIDE + PACING + COMBAT SIMULATORS + DIALS) ---
             <div id="scenario-director-designer-panel" class="roster-bar">
                 <div class="gm-doc-header">
                     <span class="roster-title">
-                        "Scenario & Campaign Director (LangGraph Flow Mode, Plot Guide & Event Probability Dials):"
+                        "Scenario & Campaign Director (Flow Mode, Game-Time Pacing, Combat Simulators & Event Dials):"
                     </span>
                     <span id="scenario-dials-summary-pill" class="pill pill-active">
-                        "Beat Odds: 35%/turn (Cap 3t) · Top: Combat & Ambush: 15% · Mysterious Stranger: 11% · New NPC Arrives: 11%"
+                        "Subjective Game Time (~20m narrative · Combat: Paused) · Top: Combat & Ambush: 15% · Mysterious Stranger: 11% · New NPC Arrives: 11%"
                     </span>
                 </div>
                 <div class="preset-users">
-                    <span class="subtitle">"Quick Dial Presets:"</span>
-                    {SCENARIO_PRESET_SPECS
+                    <span class="subtitle">"Quick Modes:"</span>
+                    {SCENARIO_MODE_CHIP_SPECS
                         .iter()
                         .copied()
-                        .map(|(preset_id, label)| {
+                        .map(|(mode_id, label)| {
                             let onclick_js =
-                                format!("window.satyaApplyScenarioPreset('{preset_id}')");
+                                format!("window.satyaSelectScenarioFlowMode('{mode_id}')");
                             view! {
                                 <button
                                     type="button"
@@ -314,7 +345,10 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                 <div class="form-grid">
                     <label>
                         <span>"Director Flow Mode (`flow_mode`)"</span>
-                        <select id="scenario-flow-mode">
+                        <select
+                            id="scenario-flow-mode"
+                            onchange="window.satyaOnScenarioFlowModeChanged()"
+                        >
                             <option value="hybrid" selected>
                                 "Hybrid (Overarching Plot Milestones + Weighted Emergent Dials)"
                             </option>
@@ -324,8 +358,207 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                             <option value="free_form">
                                 "Free-Form Sandbox (Sample Purely from Event Probability Dials)"
                             </option>
+                            <option value="disabled">
+                                "Disabled (No Automatic Scenario Director Beats)"
+                            </option>
+                            <option value="melee_combat_sim">
+                                "Melee Combat Simulator (Close-Quarters Action Mode Referee · No Story Beats)"
+                            </option>
+                            <option value="ranged_combat_sim">
+                                "Ranged Combat Simulator (Ballistic Firefight Action Mode Referee · No Story Beats)"
+                            </option>
                         </select>
                     </label>
+                </div>
+
+                <div
+                    id="scenario-combat-sim-panel"
+                    class="roster-bar"
+                    style="display: none;"
+                >
+                    <div class="gm-doc-header">
+                        <span class="roster-title">
+                            "Tactical Combat Simulator Setup (Melee / Ranged)"
+                        </span>
+                        <span class="pill pill-accent">"Action Mode · Zero Story Beats"</span>
+                    </div>
+                    <p class="subtitle">
+                        "Generates a tactical arena map, spawns a combat-ready hostile opponent, activates the Count-Up Tick clock, and switches the AI GM into strict Action Mode referee/adversary."
+                    </p>
+                    <div class="form-grid">
+                        <label>
+                            <span>"Arena Map Preset"</span>
+                            <select
+                                id="scenario-sim-map-preset"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            >
+                                {COMBAT_SIM_MAP_PRESET_OPTIONS
+                                    .iter()
+                                    .copied()
+                                    .map(|(code, label)| view! { <option value=code>{label}</option> })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                        <label>
+                            <span>"Hostile Opponent Archetype"</span>
+                            <select
+                                id="scenario-sim-opponent"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            >
+                                {NPC_ARCHETYPE_OPTIONS
+                                    .iter()
+                                    .copied()
+                                    .filter(|(code, _)| *code != "AUTO")
+                                    .map(|(code, label)| {
+                                        let is_def = code == "COMBAT_SOLDIER";
+                                        view! { <option value=code selected=is_def>{label}</option> }
+                                    })
+                                    .collect_view()}
+                                <optgroup label="Awakened Campaign Faction Archetypes">
+                                    {satya_campaign::FactionArchetypeId::ALL
+                                        .iter()
+                                        .copied()
+                                        .map(|arch| {
+                                            view! {
+                                                <option value=arch.as_str()>{arch.label()}</option>
+                                            }
+                                        })
+                                        .collect_view()}
+                                </optgroup>
+                            </select>
+                        </label>
+                        <label>
+                            <span>"Starting Engagement Distance / Measure"</span>
+                            <select
+                                id="scenario-sim-start-range"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            >
+                                {COMBAT_SIM_START_RANGE_OPTIONS
+                                    .iter()
+                                    .copied()
+                                    .map(|(code, label)| view! { <option value=code>{label}</option> })
+                                    .collect_view()}
+                            </select>
+                        </label>
+                    </div>
+                    <div class="btn-row">
+                        <button
+                            type="button"
+                            id="btn-launch-combat-sim"
+                            class="btn btn-sm btn-accent"
+                            onclick="window.satyaLaunchCombatSimulator()"
+                        >
+                            "Launch / Reset Combat Simulation"
+                        </button>
+                    </div>
+                </div>
+
+                <div id="scenario-director-pacing-controls">
+                    <div class="form-grid">
+                        <label>
+                            <span>"Beat Pacing Clock (`pacing_mode`)"</span>
+                            <select
+                                id="scenario-pacing-mode"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            >
+                                <option value="game_time_subjective" selected>
+                                    "Game Time & Subjective Pacing (Recommended — Narrative Minutes + AI GM Discretion)"
+                                </option>
+                                <option value="turn_count">
+                                    "Legacy Chat-Turn Counter (Fixed Turn Probability & Ceiling)"
+                                </option>
+                            </select>
+                        </label>
+                        <label id="scenario-narrative-minutes-wrap">
+                            <span>"Target Narrative Game Time per Beat (`narrative_beat_target_minutes`, 5-240m)"</span>
+                            <input
+                                id="scenario-narrative-minutes"
+                                type="number"
+                                min="5"
+                                max="240"
+                                step="5"
+                                value="20"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            />
+                        </label>
+                        <label>
+                            <span>"During Active Combat (`combat_beat_policy`)"</span>
+                            <select
+                                id="scenario-combat-beat-policy"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            >
+                                <option value="paused" selected>
+                                    "Paused / Disabled During Combat (Recommended)"
+                                </option>
+                                <option value="strict_game_time">
+                                    "Strict Combat Game Time (Reinforcements / Hazards / Clocks Only)"
+                                </option>
+                            </select>
+                        </label>
+                        <label id="scenario-combat-interval-wrap" style="display: none;">
+                            <span>"Combat Escalation Interval (`combat_beat_interval_sec`, 10-600s)"</span>
+                            <input
+                                id="scenario-combat-interval-sec"
+                                type="number"
+                                min="10"
+                                max="600"
+                                step="10"
+                                value="60"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            />
+                        </label>
+                    </div>
+                    <div id="scenario-legacy-turn-controls" class="form-grid" style="display: none;">
+                        <label>
+                            <span>
+                                "Per-Turn Emergent Beat Probability (`beat_probability_per_turn`): "
+                                <strong id="scenario-beat-prob-val" class="mono">"35% / turn"</strong>
+                            </span>
+                            <input
+                                id="scenario-beat-prob"
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                value="35"
+                                oninput="window.satyaUpdateScenarioDialReadouts()"
+                            />
+                        </label>
+                        <label>
+                            <span>"Max Rabbit-Hole Turn Ceiling (`beat_interval_turns`, 1-20)"</span>
+                            <input
+                                id="scenario-beat-interval"
+                                type="number"
+                                min="1"
+                                max="20"
+                                value="3"
+                                onchange="window.satyaUpdateScenarioDialReadouts()"
+                            />
+                        </label>
+                    </div>
+                </div>
+
+                <div id="scenario-director-dials-section">
+                    <div class="preset-users">
+                        <span class="subtitle">"Quick Dial Presets:"</span>
+                        {SCENARIO_PRESET_SPECS
+                            .iter()
+                            .copied()
+                            .map(|(preset_id, label)| {
+                                let onclick_js =
+                                    format!("window.satyaApplyScenarioPreset('{preset_id}')");
+                                view! {
+                                    <button
+                                        type="button"
+                                        class="btn-chip"
+                                        onclick=onclick_js
+                                    >
+                                        {label}
+                                    </button>
+                                }
+                            })
+                            .collect_view()}
+                    </div>
                     <label>
                         <span>"Campaign Premise / Overarching Scenario Guide"</span>
                         <input
@@ -335,82 +568,55 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                             placeholder="e.g. Orbital quarantine aboard Aethelgard Sector 4..."
                         />
                     </label>
-                </div>
-                <div class="form-grid">
                     <label>
                         <span>
-                            "Per-Turn Emergent Beat Probability (`beat_probability_per_turn`): "
-                            <strong id="scenario-beat-prob-val" class="mono">"35% / turn"</strong>
+                            "Planned Scenario Milestones / Plot Beats (One per line — AI GM adapts these to player actions without railroading)"
                         </span>
-                        <input
-                            id="scenario-beat-prob"
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="5"
-                            value="35"
-                            oninput="window.satyaUpdateScenarioDialReadouts()"
-                        />
+                        <textarea
+                            id="scenario-planned-beats"
+                            class="gm-doc-textarea"
+                            rows="3"
+                            placeholder="e.g.\nEncrypted distress beacon from Bio-Lab 3 reveals a survivor.\nSyndicate enforcers lock down the tramway where the crew is operating."
+                        ></textarea>
                     </label>
-                    <label>
-                        <span>"Max Rabbit-Hole Turn Ceiling (`beat_interval_turns`, 1-20)"</span>
-                        <input
-                            id="scenario-beat-interval"
-                            type="number"
-                            min="1"
-                            max="20"
-                            value="3"
-                            onchange="window.satyaUpdateScenarioDialReadouts()"
-                        />
-                    </label>
-                </div>
-                <label>
-                    <span>
-                        "Planned Scenario Milestones / Plot Beats (One per line — AI GM adapts these to player actions without railroading)"
-                    </span>
-                    <textarea
-                        id="scenario-planned-beats"
-                        class="gm-doc-textarea"
-                        rows="3"
-                        placeholder="e.g.\nEncrypted distress beacon from Bio-Lab 3 reveals a survivor.\nSyndicate enforcers lock down the tramway where the crew is operating."
-                    ></textarea>
-                </label>
-                <div>
-                    <span class="subtitle">
-                        "Event Probability Dials (0 = Disable Event Completely · Higher = Higher Relative Probability):"
-                    </span>
-                    <div class="scenario-dial-grid">
-                        {satya_schema::ScenarioDialId::ALL
-                            .into_iter()
-                            .map(|dial| {
-                                let slug = dial.slug();
-                                let default_w = dial.default_weight();
-                                let input_id = format!("scenario-dial-{slug}");
-                                let val_id = format!("scenario-dial-val-{slug}");
-                                let default_str = default_w.to_string();
-                                let readout_init = format!("{default_w}");
-                                view! {
-                                    <div class="scenario-dial-card">
-                                        <div class="scenario-dial-header">
-                                            <strong>{dial.label()}</strong>
-                                            <span id=val_id class="mono">{readout_init}</span>
+                    <div>
+                        <span class="subtitle">
+                            "Event Probability Dials (0 = Disable Event Completely · Higher = Higher Relative Probability):"
+                        </span>
+                        <div class="scenario-dial-grid">
+                            {satya_schema::ScenarioDialId::ALL
+                                .into_iter()
+                                .map(|dial| {
+                                    let slug = dial.slug();
+                                    let default_w = dial.default_weight();
+                                    let input_id = format!("scenario-dial-{slug}");
+                                    let val_id = format!("scenario-dial-val-{slug}");
+                                    let default_str = default_w.to_string();
+                                    let readout_init = format!("{default_w}");
+                                    view! {
+                                        <div class="scenario-dial-card">
+                                            <div class="scenario-dial-header">
+                                                <strong>{dial.label()}</strong>
+                                                <span id=val_id class="mono">{readout_init}</span>
+                                            </div>
+                                            <span class="subtitle">{dial.pillar_hint()}</span>
+                                            <input
+                                                id=input_id
+                                                type="range"
+                                                min="0"
+                                                max="100"
+                                                step="5"
+                                                value=default_str
+                                                oninput="window.satyaUpdateScenarioDialReadouts()"
+                                            />
                                         </div>
-                                        <span class="subtitle">{dial.pillar_hint()}</span>
-                                        <input
-                                            id=input_id
-                                            type="range"
-                                            min="0"
-                                            max="100"
-                                            step="5"
-                                            value=default_str
-                                            oninput="window.satyaUpdateScenarioDialReadouts()"
-                                        />
-                                    </div>
-                                }
-                            })
-                            .collect_view()}
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
                     </div>
                 </div>
+
                 <div class="btn-row">
                     <label class="checkbox-label">
                         <input id="scenario-persistent" type="checkbox" checked=true />

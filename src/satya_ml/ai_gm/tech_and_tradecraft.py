@@ -356,8 +356,8 @@ class ExplosiveBreachRequest(OrdnanceRequest):
 
 class VehicleChaseRequest(VehicleRequest):
     mode: Literal["VEHICLE_CHASE"] = "VEHICLE_CHASE"
-    pilot_triad: tuple[int, int, int] = (14, 14, 10)
-    opponent_triad: tuple[int, int, int] = (12, 12, 10)
+    pilot_triad: list[int] = Field(default_factory=lambda: [14, 14, 10], min_length=3, max_length=3)
+    opponent_triad: list[int] = Field(default_factory=lambda: [12, 12, 10], min_length=3, max_length=3)
     current_band: str = "close15m"
     wants_to_close: bool = True
     attempts_pit_or_ram: bool = False
@@ -365,8 +365,8 @@ class VehicleChaseRequest(VehicleRequest):
     def execute(self) -> dict[str, Any]:
         return _tech.evaluate_vehicle_chase(
             vehicle_code=self.vehicle_code,
-            pilot_triad=self.pilot_triad,
-            opponent_triad=self.opponent_triad,
+            pilot_triad=(self.pilot_triad[0], self.pilot_triad[1], self.pilot_triad[2]),
+            opponent_triad=(self.opponent_triad[0], self.opponent_triad[1], self.opponent_triad[2]),
             current_band=self.current_band,
             wants_to_close=self.wants_to_close,
             attempts_pit_or_ram=self.attempts_pit_or_ram,

@@ -1,6 +1,6 @@
 //! Left 11-Pane Tabbed Notebook UI (`Maps`, `Dice`, `Models`, `Character Sheet`,
 //! `Character Wizard`, `Equipment`, `NPCs`, `Combat`, `Rules`,
-//! `GM Docs`, and `Apache Iggy`) handlers and HTML formatters.
+//! `Campaign`, and `Apache Iggy`) handlers and HTML formatters.
 
 use crate::wasm_client::chat_and_ttrpg::{append_system_notice, satya_update_cascade_preview};
 pub use crate::wasm_client::combat_tracker::*;
@@ -120,7 +120,7 @@ impl NotebookTab {
             Self::Npcs => "NPCs",
             Self::Combat => "Combat",
             Self::Rules => "Rules",
-            Self::Docs => "GM Docs",
+            Self::Docs => "Campaign",
             Self::Iggy => "Apache Iggy, Topics & PyLance",
         }
     }
@@ -157,7 +157,7 @@ impl NotebookTab {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#
             }
             Self::Docs => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>"#
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>"#
             }
             Self::Iggy => {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>"#

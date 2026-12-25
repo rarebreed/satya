@@ -290,7 +290,7 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
         "NPCs",
         "Combat",
         "Rules",
-        "GM Docs",
+        "Campaign",
         "Apache Iggy, Topics &amp; PyLance",
     ] {
         assert!(
@@ -359,6 +359,17 @@ fn test_ssr_gm_vault_rules_book_npcs_and_markdown_chat() {
         "chat-input",
         "scenario-director-designer-panel",
         "scenario-flow-mode",
+        "scenario-combat-sim-panel",
+        "scenario-sim-map-preset",
+        "scenario-sim-opponent",
+        "scenario-sim-start-range",
+        "btn-launch-combat-sim",
+        "scenario-director-pacing-controls",
+        "scenario-pacing-mode",
+        "scenario-narrative-minutes",
+        "scenario-combat-beat-policy",
+        "scenario-combat-interval-sec",
+        "scenario-director-dials-section",
         "scenario-premise",
         "scenario-planned-beats",
         "scenario-beat-prob",
@@ -896,7 +907,8 @@ fn test_appearance_normalizers_and_saved_sessions() {
 #[test]
 fn test_equipment_builder_tab_gm_docs_rename_and_character_sheet_sync() {
     let html = render_satya_app_html();
-    assert!(html.contains(r#"<span class="notebook-tab-label">GM Docs</span>"#));
+    assert!(html.contains(r#"<span class="notebook-tab-label">Campaign</span>"#));
+    assert!(!html.contains(r#"<span class="notebook-tab-label">GM Docs</span>"#));
     assert!(!html.contains("GM Docs (GM_ONLY)"));
     assert!(html.contains(r#"id="tab-btn-equipment""#));
     assert!(html.contains(r#"id="notebook-pane-equipment""#));

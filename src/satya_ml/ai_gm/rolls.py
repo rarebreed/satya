@@ -11,7 +11,7 @@ import json
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
-from typing import Any, ClassVar, Final, Literal, Protocol, runtime_checkable
+from typing import Annotated, Any, ClassVar, Final, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from satya_py.dice import roll_d20_pair, roll_d20_pairs
@@ -148,8 +148,8 @@ class ContestedRollRequest(BaseModel):
 
     skill_n: int = Field(default=2, ge=1)
     control_c: int = 13
-    player_pairs: list[tuple[int, int]] | None = None
-    gm_pair: tuple[int, int] | None = None
+    player_pairs: list[Annotated[list[int], Field(min_length=2, max_length=2)]] | None = None
+    gm_pair: list[int] | None = Field(default=None, min_length=2, max_length=2)
     internal_mod: int = 0
 
     @model_validator(mode="before")
@@ -171,7 +171,7 @@ class ContestedRollRequest(BaseModel):
         if isinstance(raw_gm, str):
             decoded_gm = parse_json_list(raw_gm)
             if decoded_gm is not None and len(decoded_gm) >= 2:
-                out.setdefault("gm_pair", (int(decoded_gm[0]), int(decoded_gm[1])))
+                out.setdefault("gm_pair", [int(decoded_gm[0]), int(decoded_gm[1])])
         return out
 
     def resolved_pairs(self, default_count: int | None = None) -> list[tuple[int, int]]:

@@ -146,10 +146,10 @@ MANUAL_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "tab_gm_docs",
         "part": "Part III: Tabletop Notebook Tabs",
-        "title": "Tab 10: GM Docs, Scenario Director, Omnisearch & Memories",
+        "title": "Tab 10: Campaign — Scenario Director, Combat Simulator, Omnisearch & GM Vault",
         "relative_path": "tabs/10-gm-docs.md",
         "audience": "GM / SOLO",
-        "description": "Scenario Director flow modes & 12 event dials, GM Archivist Omnisearch, GM_ONLY Docs & Google Drive Picker, and Persistent GM Memory Notes.",
+        "description": "Scenario Director flow modes, Melee/Ranged Combat Simulator, game-time subjective pacing & 12 event dials, GM Archivist Omnisearch, GM_ONLY Docs & Google Drive Picker, and Persistent GM Memory Notes.",
     },
     {
         "chapter_id": "tab_apache_iggy",

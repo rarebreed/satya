@@ -65,6 +65,11 @@ from satya_ml.ai_gm.party_coordinator import (
     execute_ready_npc_actions,
     extract_active_human_players,
 )
+from satya_ml.ai_gm.scenario_director import (
+    advance_game_clock,
+    configure_scenario_director,
+    trigger_scenario_beat,
+)
 from satya_ml.ai_gm.tool_registry import (
     CORE_GM_TOOL_NAMES,
     DEFERRED_TOOL_PACKS,
@@ -84,9 +89,11 @@ __all__ = [
     "GmToolRegistry",
     "OOC_READONLY_TOOL_NAMES",
     "SessionLlmConfig",
+    "advance_game_clock",
     "build_ephemeral_turn_lore_block",
     "build_gm_chat_model",
     "compute_token_reachable_zone",
+    "configure_scenario_director",
     "continue_tactical_map",
     "delete_gm_memory",
     "edit_tactical_map_feature",
@@ -129,6 +136,7 @@ __all__ = [
     "switch_tactical_map_floor",
     "sync_map_blackout_from_polycrisis",
     "transmit_via_tradecraft_channel",
+    "trigger_scenario_beat",
     "update_campaign_arc_and_conspiracies",
     "verify_forensic_audit_proof",
     "verify_provider_credentials",
