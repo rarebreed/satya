@@ -1,4 +1,4 @@
-//! Browser `localStorage` session persistence, automatic session resume on refresh,
+//! Browser `sessionStorage` tab-scoped session persistence, automatic same-tab session resume on refresh,
 //! visibility-filtered chat & mechanics history replay, portable `.satyasession` export/import,
 //! and Markdown (`.md`) / JSON (`.json`) chat transcript export.
 
@@ -8,9 +8,9 @@ use crate::wasm_client::chat_and_ttrpg::{
     append_system_notice, render_chat_event, render_mechanics_event_bubble_only,
 };
 use crate::wasm_client::dom::{
-    fetch_json, fetch_text, get_element, input_value, local_storage_get, local_storage_remove,
-    prompt_save_bytes, read_first_file_bytes, select_value, set_feedback, set_html,
-    set_input_value, set_text,
+    fetch_json, fetch_text, get_element, input_value, local_storage_remove, prompt_save_bytes,
+    read_first_file_bytes, select_value, session_storage_get, session_storage_remove, set_feedback,
+    set_html, set_input_value, set_text,
 };
 use crate::wasm_client::gm_docs::{satya_refresh_gm_documents, satya_refresh_gm_memories};
 use crate::wasm_client::notebook::{render_combat_tracker, render_map_updated};
@@ -28,13 +28,17 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-/// `localStorage` key storing the active user's bearer authentication token across page refreshes.
+/// Legacy `localStorage` key scrubbed on startup so raw bearer tokens are never persisted in Web Storage.
 pub const AUTH_TOKEN_STORAGE_KEY: &str = "satya.auth.token";
 
-/// `localStorage` key storing the active session reference for automatic reconnect on refresh.
+/// `sessionStorage` marker indicating the current browser tab explicitly authenticated
+/// (prevents new tabs or newly opened browser windows from silently auto-logging in).
+pub const TAB_AUTH_ACTIVE_STORAGE_KEY: &str = "satya.auth.tab_active";
+
+/// `sessionStorage` key storing the active session reference for automatic same-tab reconnect on refresh.
 pub const ACTIVE_SESSION_STORAGE_KEY: &str = "satya.session.active";
 
-/// Lightweight reference to the user's active session persisted in `localStorage`.
+/// Lightweight reference to the user's active session persisted in tab-scoped `sessionStorage`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersistedActiveSessionRef {
     /// Active session room identifier.
@@ -85,25 +89,43 @@ pub fn merge_history_events_by_sequence(
     merged
 }
 
-/// Restores any saved `HttpOnly` cookie session and active session metadata when the Wasm client boots.
+/// Returns `true` only when the current tab carries the explicit `"1"` authentication marker.
+#[must_use]
+pub fn should_restore_tab_auth(tab_active_marker: Option<&str>) -> bool {
+    tab_active_marker == Some("1")
+}
+
+/// Restores an already-authenticated tab's `HttpOnly` cookie session and active room metadata
+/// when the Wasm client boots after a same-tab refresh.
+///
+/// Fresh tabs or reopened browser windows lack `TAB_AUTH_ACTIVE_STORAGE_KEY` in `sessionStorage`
+/// and therefore land on the `#auth-card` login gate without auto-logging in.
 pub(crate) fn restore_saved_auth_and_session() {
     local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
+    local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+
+    if !should_restore_tab_auth(session_storage_get(TAB_AUTH_ACTIVE_STORAGE_KEY).as_deref()) {
+        session_storage_remove(TAB_AUTH_ACTIVE_STORAGE_KEY);
+        session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+        return;
+    }
 
     spawn_local(async move {
         let Ok(auth_data) =
             fetch_json::<(), AuthSuccessResponse>("GET", "/api/auth/me", None, None).await
         else {
-            local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+            session_storage_remove(TAB_AUTH_ACTIVE_STORAGE_KEY);
+            session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
             return;
         };
 
         apply_auth_success(auth_data);
 
-        let Some(active_raw) = local_storage_get(ACTIVE_SESSION_STORAGE_KEY) else {
+        let Some(active_raw) = session_storage_get(ACTIVE_SESSION_STORAGE_KEY) else {
             return;
         };
         let Ok(active_ref) = serde_json::from_str::<PersistedActiveSessionRef>(&active_raw) else {
-            local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+            session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
             return;
         };
         if active_ref.session_id.trim().is_empty() {
@@ -136,7 +158,7 @@ pub(crate) fn restore_saved_auth_and_session() {
                 enter_session(enter_data);
             }
             Err(_) => {
-                local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+                session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
             }
         }
     });
@@ -616,5 +638,14 @@ mod tests {
         assert_eq!(req.join_token, None);
         assert_eq!(req.role, Some(SessionRole::SoloGm));
         assert_eq!(req.display_name.as_deref(), Some("Sean"));
+    }
+
+    #[test]
+    fn test_should_restore_tab_auth_requires_explicit_marker() {
+        assert!(!should_restore_tab_auth(None));
+        assert!(!should_restore_tab_auth(Some("")));
+        assert!(!should_restore_tab_auth(Some("0")));
+        assert!(!should_restore_tab_auth(Some("true")));
+        assert!(should_restore_tab_auth(Some("1")));
     }
 }

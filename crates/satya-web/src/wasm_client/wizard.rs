@@ -51,9 +51,19 @@ impl<P, const N: usize> PoolAssignment<P, N> {
         }
     }
 
+    pub fn assign_randomly_with<F: FnMut(i32) -> i32>(&mut self, rng: &mut F) {
+        self.assign_in_order();
+        shuffle_slots_with(&mut self.slots, rng);
+    }
+
     pub fn set_pool_in_order(&mut self, pool: P) {
         self.pool = Some(pool);
         self.assign_in_order();
+    }
+
+    pub fn set_pool_randomly_with<F: FnMut(i32) -> i32>(&mut self, pool: P, rng: &mut F) {
+        self.pool = Some(pool);
+        self.assign_randomly_with(rng);
     }
 
     pub fn clear_assignments(&mut self) {
@@ -63,6 +73,15 @@ impl<P, const N: usize> PoolAssignment<P, N> {
     pub fn clear_all(&mut self) {
         self.pool = None;
         self.slots = [None; N];
+    }
+}
+
+/// Fisher-Yates shuffles `slots` in place using a `1..=sides` die callback.
+fn shuffle_slots_with<F: FnMut(i32) -> i32>(slots: &mut [Option<usize>], rng: &mut F) {
+    for i in (1..slots.len()).rev() {
+        let roll = rng((i + 1) as i32);
+        let j = (roll - 1).clamp(0, i as i32) as usize;
+        slots.swap(i, j);
     }
 }
 
@@ -212,6 +231,20 @@ impl CharacterWizardState {
         }
     }
 
+    /// Returns `true` if `group_slug` currently holds a rolled score pool.
+    #[must_use]
+    pub fn has_pool(&self, group_slug: &str) -> bool {
+        match group_slug {
+            "physical" => self.physical.pool.is_some(),
+            "mental" => self.mental.pool.is_some(),
+            "sensory" => self.sensory.pool.is_some(),
+            "social" => self.social.pool.is_some(),
+            "psyche" => self.psyche.pool.is_some(),
+            "aptitude" => self.aptitude.pool.is_some(),
+            _ => false,
+        }
+    }
+
     /// Assigns sequential slots `0..len` to `group_slug`.
     pub(crate) fn assign_slots_in_order(&mut self, group_slug: &str) {
         if let Some(slots) = self.slots_mut(group_slug) {
@@ -219,6 +252,24 @@ impl CharacterWizardState {
                 *slot = Some(i);
             }
         }
+    }
+
+    /// Randomly shuffles all pool slots across traits in `group_slug` and synchronizes characteristics/aptitudes.
+    /// Returns `false` if `group_slug` does not yet have a rolled pool.
+    pub fn shuffle_slots_with<F: FnMut(i32) -> i32>(
+        &mut self,
+        group_slug: &str,
+        rng: &mut F,
+    ) -> bool {
+        if !self.has_pool(group_slug) {
+            return false;
+        }
+        self.assign_slots_in_order(group_slug);
+        if let Some(slots) = self.slots_mut(group_slug) {
+            shuffle_slots_with(slots, rng);
+        }
+        self.sync_from_slots();
+        true
     }
 
     /// Synchronizes `self.characteristics` and `self.aptitudes` from currently assigned pool slots.
@@ -308,7 +359,7 @@ impl CharacterWizardState {
     }
 
     /// Rolls a single characteristic group pool (`"physical"`, `"mental"`, `"sensory"`, or `"social"`) using `rng`,
-    /// sorts kept scores descending, assigns sequential slots, and synchronizes characteristics.
+    /// sorts kept scores descending, randomly assigns them across characteristics, and synchronizes characteristics.
     pub fn roll_group_with<F: FnMut(i32) -> i32>(&mut self, group_slug: &str, rng: &mut F) {
         let cat = match group_slug {
             "physical" => CharacteristicCategory::Physical,
@@ -320,12 +371,31 @@ impl CharacterWizardState {
         let mut pool = roll_characteristic_group_pool(cat, self.roll_method, rng);
         pool.kept_values.sort_by(|a, b| b.cmp(a));
         match group_slug {
-            "physical" => self.physical.set_pool_in_order(pool),
-            "mental" => self.mental.set_pool_in_order(pool),
-            "sensory" => self.sensory.set_pool_in_order(pool),
-            "social" => self.social.set_pool_in_order(pool),
+            "physical" => self.physical.set_pool_randomly_with(pool, rng),
+            "mental" => self.mental.set_pool_randomly_with(pool, rng),
+            "sensory" => self.sensory.set_pool_randomly_with(pool, rng),
+            "social" => self.social.set_pool_randomly_with(pool, rng),
             _ => return,
         }
+        self.sync_from_slots();
+    }
+
+    /// Rolls a 9-value `2d4 + 2d5` pool for the 9 Psyche characteristics, sorts descending by total,
+    /// randomly assigns them across traits, and synchronizes characteristics.
+    pub fn roll_psyche_pool_with<F: FnMut(i32) -> i32>(&mut self, rng: &mut F) {
+        let mut rolls: Vec<SingleCharacteristicRoll> =
+            (0..9).map(|_| roll_characteristic_2d4_2d5(rng)).collect();
+        rolls.sort_by_key(|a| std::cmp::Reverse(a.total));
+        self.psyche.set_pool_randomly_with(rolls, rng);
+        self.sync_from_slots();
+    }
+
+    /// Rolls the `11 × 3d6 (drop 2 lowest -> 9 kept)` Domain Aptitude pool, sorts kept scores descending,
+    /// randomly assigns them across the 9 domains, and synchronizes aptitudes.
+    pub fn roll_aptitudes_with<F: FnMut(i32) -> i32>(&mut self, rng: &mut F) {
+        let mut pool = roll_aptitude_pool_11_drop_2(rng);
+        pool.kept_values.sort_by(|a, b| b.cmp(a));
+        self.aptitude.set_pool_randomly_with(pool, rng);
         self.sync_from_slots();
     }
 
@@ -518,7 +588,7 @@ pub fn satya_wizard_roll_group(group_slug: String) {
     set_feedback(
         "wizard-feedback",
         &format!(
-            "Rolled {slug} characteristic pool. Use the dropdowns to swap or assign scores to any characteristic."
+            "Rolled {slug} characteristic pool and randomly assigned scores. Use the dropdowns to swap or reassign any characteristic."
         ),
         false,
     );
@@ -536,7 +606,7 @@ pub fn satya_wizard_roll_all_groups() {
     render_character_wizard();
     set_feedback(
         "wizard-feedback",
-        "Rolled all Primary & Sensory characteristic pools plus correlated Height & Mass. Swap any slot assignments as desired.",
+        "Rolled all Primary & Sensory characteristic pools (randomly assigned) plus correlated Height & Mass. Swap any slot assignments as desired.",
         false,
     );
 }
@@ -550,6 +620,30 @@ pub fn satya_wizard_auto_assign_group(group_slug: String) {
         st.wizard.sync_from_slots();
     });
     render_character_wizard();
+}
+
+/// Randomly shuffles all pool slot assignments across characteristics/aptitudes in `group_slug`.
+#[wasm_bindgen]
+pub fn satya_wizard_shuffle_group(group_slug: String) {
+    let slug = group_slug.trim().to_ascii_lowercase();
+    let shuffled = with_state_mut(|st| {
+        st.wizard
+            .shuffle_slots_with(&slug, &mut roll_browser_die_i32)
+    });
+    render_character_wizard();
+    if shuffled {
+        set_feedback(
+            "wizard-feedback",
+            &format!("Randomly shuffled {slug} pool assignments."),
+            false,
+        );
+    } else {
+        set_feedback(
+            "wizard-feedback",
+            &format!("Roll the {slug} pool first before shuffling assignments."),
+            true,
+        );
+    }
 }
 
 /// Assigns or swaps a rolled pool slot when the player changes a characteristic/aptitude `<select>`.
@@ -621,21 +715,16 @@ pub fn satya_wizard_update_height_mass() {
     render_character_wizard();
 }
 
-/// Rolls a 9-value `2d4 + 2d5` pool for the 9 Psyche characteristics and assigns them in order (swap-enabled).
+/// Rolls a 9-value `2d4 + 2d5` pool for the 9 Psyche characteristics and randomly assigns them (swap-enabled).
 #[wasm_bindgen]
 pub fn satya_wizard_roll_psyche_pool() {
     with_state_mut(|st| {
-        let mut rolls: Vec<SingleCharacteristicRoll> = (0..9)
-            .map(|_| roll_characteristic_2d4_2d5(&mut roll_browser_die_i32))
-            .collect();
-        rolls.sort_by_key(|a| std::cmp::Reverse(a.total));
-        st.wizard.psyche.set_pool_in_order(rolls);
-        st.wizard.sync_from_slots();
+        st.wizard.roll_psyche_pool_with(&mut roll_browser_die_i32);
     });
     render_character_wizard();
     set_feedback(
         "wizard-feedback",
-        "Rolled 9 × (2d4 + 2d5) Psyche scores. Swap pool slots or drag any slider (1–20) to customize.",
+        "Rolled 9 × (2d4 + 2d5) Psyche scores and randomly assigned them. Swap pool slots or drag any slider (1–20) to customize.",
         false,
     );
 }
@@ -671,19 +760,16 @@ pub fn satya_wizard_set_psyche(code_str: String, raw_value: String) {
     render_character_wizard();
 }
 
-/// Rolls the `11 × 3d6 (drop 2 lowest -> 9 kept)` Domain Aptitude pool and assigns slots `0..9`.
+/// Rolls the `11 × 3d6 (drop 2 lowest -> 9 kept)` Domain Aptitude pool and randomly assigns scores across the 9 domains.
 #[wasm_bindgen]
 pub fn satya_wizard_roll_aptitudes() {
     with_state_mut(|st| {
-        let mut pool = roll_aptitude_pool_11_drop_2(&mut roll_browser_die_i32);
-        pool.kept_values.sort_by(|a, b| b.cmp(a));
-        st.wizard.aptitude.set_pool_in_order(pool);
-        st.wizard.sync_from_slots();
+        st.wizard.roll_aptitudes_with(&mut roll_browser_die_i32);
     });
     render_character_wizard();
     set_feedback(
         "wizard-feedback",
-        "Rolled 11 × 3d6 Domain Aptitudes and dropped the 2 lowest. Assign the 9 kept scores across the 9 domains.",
+        "Rolled 11 × 3d6 Domain Aptitudes, dropped the 2 lowest, and randomly assigned the 9 kept scores across domains.",
         false,
     );
 }
@@ -866,6 +952,7 @@ pub fn satya_wizard_apply_to_sheet() {
     });
 
     crate::wasm_client::character_sheet::render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_locally();
 
     let control_dex_tac =
         chars.compute_controller(CharacteristicCode::DEX, Some(CharacteristicCode::TAC));
@@ -912,18 +999,41 @@ mod tests {
         }
     }
 
+    fn assert_valid_permutation(slots: &[Option<usize>]) {
+        let mut seen = vec![false; slots.len()];
+        for &slot in slots {
+            let idx = slot.expect("all pool slots must be assigned");
+            assert!(idx < slots.len(), "slot index {idx} out of bounds");
+            assert!(!seen[idx], "duplicate slot index {idx}");
+            seen[idx] = true;
+        }
+    }
+
     #[test]
     fn wizard_slot_assignment_and_swapping_updates_characteristics() {
         let mut wiz = CharacterWizardState::default();
         let mut rng = make_cycling_die();
         wiz.roll_group_with("physical", &mut rng);
 
-        assert_eq!(
-            wiz.physical.slots,
-            [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)]
+        assert_valid_permutation(&wiz.physical.slots);
+        let identity_slots = [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)];
+        assert_ne!(
+            wiz.physical.slots, identity_slots,
+            "rolled pool should be randomly assigned across characteristics"
         );
         let kept = wiz.physical.pool.as_ref().unwrap().kept_values.clone();
         assert!(kept[0] > kept[5]);
+        for (i, &code) in CharacteristicCode::PHYSICAL_SCALED.iter().enumerate() {
+            assert_eq!(
+                wiz.characteristics.get_scale(code),
+                kept[wiz.physical.slots[i].unwrap()]
+            );
+        }
+
+        // Assign In Order restores sequential slots [0..6]
+        wiz.assign_slots_in_order("physical");
+        wiz.sync_from_slots();
+        assert_eq!(wiz.physical.slots, identity_slots);
         assert_eq!(wiz.characteristics.spd, kept[0]);
         assert_eq!(wiz.characteristics.fit, kept[5]);
 
@@ -936,17 +1046,88 @@ mod tests {
 
         // Social group now uses symmetric 6-slot pool across COM, PRE, ELO, SAV, BEA, WRM
         wiz.roll_group_with("social", &mut rng);
-        assert_eq!(
-            wiz.social.slots,
-            [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)]
-        );
+        assert_valid_permutation(&wiz.social.slots);
+        assert_ne!(wiz.social.slots, identity_slots);
         let soc_kept = wiz.social.pool.as_ref().unwrap().kept_values.clone();
         assert_eq!(soc_kept.len(), 6);
+        for (i, &code) in CharacteristicCode::SOCIAL_ALL.iter().enumerate() {
+            assert_eq!(
+                wiz.characteristics.get_scale(code),
+                soc_kept[wiz.social.slots[i].unwrap()]
+            );
+        }
+        wiz.assign_slots_in_order("social");
+        wiz.sync_from_slots();
         assert_eq!(wiz.characteristics.sav, soc_kept[3]);
         assert_eq!(wiz.characteristics.bea, soc_kept[4]);
         wiz.assign_slot("social", 3, Some(4));
         assert_eq!(wiz.characteristics.sav, soc_kept[4]);
         assert_eq!(wiz.characteristics.bea, soc_kept[3]);
+    }
+
+    #[test]
+    fn wizard_random_assignment_and_shuffle_cover_psyche_and_aptitudes() {
+        let mut wiz = CharacterWizardState::default();
+        let mut rng = make_cycling_die();
+
+        // Shuffling before rolling returns false
+        assert!(!wiz.shuffle_slots_with("physical", &mut rng));
+        assert!(!wiz.shuffle_slots_with("psyche", &mut rng));
+        assert!(!wiz.shuffle_slots_with("aptitude", &mut rng));
+
+        // Psyche 9-slot random assignment
+        wiz.roll_psyche_pool_with(&mut rng);
+        assert_valid_permutation(&wiz.psyche.slots);
+        let identity_9 = [
+            Some(0),
+            Some(1),
+            Some(2),
+            Some(3),
+            Some(4),
+            Some(5),
+            Some(6),
+            Some(7),
+            Some(8),
+        ];
+        assert_ne!(wiz.psyche.slots, identity_9);
+        let psyche_pool = wiz.psyche.pool.clone().unwrap();
+        for (i, &code) in CharacteristicCode::PSYCHE_ALL.iter().enumerate() {
+            assert_eq!(
+                wiz.characteristics.get_scale(code),
+                psyche_pool[wiz.psyche.slots[i].unwrap()].total
+            );
+        }
+
+        // Aptitude 9-slot random assignment
+        wiz.roll_aptitudes_with(&mut rng);
+        assert_valid_permutation(&wiz.aptitude.slots);
+        assert_ne!(wiz.aptitude.slots, identity_9);
+        let apt_kept = wiz.aptitude.pool.as_ref().unwrap().kept_values.clone();
+        for (i, &code) in AptitudeCode::ALL.iter().enumerate() {
+            assert_eq!(
+                wiz.aptitudes.get(code),
+                apt_kept[wiz.aptitude.slots[i].unwrap()]
+            );
+        }
+
+        // Re-shuffling rolled groups succeeds and keeps valid permutations synced
+        assert!(wiz.shuffle_slots_with("psyche", &mut rng));
+        assert_valid_permutation(&wiz.psyche.slots);
+        for (i, &code) in CharacteristicCode::PSYCHE_ALL.iter().enumerate() {
+            assert_eq!(
+                wiz.characteristics.get_scale(code),
+                psyche_pool[wiz.psyche.slots[i].unwrap()].total
+            );
+        }
+
+        assert!(wiz.shuffle_slots_with("aptitude", &mut rng));
+        assert_valid_permutation(&wiz.aptitude.slots);
+        for (i, &code) in AptitudeCode::ALL.iter().enumerate() {
+            assert_eq!(
+                wiz.aptitudes.get(code),
+                apt_kept[wiz.aptitude.slots[i].unwrap()]
+            );
+        }
     }
 
     #[test]

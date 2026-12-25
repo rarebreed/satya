@@ -52,7 +52,7 @@ def test_zombie_websockets_close_on_logout_and_session_delete(
     # Open probe sockets via single-use /api/ws/ticket tokens (authenticated via HttpOnly cookie)
     gm.page.evaluate(
         """async () => {
-            const active = JSON.parse(localStorage.getItem("satya.session.active"));
+            const active = JSON.parse(sessionStorage.getItem("satya.session.active"));
             const proto = location.protocol === "https:" ? "wss:" : "ws:";
             const mkTicket = async (body) => {
                 const r = await fetch("/api/ws/ticket", {
@@ -79,7 +79,7 @@ def test_zombie_websockets_close_on_logout_and_session_delete(
 
     player.page.evaluate(
         """async () => {
-            const active = JSON.parse(localStorage.getItem("satya.session.active"));
+            const active = JSON.parse(sessionStorage.getItem("satya.session.active"));
             const proto = location.protocol === "https:" ? "wss:" : "ws:";
             const r = await fetch("/api/ws/ticket", {
                 method: "POST",
@@ -158,12 +158,16 @@ def test_wave1_api_access_controls_in_live_server(
 
     assert gm.page.evaluate('() => localStorage.getItem("satya.auth.token")') is None
     assert player.page.evaluate('() => localStorage.getItem("satya.auth.token")') is None
+    assert gm.page.evaluate('() => localStorage.getItem("satya.session.active")') is None
+    assert player.page.evaluate('() => localStorage.getItem("satya.session.active")') is None
     gm_cookie = next((c for c in gm.page.context.cookies() if c["name"] == "satya_session"), None)
     player_cookie = next(
         (c for c in player.page.context.cookies() if c["name"] == "satya_session"), None
     )
     assert gm_cookie is not None and gm_cookie["httpOnly"] is True
     assert player_cookie is not None and player_cookie["httpOnly"] is True
+    assert gm_cookie["expires"] == -1
+    assert player_cookie["expires"] == -1
     gm_tok = gm_cookie["value"]
     player_tok = player_cookie["value"]
     assert isinstance(gm_tok, str) and gm_tok

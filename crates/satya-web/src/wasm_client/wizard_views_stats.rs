@@ -246,6 +246,13 @@ pub(crate) fn format_group_pool_section_html(
                     >
                         Assign In Order
                     </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
+                        onclick="window.satyaWizardShuffleGroup('{group_slug}')"
+                    >
+                        Randomize Slots
+                    </button>
                 </div>
             </div>
             {pool_html}
@@ -491,6 +498,13 @@ pub(crate) fn format_psyche_step_html(st: &CharacterWizardState) -> String {
                     <button
                         type="button"
                         class="btn btn-sm btn-secondary"
+                        onclick="window.satyaWizardShuffleGroup('psyche')"
+                    >
+                        Randomize Slots
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
                         onclick="window.satyaWizardResetPsycheBalanced()"
                     >
                         Set All Balanced (10)
@@ -663,6 +677,13 @@ pub(crate) fn format_aptitudes_step_html(st: &CharacterWizardState) -> String {
                         onclick="window.satyaWizardAutoAssignGroup('aptitude')"
                     >
                         Assign In Order
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-secondary"
+                        onclick="window.satyaWizardShuffleGroup('aptitude')"
+                    >
+                        Randomize Slots
                     </button>
                 </div>
             </div>

@@ -281,6 +281,7 @@ fn combatant(
         grid_y: None,
         zone_label: Some(zone.to_string()),
         visibility: MessageVisibility::Public,
+        ..Default::default()
     }
 }
 

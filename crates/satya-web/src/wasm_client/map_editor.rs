@@ -1634,10 +1634,14 @@ pub fn satya_toggle_map_editor() {
     if !local_user_can_author_map() {
         return;
     }
-    with_editor_mut(|ed| {
+    let active = with_editor_mut(|ed| {
         ed.active = !ed.active;
         ed.clear_transient_drafts();
+        ed.active
     });
+    if active {
+        crate::wasm_client::map_3d::set_map_controls_drawer_open(true, false);
+    }
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
 }

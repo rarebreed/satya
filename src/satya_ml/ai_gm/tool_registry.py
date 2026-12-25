@@ -1,8 +1,8 @@
 """Lazy tool registry and discovery meta-tool (`load_gm_tools`) for the Satya AI GM.
 
-Partitions the 47 built-in AI GM tools (plus any external MCP tools) into a small
+Partitions the 48 built-in AI GM tools (plus any external MCP tools) into a small
 always-on Core set (~12 tools) and 6 deferred domain packs so normal turns bind
-~13 JSON schemas instead of all 47, with automatic state-based pre-activation for
+~13 JSON schemas instead of all 48, with automatic state-based pre-activation for
 active combat (`combat` pack) and OOC/rules queries (7 read-only tools) plus
 turn-end expiry of dynamically loaded packs.
 """
@@ -90,6 +90,14 @@ _PACK_DESCRIPTORS: Final[Mapping[DeferredPackId, _PackDescriptor]] = MappingProx
                 "los",
                 "action mode",
                 "stance",
+                "melee",
+                "posture",
+                "measure",
+                "opening",
+                "suki",
+                "ground",
+                "triad",
+                "guard",
             ),
         ),
         "tactical_maps": _PackDescriptor(

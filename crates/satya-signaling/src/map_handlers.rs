@@ -544,16 +544,10 @@ pub(crate) async fn execute_token_move(
                 .update_session_combat_tracker(
                     move_ctx.session_id,
                     UpdateCombatTrackerRequest {
-                        tick_delta: None,
-                        combat_active: None,
                         entity_id: Some(req.entity_id.clone()),
-                        active_stance: None,
-                        next_action_tick: None,
-                        fatigue_level: None,
-                        wound_shock: None,
                         grid_x: Some(final_gx),
                         grid_y: Some(final_gy),
-                        zone_label: None,
+                        ..Default::default()
                     },
                 )
                 .await;

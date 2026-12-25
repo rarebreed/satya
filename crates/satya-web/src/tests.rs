@@ -345,6 +345,7 @@ fn test_security_xss_escaping_in_token_chips_and_combat_tracker() {
         grid_y: None,
         zone_label: None,
         visibility: satya_schema::MessageVisibility::Public,
+        ..Default::default()
     }];
     let tracker_html =
         wasm_client::format_combat_tracker_rich_html(&wasm_client::CombatTrackerRenderContext {

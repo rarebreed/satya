@@ -10,10 +10,10 @@ use crate::wasm_client::character_sheet::{
     CharacterSheetState, CustomCarriedItem,
 };
 use satya_engine::{
-    AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, HemorrhageGrade, HitLocationId,
-    LoadBearingRigId, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
-    SocialWoundKind, aptitudes_from_record, aptitudes_to_record, characteristics_from_record,
-    characteristics_to_record, verify_character_sheet_legality,
+    AcuteMentalTraumaTier, ArmorProfileId, CarrySlotKind, FirearmModConfig, HemorrhageGrade,
+    HitLocationId, LoadBearingRigId, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition,
+    SkillAccessTier, SocialWoundKind, aptitudes_from_record, aptitudes_to_record,
+    characteristics_from_record, characteristics_to_record, verify_character_sheet_legality,
 };
 use satya_schema::{
     AnatomicalZoneRecord, CarriedEquipmentRecord, CharacterEventType, CharacterSheetEvent,
@@ -56,6 +56,15 @@ impl CharacterSheetState {
                         .map(|c| (c.unit_mass_kg * 1000.0).round() as i32),
                     notes: if let Some(c) = entry.custom_item {
                         (!c.notes.trim().is_empty()).then(|| c.notes.clone())
+                    } else if let CarryItemKey::Ranged(r_id) = entry.item_key {
+                        self.firearm_mods
+                            .get(r_id)
+                            .and_then(FirearmModConfig::encode_carry_notes)
+                            .or_else(|| {
+                                p.map(|x| x.notes.trim())
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_string)
+                            })
                     } else {
                         p.map(|x| x.notes.trim())
                             .filter(|s| !s.is_empty())
@@ -219,6 +228,8 @@ impl CharacterSheetState {
             .collect();
         self.carry_placements.clear();
         self.custom_items.clear();
+        self.firearm_mods.clear();
+        self.expanded_firearm_mod_id = None;
         self.selected_equip_zone = None;
         self.equip_zone_filter_tables = false;
         for ce in &rec.carried_equipment {
@@ -232,7 +243,13 @@ impl CharacterSheetState {
             placement.quantity = ce.quantity.clamp(1, 99) as u32;
             placement.notes = ce.notes.clone().unwrap_or_default();
             let key = match ce.item_kind.trim().to_ascii_uppercase().as_str() {
-                "RANGED" => CarryItemKey::Ranged(&ce.item_id).format_key(),
+                "RANGED" => {
+                    if let Some(mods) = FirearmModConfig::decode_carry_notes(ce.notes.as_deref()) {
+                        self.firearm_mods.insert(ce.item_id.clone(), mods);
+                        placement.notes.clear();
+                    }
+                    CarryItemKey::Ranged(&ce.item_id).format_key()
+                }
                 "MELEE" => format!("melee:{}", ce.item_id),
                 "ARMOR" => format!("armor:{}", ce.item_id),
                 "GEAR" => CarryItemKey::Gear(&ce.item_id).format_key(),
@@ -571,5 +588,71 @@ mod tests {
         assert_eq!(preset, "soldier_rifle");
         assert_eq!(color, "#22c55e");
         assert_eq!(portrait, None);
+    }
+
+    #[test]
+    fn test_firearm_mods_and_structured_ammo_roundtrip_and_quick_add() {
+        let mut sheet = CharacterSheetState::from_preset("sara_valkyrie");
+        sheet.apply_equipment_mutation("add_ranged", "fn_fiveseven_mk3_57");
+        sheet.apply_equipment_mutation("add_ranged", "mp7_pdw_57");
+
+        // Quick-adding ammo matches Handgun 20-rd vs PDW 40-rd 5.7x28mm magazines
+        sheet.quick_add_ammo_for_firearm("fn_fiveseven_mk3_57");
+        sheet.quick_add_ammo_for_firearm("mp7_pdw_57");
+        assert!(
+            sheet
+                .field_gear
+                .iter()
+                .any(|g| g.id == "ammo:fn57x28:HANDGUN_MAG:ARMOR_PIERCING_AP")
+        );
+        assert!(
+            sheet
+                .field_gear
+                .iter()
+                .any(|g| g.id == "ammo:fn57x28:PDW_MAG:ARMOR_PIERCING_AP")
+        );
+
+        // Applying firearm mods swaps 1-slot top optics cleanly and persists via .satyachar
+        sheet.apply_firearm_mod_mutation("fn_fiveseven_mk3_57", "muzzle", "sound_suppressor");
+        sheet.apply_firearm_mod_mutation("fn_fiveseven_mk3_57", "ammo_load", "HOLLOW_POINT_JHP");
+        sheet.apply_firearm_mod_mutation("fn_fiveseven_mk3_57", "toggle_accessory", "IRON_SIGHTS");
+        sheet.apply_firearm_mod_mutation("fn_fiveseven_mk3_57", "toggle_accessory", "MICRO_RDS");
+        sheet.apply_firearm_mod_mutation(
+            "fn_fiveseven_mk3_57",
+            "toggle_accessory",
+            "PISTOL_LIGHT_LASER",
+        );
+
+        let mods = sheet
+            .firearm_mods
+            .get("fn_fiveseven_mk3_57")
+            .expect("mods saved");
+        assert_eq!(mods.accessories.len(), 2);
+        assert!(!mods.accessories.contains(&satya_engine::WeaponAccessoryId::IronSights));
+
+        let rec = sheet.to_character_sheet_record("usr-sara");
+        let bytes = encode_offline_satyachar_bytes(&rec, Some("sess-mods"))
+            .expect("encode with mods + structured ammo");
+        let decoded =
+            decode_offline_satyachar_bytes(&bytes).expect("decode with mods + structured ammo");
+
+        let mut restored = CharacterSheetState::default();
+        restored.apply_character_sheet_record(&decoded);
+        assert_eq!(
+            restored.firearm_mods.get("fn_fiveseven_mk3_57"),
+            Some(mods)
+        );
+        assert!(
+            restored
+                .field_gear
+                .iter()
+                .any(|g| g.id == "ammo:fn57x28:HANDGUN_MAG:ARMOR_PIERCING_AP")
+        );
+        assert!(
+            restored
+                .field_gear
+                .iter()
+                .any(|g| g.id == "ammo:fn57x28:PDW_MAG:ARMOR_PIERCING_AP")
+        );
     }
 }

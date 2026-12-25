@@ -20,8 +20,8 @@ pub use satya_3d_assets::{
 };
 
 use crate::wasm_client::dom::{
-    escape_html, get_element, set_class, set_display, set_html, set_input_value, set_select_value,
-    set_text,
+    escape_html, escape_js_single_quoted_attr, get_element, local_storage_get, local_storage_set,
+    set_class, set_display, set_html, set_input_value, set_select_value, set_text,
 };
 use satya_engine::ballistics::lookup_firearm_preset;
 use satya_engine::environment_vehicles::CombatMovementGait;
@@ -40,6 +40,9 @@ use satya_maps::tactical_map_geom::{
 use satya_schema::{CoverGrade, GmMapUpdateRequest, MessageVisibility, TokenPlacement};
 use std::cell::RefCell;
 use wasm_bindgen::JsCast;
+
+/// Storage key persisting whether the Map tab's left Sector & View drawer is expanded.
+const STORAGE_KEY_MAP_CONTROLS_DRAWER_OPEN: &str = "satya.map.controls_drawer_open";
 
 /// Client-side interactive state for the `Maps` notebook tab.
 #[derive(Debug, Clone)]
@@ -106,6 +109,8 @@ pub struct TacticalMapUiState {
     pub token_spawner_open: bool,
     /// When `Some`, the next left-click on the map places this miniature at the clicked location.
     pub pending_token_spawn: Option<PendingTokenSpawn>,
+    /// `true` when the Map tab's left Sector & View slider drawer (`#map-controls-drawer`) is open.
+    pub controls_drawer_open: bool,
 }
 
 impl Default for TacticalMapUiState {
@@ -152,6 +157,7 @@ impl Default for TacticalMapUiState {
             session_map_updated_while_drafting: false,
             token_spawner_open: false,
             pending_token_spawn: None,
+            controls_drawer_open: false,
         };
         st.recompute_overlays();
         st
@@ -454,19 +460,29 @@ pub fn format_map_tactical_hud_html(ui: &TacticalMapUiState) -> String {
         );
     };
 
-    let target_name = ui
+    let target_token_opt = ui
         .map
         .tokens
         .iter()
         .map(|t| (t, ui.map.token_pos_m(t)))
         .find(|(_, (px, py))| {
             (px - los.target_m.0).hypot(py - los.target_m.1) <= TOKEN_PICK_RADIUS_M
-        })
+        });
+    let target_name = target_token_opt
         .map(|(t, (px, py))| format!("{} @ ({px:.2}m, {py:.2}m)", escape_html(&t.label)))
         .unwrap_or_else(|| {
             let (tx, ty) = los.target_m;
             format!("Point ({tx:.2}m, {ty:.2}m)")
         });
+    let target_combat_btn = target_token_opt
+        .filter(|(t, _)| ui.selected_entity_id.as_deref() != Some(t.entity_id.as_str()))
+        .map(|(t, _)| {
+            let js_id = escape_js_single_quoted_attr(&t.entity_id);
+            format!(
+                r#"<button type="button" class="btn-chip" onclick="window.satyaTargetMapTokenInCombat('{js_id}')" title="Focus this opponent in the Combat tab and sync Range &amp; Cover">Target in Combat &#8599;</button>"#
+            )
+        })
+        .unwrap_or_default();
 
     let pill_cls = match los.cover_grade {
         CoverGrade::Clear => "pill pill-active",
@@ -512,7 +528,7 @@ pub fn format_map_tactical_hud_html(ui: &TacticalMapUiState) -> String {
         .unwrap_or_default();
 
     format!(
-        r#"<span class="map-los-hud-main"><strong>{sel_label}</strong> → <strong>{target_name}</strong> · Range: <span class="mono">{:.2}m</span>{reach_note}</span><span class="map-los-hud-pills"><span class="{pill_cls}">{}</span>{arc_html}{bal_html}</span>"#,
+        r#"<span class="map-los-hud-main"><strong>{sel_label}</strong> → <strong>{target_name}</strong> · Range: <span class="mono">{:.2}m</span>{reach_note}</span><span class="map-los-hud-pills"><span class="{pill_cls}">{}</span>{arc_html}{bal_html}{target_combat_btn}</span>"#,
         los.distance_m,
         los.cover_grade.label()
     )
@@ -537,10 +553,43 @@ pub fn default_tactical_map_tokens_html() -> String {
     format_selectable_token_chips_html(&ui.map, ui.selected_entity_id.as_deref())
 }
 
+/// Synchronizes `#map-weapon-select` options with the active Character Sheet's non-stowed firearms
+/// (or full catalog when unselected / `show_all_catalog_weapons`), keeping `selected_weapon_id` valid.
+pub(crate) fn sync_map_weapon_select_from_sheet() {
+    let (catalog, preferred) = crate::wasm_client::state::with_state(|st| {
+        let cat = crate::wasm_client::combat_targets::resolve_available_ranged_weapons(
+            &st.character_sheet,
+            st.combat_workbench.show_all_catalog_weapons,
+        );
+        (cat, st.combat_workbench.firearm_preset_id.clone())
+    });
+    let next_id = with_map_ui_mut(|ui| {
+        if !catalog.choices.is_empty()
+            && !catalog.choices.iter().any(|c| c.id == ui.selected_weapon_id)
+        {
+            let chosen = if catalog.choices.iter().any(|c| c.id == preferred) {
+                preferred
+            } else {
+                catalog.choices[0].id.clone()
+            };
+            ui.selected_weapon_id = chosen;
+            ui.recompute_overlays();
+        }
+        ui.selected_weapon_id.clone()
+    });
+    let options_html =
+        crate::wasm_client::combat_targets::format_map_weapon_options_html(&catalog, &next_id);
+    set_html("map-weapon-select", &options_html);
+    if !next_id.is_empty() {
+        set_select_value("map-weapon-select", &next_id);
+    }
+}
+
 /// Synchronizes all DOM elements inside `#notebook-pane-maps` (pill, token chips, LoS HUD, 2D battlemap,
 /// and `wgpu` canvas). In `Mode: 2D Battlemap` the WebGPU diorama is not rendered.
 pub fn refresh_map_dom_and_wgpu() {
     ensure_battlemap_view_pref_loaded();
+    sync_map_weapon_select_from_sheet();
     let svg_visible = get_element("tabletop-map-svg-fallback")
         .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
         .is_some_and(|h| h.style().get_property_value("display").unwrap_or_default() != "none");
@@ -675,6 +724,99 @@ pub fn refresh_map_dom_and_wgpu() {
     crate::wasm_client::map_vault::sync_map_vault_dom();
     sync_map_draft_dom();
     crate::wasm_client::map_token_spawner::sync_map_token_spawner_dom();
+    sync_map_controls_drawer_dom();
+}
+
+/// Computed DOM class, chevron, and ARIA attributes for `#map-controls-drawer`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapControlsDrawerDomState {
+    pub drawer_class: &'static str,
+    pub chevron: &'static str,
+    pub aria_expanded: &'static str,
+    pub tab_title: &'static str,
+    pub tab_aria_label: &'static str,
+}
+
+/// Pure host-testable mapping from `open` state to `#map-controls-drawer` DOM state.
+#[must_use]
+pub const fn compute_map_controls_drawer_dom_state(open: bool) -> MapControlsDrawerDomState {
+    if open {
+        MapControlsDrawerDomState {
+            drawer_class: "map-controls-drawer",
+            chevron: "◂",
+            aria_expanded: "true",
+            tab_title: "Slide Sector & View Controls Drawer closed",
+            tab_aria_label: "Collapse Sector & View Controls Drawer",
+        }
+    } else {
+        MapControlsDrawerDomState {
+            drawer_class: "map-controls-drawer is-collapsed",
+            chevron: "▸",
+            aria_expanded: "false",
+            tab_title: "Slide out Sector & View Controls Drawer",
+            tab_aria_label: "Expand Sector & View Controls Drawer",
+        }
+    }
+}
+
+/// Parses a persisted `localStorage` boolean string for `#map-controls-drawer`.
+#[must_use]
+pub fn parse_saved_map_drawer_open(raw: Option<&str>) -> bool {
+    matches!(raw.map(str::trim), Some("1") | Some("true") | Some("TRUE"))
+}
+
+/// Reconciles `#map-controls-drawer`, `#map-controls-sidebar` inert/ARIA, and pull-tab state.
+pub fn sync_map_controls_drawer_dom() {
+    let open = with_map_ui(|ui| ui.controls_drawer_open);
+    let spec = compute_map_controls_drawer_dom_state(open);
+
+    set_class("map-controls-drawer", spec.drawer_class);
+    if let Some(aside) = get_element("map-controls-sidebar") {
+        if open {
+            let _ = aside.remove_attribute("aria-hidden");
+            let _ = aside.remove_attribute("inert");
+        } else {
+            let _ = aside.set_attribute("aria-hidden", "true");
+            let _ = aside.set_attribute("inert", "");
+        }
+    }
+    if let Some(tab) = get_element("btn-map-controls-drawer-tab") {
+        let _ = tab.set_attribute("aria-expanded", spec.aria_expanded);
+        let _ = tab.set_attribute("title", spec.tab_title);
+        let _ = tab.set_attribute("aria-label", spec.tab_aria_label);
+    }
+    set_text("map-controls-drawer-chevron", spec.chevron);
+    if let Some(close_btn) = get_element("btn-collapse-map-controls") {
+        let _ = close_btn.set_attribute("aria-expanded", spec.aria_expanded);
+    }
+}
+
+/// Sets the Sector & View slider drawer open/closed, optionally persisting to `localStorage`.
+pub fn set_map_controls_drawer_open(open: bool, persist: bool) {
+    with_map_ui_mut(|ui| {
+        ui.controls_drawer_open = open;
+    });
+    if persist {
+        local_storage_set(
+            STORAGE_KEY_MAP_CONTROLS_DRAWER_OPEN,
+            if open { "1" } else { "0" },
+        );
+    }
+    sync_map_controls_drawer_dom();
+}
+
+/// Restores the user's last Sector & View drawer open/closed preference on startup.
+pub fn restore_saved_map_controls_drawer() {
+    let raw = local_storage_get(STORAGE_KEY_MAP_CONTROLS_DRAWER_OPEN);
+    let open = parse_saved_map_drawer_open(raw.as_deref());
+    set_map_controls_drawer_open(open, false);
+}
+
+/// Toggles the Map tab's left Sector & View slider drawer (`#map-controls-drawer`).
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn satya_toggle_map_controls_drawer() {
+    let next_open = with_map_ui(|ui| !ui.controls_drawer_open);
+    set_map_controls_drawer_open(next_open, true);
 }
 
 /// Syncs `#btn-map-fov-toggle` label and highlight state from [`TacticalMapUiState`].
@@ -850,6 +992,7 @@ pub fn apply_incoming_map_update(incoming: &GmMapUpdateRequest) {
         let _ = img.set_attribute("src", &incoming.image_url);
     }
     refresh_map_dom_and_wgpu();
+    crate::wasm_client::combat_tracker::notify_map_state_changed();
 }
 
 /// Returns `true` when the Maps tab is in Local Draft / Preview mode.
@@ -1217,5 +1360,27 @@ mod tests {
         assert!(!ui.session_map_updated_while_drafting);
         assert!(ui.active_session_map_backup.is_none());
         assert_eq!(ui.map.map_id, "map-fight-2");
+    }
+
+    #[test]
+    fn test_map_controls_drawer_default_persistence_and_dom_state() {
+        let ui = TacticalMapUiState::default();
+        assert!(!ui.controls_drawer_open);
+
+        assert!(!parse_saved_map_drawer_open(None));
+        assert!(!parse_saved_map_drawer_open(Some("0")));
+        assert!(!parse_saved_map_drawer_open(Some("false")));
+        assert!(parse_saved_map_drawer_open(Some("1")));
+        assert!(parse_saved_map_drawer_open(Some("true")));
+
+        let closed = compute_map_controls_drawer_dom_state(false);
+        assert_eq!(closed.drawer_class, "map-controls-drawer is-collapsed");
+        assert_eq!(closed.chevron, "▸");
+        assert_eq!(closed.aria_expanded, "false");
+
+        let open = compute_map_controls_drawer_dom_state(true);
+        assert_eq!(open.drawer_class, "map-controls-drawer");
+        assert_eq!(open.chevron, "◂");
+        assert_eq!(open.aria_expanded, "true");
     }
 }

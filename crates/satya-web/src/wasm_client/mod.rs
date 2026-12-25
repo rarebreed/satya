@@ -30,6 +30,7 @@ pub mod character_sheet_status_views;
 pub mod character_sheet_vault;
 pub mod character_sheet_views;
 pub mod chat_and_ttrpg;
+pub mod combat_targets;
 pub mod combat_tracker;
 pub mod dice_3d;
 pub mod dice_3d_wgpu;
@@ -79,6 +80,7 @@ pub use auth_session::*;
 pub use campaigns_directory::*;
 pub use character_sheet::*;
 pub use chat_and_ttrpg::*;
+pub use combat_targets::*;
 pub use dice_3d::*;
 pub use dom::*;
 pub use dom_tooltip::*;
@@ -289,6 +291,7 @@ macro_rules! for_all_window_callbacks {
             "satyaToggleMapClickPlaceMode" => satya_toggle_map_click_place_mode(),
             "satyaRemoveSelectedMapToken" => satya_remove_selected_map_token(),
             "satyaPlaceNpcOnBattlemap" => satya_place_npc_on_battlemap(String),
+            "satyaTargetMapTokenInCombat" => satya_target_map_token_in_combat(String),
             "satyaApplyMapCoverToRoller" => satya_apply_map_cover_to_roller(),
             "satyaToggleMapProjection" => satya_toggle_map_projection(),
             "satyaToggleMapWallCutaway" => satya_toggle_map_wall_cutaway(),
@@ -315,6 +318,7 @@ macro_rules! for_all_window_callbacks {
             "satyaEditorDuplicateSelected" => satya_editor_duplicate_selected(),
             "satyaEditorDeleteSelected" => satya_editor_delete_selected(),
             "satyaToggleMapVault" => satya_toggle_map_vault(),
+            "satyaToggleMapControlsDrawer" => satya_toggle_map_controls_drawer(),
             "satyaSaveBattlemap" => satya_save_battlemap(bool),
             "satyaRefreshSavedMaps" => satya_refresh_saved_maps(),
             "satyaLoadSavedMap" => satya_load_saved_map(),
@@ -331,6 +335,14 @@ macro_rules! for_all_window_callbacks {
             "satyaSetCombatOpening" => satya_set_combat_opening(String),
             "satyaNudgeCombatTriad" => satya_nudge_combat_triad(String, i32),
             "satyaOnCombatWorkbenchInput" => satya_on_combat_workbench_input(),
+            "satyaToggleCombatWeaponCatalogScope" => satya_toggle_combat_weapon_catalog_scope(),
+            "satyaCombatSelectPrimaryTarget" => satya_combat_select_primary_target(String),
+            "satyaCombatToggleMeleeEngage" => satya_combat_toggle_melee_engage(String),
+            "satyaCombatToggleRangedTarget" => satya_combat_toggle_ranged_target(String),
+            "satyaCombatSelectAllVisibleRangedTargets" => satya_combat_select_all_visible_ranged_targets(),
+            "satyaCombatClearRangedTargets" => satya_combat_clear_ranged_targets(),
+            "satyaCombatToggleTargetAwareness" => satya_combat_toggle_target_awareness(String),
+            "satyaCombatSyncFromMap" => satya_combat_sync_from_map(),
             "satyaOpenCombatantDetails" => satya_open_combatant_details(String, String),
             "satyaSelectRulesChapter" => satya_select_rules_chapter(String),
             "satyaSelectReaderSource" => satya_select_reader_source(String),
@@ -380,6 +392,7 @@ macro_rules! for_all_window_callbacks {
             "satyaWizardRollGroup" => satya_wizard_roll_group(String),
             "satyaWizardRollAllGroups" => satya_wizard_roll_all_groups(),
             "satyaWizardAutoAssignGroup" => satya_wizard_auto_assign_group(String),
+            "satyaWizardShuffleGroup" => satya_wizard_shuffle_group(String),
             "satyaWizardAssignSlot" => satya_wizard_assign_slot(String, usize),
             "satyaWizardRollHeightMass" => satya_wizard_roll_height_mass(),
             "satyaWizardUpdateHeightMass" => satya_wizard_update_height_mass(),
@@ -403,11 +416,17 @@ macro_rules! for_all_window_callbacks {
             "satyaCharSheetToggleVault" => satya_char_sheet_toggle_vault(),
             "satyaCharSheetSetSection" => satya_char_sheet_set_section(String),
             "satyaCharSheetSetSkillFilter" => satya_char_sheet_set_skill_filter(String, bool),
+            "satyaCharSheetSetTalentsNonOneOnly" => satya_char_sheet_set_talents_non_one_only(bool),
             "satyaCharSheetSelectZone" => satya_char_sheet_select_zone(usize),
             "satyaCharSheetRollHitLocation" => satya_char_sheet_roll_hit_location(),
             "satyaCharSheetUpdateZone" => satya_char_sheet_update_zone(usize, String, String),
             "satyaCharSheetUpdateStatus" => satya_char_sheet_update_status(String, String),
             "satyaCharSheetModifyEquipment" => satya_char_sheet_modify_equipment(String, String),
+            "satyaCharSheetToggleFirearmMods" => satya_char_sheet_toggle_firearm_mods(String),
+            "satyaCharSheetUpdateFirearmMod" => satya_char_sheet_update_firearm_mod(String, String, String),
+            "satyaCharSheetUpdateAmmoPicker" => satya_char_sheet_update_ammo_picker(String, String),
+            "satyaCharSheetAddStructuredAmmo" => satya_char_sheet_add_structured_ammo(),
+            "satyaCharSheetQuickAddFirearmAmmo" => satya_char_sheet_quick_add_firearm_ammo(String),
             "satyaCharSheetHoverEquipZone" => satya_char_sheet_hover_equip_zone(String, f64, f64),
             "satyaCharSheetClearEquipHover" => satya_char_sheet_clear_equip_hover(),
             "satyaCharSheetSelectEquipZone" => satya_char_sheet_select_equip_zone(String),
@@ -480,6 +499,7 @@ pub fn start_satya_wasm_client() {
     restore_saved_appearance_settings();
     restore_saved_column_split();
     restore_saved_center_row_split();
+    restore_saved_map_controls_drawer();
     let mode_raw = select_value("session-mode-select");
     sync_role_options_for_mode(&mode_raw, None);
     set_display("admin-inspector-card", "none");

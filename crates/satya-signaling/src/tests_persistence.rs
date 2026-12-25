@@ -2430,6 +2430,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         grid_y: Some(2),
         zone_label: None,
         visibility: MessageVisibility::GmOnly,
+        ..Default::default()
     });
     let filtered_ct =
         AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, None, false);

@@ -451,6 +451,29 @@ def test_ai_gm_tools_npc_rules_map_and_byok_config(space_opera_pack: Any) -> Non
     assert ct_after["tick"] == 6
     assert ct_after["combat_active"] is True
 
+    from satya_ml.ai_gm.npc_psyche_combat import resolve_melee_exchange_and_sync
+
+    melee_res = resolve_melee_exchange_and_sync.invoke(
+        {
+            "attacker_id": "pc-valkyrie",
+            "defender_id": "npc-sentry",
+            "attacker_technique": "punch",
+            "defender_technique": "parry",
+            "measure_band": "pocket",
+            "attacker_posture": "aggressive",
+            "attacker_triad": [7, 6, 5],
+            "defender_triad": [5, 7, 5],
+            "session_id": sid,
+        }
+    )
+    assert melee_res["status"] == "resolved"
+    assert melee_res["legal"] is True
+    synced_combatants = {c["entity_id"]: c for c in melee_res["tracker"]["combatants"]}
+    assert synced_combatants["pc-valkyrie"]["active_technique"] == "punch"
+    assert synced_combatants["pc-valkyrie"]["posture"] == "aggressive"
+    assert synced_combatants["npc-sentry"]["active_technique"] == "parry"
+    assert melee_res["tracker"]["combat_mode"] == "melee"
+
     mem_note = upsert_gm_memory.invoke(
         {
             "title": "Sector 4 Reactor Leak",

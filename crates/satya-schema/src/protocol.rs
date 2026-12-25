@@ -810,6 +810,101 @@ pub struct CombatantTickEntry {
     /// Visibility tier of this combatant entry (`PUBLIC` default, or `GM_ONLY` for hidden foes).
     #[serde(default = "default_public_visibility")]
     pub visibility: MessageVisibility,
+    /// Active melee Combat Posture code (`"aggressive"`, `"neutral"`, `"defensive"`, `"disengaging"`).
+    #[serde(default)]
+    pub posture: Option<String>,
+    /// Active Ground Role (`"standing"`, `"neutral_ground"`, `"top"`, `"bottom"`).
+    #[serde(default)]
+    pub ground_role: Option<String>,
+    /// Active Opening (*Suki*) tier (`"none"`, `"minor"`, `"clean"`).
+    #[serde(default)]
+    pub opening_tier: Option<String>,
+    /// Active psychological Morale state (`"high"`, `"steady"`, `"rage"`, `"wavering"`, `"broken"`, `"panic"`).
+    #[serde(default)]
+    pub morale_state: Option<String>,
+    /// Effective Coolness Under Fire rank (`0..=6`) in the active domain.
+    #[serde(default)]
+    pub effective_cuf_n: Option<u8>,
+    /// True during sudden unoriented crisis / startle shock.
+    #[serde(default)]
+    pub is_unoriented_crisis: bool,
+    /// Canonical `CombatTechniqueId` code for the combatant's planned or committed move.
+    #[serde(default)]
+    pub active_technique: Option<String>,
+    /// Planned or committed Tactical Triad **Tempo** allocation.
+    #[serde(default)]
+    pub triad_t: Option<i32>,
+    /// Planned or committed Tactical Triad **Control** allocation.
+    #[serde(default)]
+    pub triad_c: Option<i32>,
+    /// Planned or committed Tactical Triad **Force** allocation.
+    #[serde(default)]
+    pub triad_f: Option<i32>,
+    /// Remaining Post-Action Guard (`PAG`) after Commitment Exposure.
+    #[serde(default)]
+    pub post_action_guard: Option<i32>,
+    /// Structural Commitment Exposure incurred by the current move.
+    #[serde(default)]
+    pub commitment_exposure: Option<i32>,
+    /// Canonical `MeleeWeaponId` code when armed for close quarters.
+    #[serde(default)]
+    pub melee_weapon_id: Option<String>,
+    /// Canonical `WeaponGripMode` code (`"one_handed"`, `"two_handed"`, `"half_sword_ricasso"`).
+    #[serde(default)]
+    pub weapon_grip: Option<String>,
+    /// Canonical `CANONICAL_FIREARM_PRESETS` ID for ranged engagement.
+    #[serde(default)]
+    pub firearm_preset_id: Option<String>,
+    /// True when the firearm is braced against cover/bipod/prone (`-3` Recoil `R`).
+    #[serde(default)]
+    pub ranged_braced: bool,
+    /// Currently focused primary opponent `entity_id` in the Combat tab.
+    #[serde(default)]
+    pub primary_target_id: Option<String>,
+    /// Opponent `entity_id`s engaged in close-quarters melee (`1v1` or `1vMany`).
+    #[serde(default)]
+    pub engaged_opponent_ids: Vec<String>,
+    /// Selected opponent `entity_id`s for ranged targeting.
+    #[serde(default)]
+    pub selected_target_ids: Vec<String>,
+}
+
+impl Default for CombatantTickEntry {
+    fn default() -> Self {
+        Self {
+            entity_id: String::new(),
+            display_name: String::new(),
+            role_or_faction: String::new(),
+            ooda_score: 10,
+            next_action_tick: 1,
+            active_stance: None,
+            fatigue_level: 0,
+            wound_shock: 0,
+            grid_x: None,
+            grid_y: None,
+            zone_label: None,
+            visibility: MessageVisibility::Public,
+            posture: None,
+            ground_role: None,
+            opening_tier: None,
+            morale_state: None,
+            effective_cuf_n: None,
+            is_unoriented_crisis: false,
+            active_technique: None,
+            triad_t: None,
+            triad_c: None,
+            triad_f: None,
+            post_action_guard: None,
+            commitment_exposure: None,
+            melee_weapon_id: None,
+            weapon_grip: None,
+            firearm_preset_id: None,
+            ranged_braced: false,
+            primary_target_id: None,
+            engaged_opponent_ids: Vec::new(),
+            selected_target_ids: Vec::new(),
+        }
+    }
 }
 
 /// Authoritative Satya Count-Up Tick Combat Tracker state for a session (`1 Tick = 0.25s`, `1 Window = 20 Ticks = 5.0s`).
@@ -822,6 +917,18 @@ pub struct CombatTrackerState {
     #[serde(default)]
     pub combatants: Vec<CombatantTickEntry>,
     pub updated_at_us: i64,
+    /// Shared table Combat Tab mode (`"melee"` or `"ranged"`).
+    #[serde(default)]
+    pub combat_mode: Option<String>,
+    /// Active close-quarters Measure Band (`"out_of_measure"` .. `"ground_dominant"`).
+    #[serde(default)]
+    pub measure_band: Option<String>,
+    /// Shared ranged engagement distance in meters.
+    #[serde(default)]
+    pub ranged_distance_m: Option<i32>,
+    /// Shared ranged target cover external difficulty modifier (`0`, `2`, `4`, `6`).
+    #[serde(default)]
+    pub ranged_cover_mod: Option<i32>,
 }
 
 impl Default for CombatTrackerState {
@@ -833,6 +940,10 @@ impl Default for CombatTrackerState {
             tick: 0,
             combatants: Vec::new(),
             updated_at_us: 0,
+            combat_mode: None,
+            measure_band: None,
+            ranged_distance_m: None,
+            ranged_cover_mod: None,
         }
     }
 }
@@ -864,11 +975,106 @@ pub struct UpdateCombatTrackerRequest {
     /// Optional named tactical zone or cover position stub.
     #[serde(default)]
     pub zone_label: Option<String>,
+    /// Table-wide Combat Tab mode (`"melee"` or `"ranged"`).
+    #[serde(default)]
+    pub combat_mode: Option<String>,
+    /// Table-wide close-quarters Measure Band code.
+    #[serde(default)]
+    pub measure_band: Option<String>,
+    /// Table-wide ranged distance in meters.
+    #[serde(default)]
+    pub ranged_distance_m: Option<i32>,
+    /// Table-wide ranged cover external modifier.
+    #[serde(default)]
+    pub ranged_cover_mod: Option<i32>,
+    /// Combatant active Melee Posture code.
+    #[serde(default)]
+    pub posture: Option<String>,
+    /// Combatant active Ground Role code.
+    #[serde(default)]
+    pub ground_role: Option<String>,
+    /// Combatant Opening (*Suki*) tier code.
+    #[serde(default)]
+    pub opening_tier: Option<String>,
+    /// Combatant Morale state code.
+    #[serde(default)]
+    pub morale_state: Option<String>,
+    /// Combatant Coolness Under Fire (`CUF`) rank (`0..=6`).
+    #[serde(default)]
+    pub effective_cuf_n: Option<u8>,
+    /// Combatant unoriented crisis flag.
+    #[serde(default)]
+    pub is_unoriented_crisis: Option<bool>,
+    /// Combatant selected `CombatTechniqueId` code.
+    #[serde(default)]
+    pub active_technique: Option<String>,
+    /// Combatant Tactical Triad **Tempo** allocation.
+    #[serde(default)]
+    pub triad_t: Option<i32>,
+    /// Combatant Tactical Triad **Control** allocation.
+    #[serde(default)]
+    pub triad_c: Option<i32>,
+    /// Combatant Tactical Triad **Force** allocation.
+    #[serde(default)]
+    pub triad_f: Option<i32>,
+    /// Combatant remaining Post-Action Guard (`PAG`).
+    #[serde(default)]
+    pub post_action_guard: Option<i32>,
+    /// Combatant structural Commitment Exposure.
+    #[serde(default)]
+    pub commitment_exposure: Option<i32>,
+    /// Combatant selected `MeleeWeaponId` code.
+    #[serde(default)]
+    pub melee_weapon_id: Option<String>,
+    /// Combatant selected `WeaponGripMode` code.
+    #[serde(default)]
+    pub weapon_grip: Option<String>,
+    /// Combatant selected firearm preset ID.
+    #[serde(default)]
+    pub firearm_preset_id: Option<String>,
+    /// Whether the combatant's firearm is braced (`-3` Recoil `R`).
+    #[serde(default)]
+    pub ranged_braced: Option<bool>,
+    /// Currently focused primary opponent `entity_id` (empty string clears).
+    #[serde(default)]
+    pub primary_target_id: Option<String>,
+    /// Updated list of melee-engaged opponent `entity_id`s.
+    #[serde(default)]
+    pub engaged_opponent_ids: Option<Vec<String>>,
+    /// Updated list of ranged-selected opponent `entity_id`s.
+    #[serde(default)]
+    pub selected_target_ids: Option<Vec<String>>,
 }
 
 impl UpdateCombatTrackerRequest {
-    /// Returns `true` when this request updates only condition/pose/HP fields for an entity
-    /// without mutating combat clock ticks, activation, or grid position.
+    /// Returns `true` when at least one per-combatant condition or tactical workbench field is present.
+    #[must_use]
+    pub fn has_self_tactical_or_condition_fields(&self) -> bool {
+        self.fatigue_level.is_some()
+            || self.wound_shock.is_some()
+            || self.posture.is_some()
+            || self.ground_role.is_some()
+            || self.opening_tier.is_some()
+            || self.morale_state.is_some()
+            || self.effective_cuf_n.is_some()
+            || self.is_unoriented_crisis.is_some()
+            || self.active_technique.is_some()
+            || self.triad_t.is_some()
+            || self.triad_c.is_some()
+            || self.triad_f.is_some()
+            || self.post_action_guard.is_some()
+            || self.commitment_exposure.is_some()
+            || self.melee_weapon_id.is_some()
+            || self.weapon_grip.is_some()
+            || self.firearm_preset_id.is_some()
+            || self.ranged_braced.is_some()
+            || self.primary_target_id.is_some()
+            || self.engaged_opponent_ids.is_some()
+            || self.selected_target_ids.is_some()
+    }
+
+    /// Returns `true` when this request updates only condition or per-combatant Combat Tab fields
+    /// for an entity without mutating combat clock ticks, activation, table-wide geometry, or grid position.
     #[must_use]
     pub fn is_condition_only(&self) -> bool {
         self.entity_id.is_some()
@@ -878,6 +1084,10 @@ impl UpdateCombatTrackerRequest {
             && self.grid_x.is_none()
             && self.grid_y.is_none()
             && self.zone_label.is_none()
+            && self.combat_mode.is_none()
+            && self.measure_band.is_none()
+            && self.ranged_distance_m.is_none()
+            && self.ranged_cover_mod.is_none()
     }
 }
 
@@ -1400,4 +1610,22 @@ pub struct SessionIceServersResponse {
     pub recommended_video_max_bitrate_bps: u32,
     /// Credential lifetime in seconds.
     pub ttl_secs: u64,
+}
+
+#[cfg(test)]
+mod combat_target_protocol_tests {
+    use super::*;
+
+    #[test]
+    fn test_update_combat_tracker_self_target_sync_flags() {
+        let req = UpdateCombatTrackerRequest {
+            entity_id: Some("u-p1".to_string()),
+            primary_target_id: Some("npc-1".to_string()),
+            engaged_opponent_ids: Some(vec!["npc-1".to_string()]),
+            selected_target_ids: Some(vec!["npc-1".to_string(), "npc-2".to_string()]),
+            ..Default::default()
+        };
+        assert!(req.has_self_tactical_or_condition_fields());
+        assert!(req.is_condition_only());
+    }
 }

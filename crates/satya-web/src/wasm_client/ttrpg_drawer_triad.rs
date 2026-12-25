@@ -13,12 +13,16 @@ use crate::wasm_client::state::{
 use satya_engine::{
     ActionTimeFactorParams, CANONICAL_FIREARM_PRESETS, CharacterCharacteristics, CombatDomain,
     CombatMoveCategory, CombatPostureMode, CombatTechniqueId, EffectiveReachInput, GroundRole,
-    MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier, TacticalPoolEnvelope,
-    TacticalPoolParams, TechniqueAccessStatus, TechniqueMeasureLegalityInput,
-    TechniqueTriadEvalParams, Triad, WeaponGripMode, compute_effective_melee_reach,
-    compute_tactical_pool, evaluate_granular_firearm_ballistics, evaluate_technique_measure_legality,
-    evaluate_technique_with_triad, lookup_firearm_preset, style_waives_prone_tempo_penalty,
+    MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier,
+    PillarTechniqueAccessResult, StylePillarId, TacticalPoolEnvelope, TacticalPoolParams,
+    TechniqueAccessStatus, TechniqueMeasureLegalityInput, TechniqueSkillAccessResult,
+    TechniqueTriadEvalParams, Triad, WeaponErgonomicFamily, WeaponFamiliarityStatus,
+    WeaponGripMode, compute_effective_melee_reach, compute_tactical_pool,
+    evaluate_granular_firearm_ballistics, evaluate_pillar_skills_access,
+    evaluate_technique_measure_legality, evaluate_technique_with_triad, lookup_firearm_preset,
+    style_waives_prone_tempo_penalty,
 };
+use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
 /// Inputs for evaluating the Action Mode & Tactical Triad (`T / C / F`) preview shared between
@@ -37,6 +41,60 @@ pub struct DrawerTriadInputs<'a> {
     pub measure: MeasureBand,
     pub opening: OpeningTier,
     pub martial_style: Option<MartialStyleId>,
+}
+
+/// Extracts active 6-Pillar Tree 5 combat skill ranks `(StylePillarId, N)` from a character's skill map.
+#[must_use]
+pub fn extract_character_pillar_ranks(
+    skills: &BTreeMap<satya_schema::SkillId, usize>,
+) -> Vec<(StylePillarId, usize)> {
+    let mut best: BTreeMap<StylePillarId, usize> = BTreeMap::new();
+    for (skill_id, &rank) in skills {
+        if rank > 0
+            && let Some(pillar) = StylePillarId::from_skill_id(skill_id.as_str())
+        {
+            best.entry(pillar)
+                .and_modify(|cur| *cur = (*cur).max(rank))
+                .or_insert(rank);
+        }
+    }
+    best.into_iter().collect()
+}
+
+/// Evaluates 6-Pillar technique access and armed ergonomic familiarity for the Combat Tab.
+#[must_use]
+pub fn evaluate_combat_pillar_access(
+    pillar_ranks: &[(StylePillarId, usize)],
+    technique: CombatTechniqueId,
+    weapon_id: Option<MeleeWeaponId>,
+    weapon_grip: Option<WeaponGripMode>,
+) -> PillarTechniqueAccessResult {
+    let armed_n = pillar_ranks
+        .iter()
+        .filter(|&&(p, _)| p == StylePillarId::ArmedWeaponry)
+        .map(|&(_, n)| n)
+        .max()
+        .unwrap_or(0);
+    let trained_families: Vec<WeaponErgonomicFamily> = match weapon_id {
+        Some(wid) if armed_n >= 1 => {
+            let spec = wid.spec();
+            let fam = spec
+                .resolve_for_grip(weapon_grip)
+                .map_or(spec.family, |eff| eff.family);
+            vec![fam]
+        }
+        _ => Vec::new(),
+    };
+    evaluate_pillar_skills_access(
+        pillar_ranks,
+        &trained_families,
+        &[],
+        true,
+        &[],
+        technique,
+        weapon_id,
+        weapon_grip,
+    )
 }
 
 /// Full Combat Workbench evaluation inputs supporting both Melee geometry/Reach/Exposure/Morale/CUF
@@ -60,6 +118,7 @@ pub struct CombatWorkbenchEvalInputs<'a> {
     pub ground_role: GroundRole,
     pub opening: OpeningTier,
     pub martial_style: Option<MartialStyleId>,
+    pub pillar_ranks: &'a [(StylePillarId, usize)],
     pub melee_weapon: Option<MeleeWeaponId>,
     pub weapon_grip: WeaponGripMode,
     pub hgt_m: f64,
@@ -98,6 +157,7 @@ impl<'a> From<&DrawerTriadInputs<'a>> for CombatWorkbenchEvalInputs<'a> {
             },
             opening: d.opening,
             martial_style: d.martial_style,
+            pillar_ranks: &[],
             melee_weapon: None,
             weapon_grip: WeaponGripMode::OneHanded,
             hgt_m: 1.75,
@@ -526,10 +586,6 @@ pub fn evaluate_combat_workbench_preview(
         })
     };
 
-    let waives_ground_prone_penalty = inputs
-        .martial_style
-        .is_some_and(|s| style_waives_prone_tempo_penalty(s, inputs.measure));
-
     let active_weapon_grip = inputs.melee_weapon.and_then(|wid| {
         let prof = wid.spec();
         if prof.resolve_for_grip(Some(inputs.weapon_grip)).is_ok() {
@@ -537,6 +593,46 @@ pub fn evaluate_combat_workbench_preview(
         } else {
             None
         }
+    });
+
+    let pillar_eval = if inputs.martial_style.is_none() && !inputs.pillar_ranks.is_empty() {
+        Some(evaluate_combat_pillar_access(
+            inputs.pillar_ranks,
+            tech_id,
+            inputs.melee_weapon,
+            active_weapon_grip,
+        ))
+    } else {
+        None
+    };
+
+    let waives_ground_prone_penalty = inputs
+        .martial_style
+        .is_some_and(|s| style_waives_prone_tempo_penalty(s, inputs.measure))
+        || pillar_eval.as_ref().is_some_and(|p| {
+            p.ground_trained
+                && matches!(
+                    inputs.measure,
+                    MeasureBand::GroundNeutral | MeasureBand::GroundAdvantage
+                )
+        });
+
+    let style_access_override = pillar_eval.as_ref().map(|p| TechniqueSkillAccessResult {
+        style: MartialStyleId::MmaCqcHybrid,
+        style_name: p
+            .governing_pillar
+            .map_or("6-Pillar Training", |pil| pil.label())
+            .to_string(),
+        technique: p.technique,
+        status: p.status,
+        allowed: p.allowed,
+        required_skill_n: p.required_skill_n,
+        delta_ext_penalty: p.delta_ext_penalty,
+        tc_decide_penalty: p.tc_decide_penalty,
+        tc_act_penalty: p.tc_act_penalty,
+        exposure_penalty: p.exposure_penalty,
+        weapon_familiarity: WeaponFamiliarityStatus::Trained,
+        reason: p.reason.clone(),
     });
 
     let eval_params = TechniqueTriadEvalParams {
@@ -566,6 +662,7 @@ pub fn evaluate_combat_workbench_preview(
         opening_tier: inputs.opening,
         is_against_poised_opponent: inputs.is_poised_opponent,
         martial_style: inputs.martial_style,
+        style_access_override,
         measure: if domain == CombatDomain::Ranged {
             None
         } else {
@@ -647,18 +744,38 @@ pub fn evaluate_combat_workbench_preview(
         } else {
             format!("<strong>{}</strong> (0 Exp)", res.effective_guard)
         };
-        let style_label = match inputs.martial_style {
-            Some(style) => {
-                let gate = match res.style_access_status {
-                    TechniqueAccessStatus::Unlocked => "Unlocked",
-                    TechniqueAccessStatus::ImprovisedPenalty => {
-                        "Improvised (+4 Δ_ext, +2 TC_d, +2 Exp)"
-                    }
-                    TechniqueAccessStatus::LockedRequiresTraining => "LOCKED (Requires Training)",
-                };
-                format!(" · <strong>Style:</strong> {} [{}]", escape_html(style.label()), gate)
-            }
-            None => String::new(),
+        let style_label = if let Some(ref p_acc) = pillar_eval {
+            let gate = match p_acc.status {
+                TechniqueAccessStatus::Unlocked => "Unlocked",
+                TechniqueAccessStatus::ImprovisedPenalty => {
+                    "Improvised (+4 Δ_ext, +2 TC_d, +2 Exp)"
+                }
+                TechniqueAccessStatus::LockedRequiresTraining => "LOCKED (Requires Pillar Training)",
+            };
+            let pillar_tag = p_acc
+                .governing_pillar
+                .map_or("Untrained", |pil| pil.label());
+            let ground_note = if p_acc.ground_trained {
+                " · Ground Trained"
+            } else {
+                ""
+            };
+            format!(
+                " · <strong>6-Pillar:</strong> {} [{}]{ground_note}",
+                escape_html(pillar_tag),
+                gate
+            )
+        } else if let Some(style) = inputs.martial_style {
+            let gate = match res.style_access_status {
+                TechniqueAccessStatus::Unlocked => "Unlocked",
+                TechniqueAccessStatus::ImprovisedPenalty => {
+                    "Improvised (+4 Δ_ext, +2 TC_d, +2 Exp)"
+                }
+                TechniqueAccessStatus::LockedRequiresTraining => "LOCKED (Requires Training)",
+            };
+            format!(" · <strong>Style:</strong> {} [{}]", escape_html(style.label()), gate)
+        } else {
+            String::new()
         };
         let wpn_label = match inputs.melee_weapon {
             Some(wid) => format!(
@@ -833,6 +950,7 @@ pub fn format_combat_workbench_default_readout_html(
         ground_role: wb.ground_role,
         opening: OpeningTier::None,
         martial_style: None,
+        pillar_ranks: &[],
         melee_weapon: wb.melee_weapon,
         weapon_grip: wb.weapon_grip,
         hgt_m,
@@ -1074,19 +1192,13 @@ pub fn satya_update_drawer_triad_preview() {
     if !drawer_preset.is_empty() {
         set_select_value("combat-triad-preset", &drawer_preset);
     }
-    set_select_value(
-        "combat-martial-style",
-        inputs
-            .martial_style
-            .map(MartialStyleId::as_str)
-            .unwrap_or(""),
-    );
 
-    let (wb, hgt_m, kin) = with_state(|st| {
+    let (wb, hgt_m, kin, pillar_ranks) = with_state(|st| {
         let chars = &st.character_sheet.characteristics;
         let hgt = if chars.hgt_m > 0.5 { chars.hgt_m } else { 1.75 };
         let k = if chars.kin > 0 { chars.kin } else { 10 };
-        (st.combat_workbench.clone(), hgt, k)
+        let ranks = extract_character_pillar_ranks(&st.character_sheet.skills);
+        (st.combat_workbench.clone(), hgt, k, ranks)
     });
 
     let out = evaluate_combat_workbench_preview(&CombatWorkbenchEvalInputs {
@@ -1107,6 +1219,7 @@ pub fn satya_update_drawer_triad_preview() {
         ground_role: wb.ground_role,
         opening: inputs.opening,
         martial_style: inputs.martial_style,
+        pillar_ranks: &pillar_ranks,
         melee_weapon: wb.melee_weapon,
         weapon_grip: wb.weapon_grip,
         hgt_m,
@@ -1404,6 +1517,7 @@ mod tests {
             ground_role: GroundRole::Standing,
             opening: OpeningTier::None,
             martial_style: None,
+            pillar_ranks: &[],
             melee_weapon: None,
             weapon_grip: WeaponGripMode::OneHanded,
             hgt_m: 1.75,
@@ -1440,6 +1554,7 @@ mod tests {
             ground_role: GroundRole::Standing,
             opening: OpeningTier::None,
             martial_style: None,
+            pillar_ranks: &[],
             melee_weapon: None,
             weapon_grip: WeaponGripMode::OneHanded,
             hgt_m: 1.75,

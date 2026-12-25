@@ -305,17 +305,24 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
     let delta_int = sheet.total_task_delta_int();
     let selected_tree = SkillTreeId::from_code(&sheet.skill_tree_filter);
 
+    let mut non_one_talent_count = 0usize;
     let talent_rows: String = CANONICAL_SKILL_TREES
         .iter()
         .filter(|spec| spec.skill_type == SkillType::Tal)
         .filter(|spec| selected_tree.is_none_or(|t| spec.tree == t))
-        .map(|spec| {
+        .filter_map(|spec| {
             let default_n = if spec.id == "native_language_speech" {
                 2
             } else {
                 1
             };
             let n = sheet.skills.get(spec.id).copied().unwrap_or(default_n).max(1);
+            if n != 1 {
+                non_one_talent_count += 1;
+            }
+            if sheet.talents_non_one_only && n == 1 {
+                return None;
+            }
             let ctrl = c.compute_controller(spec.primary_char, spec.secondary_char);
             let ctrl_formula = match spec.secondary_char {
                 Some(sec) => format!("{}/{}", spec.primary_char.as_str(), sec.as_str()),
@@ -329,11 +336,11 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
                 r#"<span class="pill pill-muted">N = 1 (Innate)</span>"#.to_string()
             };
             let escaped_js = escape_js_single_quoted_attr(spec.name);
-            format!(
+            Some(format!(
                 r#"<tr><td><strong>{name}</strong></td><td><span class="stat-note">{tree_short}</span></td><td class="mono">{ctrl_formula} = <strong>{ctrl}</strong></td><td>{rank_badge}</td><td class="mono">TN {base_tn} <span class="stat-note">(Eff {eff_tn})</span></td><td><button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaLoadSkillPreset('{escaped_js}', {n}, {ctrl})">Load 2d20</button></td></tr>"#,
                 name = escape_html(spec.name),
                 tree_short = spec.tree.short_code(),
-            )
+            ))
         })
         .collect::<Vec<_>>()
         .join("");
@@ -431,6 +438,16 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
     } else {
         ""
     };
+    let talent_rows_final = if talent_rows.is_empty() {
+        r#"<tr><td colspan="6" class="stat-note">No innate talents with N ≠ 1 match the current tree filter. Uncheck the toggle above to show baseline N = 1 talents.</td></tr>"#.to_string()
+    } else {
+        talent_rows
+    };
+    let talents_non_one_checked = if sheet.talents_non_one_only {
+        " checked"
+    } else {
+        ""
+    };
     let chips_html = format_trained_skill_chips_html(c, &sheet.skills);
 
     format!(
@@ -482,6 +499,17 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
                     <span>Universal Innate Talents (`TAL` · {total_talent_count} Canonical Childhood Foundations)</span>
                     <span class="pill pill-iggy">Default N=1 (Native Speech N=2)</span>
                 </div>
+                <div class="char-table-toggle-row">
+                    <label class="char-table-toggle-label" for="char-sheet-talents-non-one-only">
+                        <input
+                            id="char-sheet-talents-non-one-only"
+                            type="checkbox"
+                            {talents_non_one_checked}
+                            onchange="window.satyaCharSheetSetTalentsNonOneOnly(this.checked)"
+                        />
+                        <span>Show only talents with N ≠ 1 ({non_one_talent_count})</span>
+                    </label>
+                </div>
                 <div class="char-table-scroll">
                     <table id="char-sheet-talents-table" class="char-data-table">
                         <thead>
@@ -494,7 +522,7 @@ pub fn format_talents_and_skills_tables_html(sheet: &CharacterSheetState) -> Str
                                 <th>Action</th>
                             </tr>
                         </thead>
-                        <tbody>{talent_rows}</tbody>
+                        <tbody>{talent_rows_final}</tbody>
                     </table>
                 </div>
             </div>
@@ -863,4 +891,90 @@ pub fn format_character_miniature_bar_html(sheet: &CharacterSheetState) -> Strin
         </section>"#,
         color = escape_html(&resolved_color),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn extract_talents_table_section(html: &str) -> &str {
+        let start = html
+            .find(r#"id="char-sheet-talents-table""#)
+            .expect("missing talents table");
+        let rest = &html[start..];
+        let end = rest.find("</table>").expect("missing closing table");
+        &rest[..end]
+    }
+
+    #[test]
+    fn test_talents_non_one_toggle_default_off_shows_all_talents() {
+        let sheet = CharacterSheetState::from_preset("sara_valkyrie");
+        assert!(!sheet.talents_non_one_only);
+        let html = format_talents_and_skills_tables_html(&sheet);
+
+        assert!(html.contains(r#"id="char-sheet-talents-non-one-only""#));
+        assert!(html.contains("window.satyaCharSheetSetTalentsNonOneOnly(this.checked)"));
+
+        let checkbox_start = html
+            .find(r#"id="char-sheet-talents-non-one-only""#)
+            .expect("missing toggle input");
+        let checkbox_tag = &html[checkbox_start
+            ..checkbox_start
+                + html[checkbox_start..]
+                    .find("/>")
+                    .expect("missing closing />")];
+        assert!(
+            !checkbox_tag
+                .split_whitespace()
+                .any(|tok| tok == "checked")
+        );
+
+        let table = extract_talents_table_section(&html);
+        assert!(table.contains("N = 1 (Innate)"));
+        assert!(table.contains("N = 2 (Elevated)"));
+    }
+
+    #[test]
+    fn test_talents_non_one_toggle_on_filters_out_n_equals_1() {
+        let mut sheet = CharacterSheetState::from_preset("sara_valkyrie");
+        sheet.talents_non_one_only = true;
+        let html = format_talents_and_skills_tables_html(&sheet);
+
+        let checkbox_start = html
+            .find(r#"id="char-sheet-talents-non-one-only""#)
+            .expect("missing toggle input");
+        let checkbox_tag = &html[checkbox_start
+            ..checkbox_start
+                + html[checkbox_start..]
+                    .find("/>")
+                    .expect("missing closing />")];
+        assert!(
+            checkbox_tag
+                .split_whitespace()
+                .any(|tok| tok == "checked")
+        );
+
+        let table = extract_talents_table_section(&html);
+        assert!(table.contains("Native Language Speech"));
+        assert!(table.contains("N = 2 (Elevated)"));
+        assert!(!table.contains("N = 1 (Innate)"));
+    }
+
+    #[test]
+    fn test_talents_non_one_toggle_empty_state_when_all_talents_are_1() {
+        let mut sheet = CharacterSheetState::from_preset("sara_valkyrie");
+        for spec in CANONICAL_SKILL_TREES
+            .iter()
+            .filter(|s| s.skill_type == SkillType::Tal)
+        {
+            sheet.skills.insert(satya_schema::SkillId::from_static(spec.id), 1);
+        }
+        sheet.talents_non_one_only = true;
+        let html = format_talents_and_skills_tables_html(&sheet);
+
+        assert!(html.contains("Show only talents with N ≠ 1 (0)"));
+        let table = extract_talents_table_section(&html);
+        assert!(table.contains("No innate talents with N ≠ 1 match the current tree filter."));
+        assert!(!table.contains("N = 1 (Innate)"));
+    }
 }

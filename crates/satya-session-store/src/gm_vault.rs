@@ -1057,11 +1057,12 @@ impl AuthAndSessionManager {
             grid_y: Some(6 + (idx / 4) * 2),
             zone_label: Some("Core Sector".to_string()),
             visibility: MessageVisibility::Public,
+            ..Default::default()
         });
     }
 
     /// Returns a role-filtered copy of [`CombatTrackerState`], stripping `GM_ONLY` combatants
-    /// and combatants bound to `GM_ONLY` map tokens for non-GM viewers.
+    /// and combatants bound to `GM_ONLY` map tokens for non-GM viewers (including target references).
     #[must_use]
     pub fn filter_combat_tracker_for_viewer(
         tracker: &CombatTrackerState,
@@ -1071,19 +1072,35 @@ impl AuthAndSessionManager {
         if can_see_gm {
             return tracker.clone();
         }
-        let hidden_ids: BTreeSet<&str> = active_map
+        let mut hidden_ids: BTreeSet<String> = active_map
             .map(|map| {
                 map.tokens
                     .iter()
                     .filter(|t| t.visibility == MessageVisibility::GmOnly)
-                    .map(|t| t.entity_id.as_str())
+                    .map(|t| t.entity_id.clone())
                     .collect()
             })
             .unwrap_or_default();
+        for c in &tracker.combatants {
+            if c.visibility == MessageVisibility::GmOnly {
+                hidden_ids.insert(c.entity_id.clone());
+            }
+        }
         let mut filtered = tracker.clone();
         filtered.combatants.retain(|c| {
-            c.visibility != MessageVisibility::GmOnly && !hidden_ids.contains(c.entity_id.as_str())
+            c.visibility != MessageVisibility::GmOnly && !hidden_ids.contains(&c.entity_id)
         });
+        for c in &mut filtered.combatants {
+            if c.primary_target_id
+                .as_ref()
+                .is_some_and(|id| hidden_ids.contains(id))
+            {
+                c.primary_target_id = None;
+            }
+            c.engaged_opponent_ids
+                .retain(|id| !hidden_ids.contains(id));
+            c.selected_target_ids.retain(|id| !hidden_ids.contains(id));
+        }
         filtered
     }
 
@@ -1125,6 +1142,7 @@ impl AuthAndSessionManager {
             tick: 0,
             combatants: Vec::new(),
             updated_at_us: Utc::now().timestamp_micros(),
+            ..Default::default()
         };
         for p in roster {
             Self::sync_combatant_into_tracker(&mut tracker, p);
@@ -1209,6 +1227,18 @@ impl AuthAndSessionManager {
             if let Some(active) = req.combat_active {
                 tracker.combat_active = active;
             }
+            if let Some(ref mode) = req.combat_mode {
+                tracker.combat_mode = Some(mode.clone());
+            }
+            if let Some(ref measure) = req.measure_band {
+                tracker.measure_band = Some(measure.clone());
+            }
+            if let Some(dist_m) = req.ranged_distance_m {
+                tracker.ranged_distance_m = Some(dist_m.max(0));
+            }
+            if let Some(cov) = req.ranged_cover_mod {
+                tracker.ranged_cover_mod = Some(cov.max(0));
+            }
             if let Some(delta) = req.tick_delta {
                 if delta <= 0 {
                     tracker.round = 1;
@@ -1249,6 +1279,64 @@ impl AuthAndSessionManager {
                     if let Some(ref zl) = req.zone_label {
                         entry.zone_label = Some(zl.clone());
                     }
+                    if let Some(ref p) = req.posture {
+                        entry.posture = Some(p.clone());
+                    }
+                    if let Some(ref g) = req.ground_role {
+                        entry.ground_role = Some(g.clone());
+                    }
+                    if let Some(ref o) = req.opening_tier {
+                        entry.opening_tier = Some(o.clone());
+                    }
+                    if let Some(ref m) = req.morale_state {
+                        entry.morale_state = Some(m.clone());
+                    }
+                    if let Some(cuf) = req.effective_cuf_n {
+                        entry.effective_cuf_n = Some(cuf.min(6));
+                    }
+                    if let Some(crisis) = req.is_unoriented_crisis {
+                        entry.is_unoriented_crisis = crisis;
+                    }
+                    if let Some(ref tech) = req.active_technique {
+                        entry.active_technique = Some(tech.clone());
+                    }
+                    if let Some(tt) = req.triad_t {
+                        entry.triad_t = Some(tt.max(0));
+                    }
+                    if let Some(tc) = req.triad_c {
+                        entry.triad_c = Some(tc.max(0));
+                    }
+                    if let Some(tf) = req.triad_f {
+                        entry.triad_f = Some(tf.max(0));
+                    }
+                    if let Some(pag) = req.post_action_guard {
+                        entry.post_action_guard = Some(pag.max(0));
+                    }
+                    if let Some(exp) = req.commitment_exposure {
+                        entry.commitment_exposure = Some(exp.max(0));
+                    }
+                    if let Some(ref mw) = req.melee_weapon_id {
+                        entry.melee_weapon_id = (!mw.trim().is_empty()).then(|| mw.clone());
+                    }
+                    if let Some(ref grip) = req.weapon_grip {
+                        entry.weapon_grip = Some(grip.clone());
+                    }
+                    if let Some(ref fw) = req.firearm_preset_id {
+                        entry.firearm_preset_id = Some(fw.clone());
+                    }
+                    if let Some(br) = req.ranged_braced {
+                        entry.ranged_braced = br;
+                    }
+                    if let Some(ref pt) = req.primary_target_id {
+                        let trimmed = pt.trim();
+                        entry.primary_target_id = (!trimmed.is_empty()).then(|| trimmed.to_string());
+                    }
+                    if let Some(ref engaged) = req.engaged_opponent_ids {
+                        entry.engaged_opponent_ids = sanitize_unique_target_ids(engaged);
+                    }
+                    if let Some(ref selected) = req.selected_target_ids {
+                        entry.selected_target_ids = sanitize_unique_target_ids(selected);
+                    }
                 } else {
                     let idx = tracker.combatants.len() as i32;
                     let ooda = (12 - idx).clamp(8, 16);
@@ -1275,6 +1363,41 @@ impl AuthAndSessionManager {
                             .clone()
                             .or_else(|| Some("Entry Bulkhead".to_string())),
                         visibility: MessageVisibility::Public,
+                        posture: req.posture.clone(),
+                        ground_role: req.ground_role.clone(),
+                        opening_tier: req.opening_tier.clone(),
+                        morale_state: req.morale_state.clone(),
+                        effective_cuf_n: req.effective_cuf_n.map(|v| v.min(6)),
+                        is_unoriented_crisis: req.is_unoriented_crisis.unwrap_or(false),
+                        active_technique: req.active_technique.clone(),
+                        triad_t: req.triad_t.map(|v| v.max(0)),
+                        triad_c: req.triad_c.map(|v| v.max(0)),
+                        triad_f: req.triad_f.map(|v| v.max(0)),
+                        post_action_guard: req.post_action_guard.map(|v| v.max(0)),
+                        commitment_exposure: req.commitment_exposure.map(|v| v.max(0)),
+                        melee_weapon_id: req
+                            .melee_weapon_id
+                            .clone()
+                            .filter(|s| !s.trim().is_empty()),
+                        weapon_grip: req.weapon_grip.clone(),
+                        firearm_preset_id: req.firearm_preset_id.clone(),
+                        ranged_braced: req.ranged_braced.unwrap_or(false),
+                        primary_target_id: req
+                            .primary_target_id
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string),
+                        engaged_opponent_ids: req
+                            .engaged_opponent_ids
+                            .as_deref()
+                            .map(sanitize_unique_target_ids)
+                            .unwrap_or_default(),
+                        selected_target_ids: req
+                            .selected_target_ids
+                            .as_deref()
+                            .map(sanitize_unique_target_ids)
+                            .unwrap_or_default(),
                     });
                 }
             }
@@ -1335,5 +1458,77 @@ impl AuthAndSessionManager {
             }
         }
         sheets
+    }
+}
+
+fn sanitize_unique_target_ids(raw: &[String]) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::with_capacity(raw.len());
+    for item in raw {
+        let trimmed = item.trim();
+        if !trimmed.is_empty() && seen.insert(trimmed.to_string()) {
+            out.push(trimmed.to_string());
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod combat_target_tests {
+    use super::*;
+
+    #[test]
+    fn test_filter_combat_tracker_scrubs_gm_only_targets_for_players() {
+        let tracker = CombatTrackerState {
+            session_id: "sess-1".to_string(),
+            combat_active: true,
+            round: 1,
+            tick: 4,
+            combatants: vec![
+                CombatantTickEntry {
+                    entity_id: "u-p1".to_string(),
+                    display_name: "Sara".to_string(),
+                    primary_target_id: Some("npc-ambush".to_string()),
+                    engaged_opponent_ids: vec![
+                        "npc-sentry".to_string(),
+                        "npc-ambush".to_string(),
+                    ],
+                    selected_target_ids: vec![
+                        "npc-sentry".to_string(),
+                        "npc-ambush".to_string(),
+                    ],
+                    ..Default::default()
+                },
+                CombatantTickEntry {
+                    entity_id: "npc-sentry".to_string(),
+                    display_name: "Sentry".to_string(),
+                    visibility: MessageVisibility::Public,
+                    ..Default::default()
+                },
+                CombatantTickEntry {
+                    entity_id: "npc-ambush".to_string(),
+                    display_name: "Hidden Ambush".to_string(),
+                    visibility: MessageVisibility::GmOnly,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+
+        let player_view =
+            AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, None, false);
+        assert_eq!(player_view.combatants.len(), 2);
+        let sara = &player_view.combatants[0];
+        assert!(sara.primary_target_id.is_none());
+        assert_eq!(sara.engaged_opponent_ids, vec!["npc-sentry".to_string()]);
+        assert_eq!(sara.selected_target_ids, vec!["npc-sentry".to_string()]);
+
+        let gm_view =
+            AuthAndSessionManager::filter_combat_tracker_for_viewer(&tracker, None, true);
+        assert_eq!(gm_view.combatants.len(), 3);
+        assert_eq!(
+            gm_view.combatants[0].primary_target_id.as_deref(),
+            Some("npc-ambush")
+        );
     }
 }

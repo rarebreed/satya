@@ -219,9 +219,22 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                         />
                         <span>"Crisis Shock"</span>
                     </label>
+                    <label
+                        class="combat-check"
+                        title="Show all engine weapons instead of only readied weapons on your Character Sheet"
+                    >
+                        <input
+                            id="combat-weapons-all-catalog"
+                            type="checkbox"
+                            onchange="window.satyaToggleCombatWeaponCatalogScope()"
+                        />
+                        <span>"All Catalog"</span>
+                    </label>
+                    <span id="combat-weapon-scope-hint" class="pill pill-muted">"All Catalog"</span>
                 </div>
 
                 <div id="combat-melee-panel" class="combat-mode-subpanel" style="display: flex;">
+                    <div id="combat-melee-engagements-wrap" class="combat-target-panel"></div>
                     <div class="combat-sub-section">
                         <span class="combat-sub-label">"Standing + Ground Measure:"</span>
                         <div class="combat-measure-ladder">
@@ -301,23 +314,6 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                                     }
                                 })
                                 .collect_view()}
-                            <label class="combat-field">
-                                <span>"Ground Role"</span>
-                                <select
-                                    id="combat-ground-role"
-                                    onchange="window.satyaOnCombatWorkbenchInput()"
-                                >
-                                    {satya_engine::GroundRole::ALL
-                                        .iter()
-                                        .copied()
-                                        .map(|g| {
-                                            let code = g.as_str();
-                                            let is_def = g == satya_engine::GroundRole::Standing;
-                                            view! { <option value={code} selected=is_def>{g.label()}</option> }
-                                        })
-                                        .collect_view()}
-                                </select>
-                            </label>
                         </div>
                     </div>
 
@@ -357,22 +353,18 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                             </select>
                         </label>
                         <label class="combat-field">
-                            <span>"Martial Style"</span>
+                            <span>"Ground Role"</span>
                             <select
-                                id="combat-martial-style"
+                                id="combat-ground-role"
                                 onchange="window.satyaOnCombatWorkbenchInput()"
                             >
-                                <option value="" selected>"Any / Unrestricted"</option>
-                                {satya_engine::canonical_martial_styles()
+                                {satya_engine::GroundRole::ALL
                                     .iter()
-                                    .map(|s| {
-                                        let code = s.id.as_str();
-                                        let label = if s.ground_trained {
-                                            format!("{} [Ground]", s.name)
-                                        } else {
-                                            s.name.to_string()
-                                        };
-                                        view! { <option value={code}>{label}</option> }
+                                    .copied()
+                                    .map(|g| {
+                                        let code = g.as_str();
+                                        let is_def = g == satya_engine::GroundRole::Standing;
+                                        view! { <option value={code} selected=is_def>{g.label()}</option> }
                                     })
                                     .collect_view()}
                             </select>
@@ -423,6 +415,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                 </div>
 
                 <div id="combat-ranged-panel" class="combat-mode-subpanel" style="display: none;">
+                    <div id="combat-ranged-targets-wrap" class="combat-target-panel"></div>
                     <div class="combat-workbench-row">
                         <label class="combat-field">
                             <span>"Firearm Platform"</span>
@@ -446,6 +439,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                                 type="number"
                                 min="0"
                                 max="2000"
+                                step="0.1"
                                 value="25"
                                 oninput="window.satyaOnCombatWorkbenchInput()"
                             />
@@ -457,9 +451,10 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                                 onchange="window.satyaOnCombatWorkbenchInput()"
                             >
                                 <option value="0" selected>"0 · Open Target"</option>
-                                <option value="2">"+2 Δ_ext · Partial / Foliage"</option>
-                                <option value="4">"+4 Δ_ext · Hard Cover"</option>
-                                <option value="6">"+6 Δ_ext · Micro-Exposure / Slit"</option>
+                                <option value="2">"+2 Δ_ext · Overmatched Cover"</option>
+                                <option value="3">"+3 Δ_ext · Concealment / Foliage"</option>
+                                <option value="4">"+4 Δ_ext · Hard / Low Cover"</option>
+                                <option value="6">"+6 Δ_ext · High Cover / Slit"</option>
                             </select>
                         </label>
                         <label class="combat-check">

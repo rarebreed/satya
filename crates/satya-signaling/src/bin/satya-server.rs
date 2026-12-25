@@ -58,15 +58,13 @@ async fn main() -> anyhow::Result<()> {
         None
     };
 
-    let mut state = SignalingAppState::new(storage_cfg, &data_base_dir).await?;
-    if let Some(bundle) = tls_bundle.as_ref()
-        && let Some(mut_state) = std::sync::Arc::get_mut(&mut state)
-    {
-        mut_state.tls_enabled = true;
-        mut_state
-            .ai_client
-            .set_signaling_tls_hint(port, bundle.leaf_cert_der_b64.clone());
-    }
+    let tls_hint = tls_bundle.as_ref().map(|bundle| {
+        satya_signaling::ai_client::SignalingTlsHint {
+            port,
+            leaf_cert_der_b64: bundle.leaf_cert_der_b64.clone(),
+        }
+    });
+    let state = SignalingAppState::new_with_tls(storage_cfg, &data_base_dir, tls_hint).await?;
     let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(addr).await?;
 

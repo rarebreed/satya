@@ -1554,12 +1554,47 @@ async fn test_phase1_httponly_cookie_auth_and_csrf_protection() {
     assert!(set_cookie.contains("HttpOnly"));
     assert!(set_cookie.contains("SameSite=Lax"));
     assert!(set_cookie.contains("Path=/"));
-    assert!(set_cookie.contains("Max-Age="));
+    assert!(!set_cookie.contains("Max-Age="));
+    assert!(!set_cookie.contains("Expires="));
 
-    let secure_cookie = crate::api_auth::build_auth_cookie_header("satya_tok_test", 3600, true);
-    assert!(secure_cookie.to_str().unwrap().contains("; Secure"));
+    let secure_cookie = crate::api_auth::build_auth_cookie_header("satya_tok_test", true);
+    let secure_cookie_str = secure_cookie.to_str().unwrap();
+    assert!(secure_cookie_str.contains("; Secure"));
+    assert!(!secure_cookie_str.contains("Max-Age="));
+    assert!(!secure_cookie_str.contains("Expires="));
 
-    let cookie_pair = set_cookie.split(';').next().unwrap().to_string();
+    let login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/login")
+                .header("Content-Type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({
+                        "username": "cookie_user",
+                        "password": "strong-pass-cookie-1"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login.status(), StatusCode::OK);
+    let login_cookie = login
+        .headers()
+        .get(header::SET_COOKIE)
+        .expect("missing login Set-Cookie header")
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(login_cookie.contains("satya_session=satya_tok_"));
+    assert!(login_cookie.contains("HttpOnly"));
+    assert!(!login_cookie.contains("Max-Age="));
+    assert!(!login_cookie.contains("Expires="));
+
+    let cookie_pair = login_cookie.split(';').next().unwrap().to_string();
 
     // 2. GET /api/auth/me with HttpOnly cookie succeeds and does NOT echo auth_token back into JS.
     let me_resp = app

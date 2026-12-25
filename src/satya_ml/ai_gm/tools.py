@@ -1432,25 +1432,69 @@ def compute_character_tactical_envelope(
 
 @satya_gm_tool(pack="combat", tier="TIER_1_SATYA_CORE")
 def advance_combat_tracker(
-    tick_delta: int = 1,
+    tick_delta: int | None = 1,
     entity_id: str | None = None,
     active_stance: str | None = None,
     next_action_tick: int | None = None,
     grid_x: int | None = None,
     grid_y: int | None = None,
     zone_label: str | None = None,
+    fatigue_level: int | None = None,
+    wound_shock: int | None = None,
+    combat_mode: str | None = None,
+    measure_band: str | None = None,
+    ranged_distance_m: int | None = None,
+    ranged_cover_mod: int | None = None,
+    posture: str | None = None,
+    ground_role: str | None = None,
+    opening_tier: str | None = None,
+    morale_state: str | None = None,
+    effective_cuf_n: int | None = None,
+    is_unoriented_crisis: bool | None = None,
+    active_technique: str | None = None,
+    triad_t: int | None = None,
+    triad_c: int | None = None,
+    triad_f: int | None = None,
+    post_action_guard: int | None = None,
+    commitment_exposure: int | None = None,
+    melee_weapon_id: str | None = None,
+    weapon_grip: str | None = None,
+    firearm_preset_id: str | None = None,
+    ranged_braced: bool | None = None,
     session_id: str = "default",
 ) -> dict[str, Any]:
-    """Advance (or reset when `tick_delta <= 0`) the persistent Satya Count-Up Tick Timeline (`1 Tick = 0.25s`), update a combatant's stance/tick/position, and sync the stubbed Tactical Map."""
+    """Advance (or reset when `tick_delta <= 0`) the persistent Satya Count-Up Tick Timeline (`1 Tick = 0.25s`), update table/combatant Combat Tab fields, and sync the stubbed Tactical Map."""
     payload: dict[str, Any] = {
-        "tick_delta": int(tick_delta),
+        "tick_delta": int(tick_delta) if tick_delta is not None else None,
         "combat_active": True,
         "entity_id": entity_id,
         "active_stance": active_stance,
         "next_action_tick": int(next_action_tick) if next_action_tick is not None else None,
+        "fatigue_level": int(fatigue_level) if fatigue_level is not None else None,
+        "wound_shock": int(wound_shock) if wound_shock is not None else None,
         "grid_x": int(grid_x) if grid_x is not None else None,
         "grid_y": int(grid_y) if grid_y is not None else None,
         "zone_label": zone_label,
+        "combat_mode": combat_mode,
+        "measure_band": measure_band,
+        "ranged_distance_m": int(ranged_distance_m) if ranged_distance_m is not None else None,
+        "ranged_cover_mod": int(ranged_cover_mod) if ranged_cover_mod is not None else None,
+        "posture": posture,
+        "ground_role": ground_role,
+        "opening_tier": opening_tier,
+        "morale_state": morale_state,
+        "effective_cuf_n": int(effective_cuf_n) if effective_cuf_n is not None else None,
+        "is_unoriented_crisis": bool(is_unoriented_crisis) if is_unoriented_crisis is not None else None,
+        "active_technique": active_technique,
+        "triad_t": int(triad_t) if triad_t is not None else None,
+        "triad_c": int(triad_c) if triad_c is not None else None,
+        "triad_f": int(triad_f) if triad_f is not None else None,
+        "post_action_guard": int(post_action_guard) if post_action_guard is not None else None,
+        "commitment_exposure": int(commitment_exposure) if commitment_exposure is not None else None,
+        "melee_weapon_id": melee_weapon_id,
+        "weapon_grip": weapon_grip,
+        "firearm_preset_id": firearm_preset_id,
+        "ranged_braced": bool(ranged_braced) if ranged_braced is not None else None,
     }
     remote_res = _http_post_json(
         f"{_signaling_base_url()}/api/gm/sessions/{session_id}/combat",
@@ -1466,14 +1510,23 @@ def advance_combat_tracker(
         return remote_res
 
     tracker = get_session_combat_tracker(session_id)
-    if int(tick_delta) <= 0:
-        tracker["round"] = 1
-        tracker["tick"] = 1
-    else:
-        next_tick = max(1, int(tracker.get("tick", tracker.get("current_tick", 1))) + int(tick_delta))
-        tracker["tick"] = next_tick
-        tracker["round"] = 1 + (next_tick // 20)
+    if tick_delta is not None:
+        if int(tick_delta) <= 0:
+            tracker["round"] = 1
+            tracker["tick"] = 1
+        else:
+            next_tick = max(1, int(tracker.get("tick", tracker.get("current_tick", 1))) + int(tick_delta))
+            tracker["tick"] = next_tick
+            tracker["round"] = 1 + (next_tick // 20)
     tracker["combat_active"] = True
+    if combat_mode is not None:
+        tracker["combat_mode"] = combat_mode
+    if measure_band is not None:
+        tracker["measure_band"] = measure_band
+    if ranged_distance_m is not None:
+        tracker["ranged_distance_m"] = int(ranged_distance_m)
+    if ranged_cover_mod is not None:
+        tracker["ranged_cover_mod"] = int(ranged_cover_mod)
 
     combatants = list(tracker.get("combatants") or [])
     hostile_zone, player_zone = get_pack_zone_labels()
@@ -1508,6 +1561,42 @@ def advance_combat_tracker(
                 ).value
             except ValueError:
                 norm_stance = active_stance
+        combatant_updates: dict[str, Any] = {
+            k: v
+            for k, v in (
+                ("fatigue_level", int(fatigue_level) if fatigue_level is not None else None),
+                ("wound_shock", int(wound_shock) if wound_shock is not None else None),
+                ("grid_x", int(grid_x) if grid_x is not None else None),
+                ("grid_y", int(grid_y) if grid_y is not None else None),
+                ("zone_label", zone_label),
+                ("posture", posture),
+                ("ground_role", ground_role),
+                ("opening_tier", opening_tier),
+                ("morale_state", morale_state),
+                ("effective_cuf_n", int(effective_cuf_n) if effective_cuf_n is not None else None),
+                (
+                    "is_unoriented_crisis",
+                    bool(is_unoriented_crisis) if is_unoriented_crisis is not None else None,
+                ),
+                ("active_technique", active_technique),
+                ("triad_t", int(triad_t) if triad_t is not None else None),
+                ("triad_c", int(triad_c) if triad_c is not None else None),
+                ("triad_f", int(triad_f) if triad_f is not None else None),
+                (
+                    "post_action_guard",
+                    int(post_action_guard) if post_action_guard is not None else None,
+                ),
+                (
+                    "commitment_exposure",
+                    int(commitment_exposure) if commitment_exposure is not None else None,
+                ),
+                ("melee_weapon_id", melee_weapon_id),
+                ("weapon_grip", weapon_grip),
+                ("firearm_preset_id", firearm_preset_id),
+                ("ranged_braced", bool(ranged_braced) if ranged_braced is not None else None),
+            )
+            if v is not None
+        }
         for comb in combatants:
             if comb.get("entity_id") == entity_id:
                 matched = True
@@ -1515,36 +1604,34 @@ def advance_combat_tracker(
                     comb["active_stance"] = norm_stance
                 if next_action_tick is not None:
                     comb["next_action_tick"] = max(1, int(next_action_tick))
-                elif int(tick_delta) > 0:
+                elif tick_delta is not None and int(tick_delta) > 0:
                     comb["next_action_tick"] = int(tracker["tick"]) + int(tick_delta)
-                if grid_x is not None:
-                    comb["grid_x"] = int(grid_x)
-                if grid_y is not None:
-                    comb["grid_y"] = int(grid_y)
-                if zone_label is not None:
-                    comb["zone_label"] = zone_label
+                comb.update(combatant_updates)
         if not matched:
-            combatants.append(
-                {
-                    "entity_id": entity_id,
-                    "display_name": entity_id,
-                    "role_or_faction": "NPC",
-                    "ooda_score": 10,
-                    "next_action_tick": max(
-                        1,
-                        int(next_action_tick)
-                        if next_action_tick is not None
-                        else int(tracker.get("tick", 1)) + max(1, int(tick_delta)),
-                    ),
-                    "active_stance": norm_stance or CombatStance.STABILITY.value,
-                    "fatigue_level": 0,
-                    "wound_shock": 0,
-                    "grid_x": int(grid_x) if grid_x is not None else 11,
-                    "grid_y": int(grid_y) if grid_y is not None else 6,
-                    "zone_label": zone_label or hostile_zone,
-                    "visibility": MessageVisibility.PUBLIC.value,
-                }
+            default_tick = (
+                int(tracker.get("tick", 1)) + int(tick_delta)
+                if tick_delta is not None and int(tick_delta) > 0
+                else int(tracker.get("tick", 1))
             )
+            new_comb: dict[str, Any] = {
+                "entity_id": entity_id,
+                "display_name": entity_id,
+                "role_or_faction": "NPC",
+                "ooda_score": 10,
+                "next_action_tick": max(
+                    1,
+                    int(next_action_tick) if next_action_tick is not None else default_tick,
+                ),
+                "active_stance": norm_stance or CombatStance.STABILITY.value,
+                "fatigue_level": 0,
+                "wound_shock": 0,
+                "grid_x": int(grid_x) if grid_x is not None else 11,
+                "grid_y": int(grid_y) if grid_y is not None else 6,
+                "zone_label": zone_label or hostile_zone,
+                "visibility": MessageVisibility.PUBLIC.value,
+            }
+            new_comb.update(combatant_updates)
+            combatants.append(new_comb)
     tracker["combatants"] = combatants
     set_session_combat_tracker(session_id, tracker)
     ensure_or_sync_procedural_tactical_map_stub(session_id, combatants=combatants)

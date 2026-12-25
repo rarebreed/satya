@@ -207,14 +207,9 @@ pub async fn update_session_combat_tracker_handler(
     let is_self_condition_sync = !caller.is_ai_service()
         && caller.human().is_some_and(|user| {
             req.entity_id.as_deref() == Some(user.user_id.as_str())
-                && (req.fatigue_level.is_some() || req.wound_shock.is_some())
-                && req.tick_delta.is_none()
-                && req.combat_active.is_none()
+                && req.is_condition_only()
+                && req.has_self_tactical_or_condition_fields()
                 && req.active_stance.is_none()
-                && req.next_action_tick.is_none()
-                && req.grid_x.is_none()
-                && req.grid_y.is_none()
-                && req.zone_label.is_none()
         });
     let caller_is_player = is_self_condition_sync
         && access

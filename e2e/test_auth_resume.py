@@ -72,3 +72,35 @@ def test_owner_create_logout_reload_resume_without_password(
     assert "Invalid session password" not in feedback_text
 
     gm.assert_clean()
+
+
+def test_new_tab_does_not_auto_login_and_cookie_is_session_only(
+    satya_server: SatyaServerHandle,
+    make_client: Callable[[str], SatyaClient],
+) -> None:
+    gm_pw = secrets.token_urlsafe(12)
+    gm = make_client("gm_tabs")
+    gm.register("e2e_gm_tabs", gm_pw, "E2E GM")
+
+    cookie = next(
+        (c for c in gm.page.context.cookies() if c["name"] == "satya_session"),
+        None,
+    )
+    assert cookie is not None and cookie["httpOnly"] is True
+    assert cookie["expires"] == -1
+    assert gm.page.evaluate('() => localStorage.getItem("satya.auth.token")') is None
+    assert gm.page.evaluate('() => localStorage.getItem("satya.session.active")') is None
+
+    # Opening a new tab in the same browser context must NOT silently auto-login
+    new_tab = gm.context.new_page()
+    new_tab.goto(satya_server.base_url, wait_until="domcontentloaded")
+    new_tab.wait_for_function("() => window.__satyaWasmReady === true", timeout=15_000)
+
+    import json
+
+    snap = json.loads(new_tab.evaluate("() => window.__satyaE2eSnapshot()"))
+    assert snap["logged_in"] is False
+    assert snap["session_id"] is None
+    assert new_tab.locator("#auth-card").is_visible() is True
+
+    gm.assert_clean()

@@ -3,31 +3,39 @@
 //! Character Sheet <-> Task Resolution condition auto-synchronization.
 
 use crate::wasm_client::character_sheet::{BoneFractureStatus, CharacterSheetState};
+use crate::wasm_client::combat_targets::{
+    CombatTargetResolutionContext, extract_character_cuf_rank, format_melee_weapon_options_html,
+    format_melee_engagement_panel_html, format_ranged_targets_panel_html,
+    format_ranged_weapon_options_html, resolve_available_melee_weapons,
+    resolve_available_ranged_weapons, resolve_combat_targets, visible_aware_hostile_ids,
+};
 use crate::wasm_client::dom::{
     escape_html, escape_js_single_quoted_attr, fetch_json, get_element, input_checked, input_value,
-    select_value, set_button_disabled, set_class, set_display, set_html, set_input_value,
-    set_select_value, set_text,
+    select_value, set_button_disabled, set_class, set_display, set_html, set_input_checked,
+    set_input_value, set_select_value, set_text,
 };
+use crate::wasm_client::map_3d::{with_map_ui, with_map_ui_mut};
 use crate::wasm_client::notebook::satya_select_notebook_tab;
 use crate::wasm_client::npcs::can_viewer_see_npc_secrets;
 use crate::wasm_client::state::{
-    CombatTabMode, PlannedCombatActionState, SECONDS_PER_TICK, with_state, with_state_mut,
+    CombatTabMode, CombatWorkbenchState, PlannedCombatActionState, SECONDS_PER_TICK, with_state,
+    with_state_mut,
 };
 use crate::wasm_client::ttrpg_drawer_triad::{
-    satya_apply_triad_preset, satya_on_combat_tracker_technique_change,
-    satya_update_drawer_triad_preview,
+    evaluate_combat_pillar_access, extract_character_pillar_ranks, satya_apply_triad_preset,
+    satya_on_combat_tracker_technique_change, satya_update_drawer_triad_preview,
 };
 use satya_engine::{
     CombatMoveCategory, CombatPostureMode, CombatTechniqueId, EffectiveReachInput, GroundRole,
     HemorrhageGrade, MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier,
-    TechniqueAccessStatus, TechniqueMeasureLegalityInput, WeaponGripMode,
+    StylePillarId, TechniqueAccessStatus, TechniqueMeasureLegalityInput, WeaponGripMode,
     canonical_combat_technique_catalog, compute_effective_melee_reach,
     evaluate_preset_style_access, evaluate_technique_measure_legality,
     technique_base_commitment,
 };
 use satya_schema::{
-    CharacterSheetRecord, CombatantTickEntry, Participant, ParticipantKind, SessionNpcEntry,
-    SessionRole,
+    CharacterSheetRecord, CombatTrackerState, CombatantTickEntry, Participant, ParticipantKind,
+    SessionNpcEntry, SessionRole, UpdateCombatTrackerRequest,
 };
 use wasm_bindgen::prelude::*;
 
@@ -303,6 +311,53 @@ fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
     }
 }
 
+fn append_combatant_wire_tactical_pills(
+    pills: &mut Vec<String>,
+    c: &CombatantTickEntry,
+    include_secrets: bool,
+) {
+    if let Some(p) = c
+        .posture
+        .as_deref()
+        .and_then(CombatPostureMode::from_code_str)
+    {
+        pills.push(format_pill("pill-muted", p.label()));
+    }
+    if let Some(o) = c
+        .opening_tier
+        .as_deref()
+        .and_then(OpeningTier::from_code_str)
+        && o != OpeningTier::None
+    {
+        pills.push(format_pill("pill-warn", &format!("Suki: {}", o.label())));
+    }
+    if !include_secrets {
+        return;
+    }
+    if let Some(m) = c
+        .morale_state
+        .as_deref()
+        .and_then(MoraleState::from_code_str)
+    {
+        let cls = match m {
+            MoraleState::Steady | MoraleState::High => "pill-muted",
+            MoraleState::Rage | MoraleState::Wavering => "pill-warn",
+            MoraleState::Broken | MoraleState::Panic => "pill-danger",
+        };
+        pills.push(format_pill(cls, &format!("Morale: {}", m.label())));
+    }
+    if let Some(pag) = c.post_action_guard {
+        let exp = c.commitment_exposure.unwrap_or(0);
+        let exp_str = if exp > 0 {
+            format!("-{exp}")
+        } else {
+            "0".to_string()
+        };
+        let cls = if pag <= 2 { "pill-warn" } else { "pill-muted" };
+        pills.push(format_pill(cls, &format!("PAG {pag} (Exp {exp_str})")));
+    }
+}
+
 fn format_pill(cls: &str, text: &str) -> String {
     format!(r#"<span class="pill {cls}">{}</span>"#, escape_html(text))
 }
@@ -442,6 +497,7 @@ pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> 
                                 pills.push(format_pill(cls, &lbl));
                             }
                         }
+                        append_combatant_wire_tactical_pills(&mut pills, c, true);
                     } else {
                         let (cls, lbl) = apparent_condition_pill(
                             matched_npc.map(|n| n.apparent_condition.as_str()),
@@ -449,6 +505,7 @@ pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> 
                             c.wound_shock,
                         );
                         pills.push(format_pill(cls, &lbl));
+                        append_combatant_wire_tactical_pills(&mut pills, c, false);
                     }
                     if let Some(npc) = matched_npc {
                         let js_id = escape_js_single_quoted_attr(&npc.character_id);
@@ -464,6 +521,17 @@ pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> 
                     pills.push(format_pill(
                         condition_severity_pill_class(c.wound_shock),
                         &format!("Shock {}/5", c.wound_shock),
+                    ));
+                    append_combatant_wire_tactical_pills(&mut pills, c, true);
+                }
+
+                if !is_self {
+                    let js_eid = escape_js_single_quoted_attr(&c.entity_id);
+                    pills.push(format!(
+                        r#"<button type="button" class="btn-chip" onclick="window.satyaCombatSelectPrimaryTarget('{js_eid}')">Target</button>"#
+                    ));
+                    pills.push(format!(
+                        r#"<button type="button" class="btn-chip" onclick="window.satyaCombatToggleMeleeEngage('{js_eid}')">Engage</button>"#
                     ));
                 }
 
@@ -653,6 +721,7 @@ pub fn format_combat_technique_catalog_html(
     opening: OpeningTier,
     martial_style: Option<MartialStyleId>,
     skill_n: usize,
+    pillar_ranks: &[(StylePillarId, usize)],
 ) -> String {
     let mut rows = String::with_capacity(4096);
     for spec in canonical_combat_technique_catalog() {
@@ -708,22 +777,34 @@ pub fn format_combat_technique_catalog_html(
             } else {
                 ("pill-active", "OK")
             };
-            let style_badge = martial_style
-                .map(|st| {
-                    let acc = evaluate_preset_style_access(st, skill_n, spec.id, None, None);
-                    match acc.status {
-                        TechniqueAccessStatus::Unlocked => {
-                            r#" <span class="pill pill-muted">Style OK</span>"#
-                        }
-                        TechniqueAccessStatus::ImprovisedPenalty => {
-                            r#" <span class="pill pill-warn">Improv</span>"#
-                        }
-                        TechniqueAccessStatus::LockedRequiresTraining => {
-                            r#" <span class="pill pill-danger">Locked</span>"#
-                        }
+            let style_badge = if let Some(st) = martial_style {
+                let acc = evaluate_preset_style_access(st, skill_n, spec.id, None, None);
+                match acc.status {
+                    TechniqueAccessStatus::Unlocked => {
+                        r#" <span class="pill pill-muted">Style OK</span>"#
                     }
-                })
-                .unwrap_or("");
+                    TechniqueAccessStatus::ImprovisedPenalty => {
+                        r#" <span class="pill pill-warn">Improv</span>"#
+                    }
+                    TechniqueAccessStatus::LockedRequiresTraining => {
+                        r#" <span class="pill pill-danger">Locked</span>"#
+                    }
+                }
+            } else if !pillar_ranks.is_empty() {
+                match evaluate_combat_pillar_access(pillar_ranks, spec.id, None, None).status {
+                    TechniqueAccessStatus::Unlocked => {
+                        r#" <span class="pill pill-muted">Pillar OK</span>"#
+                    }
+                    TechniqueAccessStatus::ImprovisedPenalty => {
+                        r#" <span class="pill pill-warn">Improv</span>"#
+                    }
+                    TechniqueAccessStatus::LockedRequiresTraining => {
+                        r#" <span class="pill pill-danger">Locked</span>"#
+                    }
+                }
+            } else {
+                ""
+            };
             let mut row_cls = String::from("combat-tech-row");
             if is_selected {
                 row_cls.push_str(" is-selected");
@@ -829,6 +910,7 @@ pub fn default_combat_technique_catalog_html() -> String {
         OpeningTier::None,
         None,
         3,
+        &[],
     )
 }
 
@@ -872,6 +954,7 @@ fn sync_combat_workbench_dom() {
             &st.combat_combatants,
             planned.effective_tc,
         );
+        let pillar_ranks = extract_character_pillar_ranks(&st.character_sheet.skills);
         let catalog_html = format_combat_technique_catalog_html(
             wb.mode,
             planned.technique,
@@ -883,6 +966,7 @@ fn sync_combat_workbench_dom() {
             opening,
             martial_style,
             skill_n,
+            &pillar_ranks,
         );
         (tick_html, catalog_html, wb.mode, wb.morale_state)
     });
@@ -942,6 +1026,349 @@ fn sync_combat_workbench_dom() {
         };
         set_class(&id, cls);
     }
+
+    sync_combat_weapon_selects_from_sheet();
+    sync_combat_targets_and_render_panels();
+}
+
+/// Synchronizes `#combat-melee-weapon`, `#combat-firearm-preset`, `#combat-weapon-scope-hint`,
+/// and `#map-weapon-select` with the active Character Sheet's non-stowed weapons (unless
+/// `show_all_catalog_weapons` is enabled or no sheet is loaded).
+pub(crate) fn sync_combat_weapon_selects_from_sheet() {
+    let (
+        melee_html,
+        ranged_html,
+        next_melee,
+        next_firearm,
+        show_all,
+        scope_label,
+        scope_cls,
+    ) = with_state_mut(|st| {
+        let show_all = st.combat_workbench.show_all_catalog_weapons;
+        let melee_cat = resolve_available_melee_weapons(&st.character_sheet, show_all);
+        let ranged_cat = resolve_available_ranged_weapons(&st.character_sheet, show_all);
+
+        if let Some(cur_mw) = st.combat_workbench.melee_weapon {
+            let code = cur_mw.as_str();
+            if !melee_cat.choices.iter().any(|c| c.id == code) {
+                st.combat_workbench.melee_weapon = None;
+            }
+        }
+        if !ranged_cat.choices.is_empty()
+            && !ranged_cat
+                .choices
+                .iter()
+                .any(|c| c.id == st.combat_workbench.firearm_preset_id)
+        {
+            st.combat_workbench.firearm_preset_id = ranged_cat.choices[0].id.clone();
+        }
+
+        let melee_html =
+            format_melee_weapon_options_html(&melee_cat, st.combat_workbench.melee_weapon);
+        let ranged_html = format_ranged_weapon_options_html(
+            &ranged_cat,
+            &st.combat_workbench.firearm_preset_id,
+        );
+
+        let total_stowed = melee_cat.stowed_hidden_count + ranged_cat.stowed_hidden_count;
+        let (scope_label, scope_cls) = if melee_cat.scoped_to_sheet || ranged_cat.scoped_to_sheet {
+            if total_stowed > 0 {
+                (
+                    format!("Sheet Loadout ({total_stowed} stowed)"),
+                    "pill pill-active",
+                )
+            } else {
+                ("Sheet Loadout".to_string(), "pill pill-active")
+            }
+        } else {
+            ("All Catalog".to_string(), "pill pill-muted")
+        };
+
+        (
+            melee_html,
+            ranged_html,
+            st.combat_workbench.melee_weapon,
+            st.combat_workbench.firearm_preset_id.clone(),
+            show_all,
+            scope_label,
+            scope_cls,
+        )
+    });
+
+    set_html("combat-melee-weapon", &melee_html);
+    set_select_value(
+        "combat-melee-weapon",
+        next_melee.map(MeleeWeaponId::as_str).unwrap_or(""),
+    );
+    set_html("combat-firearm-preset", &ranged_html);
+    if !next_firearm.is_empty() {
+        set_select_value("combat-firearm-preset", &next_firearm);
+    }
+    set_input_checked("combat-weapons-all-catalog", show_all);
+    set_text("combat-weapon-scope-hint", &scope_label);
+    set_class("combat-weapon-scope-hint", scope_cls);
+
+    if !next_firearm.is_empty() {
+        with_map_ui_mut(|ui| {
+            if ui.selected_weapon_id != next_firearm {
+                ui.selected_weapon_id = next_firearm.clone();
+                ui.recompute_overlays();
+            }
+        });
+    }
+    crate::wasm_client::map_3d::sync_map_weapon_select_from_sheet();
+}
+
+/// Evaluates Map $\to$ Combat target LoS, distance, cover, awareness, and melee proximity,
+/// auto-syncs primary target range/cover/elevation/measure (when not manually overridden),
+/// and renders `#combat-melee-engagements-wrap` and `#combat-ranged-targets-wrap`.
+pub(crate) fn sync_combat_targets_and_render_panels() {
+    let (map_snap, selected_map_id) =
+        with_map_ui(|ui| (ui.map.clone(), ui.selected_entity_id.clone()));
+
+    let (
+        melee_panel_html,
+        ranged_panel_html,
+        sync_dist,
+        sync_cov,
+        sync_elev,
+        sync_measure,
+        sync_opp_reach,
+        sync_opp_guard,
+        sync_poised,
+    ) = with_state_mut(|st| {
+        let can_see_gm = can_viewer_see_npc_secrets(
+            st.session_id.as_deref(),
+            st.self_participant.as_ref(),
+            &st.roster,
+            st.viewer_can_see_gm_secrets,
+        );
+        let weapon_max_reach = st
+            .combat_workbench
+            .melee_weapon
+            .and_then(|w| {
+                w.spec()
+                    .resolve_for_grip(Some(st.combat_workbench.weapon_grip))
+                    .ok()
+            })
+            .map_or(1, |eff| eff.max_reach);
+
+        let mut res = resolve_combat_targets(&CombatTargetResolutionContext {
+            map: &map_snap,
+            selected_map_entity_id: selected_map_id.as_deref(),
+            self_participant: st.self_participant.as_ref(),
+            roster: &st.roster,
+            character_sheet: &st.character_sheet,
+            combatants: &st.combat_combatants,
+            session_npcs: &st.session_npcs,
+            workbench: &st.combat_workbench,
+            can_see_gm_secrets: can_see_gm,
+            weapon_max_reach,
+        });
+
+        let mut dirty = false;
+        for id in &res.auto_clear_disengaged_ids {
+            if st.combat_workbench.manual_disengaged_entity_ids.remove(id) {
+                dirty = true;
+            }
+        }
+        for id in &res.auto_engage_ids {
+            if !st
+                .combat_workbench
+                .engaged_opponent_ids
+                .iter()
+                .any(|x| x == id)
+            {
+                st.combat_workbench.engaged_opponent_ids.push(id.clone());
+                if let Some(opp) = res.opponents.iter().find(|o| o.entity_id == *id)
+                    && let Some(m) = opp.suggested_measure
+                {
+                    st.combat_workbench.engaged_measures.insert(id.clone(), m);
+                }
+                if st.combat_workbench.primary_target_id.is_none() {
+                    st.combat_workbench.primary_target_id = Some(id.clone());
+                    st.combat_workbench.ranged_distance_manual_override = false;
+                    st.combat_workbench.ranged_cover_manual_override = false;
+                }
+                dirty = true;
+            }
+        }
+
+        if let Some(ref pid) = st.combat_workbench.primary_target_id
+            && !res.opponents.iter().any(|o| o.entity_id == *pid)
+        {
+            st.combat_workbench.primary_target_id = None;
+            dirty = true;
+        }
+        if st.combat_workbench.primary_target_id.is_none() {
+            let fallback_id = if st.combat_workbench.mode == CombatTabMode::Melee {
+                st.combat_workbench
+                    .engaged_opponent_ids
+                    .first()
+                    .cloned()
+                    .or_else(|| {
+                        res.opponents
+                            .iter()
+                            .find(|o| o.disposition == crate::wasm_client::combat_targets::TargetDispositionKind::Hostile)
+                            .map(|o| o.entity_id.clone())
+                    })
+            } else {
+                st.combat_workbench
+                    .selected_ranged_target_ids
+                    .first()
+                    .cloned()
+                    .or_else(|| visible_aware_hostile_ids(&res.opponents).into_iter().next())
+                    .or_else(|| res.opponents.first().map(|o| o.entity_id.clone()))
+            };
+            if let Some(fid) = fallback_id {
+                st.combat_workbench.primary_target_id = Some(fid);
+                dirty = true;
+            }
+        }
+
+        if dirty {
+            res = resolve_combat_targets(&CombatTargetResolutionContext {
+                map: &map_snap,
+                selected_map_entity_id: selected_map_id.as_deref(),
+                self_participant: st.self_participant.as_ref(),
+                roster: &st.roster,
+                character_sheet: &st.character_sheet,
+                combatants: &st.combat_combatants,
+                session_npcs: &st.session_npcs,
+                workbench: &st.combat_workbench,
+                can_see_gm_secrets: can_see_gm,
+                weapon_max_reach,
+            });
+        }
+
+        let mut sync_dist = None;
+        let mut sync_cov = None;
+        let mut sync_elev = None;
+        let mut sync_measure = None;
+        let mut sync_opp_reach = None;
+        let mut sync_opp_guard = None;
+        let mut sync_poised = None;
+
+        if let Some(primary) = res.opponents.iter().find(|o| o.is_primary) {
+            if !st.combat_workbench.ranged_distance_manual_override
+                && let Some(dist_m) = primary.distance_m
+            {
+                let rounded = f64::from((dist_m * 10.0).round() / 10.0);
+                if (st.combat_workbench.ranged_distance_m - rounded).abs() > 0.05 {
+                    st.combat_workbench.ranged_distance_m = rounded;
+                    sync_dist = Some(rounded);
+                }
+            }
+            if !st.combat_workbench.ranged_cover_manual_override
+                && primary.on_map
+                && st.combat_workbench.ranged_cover_mod != primary.cover_delta_ext
+            {
+                st.combat_workbench.ranged_cover_mod = primary.cover_delta_ext;
+                sync_cov = Some(primary.cover_delta_ext);
+            }
+            if primary.on_map {
+                let snapped_elev = if primary.elevation_diff_m >= 0.75 {
+                    1.5
+                } else if primary.elevation_diff_m <= -0.75 {
+                    -1.5
+                } else {
+                    0.0
+                };
+                if (st.combat_workbench.elevation_diff_m - snapped_elev).abs() > 0.05 {
+                    st.combat_workbench.elevation_diff_m = snapped_elev;
+                    sync_elev = Some(snapped_elev);
+                }
+            }
+            if st.combat_workbench.mode == CombatTabMode::Melee
+                && primary.is_engaged_melee
+                && st.planned_combat_action.measure != primary.engaged_measure
+            {
+                st.planned_combat_action.measure = primary.engaged_measure;
+                sync_measure = Some(primary.engaged_measure);
+            }
+            if let Some(r) = primary.known_reach_index
+                && st.combat_workbench.opponent_reach_index != r
+            {
+                st.combat_workbench.opponent_reach_index = r;
+                sync_opp_reach = Some(r);
+            }
+            if let Some(g) = primary.known_guard
+                && st.combat_workbench.defender_guard_ref != g
+            {
+                st.combat_workbench.defender_guard_ref = g;
+                sync_opp_guard = Some(g);
+            }
+            if let Some(p) = primary.known_poised
+                && st.combat_workbench.is_poised_opponent != p
+            {
+                st.combat_workbench.is_poised_opponent = p;
+                sync_poised = Some(p);
+            }
+        }
+
+        let melee_html = format_melee_engagement_panel_html(&res);
+        let ranged_html = format_ranged_targets_panel_html(
+            &res,
+            &st.combat_workbench.firearm_preset_id,
+            st.combat_workbench.ranged_braced,
+            st.combat_workbench.ranged_distance_manual_override,
+            st.combat_workbench.ranged_cover_manual_override,
+        );
+        (
+            melee_html,
+            ranged_html,
+            sync_dist,
+            sync_cov,
+            sync_elev,
+            sync_measure,
+            sync_opp_reach,
+            sync_opp_guard,
+            sync_poised,
+        )
+    });
+
+    if let Some(d) = sync_dist {
+        set_input_value("combat-ranged-distance", &format!("{d:.1}"));
+    }
+    if let Some(cov) = sync_cov {
+        set_select_value("combat-ranged-cover", &cov.to_string());
+    }
+    if let Some(elev) = sync_elev {
+        let elev_str = if elev > 0.5 {
+            "1.5"
+        } else if elev < -0.5 {
+            "-1.5"
+        } else {
+            "0"
+        };
+        set_select_value("combat-elevation", elev_str);
+    }
+    if let Some(m) = sync_measure {
+        set_select_value("ttrpg-melee-measure", m.as_str());
+    }
+    if let Some(r) = sync_opp_reach {
+        set_input_value("combat-opp-reach", &r.to_string());
+    }
+    if let Some(g) = sync_opp_guard {
+        set_input_value("combat-def-guard", &g.to_string());
+    }
+    if let Some(p) = sync_poised {
+        set_input_checked("combat-poised-opp", p);
+    }
+
+    set_html("combat-melee-engagements-wrap", &melee_panel_html);
+    set_html("combat-ranged-targets-wrap", &ranged_panel_html);
+}
+
+/// Refreshes linked Combat targets/range/cover when Map state changes (tokens moved/rotated/loaded).
+pub(crate) fn notify_map_state_changed() {
+    let in_combat_tab =
+        with_state(|st| st.active_notebook_tab == crate::wasm_client::notebook::NotebookTab::Combat);
+    if in_combat_tab {
+        satya_update_drawer_triad_preview();
+    } else {
+        sync_combat_targets_and_render_panels();
+    }
 }
 
 /// Re-renders `#combat-tracker-list` and Combat Workbench interactive controls from [`SatyaWasmState`].
@@ -973,6 +1400,321 @@ pub(crate) fn render_combat_tracker() {
     }
 }
 
+/// Host-testable DOM patch computed when hydrating [`CombatTrackerState`] into the local workbench.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RemoteCombatSyncDomPatch {
+    pub combat_mode: Option<CombatTabMode>,
+    pub measure_band: Option<MeasureBand>,
+    pub ranged_distance_m: Option<i32>,
+    pub ranged_cover_mod: Option<i32>,
+    pub posture: Option<CombatPostureMode>,
+    pub ground_role: Option<GroundRole>,
+    pub opening_tier: Option<OpeningTier>,
+    pub morale_state: Option<MoraleState>,
+    pub effective_cuf_n: Option<u8>,
+    pub is_unoriented_crisis: Option<bool>,
+    pub active_technique: Option<CombatTechniqueId>,
+    pub triad: Option<(i32, i32, i32)>,
+    pub melee_weapon_id: Option<String>,
+    pub weapon_grip: Option<WeaponGripMode>,
+    pub firearm_preset_id: Option<String>,
+    pub ranged_braced: Option<bool>,
+}
+
+/// Applies an authoritative server [`CombatTrackerState`] to local workbench/sheet/planned state
+/// and returns the matching DOM control patch (host-testable without `web_sys`).
+pub fn apply_remote_combat_tracker_to_workbench(
+    ct: &CombatTrackerState,
+    self_user_id: Option<&str>,
+    self_display_name: Option<&str>,
+    wb: &mut CombatWorkbenchState,
+    sheet: &mut CharacterSheetState,
+    planned: &mut PlannedCombatActionState,
+) -> RemoteCombatSyncDomPatch {
+    let mut patch = RemoteCombatSyncDomPatch::default();
+    if let Some(raw_mode) = ct.combat_mode.as_deref() {
+        let low = raw_mode.trim().to_ascii_lowercase();
+        if low == "melee" || low == "ranged" {
+            let mode = CombatTabMode::from_code_str(&low);
+            wb.mode = mode;
+            patch.combat_mode = Some(mode);
+        }
+    }
+    if let Some(m) = ct.measure_band.as_deref().and_then(MeasureBand::from_code_str) {
+        planned.measure = m;
+        patch.measure_band = Some(m);
+    }
+    if let Some(dist_m) = ct.ranged_distance_m {
+        let clamped = dist_m.clamp(0, 2000);
+        wb.ranged_distance_m = f64::from(clamped);
+        patch.ranged_distance_m = Some(clamped);
+    }
+    if let Some(cover) = ct.ranged_cover_mod {
+        let clamped = cover.clamp(0, 10);
+        wb.ranged_cover_mod = clamped;
+        patch.ranged_cover_mod = Some(clamped);
+    }
+
+    let self_entry = ct.combatants.iter().find(|c| {
+        self_user_id.is_some_and(|uid| c.entity_id == uid)
+            || self_display_name.is_some_and(|name| {
+                !name.trim().is_empty() && c.display_name.eq_ignore_ascii_case(name)
+            })
+    });
+    if let Some(c) = self_entry {
+        if let Some(p) = c.posture.as_deref().and_then(CombatPostureMode::from_code_str) {
+            planned.posture = p;
+            patch.posture = Some(p);
+        }
+        if let Some(gr) = c.ground_role.as_deref().and_then(GroundRole::from_code_str) {
+            wb.ground_role = gr;
+            patch.ground_role = Some(gr);
+        }
+        if let Some(o) = c.opening_tier.as_deref().and_then(OpeningTier::from_code_str) {
+            planned.opening = o;
+            patch.opening_tier = Some(o);
+        }
+        if let Some(m) = c.morale_state.as_deref().and_then(MoraleState::from_code_str) {
+            wb.morale_state = m;
+            sheet.morale_state = m;
+            patch.morale_state = Some(m);
+        }
+        if let Some(cuf) = c.effective_cuf_n {
+            let clamped = cuf.min(6);
+            wb.effective_cuf_n = usize::from(clamped);
+            patch.effective_cuf_n = Some(clamped);
+        }
+        wb.is_unoriented_crisis = c.is_unoriented_crisis;
+        patch.is_unoriented_crisis = Some(c.is_unoriented_crisis);
+        if let Some(tid) = c
+            .active_technique
+            .as_deref()
+            .and_then(CombatTechniqueId::from_code_str)
+        {
+            planned.technique = Some(tid);
+            patch.active_technique = Some(tid);
+        }
+        if let (Some(t), Some(ctrl), Some(f)) = (c.triad_t, c.triad_c, c.triad_f) {
+            let trio = (t.max(0), ctrl.max(0), f.max(0));
+            planned.triad = satya_engine::Triad::new(trio.0, trio.1, trio.2);
+            patch.triad = Some(trio);
+        }
+        if let Some(pag) = c.post_action_guard {
+            planned.post_action_guard = Some(pag);
+        }
+        if let Some(exp) = c.commitment_exposure {
+            planned.commitment_exposure = exp;
+        }
+        if let Some(wid) = c
+            .melee_weapon_id
+            .as_deref()
+            .and_then(MeleeWeaponId::from_code_str)
+        {
+            wb.melee_weapon = Some(wid);
+            patch.melee_weapon_id = Some(wid.as_str().to_string());
+        }
+        if let Some(grip) = c.weapon_grip.as_deref().and_then(WeaponGripMode::from_code_str) {
+            wb.weapon_grip = grip;
+            patch.weapon_grip = Some(grip);
+        }
+        if let Some(ref fid) = c.firearm_preset_id
+            && !fid.trim().is_empty()
+        {
+            wb.firearm_preset_id = fid.clone();
+            patch.firearm_preset_id = Some(fid.clone());
+        }
+        wb.ranged_braced = c.ranged_braced;
+        patch.ranged_braced = Some(c.ranged_braced);
+        if let Some(ref pt) = c.primary_target_id {
+            wb.primary_target_id = Some(pt.clone());
+        }
+        if !c.engaged_opponent_ids.is_empty() {
+            wb.engaged_opponent_ids = c.engaged_opponent_ids.clone();
+        }
+        if !c.selected_target_ids.is_empty() {
+            wb.selected_ranged_target_ids = c.selected_target_ids.clone();
+        }
+    }
+    patch
+}
+
+fn apply_dom_patch_from_remote_sync(patch: &RemoteCombatSyncDomPatch) {
+    if let Some(m) = patch.measure_band {
+        set_select_value("ttrpg-melee-measure", m.as_str());
+    }
+    if let Some(dist) = patch.ranged_distance_m {
+        set_input_value("combat-ranged-distance", &dist.to_string());
+    }
+    if let Some(cov) = patch.ranged_cover_mod {
+        set_select_value("combat-ranged-cover", &cov.to_string());
+    }
+    if let Some(p) = patch.posture {
+        set_select_value("ttrpg-combat-posture", p.as_str());
+    }
+    if let Some(gr) = patch.ground_role {
+        set_select_value("combat-ground-role", gr.as_str());
+    }
+    if let Some(o) = patch.opening_tier {
+        set_select_value("ttrpg-melee-opening", o.as_str());
+    }
+    if let Some(m) = patch.morale_state {
+        set_select_value("combat-morale-select", m.as_str());
+    }
+    if let Some(cuf) = patch.effective_cuf_n {
+        set_input_value("combat-cuf-rank", &cuf.to_string());
+    }
+    if let Some(crisis) = patch.is_unoriented_crisis {
+        set_input_checked("combat-unoriented-crisis", crisis);
+    }
+    if let Some(tid) = patch.active_technique {
+        set_select_value("ttrpg-stance", tid.as_str());
+        set_select_value("ttrpg-action-technique", tid.as_str());
+    }
+    if let Some((t, c, f)) = patch.triad {
+        set_select_value("ttrpg-triad-preset", "custom");
+        set_select_value("combat-triad-preset", "custom");
+        set_input_value("ttrpg-pool-tempo", &t.to_string());
+        set_input_value("ttrpg-pool-control", &c.to_string());
+        set_input_value("ttrpg-pool-force", &f.to_string());
+        set_input_value("combat-pool-tempo", &t.to_string());
+        set_input_value("combat-pool-control", &c.to_string());
+        set_input_value("combat-pool-force", &f.to_string());
+    }
+    if let Some(ref wid) = patch.melee_weapon_id {
+        set_select_value("combat-melee-weapon", wid);
+    }
+    if let Some(grip) = patch.weapon_grip {
+        set_select_value("combat-weapon-grip", grip.as_str());
+    }
+    if let Some(ref fid) = patch.firearm_preset_id {
+        set_select_value("combat-firearm-preset", fid);
+    }
+    if let Some(braced) = patch.ranged_braced {
+        set_input_checked("combat-ranged-braced", braced);
+    }
+}
+
+fn apply_server_combat_tracker_response(ct: CombatTrackerState) {
+    let tick = ct.tick;
+    let round = ct.round.max(1);
+    let patch = with_state_mut(|st| {
+        st.combat_tick = tick;
+        st.combat_round = round;
+        let self_uid = st.self_participant.as_ref().map(|p| p.user_id.clone());
+        let self_name = st.self_participant.as_ref().map(|p| p.display_name.clone());
+        let patch = apply_remote_combat_tracker_to_workbench(
+            &ct,
+            self_uid.as_deref(),
+            self_name.as_deref(),
+            &mut st.combat_workbench,
+            &mut st.character_sheet,
+            &mut st.planned_combat_action,
+        );
+        st.combat_combatants = ct.combatants;
+        patch
+    });
+    let elapsed_sec = f64::from(tick) * SECONDS_PER_TICK;
+    set_text(
+        "combat-round-pill",
+        &format!("Window {round} · Tick {tick} ({elapsed_sec:.2}s)"),
+    );
+    if patch != RemoteCombatSyncDomPatch::default() {
+        apply_dom_patch_from_remote_sync(&patch);
+        satya_update_drawer_triad_preview();
+    }
+    render_combat_tracker();
+}
+
+/// Builds a role-gated [`UpdateCombatTrackerRequest`] for the current Combat Workbench state:
+/// table-wide fields (`combat_mode`, `measure_band`, `ranged_distance_m`, `ranged_cover_mod`) are
+/// populated only for GM/Co-GM roles so player pushes remain valid self-sync requests.
+#[must_use]
+pub fn build_combat_workbench_sync_request(
+    me: &Participant,
+    wb: &CombatWorkbenchState,
+    planned: &PlannedCombatActionState,
+) -> UpdateCombatTrackerRequest {
+    let can_manage_table = me.role.is_human_gm_or_co_gm();
+    UpdateCombatTrackerRequest {
+        entity_id: Some(me.user_id.clone()),
+        combat_mode: can_manage_table.then(|| {
+            match wb.mode {
+                CombatTabMode::Melee => "melee",
+                CombatTabMode::Ranged => "ranged",
+            }
+            .to_string()
+        }),
+        measure_band: can_manage_table.then(|| planned.measure.as_str().to_string()),
+        ranged_distance_m: can_manage_table.then(|| wb.ranged_distance_m.round() as i32),
+        ranged_cover_mod: can_manage_table.then_some(wb.ranged_cover_mod),
+        posture: Some(planned.posture.as_str().to_string()),
+        ground_role: Some(wb.ground_role.as_str().to_string()),
+        opening_tier: Some(planned.opening.as_str().to_string()),
+        morale_state: Some(wb.morale_state.as_str().to_string()),
+        effective_cuf_n: Some(wb.effective_cuf_n.min(6) as u8),
+        is_unoriented_crisis: Some(wb.is_unoriented_crisis),
+        active_technique: planned.technique.map(|t| t.as_str().to_string()),
+        triad_t: Some(planned.triad.tempo),
+        triad_c: Some(planned.triad.control),
+        triad_f: Some(planned.triad.force),
+        post_action_guard: planned.post_action_guard,
+        commitment_exposure: Some(planned.commitment_exposure),
+        melee_weapon_id: wb.melee_weapon.map(|w| w.as_str().to_string()),
+        weapon_grip: Some(wb.weapon_grip.as_str().to_string()),
+        firearm_preset_id: if wb.firearm_preset_id.trim().is_empty() {
+            None
+        } else {
+            Some(wb.firearm_preset_id.clone())
+        },
+        ranged_braced: Some(wb.ranged_braced),
+        primary_target_id: Some(wb.primary_target_id.clone().unwrap_or_default()),
+        engaged_opponent_ids: Some(wb.engaged_opponent_ids.clone()),
+        selected_target_ids: Some(wb.selected_ranged_target_ids.clone()),
+        ..Default::default()
+    }
+}
+
+fn push_combat_workbench_to_session() {
+    let payload = with_state(|st| {
+        let (sid, tok, me) = (
+            st.session_id.as_ref()?,
+            st.auth_token.as_ref()?,
+            st.self_participant.as_ref()?,
+        );
+        if me.role == SessionRole::Observer {
+            return None;
+        }
+        let req = build_combat_workbench_sync_request(
+            me,
+            &st.combat_workbench,
+            &st.planned_combat_action,
+        );
+        Some((sid.clone(), tok.clone(), req))
+    });
+    if let Some((sid, tok, req)) = payload {
+        wasm_bindgen_futures::spawn_local(async move {
+            let url = format!("/api/sessions/{sid}/combat");
+            if let Ok(ct) = fetch_json::<_, CombatTrackerState>(
+                "POST",
+                &url,
+                Some(&tok),
+                Some(&req),
+            )
+            .await
+            {
+                let tick = ct.tick;
+                let round = ct.round.max(1);
+                with_state_mut(|st| {
+                    st.combat_tick = tick;
+                    st.combat_round = round;
+                    st.combat_combatants = ct.combatants;
+                });
+                render_combat_tracker();
+            }
+        });
+    }
+}
+
 /// Fetches the latest authoritative [`satya_schema::CombatTrackerState`] when in a live session and re-renders `#combat-tracker-list`.
 pub(crate) fn refresh_combat_tracker() {
     render_combat_tracker();
@@ -984,19 +1726,7 @@ pub(crate) fn refresh_combat_tracker() {
                 fetch_json::<(), satya_schema::CombatTrackerState>("GET", &url, Some(&tok), None)
                     .await
             {
-                let tick = ct.tick;
-                let round = ct.round.max(1);
-                with_state_mut(|st| {
-                    st.combat_tick = tick;
-                    st.combat_round = round;
-                    st.combat_combatants = ct.combatants;
-                });
-                let elapsed_sec = f64::from(tick) * SECONDS_PER_TICK;
-                set_text(
-                    "combat-round-pill",
-                    &format!("Window {round} · Tick {tick} ({elapsed_sec:.2}s)"),
-                );
-                render_combat_tracker();
+                apply_server_combat_tracker_response(ct);
             }
         });
     }
@@ -1047,19 +1777,7 @@ pub fn satya_advance_combat_tick(delta: i32) {
             )
             .await
             {
-                let tick = ct.tick;
-                let round = ct.round.max(1);
-                with_state_mut(|st| {
-                    st.combat_tick = tick;
-                    st.combat_round = round;
-                    st.combat_combatants = ct.combatants;
-                });
-                let elapsed_sec = f64::from(tick) * SECONDS_PER_TICK;
-                set_text(
-                    "combat-round-pill",
-                    &format!("Window {round} · Tick {tick} ({elapsed_sec:.2}s)"),
-                );
-                render_combat_tracker();
+                apply_server_combat_tracker_response(ct);
             }
         });
     }
@@ -1131,6 +1849,7 @@ pub fn satya_set_combat_mode(mode_raw: String) {
     } else {
         satya_apply_triad_preset();
     }
+    push_combat_workbench_to_session();
 }
 
 /// Selects a Combat Technique directly from a clickable catalog row inside `#notebook-pane-combat`.
@@ -1148,6 +1867,7 @@ pub fn satya_select_combat_technique(code: String) {
         set_select_value("ttrpg-stance", tid.as_str());
         set_select_value("ttrpg-action-technique", tid.as_str());
         satya_on_combat_tracker_technique_change();
+        push_combat_workbench_to_session();
     }
 }
 
@@ -1159,6 +1879,7 @@ pub fn satya_set_combat_posture(code: String) {
         if allowed {
             set_select_value("ttrpg-combat-posture", posture.as_str());
             satya_update_drawer_triad_preview();
+            push_combat_workbench_to_session();
         }
     }
 }
@@ -1183,6 +1904,7 @@ pub fn satya_set_combat_measure(code: String) {
         });
         set_select_value("combat-ground-role", next_role.as_str());
         satya_update_drawer_triad_preview();
+        push_combat_workbench_to_session();
     }
 }
 
@@ -1192,6 +1914,7 @@ pub fn satya_set_combat_opening(code: String) {
     if let Some(opening) = OpeningTier::from_code_str(&code) {
         set_select_value("ttrpg-melee-opening", opening.as_str());
         satya_update_drawer_triad_preview();
+        push_combat_workbench_to_session();
     }
 }
 
@@ -1227,10 +1950,11 @@ pub fn satya_nudge_combat_triad(axis: String, delta: i32) {
     set_input_value("combat-pool-control", &c.to_string());
     set_input_value("combat-pool-force", &f.to_string());
     satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
 }
 
 /// Syncs Combat Workbench selects/inputs (`Morale`, `CUF`, `GroundRole`, `MeleeWeapon`, `Grip`,
-/// `Style`, `Elevation`, `Opp R_eff`, `Defender Guard`, `Firearm`, `Distance`, `Braced`, `Cover`,
+/// `Elevation`, `Opp R_eff`, `Defender Guard`, `Firearm`, `Distance`, `Braced`, `Cover`,
 /// `Triad`) into `SatyaWasmState` + `#ttrpg-*` drawer controls and re-evaluates the exchange.
 #[wasm_bindgen]
 pub fn satya_on_combat_workbench_input() {
@@ -1258,8 +1982,6 @@ pub fn satya_on_combat_workbench_input() {
             set_select_value("combat-weapon-grip", grip.as_str());
         }
     }
-    let style_raw = select_value("combat-martial-style");
-    set_select_value("ttrpg-martial-style", &style_raw);
     let elev = select_value("combat-elevation").parse::<f64>().unwrap_or(0.0);
     let opp_reach = input_value("combat-opp-reach")
         .parse::<i32>()
@@ -1299,6 +2021,12 @@ pub fn satya_on_combat_workbench_input() {
     }
 
     with_state_mut(|st| {
+        if (st.combat_workbench.ranged_distance_m - dist_m).abs() > 0.05 {
+            st.combat_workbench.ranged_distance_manual_override = true;
+        }
+        if st.combat_workbench.ranged_cover_mod != cover_mod {
+            st.combat_workbench.ranged_cover_manual_override = true;
+        }
         st.character_sheet.morale_state = morale;
         st.combat_workbench.morale_state = morale;
         st.combat_workbench.effective_cuf_n = cuf_n;
@@ -1311,12 +2039,27 @@ pub fn satya_on_combat_workbench_input() {
         st.combat_workbench.defender_guard_ref = def_guard;
         st.combat_workbench.is_poised_opponent = poised_opp;
         if !firearm_id.trim().is_empty() {
-            st.combat_workbench.firearm_preset_id = firearm_id;
+            st.combat_workbench.firearm_preset_id = firearm_id.clone();
         }
         st.combat_workbench.ranged_distance_m = dist_m;
         st.combat_workbench.ranged_braced = braced;
         st.combat_workbench.ranged_cover_mod = cover_mod;
     });
+
+    if !firearm_id.trim().is_empty() {
+        let changed = with_map_ui_mut(|ui| {
+            if ui.selected_weapon_id != firearm_id {
+                ui.selected_weapon_id = firearm_id.clone();
+                ui.recompute_overlays();
+                true
+            } else {
+                false
+            }
+        });
+        if changed {
+            crate::wasm_client::map_3d::refresh_map_dom_and_wgpu();
+        }
+    }
 
     ensure_posture_allowed_for_morale(morale);
     if wb_preset == "custom" {
@@ -1324,6 +2067,215 @@ pub fn satya_on_combat_workbench_input() {
     } else {
         satya_apply_triad_preset();
     }
+    push_combat_workbench_to_session();
+}
+
+/// Toggles between Character Sheet-scoped weapons and the full engine weapon catalog.
+#[wasm_bindgen]
+pub fn satya_toggle_combat_weapon_catalog_scope() {
+    let checked = input_checked("combat-weapons-all-catalog");
+    with_state_mut(|st| {
+        st.combat_workbench.show_all_catalog_weapons = checked;
+    });
+    sync_combat_weapon_selects_from_sheet();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Focuses an opponent as the primary Combat target, clearing manual range/cover overrides
+/// and syncing Range, Cover, Elevation, and Melee Measure from the active Map.
+#[wasm_bindgen]
+pub fn satya_combat_select_primary_target(entity_id: String) {
+    let eid = entity_id.trim().to_string();
+    if eid.is_empty() {
+        return;
+    }
+    with_state_mut(|st| {
+        st.combat_workbench.primary_target_id = Some(eid.clone());
+        st.combat_workbench.ranged_distance_manual_override = false;
+        st.combat_workbench.ranged_cover_manual_override = false;
+        if st.combat_workbench.mode == CombatTabMode::Melee
+            && let Some(m) = st.combat_workbench.engaged_measures.get(&eid).copied()
+        {
+            st.planned_combat_action.measure = m;
+        }
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Engages or disengages an opponent in close-quarters Melee (`1v1` or `1vMany`).
+#[wasm_bindgen]
+pub fn satya_combat_toggle_melee_engage(entity_id: String) {
+    let eid = entity_id.trim().to_string();
+    if eid.is_empty() {
+        return;
+    }
+    with_state_mut(|st| {
+        if let Some(pos) = st
+            .combat_workbench
+            .engaged_opponent_ids
+            .iter()
+            .position(|x| x == &eid)
+        {
+            st.combat_workbench.engaged_opponent_ids.remove(pos);
+            st.combat_workbench.engaged_measures.remove(&eid);
+            st.combat_workbench.manual_disengaged_entity_ids.insert(eid.clone());
+            if st.combat_workbench.primary_target_id.as_deref() == Some(eid.as_str()) {
+                st.combat_workbench.primary_target_id =
+                    st.combat_workbench.engaged_opponent_ids.first().cloned();
+            }
+        } else {
+            st.combat_workbench.engaged_opponent_ids.push(eid.clone());
+            st.combat_workbench.manual_disengaged_entity_ids.remove(&eid);
+            st.combat_workbench.primary_target_id = Some(eid);
+            st.combat_workbench.ranged_distance_manual_override = false;
+            st.combat_workbench.ranged_cover_manual_override = false;
+        }
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Toggles an opponent in the Ranged Firefight multi-target selection list.
+#[wasm_bindgen]
+pub fn satya_combat_toggle_ranged_target(entity_id: String) {
+    let eid = entity_id.trim().to_string();
+    if eid.is_empty() {
+        return;
+    }
+    with_state_mut(|st| {
+        if let Some(pos) = st
+            .combat_workbench
+            .selected_ranged_target_ids
+            .iter()
+            .position(|x| x == &eid)
+        {
+            st.combat_workbench.selected_ranged_target_ids.remove(pos);
+            if st.combat_workbench.primary_target_id.as_deref() == Some(eid.as_str()) {
+                st.combat_workbench.primary_target_id = st
+                    .combat_workbench
+                    .selected_ranged_target_ids
+                    .first()
+                    .cloned();
+            }
+        } else {
+            st.combat_workbench.selected_ranged_target_ids.push(eid.clone());
+            st.combat_workbench.primary_target_id = Some(eid);
+            st.combat_workbench.ranged_distance_manual_override = false;
+            st.combat_workbench.ranged_cover_manual_override = false;
+        }
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Selects all visible & aware opponents on the active Map in Ranged Firefight mode.
+#[wasm_bindgen]
+pub fn satya_combat_select_all_visible_ranged_targets() {
+    let (map_snap, selected_map_id) =
+        with_map_ui(|ui| (ui.map.clone(), ui.selected_entity_id.clone()));
+    with_state_mut(|st| {
+        let can_see_gm = can_viewer_see_npc_secrets(
+            st.session_id.as_deref(),
+            st.self_participant.as_ref(),
+            &st.roster,
+            st.viewer_can_see_gm_secrets,
+        );
+        let res = resolve_combat_targets(&CombatTargetResolutionContext {
+            map: &map_snap,
+            selected_map_entity_id: selected_map_id.as_deref(),
+            self_participant: st.self_participant.as_ref(),
+            roster: &st.roster,
+            character_sheet: &st.character_sheet,
+            combatants: &st.combat_combatants,
+            session_npcs: &st.session_npcs,
+            workbench: &st.combat_workbench,
+            can_see_gm_secrets: can_see_gm,
+            weapon_max_reach: 1,
+        });
+        let ids = visible_aware_hostile_ids(&res.opponents);
+        st.combat_workbench.selected_ranged_target_ids = ids.clone();
+        if let Some(first) = ids.first() {
+            st.combat_workbench.primary_target_id = Some(first.clone());
+            st.combat_workbench.ranged_distance_manual_override = false;
+            st.combat_workbench.ranged_cover_manual_override = false;
+        }
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Clears all selected Ranged Firefight targets.
+#[wasm_bindgen]
+pub fn satya_combat_clear_ranged_targets() {
+    with_state_mut(|st| {
+        st.combat_workbench.selected_ranged_target_ids.clear();
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
+}
+
+/// Toggles manual awareness for an opponent (e.g. hearing a flanker in the rear blindspot).
+#[wasm_bindgen]
+pub fn satya_combat_toggle_target_awareness(entity_id: String) {
+    let eid = entity_id.trim().to_string();
+    if eid.is_empty() {
+        return;
+    }
+    let (map_snap, selected_map_id) =
+        with_map_ui(|ui| (ui.map.clone(), ui.selected_entity_id.clone()));
+    with_state_mut(|st| {
+        let can_see_gm = can_viewer_see_npc_secrets(
+            st.session_id.as_deref(),
+            st.self_participant.as_ref(),
+            &st.roster,
+            st.viewer_can_see_gm_secrets,
+        );
+        let res = resolve_combat_targets(&CombatTargetResolutionContext {
+            map: &map_snap,
+            selected_map_entity_id: selected_map_id.as_deref(),
+            self_participant: st.self_participant.as_ref(),
+            roster: &st.roster,
+            character_sheet: &st.character_sheet,
+            combatants: &st.combat_combatants,
+            session_npcs: &st.session_npcs,
+            workbench: &st.combat_workbench,
+            can_see_gm_secrets: can_see_gm,
+            weapon_max_reach: 1,
+        });
+        let currently_aware = res
+            .opponents
+            .iter()
+            .find(|o| o.entity_id == eid)
+            .is_some_and(|o| o.is_visible_and_aware);
+        if currently_aware {
+            st.combat_workbench.manual_aware_entity_ids.remove(&eid);
+            st.combat_workbench.manual_unaware_entity_ids.insert(eid);
+        } else {
+            st.combat_workbench.manual_unaware_entity_ids.remove(&eid);
+            st.combat_workbench.manual_aware_entity_ids.insert(eid);
+        }
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+}
+
+/// Clears manual Range/Cover overrides and re-syncs geometry from the active Map.
+#[wasm_bindgen]
+pub fn satya_combat_sync_from_map() {
+    with_state_mut(|st| {
+        st.combat_workbench.ranged_distance_manual_override = false;
+        st.combat_workbench.ranged_cover_manual_override = false;
+    });
+    sync_combat_targets_and_render_panels();
+    satya_update_drawer_triad_preview();
+    push_combat_workbench_to_session();
 }
 
 /// Advances the Count-Up Clock by the planned action's `Effective TC` (minimum `1` tick).
@@ -1334,12 +2286,16 @@ pub fn satya_commit_planned_combat_action() {
 }
 
 fn sync_conditions_inner(push_to_server: bool) {
-    let (delta_int, fatigue, shock, morale_state, sync_target) = with_state_mut(|st| {
+    let (delta_int, fatigue, shock, morale_state, cuf_opt, sync_target) = with_state_mut(|st| {
         let delta_int = st.character_sheet.total_task_delta_int();
         let fatigue = st.character_sheet.effective_fatigue_level();
         let shock = st.character_sheet.effective_wound_shock_index();
         let morale_state = st.character_sheet.morale_state;
         st.combat_workbench.morale_state = morale_state;
+        let cuf_opt = extract_character_cuf_rank(&st.character_sheet);
+        if let Some(cuf) = cuf_opt {
+            st.combat_workbench.effective_cuf_n = cuf;
+        }
         let target = if let (Some(sid), Some(tok), Some(me)) = (
             st.session_id.as_ref(),
             st.auth_token.as_ref(),
@@ -1364,9 +2320,13 @@ fn sync_conditions_inner(push_to_server: bool) {
         } else {
             None
         };
-        (delta_int, fatigue, shock, morale_state, target)
+        (delta_int, fatigue, shock, morale_state, cuf_opt, target)
     });
 
+    if let Some(cuf) = cuf_opt {
+        set_input_value("combat-cuf-rank", &cuf.to_string());
+    }
+    sync_combat_weapon_selects_from_sheet();
     set_select_value("combat-morale-select", morale_state.as_str());
     ensure_posture_allowed_for_morale(morale_state);
     set_input_value("ttrpg-internal-mod", &delta_int.to_string());
@@ -1474,6 +2434,7 @@ mod tests {
                 grid_y: Some(6),
                 zone_label: Some("Core Sector".to_string()),
                 visibility: MessageVisibility::Public,
+                ..Default::default()
             },
             CombatantTickEntry {
                 entity_id: "npc-guard".to_string(),
@@ -1488,6 +2449,12 @@ mod tests {
                 grid_y: Some(6),
                 zone_label: Some("Gate".to_string()),
                 visibility: MessageVisibility::Public,
+                posture: Some("defensive".to_string()),
+                opening_tier: Some("minor".to_string()),
+                morale_state: Some("wavering".to_string()),
+                post_action_guard: Some(6),
+                commitment_exposure: Some(1),
+                ..Default::default()
             },
         ];
 
@@ -1528,9 +2495,11 @@ mod tests {
         assert!(gm_html.contains("Fatigue L3/5"));
         assert!(gm_html.contains("Shock 2/5"));
         assert!(gm_html.contains("1 Wound (T3, 1 Fx)"));
+        assert!(gm_html.contains("Morale: Wavering"));
+        assert!(gm_html.contains("PAG 6 (Exp -1)"));
         assert!(gm_html.contains("window.satyaOpenCombatantDetails('npc', 'npc-guard')"));
 
-        // 2. Non-GM player view shows qualitative apparent condition ONLY for NPCs (never numeric Fatigue/Shock)
+        // 2. Non-GM player view shows qualitative apparent condition ONLY for NPCs (never numeric Fatigue/Shock/PAG/Morale)
         let player_html = format_combat_tracker_rich_html(&CombatTrackerRenderContext {
             in_session: true,
             round: 1,
@@ -1548,6 +2517,8 @@ mod tests {
         assert!(!player_html.contains("Fatigue L3/5"));
         assert!(!player_html.contains("Shock 2/5"));
         assert!(!player_html.contains("1 Wound (T3, 1 Fx)"));
+        assert!(!player_html.contains("Morale: Wavering"));
+        assert!(!player_html.contains("PAG 6 (Exp -1)"));
 
         // 3. Offline fallback with empty roster & empty combatants renders active CharacterSheetState
         let healthy_sheet = CharacterSheetState::default();
@@ -1588,6 +2559,7 @@ mod tests {
             grid_y: None,
             zone_label: None,
             visibility: MessageVisibility::Public,
+            ..Default::default()
         }];
         let strip = format_combat_tick_strip_html(1, 17, &combatants, Some(7));
         assert!(strip.contains("is-now"));
@@ -1605,12 +2577,30 @@ mod tests {
             OpeningTier::None,
             Some(MartialStyleId::Boxing),
             3,
+            &[],
         );
         assert!(melee_outer.contains("Melee Technique"));
         assert!(melee_outer.contains("Blitz!"));
         assert!(melee_outer.contains("Blocked"));
         assert!(melee_outer.contains("is-selected"));
         assert!(!melee_outer.contains("Deliberate Aimed Shot"));
+
+        let pillar_ranks = [(StylePillarId::HandStriking, 2)];
+        let melee_pillar = format_combat_technique_catalog_html(
+            CombatTabMode::Melee,
+            Some(CombatTechniqueId::Punch),
+            MeasureBand::Pocket,
+            GroundRole::Standing,
+            2,
+            2,
+            1,
+            OpeningTier::None,
+            None,
+            2,
+            &pillar_ranks,
+        );
+        assert!(melee_pillar.contains("Pillar OK"));
+        assert!(melee_pillar.contains("Improv") || melee_pillar.contains("Locked"));
 
         let ranged_cat = format_combat_technique_catalog_html(
             CombatTabMode::Ranged,
@@ -1623,10 +2613,107 @@ mod tests {
             OpeningTier::None,
             None,
             3,
+            &[],
         );
         assert!(ranged_cat.contains("Ranged Technique"));
         assert!(ranged_cat.contains("Deliberate Aimed Shot"));
         assert!(ranged_cat.contains("Full Acc"));
         assert!(!ranged_cat.contains("Head Butt"));
+
+        let ct = CombatTrackerState {
+            session_id: "s-1".to_string(),
+            combat_active: true,
+            round: 2,
+            tick: 24,
+            combat_mode: Some("ranged".to_string()),
+            measure_band: Some("clinch".to_string()),
+            ranged_distance_m: Some(85),
+            ranged_cover_mod: Some(4),
+            combatants: vec![CombatantTickEntry {
+                entity_id: "u-sara".to_string(),
+                display_name: "Sara".to_string(),
+                role_or_faction: "Player".to_string(),
+                ooda_score: 13,
+                next_action_tick: 24,
+                posture: Some("aggressive".to_string()),
+                ground_role: Some("top".to_string()),
+                opening_tier: Some("clean".to_string()),
+                morale_state: Some("rage".to_string()),
+                effective_cuf_n: Some(3),
+                is_unoriented_crisis: true,
+                active_technique: Some("punch".to_string()),
+                triad_t: Some(8),
+                triad_c: Some(6),
+                triad_f: Some(5),
+                post_action_guard: Some(5),
+                commitment_exposure: Some(2),
+                melee_weapon_id: Some("two_handed_staff_spear_riot_shield".to_string()),
+                weapon_grip: Some("two_handed".to_string()),
+                firearm_preset_id: Some("wpn_suppressed_300blk".to_string()),
+                ranged_braced: true,
+                ..Default::default()
+            }],
+            updated_at_us: 100,
+        };
+        let mut wb = CombatWorkbenchState::default();
+        let mut sheet = CharacterSheetState::default();
+        let mut planned = PlannedCombatActionState::default();
+        let patch = apply_remote_combat_tracker_to_workbench(
+            &ct,
+            Some("u-sara"),
+            Some("Sara"),
+            &mut wb,
+            &mut sheet,
+            &mut planned,
+        );
+        assert_eq!(patch.combat_mode, Some(CombatTabMode::Ranged));
+        assert_eq!(patch.measure_band, Some(MeasureBand::Clinch));
+        assert_eq!(patch.ranged_distance_m, Some(85));
+        assert_eq!(patch.ranged_cover_mod, Some(4));
+        assert_eq!(patch.posture, Some(CombatPostureMode::Aggressive));
+        assert_eq!(patch.ground_role, Some(GroundRole::Top));
+        assert_eq!(patch.opening_tier, Some(OpeningTier::Clean));
+        assert_eq!(patch.morale_state, Some(MoraleState::Rage));
+        assert_eq!(sheet.morale_state, MoraleState::Rage);
+        assert_eq!(patch.effective_cuf_n, Some(3));
+        assert_eq!(patch.is_unoriented_crisis, Some(true));
+        assert_eq!(patch.active_technique, Some(CombatTechniqueId::Punch));
+        assert_eq!(patch.triad, Some((8, 6, 5)));
+        assert_eq!(planned.post_action_guard, Some(5));
+        assert_eq!(planned.commitment_exposure, 2);
+        assert_eq!(
+            wb.melee_weapon,
+            Some(MeleeWeaponId::TwoHandedStaffSpearRiotShield)
+        );
+        assert_eq!(wb.weapon_grip, WeaponGripMode::TwoHanded);
+        assert_eq!(wb.firearm_preset_id, "wpn_suppressed_300blk");
+        assert!(wb.ranged_braced);
+
+        let player_part = Participant {
+            user_id: "u-sara".to_string(),
+            username: "sara".to_string(),
+            display_name: "Sara".to_string(),
+            participant_kind: ParticipantKind::Human,
+            role: SessionRole::Player,
+            character_id: None,
+            ai_agent_info: None,
+        };
+        let player_req = build_combat_workbench_sync_request(&player_part, &wb, &planned);
+        assert!(player_req.is_condition_only());
+        assert!(player_req.has_self_tactical_or_condition_fields());
+        assert!(player_req.combat_mode.is_none());
+        assert!(player_req.measure_band.is_none());
+        assert!(player_req.ranged_distance_m.is_none());
+        assert!(player_req.ranged_cover_mod.is_none());
+
+        let gm_part = Participant {
+            role: SessionRole::Gm,
+            ..player_part
+        };
+        let gm_req = build_combat_workbench_sync_request(&gm_part, &wb, &planned);
+        assert_eq!(gm_req.combat_mode.as_deref(), Some("ranged"));
+        assert_eq!(gm_req.measure_band.as_deref(), Some("clinch"));
+        assert_eq!(gm_req.ranged_distance_m, Some(85));
+        assert_eq!(gm_req.ranged_cover_mod, Some(4));
     }
 }

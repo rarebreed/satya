@@ -18,7 +18,7 @@ use thiserror::Error;
 use crate::state::SignalingAppState;
 
 /// Authenticated loopback TLS metadata advertised by `satya-server` on internal AI bridge requests.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignalingTlsHint {
     /// Listening TCP port of `satya-server` on loopback (`127.0.0.1`).
     pub port: u16,
@@ -192,6 +192,12 @@ impl AiServiceClient {
             port,
             leaf_cert_der_b64,
         });
+    }
+
+    /// Returns the configured loopback native TLS callback hint, if native TLS is enabled.
+    #[must_use]
+    pub fn signaling_tls_hint(&self) -> Option<&SignalingTlsHint> {
+        self.signaling_tls.as_ref()
     }
 
     /// Returns a reference to the shared pooled `reqwest::Client`.

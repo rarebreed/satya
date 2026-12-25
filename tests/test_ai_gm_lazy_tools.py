@@ -68,8 +68,8 @@ class _BoundProxy:
 def test_builtin_tool_partition_and_exports() -> None:
     builtin_tools = get_builtin_gm_tools()
     builtin_names = [t.name for t in builtin_tools]
-    assert len(builtin_names) == 47
-    assert len(set(builtin_names)) == 47
+    assert len(builtin_names) == 48
+    assert len(set(builtin_names)) == 48
 
     core_set = set(CORE_GM_TOOL_NAMES)
     assert len(CORE_GM_TOOL_NAMES) == 12
@@ -79,8 +79,8 @@ def test_builtin_tool_partition_and_exports() -> None:
     for spec in DEFERRED_TOOL_PACKS.values():
         deferred_names.extend(spec.tool_names)
 
-    assert len(deferred_names) == 35
-    assert len(set(deferred_names)) == 35
+    assert len(deferred_names) == 36
+    assert len(set(deferred_names)) == 36
     assert core_set.isdisjoint(set(deferred_names))
     assert (core_set | set(deferred_names)) == set(builtin_names)
 
@@ -164,7 +164,7 @@ def test_ooc_rules_turn_binds_8_readonly_tools() -> None:
         reset_session_npcs(sid)
 
 
-def test_active_combat_and_combat_beat_auto_bind_18_tools() -> None:
+def test_active_combat_and_combat_beat_auto_bind_19_tools() -> None:
     sid_active = f"lazy-combat-{uuid.uuid4().hex[:8]}"
     sid_beat = f"lazy-beat-{uuid.uuid4().hex[:8]}"
     try:
@@ -204,7 +204,7 @@ def test_active_combat_and_combat_beat_auto_bind_18_tools() -> None:
             | {LOAD_GM_TOOLS_NAME}
         )
         assert len(model_active.bound_history) == 1
-        assert len(model_active.bound_history[0]) == 18
+        assert len(model_active.bound_history[0]) == 19
         assert set(model_active.bound_history[0]) == expected_combat
 
         model_beat = _RecordingChatModel(lambda _i, _m, _b: AIMessage(content="Breach team enters!"))
@@ -224,7 +224,7 @@ def test_active_combat_and_combat_beat_auto_bind_18_tools() -> None:
             config={"configurable": {"thread_id": sid_beat}},
         )
         assert out_beat["combat_active"] is True
-        assert len(model_beat.bound_history[0]) == 18
+        assert len(model_beat.bound_history[0]) == 19
         assert set(model_beat.bound_history[0]) == expected_combat
     finally:
         reset_session_npcs(sid_active)
@@ -512,7 +512,7 @@ def test_eager_mode_small_custom_tools_and_external_mcp_packs() -> None:
             },
             config={"configurable": {"thread_id": sid_eager}},
         )
-        assert len(model_eager.bound_history[0]) == 47
+        assert len(model_eager.bound_history[0]) == 48
         assert LOAD_GM_TOOLS_NAME not in model_eager.bound_history[0]
         assert model_eager.system_prompts[0].startswith(AUTONOMOUS_SYSTEM_PROMPT)
 
@@ -629,7 +629,7 @@ def test_satya_gm_tool_spec_registry_parity() -> None:
 
     specs = get_registered_tool_specs(include_meta=False)
     builtin_tools = get_builtin_gm_tools()
-    assert len(specs) == 47
+    assert len(specs) == 48
     assert set(specs) == {t.name for t in builtin_tools}
     assert set(CORE_GM_TOOL_NAMES) == set(get_core_tool_names())
     assert set(OOC_READONLY_TOOL_NAMES) == set(get_ooc_readonly_tool_names())

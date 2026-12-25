@@ -224,9 +224,11 @@ const TUTORIAL_ALLOWED_TARGET_IDS: &[&str] = &[
     "btn-map-zoom-in",
     "btn-map-zoom-out",
     "btn-map-reset-cam",
+    "btn-map-controls-drawer-tab",
+    "btn-collapse-map-controls",
 ];
 
-const TUTORIAL_ALLOWED_TARGET_SELECTOR: &str = "#tutorial-wizard-modal, #btn-hamburger-menu, #hamburger-menu-dropdown, #battlemap-overlay, #btn-map-zoom-in, #btn-map-zoom-out, #btn-map-reset-cam";
+const TUTORIAL_ALLOWED_TARGET_SELECTOR: &str = "#tutorial-wizard-modal, #btn-hamburger-menu, #hamburger-menu-dropdown, #battlemap-overlay, #btn-map-zoom-in, #btn-map-zoom-out, #btn-map-reset-cam, #btn-map-controls-drawer-tab, #btn-collapse-map-controls";
 
 /// Applies the Guided Tutorial workspace drawer layout: expand Session Chat & Task Roller and
 /// collapse the Web Cams column so the battlemap gets maximum horizontal room.
@@ -1038,6 +1040,12 @@ mod tests {
         assert!(is_tutorial_allowed_target_id_chain(&["btn-map-zoom-in"]));
         assert!(is_tutorial_allowed_target_id_chain(&["btn-map-zoom-out"]));
         assert!(is_tutorial_allowed_target_id_chain(&["btn-map-reset-cam"]));
+        assert!(is_tutorial_allowed_target_id_chain(&[
+            "btn-map-controls-drawer-tab"
+        ]));
+        assert!(is_tutorial_allowed_target_id_chain(&[
+            "btn-collapse-map-controls"
+        ]));
         assert!(!is_tutorial_allowed_target_id_chain(&[
             "chat-input",
             "chat-card",

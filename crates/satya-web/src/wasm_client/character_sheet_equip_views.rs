@@ -7,15 +7,18 @@
 
 use crate::wasm_client::character_sheet::{
     CANONICAL_FIREARM_PRESETS, CarryItemKey, CharacterSheetState, EXPANDED_FIELD_GEAR_CATALOG,
-    LOAD_BEARING_CATALOG, lookup_firearm_preset,
+    LOAD_BEARING_CATALOG,
 };
 pub use crate::wasm_client::character_sheet_equip_diagram::*;
 use crate::wasm_client::dom::{escape_html, escape_js_single_quoted_attr};
 use satya_engine::{
-    ARMOR_CATALOG, CarrySlotKind, EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory, LoadBearingCategory,
-    LoadBearingRigId, MELEE_WEAPON_CATALOG, NON_FIREARM_WEAPON_CATALOG, RANGED_FIRE_MODES,
-    TACTICAL_OPTICS_GEAR_CATALOG, evaluate_granular_firearm_ballistics, evaluate_item_carry_access,
-    firearm_preset_is_2035,
+    ARMOR_CATALOG, AmmoCaliberId, BulletConstructionKind, CarrySlotKind,
+    EXPLOSIVE_ORDNANCE_CATALOG, FirearmCategory, FirearmModConfig, LoadBearingCategory,
+    LoadBearingRigId, MELEE_WEAPON_CATALOG, ModifiedFirearmEvaluation, MuzzleDeviceType,
+    NON_FIREARM_WEAPON_CATALOG, RANGED_FIRE_MODES, StructuredAmmoId, TACTICAL_OPTICS_GEAR_CATALOG,
+    WeaponMountSlot, compatible_accessories_for_platform, compatible_ammo_containers_for_caliber,
+    default_bullet_kind_for_ammo_profile, evaluate_ammo_pack_spec, evaluate_item_carry_access,
+    firearm_preset_is_2035, rounds_per_ammo_container,
 };
 
 fn format_slot_options_html(selected: CarrySlotKind) -> String {
@@ -223,6 +226,255 @@ fn format_gear_or_custom_row_html(
     ))
 }
 
+fn format_firearm_mods_panel_html(
+    r_id: &str,
+    eval: &ModifiedFirearmEvaluation,
+    mods: &FirearmModConfig,
+) -> String {
+    let pid_js = escape_js_single_quoted_attr(r_id);
+    let stock_muzzle_sel = if mods.muzzle_device.is_none() {
+        " selected"
+    } else {
+        ""
+    };
+    let mut muzzle_opts = format!(
+        r#"<option value="STOCK"{stock_muzzle_sel}>Stock ({})</option>"#,
+        escape_html(eval.effective_spec.muzzle_device.label())
+    );
+    if mods.muzzle_device.is_some()
+        && let Some(base) = crate::wasm_client::character_sheet::lookup_firearm_preset(r_id)
+    {
+        muzzle_opts = format!(
+            r#"<option value="STOCK"{stock_muzzle_sel}>Stock ({})</option>"#,
+            escape_html(base.muzzle_device.label())
+        );
+    }
+    for &dev in &MuzzleDeviceType::ALL {
+        let sel = if mods.muzzle_device == Some(dev) {
+            " selected"
+        } else {
+            ""
+        };
+        muzzle_opts.push_str(&format!(
+            r#"<option value="{code}"{sel}>{lbl}</option>"#,
+            code = dev.code(),
+            lbl = escape_html(dev.label()),
+        ));
+    }
+
+    let stock_bullet = crate::wasm_client::character_sheet::lookup_firearm_preset(r_id)
+        .map(|b| default_bullet_kind_for_ammo_profile(&b.ammo))
+        .unwrap_or_default();
+    let stock_ammo_sel = if mods.ammo_load.is_none() {
+        " selected"
+    } else {
+        ""
+    };
+    let mut ammo_opts = format!(
+        r#"<option value="STOCK"{stock_ammo_sel}>Stock ({})</option>"#,
+        escape_html(stock_bullet.label())
+    );
+    for &bul in &BulletConstructionKind::ALL {
+        let sel = if mods.ammo_load == Some(bul) {
+            " selected"
+        } else {
+            ""
+        };
+        ammo_opts.push_str(&format!(
+            r#"<option value="{code}"{sel}>{lbl}</option>"#,
+            code = bul.code(),
+            lbl = escape_html(bul.label()),
+        ));
+    }
+
+    let compat = compatible_accessories_for_platform(eval.platform_size, eval.rail_system);
+    let mut slot_groups_html = String::new();
+    for &slot in &WeaponMountSlot::ALL {
+        let items: Vec<_> = compat.iter().copied().filter(|s| s.slot == slot).collect();
+        if items.is_empty() {
+            continue;
+        }
+        let s_idx = slot as usize;
+        let used = eval.rail_slots_used[s_idx];
+        let max_s = eval.rail_slots_max[s_idx];
+        let chips: String = items
+            .into_iter()
+            .map(|s| {
+                let active = mods.accessories.contains(&s.id);
+                let cls = if active {
+                    "btn-chip active-mod"
+                } else {
+                    "btn-chip"
+                };
+                let code_js = escape_js_single_quoted_attr(s.id.code());
+                let title = escape_html(&format!(
+                    "{} (${}, {:.2} kg)",
+                    s.notes, s.cost_usd, s.mass_kg
+                ));
+                format!(
+                    r#"<button type="button" class="{cls}" title="{title}" onclick="window.satyaCharSheetUpdateFirearmMod('{pid_js}', 'toggle_accessory', '{code_js}')">{lbl}</button>"#,
+                    lbl = escape_html(s.id.label()),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        slot_groups_html.push_str(&format!(
+            r#"<div class="char-firearm-mod-slot">
+                <span class="stat-note"><strong>{slot_lbl}</strong> ({used}/{max_s})</span>
+                <div class="btn-row-compact">{chips}</div>
+            </div>"#,
+            slot_lbl = escape_html(slot.label()),
+        ));
+    }
+
+    let warn_html = if eval.mount_warnings.is_empty() {
+        String::new()
+    } else {
+        let joined = eval
+            .mount_warnings
+            .iter()
+            .map(|w| escape_html(w))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        format!(r#"<span class="pill pill-overt">{joined}</span>"#)
+    };
+    let flir_pill = if eval.grants_thermal_flir {
+        r#"<span class="pill pill-active">FLIR Thermal</span>"#
+    } else {
+        ""
+    };
+    let emp_pill = if eval.has_emp_vulnerable_optics {
+        r#"<span class="pill pill-muted">EMP-Sensitive Optic</span>"#
+    } else {
+        ""
+    };
+    let cuas_pill = if eval.has_smart_cuas_optic {
+        r#"<span class="pill pill-active">Smart C-UAS</span>"#
+    } else {
+        ""
+    };
+
+    format!(
+        r#"<tr class="char-firearm-mod-row">
+            <td colspan="11">
+                <div class="char-firearm-mod-panel">
+                    <div class="char-table-title">
+                        <span>Firearm Modifications · {plat} · {rail}</span>
+                        <div class="btn-row-compact">
+                            <span class="pill pill-muted">Aim {aim:+} Δ_tool · Snap {snap:+} Δ_tool · OAL {ext:.0}cm (Folded {fold:.0}cm) · +{mass:.2} kg · Cost {cost:+}</span>
+                            {flir_pill}{cuas_pill}{emp_pill}{warn_html}
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetUpdateFirearmMod('{pid_js}', 'reset', '')">Reset Stock</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetToggleFirearmMods('{pid_js}')">Done</button>
+                        </div>
+                    </div>
+                    <div class="char-firearm-mod-controls">
+                        <label class="inline-label" for="char-firearm-mod-muzzle">
+                            <span>Muzzle</span>
+                            <select id="char-firearm-mod-muzzle" onchange="window.satyaCharSheetUpdateFirearmMod('{pid_js}', 'muzzle', this.value)">{muzzle_opts}</select>
+                        </label>
+                        <label class="inline-label" for="char-firearm-mod-ammo">
+                            <span>Loaded Cartridge</span>
+                            <select id="char-firearm-mod-ammo" onchange="window.satyaCharSheetUpdateFirearmMod('{pid_js}', 'ammo_load', this.value)">{ammo_opts}</select>
+                        </label>
+                    </div>
+                    <div class="char-firearm-mod-slots">{slot_groups_html}</div>
+                </div>
+            </td>
+        </tr>"#,
+        plat = escape_html(eval.platform_size.label()),
+        rail = escape_html(eval.rail_system.label()),
+        aim = eval.combined_aim_delta_tool,
+        snap = eval.combined_cqb_snap_delta_tool,
+        ext = eval.extended_oal_cm,
+        fold = eval.folded_oal_cm,
+        mass = eval.accessory_mass_kg,
+        cost = eval.added_cost_usd,
+    )
+}
+
+fn format_ammo_builder_bar_html(sheet: &CharacterSheetState) -> String {
+    let cal_opts: String = AmmoCaliberId::ALL
+        .iter()
+        .map(|&cal| {
+            let sel = if cal == sheet.ammo_picker_caliber {
+                " selected"
+            } else {
+                ""
+            };
+            format!(
+                r#"<option value="{code}"{sel}>{lbl}</option>"#,
+                code = cal.code(),
+                lbl = escape_html(cal.label()),
+            )
+        })
+        .collect();
+
+    let cont_opts: String = compatible_ammo_containers_for_caliber(sheet.ammo_picker_caliber)
+        .iter()
+        .map(|&cont| {
+            let sel = if cont == sheet.ammo_picker_container {
+                " selected"
+            } else {
+                ""
+            };
+            let rounds = rounds_per_ammo_container(sheet.ammo_picker_caliber, cont);
+            format!(
+                r#"<option value="{code}"{sel}>{lbl} ({rounds} rd)</option>"#,
+                code = cont.code(),
+                lbl = escape_html(cont.label()),
+            )
+        })
+        .collect();
+
+    let bullet_opts: String = BulletConstructionKind::ALL
+        .iter()
+        .map(|&bul| {
+            let sel = if bul == sheet.ammo_picker_bullet {
+                " selected"
+            } else {
+                ""
+            };
+            format!(
+                r#"<option value="{code}"{sel}>{lbl}</option>"#,
+                code = bul.code(),
+                lbl = escape_html(bul.label()),
+            )
+        })
+        .collect();
+
+    let qty = sheet.ammo_picker_qty.clamp(1, 20);
+    let preview = evaluate_ammo_pack_spec(StructuredAmmoId {
+        caliber: sheet.ammo_picker_caliber,
+        container: sheet.ammo_picker_container,
+        bullet: sheet.ammo_picker_bullet,
+    });
+    let total_rounds = u32::from(preview.rounds) * qty;
+    let total_kg = preview.mass_kg * f64::from(qty);
+
+    format!(
+        r#"<div class="char-ammo-builder-bar">
+            <span class="roster-title">Ammunition &amp; Magazines by Caliber / Weapon Type:</span>
+            <label class="inline-label" for="char-ammo-caliber-select">
+                <span>Caliber</span>
+                <select id="char-ammo-caliber-select" onchange="window.satyaCharSheetUpdateAmmoPicker('caliber', this.value)">{cal_opts}</select>
+            </label>
+            <label class="inline-label" for="char-ammo-container-select">
+                <span>Weapon Type / Mag</span>
+                <select id="char-ammo-container-select" onchange="window.satyaCharSheetUpdateAmmoPicker('container', this.value)">{cont_opts}</select>
+            </label>
+            <label class="inline-label" for="char-ammo-bullet-select">
+                <span>Load</span>
+                <select id="char-ammo-bullet-select" onchange="window.satyaCharSheetUpdateAmmoPicker('bullet', this.value)">{bullet_opts}</select>
+            </label>
+            <label class="inline-label" for="char-ammo-qty-input">
+                <span>Qty</span>
+                <input id="char-ammo-qty-input" type="number" min="1" max="20" value="{qty}" onchange="window.satyaCharSheetUpdateAmmoPicker('qty', this.value)" />
+            </label>
+            <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetAddStructuredAmmo()">+ Add {qty}x ({total_rounds} rds, {total_kg:.2} kg)</button>
+        </div>"#
+    )
+}
+
 /// Formats the Equipment Loadout section: Load-Bearing Rigs/Packs, Ranged Firearms (with live Ballistics),
 /// Melee Weapons, Armor Profiles, Field/Tech/Comms/Drone/Mundane Gear, and Custom Items.
 #[must_use]
@@ -407,15 +659,17 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
         .equipped_ranged_ids
         .iter()
         .filter_map(|r_id| {
-            let spec = lookup_firearm_preset(r_id)?;
-            let placement = resolve_ranged_placement(sheet, r_id, spec.overall_length_cm);
+            let eval = sheet.evaluate_equipped_firearm(r_id, dist_m)?;
+            let spec = &eval.effective_spec;
+            let bal = &eval.ballistics;
+            let mods = sheet.firearm_mods.get(r_id).cloned().unwrap_or_default();
+            let placement = resolve_ranged_placement(sheet, r_id, eval.folded_oal_cm);
             let row_zone =
                 resolve_item_hotspot_key(placement.slot, placement.container, "chest", first_pack);
             if filter_active && active_zone != Some(row_zone.as_str()) {
                 return None;
             }
             let row_cls = row_class_attr(&row_zone);
-            let bal = evaluate_granular_firearm_ballistics(spec, dist_m);
             let pid_js = escape_js_single_quoted_attr(r_id);
             let key = format!("ranged:{r_id}");
             let carry_cell = format_carry_controls_cell(
@@ -427,19 +681,58 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
             let access_cell = format_access_conceal_cell(
                 placement.slot,
                 placement.container,
-                spec.overall_length_cm,
-                spec.loaded_weight_kg,
+                eval.folded_oal_cm,
+                eval.total_loaded_mass_kg,
             );
             let year_tag = if firearm_preset_is_2035(r_id) {
                 r#" <span class="pill pill-active">2035</span>"#
             } else {
                 ""
             };
-            Some(format!(
+            let mod_count = usize::from(mods.muzzle_device.is_some())
+                + usize::from(mods.ammo_load.is_some())
+                + mods.accessories.len();
+            let is_expanded = sheet.expanded_firearm_mod_id.as_deref() == Some(r_id.as_str());
+            let mods_btn_cls = if mod_count > 0 || is_expanded {
+                "btn btn-sm btn-accent"
+            } else {
+                "btn btn-sm btn-secondary"
+            };
+            let mods_btn_lbl = if mod_count > 0 {
+                format!("Mods ({mod_count})")
+            } else {
+                "Mods".to_string()
+            };
+            let mods_badge_line = if mods.is_empty() {
+                String::new()
+            } else {
+                let mut extras = Vec::new();
+                if eval.combined_aim_delta_tool != 0 {
+                    extras.push(format!("Aim {:+}", eval.combined_aim_delta_tool));
+                }
+                if eval.combined_cqb_snap_delta_tool != 0 {
+                    extras.push(format!("Snap {:+}", eval.combined_cqb_snap_delta_tool));
+                }
+                if eval.grants_thermal_flir {
+                    extras.push("FLIR".to_string());
+                }
+                let extra_str = if extras.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", extras.join(", "))
+                };
+                format!(
+                    r#"<div class="stat-note"><span class="pill pill-active">Mods: {}{}</span></div>"#,
+                    escape_html(&mods.format_summary()),
+                    escape_html(&extra_str),
+                )
+            };
+            let mut row_html = format!(
                 r#"<tr{row_cls}>
                     <td>
                         <strong>{name}</strong>{year_tag}
                         <div class="stat-note">{ammo} · {oal:.0}cm OAL ({bbl:.1}cm bbl) · ${cost}</div>
+                        {mods_badge_line}
                     </td>
                     <td>{carry_cell}</td>
                     <td>{access_cell}</td>
@@ -451,27 +744,35 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                     <td class="mono">Rel {rel:+} <span class="stat-note">({jam}t/{strip}t)</span></td>
                     <td class="mono">{wt:.2} kg</td>
                     <td>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_ranged', '{pid_js}')">Remove</button>
+                        <div class="btn-row-compact">
+                            <button type="button" class="{mods_btn_cls}" onclick="window.satyaCharSheetToggleFirearmMods('{pid_js}')">{mods_btn_lbl}</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetQuickAddFirearmAmmo('{pid_js}')">+ Ammo</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetModifyEquipment('remove_ranged', '{pid_js}')">Remove</button>
+                        </div>
                     </td>
                 </tr>"#,
                 name = escape_html(spec.name),
                 ammo = escape_html(spec.ammo.name),
-                oal = spec.overall_length_cm,
+                oal = eval.folded_oal_cm,
                 bbl = spec.barrel_length_cm,
-                cost = spec.cost_usd,
+                cost = spec.cost_usd + eval.added_cost_usd.max(0),
                 cap = spec.capacity_rounds,
                 e_imp = bal.impact_energy_joules,
                 e_muz = bal.muzzle_energy_joules,
                 acc = bal.accuracy_acc,
                 yaw = bal.wobble_yaw_factor,
-                rec = bal.base_recoil_r,
+                rec = eval.effective_recoil_r,
                 imp = bal.raw_ballistic_impact,
                 pen = bal.base_armor_pen,
                 rel = bal.reliability_rel,
                 jam = bal.clear_jam_minor_ticks,
                 strip = bal.strip_time_ticks,
-                wt = spec.loaded_weight_kg,
-            ))
+                wt = eval.total_loaded_mass_kg,
+            );
+            if is_expanded {
+                row_html.push_str(&format_firearm_mods_panel_html(r_id, &eval, &mods));
+            }
+            Some(row_html)
         })
         .collect::<Vec<_>>()
         .join("");
@@ -862,6 +1163,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
 
     let custom_slot_opts = format_slot_options_html(CarrySlotKind::CargoPantPocket);
     let custom_cont_opts = format_container_options_html(&sheet.load_bearing_rigs, None);
+    let ammo_builder_html = format_ammo_builder_bar_html(sheet);
 
     let range_options: String = [
         (15.0, "15m (CQB / Indoor)"),
@@ -1040,6 +1342,7 @@ pub fn format_equipment_weapons_and_armor_html(sheet: &CharacterSheetState) -> S
                         <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetModifyEquipment('add_gear', '')">+ Add Gear</button>
                     </div>
                 </div>
+                {ammo_builder_html}
                 <div class="char-table-scroll">
                     <table id="char-sheet-gear-table" class="char-data-table">
                         <thead>

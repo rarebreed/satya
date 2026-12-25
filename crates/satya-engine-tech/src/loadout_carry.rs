@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::engineering_design::{BulletConstructionKind, build_custom_ammunition_profile};
+use satya_engine_combat::ballistics::{AmmoCaliberId, FirearmCategory};
 use satya_engine_combat::environment_vehicles::{
     CarryErgonomicMethod, EncumbranceEvaluation, FieldGearItem, evaluate_encumbrance_load,
 };
@@ -1707,12 +1709,396 @@ define_coded_enum! {
     }
 }
 
-/// Typed reference parsed from a persisted carried-equipment ID (`ordnance:*`, `optic:*`, `nonfirearm:*`, or plain catalog slug).
+define_coded_enum! {
+    /// Weapon-format ammunition carrier / magazine / reserve container class (`ammo:<caliber>:<container>:<bullet>`).
+    #[repr(usize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
+    #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+    pub enum AmmoContainerKind [count = 9] {
+        PocketPistolMag => { code: "POCKET_MAG", label: "Pocket / Subcompact Pistol Mag", aliases: ["POCKET_PISTOL"] },
+        #[default]
+        HandgunMag => { code: "HANDGUN_MAG", label: "Service / Tactical Handgun Mag", aliases: ["PISTOL_MAG", "HANDGUN"] },
+        RevolverSpeedloader => { code: "SPEEDLOADER", label: "Revolver Speedloader / Strip", aliases: ["REVOLVER"] },
+        PdwSmgMag => { code: "PDW_MAG", label: "PDW / SMG Magazine", aliases: ["SMG_MAG", "PDW"] },
+        CarbineRifleMag => { code: "CARBINE_MAG", label: "Assault Carbine / Rifle Mag", aliases: ["RIFLE_MAG", "CARBINE"] },
+        DmrPrecisionMag => { code: "DMR_SNIPER_MAG", label: "Battle Rifle / DMR / Sniper Mag", aliases: ["DMR_MAG", "SNIPER_MAG"] },
+        ShotgunShellCard => { code: "SHELL_CARD", label: "Shotgun Shell Card / Bandolier", aliases: ["SHOTGUN"] },
+        LmgBeltPouch => { code: "BELT_POUCH", label: "LMG / SAW Linked Belt Pouch", aliases: ["BELT", "LMG"] },
+        LooseReserveBox => { code: "RESERVE_BOX", label: "Boxed / Loose Reserve Ammo", aliases: ["BOX", "LOOSE"] },
+    }
+}
+
+/// Maps a [`FirearmCategory`] to its standard reload container [`AmmoContainerKind`].
+#[must_use]
+pub const fn default_ammo_container_for_firearm_category(cat: FirearmCategory) -> AmmoContainerKind {
+    match cat {
+        FirearmCategory::PocketBackupPistol => AmmoContainerKind::PocketPistolMag,
+        FirearmCategory::ServiceTacticalPistol => AmmoContainerKind::HandgunMag,
+        FirearmCategory::Revolver => AmmoContainerKind::RevolverSpeedloader,
+        FirearmCategory::PdwSmg => AmmoContainerKind::PdwSmgMag,
+        FirearmCategory::AssaultCarbineRifle | FirearmCategory::BullpupCarbine => {
+            AmmoContainerKind::CarbineRifleMag
+        }
+        FirearmCategory::ShotgunBreacher => AmmoContainerKind::ShotgunShellCard,
+        FirearmCategory::BattleRifleDmr
+        | FirearmCategory::PrecisionSniper
+        | FirearmCategory::AntiMaterielHeavy => AmmoContainerKind::DmrPrecisionMag,
+        FirearmCategory::SquadAutomaticLmg => AmmoContainerKind::LmgBeltPouch,
+    }
+}
+
+/// Returns compatible [`AmmoContainerKind`] formats for any canonical [`AmmoCaliberId`].
+#[must_use]
+pub const fn compatible_ammo_containers_for_caliber(
+    caliber: AmmoCaliberId,
+) -> &'static [AmmoContainerKind] {
+    use AmmoCaliberId::*;
+    use AmmoContainerKind::*;
+    match caliber {
+        Rimfire22Lr => &[PocketPistolMag, HandgunMag, CarbineRifleMag, LooseReserveBox],
+        Acp380 => &[PocketPistolMag, HandgunMag, PdwSmgMag, LooseReserveBox],
+        Parabellum9x19 => &[
+            HandgunMag,
+            PdwSmgMag,
+            PocketPistolMag,
+            CarbineRifleMag,
+            LooseReserveBox,
+        ],
+        Sw40 | Acp45 => &[HandgunMag, PdwSmgMag, PocketPistolMag, LooseReserveBox],
+        Auto10mm => &[HandgunMag, PdwSmgMag, CarbineRifleMag, LooseReserveBox],
+        Hk46x30 | Flechette48x34Sabot => &[PdwSmgMag, HandgunMag, LooseReserveBox],
+        Fn57x28 | Caseless65x22Micro => {
+            &[HandgunMag, PdwSmgMag, PocketPistolMag, LooseReserveBox]
+        }
+        Magnum357 => &[RevolverSpeedloader, CarbineRifleMag, LooseReserveBox],
+        Blackout300Subsonic | Blackout300Supersonic => {
+            &[CarbineRifleMag, PdwSmgMag, DmrPrecisionMag, LooseReserveBox]
+        }
+        Nato556x45 => &[CarbineRifleMag, DmrPrecisionMag, LmgBeltPouch, LooseReserveBox],
+        Soviet762x39 | PolymerTelescoped68x43 => {
+            &[CarbineRifleMag, DmrPrecisionMag, LmgBeltPouch, LooseReserveBox]
+        }
+        Subsonic9x39Whisper => &[CarbineRifleMag, PdwSmgMag, LooseReserveBox],
+        Creedmoor65 => &[DmrPrecisionMag, CarbineRifleMag, LooseReserveBox],
+        Nato762x51 => &[DmrPrecisionMag, LmgBeltPouch, LooseReserveBox],
+        Lapua338 | Etc86x70HyperVel | Bmg50 => &[DmrPrecisionMag, LooseReserveBox],
+        Gauge12 | Shotgun185CaselessSmart => &[ShotgunShellCard, CarbineRifleMag, LooseReserveBox],
+    }
+}
+
+/// Returns realistic per-unit round count for `(caliber, container)`.
+#[must_use]
+pub const fn rounds_per_ammo_container(
+    caliber: AmmoCaliberId,
+    container: AmmoContainerKind,
+) -> u16 {
+    use AmmoCaliberId::*;
+    use AmmoContainerKind::*;
+    match (caliber, container) {
+        (Rimfire22Lr, PocketPistolMag) => 10,
+        (Rimfire22Lr, HandgunMag) => 15,
+        (Rimfire22Lr, CarbineRifleMag) => 25,
+        (Rimfire22Lr, LooseReserveBox) => 100,
+
+        (Acp380, PocketPistolMag) => 7,
+        (Acp380, HandgunMag) => 12,
+        (Acp380, PdwSmgMag) => 25,
+
+        (Parabellum9x19, PocketPistolMag) => 10,
+        (Parabellum9x19, HandgunMag) => 17,
+        (Parabellum9x19, PdwSmgMag | CarbineRifleMag) => 30,
+
+        (Sw40, PocketPistolMag) => 9,
+        (Sw40, HandgunMag) => 15,
+        (Sw40, PdwSmgMag) => 25,
+
+        (Acp45, PocketPistolMag) => 7,
+        (Acp45, HandgunMag) => 10,
+        (Acp45, PdwSmgMag) => 25,
+
+        (Auto10mm, HandgunMag) => 15,
+        (Auto10mm, PdwSmgMag | CarbineRifleMag) => 25,
+
+        (Hk46x30, HandgunMag) => 20,
+        (Hk46x30, PdwSmgMag) => 40,
+
+        (Fn57x28, PocketPistolMag) => 12,
+        (Fn57x28, HandgunMag) => 20,
+        (Fn57x28, PdwSmgMag) => 40,
+
+        (Caseless65x22Micro, PocketPistolMag) => 15,
+        (Caseless65x22Micro, HandgunMag) => 22,
+        (Caseless65x22Micro, PdwSmgMag) => 45,
+
+        (Flechette48x34Sabot, HandgunMag) => 20,
+        (Flechette48x34Sabot, PdwSmgMag) => 35,
+
+        (Magnum357, RevolverSpeedloader) => 6,
+        (Magnum357, CarbineRifleMag) => 10,
+
+        (Blackout300Subsonic | Blackout300Supersonic, PdwSmgMag) => 20,
+        (Blackout300Subsonic | Blackout300Supersonic, CarbineRifleMag) => 30,
+        (Blackout300Subsonic | Blackout300Supersonic, DmrPrecisionMag) => 20,
+
+        (Nato556x45, CarbineRifleMag) => 30,
+        (Nato556x45, DmrPrecisionMag) => 20,
+        (Nato556x45, LmgBeltPouch) => 100,
+        (Nato556x45, LooseReserveBox) => 20,
+
+        (Soviet762x39, CarbineRifleMag) => 30,
+        (Soviet762x39, DmrPrecisionMag) => 20,
+        (Soviet762x39, LmgBeltPouch) => 75,
+        (Soviet762x39, LooseReserveBox) => 20,
+
+        (PolymerTelescoped68x43, CarbineRifleMag | DmrPrecisionMag) => 25,
+        (PolymerTelescoped68x43, LmgBeltPouch) => 100,
+        (PolymerTelescoped68x43, LooseReserveBox) => 20,
+
+        (Subsonic9x39Whisper, PdwSmgMag | CarbineRifleMag) => 20,
+        (Subsonic9x39Whisper, LooseReserveBox) => 20,
+
+        (Creedmoor65, CarbineRifleMag | DmrPrecisionMag) => 20,
+        (Creedmoor65, LooseReserveBox) => 20,
+
+        (Nato762x51, DmrPrecisionMag) => 20,
+        (Nato762x51, LmgBeltPouch) => 100,
+        (Nato762x51, LooseReserveBox) => 20,
+
+        (Lapua338 | Etc86x70HyperVel, DmrPrecisionMag) => 10,
+        (Lapua338 | Etc86x70HyperVel, LooseReserveBox) => 20,
+
+        (Bmg50, DmrPrecisionMag) => 5,
+        (Bmg50, LooseReserveBox) => 10,
+
+        (Gauge12 | Shotgun185CaselessSmart, ShotgunShellCard) => 6,
+        (Gauge12 | Shotgun185CaselessSmart, CarbineRifleMag) => 8,
+        (Gauge12 | Shotgun185CaselessSmart, LooseReserveBox) => 25,
+
+        (_, PocketPistolMag) => 8,
+        (_, HandgunMag) => 15,
+        (_, RevolverSpeedloader) => 6,
+        (_, PdwSmgMag) => 30,
+        (_, CarbineRifleMag) => 30,
+        (_, DmrPrecisionMag) => 20,
+        (_, ShotgunShellCard) => 6,
+        (_, LmgBeltPouch) => 100,
+        (_, LooseReserveBox) => 50,
+    }
+}
+
+/// Canonical identifier for a structured ammunition pack (`ammo:<caliber>:<container>:<bullet>`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StructuredAmmoId {
+    pub caliber: AmmoCaliberId,
+    pub container: AmmoContainerKind,
+    pub bullet: BulletConstructionKind,
+}
+
+impl StructuredAmmoId {
+    /// Formats this ammunition selection as a canonical `ammo:<caliber>:<container>:<bullet>` slug.
+    #[must_use]
+    pub fn format_id(&self) -> String {
+        format!(
+            "ammo:{}:{}:{}",
+            self.caliber.code(),
+            self.container.code(),
+            self.bullet.code()
+        )
+    }
+
+    /// Parses a structured `ammo:<caliber>:<container>:<bullet>` ID string.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        let rest = raw.trim().strip_prefix("ammo:")?;
+        let mut parts = rest.split(':');
+        let cal_str = parts.next()?;
+        let cont_str = parts.next()?;
+        let bul_str = parts.next()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self {
+            caliber: AmmoCaliberId::from_code_str(cal_str)?,
+            container: AmmoContainerKind::from_code_str(cont_str)?,
+            bullet: BulletConstructionKind::from_code_str(bul_str)?,
+        })
+    }
+}
+
+/// Evaluated physical weight, carry slot, cost, and ballistic summary for a [`StructuredAmmoId`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct AmmoPackSpec {
+    pub id: StructuredAmmoId,
+    pub rounds: u16,
+    pub name: String,
+    pub mass_kg: f64,
+    pub length_cm: f64,
+    pub default_slot: CarrySlotKind,
+    pub carry_method: CarryErgonomicMethod,
+    pub cost_usd: i32,
+    pub notes: String,
+}
+
+const fn case_mass_grams(caliber: AmmoCaliberId) -> f64 {
+    use AmmoCaliberId::*;
+    match caliber {
+        Rimfire22Lr => 0.8,
+        Acp380 => 3.4,
+        Parabellum9x19 => 4.2,
+        Sw40 => 4.8,
+        Acp45 => 5.8,
+        Auto10mm => 5.4,
+        Hk46x30 | Fn57x28 | Flechette48x34Sabot => 3.2,
+        Caseless65x22Micro => 0.4,
+        Magnum357 => 5.8,
+        Blackout300Subsonic | Blackout300Supersonic => 6.8,
+        Nato556x45 => 6.3,
+        Soviet762x39 | Subsonic9x39Whisper => 7.8,
+        PolymerTelescoped68x43 => 5.0,
+        Creedmoor65 | Nato762x51 => 11.5,
+        Gauge12 => 14.0,
+        Shotgun185CaselessSmart => 5.5,
+        Lapua338 | Etc86x70HyperVel => 21.0,
+        Bmg50 => 55.0,
+    }
+}
+
+const fn bullet_short_tag(bullet: BulletConstructionKind) -> &'static str {
+    match bullet {
+        BulletConstructionKind::FmjBall => "FMJ",
+        BulletConstructionKind::HollowPointJhp => "JHP",
+        BulletConstructionKind::MatchOtm => "Match OTM",
+        BulletConstructionKind::ArmorPiercingAp => "AP",
+        BulletConstructionKind::SubsonicHeavy => "Subsonic",
+        BulletConstructionKind::OverpressurePlusP => "+P",
+    }
+}
+
+/// Evaluates physical weight, carry location, cost, and ballistic summary for a [`StructuredAmmoId`].
+#[must_use]
+pub fn evaluate_ammo_pack_spec(id: StructuredAmmoId) -> AmmoPackSpec {
+    let rounds = rounds_per_ammo_container(id.caliber, id.container);
+    let profile = build_custom_ammunition_profile(id.caliber, id.bullet, 0.0);
+    // 1 grain = 0.06479891 grams
+    let per_round_grams = (profile.bullet_mass_grains + profile.powder_charge_grains)
+        * 0.06479891
+        + case_mass_grams(id.caliber);
+    let (empty_container_kg, length_cm, default_slot, carry_method, container_usd) =
+        match id.container {
+            AmmoContainerKind::PocketPistolMag => (
+                0.05,
+                10.0,
+                CarrySlotKind::DutyBeltPouchOrClip,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                28,
+            ),
+            AmmoContainerKind::HandgunMag => (
+                0.08,
+                13.0,
+                CarrySlotKind::DutyBeltPouchOrClip,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                38,
+            ),
+            AmmoContainerKind::RevolverSpeedloader => (
+                0.06,
+                7.0,
+                CarrySlotKind::DutyBeltPouchOrClip,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                24,
+            ),
+            AmmoContainerKind::PdwSmgMag => (
+                0.14,
+                20.0,
+                CarrySlotKind::ChestRigMagOrAdminPouch,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                48,
+            ),
+            AmmoContainerKind::CarbineRifleMag => (
+                0.14,
+                19.0,
+                CarrySlotKind::ChestRigMagOrAdminPouch,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                32,
+            ),
+            AmmoContainerKind::DmrPrecisionMag => (
+                0.19,
+                18.0,
+                CarrySlotKind::PlateCarrierMollePouch,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                65,
+            ),
+            AmmoContainerKind::ShotgunShellCard => (
+                0.05,
+                16.0,
+                CarrySlotKind::BandolierOrAmmoCarrier,
+                CarryErgonomicMethod::TailoredArmorOrDutyBelt,
+                22,
+            ),
+            AmmoContainerKind::LmgBeltPouch => (
+                0.35,
+                24.0,
+                CarrySlotKind::PlateCarrierMollePouch,
+                CarryErgonomicMethod::BalancedWebbingOrRucksack,
+                95,
+            ),
+            AmmoContainerKind::LooseReserveBox => (
+                0.04,
+                14.0,
+                CarrySlotKind::PackMainCompartment,
+                CarryErgonomicMethod::BalancedWebbingOrRucksack,
+                0,
+            ),
+        };
+    let ammo_kg = (f64::from(rounds) * per_round_grams) / 1000.0;
+    let mass_kg = (((empty_container_kg + ammo_kg) * 100.0).round() / 100.0).max(0.05);
+
+    let per_round_usd = (profile.reference_muzzle_energy_j / 750.0).max(0.45)
+        * match id.bullet {
+            BulletConstructionKind::FmjBall => 1.0,
+            BulletConstructionKind::HollowPointJhp => 1.5,
+            BulletConstructionKind::MatchOtm => 1.9,
+            BulletConstructionKind::ArmorPiercingAp => 2.4,
+            BulletConstructionKind::SubsonicHeavy => 1.6,
+            BulletConstructionKind::OverpressurePlusP => 1.4,
+        };
+    let cost_usd = container_usd + (f64::from(rounds) * per_round_usd).round() as i32;
+
+    let name = format!(
+        "{} {} ({}-rd, {})",
+        id.caliber.label(),
+        id.container.label(),
+        rounds,
+        bullet_short_tag(id.bullet),
+    );
+    let notes = format!(
+        "{} rds · {:.0} gr · E_ref {:.0} J · Exp {:.2}x · SD Pen {:+}",
+        rounds,
+        profile.bullet_mass_grains,
+        profile.reference_muzzle_energy_j,
+        profile.expansion_factor,
+        profile.sectional_density_pen_bonus,
+    );
+
+    AmmoPackSpec {
+        id,
+        rounds,
+        name,
+        mass_kg,
+        length_cm,
+        default_slot,
+        carry_method,
+        cost_usd,
+        notes,
+    }
+}
+
+/// Typed reference parsed from a persisted carried-equipment ID (`ordnance:*`, `optic:*`, `nonfirearm:*`, `ammo:*`, or plain catalog slug).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GearItemRef<'a> {
     Ordnance(ExplosiveOrdnanceId),
     Optic(TacticalOpticOrGearId),
     NonFirearm(NonFirearmWeaponId),
+    Ammo(StructuredAmmoId),
     Catalog(&'a str),
 }
 
@@ -1730,19 +2116,22 @@ impl<'a> GearItemRef<'a> {
         if let Some(code) = trimmed.strip_prefix("nonfirearm:") {
             return NonFirearmWeaponId::from_code_str(code).map(Self::NonFirearm);
         }
+        if trimmed.starts_with("ammo:") {
+            return StructuredAmmoId::parse(trimmed).map(Self::Ammo);
+        }
         Some(Self::Catalog(trimmed))
     }
 }
 
 /// Instantiates a [`FieldGearItem`] from [`EXPANDED_FIELD_GEAR_CATALOG`] (or `ordnance:*`, `optic:*`,
-/// `nonfirearm:*` bridged catalog prefixes) by slug ID.
+/// `nonfirearm:*`, `ammo:*` bridged catalog prefixes) by slug ID.
 #[must_use]
 pub fn lookup_field_gear_preset(id: &str) -> Option<FieldGearItem> {
     resolve_field_gear_item(id)
 }
 
-/// Resolves any field gear ID, including `"ordnance:<CODE>"`, `"optic:<CODE>"`, and `"nonfirearm:<CODE>"`
-/// references bridged directly from the canonical combat catalogs with zero duplication.
+/// Resolves any field gear ID, including `"ordnance:<CODE>"`, `"optic:<CODE>"`, `"nonfirearm:<CODE>"`,
+/// and `"ammo:<CALIBER>:<CONTAINER>:<BULLET>"` references bridged directly from canonical catalogs.
 #[must_use]
 pub fn resolve_field_gear_item(id: &str) -> Option<FieldGearItem> {
     match GearItemRef::parse(id)? {
@@ -1799,10 +2188,23 @@ pub fn resolve_field_gear_item(id: &str) -> Option<FieldGearItem> {
                 ),
             })
         }
+        GearItemRef::Ammo(ammo_id) => {
+            let spec = evaluate_ammo_pack_spec(ammo_id);
+            Some(FieldGearItem {
+                id: spec.id.format_id(),
+                name: spec.name,
+                category: "Ammunition".to_string(),
+                mass_kg: spec.mass_kg,
+                carry_method: spec.carry_method,
+                tool_mod: 0,
+                notes: spec.notes,
+            })
+        }
     }
 }
 
-/// Returns `(length_cm, default_slot, drone_link_mode)` for any canonical gear, ordnance, optic, or non-firearm ID.
+/// Returns `(length_cm, default_slot, drone_link_mode)` for any canonical gear, ordnance, optic,
+/// non-firearm, or structured ammunition ID.
 #[must_use]
 pub fn lookup_field_gear_carry_defaults(
     id: &str,
@@ -1832,6 +2234,10 @@ pub fn lookup_field_gear_carry_defaults(
                 CarrySlotKind::TwoPointTacticalSling
             };
             return (len, slot, None);
+        }
+        Some(GearItemRef::Ammo(ammo_id)) => {
+            let spec = evaluate_ammo_pack_spec(ammo_id);
+            return (spec.length_cm, spec.default_slot, None);
         }
         None => {}
     }

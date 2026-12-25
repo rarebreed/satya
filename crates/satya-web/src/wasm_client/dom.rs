@@ -49,9 +49,9 @@ pub(crate) fn set_root_data_attribute(attr: &str, val: &str) {
     }
 }
 
-pub(crate) fn local_storage_get(key: &str) -> Option<String> {
+fn browser_storage_get(storage_prop: &str, key: &str) -> Option<String> {
     let win = window()?;
-    let storage = js_sys::Reflect::get(&win, &JsValue::from_str("localStorage")).ok()?;
+    let storage = js_sys::Reflect::get(&win, &JsValue::from_str(storage_prop)).ok()?;
     if storage.is_null() || storage.is_undefined() {
         return None;
     }
@@ -64,11 +64,11 @@ pub(crate) fn local_storage_get(key: &str) -> Option<String> {
         .and_then(|v| v.as_string())
 }
 
-pub(crate) fn local_storage_set(key: &str, val: &str) {
+fn browser_storage_set(storage_prop: &str, key: &str, val: &str) {
     let Some(win) = window() else {
         return;
     };
-    let Ok(storage) = js_sys::Reflect::get(&win, &JsValue::from_str("localStorage")) else {
+    let Ok(storage) = js_sys::Reflect::get(&win, &JsValue::from_str(storage_prop)) else {
         return;
     };
     if storage.is_null() || storage.is_undefined() {
@@ -81,11 +81,11 @@ pub(crate) fn local_storage_set(key: &str, val: &str) {
     }
 }
 
-pub(crate) fn local_storage_remove(key: &str) {
+fn browser_storage_remove(storage_prop: &str, key: &str) {
     let Some(win) = window() else {
         return;
     };
-    let Ok(storage) = js_sys::Reflect::get(&win, &JsValue::from_str("localStorage")) else {
+    let Ok(storage) = js_sys::Reflect::get(&win, &JsValue::from_str(storage_prop)) else {
         return;
     };
     if storage.is_null() || storage.is_undefined() {
@@ -96,6 +96,30 @@ pub(crate) fn local_storage_remove(key: &str) {
     {
         let _ = func.call1(&storage, &JsValue::from_str(key));
     }
+}
+
+pub(crate) fn local_storage_get(key: &str) -> Option<String> {
+    browser_storage_get("localStorage", key)
+}
+
+pub(crate) fn local_storage_set(key: &str, val: &str) {
+    browser_storage_set("localStorage", key, val);
+}
+
+pub(crate) fn local_storage_remove(key: &str) {
+    browser_storage_remove("localStorage", key);
+}
+
+pub(crate) fn session_storage_get(key: &str) -> Option<String> {
+    browser_storage_get("sessionStorage", key)
+}
+
+pub(crate) fn session_storage_set(key: &str, val: &str) {
+    browser_storage_set("sessionStorage", key, val);
+}
+
+pub(crate) fn session_storage_remove(key: &str) {
+    browser_storage_remove("sessionStorage", key);
 }
 
 pub(crate) fn input_value(id: &str) -> String {

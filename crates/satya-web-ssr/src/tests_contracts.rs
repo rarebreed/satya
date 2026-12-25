@@ -144,6 +144,7 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         }
         if section == "EQUIPMENT" {
             s.selected_equip_zone = Some("chest".to_string());
+            s.expanded_firearm_mod_id = s.equipped_ranged_ids.first().cloned();
         }
         combined_html.push('\n');
         combined_html.push_str(&satya_web::wasm_client::format_character_sheet_html(&s));
@@ -372,6 +373,7 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
                     grid_y: Some(6),
                     zone_label: Some("Core".to_string()),
                     visibility: satya_schema::MessageVisibility::Public,
+                    ..Default::default()
                 },
                 satya_schema::CombatantTickEntry {
                     entity_id: "npc_contract".to_string(),
@@ -386,6 +388,7 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
                     grid_y: None,
                     zone_label: None,
                     visibility: satya_schema::MessageVisibility::Public,
+                    ..Default::default()
                 },
             ],
             roster: &sample_roster,
@@ -602,6 +605,39 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         ..search_other_ctx
     };
     combined_html.push('\n');
+    let map_ui_contract = satya_web::wasm_client::TacticalMapUiState::default();
+    let target_res_contract = satya_web::wasm_client::resolve_combat_targets(
+        &satya_web::wasm_client::CombatTargetResolutionContext {
+            map: &map_ui_contract.map,
+            selected_map_entity_id: map_ui_contract.selected_entity_id.as_deref(),
+            self_participant: sample_roster.get(1),
+            roster: &sample_roster,
+            character_sheet: &combat_sheet,
+            combatants: &[],
+            session_npcs: &[],
+            workbench: &satya_web::wasm_client::CombatWorkbenchState::default(),
+            can_see_gm_secrets: true,
+            weapon_max_reach: 1,
+        },
+    );
+    combined_html.push_str(
+        &satya_web::wasm_client::format_melee_engagement_panel_html(&target_res_contract),
+    );
+    combined_html.push('\n');
+    combined_html.push_str(
+        &satya_web::wasm_client::format_ranged_targets_panel_html(
+            &target_res_contract,
+            "hk416_carbine_556",
+            false,
+            false,
+            false,
+        ),
+    );
+    combined_html.push('\n');
+    combined_html.push_str(&satya_web::wasm_client::format_map_tactical_hud_html(
+        &map_ui_contract,
+    ));
+    combined_html.push('\n');
     combined_html.push_str(
         &satya_web::wasm_client::campaigns_directory::format_lobby_breadcrumb_html(
             satya_web::wasm_client::LobbyStep::TakeAction,
@@ -703,6 +739,7 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         satya_engine::OpeningTier::None,
         None,
         3,
+        &[],
     ));
     combined_html.push('\n');
     combined_html.push_str(&satya_web::wasm_client::format_combat_technique_catalog_html(
@@ -716,6 +753,7 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         satya_engine::OpeningTier::None,
         None,
         3,
+        &[],
     ));
     for preset_id in [
         "wpn_suppressed_300blk",
@@ -813,6 +851,7 @@ fn test_combat_tracker_quarter_second_tick_granularity_and_rules_chapters() {
         grid_y: None,
         zone_label: None,
         visibility: satya_schema::MessageVisibility::Public,
+        ..Default::default()
     }];
     let sheet = satya_web::wasm_client::CharacterSheetState::default();
     let planned = satya_web::wasm_client::PlannedCombatActionState::default();
@@ -1081,17 +1120,25 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     for snippet in [
         "class=\"map-sector-bar\"",
         "class=\"map-workspace-layout\"",
+        "id=\"map-controls-drawer\"",
+        "class=\"map-controls-drawer is-collapsed\"",
+        "id=\"map-controls-sidebar\"",
         "class=\"map-controls-sidebar\"",
+        "id=\"btn-map-controls-drawer-tab\"",
+        "id=\"btn-collapse-map-controls\"",
+        "onclick=\"window.satyaToggleMapControlsDrawer()\"",
         "class=\"map-ctrl-section-title\"",
         "class=\"map-zoom-row\"",
-        "flex: 0 0 clamp(168px, 27%, 236px);",
+        "--map-drawer-w:",
+        ".map-controls-drawer.is-collapsed",
+        ".btn-map-drawer-tab",
         "overflow-y: auto;",
         "height: 100%;",
         "@container map-pane (max-width: 360px)",
     ] {
         assert!(
             html.contains(snippet),
-            "missing vertical map sidebar layout contract snippet: {snippet}"
+            "missing map controls slider drawer layout contract snippet: {snippet}"
         );
     }
 
@@ -1124,13 +1171,19 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     let layout_idx = html
         .find("class=\"map-workspace-layout\"")
         .expect("missing map-workspace-layout");
+    let drawer_idx = html
+        .find("id=\"map-controls-drawer\"")
+        .expect("missing map-controls-drawer");
     let sidebar_idx = html
-        .find("class=\"map-controls-sidebar\"")
+        .find("id=\"map-controls-sidebar\"")
         .expect("missing map-controls-sidebar aside");
     let aside_end_idx = html[sidebar_idx..]
         .find("</aside>")
         .map(|off| sidebar_idx + off)
         .expect("missing closing </aside> for map-controls-sidebar");
+    let tab_idx = html
+        .find("id=\"btn-map-controls-drawer-tab\"")
+        .expect("missing btn-map-controls-drawer-tab");
     let viewport_idx = html
         .find("id=\"tabletop-map-viewport\"")
         .expect("missing tabletop-map-viewport");
@@ -1146,11 +1199,13 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
         "canvas-map-pill must live inside map-sector-bar at the top of notebook-pane-maps, outside notebook-header"
     );
     assert!(
-        layout_idx < sidebar_idx
+        layout_idx < drawer_idx
+            && drawer_idx < sidebar_idx
             && sidebar_idx < aside_end_idx
-            && aside_end_idx < viewport_idx
+            && aside_end_idx < tab_idx
+            && tab_idx < viewport_idx
             && viewport_idx < hud_idx,
-        "map-controls-sidebar must sit directly beside tabletop-map-viewport inside map-workspace-layout, with tabletop-map-los-hud below"
+        "map-controls-drawer must wrap map-controls-sidebar and btn-map-controls-drawer-tab inside map-workspace-layout beside tabletop-map-viewport, with tabletop-map-los-hud below"
     );
 
     let stages_1240_idx = html
@@ -1159,13 +1214,17 @@ fn test_map_controls_vertical_sidebar_layout_contracts() {
     let stages_360_idx = html
         .find("@container map-pane (max-width: 360px)")
         .expect("missing 360px map-pane container fallback");
+    let stages_360_end_idx = html[stages_360_idx..]
+        .find("\n}")
+        .map(|off| stages_360_idx + off + 2)
+        .expect("missing closing brace for @container map-pane (max-width: 360px)");
     assert!(
         stages_360_idx > stages_1240_idx,
         "@container map-pane (max-width: 360px) must cascade after 1240px/900px rules"
     );
     assert!(
-        !html[stages_1240_idx..stages_360_idx].contains("flex-direction: column;"),
-        "1240px and 900px stacked workspace rules must keep map-workspace-layout side-by-side"
+        !html[stages_1240_idx..stages_360_end_idx].contains("flex-direction: column;"),
+        "1240px, 900px, and 360px map-workspace-layout rules must keep the viewport full-bleed alongside the overlay drawer"
     );
 }
 

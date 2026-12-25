@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import Annotated, Any, ClassVar, Literal, TypedDict
 
 from pydantic import Field
-from satya_py import psyche as _psyche
+from satya_py import combat as _combat, psyche as _psyche
 from satya_py.enums import CombatStance
 
 from satya_ml.ai_gm.rolls import ContestedRollRequest, ContextToolRequest, UnionToolInput
@@ -292,3 +292,136 @@ def format_npc_psyche_combat_tag(npc_profile: dict[str, Any], party_standing: in
         short_wedge = wedge[:117].rstrip() + "..." if len(wedge) > 120 else wedge
         parts.append(f"Wedge: `{short_wedge}`")
     return ", ".join(parts)
+
+
+def _triad_dict(triad: tuple[int, int, int] | list[int] | None, fallback_b: int) -> dict[str, int]:
+    if triad is not None and len(triad) == 3:
+        return {"tempo": max(0, triad[0]), "control": max(0, triad[1]), "force": max(0, triad[2])}
+    b = max(1, fallback_b)
+    return {"tempo": b, "control": b, "force": b}
+
+
+@satya_gm_tool(pack="combat", tier="TIER_2_RULESET_ENGINE")
+def resolve_melee_exchange_and_sync(
+    attacker_id: str,
+    defender_id: str,
+    attacker_technique: str = "punch",
+    defender_technique: str = "parry",
+    measure_band: str = "pocket",
+    attacker_posture: str = "neutral",
+    defender_posture: str = "neutral",
+    attacker_ground_role: str = "standing",
+    attacker_opening: str = "none",
+    attacker_triad: list[int] | None = None,
+    defender_triad: list[int] | None = None,
+    attacker_skill_n: int = 3,
+    defender_skill_n: int = 3,
+    attacker_weapon_id: str | None = None,
+    defender_weapon_id: str | None = None,
+    attacker_weapon_grip: str | None = None,
+    defender_weapon_grip: str | None = None,
+    attacker_net_successes: int = 1,
+    defender_cornered: bool = False,
+    advance_clock: bool = True,
+    session_id: str = "default",
+) -> dict[str, Any]:
+    """Resolve one Rust Melee Engagement Beat (Posture, Measure, Reach, Exposure, Openings) and sync both combatants + table MeasureBand to the session Combat Tracker."""
+    from satya_ml.ai_gm.tools import advance_combat_tracker
+
+    att_env = _combat.compute_tactical_pool_dict(skill_c=14, skill_n=max(0, attacker_skill_n))
+    def_env = _combat.compute_tactical_pool_dict(skill_c=14, skill_n=max(0, defender_skill_n))
+    att_alloc = _triad_dict(attacker_triad, att_env["neutral_baseline_b"])
+    def_alloc = _triad_dict(defender_triad, def_env["neutral_baseline_b"])
+
+    att_snapshot: dict[str, Any] = {
+        "envelope": att_env,
+        "posture": attacker_posture,
+        "technique": attacker_technique,
+        "alloc": att_alloc,
+        "skill_level_n": max(0, attacker_skill_n),
+    }
+    if attacker_weapon_id is not None:
+        att_snapshot["weapon_id"] = attacker_weapon_id
+    if attacker_weapon_grip is not None:
+        att_snapshot["weapon_grip"] = attacker_weapon_grip
+
+    def_snapshot: dict[str, Any] = {
+        "envelope": def_env,
+        "posture": defender_posture,
+        "technique": defender_technique,
+        "alloc": def_alloc,
+        "skill_level_n": max(0, defender_skill_n),
+    }
+    if defender_weapon_id is not None:
+        def_snapshot["weapon_id"] = defender_weapon_id
+    if defender_weapon_grip is not None:
+        def_snapshot["weapon_grip"] = defender_weapon_grip
+
+    outcome = _combat.resolve_melee_engagement_beat(
+        {
+            "measure": measure_band,
+            "attacker_ground_role": attacker_ground_role,
+            "attacker_opening": attacker_opening,
+            "attacker_net_successes": attacker_net_successes,
+            "defender_cornered": defender_cornered,
+            "attacker": att_snapshot,
+            "defender": def_snapshot,
+        }
+    )
+
+    att_res = outcome.get("attacker_resolution") if isinstance(outcome.get("attacker_resolution"), dict) else {}
+    def_res = outcome.get("defender_resolution") if isinstance(outcome.get("defender_resolution"), dict) else {}
+    new_measure = str(outcome.get("new_measure") or measure_band)
+    att_opening = str(outcome.get("attacker_next_opening") or "none")
+    def_opening = str(outcome.get("defender_counter_opening") or "none")
+    att_tc = max(1, int(att_res.get("effective_tc") or 1))
+    legal = bool(outcome.get("legal", True))
+
+    advance_combat_tracker.invoke(
+        {
+            "tick_delta": att_tc if (advance_clock and legal) else None,
+            "entity_id": attacker_id,
+            "combat_mode": "melee",
+            "measure_band": new_measure,
+            "posture": attacker_posture,
+            "ground_role": attacker_ground_role,
+            "opening_tier": att_opening,
+            "active_technique": attacker_technique,
+            "triad_t": att_res.get("tempo", att_alloc["tempo"]),
+            "triad_c": att_res.get("control", att_alloc["control"]),
+            "triad_f": att_res.get("force", att_alloc["force"]),
+            "post_action_guard": att_res.get("post_action_guard"),
+            "commitment_exposure": att_res.get("commitment_exposure"),
+            "melee_weapon_id": attacker_weapon_id,
+            "weapon_grip": attacker_weapon_grip,
+            "session_id": session_id,
+        }
+    )
+    tracker = advance_combat_tracker.invoke(
+        {
+            "tick_delta": None,
+            "entity_id": defender_id,
+            "combat_mode": "melee",
+            "measure_band": new_measure,
+            "posture": defender_posture,
+            "opening_tier": def_opening,
+            "active_technique": defender_technique,
+            "triad_t": def_res.get("tempo", def_alloc["tempo"]),
+            "triad_c": def_res.get("control", def_alloc["control"]),
+            "triad_f": def_res.get("force", def_alloc["force"]),
+            "post_action_guard": def_res.get("post_action_guard"),
+            "commitment_exposure": def_res.get("commitment_exposure"),
+            "melee_weapon_id": defender_weapon_id,
+            "weapon_grip": defender_weapon_grip,
+            "session_id": session_id,
+        }
+    )
+    return {
+        "status": "resolved",
+        "legal": legal,
+        "new_measure": new_measure,
+        "attacker_next_opening": att_opening,
+        "defender_counter_opening": def_opening,
+        "outcome": outcome,
+        "tracker": tracker,
+    }

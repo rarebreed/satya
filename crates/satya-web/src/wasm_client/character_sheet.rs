@@ -41,16 +41,21 @@ thread_local! {
 }
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_engine::{
-    AcuteMentalTraumaTier, AptitudeCode, ArmorProfileId, CarrySlotKind, CharacterAptitudes,
-    CharacterCharacteristics, CharacteristicCode, ConditionImpact, ConditionSource, DebtTier,
+    AcuteMentalTraumaTier, AmmoCaliberId, AmmoContainerKind, AptitudeCode, ArmorProfileId,
+    BulletConstructionKind, CarrySlotKind, CharacterAptitudes, CharacterCharacteristics,
+    CharacteristicCode, ConditionImpact, ConditionSource, DebtTier, FirearmModConfig,
     HemorrhageGrade, HitLocationId, LoadBearingCategory, LoadBearingRigId, LoadoutCarrySummary,
-    LoadoutItemInput, MeleeWeaponId, MoraleState, PhysiologicalStatusCondition, SkillAccessTier,
-    SocialWoundKind, StructuralWoundTier, TacticalPoolEnvelope, TacticalPoolParams, Triad,
+    LoadoutItemInput, MeleeWeaponId, ModifiedFirearmEvaluation, MoraleState, MuzzleDeviceType,
+    PhysiologicalStatusCondition, SkillAccessTier, SocialWoundKind, StructuralWoundTier,
+    StructuredAmmoId, TacticalPoolEnvelope, TacticalPoolParams, Triad, WeaponAccessoryId,
     accumulate_exertion_marks, build_amara_okafor_lifepath, build_linnea_cho_lifepath,
-    build_mateo_vance_lifepath, build_priya_nair_lifepath, compute_lifepath_baseline_from_config,
-    compute_tactical_pool, evaluate_acute_mental_trauma, evaluate_blood_loss_progression,
-    evaluate_fatigue_level, evaluate_loadout_summary, evaluate_physiological_status_conditions,
-    initialize_universal_talents, lookup_field_gear_carry_defaults, resolve_hit_location_d20,
+    build_mateo_vance_lifepath, build_priya_nair_lifepath, compatible_ammo_containers_for_caliber,
+    compute_lifepath_baseline_from_config, compute_tactical_pool,
+    default_ammo_container_for_firearm_category, default_bullet_kind_for_ammo_profile,
+    evaluate_acute_mental_trauma, evaluate_blood_loss_progression, evaluate_fatigue_level,
+    evaluate_loadout_summary, evaluate_modified_firearm_preset,
+    evaluate_physiological_status_conditions, initialize_universal_talents,
+    lookup_field_gear_carry_defaults, platform_size_for_firearm_category, resolve_hit_location_d20,
 };
 pub use satya_engine::{
     BoneFractureStatus, CANONICAL_FIREARM_PRESETS, EXPANDED_FIELD_GEAR_CATALOG, FieldGearItem,
@@ -216,11 +221,18 @@ pub struct CharacterSheetState {
     pub section_filter: String,
     pub skill_tree_filter: String,
     pub skills_trained_only: bool,
+    pub talents_non_one_only: bool,
     pub characteristics: CharacterCharacteristics,
     pub aptitudes: CharacterAptitudes,
     pub skills: BTreeMap<satya_schema::SkillId, usize>,
     pub equipped_ranged_ids: Vec<String>,
+    pub firearm_mods: BTreeMap<String, FirearmModConfig>,
+    pub expanded_firearm_mod_id: Option<String>,
     pub ballistic_range_m: f64,
+    pub ammo_picker_caliber: AmmoCaliberId,
+    pub ammo_picker_container: AmmoContainerKind,
+    pub ammo_picker_bullet: BulletConstructionKind,
+    pub ammo_picker_qty: u32,
     pub equipped_melee: Vec<MeleeWeaponId>,
     pub equipped_armor: Vec<ArmorProfileId>,
     pub field_gear: Vec<FieldGearItem>,
@@ -286,11 +298,18 @@ impl CharacterSheetState {
             section_filter: "ALL".to_string(),
             skill_tree_filter: "ALL".to_string(),
             skills_trained_only: true,
+            talents_non_one_only: false,
             characteristics: CharacterCharacteristics::default(),
             aptitudes: CharacterAptitudes::default(),
             skills: initialize_universal_talents(),
             equipped_ranged_ids: Vec::new(),
+            firearm_mods: BTreeMap::new(),
+            expanded_firearm_mod_id: None,
             ballistic_range_m: 25.0,
+            ammo_picker_caliber: AmmoCaliberId::Parabellum9x19,
+            ammo_picker_container: AmmoContainerKind::HandgunMag,
+            ammo_picker_bullet: BulletConstructionKind::FmjBall,
+            ammo_picker_qty: 2,
             equipped_melee: Vec::new(),
             equipped_armor: Vec::new(),
             field_gear: Vec::new(),
@@ -652,11 +671,18 @@ impl CharacterSheetState {
                     section_filter: "ALL".to_string(),
                     skill_tree_filter: "ALL".to_string(),
                     skills_trained_only: true,
+                    talents_non_one_only: false,
                     characteristics: chars,
                     aptitudes,
                     skills,
                     equipped_ranged_ids: vec!["hk416_carbine_556".to_string(), "sig_p320_9mm".to_string()],
+                    firearm_mods: BTreeMap::new(),
+                    expanded_firearm_mod_id: None,
                     ballistic_range_m: 25.0,
+                    ammo_picker_caliber: AmmoCaliberId::Parabellum9x19,
+                    ammo_picker_container: AmmoContainerKind::HandgunMag,
+                    ammo_picker_bullet: BulletConstructionKind::FmjBall,
+                    ammo_picker_qty: 2,
                     equipped_melee: vec![
                         MeleeWeaponId::CombatKnifeKarambitShiv,
                         MeleeWeaponId::UnarmedJabLowKickClinchKnee,
@@ -772,11 +798,18 @@ impl CharacterSheetState {
             section_filter: "ALL".to_string(),
             skill_tree_filter: "ALL".to_string(),
             skills_trained_only: true,
+            talents_non_one_only: false,
             characteristics: lp.characteristics,
             aptitudes: lp.aptitudes,
             skills: lp.skills,
             equipped_ranged_ids: ranged_ids,
+            firearm_mods: BTreeMap::new(),
+            expanded_firearm_mod_id: None,
             ballistic_range_m: 25.0,
+            ammo_picker_caliber: AmmoCaliberId::Parabellum9x19,
+            ammo_picker_container: AmmoContainerKind::HandgunMag,
+            ammo_picker_bullet: BulletConstructionKind::FmjBall,
+            ammo_picker_qty: 2,
             equipped_melee: melee,
             equipped_armor: armor,
             field_gear: Self::gear_from_ids(gear_ids),
@@ -877,18 +910,33 @@ impl CharacterSheetState {
         );
 
         for r_id in &self.equipped_ranged_ids {
-            if let Some(spec) = lookup_firearm_preset(r_id) {
+            if let Some(eval) = self.evaluate_equipped_firearm(r_id, self.ballistic_range_m) {
                 let item_key = CarryItemKey::Ranged(r_id);
                 let (default_slot, default_container) =
-                    self.default_ranged_carry(spec.overall_length_cm);
+                    self.default_ranged_carry(eval.folded_oal_cm);
+                let mods_summary = self
+                    .firearm_mods
+                    .get(r_id)
+                    .filter(|m| !m.is_empty())
+                    .map(FirearmModConfig::format_summary);
+                let subtitle = match mods_summary {
+                    Some(summary) if !summary.is_empty() => format!(
+                        "{} · {:.0}cm · {}",
+                        eval.effective_spec.ammo.name, eval.folded_oal_cm, summary
+                    ),
+                    _ => format!(
+                        "{} · {:.0}cm",
+                        eval.effective_spec.ammo.name, eval.folded_oal_cm
+                    ),
+                };
                 out.push(CarriedItemEntry {
                     key: item_key.format_key(),
                     item_key,
                     category_label: "Firearm",
-                    name: spec.name.to_string(),
-                    subtitle: format!("{} · {:.0}cm", spec.ammo.name, spec.overall_length_cm),
-                    unit_mass_kg: spec.loaded_weight_kg,
-                    length_cm: spec.overall_length_cm,
+                    name: eval.effective_spec.name.to_string(),
+                    subtitle,
+                    unit_mass_kg: eval.total_loaded_mass_kg,
+                    length_cm: eval.folded_oal_cm,
                     default_slot,
                     default_container,
                     fixed_quantity_one: false,
@@ -1367,6 +1415,10 @@ impl CharacterSheetState {
             }
             "remove_ranged" => {
                 self.equipped_ranged_ids.retain(|x| x != id);
+                self.firearm_mods.remove(id);
+                if self.expanded_firearm_mod_id.as_deref() == Some(id) {
+                    self.expanded_firearm_mod_id = None;
+                }
                 self.carry_placements
                     .remove(&CarryItemKey::Ranged(id).format_key());
             }
@@ -1532,6 +1584,166 @@ impl CharacterSheetState {
         self.carry_placements
             .insert(key, CarryPlacementState::new(slot, container));
     }
+
+    /// Evaluates an equipped firearm preset together with any user-configured modifications at `distance_m`.
+    #[must_use]
+    pub fn evaluate_equipped_firearm(
+        &self,
+        ranged_id: &str,
+        distance_m: f64,
+    ) -> Option<ModifiedFirearmEvaluation> {
+        let base = lookup_firearm_preset(ranged_id)?;
+        let mods = self.firearm_mods.get(ranged_id).cloned().unwrap_or_default();
+        Some(evaluate_modified_firearm_preset(base, &mods, distance_m))
+    }
+
+    /// Toggles the inline firearm modification drawer for `ranged_id` in Section 4B.
+    pub fn toggle_firearm_mods_panel(&mut self, ranged_id: &str) {
+        let trimmed = ranged_id.trim();
+        if trimmed.is_empty() || self.expanded_firearm_mod_id.as_deref() == Some(trimmed) {
+            self.expanded_firearm_mod_id = None;
+        } else {
+            self.expanded_firearm_mod_id = Some(trimmed.to_string());
+        }
+    }
+
+    /// Updates muzzle device, cartridge load, or rail accessories for an equipped firearm.
+    pub fn apply_firearm_mod_mutation(&mut self, ranged_id: &str, action: &str, value: &str) {
+        let id = ranged_id.trim();
+        let Some(base) = lookup_firearm_preset(id) else {
+            return;
+        };
+        let act = action.trim().to_ascii_lowercase();
+        let val = value.trim();
+        if act == "reset" {
+            self.firearm_mods.remove(id);
+            return;
+        }
+
+        let entry = self.firearm_mods.entry(id.to_string()).or_default();
+        match act.as_str() {
+            "muzzle" => {
+                entry.muzzle_device = if val.eq_ignore_ascii_case("STOCK") || val.is_empty() {
+                    None
+                } else {
+                    MuzzleDeviceType::from_code_str(val)
+                };
+            }
+            "ammo_load" => {
+                entry.ammo_load = if val.eq_ignore_ascii_case("STOCK") || val.is_empty() {
+                    None
+                } else {
+                    BulletConstructionKind::from_code_str(val)
+                };
+            }
+            "toggle_accessory" => {
+                if let Some(acc) = WeaponAccessoryId::from_code_str(val) {
+                    if let Some(pos) = entry.accessories.iter().position(|&x| x == acc) {
+                        entry.accessories.remove(pos);
+                    } else {
+                        let platform = platform_size_for_firearm_category(base.category());
+                        let rail = platform.defaults().default_rail_system;
+                        let slot = acc.spec().slot;
+                        let limit = rail.effective_slot_limits(platform)[slot as usize];
+                        if limit == 1 {
+                            entry.accessories.retain(|x| x.spec().slot != slot);
+                        }
+                        entry.accessories.push(acc);
+                    }
+                }
+            }
+            _ => {}
+        }
+        if entry.is_empty() {
+            self.firearm_mods.remove(id);
+        }
+    }
+
+    /// Updates the structured ammunition builder controls (`caliber`, `container`, `bullet`, `qty`).
+    pub fn update_ammo_picker(&mut self, field: &str, value: &str) {
+        let f = field.trim().to_ascii_lowercase();
+        let v = value.trim();
+        match f.as_str() {
+            "caliber" => {
+                if let Some(cal) = AmmoCaliberId::from_code_str(v) {
+                    self.ammo_picker_caliber = cal;
+                    let compat = compatible_ammo_containers_for_caliber(cal);
+                    if !compat.contains(&self.ammo_picker_container)
+                        && let Some(&first) = compat.first()
+                    {
+                        self.ammo_picker_container = first;
+                    }
+                }
+            }
+            "container" => {
+                if let Some(cont) = AmmoContainerKind::from_code_str(v) {
+                    let compat = compatible_ammo_containers_for_caliber(self.ammo_picker_caliber);
+                    if compat.contains(&cont) {
+                        self.ammo_picker_container = cont;
+                    }
+                }
+            }
+            "bullet" => {
+                if let Some(bul) = BulletConstructionKind::from_code_str(v) {
+                    self.ammo_picker_bullet = bul;
+                }
+            }
+            "qty" => {
+                self.ammo_picker_qty = v.parse::<u32>().unwrap_or(1).clamp(1, 20);
+            }
+            _ => {}
+        }
+    }
+
+    /// Adds or increments a structured ammunition pack (`ammo:<caliber>:<container>:<bullet>`) in carried gear.
+    pub fn add_structured_ammo_pack(&mut self, ammo_id: StructuredAmmoId, qty: u32) {
+        let add_qty = qty.clamp(1, 99);
+        let id_str = ammo_id.format_id();
+        let key = CarryItemKey::Gear(&id_str).format_key();
+        if self.field_gear.iter().any(|g| g.id == id_str) {
+            self.ensure_default_carry_placements();
+            if let Some(p) = self.carry_placements.get_mut(&key) {
+                p.quantity = p.quantity.saturating_add(add_qty).clamp(1, 99);
+            }
+        } else if let Some(item) = lookup_field_gear_preset(&id_str) {
+            self.field_gear.push(item);
+            self.ensure_default_carry_placements();
+            if let Some(p) = self.carry_placements.get_mut(&key) {
+                p.quantity = add_qty;
+            }
+        }
+    }
+
+    /// Quick-adds 1 matching magazine / speedloader / shell card for an equipped firearm.
+    pub fn quick_add_ammo_for_firearm(&mut self, ranged_id: &str) {
+        let Some(spec) = lookup_firearm_preset(ranged_id) else {
+            return;
+        };
+        let caliber = spec.ammo.caliber_id;
+        let preferred_cont = default_ammo_container_for_firearm_category(spec.category());
+        let compat = compatible_ammo_containers_for_caliber(caliber);
+        let container = if compat.contains(&preferred_cont) {
+            preferred_cont
+        } else {
+            compat.first().copied().unwrap_or(preferred_cont)
+        };
+        let bullet = self
+            .firearm_mods
+            .get(ranged_id)
+            .and_then(|m| m.ammo_load)
+            .unwrap_or_else(|| default_bullet_kind_for_ammo_profile(&spec.ammo));
+        self.ammo_picker_caliber = caliber;
+        self.ammo_picker_container = container;
+        self.ammo_picker_bullet = bullet;
+        self.add_structured_ammo_pack(
+            StructuredAmmoId {
+                caliber,
+                container,
+                bullet,
+            },
+            1,
+        );
+    }
 }
 
 /// Formats `<option>` elements for `#char-sheet-preset-select` from `saved_vault_list` only.
@@ -1691,6 +1903,15 @@ pub fn satya_char_sheet_set_skill_filter(tree_code: String, trained_only: bool) 
     with_state_mut(|st| {
         st.character_sheet.skill_tree_filter = tree_code.trim().to_ascii_uppercase();
         st.character_sheet.skills_trained_only = trained_only;
+    });
+    render_character_sheet();
+}
+
+/// Toggles whether the Universal Innate Talents table shows only talents with `N != 1` on the Character Sheet.
+#[wasm_bindgen]
+pub fn satya_char_sheet_set_talents_non_one_only(non_one_only: bool) {
+    with_state_mut(|st| {
+        st.character_sheet.talents_non_one_only = non_one_only;
     });
     render_character_sheet();
 }
@@ -1976,4 +2197,62 @@ pub fn satya_char_sheet_open_assets_vault() {
     if should_refresh {
         crate::wasm_client::character_sheet_vault::refresh_character_vault(false);
     }
+}
+
+/// Toggles the inline firearm modification drawer for `ranged_id` in Section 4B.
+#[wasm_bindgen]
+pub fn satya_char_sheet_toggle_firearm_mods(ranged_id: String) {
+    with_state_mut(|st| {
+        st.character_sheet.toggle_firearm_mods_panel(&ranged_id);
+    });
+    render_character_sheet();
+}
+
+/// Updates muzzle device, loaded bullet construction, or rail accessory for an equipped firearm.
+#[wasm_bindgen]
+pub fn satya_char_sheet_update_firearm_mod(ranged_id: String, action: String, value: String) {
+    with_state_mut(|st| {
+        st.character_sheet
+            .apply_firearm_mod_mutation(&ranged_id, &action, &value);
+    });
+    render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
+}
+
+/// Updates the structured ammunition builder fields (`"caliber"`, `"container"`, `"bullet"`, `"qty"`).
+#[wasm_bindgen]
+pub fn satya_char_sheet_update_ammo_picker(field: String, value: String) {
+    with_state_mut(|st| {
+        st.character_sheet.update_ammo_picker(&field, &value);
+    });
+    render_character_sheet();
+}
+
+/// Adds the currently selected structured ammunition packs to carried equipment.
+#[wasm_bindgen]
+pub fn satya_char_sheet_add_structured_ammo() {
+    with_state_mut(|st| {
+        let ammo_id = StructuredAmmoId {
+            caliber: st.character_sheet.ammo_picker_caliber,
+            container: st.character_sheet.ammo_picker_container,
+            bullet: st.character_sheet.ammo_picker_bullet,
+        };
+        let qty = st.character_sheet.ammo_picker_qty;
+        st.character_sheet.add_structured_ammo_pack(ammo_id, qty);
+    });
+    render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
+}
+
+/// Quick-adds 1 matching magazine / speedloader / shell card for an equipped firearm.
+#[wasm_bindgen]
+pub fn satya_char_sheet_quick_add_firearm_ammo(ranged_id: String) {
+    with_state_mut(|st| {
+        st.character_sheet.quick_add_ammo_for_firearm(&ranged_id);
+    });
+    render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_to_roller_and_tracker();
+    crate::wasm_client::character_sheet_vault::schedule_session_character_autosave();
 }

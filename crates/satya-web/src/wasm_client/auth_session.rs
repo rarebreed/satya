@@ -4,9 +4,9 @@
 use crate::wasm_client::chat_and_ttrpg::{append_system_notice, sync_gm_context_button_visibility};
 use crate::wasm_client::dom::{
     COOKIE_AUTH_SENTINEL_PREFIX, escape_html, escape_js_single_quoted_attr, fetch_json,
-    get_element, input_checked, input_value, local_storage_remove, local_storage_set,
-    select_value, set_button_disabled, set_class, set_display, set_feedback, set_html,
-    set_input_checked, set_input_value, set_select_value, set_text, window,
+    get_element, input_checked, input_value, local_storage_remove, select_value,
+    session_storage_remove, session_storage_set, set_button_disabled, set_class, set_display,
+    set_feedback, set_html, set_input_checked, set_input_value, set_select_value, set_text, window,
 };
 use crate::wasm_client::notebook::{render_combat_tracker, sync_google_auth_status_from_server};
 use crate::wasm_client::options::{
@@ -15,7 +15,7 @@ use crate::wasm_client::options::{
 };
 use crate::wasm_client::session_persistence::{
     ACTIVE_SESSION_STORAGE_KEY, AUTH_TOKEN_STORAGE_KEY, PersistedActiveSessionRef,
-    replay_session_history_snapshot, satya_refresh_saved_sessions,
+    TAB_AUTH_ACTIVE_STORAGE_KEY, replay_session_history_snapshot, satya_refresh_saved_sessions,
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
 use crate::wasm_client::telemetry::satya_refresh_metrics;
@@ -404,6 +404,8 @@ pub(crate) fn apply_auth_success(data: AuthSuccessResponse) {
     }
 
     local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
+    local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+    session_storage_set(TAB_AUTH_ACTIVE_STORAGE_KEY, "1");
     let cookie_sentinel = format!("{COOKIE_AUTH_SENTINEL_PREFIX}{}", data.user_id);
     let mut stored_user = data;
     stored_user.auth_token.clear();
@@ -596,12 +598,13 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
         ),
     );
 
+    local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
     if let Ok(active_json) = serde_json::to_string(&PersistedActiveSessionRef {
         session_id: data.session_id.clone(),
         join_token: Some(data.join_token.clone()),
         role: Some(data.self_participant.role),
     }) {
-        local_storage_set(ACTIVE_SESSION_STORAGE_KEY, &active_json);
+        session_storage_set(ACTIVE_SESSION_STORAGE_KEY, &active_json);
     }
 
     let session_mode = data.session_mode;
@@ -623,6 +626,7 @@ pub(crate) fn enter_session(data: SessionEnterResponse) {
         st.ws_conn.connect_generation = st.ws_conn.connect_generation.wrapping_add(1);
         st.ws_conn.opened_at_ms = None;
         st.combat_combatants.clear();
+        st.combat_workbench.reset_targeting();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = initial_can_see_secrets;
         st.ai_rally_paused = false;
@@ -762,6 +766,7 @@ pub fn cleanup_client_session_state() {
         st.ws_conn.connect_generation = st.ws_conn.connect_generation.wrapping_add(1);
         st.ws_conn.opened_at_ms = None;
         st.combat_combatants.clear();
+        st.combat_workbench.reset_targeting();
         st.solo_spoiler_shield = false;
         st.viewer_can_see_gm_secrets = false;
         st.ai_rally_paused = false;
@@ -852,6 +857,7 @@ pub fn satya_leave_session() {
         }
 
         local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+        session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
         cleanup_client_session_state();
         satya_refresh_saved_sessions();
         crate::wasm_client::campaigns_directory::satya_refresh_my_campaigns();
@@ -919,6 +925,8 @@ pub fn satya_logout() {
 
         local_storage_remove(AUTH_TOKEN_STORAGE_KEY);
         local_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
+        session_storage_remove(TAB_AUTH_ACTIVE_STORAGE_KEY);
+        session_storage_remove(ACTIVE_SESSION_STORAGE_KEY);
         cleanup_client_session_state();
         crate::wasm_client::campaigns_directory::disconnect_notifications_websocket();
         with_state_mut(|st| {

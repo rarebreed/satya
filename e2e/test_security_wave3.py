@@ -104,6 +104,6 @@ def test_wave3_xss_escaped_display_and_session_leave_cleanup(
     # Leave session and verify client active state is cleaned up
     gm.page.evaluate("() => window.satyaLeaveSession()")
     gm.page.wait_for_function(
-        "() => localStorage.getItem('satya.session.active') === null",
+        "() => sessionStorage.getItem('satya.session.active') === null && localStorage.getItem('satya.session.active') === null",
         timeout=10_000,
     )

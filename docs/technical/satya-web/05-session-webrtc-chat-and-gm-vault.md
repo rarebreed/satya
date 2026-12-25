@@ -67,17 +67,17 @@ flowchart TD
 | **`TTRPG_GM_AI`** | `GM` Seat | **Co-Pilot** | Human GM retains full table authority while invoking the LangGraph AI GM (`@gm` / whisper co-pilot) for rules lookups, NPC dialogue drafts, and pacing cues. |
 | **`TTRPG_AI_GM`** | None (`HOST`) | **Autonomous GM** | Solo or co-op player party run autonomously by the LangGraph AI GM (`src/satya_ml/ai_gm/`), auto-adjudicating actions, rolls, NPCs, and scene transitions. |
 
-Authentication separates long-lived account identity from ephemeral room admission via **two distinct bearer tokens**:
+Authentication separates account identity from ephemeral room admission via **two distinct tokens**:
 
-1. **Account Session Token (`satya_tok_<uuid>`)**: Issued by `POST /api/auth/register`, `POST /api/auth/login`, or `POST /api/auth/google`; stored in `localStorage["satya.auth.token"]` (`STORAGE_KEY_AUTH_TOKEN`) and sent via `Authorization: Bearer satya_tok_...` on authenticated REST calls.
-2. **Scoped Room Join Token (`join_<uuid>`)**: Issued by `POST /api/sessions`, `POST /api/sessions/join`, or `POST /api/sessions/resume`; persisted inside `PersistedActiveSessionRef` (`localStorage["satya.session.active"]`) alongside `session_id`, `invite_code`, `role`, and `session_mode`. Used exclusively to authenticate `/ws/session?join_token=join_...`.
+1. **Account Session Cookie (`satya_session`, `satya_tok_<uuid>`)**: Issued by `POST /api/auth/register` and `POST /api/auth/login` as a **browser-session-only** `HttpOnly; SameSite=Lax; Path=/` cookie (no `Max-Age`/`Expires`, plus `Secure` over HTTPS). Never stored in `localStorage` or echoed to JS by `GET /api/auth/me`.
+2. **Scoped Room Join Token (`join_<uuid>`)**: Issued by `POST /api/sessions`, `POST /api/sessions/join`, or `POST /api/sessions/resume`; persisted inside tab-scoped `PersistedActiveSessionRef` (`sessionStorage["satya.session.active"]`) alongside `session_id` and `role`. Used to exchange for a single-use WebSocket ticket (`POST /api/ws/ticket`) for `/ws/session?ticket=wst_...`.
 
 ### 1.3 Boot Auto-Restore, Roster Rendering & Sequence-Sorted Bubble-Only Replay (`session_persistence.rs`)
 
-On Wasm startup, `restore_saved_auth_and_session()` executes a two-phase non-blocking recovery:
+On Wasm startup, `restore_saved_auth_and_session()` executes a tab-scoped two-phase non-blocking recovery:
 
-1. **Account Verification**: Reads `satya.auth.token` and calls `GET /api/auth/me`. If expired (`401`), clears stale storage cleanly; if valid, hydrates `AccountUserProfile` (including `AccountRole::Admin` visibility gates for the Apache Iggy tab).
-2. **Active Room Resume**: If `satya.session.active` is present (and URL `?invite=` does not override it), posts `session_id` to `POST /api/sessions/resume`, receives a fresh `join_<uuid>` plus `SessionHistorySnapshot`, transitions `#lobby-overlay` → `#workspace-shell`, opens `/ws/session`, and invokes `replay_session_history_snapshot()`.
+1. **Tab Gate & Account Verification**: Scrubs legacy `localStorage` auth/session keys and checks `sessionStorage["satya.auth.tab_active"] == "1"`. New tabs or freshly opened browser windows lack this marker and immediately stop at `#auth-card` without calling `GET /api/auth/me`. On a same-tab refresh, it calls `GET /api/auth/me` (authenticated by the `HttpOnly` `satya_session` cookie). If expired (`401`), clears `sessionStorage` cleanly; if valid, hydrates `UserAccount` (including `AccountRole::Admin` visibility gates for the Apache Iggy tab).
+2. **Active Room Resume**: If `sessionStorage["satya.session.active"]` is present, posts `session_id` to `POST /api/sessions/resume`, receives a fresh `join_<uuid>` plus `SessionHistorySnapshot`, transitions `#session-card` → `#workspace-panel`, opens `/ws/session`, and invokes `replay_session_history_snapshot()`.
 
 Key invariants of `session_persistence.rs`, `menu.rs`, and `options.rs`:
 

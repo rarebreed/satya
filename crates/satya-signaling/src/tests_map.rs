@@ -1742,6 +1742,7 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
                 grid_y: Some(8),
                 zone_label: Some("Vent".to_string()),
                 visibility: MessageVisibility::GmOnly,
+                ..Default::default()
             });
     }
 
@@ -1758,6 +1759,12 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
                     entity_id: Some(p1_auth.user_id.clone()),
                     fatigue_level: Some(2),
                     wound_shock: Some(1),
+                    posture: Some("defensive".to_string()),
+                    ground_role: Some("standing".to_string()),
+                    active_technique: Some("parry".to_string()),
+                    triad_t: Some(5),
+                    triad_c: Some(8),
+                    triad_f: Some(4),
                     ..Default::default()
                 })
                 .unwrap(),
@@ -1778,6 +1785,12 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
         .expect("player combatant entry present");
     assert_eq!(self_entry.fatigue_level, 2);
     assert_eq!(self_entry.wound_shock, 1);
+    assert_eq!(self_entry.posture.as_deref(), Some("defensive"));
+    assert_eq!(self_entry.ground_role.as_deref(), Some("standing"));
+    assert_eq!(self_entry.active_technique.as_deref(), Some("parry"));
+    assert_eq!(self_entry.triad_t, Some(5));
+    assert_eq!(self_entry.triad_c, Some(8));
+    assert_eq!(self_entry.triad_f, Some(4));
     assert!(
         p1_tracker
             .combatants
@@ -1803,6 +1816,18 @@ async fn test_combat_tracker_player_self_condition_sync_and_rbac() {
         satya_schema::UpdateCombatTrackerRequest {
             entity_id: Some("hidden-stalker".to_string()),
             fatigue_level: Some(4),
+            ..Default::default()
+        },
+        satya_schema::UpdateCombatTrackerRequest {
+            entity_id: Some(p1_auth.user_id.clone()),
+            combat_mode: Some("ranged".to_string()),
+            fatigue_level: Some(2),
+            ..Default::default()
+        },
+        satya_schema::UpdateCombatTrackerRequest {
+            entity_id: Some(p1_auth.user_id.clone()),
+            measure_band: Some("clinch".to_string()),
+            posture: Some("aggressive".to_string()),
             ..Default::default()
         },
     ] {

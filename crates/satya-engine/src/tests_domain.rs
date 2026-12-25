@@ -4462,3 +4462,86 @@ fn test_morale_states_affect_ooda_d_cog_and_pivot() {
     assert_eq!(drilled_steady.effective_tc_decide, 2);
     assert_eq!(drilled_broken.effective_tc_decide, 3);
 }
+
+#[test]
+fn test_structured_ammunition_by_caliber_and_weapon_type_and_firearm_mods() {
+    // 1. 5.7x28mm FN supports Handgun Mag (20 rd) vs PDW Mag (40 rd) vs Pocket Mag (12 rd) vs Reserve Box (50 rd)
+    let compat_57 = compatible_ammo_containers_for_caliber(AmmoCaliberId::Fn57x28);
+    assert!(compat_57.contains(&AmmoContainerKind::HandgunMag));
+    assert!(compat_57.contains(&AmmoContainerKind::PdwSmgMag));
+    assert!(compat_57.contains(&AmmoContainerKind::PocketPistolMag));
+    assert!(compat_57.contains(&AmmoContainerKind::LooseReserveBox));
+
+    let fn57_handgun_id = StructuredAmmoId {
+        caliber: AmmoCaliberId::Fn57x28,
+        container: AmmoContainerKind::HandgunMag,
+        bullet: BulletConstructionKind::ArmorPiercingAp,
+    };
+    let fn57_handgun_str = fn57_handgun_id.format_id();
+    assert_eq!(fn57_handgun_str, "ammo:fn57x28:HANDGUN_MAG:ARMOR_PIERCING_AP");
+    assert_eq!(StructuredAmmoId::parse(&fn57_handgun_str), Some(fn57_handgun_id));
+    let fn57_handgun_item = lookup_field_gear_preset(&fn57_handgun_str).expect("5.7 handgun ammo resolves");
+    assert_eq!(fn57_handgun_item.category, "Ammunition");
+    assert!(fn57_handgun_item.name.contains("20-rd"));
+    assert_eq!(
+        lookup_field_gear_carry_defaults(&fn57_handgun_str).1,
+        CarrySlotKind::DutyBeltPouchOrClip
+    );
+
+    let fn57_pdw_id = StructuredAmmoId {
+        caliber: AmmoCaliberId::Fn57x28,
+        container: AmmoContainerKind::PdwSmgMag,
+        bullet: BulletConstructionKind::ArmorPiercingAp,
+    };
+    let fn57_pdw_item = lookup_field_gear_preset(&fn57_pdw_id.format_id()).expect("5.7 PDW ammo resolves");
+    assert!(fn57_pdw_item.name.contains("40-rd"));
+    assert!(fn57_pdw_item.mass_kg > fn57_handgun_item.mass_kg);
+    assert_eq!(
+        lookup_field_gear_carry_defaults(&fn57_pdw_id.format_id()).1,
+        CarrySlotKind::ChestRigMagOrAdminPouch
+    );
+
+    // 2. 9x19mm spans Handgun, PDW/SMG, Carbine, Pocket, and Reserve Box; 12ga & .357 resolve cleanly
+    let compat_9 = compatible_ammo_containers_for_caliber(AmmoCaliberId::Parabellum9x19);
+    assert!(compat_9.contains(&AmmoContainerKind::HandgunMag));
+    assert!(compat_9.contains(&AmmoContainerKind::PdwSmgMag));
+    assert!(compat_9.contains(&AmmoContainerKind::CarbineRifleMag));
+    let sg_card = StructuredAmmoId {
+        caliber: AmmoCaliberId::Gauge12,
+        container: AmmoContainerKind::ShotgunShellCard,
+        bullet: BulletConstructionKind::FmjBall,
+    };
+    assert_eq!(
+        lookup_field_gear_carry_defaults(&sg_card.format_id()).1,
+        CarrySlotKind::BandolierOrAmmoCarrier
+    );
+    let rev_357 = StructuredAmmoId {
+        caliber: AmmoCaliberId::Magnum357,
+        container: AmmoContainerKind::RevolverSpeedloader,
+        bullet: BulletConstructionKind::HollowPointJhp,
+    };
+    assert!(lookup_field_gear_preset(&rev_357.format_id()).is_some());
+
+    // 3. Firearm modifications on FN Five-seveN Mk3 (suppressor + subsonic + RMR + light/laser combo)
+    let base_57 = lookup_firearm_preset("fn_fiveseven_mk3_57").expect("fn_fiveseven_mk3_57 preset");
+    let stock_eval = evaluate_modified_firearm_preset(base_57, &FirearmModConfig::default(), 25.0);
+    let mods = FirearmModConfig {
+        muzzle_device: Some(MuzzleDeviceType::SoundSuppressor),
+        ammo_load: Some(BulletConstructionKind::SubsonicHeavy),
+        accessories: vec![
+            WeaponAccessoryId::MicroRedDotReflex,
+            WeaponAccessoryId::PistolLightLaserCombo,
+        ],
+    };
+    let encoded = mods.encode_carry_notes().expect("non-empty mods encode");
+    assert_eq!(FirearmModConfig::decode_carry_notes(Some(&encoded)), Some(mods.clone()));
+
+    let mod_eval = evaluate_modified_firearm_preset(base_57, &mods, 25.0);
+    assert!(mod_eval.mount_warnings.is_empty());
+    assert!(mod_eval.total_loaded_mass_kg > stock_eval.total_loaded_mass_kg);
+    assert!(mod_eval.extended_oal_cm > stock_eval.extended_oal_cm);
+    assert!(mod_eval.effective_recoil_r <= stock_eval.effective_recoil_r);
+    assert!(mod_eval.combined_aim_delta_tool < 0);
+    assert!(mod_eval.combined_cqb_snap_delta_tool < 0);
+    assert!(mod_eval.ballistics.impact_energy_joules < stock_eval.ballistics.impact_energy_joules);
+}

@@ -170,13 +170,13 @@ pub fn is_request_https(state: &SignalingAppState, headers: &HeaderMap) -> bool 
     state.tls_enabled || forwarded_https
 }
 
-/// Builds a `Set-Cookie` header value setting the `HttpOnly` session cookie.
+/// Builds a `Set-Cookie` header value setting the browser-session-only `HttpOnly` cookie
+/// (omitting `Max-Age`/`Expires` so closing the browser discards the cookie).
 #[must_use]
-pub fn build_auth_cookie_header(token: &str, max_age_secs: i64, is_https: bool) -> HeaderValue {
+pub fn build_auth_cookie_header(token: &str, is_https: bool) -> HeaderValue {
     let secure_attr = if is_https { "; Secure" } else { "" };
     let cookie = format!(
-        "{AUTH_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{secure_attr}",
-        max_age_secs.max(0)
+        "{AUTH_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/{secure_attr}"
     );
     HeaderValue::from_str(&cookie)
         .unwrap_or_else(|_| HeaderValue::from_static("satya_session=; HttpOnly; Path=/; Max-Age=0"))
@@ -185,7 +185,12 @@ pub fn build_auth_cookie_header(token: &str, max_age_secs: i64, is_https: bool) 
 /// Builds a `Set-Cookie` header value clearing the `HttpOnly` session cookie.
 #[must_use]
 pub fn build_clear_auth_cookie_header(is_https: bool) -> HeaderValue {
-    build_auth_cookie_header("", 0, is_https)
+    let secure_attr = if is_https { "; Secure" } else { "" };
+    let cookie = format!(
+        "{AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{secure_attr}"
+    );
+    HeaderValue::from_str(&cookie)
+        .unwrap_or_else(|_| HeaderValue::from_static("satya_session=; HttpOnly; Path=/; Max-Age=0"))
 }
 
 /// Extracts the `satya_session` cookie value from HTTP `Cookie` headers.

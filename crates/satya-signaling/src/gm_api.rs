@@ -514,9 +514,7 @@ pub(crate) async fn apply_pre_evaluated_combat_action(
                 next_action_tick: Some(next_tick),
                 fatigue_level: Some(input.fatigue_level.max(0)),
                 wound_shock: Some(input.wound_shock_index.round() as i32),
-                grid_x: None,
-                grid_y: None,
-                zone_label: None,
+                ..Default::default()
             },
         )
         .await

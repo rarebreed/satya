@@ -48,7 +48,10 @@ from satya_ml.ai_gm.models import (
     reset_session_usage,
     verify_provider_credentials,
 )
-from satya_ml.ai_gm.npc_psyche_combat import evaluate_npc_morale_or_trigger
+from satya_ml.ai_gm.npc_psyche_combat import (
+    evaluate_npc_morale_or_trigger,
+    resolve_melee_exchange_and_sync,
+)
 from satya_ml.ai_gm.tech_and_tradecraft import (
     evaluate_part5_clamping_or_political_economy,
     reset_tech_and_tradecraft_state,
@@ -119,6 +122,7 @@ __all__ = [
     "resolve_contact_cover_or_safehouse",
     "resolve_ew_drone_or_engineering",
     "resolve_explosive_vehicle_or_hazard",
+    "resolve_melee_exchange_and_sync",
     "resolve_stealth_surveillance_or_forensics",
     "set_session_map",
     "strip_ephemeral_lore_context",

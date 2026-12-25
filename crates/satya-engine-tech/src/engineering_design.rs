@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::loadout_carry::CarrySlotKind;
 use satya_engine_combat::ballistics::{
     AmmoCaliberId, AmmunitionProfile, BarrelMountingType, CenterOfGravityProfile,
-    FirearmActionType, GranularBallisticsEvaluation, GranularFirearmSpec, MuzzleDeviceType,
-    WeaponFeedType, evaluate_granular_firearm_ballistics,
+    FirearmActionType, FirearmCategory, GranularBallisticsEvaluation, GranularFirearmSpec,
+    MuzzleDeviceType, WeaponFeedType, evaluate_granular_firearm_ballistics,
 };
 use satya_engine_combat::explosives_and_arsenal::TacticalOpticOrGearId;
 use satya_engine_core::primitives::BlackMarketRestrictionClass;
@@ -1678,16 +1678,29 @@ pub fn evaluate_weapon_with_accessories(
     )
 }
 
-/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size` and
-/// `rail_system`, validating Picatinny/M-LOK slot limits, CoG forward shift, folded OAL, and `[Access]`.
-pub fn evaluate_weapon_with_rail_accessories(
-    bp: &CustomFirearmBlueprint,
+struct RailAccessoryAggregate {
+    rail_slots_used: [u8; 5],
+    rail_slots_max: [u8; 5],
+    accessory_mass_kg: f64,
+    oal_delta_cm: f64,
+    folded_reduction_cm: f64,
+    combined_aim_delta_tool: i32,
+    combined_cqb_snap_delta_tool: i32,
+    recoil_reduction: i32,
+    grants_thermal_flir: bool,
+    has_emp_vulnerable_optics: bool,
+    has_smart_cuas_optic: bool,
+    acc_cost: i32,
+    access_class: BlackMarketRestrictionClass,
+    mount_warnings: Vec<String>,
+}
+
+fn aggregate_rail_accessories(
     platform_size: WeaponPlatformSize,
     rail_system: WeaponRailSystemKind,
     accessories: &[WeaponAccessoryId],
-    eval_range_m: f64,
-) -> CustomFirearmWithAccessoriesResult {
-    let base = build_custom_firearm_design(bp, eval_range_m);
+    base_access: BlackMarketRestrictionClass,
+) -> RailAccessoryAggregate {
     let defaults = platform_size.defaults();
     let rail_spec = rail_system.spec();
     let rail_slots_max = rail_system.effective_slot_limits(platform_size);
@@ -1705,7 +1718,7 @@ pub fn evaluate_weapon_with_rail_accessories(
     let mut has_smart_cuas_optic = false;
     let mut front_mounted_mass_kg = rail_spec.rail_mass_kg;
     let mut acc_cost = rail_spec.rail_cost_usd;
-    let mut access_class = base.access_class;
+    let mut access_class = base_access;
     let mut mount_warnings = Vec::new();
     let mut slot_counts = [0u8; 5];
 
@@ -1788,34 +1801,313 @@ pub fn evaluate_weapon_with_rail_accessories(
         cqb_penalties += 1;
     }
 
-    let extended_oal_cm = (base.spec.overall_length_cm + oal_delta_cm).max(12.0);
-    let folded_oal_cm = (extended_oal_cm - folded_reduction_cm).max(12.0);
-    let combined_aim_delta_tool = (best_top_aim + extra_aim_bonus.max(-2)).clamp(-6, 4);
-    let combined_cqb_snap_delta_tool = (best_cqb_snap + cqb_penalties).clamp(-4, 6);
-    let effective_recoil_r = (base.ballistics.base_recoil_r - recoil_reduction).max(1);
-    let total_loaded_mass_kg =
-        ((base.spec.loaded_weight_kg + accessory_mass_kg) * 100.0).round() / 100.0;
-
-    CustomFirearmWithAccessoriesResult {
-        total_cost_usd: base.estimated_cost_usd + acc_cost,
-        base,
-        platform_size,
-        rail_system,
+    RailAccessoryAggregate {
         rail_slots_used: slot_counts,
         rail_slots_max,
-        mounted_accessories: accessories.to_vec(),
         accessory_mass_kg: (accessory_mass_kg * 100.0).round() / 100.0,
-        total_loaded_mass_kg,
-        extended_oal_cm,
-        folded_oal_cm,
-        combined_aim_delta_tool,
-        combined_cqb_snap_delta_tool,
-        effective_recoil_r,
+        oal_delta_cm,
+        folded_reduction_cm,
+        combined_aim_delta_tool: (best_top_aim + extra_aim_bonus.max(-2)).clamp(-6, 4),
+        combined_cqb_snap_delta_tool: (best_cqb_snap + cqb_penalties).clamp(-4, 6),
+        recoil_reduction,
         grants_thermal_flir,
         has_emp_vulnerable_optics,
         has_smart_cuas_optic,
+        acc_cost,
         access_class,
         mount_warnings,
+    }
+}
+
+/// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size` and
+/// `rail_system`, validating Picatinny/M-LOK slot limits, CoG forward shift, folded OAL, and `[Access]`.
+pub fn evaluate_weapon_with_rail_accessories(
+    bp: &CustomFirearmBlueprint,
+    platform_size: WeaponPlatformSize,
+    rail_system: WeaponRailSystemKind,
+    accessories: &[WeaponAccessoryId],
+    eval_range_m: f64,
+) -> CustomFirearmWithAccessoriesResult {
+    let base = build_custom_firearm_design(bp, eval_range_m);
+    let agg = aggregate_rail_accessories(platform_size, rail_system, accessories, base.access_class);
+
+    let extended_oal_cm = (base.spec.overall_length_cm + agg.oal_delta_cm).max(12.0);
+    let folded_oal_cm = (extended_oal_cm - agg.folded_reduction_cm).max(12.0);
+    let effective_recoil_r = (base.ballistics.base_recoil_r - agg.recoil_reduction).max(1);
+    let total_loaded_mass_kg =
+        ((base.spec.loaded_weight_kg + agg.accessory_mass_kg) * 100.0).round() / 100.0;
+
+    CustomFirearmWithAccessoriesResult {
+        total_cost_usd: base.estimated_cost_usd + agg.acc_cost,
+        base,
+        platform_size,
+        rail_system,
+        rail_slots_used: agg.rail_slots_used,
+        rail_slots_max: agg.rail_slots_max,
+        mounted_accessories: accessories.to_vec(),
+        accessory_mass_kg: agg.accessory_mass_kg,
+        total_loaded_mass_kg,
+        extended_oal_cm,
+        folded_oal_cm,
+        combined_aim_delta_tool: agg.combined_aim_delta_tool,
+        combined_cqb_snap_delta_tool: agg.combined_cqb_snap_delta_tool,
+        effective_recoil_r,
+        grants_thermal_flir: agg.grants_thermal_flir,
+        has_emp_vulnerable_optics: agg.has_emp_vulnerable_optics,
+        has_smart_cuas_optic: agg.has_smart_cuas_optic,
+        access_class: agg.access_class,
+        mount_warnings: agg.mount_warnings,
+    }
+}
+
+/// Maps a [`FirearmCategory`] onto its physical [`WeaponPlatformSize`] chassis defaults.
+#[must_use]
+pub const fn platform_size_for_firearm_category(cat: FirearmCategory) -> WeaponPlatformSize {
+    match cat {
+        FirearmCategory::PocketBackupPistol => WeaponPlatformSize::PocketSidearm,
+        FirearmCategory::ServiceTacticalPistol | FirearmCategory::Revolver => {
+            WeaponPlatformSize::ServiceSidearm
+        }
+        FirearmCategory::PdwSmg => WeaponPlatformSize::PdwSmg,
+        FirearmCategory::AssaultCarbineRifle => WeaponPlatformSize::Carbine,
+        FirearmCategory::BullpupCarbine => WeaponPlatformSize::BullpupCarbine,
+        FirearmCategory::ShotgunBreacher => WeaponPlatformSize::ShotgunBreacher,
+        FirearmCategory::BattleRifleDmr => WeaponPlatformSize::BattleRifleDmr,
+        FirearmCategory::PrecisionSniper => WeaponPlatformSize::PrecisionSniper,
+        FirearmCategory::SquadAutomaticLmg => WeaponPlatformSize::SquadAutomaticLmg,
+        FirearmCategory::AntiMaterielHeavy => WeaponPlatformSize::AntiMaterielRifle,
+    }
+}
+
+/// Returns `(mass_kg, oal_delta_cm, cost_usd)` for a [`MuzzleDeviceType`].
+#[must_use]
+pub const fn muzzle_device_mass_oal_cost(dev: MuzzleDeviceType) -> (f64, f64, i32) {
+    match dev {
+        MuzzleDeviceType::BareCrown => (0.0, 0.0, 0),
+        MuzzleDeviceType::FlashHider => (0.06, 3.5, 65),
+        MuzzleDeviceType::MuzzleBrakeCompensator => (0.09, 4.0, 140),
+        MuzzleDeviceType::SoundSuppressor => (0.38, 15.0, 950),
+    }
+}
+
+/// Infers the baseline [`BulletConstructionKind`] from a preset firearm's [`AmmunitionProfile`].
+#[must_use]
+pub fn default_bullet_kind_for_ammo_profile(ammo: &AmmunitionProfile) -> BulletConstructionKind {
+    let low = ammo.name.to_ascii_lowercase();
+    if low.contains("subsonic") || low.contains("whisper") {
+        BulletConstructionKind::SubsonicHeavy
+    } else if low.contains("+p") {
+        BulletConstructionKind::OverpressurePlusP
+    } else if low.contains("match")
+        || low.contains("otm")
+        || low.contains("eld")
+        || low.contains("mk262")
+        || low.contains("smk")
+    {
+        BulletConstructionKind::MatchOtm
+    } else if low.contains("jhp")
+        || low.contains("hollow")
+        || low.contains("v-max")
+        || low.contains("gold dot")
+        || low.contains("hst")
+    {
+        BulletConstructionKind::HollowPointJhp
+    } else if low.contains("ap")
+        || low.contains("ss190")
+        || low.contains("m855a1")
+        || low.contains("sabot")
+        || low.contains("flechette")
+        || low.contains("m995")
+    {
+        BulletConstructionKind::ArmorPiercingAp
+    } else {
+        BulletConstructionKind::FmjBall
+    }
+}
+
+/// Prefix used to persist [`FirearmModConfig`] inside `CarriedEquipmentRecord.notes` without schema changes.
+pub const FIREARM_MODS_NOTE_PREFIX: &str = "satya_firearm_mods:";
+
+/// Per-firearm modification selections applied on top of a canonical firearm preset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct FirearmModConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub muzzle_device: Option<MuzzleDeviceType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ammo_load: Option<BulletConstructionKind>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accessories: Vec<WeaponAccessoryId>,
+}
+
+impl FirearmModConfig {
+    /// Returns `true` when no muzzle, ammo load, or accessory overrides are active.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.muzzle_device.is_none() && self.ammo_load.is_none() && self.accessories.is_empty()
+    }
+
+    /// Encodes non-empty modifications into a `CarriedEquipmentRecord.notes` string.
+    #[must_use]
+    pub fn encode_carry_notes(&self) -> Option<String> {
+        if self.is_empty() {
+            return None;
+        }
+        serde_json::to_string(self)
+            .ok()
+            .map(|json| format!("{FIREARM_MODS_NOTE_PREFIX}{json}"))
+    }
+
+    /// Decodes modifications from `CarriedEquipmentRecord.notes`, ignoring plain text notes.
+    #[must_use]
+    pub fn decode_carry_notes(notes: Option<&str>) -> Option<Self> {
+        let raw = notes?.trim().strip_prefix(FIREARM_MODS_NOTE_PREFIX)?;
+        let parsed: Self = serde_json::from_str(raw).ok()?;
+        (!parsed.is_empty()).then_some(parsed)
+    }
+
+    /// Formats a concise `" · "`-separated summary of active modifications.
+    #[must_use]
+    pub fn format_summary(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(muzzle) = self.muzzle_device {
+            parts.push(muzzle.label().to_string());
+        }
+        if let Some(bullet) = self.ammo_load {
+            parts.push(format!("Load: {}", bullet.label()));
+        }
+        for &acc in &self.accessories {
+            parts.push(acc.label().to_string());
+        }
+        parts.join(" · ")
+    }
+}
+
+/// Returns all [`WeaponAccessorySpec`] entries physically mountable on `(platform, rail)`.
+#[must_use]
+pub fn compatible_accessories_for_platform(
+    platform: WeaponPlatformSize,
+    rail: WeaponRailSystemKind,
+) -> Vec<&'static WeaponAccessorySpec> {
+    let defaults = platform.defaults();
+    let rail_spec = rail.spec();
+    let limits = rail.effective_slot_limits(platform);
+    WEAPON_ACCESSORY_CATALOG
+        .iter()
+        .filter(|s| {
+            if limits[s.slot as usize] == 0 {
+                return false;
+            }
+            if s.requires_underbarrel_ordnance && !defaults.allows_underbarrel_ordnance {
+                return false;
+            }
+            match s.slot {
+                WeaponMountSlot::TopOptic | WeaponMountSlot::InlineThermal => {
+                    !s.requires_long_rail
+                        || (rail_spec.allows_long_rail && defaults.allows_long_rail_thermal)
+                }
+                WeaponMountSlot::SideRail | WeaponMountSlot::Underbarrel => {
+                    !s.requires_long_rail || rail_spec.allows_long_rail
+                }
+                WeaponMountSlot::Stock => true,
+            }
+        })
+        .collect()
+}
+
+/// Complete live ballistic + rail evaluation of a canonical firearm preset with [`FirearmModConfig`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ModifiedFirearmEvaluation {
+    pub effective_spec: GranularFirearmSpec,
+    pub ballistics: GranularBallisticsEvaluation,
+    pub platform_size: WeaponPlatformSize,
+    pub rail_system: WeaponRailSystemKind,
+    pub rail_slots_used: [u8; 5],
+    pub rail_slots_max: [u8; 5],
+    pub accessory_mass_kg: f64,
+    pub total_loaded_mass_kg: f64,
+    pub extended_oal_cm: f64,
+    pub folded_oal_cm: f64,
+    pub combined_aim_delta_tool: i32,
+    pub combined_cqb_snap_delta_tool: i32,
+    pub effective_recoil_r: i32,
+    pub grants_thermal_flir: bool,
+    pub has_emp_vulnerable_optics: bool,
+    pub has_smart_cuas_optic: bool,
+    pub added_cost_usd: i32,
+    pub mount_warnings: Vec<String>,
+}
+
+/// Applies [`FirearmModConfig`] onto a canonical [`GranularFirearmSpec`] preset and evaluates
+/// updated ballistics, mass, OAL, recoil, optics bonuses, and rail warnings at `distance_m`.
+#[must_use]
+pub fn evaluate_modified_firearm_preset(
+    base: &GranularFirearmSpec,
+    mods: &FirearmModConfig,
+    distance_m: f64,
+) -> ModifiedFirearmEvaluation {
+    let mut effective_spec = base.clone();
+    if let Some(muzzle) = mods.muzzle_device {
+        let (base_m_kg, base_m_oal, base_m_cost) = muzzle_device_mass_oal_cost(base.muzzle_device);
+        let (new_m_kg, new_m_oal, new_m_cost) = muzzle_device_mass_oal_cost(muzzle);
+        effective_spec.muzzle_device = muzzle;
+        effective_spec.unloaded_weight_kg =
+            (effective_spec.unloaded_weight_kg + (new_m_kg - base_m_kg)).max(0.1);
+        effective_spec.loaded_weight_kg =
+            (effective_spec.loaded_weight_kg + (new_m_kg - base_m_kg)).max(0.1);
+        effective_spec.overall_length_cm =
+            (effective_spec.overall_length_cm + (new_m_oal - base_m_oal)).max(10.0);
+        effective_spec.cost_usd = (effective_spec.cost_usd + (new_m_cost - base_m_cost)).max(50);
+    }
+
+    let mut is_plus_p = false;
+    if let Some(bullet) = mods.ammo_load {
+        effective_spec.ammo = build_custom_ammunition_profile(base.ammo.caliber_id, bullet, 0.0);
+        is_plus_p = bullet == BulletConstructionKind::OverpressurePlusP;
+    }
+
+    let mut ballistics = evaluate_granular_firearm_ballistics(&effective_spec, distance_m);
+    if is_plus_p {
+        ballistics.reliability_rel = (ballistics.reliability_rel - 1).clamp(-4, 4);
+    }
+
+    let platform_size = platform_size_for_firearm_category(base.category());
+    let rail_system = platform_size.defaults().default_rail_system;
+    let agg = aggregate_rail_accessories(
+        platform_size,
+        rail_system,
+        &mods.accessories,
+        BlackMarketRestrictionClass::Class1LicensedCivilian,
+    );
+
+    let extended_oal_cm = (effective_spec.overall_length_cm + agg.oal_delta_cm).max(12.0);
+    let folded_oal_cm = (extended_oal_cm - agg.folded_reduction_cm).max(12.0);
+    let effective_recoil_r = (ballistics.base_recoil_r - agg.recoil_reduction).max(1);
+    let total_loaded_mass_kg =
+        ((effective_spec.loaded_weight_kg + agg.accessory_mass_kg) * 100.0).round() / 100.0;
+    let added_cost_usd = (effective_spec.cost_usd - base.cost_usd) + agg.acc_cost;
+
+    effective_spec.loaded_weight_kg = total_loaded_mass_kg;
+    effective_spec.overall_length_cm = extended_oal_cm;
+
+    ModifiedFirearmEvaluation {
+        effective_spec,
+        ballistics,
+        platform_size,
+        rail_system,
+        rail_slots_used: agg.rail_slots_used,
+        rail_slots_max: agg.rail_slots_max,
+        accessory_mass_kg: agg.accessory_mass_kg,
+        total_loaded_mass_kg,
+        extended_oal_cm,
+        folded_oal_cm,
+        combined_aim_delta_tool: agg.combined_aim_delta_tool,
+        combined_cqb_snap_delta_tool: agg.combined_cqb_snap_delta_tool,
+        effective_recoil_r,
+        grants_thermal_flir: agg.grants_thermal_flir,
+        has_emp_vulnerable_optics: agg.has_emp_vulnerable_optics,
+        has_smart_cuas_optic: agg.has_smart_cuas_optic,
+        added_cost_usd,
+        mount_warnings: agg.mount_warnings,
     }
 }
 

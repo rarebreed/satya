@@ -184,6 +184,7 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
         "combat-ranged-panel",
         "combat-technique-catalog-wrap",
         "combat-morale-select",
+        "combat-ground-role",
         "combat-firearm-preset",
     ] {
         assert!(
@@ -191,6 +192,7 @@ fn test_ssr_shell_workspace_columns_and_combat_techniques() {
             "missing Combat Tab workbench id=\"{id}\" in SSR HTML"
         );
     }
+    assert!(!html.contains(r#"id="combat-martial-style""#));
     assert!(!html.contains("Melee: Heavy Power Strike"));
     assert!(!html.contains("Ranged: Aimed Single Shot"));
 

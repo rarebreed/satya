@@ -818,6 +818,9 @@ pub fn satya_toggle_map_token_spawner() {
         }
         ui.token_spawner_open
     });
+    if opened {
+        crate::wasm_client::map_3d::set_map_controls_drawer_open(true, false);
+    }
     sync_map_token_spawner_dom();
     if opened {
         satya_select_map_spawn_source();

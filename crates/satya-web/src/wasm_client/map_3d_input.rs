@@ -4,12 +4,12 @@
 //! Companion to [`crate::wasm_client::map_3d`], re-exported flatly so all `window.satya*`
 //! bindings stay unchanged.
 
-use crate::wasm_client::dom::{fetch_json, input_value, select_value, set_input_value};
+use crate::wasm_client::dom::{fetch_json, input_value, select_value, set_input_value, set_select_value};
 use crate::wasm_client::map_3d::{
     apply_incoming_map_update, mark_map_wgpu_dirty, parse_movement_gait_code,
     refresh_map_dom_and_wgpu, resolve_token_visual, with_map_ui, with_map_ui_mut,
 };
-use crate::wasm_client::state::with_state;
+use crate::wasm_client::state::{CombatTabMode, with_state, with_state_mut};
 use satya_engine::ballistics::lookup_firearm_preset;
 use satya_maps::tactical_map::{SectorPreset, build_procedural_map_request};
 use satya_maps::tactical_map_geom::{TOKEN_PICK_RADIUS_M, resolve_token_destination_cm};
@@ -573,9 +573,14 @@ pub fn satya_update_map_tactical_controls() {
         .parse::<u32>()
         .unwrap_or(8)
         .clamp(1, 40);
+    let synced_wpn = if !wpn_str.is_empty() && lookup_firearm_preset(&wpn_str).is_some() {
+        Some(wpn_str.clone())
+    } else {
+        None
+    };
     with_map_ui_mut(|ui| {
-        if !wpn_str.is_empty() && lookup_firearm_preset(&wpn_str).is_some() {
-            ui.selected_weapon_id = wpn_str;
+        if let Some(ref wpn) = synced_wpn {
+            ui.selected_weapon_id = wpn.clone();
         }
         if !gait_str.is_empty() {
             ui.gait = parse_movement_gait_code(&gait_str);
@@ -587,8 +592,76 @@ pub fn satya_update_map_tactical_controls() {
         ui.tick_budget = ticks;
         ui.recompute_overlays();
     });
+    if let Some(wpn) = synced_wpn {
+        with_state_mut(|st| {
+            st.combat_workbench.firearm_preset_id = wpn.clone();
+        });
+        set_select_value("combat-firearm-preset", &wpn);
+        crate::wasm_client::combat_tracker::notify_map_state_changed();
+    }
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
+}
+
+/// Targets a tactical map token in the Combat tab, auto-selecting Melee (`<= 2.5m`) or
+/// Ranged (`> 2.5m`), clearing manual overrides, and switching to the Combat tab.
+#[wasm_bindgen]
+pub fn satya_target_map_token_in_combat(entity_id: String) {
+    let eid = entity_id.trim().to_string();
+    if eid.is_empty() {
+        return;
+    }
+    let dist_opt = with_map_ui(|ui| {
+        let sel_id = ui.selected_entity_id.as_deref()?;
+        let a = ui.map.tokens.iter().find(|t| t.entity_id == sel_id)?;
+        let b = ui.map.tokens.iter().find(|t| t.entity_id == eid)?;
+        if ui.map.token_floor(sel_id) != ui.map.token_floor(&eid) {
+            return None;
+        }
+        let ap = ui.map.token_pos_m(a);
+        let bp = ui.map.token_pos_m(b);
+        Some((bp.0 - ap.0).hypot(bp.1 - ap.1))
+    });
+    let target_mode = if dist_opt.is_some_and(|d| d <= 2.5) {
+        CombatTabMode::Melee
+    } else {
+        CombatTabMode::Ranged
+    };
+    with_state_mut(|st| {
+        st.combat_workbench.primary_target_id = Some(eid.clone());
+        st.combat_workbench.ranged_distance_manual_override = false;
+        st.combat_workbench.ranged_cover_manual_override = false;
+        st.combat_workbench.mode = target_mode;
+        match target_mode {
+            CombatTabMode::Melee => {
+                st.combat_workbench.manual_disengaged_entity_ids.remove(&eid);
+                if !st
+                    .combat_workbench
+                    .engaged_opponent_ids
+                    .iter()
+                    .any(|x| x == &eid)
+                {
+                    st.combat_workbench.engaged_opponent_ids.push(eid.clone());
+                }
+            }
+            CombatTabMode::Ranged => {
+                st.combat_workbench.manual_unaware_entity_ids.remove(&eid);
+                st.combat_workbench.manual_aware_entity_ids.insert(eid.clone());
+                if !st
+                    .combat_workbench
+                    .selected_ranged_target_ids
+                    .iter()
+                    .any(|x| x == &eid)
+                {
+                    st.combat_workbench
+                        .selected_ranged_target_ids
+                        .push(eid.clone());
+                }
+            }
+        }
+    });
+    crate::wasm_client::notebook::satya_select_notebook_tab("combat".to_string());
+    crate::wasm_client::combat_tracker::satya_set_combat_mode(target_mode.as_str().to_string());
 }
 
 /// Updates the `.glb` miniature preset or faction hex color of the currently selected map token.
@@ -930,6 +1003,7 @@ pub fn handle_map_point_clicked(x_m: f32, y_m: f32) {
 
     mark_map_wgpu_dirty();
     refresh_map_dom_and_wgpu();
+    crate::wasm_client::combat_tracker::notify_map_state_changed();
     if let Some((preset_code, edge_ref, next_kind)) = door_sync {
         crate::wasm_client::map_edge_edit::post_edge_edit_if_in_session(
             preset_code,

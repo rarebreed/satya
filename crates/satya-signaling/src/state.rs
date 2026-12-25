@@ -2,7 +2,7 @@
 //! and session disconnect lifecycle processing for the Satya signaling server.
 
 use crate::ai_agent_bridge::AiAgentBridgeHub;
-use crate::ai_client::AiServiceClient;
+use crate::ai_client::{AiServiceClient, SignalingTlsHint};
 use crate::email_notifier::{EmailNotifier, build_email_notifier};
 use crate::gm_guardrails::AiGmGuardrailsManager;
 use crate::player_ai_api::SessionAiPlayerEntry;
@@ -118,8 +118,18 @@ pub struct SignalingAppState {
 impl SignalingAppState {
     /// Initializes a new [`SignalingAppState`] with persistent user accounts and topic storage sinks.
     pub async fn new(
+        config: StorageConfig,
+        base_dir: impl Into<PathBuf>,
+    ) -> anyhow::Result<Arc<Self>> {
+        Self::new_with_tls(config, base_dir, None).await
+    }
+
+    /// Initializes a new [`SignalingAppState`] with optional native TLS callback metadata
+    /// configured before the background token-pruner task acquires a `Weak` reference.
+    pub async fn new_with_tls(
         #[cfg_attr(not(test), allow(unused_mut))] mut config: StorageConfig,
         base_dir: impl Into<PathBuf>,
+        tls_hint: Option<SignalingTlsHint>,
     ) -> anyhow::Result<Arc<Self>> {
         #[cfg(test)]
         if config.auth.seed_demo_accounts.is_none() {
@@ -136,14 +146,20 @@ impl SignalingAppState {
         }
         let start_seq = auth.max_persisted_sequence_num().await.saturating_add(1);
         let email_notifier = build_email_notifier(&config.email, auth.db_pool().clone());
-        let ai_client = AiServiceClient::new();
+        let mut ai_client = AiServiceClient::new();
+        let tls_enabled = if let Some(hint) = tls_hint {
+            ai_client.set_signaling_tls_hint(hint.port, hint.leaf_cert_der_b64);
+            true
+        } else {
+            false
+        };
         let storage = Arc::new(EventLogRouter::new(config, &base_dir).await?);
 
         let app_state = Arc::new(Self {
             auth,
             storage,
             campaign_pack,
-            tls_enabled: false,
+            tls_enabled,
             sequence_counter: AtomicI64::new(start_seq),
             next_conn_id: AtomicU64::new(1),
             active_sockets: RwLock::new(HashMap::new()),
@@ -654,5 +670,54 @@ impl SignalingAppState {
             self.broadcast_to_session(&summary.session_id, &sync_msg)
                 .await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn new_with_tls_sets_tls_enabled_and_ai_client_hint_despite_weak_pruner() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "satya_state_tls_test_{}_{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        let temp_dir_plain = std::env::temp_dir().join(format!(
+            "satya_state_plain_test_{}_{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+
+        let expected_hint = SignalingTlsHint {
+            port: 3443,
+            leaf_cert_der_b64: "AQID".to_string(),
+        };
+        let state = SignalingAppState::new_with_tls(
+            StorageConfig::default(),
+            &temp_dir,
+            Some(expected_hint.clone()),
+        )
+        .await
+        .expect("SignalingAppState::new_with_tls succeeds");
+
+        assert!(
+            Arc::weak_count(&state) >= 1,
+            "background pruner task holds a Weak pointer, which previously broke Arc::get_mut"
+        );
+        assert!(state.tls_enabled);
+        assert_eq!(state.ai_client.signaling_tls_hint(), Some(&expected_hint));
+
+        let plain_state = SignalingAppState::new(StorageConfig::default(), &temp_dir_plain)
+            .await
+            .expect("SignalingAppState::new succeeds");
+        assert!(!plain_state.tls_enabled);
+        assert!(plain_state.ai_client.signaling_tls_hint().is_none());
+
+        drop(state);
+        drop(plain_state);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = std::fs::remove_dir_all(&temp_dir_plain);
     }
 }

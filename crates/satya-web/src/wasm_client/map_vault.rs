@@ -351,6 +351,7 @@ pub fn satya_toggle_map_vault() {
         v.open
     });
     if opened {
+        crate::wasm_client::map_3d::set_map_controls_drawer_open(true, false);
         satya_refresh_saved_maps();
     }
     sync_map_vault_dom();

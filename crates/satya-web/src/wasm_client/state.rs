@@ -138,6 +138,41 @@ pub struct CombatWorkbenchState {
     pub ranged_distance_m: f64,
     pub ranged_braced: bool,
     pub ranged_cover_mod: i32,
+    /// When `true`, Combat & Map weapon selectors show the full engine catalog instead of only the Character Sheet's readied weapons.
+    pub show_all_catalog_weapons: bool,
+    /// Currently focused primary opponent `entity_id` across Melee & Ranged workbenches.
+    pub primary_target_id: Option<String>,
+    /// Opponent `entity_id`s engaged in close-quarters melee (`1v1` or `1vMany`).
+    pub engaged_opponent_ids: Vec<String>,
+    /// Per-opponent Standing/Ground Measure overrides for multi-opponent melee.
+    pub engaged_measures: std::collections::BTreeMap<String, MeasureBand>,
+    /// Opponents explicitly disengaged so proximity auto-engage waits until they separate (`> 2.2m`).
+    pub manual_disengaged_entity_ids: std::collections::BTreeSet<String>,
+    /// Selected opponent `entity_id`s for ranged targeting.
+    pub selected_ranged_target_ids: Vec<String>,
+    /// Opponents manually marked aware (e.g. heard in blindspot or spotted).
+    pub manual_aware_entity_ids: std::collections::BTreeSet<String>,
+    /// Opponents manually marked unaware.
+    pub manual_unaware_entity_ids: std::collections::BTreeSet<String>,
+    /// Preserves manual `#combat-ranged-distance` edits until target changes or user syncs from Map.
+    pub ranged_distance_manual_override: bool,
+    /// Preserves manual `#combat-ranged-cover` edits until target changes or user syncs from Map.
+    pub ranged_cover_manual_override: bool,
+}
+
+impl CombatWorkbenchState {
+    /// Clears session-specific target, engagement, and map-sync override state.
+    pub fn reset_targeting(&mut self) {
+        self.primary_target_id = None;
+        self.engaged_opponent_ids.clear();
+        self.engaged_measures.clear();
+        self.manual_disengaged_entity_ids.clear();
+        self.selected_ranged_target_ids.clear();
+        self.manual_aware_entity_ids.clear();
+        self.manual_unaware_entity_ids.clear();
+        self.ranged_distance_manual_override = false;
+        self.ranged_cover_manual_override = false;
+    }
 }
 
 impl Default for CombatWorkbenchState {
@@ -158,6 +193,16 @@ impl Default for CombatWorkbenchState {
             ranged_distance_m: 25.0,
             ranged_braced: false,
             ranged_cover_mod: 0,
+            show_all_catalog_weapons: false,
+            primary_target_id: None,
+            engaged_opponent_ids: Vec::new(),
+            engaged_measures: std::collections::BTreeMap::new(),
+            manual_disengaged_entity_ids: std::collections::BTreeSet::new(),
+            selected_ranged_target_ids: Vec::new(),
+            manual_aware_entity_ids: std::collections::BTreeSet::new(),
+            manual_unaware_entity_ids: std::collections::BTreeSet::new(),
+            ranged_distance_manual_override: false,
+            ranged_cover_manual_override: false,
         }
     }
 }

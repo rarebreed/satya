@@ -463,13 +463,43 @@ def test_telemetry_trajectory_and_offline_combat_dtos_validate_against_rust(
     monkeypatch.setattr("satya_ml.ai_gm.tools._signaling_base_url", lambda: "")
     try:
         tracker = advance_combat_tracker.invoke(
-            {"tick_delta": 1, "entity_id": "npc-contract", "session_id": sid}
+            {
+                "tick_delta": 1,
+                "entity_id": "npc-contract",
+                "combat_mode": "melee",
+                "measure_band": "clinch",
+                "posture": "aggressive",
+                "ground_role": "top",
+                "opening_tier": "clean",
+                "morale_state": "rage",
+                "effective_cuf_n": 3,
+                "is_unoriented_crisis": True,
+                "active_technique": "punch",
+                "triad_t": 8,
+                "triad_c": 6,
+                "triad_f": 5,
+                "post_action_guard": 5,
+                "commitment_exposure": 1,
+                "melee_weapon_id": "two_handed_staff_spear_riot_shield",
+                "weapon_grip": "two_handed",
+                "session_id": sid,
+            }
         )
         validated_tracker = schema.validate_schema_dto(
             SchemaDtoName.COMBAT_TRACKER_STATE, tracker
         )
-        assert any(c["entity_id"] == "npc-contract" for c in validated_tracker["combatants"])
-        assert all(c["active_stance"] == "STABILITY" for c in validated_tracker["combatants"])
+        assert validated_tracker["combat_mode"] == "melee"
+        assert validated_tracker["measure_band"] == "clinch"
+        npc_row = next(c for c in validated_tracker["combatants"] if c["entity_id"] == "npc-contract")
+        assert npc_row["active_stance"] == "STABILITY"
+        assert npc_row["posture"] == "aggressive"
+        assert npc_row["ground_role"] == "top"
+        assert npc_row["opening_tier"] == "clean"
+        assert npc_row["morale_state"] == "rage"
+        assert npc_row["effective_cuf_n"] == 3
+        assert npc_row["is_unoriented_crisis"] is True
+        assert npc_row["active_technique"] == "punch"
+        assert npc_row["post_action_guard"] == 5
     finally:
         reset_session_npcs(sid)
 

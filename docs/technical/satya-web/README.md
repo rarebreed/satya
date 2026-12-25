@@ -178,12 +178,13 @@ Because browser WebAssembly executes on a single UI thread, all mutable client s
 | **Google & GM Vault** | `google_linked`, `google_access_token`, `google_oauth_client_id`, `google_picker_api_key`, `gm_documents`, `gm_memories` | Ephemeral RAM-only `drive.file` OAuth token, `Vec<GmDocumentRecord>`, and `Vec<GmMemoryNoteRecord>`. |
 | **NPCs & Character** | `session_npcs`, `selected_npc_id`, `viewer_can_see_gm_secrets`, `wizard`, `character_sheet` | `Vec<SessionNpcEntry>`, `viewer_can_see_gm_secrets: bool`, `CharacterWizardState`, and `CharacterSheetState`. |
 
-### 4.3 Browser `localStorage` Key Inventory
+### 4.3 Browser Web Storage Key Inventory (`localStorage` & `sessionStorage`)
 
-| `localStorage` Key | Value / Default | Writer / Reader | Purpose |
+| Storage & Key | Value / Default | Writer / Reader | Purpose |
 | :--- | :--- | :--- | :--- |
-| `satya.auth.token` | `"satya_tok_<uuid>"` | `auth_session.rs`, `session_persistence.rs` | Restores user via `GET /api/auth/me` on reload; cleared on logout or `401`. |
-| `satya.session.active` | JSON `{session_id, join_token, role}` | `session_persistence.rs` | Auto-resumes room via `POST /api/sessions/resume` + history replay. |
+| `sessionStorage`: `satya.auth.tab_active` | `"1"` | `auth_session.rs`, `session_persistence.rs` | Tab-scoped marker permitting same-tab `GET /api/auth/me` restore on `F5` reload while preventing new tabs/windows from auto-logging in; cleared on logout. |
+| `sessionStorage`: `satya.session.active` | JSON `{session_id, join_token, role}` | `auth_session.rs`, `session_persistence.rs` | Tab-scoped active room reference for same-tab `POST /api/sessions/resume` + history replay; cleared on leave/logout. |
+| `localStorage`: `satya.auth.token` / `satya.session.active` | *(scrubbed legacy keys)* | `auth_session.rs`, `session_persistence.rs` | Legacy keys unconditionally removed on startup, login, leave, and logout so auth/session state never leaks across tabs or browser restarts. |
 | `satya.workspace.notebook_width_pct` | Float in `20.0..=78.0` | `webrtc.rs` | Persists `#notebook-column` width (`--col-left-track`); cleared on double-click. |
 | `satya.appearance.theme` | `"obsidian"` (`13` palettes) | `WASM_BOOTSTRAP_LOADER`, `menu.rs` | Synced onto `<html data-theme="...">` before first paint and on menu change. |
 | `satya.appearance.style` | `"default"` (`5` frames: `mil-spec`, `lcars`, `pulp`, `wehrmacht`) | `WASM_BOOTSTRAP_LOADER`, `menu.rs` | Synced onto `<html data-style="...">` for structural bezels independent of palette. |

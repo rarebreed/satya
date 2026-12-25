@@ -17,6 +17,7 @@ use satya_engine_character::skills_catalog::{CANONICAL_SKILL_TREES, lookup_skill
 use satya_engine_character::skills_trees::{SkillCategory, resolve_skill_tree_default};
 use satya_engine_core::characteristics::{CharacterCharacteristics, CharacteristicCode};
 use satya_engine_core::task_resolution::ToolDependency;
+use satya_engine_tech::engineering_design::FirearmModConfig;
 use satya_engine_tech::loadout_carry::{CarrySlotKind, resolve_field_gear_item};
 
 /// Default maximum character length for Option A compact per-PC index lines.
@@ -157,7 +158,7 @@ fn map_gear_domain(category: &str, item_id: &str) -> GearDomainTag {
     } else if cat_low.contains("survival") || id_low.contains("eva") || id_low.contains("hydration")
     {
         GearDomainTag::Surv
-    } else if cat_low.contains("ammo") || id_low.starts_with("ammo_") {
+    } else if cat_low.contains("ammo") || id_low.starts_with("ammo_") || id_low.starts_with("ammo:") {
         GearDomainTag::Ammo
     } else if cat_low.contains("edc") || id_low.starts_with("edc_") {
         GearDomainTag::Edc
@@ -193,6 +194,7 @@ fn shorten_item_slug(raw_id: &str, custom_name: Option<&str>) -> String {
         "ordnance:",
         "optic:",
         "nonfirearm:",
+        "ammo:",
         "concealable_",
     ] {
         if let Some(rest) = s.strip_prefix(prefix) {
@@ -298,9 +300,14 @@ fn collect_normalized_equipment(sheet: &CharacterSheetRecord) -> Vec<NormalizedC
         let notes = ce
             .notes
             .as_deref()
-            .map(str::trim)
-            .filter(|n| !n.is_empty())
-            .map(str::to_string)
+            .and_then(|raw| {
+                FirearmModConfig::decode_carry_notes(Some(raw))
+                    .map(|mods| mods.format_summary())
+                    .or_else(|| {
+                        let trimmed = raw.trim();
+                        (!trimmed.is_empty()).then(|| trimmed.to_string())
+                    })
+            })
             .or_else(|| resolved.map(|r| r.notes));
         let stowed = is_stowed_slot(&ce.carry_slot, ce.container_id.as_deref());
         seen_ids.insert((kind_upper.clone(), ce.item_id.to_ascii_lowercase()));

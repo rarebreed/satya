@@ -934,6 +934,7 @@ pub fn satya_load_selected_npc_to_sheet() {
         st.character_sheet.vault_panel_open = false;
     });
     render_character_sheet();
+    crate::wasm_client::combat_tracker::sync_character_sheet_conditions_locally();
     satya_select_notebook_tab("character".to_string());
     append_system_notice(&format!(
         "Loaded NPC '{}' into Character Sheet/Status tab.",

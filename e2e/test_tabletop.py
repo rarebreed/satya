@@ -51,7 +51,7 @@ def test_task_roll_persists_and_replays_after_page_reload(
     )
     assert len(mech_rows) == 1
 
-    # Reload the browser page: localStorage auth + active session ref should auto-resume and replay the roll
+    # Reload the same browser tab: sessionStorage marker + HttpOnly session cookie should auto-resume and replay the roll
     gm.goto_app()
     resumed = gm.wait_snapshot(
         lambda s: s.get("session_id") == "tabletop-roll-room" and s.get("ws_ready_state") == 1,

@@ -54,9 +54,30 @@ pub fn NotebookMapPane() -> impl IntoView {
                 <span id="canvas-map-pill" class="pill pill-muted">"Standby Grid"</span>
             </div>
             <div class="map-workspace-layout">
-            <aside class="map-controls-sidebar" aria-label="Tactical Map Controls">
+            <div id="map-controls-drawer" class="map-controls-drawer is-collapsed">
+            <aside
+                id="map-controls-sidebar"
+                class="map-controls-sidebar"
+                aria-label="Tactical Map Controls"
+                aria-hidden="true"
+                inert=true
+            >
             <div class="pane-toolbar map-tactical-toolbar">
-                <div class="map-ctrl-section-title">"Sector & View"</div>
+                <div class="map-ctrl-section-header">
+                    <div class="map-ctrl-section-title">"Sector & View"</div>
+                    <button
+                        type="button"
+                        id="btn-collapse-map-controls"
+                        class="btn btn-sm btn-secondary map-drawer-close-btn"
+                        title="Slide Sector & View drawer closed"
+                        aria-label="Collapse Sector & View Drawer"
+                        aria-expanded="false"
+                        aria-controls="map-controls-sidebar"
+                        onclick="window.satyaToggleMapControlsDrawer()"
+                    >
+                        "◂ Hide"
+                    </button>
+                </div>
                 <div class="model-controls-row map-controls-col">
                     <label class="inline-label" for="map-preset-select">
                         <span>"Sector"</span>
@@ -1149,6 +1170,20 @@ pub fn NotebookMapPane() -> impl IntoView {
                 </button>
             </div>
             </aside>
+            <button
+                type="button"
+                id="btn-map-controls-drawer-tab"
+                class="btn-map-drawer-tab"
+                title="Slide out Sector & View Controls Drawer"
+                aria-label="Expand Sector & View Controls Drawer"
+                aria-expanded="false"
+                aria-controls="map-controls-sidebar"
+                onclick="window.satyaToggleMapControlsDrawer()"
+            >
+                <span id="map-controls-drawer-chevron" class="drawer-tab-chevron" aria-hidden="true">"▸"</span>
+                <span class="drawer-tab-label">"Sector & View"</span>
+            </button>
+            </div>
 
             <div id="tabletop-map-viewport" class="tabletop-map-viewport">
                 <div

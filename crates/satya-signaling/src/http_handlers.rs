@@ -96,10 +96,8 @@ pub async fn register_handler(
         .await
         .map_err(|e| ApiError::bad_request(e.to_string()))?;
 
-    let max_age_secs = (state.storage.config().quotas.auth_token_ttl_hours as i64).saturating_mul(3600);
     let cookie = build_auth_cookie_header(
         &auth_resp.auth_token,
-        max_age_secs,
         is_request_https(&state, &headers),
     );
     Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
@@ -145,10 +143,8 @@ pub async fn login_handler(
         .await
         .map_err(|e| ApiError::unauthorized(e.to_string()))?;
 
-    let max_age_secs = (quotas.auth_token_ttl_hours as i64).saturating_mul(3600);
     let cookie = build_auth_cookie_header(
         &auth_resp.auth_token,
-        max_age_secs,
         is_request_https(&state, &headers),
     );
     Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
