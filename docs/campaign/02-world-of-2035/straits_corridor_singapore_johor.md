@@ -68,6 +68,14 @@ Because three empires ruled adjacent islands, neighboring peoples inherited radi
 
 At a `2035` tabletop, that history is never dead background trivia. **Western *Pax Silica* export walls and offshore `ESZ` land grabs** look to locals like a 21st-century **Spice Monopoly**—just as *New Clark City*'s Aeta displacement echoes **Lumad** dispossession, Johor-Singapore's `RTS Link` still rides the **`1824` Anglo-Dutch split** of Johor-Riau, and centuries of cross-strait **Bandajara / Suluk / Bugis** seafaring explain why smugglers, whistleblowers, and `Satyang` couriers slip effortlessly across borders that only look solid on foreign maps.
 
+### 2.6 Cryogenic Brains vs. Cheap Atoms on the Ground (`2035` Nusantara)
+
+Crossing the `5`-minute `RTS Link` or the `45`-minute ferry to **Batam** makes the U.S.–China grand-strategy divide visible to the naked eye ([Geopolitics §4–§5](geopolitics_and_nations.md#4-china--shen-state-quantum-ambition-ideological-clamping--silent-dissent)):
+
+- **Silicon Valley Ego Inside One-North**: Inside Singapore's gated *Pax Silica* campuses, visiting **Altruist** and **Translucent** executives—and **DAISE** attachés—frequently carry an unmistakably elitist Silicon Valley mindset: the conviction that concentrated campus brainpower and a **`5–10%` frontier cryogenic `QPU` lead** make software monarchs of the world, while viewing Nusantara as a convenient backend of water, subsea cables, and minerals.
+- **Chinese Hardware Mass Outside the Wire**: Step across the Causeway into **Johor Bahru** or onto **Batam**'s piers and **atoms** tell a different story. Automated Chinese-built gantry cranes swing containers; budget *Shen*-ecosystem logistics robots running `90–95%`-parity mixed-signal **AI 2.0** chips haul warehouse pallets; and plug-in Chinese balcony solar kits and `LFP` battery banks keep kampung clinics and `SQM 2–4` flats lit when utilities falter.
+- **The Shadow on the Water**: Local tug captains, Sabah/Sulu shipwrights, **Singapore ISD**, and **Malaysian Special Branch (`PDRM`)** see the military corollary clearly. With American naval capacity stretched across distant Korean and Japanese repair yards, thousands of commercial hulls carry potential containerized drone/`USV` payloads through Malacca and the Singapore Strait while shallow-water `UUV`s probe seabed fiber trunks—teaching corridor officers to stay coolly skeptical of both Washington's software triumphalism and Beijing's industrial leverage.
+
 ---
 
 ## 3. Faith, Contemplation & Everyday Pluralism
