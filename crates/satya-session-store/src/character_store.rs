@@ -266,7 +266,7 @@ pub async fn load_character_asset(
     let kind_raw: String = r.try_get("asset_kind").unwrap_or_default();
     Ok(Some(LoadedCharacterAsset {
         owner_user_id: r.try_get("owner_user_id").unwrap_or_default(),
-        asset_kind: CharacterAssetKind::from_code_str(&kind_raw),
+        asset_kind: CharacterAssetKind::from_code_str(&kind_raw).unwrap_or_default(),
         raw_mime_type: r
             .try_get("mime_type")
             .unwrap_or_else(|_| "application/octet-stream".to_string()),

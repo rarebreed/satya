@@ -17,6 +17,7 @@
 //!   `+2 Δ_ext / +1 TC_act` cousin, `+4 Δ_ext / +2 TC_decide / +1 Exposure` foreign).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::{Deref, DerefMut};
 
 use serde::{Deserialize, Serialize};
 
@@ -26,7 +27,6 @@ use crate::combat::{
 };
 use crate::combat_techniques::CombatTechniqueId;
 use crate::melee_engagement::MeasureBand;
-use satya_engine_core::primitives::StaticCatalog;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 
 define_coded_enum! {
@@ -807,11 +807,10 @@ pub struct MartialStyleCurriculum {
     pub techniques: &'static [(CombatTechniqueId, usize)],
 }
 
-/// Evaluation of a character's access to a specific [`CombatTechniqueId`] (and optional weapon familiarity).
+/// Shared technique unlock, penalty, weapon familiarity, and explanation payload embedded in
+/// both [`TechniqueSkillAccessResult`] and [`PillarTechniqueAccessResult`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TechniqueSkillAccessResult {
-    pub style: MartialStyleId,
-    pub style_name: String,
+pub struct TechniqueAccessOutcome {
     pub technique: CombatTechniqueId,
     pub status: TechniqueAccessStatus,
     pub allowed: bool,
@@ -822,6 +821,29 @@ pub struct TechniqueSkillAccessResult {
     pub exposure_penalty: i32,
     pub weapon_familiarity: WeaponFamiliarityStatus,
     pub reason: Option<String>,
+}
+
+/// Evaluation of a character's access to a specific [`CombatTechniqueId`] (and optional weapon familiarity).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TechniqueSkillAccessResult {
+    pub style: MartialStyleId,
+    pub style_name: String,
+    #[serde(flatten)]
+    pub outcome: TechniqueAccessOutcome,
+}
+
+impl Deref for TechniqueSkillAccessResult {
+    type Target = TechniqueAccessOutcome;
+
+    fn deref(&self) -> &Self::Target {
+        &self.outcome
+    }
+}
+
+impl DerefMut for TechniqueSkillAccessResult {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.outcome
+    }
 }
 
 /// Canonical 17-Preset Martial Arts Curriculum Table (`docs/ttrpg/05-combat/melee_combat.md` §4.3).
@@ -1092,13 +1114,7 @@ pub const MARTIAL_STYLE_CURRICULA: [MartialStyleCurriculum; 17] = {
     ]
 };
 
-impl_static_catalog!(MartialStyleId => MartialStyleCurriculum : MARTIAL_STYLE_CURRICULA);
-
-/// Returns all 17 canonical [`MartialStyleCurriculum`] presets.
-#[must_use]
-pub const fn canonical_martial_styles() -> &'static [MartialStyleCurriculum] {
-    MartialStyleId::CATALOG
-}
+impl_static_catalog!(MartialStyleId => MartialStyleCurriculum : MARTIAL_STYLE_CURRICULA, id = id, fn = canonical_martial_styles);
 
 #[allow(clippy::too_many_arguments)]
 fn evaluate_access_parts(
@@ -1230,16 +1246,18 @@ fn evaluate_access_parts(
     TechniqueSkillAccessResult {
         style: style_id,
         style_name: style_name.to_string(),
-        technique,
-        status,
-        allowed,
-        required_skill_n,
-        delta_ext_penalty: base_dext + familiarity.delta_ext_penalty,
-        tc_decide_penalty: base_tcd + familiarity.tc_decide_penalty,
-        tc_act_penalty: familiarity.tc_act_penalty,
-        exposure_penalty: base_exp + familiarity.exposure_penalty,
-        weapon_familiarity: familiarity.status,
-        reason,
+        outcome: TechniqueAccessOutcome {
+            technique,
+            status,
+            allowed,
+            required_skill_n,
+            delta_ext_penalty: base_dext + familiarity.delta_ext_penalty,
+            tc_decide_penalty: base_tcd + familiarity.tc_decide_penalty,
+            tc_act_penalty: familiarity.tc_act_penalty,
+            exposure_penalty: base_exp + familiarity.exposure_penalty,
+            weapon_familiarity: familiarity.status,
+            reason,
+        },
     }
 }
 
@@ -1367,16 +1385,22 @@ pub struct PillarTechniqueAccessResult {
     pub governing_skill_id: Option<String>,
     pub governing_skill_n: usize,
     pub ground_trained: bool,
-    pub technique: CombatTechniqueId,
-    pub status: TechniqueAccessStatus,
-    pub allowed: bool,
-    pub required_skill_n: usize,
-    pub delta_ext_penalty: i32,
-    pub tc_decide_penalty: i32,
-    pub tc_act_penalty: i32,
-    pub exposure_penalty: i32,
-    pub weapon_familiarity: WeaponFamiliarityStatus,
-    pub reason: Option<String>,
+    #[serde(flatten)]
+    pub outcome: TechniqueAccessOutcome,
+}
+
+impl Deref for PillarTechniqueAccessResult {
+    type Target = TechniqueAccessOutcome;
+
+    fn deref(&self) -> &Self::Target {
+        &self.outcome
+    }
+}
+
+impl DerefMut for PillarTechniqueAccessResult {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.outcome
+    }
 }
 
 /// Evaluates whether a character's per-pillar Tree 5 skill ranks `(StylePillarId, N)` unlock
@@ -1578,16 +1602,18 @@ pub fn evaluate_pillar_skills_access(
         governing_skill_id,
         governing_skill_n,
         ground_trained,
-        technique,
-        status,
-        allowed,
-        required_skill_n,
-        delta_ext_penalty: base_dext + familiarity.delta_ext_penalty,
-        tc_decide_penalty: base_tcd + familiarity.tc_decide_penalty,
-        tc_act_penalty: familiarity.tc_act_penalty,
-        exposure_penalty: base_exp + familiarity.exposure_penalty,
-        weapon_familiarity: familiarity.status,
-        reason,
+        outcome: TechniqueAccessOutcome {
+            technique,
+            status,
+            allowed,
+            required_skill_n,
+            delta_ext_penalty: base_dext + familiarity.delta_ext_penalty,
+            tc_decide_penalty: base_tcd + familiarity.tc_decide_penalty,
+            tc_act_penalty: familiarity.tc_act_penalty,
+            exposure_penalty: base_exp + familiarity.exposure_penalty,
+            weapon_familiarity: familiarity.status,
+            reason,
+        },
     }
 }
 

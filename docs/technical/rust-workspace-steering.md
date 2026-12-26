@@ -7,8 +7,9 @@
 
 - **Root Index**: [`AGENTS.md`](../../AGENTS.md)
 - **Schemas & Avro Wire Registry (`crates/satya-schema`)**: [`crates/satya-schema/AGENTS.md`](../../crates/satya-schema/AGENTS.md)
-- **Game Engine & TTRPG Mechanics (`crates/satya-engine`)**: [`satya-rust-engine` Skill](../../.agents/skills/satya-rust-engine/SKILL.md) · [`crates/satya-engine/AGENTS.md`](../../crates/satya-engine/AGENTS.md)
-- **Apache Iggy WAL & Avro Sinks (`crates/satya-storage`)**: [`crates/satya-storage/AGENTS.md`](../../crates/satya-storage/AGENTS.md)
-- **Axum HTTP/WS Signaling & GM Vault (`crates/satya-signaling`)**: [`crates/satya-signaling/AGENTS.md`](../../crates/satya-signaling/AGENTS.md)
-- **Leptos SSR + WebAssembly + WebGPU (`crates/satya-web`)**: [`satya-rust-web` Skill](../../.agents/skills/satya-rust-web/SKILL.md) · [`crates/satya-web/AGENTS.md`](../../crates/satya-web/AGENTS.md) · [`docs/technical/satya-web/README.md`](satya-web/README.md)
+- **Game Engine & TTRPG Mechanics (`crates/satya-engine*`)**: [`satya-rust-engine` Skill](../../.agents/skills/satya-rust-engine/SKILL.md) · [`crates/satya-engine/AGENTS.md`](../../crates/satya-engine/AGENTS.md)
+- **Tactical Maps & Generators (`crates/satya-maps*`)**: [`satya-maps` Skill](../../.agents/skills/satya-maps/SKILL.md) · [`crates/satya-maps/AGENTS.md`](../../crates/satya-maps/AGENTS.md)
+- **Config, Apache Iggy WAL & Avro Sinks (`crates/satya-config`, `crates/satya-storage`)**: [`crates/satya-storage/AGENTS.md`](../../crates/satya-storage/AGENTS.md)
+- **SQLite Session Store, AI/Cloud Bridges & Axum Signaling (`satya-session-store`, `satya-ai-bridge`, `satya-cloud-integrations`, `satya-signaling`)**: [`crates/satya-session-store/AGENTS.md`](../../crates/satya-session-store/AGENTS.md) · [`crates/satya-signaling/AGENTS.md`](../../crates/satya-signaling/AGENTS.md)
+- **Frontend 2D/3D, Pure UI Core, Wasm & Leptos SSR (`satya-map-art`, `satya-3d-*`, `satya-ui-core`, `satya-web`, `satya-web-ssr`)**: [`satya-rust-web` Skill](../../.agents/skills/satya-rust-web/SKILL.md) · [`crates/satya-web/AGENTS.md`](../../crates/satya-web/AGENTS.md) · [`docs/technical/satya-web/README.md`](satya-web/README.md)
 - **PyO3 Python Bindings (`crates/satya-py`)**: [`crates/satya-py/AGENTS.md`](../../crates/satya-py/AGENTS.md) · [`src/satya_ml/ai_gm/AGENTS.md`](../../src/satya_ml/ai_gm/AGENTS.md)

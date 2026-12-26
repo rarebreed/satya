@@ -5,17 +5,16 @@ use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
 use satya_schema::{
-    AiGmOperatingMode, AiGmTurnTriggerRequest, AiProviderKind, AiTurnTriggerKind,
-    AnatomicalZoneRecord, ChannelContext, CharacterAptitudesRecord, CharacterAssetKind,
+    AiGmTurnTriggerRequest, AnatomicalZoneRecord, CharacterAptitudesRecord, CharacterAssetKind,
     CharacterAssetRef, CharacterCharacteristicsRecord, CharacterSheetRecord,
     CharacterVerificationStatus, CodedEnum, CombatTrackerState, CombatantTickEntry,
     FactionClockRecord, GenerateNpcRequest, GmChatRequest, GmMapUpdateRequest, GmMemoryNoteRecord,
     GmRollRequest, GmSessionLogEntry, GmTrajectoryReportRequest, McpToolInvocationRecord,
-    MessageVisibility, MoveMapTokenRequest, Participant, PiiFieldDescriptor, PlayerAiChatRequest,
-    PlayerAiDoorRequest, PlayerAiRollRequest, RegisteredSchema, SchemaRegistry, SessionMode,
-    SessionNpcEntry, SessionRole, SessionWorldLedger, StepAiPlayerRequest, TokenPlacement,
-    TokenVisualSpec, UpdateAiRallyRequest, UpdateCombatTrackerRequest, UpdateSessionNpcRequest,
-    UpdateWorldLedgerRequest, UpsertGmMemoryRequest,
+    MoveMapTokenRequest, Participant, PiiFieldDescriptor, PlayerAiChatRequest, PlayerAiDoorRequest,
+    PlayerAiRollRequest, RegisteredSchema, SchemaRegistry, SessionNpcEntry, SessionWorldLedger,
+    StepAiPlayerRequest, TokenPlacement, TokenVisualSpec, UpdateAiRallyRequest,
+    UpdateCombatTrackerRequest, UpdateSessionNpcRequest, UpdateWorldLedgerRequest,
+    UpsertGmMemoryRequest,
 };
 use serde_json::{Map, Value, json};
 
@@ -413,7 +412,9 @@ pub(crate) fn parse_flexible_character_record(
     }
 
     if let Some(vs) = non_empty_str(&raw, "verification_status") {
-        let norm = CharacterVerificationStatus::from_code_str(&vs).as_str();
+        let norm = CharacterVerificationStatus::from_code_str(&vs)
+            .unwrap_or(CharacterVerificationStatus::TamperedOrOverBudget)
+            .as_str();
         base_obj.insert(
             "verification_status".to_string(),
             Value::String(norm.to_string()),
@@ -454,7 +455,9 @@ pub(crate) fn parse_flexible_character_record(
                         .and_then(Value::as_str)
                         .map(str::to_string)
                 {
-                    let canon = CharacterAssetKind::from_code_str(&kind_str).as_str();
+                    let canon = CharacterAssetKind::from_code_str(&kind_str)
+                        .unwrap_or_default()
+                        .as_str();
                     obj.insert("asset_kind".to_string(), Value::String(canon.to_string()));
                 }
                 item
@@ -504,32 +507,6 @@ pub fn normalize_tactical_map(py: Python<'_>, map_state: PyJsonInput<'_>) -> PyR
     let val = py_to_json_value(&map_state, "tactical map")?;
     let map = super::tactical_map_py::parse_flexible_map_value(val).map_err(to_py_err)?;
     to_py_object(py, &map)
-}
-
-fn default_ai_gm_turn_trigger_request() -> AiGmTurnTriggerRequest {
-    // Exhaustive struct literal guarantees compile-time sync when `AiGmTurnTriggerRequest` changes.
-    AiGmTurnTriggerRequest {
-        session_id: "default".to_string(),
-        session_mode: SessionMode::Ttrpg,
-        operating_mode: AiGmOperatingMode::Autonomous,
-        human_gm_user_id: None,
-        trigger_event_id: "ev-0".to_string(),
-        trigger_kind: AiTurnTriggerKind::Chat,
-        trigger_actor: Participant::human("u-0", "player", "Player", SessionRole::Player),
-        visibility: MessageVisibility::Public,
-        channel_context: Some(ChannelContext::InCharacter),
-        context_text: String::new(),
-        roster: Vec::new(),
-        provider: AiProviderKind::Ollama,
-        model_id: "gemma4:12b".to_string(),
-        vision_model_id: None,
-        temperature: 0.35,
-        persona_id: "harsh-reality-arbiter".to_string(),
-        base_url: None,
-        trace_id: None,
-        parent_span_id: None,
-        lineage_id: None,
-    }
 }
 
 macro_rules! schema_dto_registry {
@@ -584,7 +561,7 @@ macro_rules! schema_dto_registry {
 }
 
 schema_dto_registry! {
-    ("AiGmTurnTriggerRequest", AiGmTurnTriggerRequest => default_ai_gm_turn_trigger_request()),
+    ("AiGmTurnTriggerRequest", AiGmTurnTriggerRequest => AiGmTurnTriggerRequest::default()),
     ("AnatomicalZoneRecord", AnatomicalZoneRecord),
     ("CharacterAptitudesRecord", CharacterAptitudesRecord => CharacterAptitudesRecord::default()),
     ("CharacterAssetRef", CharacterAssetRef),
@@ -660,18 +637,24 @@ macro_rules! wire_enum_registry {
 
 wire_enum_registry! {
     coded: [
+        ("AccountRole", satya_schema::AccountRole),
         ("AcousticSurfaceKind", satya_engine::action_catalog_stealth::AcousticSurfaceKind),
+        ("AcuteMentalTraumaTier", satya_engine::status_and_triage::AcuteMentalTraumaTier),
         ("AffectiveSteeringMode", satya_campaign::AffectiveSteeringMode),
         ("AiArchitectureParadigm", satya_engine::robotics_and_ai_design::AiArchitectureParadigm),
         ("AiGmOperatingMode", satya_schema::AiGmOperatingMode),
         ("AiGmTurnStatus", satya_schema::AiGmTurnStatus),
+        ("AiProviderKind", satya_schema::AiProviderKind),
+        ("AiTurnTriggerKind", satya_schema::AiTurnTriggerKind),
         ("AlertnessLevel", satya_engine::action_catalog_stealth::AlertnessLevel),
+        ("AmmoCaliberId", satya_engine::ballistics::AmmoCaliberId),
         ("AptitudeCode", satya_engine::characteristics::AptitudeCode),
         ("Arc3EndingHorizon", satya_campaign::Arc3EndingHorizon),
         ("ArmorCoverageTier", satya_engine::engineering_design::ArmorCoverageTier),
         ("ArmorMaterialArchitecture", satya_engine::engineering_design::ArmorMaterialArchitecture),
         ("AwakenedFactionId", satya_campaign::AwakenedFactionId),
         ("BarrierPenetrationVerdict", satya_maps::barrier_ballistics::BarrierPenetrationVerdict),
+        ("BeatPacingMode", satya_schema::BeatPacingMode),
         ("BlackMarketRestrictionClass", satya_engine::economy_gear::BlackMarketRestrictionClass),
         ("BotchRule", satya_engine::dice_probabilities::BotchRule),
         ("BulletConstructionKind", satya_engine::engineering_design::BulletConstructionKind),
@@ -684,11 +667,15 @@ wire_enum_registry! {
         ("CascadeOutcomeKind", satya_engine::dice_probabilities::CascadeOutcomeKind),
         ("CenterDistanceMode", satya_engine::dice_pools::CenterDistanceMode),
         ("ChannelContext", satya_schema::ChannelContext),
+        ("CharacterAssetKind", satya_schema::CharacterAssetKind),
+        ("CharacterVerificationStatus", satya_schema::CharacterVerificationStatus),
         ("CharacteristicCode", satya_engine::characteristics::CharacteristicCode),
         ("ChassisHitZone", satya_engine::robotics_and_ai_design::ChassisHitZone),
+        ("CombatBeatPolicy", satya_schema::CombatBeatPolicy),
         ("CombatDomain", satya_engine::combat_techniques::CombatDomain),
         ("CombatMoveCategory", satya_engine::combat_techniques::CombatMoveCategory),
         ("CombatMovementGait", satya_engine::environment_vehicles::CombatMovementGait),
+        ("CombatPostureMode", satya_engine::melee_engagement::CombatPostureMode),
         ("CombatStance", satya_schema::CombatStance),
         ("CombatTechniqueId", satya_engine::combat_techniques::CombatTechniqueId),
         ("ConspiracyDiscoveryTier", satya_campaign::ConspiracyDiscoveryTier),
@@ -710,9 +697,14 @@ wire_enum_registry! {
         ("FactionArchetypeId", satya_campaign::FactionArchetypeId),
         ("FieldDrugId", satya_engine::environmental_hazards::FieldDrugId),
         ("FormativeLifeEventId", satya_engine::lifepath_hobbies_events::FormativeLifeEventId),
+        ("GmDocumentSource", satya_schema::GmDocumentSource),
         ("GmLookupSourceKind", satya_schema::GmLookupSourceKind),
         ("GmMemoryCategory", satya_schema::GmMemoryCategory),
+        ("HemorrhageGrade", satya_engine::health_survival::HemorrhageGrade),
         ("HighSchoolTrack", satya_engine::lifepath_catalog::HighSchoolTrack),
+        ("HitLocationId", satya_engine::health_survival::HitLocationId),
+        ("JoinRequestKind", satya_schema::JoinRequestKind),
+        ("JoinRequestStatus", satya_schema::JoinRequestStatus),
         ("LogLevel", satya_schema::LogLevel),
         ("MapContinuationDir", satya_schema::MapContinuationDir),
         ("MapHoverCategory", satya_maps::tactical_map_inspect::MapHoverCategory),
@@ -724,6 +716,7 @@ wire_enum_registry! {
         ("MeleeChassisClass", satya_engine::engineering_design::MeleeChassisClass),
         ("MeleeErgonomicTuning", satya_engine::engineering_design::MeleeErgonomicTuning),
         ("MeleeMaterialGrade", satya_engine::engineering_design::MeleeMaterialGrade),
+        ("MeleeWeaponId", satya_engine::combat::MeleeWeaponId),
         ("MilitaryServiceGrade", satya_engine::lifepath_catalog::MilitaryServiceGrade),
         ("MessageVisibility", satya_schema::MessageVisibility),
         ("MoraleState", satya_engine::combat::MoraleState),
@@ -733,10 +726,14 @@ wire_enum_registry! {
         ("NonFirearmWeaponId", satya_engine::explosives_and_arsenal::NonFirearmWeaponId),
         ("NpcTemplateKind", satya_campaign::NpcTemplateKind),
         ("ObserverAttentionState", satya_engine::action_catalog_stealth::ObserverAttentionState),
+        ("OmnisearchScope", satya_schema::OmnisearchScope),
+        ("OpeningTier", satya_engine::melee_engagement::OpeningTier),
         ("OperationalHeatTier", satya_engine::economy_gear::OperationalHeatTier),
         ("OutcomeTier", satya_schema::OutcomeTier),
         ("ParticipantKind", satya_schema::ParticipantKind),
         ("PersonalHobbyId", satya_engine::lifepath_hobbies_events::PersonalHobbyId),
+        ("PhysiologicalStatusCondition", satya_engine::status_and_triage::PhysiologicalStatusCondition),
+        ("PlanTier", satya_schema::PlanTier),
         ("PoliticalEconomyTrigger", satya_campaign::PoliticalEconomyTrigger),
         ("PolycrisisGridMode", satya_campaign::PolycrisisGridMode),
         ("PrecursorMysteryStage", satya_campaign::PrecursorMysteryStage),
@@ -744,9 +741,13 @@ wire_enum_registry! {
         ("PropKind", satya_schema::PropKind),
         ("PrototypeQuirkId", satya_engine::engineering_design::PrototypeQuirkId),
         ("PsycheTraitId", satya_engine::psyche_social::PsycheTraitId),
+        ("RollResistanceMode", satya_schema::roll_rules::RollResistanceMode),
         ("RuralYouthArchetype", satya_engine::lifepath_catalog::RuralYouthArchetype),
         ("SafehouseTier", satya_engine::economy_gear::SafehouseTier),
         ("SatyangPillarId", satya_campaign::SatyangPillarId),
+        ("ScenarioDialId", satya_schema::ScenarioDialId),
+        ("ScenarioFlowMode", satya_schema::ScenarioFlowMode),
+        ("ScenarioPreset", satya_schema::ScenarioPreset),
         ("SectorPreset", satya_maps::tactical_map::SectorPreset),
         ("SessionMode", satya_schema::SessionMode),
         ("SessionRole", satya_schema::SessionRole),
@@ -755,6 +756,7 @@ wire_enum_registry! {
         ("SkillCategory", satya_engine::skills_trees::SkillCategory),
         ("SkillTreeId", satya_engine::skills_trees::SkillTreeId),
         ("SkillType", satya_engine::skills_trees::SkillType),
+        ("SocialArenaKind", satya_engine::social_combat::SocialArenaKind),
         ("SocialOriginHookKind", satya_campaign::SocialOriginHookKind),
         ("SocioeconomicClass", satya_engine::economy_gear::SocioeconomicClass),
         ("SpatialSensoryChannel", satya_maps::map_narrative_manifest::SpatialSensoryChannel),
@@ -763,6 +765,7 @@ wire_enum_registry! {
         ("StreetGangArchetype", satya_engine::lifepath_catalog::StreetGangArchetype),
         ("StylePillarId", satya_engine::martial_styles::StylePillarId),
         ("StylePillarTier", satya_engine::martial_styles::StylePillarTier),
+        ("SubscriptionStatus", satya_schema::SubscriptionStatus),
         ("SubstrateCounterplayAction", satya_campaign::SubstrateCounterplayAction),
         ("SurfaceFeatureKind", satya_schema::SurfaceFeatureKind),
         ("SurfaceShapeKind", satya_schema::SurfaceShapeKind),
@@ -774,6 +777,7 @@ wire_enum_registry! {
         ("TacticalTileKind", satya_schema::TacticalTileKind),
         ("TokenStanceKind", satya_schema::TokenStanceKind),
         ("ToolDependency", satya_engine::task_resolution::ToolDependency),
+        ("ToolQualityTier", satya_engine::task_resolution::ToolQualityTier),
         ("TradecraftChannelKind", satya_campaign::TradecraftChannelKind),
         ("VehicleClass", satya_engine::environment_vehicles::VehicleClass),
         ("VehicleId", satya_engine::environment_vehicles::VehicleId),
@@ -785,6 +789,7 @@ wire_enum_registry! {
         ("WeaponGripMode", satya_engine::combat::WeaponGripMode),
         ("WeaponRailSystemKind", satya_engine::engineering_design::WeaponRailSystemKind),
         ("WorkshopFacilityTier", satya_engine::engineering_design::WorkshopFacilityTier),
+        ("WsTicketKind", satya_schema::WsTicketKind),
         ("ZoningContext", satya_schema::ZoningContext),
     ],
     custom: [
@@ -913,7 +918,7 @@ mod tests {
             let map_v = py_to_value(norm_map.bind(py)).unwrap();
             assert_eq!(map_v["tokens"][0]["entity_id"], "t1");
 
-            assert_eq!(list_wire_enum_codes("SectorPreset").unwrap().len(), 32);
+            assert_eq!(list_wire_enum_codes("SectorPreset").unwrap().len(), 34);
             let non_solid = list_wire_enum_codes("NonSolidPropKind").unwrap();
             assert!(non_solid.contains(&"DRONE_DOCK_PAD".to_string()));
             assert!(non_solid.contains(&"RUG".to_string()));

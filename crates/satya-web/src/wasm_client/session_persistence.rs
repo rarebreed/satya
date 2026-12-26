@@ -582,30 +582,44 @@ mod tests {
             body: "We're through!".to_string(),
             ..chat_1.clone()
         };
-        let mech_2 = TtrpgMechanicsEvent::evaluate_satya_task(
-            dummy_meta(2),
-            sara.clone(),
-            vec![],
-            "Intrusion".to_string(),
-            13,
-            2,
-            vec![8, 12],
-            None,
-            0,
-            0.0,
-        );
-        let mech_3 = TtrpgMechanicsEvent::evaluate_satya_task(
-            dummy_meta(3),
-            sara,
-            vec![],
-            "Athletics".to_string(),
-            12,
-            2,
-            vec![15, 9],
-            None,
-            0,
-            0.0,
-        );
+        let mech_2 = TtrpgMechanicsEvent {
+            metadata: dummy_meta(2),
+            mechanic_type: satya_schema::MechanicEventType::TaskResolution,
+            actor: sara.clone(),
+            target_participants: vec![],
+            skill_name: Some("Intrusion".to_string()),
+            attribute_tn: Some(13),
+            difficulty_rating: Some(18),
+            dice_rolled_d20: vec![8, 12],
+            successes_counted: 1,
+            outcome_tier: satya_schema::OutcomeTier::Success,
+            action_time_factor: Some(1.0),
+            action_time_cost: Some(10),
+            action_count_cost: Some(10),
+            combat_stance: None,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            notes: None,
+        };
+        let mech_3 = TtrpgMechanicsEvent {
+            metadata: dummy_meta(3),
+            mechanic_type: satya_schema::MechanicEventType::TaskResolution,
+            actor: sara,
+            target_participants: vec![],
+            skill_name: Some("Athletics".to_string()),
+            attribute_tn: Some(12),
+            difficulty_rating: Some(19),
+            dice_rolled_d20: vec![15, 9],
+            successes_counted: 1,
+            outcome_tier: satya_schema::OutcomeTier::Success,
+            action_time_factor: Some(1.0),
+            action_time_cost: Some(10),
+            action_count_cost: Some(10),
+            combat_stance: None,
+            fatigue_level: 0,
+            wound_shock_index: 0.0,
+            notes: None,
+        };
 
         let snap = SessionHistorySnapshot {
             chat_events: vec![chat_4, chat_1],

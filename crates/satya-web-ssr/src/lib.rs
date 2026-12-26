@@ -65,6 +65,14 @@ function satyaSyncAppearance(save) {
     if (save) {
         try { localStorage.setItem("satya.appearance.tab_icons", showTabIcons); } catch (_) {}
     }
+    const advCb = document.getElementById("menu-advanced-roller-controls");
+    let advRoller = save && advCb ? (advCb.checked ? "true" : "false") : null;
+    if (!advRoller) {
+        try { advRoller = localStorage.getItem("satya.settings.advanced_roller"); } catch (_) {}
+    }
+    advRoller = advRoller === "true" ? "true" : "false";
+    r.setAttribute("data-advanced-roller", advRoller);
+    if (advCb) advCb.checked = advRoller === "true";
 }
 window.satyaToggleAppearanceSettings = () => {
     const p = document.getElementById("menu-appearance-settings-panel");
@@ -123,6 +131,17 @@ import("/pkg/satya_web.js" + satyaPkgQuery)
     .then(() => satyaSyncAppearance(false))
     .catch((err) => console.warn("Satya Wasm module init:", err));
 "#;
+
+/// Renders a homogeneous SSR `<option>` list from `(value, label, selected)` triples.
+pub(crate) fn render_option_list<I>(items: I) -> impl IntoView
+where
+    I: IntoIterator<Item = (&'static str, &'static str, bool)>,
+{
+    items
+        .into_iter()
+        .map(|(val, label, sel)| view! { <option value=val selected=sel>{label}</option> })
+        .collect_view()
+}
 
 /// Renders the full-stack Leptos application shell for Satya WebRTC, Chat & Avro Telemetry.
 pub fn render_satya_app_html() -> String {

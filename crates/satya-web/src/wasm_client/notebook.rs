@@ -20,211 +20,13 @@ use satya_schema::{
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
-/// Canonical 11 tabs inside the Left Tabbed Notebook (`#tabletop-canvas-card`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum NotebookTab {
-    #[default]
-    Maps,
-    Dice,
-    Model,
-    Character,
-    Wizard,
-    Equipment,
-    Npcs,
-    Combat,
-    Rules,
-    Docs,
-    Iggy,
-}
-
-impl NotebookTab {
-    /// All 11 notebook tabs in rendered tablist order.
-    pub const ALL: [Self; 11] = [
-        Self::Maps,
-        Self::Dice,
-        Self::Model,
-        Self::Character,
-        Self::Wizard,
-        Self::Equipment,
-        Self::Npcs,
-        Self::Combat,
-        Self::Rules,
-        Self::Docs,
-        Self::Iggy,
-    ];
-
-    /// DOM/data attribute tab slug (`"maps"`, `"dice"`, ...).
-    #[must_use]
-    pub const fn slug(self) -> &'static str {
-        match self {
-            Self::Maps => "maps",
-            Self::Dice => "dice",
-            Self::Model => "model",
-            Self::Character => "character",
-            Self::Wizard => "wizard",
-            Self::Equipment => "equipment",
-            Self::Npcs => "npcs",
-            Self::Combat => "combat",
-            Self::Rules => "rules",
-            Self::Docs => "docs",
-            Self::Iggy => "iggy",
-        }
-    }
-
-    /// DOM `<button>` element ID for this tab.
-    #[must_use]
-    pub const fn btn_id(self) -> &'static str {
-        match self {
-            Self::Maps => "tab-btn-maps",
-            Self::Dice => "tab-btn-dice",
-            Self::Model => "tab-btn-model",
-            Self::Character => "tab-btn-character",
-            Self::Wizard => "tab-btn-wizard",
-            Self::Equipment => "tab-btn-equipment",
-            Self::Npcs => "tab-btn-npcs",
-            Self::Combat => "tab-btn-combat",
-            Self::Rules => "tab-btn-rules",
-            Self::Docs => "tab-btn-docs",
-            Self::Iggy => "tab-btn-iggy",
-        }
-    }
-
-    /// DOM pane container element ID for this tab.
-    #[must_use]
-    pub const fn pane_id(self) -> &'static str {
-        match self {
-            Self::Maps => "notebook-pane-maps",
-            Self::Dice => "notebook-pane-dice",
-            Self::Model => "notebook-pane-model",
-            Self::Character => "notebook-pane-character",
-            Self::Wizard => "notebook-pane-wizard",
-            Self::Equipment => "notebook-pane-equipment",
-            Self::Npcs => "notebook-pane-npcs",
-            Self::Combat => "notebook-pane-combat",
-            Self::Rules => "notebook-pane-rules",
-            Self::Docs => "notebook-pane-docs",
-            Self::Iggy => "notebook-pane-iggy",
-        }
-    }
-
-    /// Human-readable tab label rendered in SSR and Wasm.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Maps => "Maps",
-            Self::Dice => "Dice",
-            Self::Model => "Models",
-            Self::Character => "Character Sheet",
-            Self::Wizard => "Character Wizard",
-            Self::Equipment => "Equipment",
-            Self::Npcs => "NPCs",
-            Self::Combat => "Combat",
-            Self::Rules => "Rules",
-            Self::Docs => "Campaign",
-            Self::Iggy => "Apache Iggy, Topics & PyLance",
-        }
-    }
-
-    /// Returns a crisp `14×14` `currentColor` inline SVG icon for this tab.
-    #[must_use]
-    pub const fn icon_svg(self) -> &'static str {
-        match self {
-            Self::Maps => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>"#
-            }
-            Self::Dice => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><polyline points="12 2 12 8 21 7"/><polyline points="12 8 3 7"/><polyline points="12 8 7 16 17 16 12 8"/><line x1="7" y1="16" x2="3" y2="17"/><line x1="17" y1="16" x2="21" y2="17"/><line x1="7" y1="16" x2="12" y2="22"/><line x1="17" y1="16" x2="12" y2="22"/></svg>"#
-            }
-            Self::Model => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>"#
-            }
-            Self::Character => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M5.5 16.5a3.5 3.5 0 0 1 7 0"/><line x1="14.5" y1="9" x2="18.5" y2="9"/><line x1="14.5" y1="13" x2="18.5" y2="13"/></svg>"#
-            }
-            Self::Wizard => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4-1 2 2 1-2 1 1 2-2-1-1 2-1-2-2 1 1-2-2-1 2-1-1-2 2 1 1-2 1 2z"/><path d="m3 21 9-9"/></svg>"#
-            }
-            Self::Equipment => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>"#
-            }
-            Self::Npcs => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/></svg>"#
-            }
-            Self::Combat => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/><line x1="3" y1="19" x2="5" y2="21"/></svg>"#
-            }
-            Self::Rules => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#
-            }
-            Self::Docs => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>"#
-            }
-            Self::Iggy => {
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>"#
-            }
-        }
-    }
-
-    /// Parses a tab slug (`"maps"`, `"dice"`, ...) into [`NotebookTab`].
-    #[must_use]
-    pub fn from_slug(slug: &str) -> Option<Self> {
-        let trimmed = slug.trim();
-        Self::ALL.into_iter().find(|t| t.slug() == trimmed)
-    }
-
-    /// Resolves a requested Notebook tab slug, falling back to [`Self::Maps`] for unknown slugs
-    /// or when [`Self::Iggy`] is disabled via `Settings -> Advanced`.
-    #[must_use]
-    pub fn resolve(tab_id: &str, show_iggy_tab: bool) -> Self {
-        match Self::from_slug(tab_id) {
-            Some(Self::Iggy) if !show_iggy_tab => Self::Maps,
-            Some(tab) => tab,
-            None => Self::Maps,
-        }
-    }
-}
-
-/// Active content source in the unified `Rules & Lore` reader (`#notebook-pane-rules`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum ReaderSourceMode {
-    #[default]
-    Rules,
-    CampaignLore,
-}
-
-impl ReaderSourceMode {
-    /// Parses `"RULES"` or `"CAMPAIGN_LORE"`, defaulting unknown strings to [`Self::Rules`].
-    #[must_use]
-    pub fn from_code_str(raw: &str) -> Self {
-        if raw.trim().eq_ignore_ascii_case("CAMPAIGN_LORE") {
-            Self::CampaignLore
-        } else {
-            Self::Rules
-        }
-    }
-
-    /// Canonical wire/DOM option code (`"RULES"` or `"CAMPAIGN_LORE"`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Rules => "RULES",
-            Self::CampaignLore => "CAMPAIGN_LORE",
-        }
-    }
-}
-
-/// Returns `true` when the active session role holds human GM / Solo Co-GM / Host authority.
-#[must_use]
-pub const fn is_session_gm_role(role: Option<SessionRole>) -> bool {
-    matches!(role, Some(r) if r.is_human_gm_or_co_gm())
-}
-
-/// Resolves a requested Notebook tab slug, falling back to `"maps"` for unknown slugs
-/// or when `"iggy"` is disabled via `Settings -> Advanced`.
-#[must_use]
-pub fn resolve_notebook_tab_target(tab_id: &str, show_iggy_tab: bool) -> &'static str {
-    NotebookTab::resolve(tab_id, show_iggy_tab).slug()
-}
+pub use satya_ui_core::notebook_views::{
+    default_3d_model_stage_html, default_rules_book_chapter_html, format_3d_model_stage_html,
+    format_rules_chapter_html,
+};
+pub use satya_ui_core::ttrpg_state::{
+    NotebookTab, ReaderSourceMode, is_session_gm_role, resolve_notebook_tab_target,
+};
 
 /// Shows or hides the `Apache Iggy, Topics & PyLance` tab (`#tab-btn-iggy`) based on the
 /// `Settings -> Advanced` opt-in toggle (`SatyaWasmState::show_iggy_tab`).
@@ -409,80 +211,6 @@ pub fn satya_quick_3d_dice_roll(notation: String) {
     }
 }
 
-/// Default HTML markup for the `3D Model` notebook tab stage (`Valkyrie Exo-Rig` in `Wireframe + PBR` mode).
-pub fn default_3d_model_stage_html() -> String {
-    format_3d_model_stage_html("valkyrie_rig", "wireframe_pbr").0
-}
-
-/// Formats `(stage_html, telemetry_pill_text)` for a selected 3D asset preset and shader mode in the `3D Model` notebook tab.
-pub fn format_3d_model_stage_html(preset: &str, render_mode: &str) -> (String, String) {
-    let trimmed = preset.trim();
-    let (title, scale, hit_zones) = if trimmed == "custom_glb" {
-        (
-            "Custom glTF 2.0 (.glb) Asset",
-            "1.0m Metric Scale",
-            "Imported glTF 2.0 Submeshes & Anatomical Height-Band Hit Zones",
-        )
-    } else {
-        crate::wasm_client::glb_model::preset_model_metadata(trimmed)
-    };
-    let tris = match trimmed {
-        "recon_mk4" => "11.8k tris",
-        "secops_sentry" => "18.4k tris",
-        "operative_light" => "9.6k tris",
-        "sector4_airlock" => "26.0k tris",
-        "custom_glb" => "User Mesh",
-        _ => "14.2k tris",
-    };
-
-    let stroke_color = match render_mode {
-        "hit_zones" => "#f43f5e",
-        "thermal" => "#f59e0b",
-        "cel" => "#34d399",
-        "cel_graphic_novel" => "#fbbf24",
-        _ => "#38bdf8",
-    };
-    let mode_badge = match render_mode {
-        "pbr" => "PBR-SHADED",
-        "cel" => "CEL-SHADED",
-        "cel_graphic_novel" => "GRAPHIC-NOVEL",
-        "hit_zones" => "HIT-ZONES",
-        "thermal" => "THERMAL-IR",
-        _ => "WIREFRAME+PBR",
-    };
-
-    let pill = format!("Mesh: {title} · {tris}");
-    let safe_title = escape_html(title);
-    let safe_scale = escape_html(scale);
-    let safe_zones = escape_html(hit_zones);
-    let html = format!(
-        r##"<div class="model-stage-inner">
-            <svg viewBox="0 0 360 210" class="model-wireframe-svg" role="img" aria-label="{safe_title}">
-                <defs>
-                    <radialGradient id="modelGlow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stop-color="{stroke_color}" stop-opacity="0.22"/>
-                        <stop offset="100%" stop-color="#090d16" stop-opacity="0.0"/>
-                    </radialGradient>
-                </defs>
-                <rect width="360" height="210" fill="#090d16"/>
-                <circle cx="180" cy="105" r="85" fill="url(#modelGlow)"/>
-                <ellipse cx="180" cy="175" rx="95" ry="18" fill="none" stroke="#2a354b" stroke-width="1.5" stroke-dasharray="4 4"/>
-                <polygon points="180,24 222,62 208,136 180,166 152,136 138,62" fill="none" stroke="{stroke_color}" stroke-width="1.8"/>
-                <line x1="180" y1="24" x2="180" y2="166" stroke="{stroke_color}" stroke-width="1.2" stroke-dasharray="3 3"/>
-                <line x1="138" y1="62" x2="222" y2="62" stroke="{stroke_color}" stroke-width="1.2"/>
-                <line x1="152" y1="136" x2="208" y2="136" stroke="{stroke_color}" stroke-width="1.2"/>
-                <circle cx="180" cy="46" r="10" fill="none" stroke="#34d399" stroke-width="1.5"/>
-                <text x="14" y="22" fill="#94a3b8" font-family="monospace" font-size="11">{mode_badge} // {tris}</text>
-                <text x="14" y="196" fill="#e2e8f0" font-family="monospace" font-size="11">{safe_title} ({safe_scale})</text>
-            </svg>
-            <div class="model-hit-zones">
-                <span class="roster-title">Hit Locations &amp; Subsystem Mesh:</span>
-                <span class="mono">{safe_zones}</span>
-            </div>
-        </div>"##,
-    );
-    (html, pill)
-}
 
 /// Updates the `3D Model` notebook tab stage when `#model-preset-select`, `#model-render-mode`, or `#model-tint-color` changes.
 #[wasm_bindgen]
@@ -627,29 +355,6 @@ pub fn render_wgpu_dice_roll(actor: &Participant, spec: &WgpuDiceSpec) {
     }
 }
 
-/// Returns the default rendered HTML for the `Rules Book` notebook tab (`tasks` chapter).
-pub fn default_rules_book_chapter_html() -> String {
-    format_rules_chapter_html("tasks").0
-}
-
-/// Formats `(rendered_html, pill_text)` for a canonical Satya TTRPG Rules Book chapter.
-pub fn format_rules_chapter_html(chapter_id: &str) -> (String, String) {
-    let doc = satya_rules_book::get_rules_chapter(chapter_id)
-        .or_else(|| satya_rules_book::get_rules_chapter("tasks"));
-    let Some(doc) = doc else {
-        return (
-            r#"<div class="rules-book-empty">Rules chapter not found.</div>"#.to_string(),
-            "Chapter Not Found".to_string(),
-        );
-    };
-    let pill = format!(
-        "{} · {} ({} sections)",
-        doc.summary.part,
-        doc.summary.relative_path,
-        doc.summary.headings.len()
-    );
-    (doc.rendered_html, pill)
-}
 
 fn scroll_and_highlight_anchor(anchor: &str) {
     let trimmed = anchor.trim();
@@ -836,7 +541,7 @@ pub fn satya_select_reader_source(source: String) {
         set_select_value("rules-lore-source-select", &source);
         source
     };
-    let mode = ReaderSourceMode::from_code_str(&raw);
+    let mode = ReaderSourceMode::from_code_str(&raw).unwrap_or_default();
     with_state_mut(|st| {
         st.reader_source_mode = mode;
     });

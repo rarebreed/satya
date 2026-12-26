@@ -17,18 +17,25 @@
 pub mod billing_dto;
 pub mod campaigns_dto;
 pub mod character;
+pub mod dto_ai_gm;
+pub mod dto_auth;
+pub mod dto_combat_tracker;
+pub mod dto_gm_vault;
+pub mod dto_map_requests;
+pub mod dto_sessions;
 pub mod events;
 pub mod gdpr;
 pub mod protocol;
-pub mod protocol_map_ai;
 pub mod registry;
 pub mod roll_rules;
+pub(crate) mod serde_defaults;
 pub mod session_persistence;
 pub mod tactical_map_dressing_dto;
 pub mod tactical_map_dto;
 pub mod tactical_map_floors_dto;
 pub mod tactical_map_surfaces_dto;
 pub mod tactical_map_world_dto;
+pub mod text_and_hash;
 pub mod types;
 pub mod wire_enum;
 pub mod world_clocks_dto;
@@ -40,8 +47,12 @@ pub use protocol::*;
 pub use registry::*;
 pub use roll_rules::*;
 pub use session_persistence::*;
+pub use text_and_hash::*;
 pub use types::*;
 pub use wire_enum::CodedEnum;
+
+#[doc(hidden)]
+pub use serde as __serde;
 
 #[cfg(test)]
 mod tests {
@@ -916,18 +927,25 @@ mod tests {
                 SessionMode::Ttrpg,
             )
             .unwrap();
-        let mech_event = TtrpgMechanicsEvent::evaluate_satya_task(
-            mech_meta,
-            speaker,
-            vec![],
-            "Lockpicking".to_string(),
-            13,
-            2,
-            vec![4, 11, 17],
-            Some(CombatStance::Maneuver),
-            2,
-            0.5,
-        );
+        let mech_event = TtrpgMechanicsEvent {
+            metadata: mech_meta,
+            mechanic_type: MechanicEventType::CombatAction,
+            actor: speaker,
+            target_participants: vec![],
+            skill_name: Some("Lockpicking".to_string()),
+            attribute_tn: Some(13),
+            difficulty_rating: Some(18),
+            dice_rolled_d20: vec![4, 11, 17],
+            successes_counted: 2,
+            outcome_tier: OutcomeTier::Success,
+            action_time_factor: Some(1.325),
+            action_time_cost: Some(CombatStance::Maneuver.base_tc()),
+            action_count_cost: Some(15),
+            combat_stance: Some(CombatStance::Maneuver),
+            fatigue_level: 2,
+            wound_shock_index: 0.5,
+            notes: None,
+        };
         let framed_mech = registry
             .encode_framed(subjects::TTRPG_MECHANICS, 1, &mech_event)
             .unwrap();

@@ -25,77 +25,7 @@ use satya_schema::{
 };
 use wasm_bindgen::prelude::*;
 
-/// Faction alignment presets for quick token tinting and role categorization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SpawnFactionRole {
-    PartyPc,
-    #[default]
-    AllyNpc,
-    EnemyNpc,
-    NeutralNpc,
-}
-
-impl SpawnFactionRole {
-    /// Parses a UI select slug into [`SpawnFactionRole`].
-    #[must_use]
-    pub fn from_slug(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "party_pc" | "pc" | "party" => Self::PartyPc,
-            "enemy_npc" | "enemy" | "hostile" => Self::EnemyNpc,
-            "neutral_npc" | "neutral" | "civilian" => Self::NeutralNpc,
-            _ => Self::AllyNpc,
-        }
-    }
-
-    /// Canonical HTML `<option>` value slug.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::PartyPc => "party_pc",
-            Self::AllyNpc => "ally_npc",
-            Self::EnemyNpc => "enemy_npc",
-            Self::NeutralNpc => "neutral_npc",
-        }
-    }
-
-    /// Default miniature ring/tint color for this alignment.
-    #[must_use]
-    pub const fn default_color_hex(self) -> &'static str {
-        match self {
-            Self::PartyPc => "#38bdf8",
-            Self::AllyNpc => "#4ade80",
-            Self::EnemyNpc => "#f87171",
-            Self::NeutralNpc => "#f59e0b",
-        }
-    }
-
-    /// Infers alignment from an NPC disposition string (`ALLY`, `HOSTILE`, etc.).
-    #[must_use]
-    pub fn from_disposition(disposition: Option<&str>) -> Self {
-        let low = disposition.unwrap_or("").trim().to_ascii_lowercase();
-        if low.contains("hostile") || low.contains("enemy") || low.contains("antag") {
-            Self::EnemyNpc
-        } else if low.contains("ally") || low.contains("friendly") || low.contains("support") {
-            Self::AllyNpc
-        } else if low.contains("neutral") || low.contains("bystander") || low.contains("civil") {
-            Self::NeutralNpc
-        } else {
-            Self::AllyNpc
-        }
-    }
-}
-
-/// Complete specification for placing or clicking-to-place a miniature onto the active floor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingTokenSpawn {
-    pub entity_id: Option<String>,
-    pub label: String,
-    pub model_preset: String,
-    pub color_hex: String,
-    pub portrait_url: Option<String>,
-    pub visibility: MessageVisibility,
-    pub is_template: bool,
-}
+pub use satya_ui_core::map_ui::{PendingTokenSpawn, SpawnFactionRole};
 
 /// Borrowed session/character/NPC catalog inputs used to build `#map-spawn-source-select`.
 pub struct SpawnSourceCatalog<'a> {

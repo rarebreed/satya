@@ -6,70 +6,7 @@
 use crate::wasm_client::dom::{get_element, set_display, set_html};
 use wasm_bindgen::JsCast;
 
-/// Layout constants for clamping a floating tooltip card inside its host container rect.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TooltipClampSpec {
-    pub offset_x_px: f64,
-    pub offset_y_px: f64,
-    pub est_width_px: f64,
-    pub est_height_px: f64,
-    pub margin_px: f64,
-}
-
-impl Default for TooltipClampSpec {
-    fn default() -> Self {
-        Self {
-            offset_x_px: 16.0,
-            offset_y_px: 16.0,
-            est_width_px: 290.0,
-            est_height_px: 148.0,
-            margin_px: 8.0,
-        }
-    }
-}
-
-/// Computes container-relative `(left_px, top_px)` clamped so an estimated tooltip stays inside `[0..w] x [0..h]`.
-#[must_use]
-pub fn clamp_tooltip_within_rect(
-    cursor_x_px: f64,
-    cursor_y_px: f64,
-    container_width_px: f64,
-    container_height_px: f64,
-    spec: TooltipClampSpec,
-) -> (f64, f64) {
-    let min_x = spec.margin_px;
-    let min_y = spec.margin_px;
-    let max_x = (container_width_px - spec.est_width_px).max(min_x);
-    let max_y = (container_height_px - spec.est_height_px).max(min_y);
-    let left = (cursor_x_px + spec.offset_x_px).clamp(min_x, max_x);
-    let top = (cursor_y_px + spec.offset_y_px).clamp(min_y, max_y);
-    (left, top)
-}
-
-/// Pure host-testable toggle state pairing a persistent click/hotkey pin with a momentary hold key (e.g. `Alt`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct StickyHoldToggle {
-    pub pinned: bool,
-    pub hold_active: bool,
-}
-
-impl StickyHoldToggle {
-    #[must_use]
-    pub const fn is_visible(self) -> bool {
-        self.pinned || self.hold_active
-    }
-
-    pub fn toggle_pinned(&mut self) -> bool {
-        self.pinned = !self.pinned;
-        self.pinned
-    }
-
-    pub fn set_hold(&mut self, active: bool) -> bool {
-        let changed = self.hold_active != active;
-        self.hold_active = active;
-        changed
-    }
-}
+pub use satya_ui_core::html::{StickyHoldToggle, TooltipClampSpec, clamp_tooltip_within_rect};
 
 /// Updates only the clamped `(left, top)` coordinates of an already-visible floating tooltip.
 pub fn reposition_floating_tooltip_dom(

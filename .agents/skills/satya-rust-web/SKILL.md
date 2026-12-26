@@ -3,14 +3,15 @@ name: satya-rust-web
 description: >-
   Full-stack Leptos SSR and WebAssembly (wasm-bindgen, web-sys, wgpu) architecture,
   module map, fast-path task router, bind_window_callbacks! registration, and host
-  testability guide for the frontend 4-crate DAG (satya-map-art, satya-3d-assets,
-  satya-web, satya-web-ssr). Activate this skill whenever working on frontend crates,
-  Leptos SSR views, Wasm browser handlers, 2D SVG/3D WebGPU pipelines, or stylesheets.
+  testability guide for the layered frontend crates (satya-map-art, satya-3d-core,
+  satya-3d-diorama, satya-3d-assets, satya-ui-core, satya-web, satya-web-ssr).
+  Activate this skill whenever working on frontend crates, Leptos SSR views, Wasm
+  browser handlers, 2D SVG/3D WebGPU pipelines, or stylesheets.
 ---
 
 # Satya Rust Web & WebAssembly Steering Skill (`satya-rust-web`)
 
-Use alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever reading or modifying the frontend 4-crate DAG (`satya-map-art -> satya-3d-assets -> satya-web -> satya-web-ssr`). Deep architecture references live in [`docs/technical/satya-web/`](../../../docs/technical/satya-web/README.md).
+Use alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever reading or modifying the frontend crates (`satya-maps-core` floor themes -> `satya-map-art` & `satya-3d-core -> satya-3d-diorama -> satya-3d-assets` -> `satya-ui-core` -> `satya-web` & `satya-web-ssr`). Deep architecture references live in [`docs/technical/satya-web/`](../../../docs/technical/satya-web/README.md).
 
 ---
 
@@ -20,17 +21,17 @@ Read **only** the specific source file(s) and companion doc for your task (using
 
 | Task / Feature Area | Primary Source Files | Deep-Dive Doc (`docs/technical/satya-web/`) |
 | :--- | :--- | :--- |
-| **App Bootstrap, `window.satya*` Registry, Client State** | `satya-web`: `lib.rs`, `wasm_client/{mod.rs,state.rs,dom.rs,dom_tooltip.rs,e2e_hooks.rs}` · `satya-web-ssr`: `lib.rs`, `tests_contracts.rs`, `tests_ssr.rs` | [`README.md`](../../../docs/technical/satya-web/README.md) |
-| **Header, Hamburger Menu, Drawers/Floating Panes & CSS Layout** | `satya-web-ssr`: `views_header.rs`, `views_workspace.rs`, `styles_themes.css`, `styles.css` · `satya-web`: `wasm_client/{menu.rs,options.rs,workspace_drawers.rs}` | [`01-ssr-shell-and-theming.md`](../../../docs/technical/satya-web/01-ssr-shell-and-theming.md) |
-| **3D Tactical Map, Input Handlers & Hover Inspector** | `satya-3d-assets`: `{diorama_mesh,dressing_geom,props_*,surfaces_geom,math}.rs` · `satya-web`: `wasm_client/{map_3d.rs,map_3d_input.rs,map_3d_wgpu.rs,map_hover_inspect.rs,wgpu_shared.rs}` · `satya-web-ssr`: `{views_notebook.rs,views_notebook_map.rs,styles_stages.css}` | [`02-3d-tactical-map-diorama.md`](../../../docs/technical/satya-web/02-3d-tactical-map-diorama.md) |
-| **2D SVG Battlemap Art, Editor Mode, Camera & Sprites** | `satya-map-art`: `{art,camera,furniture,props*,sprites,surfaces,svg_prim,textures,tokens,token_sprites,walls}.rs` · `satya-web`: `wasm_client/{map_2d_art*.rs,map_2d_camera.rs,map_edge_edit.rs,map_editor.rs,map_hover_inspect.rs,map_vault.rs}` | [`06-2d-battlemap-art.md`](../../../docs/technical/satya-web/06-2d-battlemap-art.md) |
-| **3D Polyhedral Dice (`d4`–`d20`) & Binary `.glb` Stage** | `satya-3d-assets`: `{dice_3d,glb_model,glb_png,math}.rs` · `satya-web`: `wasm_client/{dice_3d.rs,dice_3d_wgpu.rs,model_3d_wgpu.rs,wgpu_shared.rs}` | [`03-3d-dice-and-glb-stage.md`](../../../docs/technical/satya-web/03-3d-dice-and-glb-stage.md) |
-| **6-Step Character Creation Wizard & Equipment Builder** | `satya-web`: `wasm_client/{wizard*.rs,equipment_builder*.rs}` · `satya-web-ssr`: `styles_notebook.css` | [`04-character-wizard-sheet-and-vault.md`](../../../docs/technical/satya-web/04-character-wizard-sheet-and-vault.md) |
-| **Character Sheet, 13-Zone SVG Trauma & `.satyachar` Vault** | `satya-web`: `wasm_client/{character_sheet.rs,character_sheet_*.rs}` | [`04-character-wizard-sheet-and-vault.md`](../../../docs/technical/satya-web/04-character-wizard-sheet-and-vault.md) |
+| **App Bootstrap, `window.satya*` Registry, Client State** | `satya-ui-core`: `{html,ttrpg_state}.rs` · `satya-web`: `lib.rs`, `wasm_client/{mod.rs,state.rs,dom.rs,dom_tooltip.rs,e2e_hooks.rs}` · `satya-web-ssr`: `lib.rs`, `tests_contracts.rs`, `tests_ssr.rs` | [`README.md`](../../../docs/technical/satya-web/README.md) |
+| **Header, Hamburger Menu, Drawers/Floating Panes & CSS Layout** | `satya-web-ssr`: `views_header.rs`, `views_workspace.rs`, `styles_themes.css`, `styles.css` · `satya-ui-core`: `options.rs` · `satya-web`: `wasm_client/{menu.rs,options.rs,workspace_drawers.rs}` | [`01-ssr-shell-and-theming.md`](../../../docs/technical/satya-web/01-ssr-shell-and-theming.md) |
+| **3D Tactical Map, Input Handlers & Hover Inspector** | `satya-3d-core`: `math.rs` · `satya-3d-diorama`: `{diorama_mesh,dressing_geom,props_*,surfaces_geom}.rs` · `satya-web`: `wasm_client/{map_3d.rs,map_3d_input.rs,map_3d_wgpu.rs,map_hover_inspect.rs,wgpu_shared.rs}` · `satya-web-ssr`: `{views_notebook.rs,views_notebook_map.rs,styles_stages.css}` | [`02-3d-tactical-map-diorama.md`](../../../docs/technical/satya-web/02-3d-tactical-map-diorama.md) |
+| **2D SVG Battlemap Art, Editor Mode, Camera & Sprites** | `satya-maps-core`: `map_theme.rs` · `satya-map-art`: `{art,camera,furniture,props*,sprites,surfaces,svg_prim,textures,tokens,token_sprites,walls}.rs` · `satya-ui-core`: `map_ui.rs` · `satya-web`: `wasm_client/{map_2d_art*.rs,map_2d_camera.rs,map_edge_edit.rs,map_editor.rs,map_hover_inspect.rs,map_vault.rs}` | [`06-2d-battlemap-art.md`](../../../docs/technical/satya-web/06-2d-battlemap-art.md) |
+| **3D Polyhedral Dice (`d4`–`d20`) & Binary `.glb` Stage** | `satya-3d-core`: `{dice_3d,glb_model,glb_png,math}.rs` · `satya-web`: `wasm_client/{dice_3d.rs,dice_3d_wgpu.rs,model_3d_wgpu.rs,wgpu_shared.rs}` | [`03-3d-dice-and-glb-stage.md`](../../../docs/technical/satya-web/03-3d-dice-and-glb-stage.md) |
+| **6-Step Character Creation Wizard & Equipment Builder** | `satya-ui-core`: `{character_state,wizard_views_*,equipment_builder_views}.rs` · `satya-web`: `wasm_client/{wizard*.rs,equipment_builder*.rs}` · `satya-web-ssr`: `styles_notebook.css` | [`04-character-wizard-sheet-and-vault.md`](../../../docs/technical/satya-web/04-character-wizard-sheet-and-vault.md) |
+| **Character Sheet, 13-Zone SVG Trauma & `.satyachar` Vault** | `satya-ui-core`: `{character_state,character_sheet_*}.rs` · `satya-web`: `wasm_client/{character_sheet.rs,character_sheet_*.rs}` | [`04-character-wizard-sheet-and-vault.md`](../../../docs/technical/satya-web/04-character-wizard-sheet-and-vault.md) |
 | **Auth, Campaigns, Session Resume, `.satyasession` & Transcripts** | `satya-web-ssr`: `views_gate.rs` · `satya-web`: `wasm_client/{auth_session.rs,campaigns_directory.rs,session_persistence.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
 | **WebSocket Signaling, WebRTC Mesh & Prosody** | `satya-web-ssr`: `views_workspace.rs` · `satya-web`: `wasm_client/{webrtc.rs,workspace_drawers.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
-| **Chat `/msg` + `/roll` DSL, `2d20` Cascade & Triad Pool** | `satya-web`: `chat_cmd.rs`, `wasm_client/{chat_and_ttrpg.rs,ttrpg_drawer_cascade.rs,ttrpg_drawer_triad.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
-| **Combat Clock, Rules Book, GM Vault/Drive, Director, NPCs, Iggy** | `satya-web-ssr`: `{views_notebook_docs.rs,views_notebook_gm.rs}` · `satya-web`: `wasm_client/{notebook.rs,combat_tracker.rs,gm_docs.rs,gm_docs_google.rs,gm_memories_and_director.rs,gm_omnisearch.rs,npcs.rs,telemetry.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
+| **Chat `/msg` + `/roll` DSL, `2d20` Cascade & Triad Pool** | `satya-ui-core`: `{chat_cmd,cascade_views,combat_targets,combat_views,ttrpg_state}.rs` · `satya-web`: `wasm_client/{chat_and_ttrpg.rs,ttrpg_drawer_cascade.rs,ttrpg_drawer_triad.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
+| **Combat Clock, Rules Book, GM Vault/Drive, Director, NPCs, Iggy** | `satya-web-ssr`: `{views_notebook_docs.rs,views_notebook_gm.rs}` · `satya-ui-core`: `{combat_views,notebook_views,tutorial_scripts}.rs` · `satya-web`: `wasm_client/{notebook.rs,combat_tracker.rs,gm_docs.rs,gm_docs_google.rs,gm_memories_and_director.rs,gm_omnisearch.rs,npcs.rs,telemetry.rs}` | [`05-session-webrtc-chat-and-gm-vault.md`](../../../docs/technical/satya-web/05-session-webrtc-chat-and-gm-vault.md) |
 
 ---
 
@@ -50,9 +51,9 @@ Read **only** the specific source file(s) and companion doc for your task (using
 5. **Fast Host Verification (`< 2s` Incremental)**:
    - Keep HTML rendering (`format_*_html`), tooltip clamping math, CPU 3D geometry (`satya_3d_assets`), 2D SVG rendering (`satya_map_art`), and WGSL shaders (`naga` validation) host-testable:
      ```powershell
-     cargo test --offline -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr
-     cargo clippy --offline -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr --all-targets -- -D warnings
-     cargo clippy --offline -p satya-web -p satya-web-ssr --features demo-accounts --all-targets -- -D warnings
+     pixi run cargo test --offline -p satya-map-art -p satya-3d-core -p satya-3d-diorama -p satya-3d-assets -p satya-ui-core -p satya-web -p satya-web-ssr
+     pixi run cargo clippy --offline -p satya-map-art -p satya-3d-core -p satya-3d-diorama -p satya-3d-assets -p satya-ui-core -p satya-web -p satya-web-ssr --all-targets -- -D warnings
+     pixi run cargo clippy --offline -p satya-ui-core -p satya-web -p satya-web-ssr --features demo-accounts --all-targets -- -D warnings
      ```
 6. **Mandatory `wasm32` Verification (Host Builds Skip `cfg(target_arch = "wasm32")`)**:
    - Host builds skip every `#[cfg(target_arch = "wasm32")]` item (`*_wgpu_runtime` modules, `wgpu` pipelines, mouse/wheel handlers), so passing host tests does **not** mean `pixi run serve` (`wasm-pack build`) will compile, and **no host unit/integration test can catch wasm-only compile errors**; only a wasm32 compile can. Always also run `pixi run check-wasm` (also part of `prep`, `prepc`, `test-web`, `test`, and CI in `.github/workflows/ci.yml`), or in the agent sandbox, where `pixi` is not on `PATH`:
@@ -69,7 +70,7 @@ Read **only** the specific source file(s) and companion doc for your task (using
    - **New `web-sys` APIs require Cargo features**: when calling a new DOM API (e.g. `Element::get_bounding_client_rect` → `DomRect`, `MouseEvent`, `WheelEvent`, `UiEvent`), add every type it touches to `[workspace.dependencies] web-sys` features in the root [`Cargo.toml`](../../../Cargo.toml).
    - **Gate host-only unused-binding suppressions**: when values are moved inside a `#[cfg(target_arch = "wasm32")]` block, write the host silencer as `#[cfg(not(target_arch = "wasm32"))] let _ = (a, b, c);`. An unconditional `let _ = ...` after the block causes `E0382` (use after move) on wasm only.
 7. **Thin `wasm32` Shells, Host-Testable Cores**:
-   - Inside `#[cfg(target_arch = "wasm32")]` modules, keep only `web-sys`/`wgpu` I/O (DOM reads, event wiring, GPU calls). Extract pure math and state transitions (e.g. client px + `DomRect` dims → NDC → grid cell, camera orbit deltas, controller state updates) into un-gated `fn`s taking plain numbers/structs, and unit-test them on the host.
+   - Keep `satya-ui-core` free of `web-sys`/`wasm-bindgen`/`js-sys`/`wgpu`/`leptos`, and keep `satya-web-ssr` free of normal `satya-web` dependencies (dev-dep only for `tests_contracts.rs`). Inside `#[cfg(target_arch = "wasm32")]` modules in `satya-web`, keep only `web-sys`/`wgpu` I/O (DOM reads, event wiring, GPU calls). Extract pure math and state transitions (e.g. client px + `DomRect` dims → NDC → grid cell, camera orbit deltas, controller state updates) into un-gated `fn`s taking plain numbers/structs, and unit-test them on the host.
    - Shrinking the wasm-only surface reduces the code that only `check-wasm` ever compiles and makes logic regressions catchable by `cargo test`.
 8. **Resizable CSS Grid Tracks & Floating Overlay Panes (`styles.css`, `workspace_drawers.rs`)**:
    - `#workspace-col-splitter` persists inline `--col-left-track` on `#workspace-panel`, which overrides class-level `--col-*-track` definitions; collapsed/undocked states must override `grid-template-columns` directly with explicit `minmax(0, 1fr)` / `fr` tracks instead of relying solely on custom properties.

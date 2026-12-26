@@ -23,14 +23,14 @@
 pub mod auth_session;
 pub mod campaigns_directory;
 pub mod character_sheet;
-pub mod character_sheet_equip_diagram;
-pub mod character_sheet_equip_views;
-pub mod character_sheet_record;
-pub mod character_sheet_status_views;
+pub use satya_ui_core::character_sheet_equip_diagram;
+pub use satya_ui_core::character_sheet_equip_views;
+pub use satya_ui_core::character_sheet_record;
+pub use satya_ui_core::character_sheet_status_views;
 pub mod character_sheet_vault;
-pub mod character_sheet_views;
+pub use satya_ui_core::character_sheet_views;
 pub mod chat_and_ttrpg;
-pub mod combat_targets;
+pub use satya_ui_core::combat_targets;
 pub mod combat_tracker;
 pub mod dice_3d;
 pub mod dice_3d_wgpu;
@@ -39,7 +39,7 @@ pub mod dom_tooltip;
 #[cfg(feature = "e2e-hooks")]
 pub mod e2e_hooks;
 pub mod equipment_builder;
-pub mod equipment_builder_views;
+pub use satya_ui_core::equipment_builder_views;
 pub mod gm_docs;
 pub mod gm_docs_google;
 pub mod gm_memories_and_director;
@@ -66,14 +66,14 @@ pub mod telemetry;
 pub mod ttrpg_drawer_cascade;
 pub mod ttrpg_drawer_triad;
 pub mod tutorial;
-pub mod tutorial_scripts;
+pub use satya_ui_core::tutorial_scripts;
 pub mod webrtc;
 pub mod wgpu_shared;
 pub mod wizard;
-pub mod wizard_views_lifepath;
+pub use satya_ui_core::wizard_views_lifepath;
 pub mod wizard_views_lifepath_extras;
-pub mod wizard_views_skills;
-pub mod wizard_views_stats;
+pub use satya_ui_core::wizard_views_skills;
+pub use satya_ui_core::wizard_views_stats;
 pub mod workspace_drawers;
 
 pub use auth_session::*;
@@ -149,7 +149,6 @@ macro_rules! for_all_window_callbacks {
             "satyaRequestJoinSession" => satya_request_join_session(String),
             "satyaJoinApprovedSession" => satya_join_approved_session(String, String),
             "satyaCancelJoinRequest" => satya_cancel_join_request(String),
-            "satyaRefreshMyCampaigns" => satya_refresh_my_campaigns(),
             "satyaDeleteCampaign" => satya_delete_campaign(String),
             "satyaRefreshJoinRequests" => satya_refresh_join_requests(),
             "satyaDecideJoinRequest" => satya_decide_join_request(String, bool),
@@ -259,10 +258,6 @@ macro_rules! for_all_window_callbacks {
             "satyaSelectMapFloor" => satya_select_map_floor(i32),
             "satyaMoveTokenToFloor" => satya_move_token_to_floor(i32),
             "satyaClickMapCell" => satya_click_map_cell(i32, i32),
-            "satyaClickMapPoint" => satya_click_map_point(f32, f32),
-            "satyaHoverMapCell" => satya_hover_map_cell(i32, i32),
-            "satyaHoverMapPoint" => satya_hover_map_point(f32, f32, f32, f32),
-            "satyaLeaveMapHover" => satya_leave_map_hover(),
             "satyaBattlemapWheel" => satya_battlemap_wheel(f32, f32, f32),
             "satyaBattlemapMouseDown" => satya_battlemap_mouse_down(i32, f32, f32),
             "satyaBattlemapMouseMove" => satya_battlemap_mouse_move(i32, f32, f32),

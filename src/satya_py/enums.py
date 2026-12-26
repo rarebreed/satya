@@ -17,7 +17,7 @@ def _member_key(code: str) -> str:
         if ("_" in code or code == code.upper() or code == code.lower())
         else re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", code)
     )
-    key = raw.replace("-", "_").upper()
+    key = re.sub(r"[^A-Z0-9_]", "_", raw.upper())
     return f"_{key}" if key[:1].isdigit() else key
 
 

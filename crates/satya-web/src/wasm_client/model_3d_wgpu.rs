@@ -86,9 +86,7 @@ mod model_wgpu_runtime {
     }
 
     pub struct ModelViewerController {
-        pub pipeline: Option<ModelViewerPipeline>,
-        pub initializing: bool,
-        pub listeners_attached: bool,
+        pub shell: WgpuControllerShell<ModelViewerPipeline>,
         pub camera: OrbitOrthoCamera,
         pub active_drag: Option<(CanvasDragMode, i32, i32)>,
         pub active_preset: String,
@@ -102,9 +100,7 @@ mod model_wgpu_runtime {
     impl Default for ModelViewerController {
         fn default() -> Self {
             Self {
-                pipeline: None,
-                initializing: false,
-                listeners_attached: false,
+                shell: WgpuControllerShell::default(),
                 camera: OrbitOrthoCamera::turntable_default(),
                 active_drag: None,
                 active_preset: "valkyrie_rig".to_string(),
@@ -139,7 +135,7 @@ mod model_wgpu_runtime {
         ctrl.loaded_model = Some(model);
         ctrl.mesh_dirty = false;
 
-        let Some(pipe) = ctrl.pipeline.as_mut() else {
+        let Some(pipe) = ctrl.shell.pipeline.as_mut() else {
             return;
         };
         if let Some(atlas) = albedo_atlas.as_ref() {
@@ -174,7 +170,7 @@ mod model_wgpu_runtime {
         if ctrl.mesh_dirty || ctrl.loaded_model.is_none() {
             upload_active_mesh(ctrl);
         }
-        let Some(pipe) = ctrl.pipeline.as_mut() else {
+        let Some(pipe) = ctrl.shell.pipeline.as_mut() else {
             return;
         };
 
@@ -277,15 +273,7 @@ mod model_wgpu_runtime {
     }
 
     fn attach_listeners_if_needed() {
-        let already = with_model_ctrl(|c| {
-            if c.listeners_attached {
-                true
-            } else {
-                c.listeners_attached = true;
-                false
-            }
-        });
-        if already {
+        if with_model_ctrl(|c| c.shell.claim_listeners()) {
             return;
         }
         let attached = attach_canvas_orbit_listeners(
@@ -333,21 +321,18 @@ mod model_wgpu_runtime {
         )
         .is_some();
         if !attached {
-            with_model_ctrl(|c| c.listeners_attached = false);
+            with_model_ctrl(|c| c.shell.listeners_attached = false);
         }
     }
 
     pub fn ensure_model_viewer_initialized_and_render() {
         attach_listeners_if_needed();
         let should_init = with_model_ctrl(|c| {
-            if c.pipeline.is_some() {
+            if c.shell.pipeline.is_some() {
                 render_model_frame(c);
                 false
-            } else if c.initializing {
-                false
             } else {
-                c.initializing = true;
-                true
+                c.shell.begin_init()
             }
         });
         if !should_init {
@@ -356,10 +341,9 @@ mod model_wgpu_runtime {
         spawn_local(async move {
             let res = init_model_pipeline().await;
             with_model_ctrl(|c| {
-                c.initializing = false;
                 match res {
                     Ok(pipe) => {
-                        c.pipeline = Some(pipe);
+                        c.shell.finish_init(Some(pipe));
                         c.mesh_dirty = true;
                         crate::wasm_client::dom::set_display("wgpu-model-canvas-wrap", "block");
                         crate::wasm_client::dom::set_display("model-preview-stage", "none");
@@ -370,6 +354,7 @@ mod model_wgpu_runtime {
                         render_model_frame(c);
                     }
                     Err(err) => {
+                        c.shell.finish_init(None);
                         crate::wasm_client::dom::set_text("model-wgpu-status-pill", &err);
                     }
                 }

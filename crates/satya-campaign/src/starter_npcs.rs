@@ -66,12 +66,7 @@ struct StarterNpcTomlFile {
 }
 
 fn fnv1a64(text: &str) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in text.bytes() {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash.max(1)
+    satya_schema::fnv1a64_bytes(text.as_bytes()).max(1)
 }
 
 /// Loads all typed `[[npcs]]` entries from `npc_toml_path`.

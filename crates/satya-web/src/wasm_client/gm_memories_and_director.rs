@@ -3,7 +3,7 @@
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 use crate::wasm_client::combat_tracker::satya_set_combat_mode;
 use crate::wasm_client::dom::{
-    active_session_and_token_or_feedback, escape_html, escape_js_single_quoted_attr, fetch_json,
+    active_session_and_token_or_feedback, escape_html, fetch_json, format_vault_item_actions_html,
     input_checked, input_value, local_storage_get, local_storage_set, select_value, set_display,
     set_feedback, set_html, set_input_value, set_select_value, set_text,
 };
@@ -50,16 +50,14 @@ pub fn format_gm_memories_list_html(memories: &[GmMemoryNoteRecord]) -> String {
                 r#" <span class="pill pill-muted">Session-Only</span>"#.to_string()
             };
             let controls_html = if show_controls && !is_default {
-                let next_persist = !m.is_persistent;
-                let toggle_label = if m.is_persistent {
-                    "Unmark Persistent"
-                } else {
-                    "Mark Persistent"
-                };
-                let js_id = escape_js_single_quoted_attr(&m.memory_id);
-                format!(
-                    r#"<button type="button" class="btn-chip" onclick="window.satyaToggleGmMemoryPersistence('{js_id}', {next_persist})">{toggle_label}</button>
-                            <button type="button" class="btn-chip btn-chip-danger" onclick="window.satyaDeleteGmMemory('{js_id}')">Delete</button>"#
+                format_vault_item_actions_html(
+                    Some("satyaToggleGmMemoryPersistence"),
+                    Some("satyaDeleteGmMemory"),
+                    &m.memory_id,
+                    m.is_persistent,
+                    "btn-chip",
+                    "btn-chip btn-chip-danger",
+                    "Delete",
                 )
             } else {
                 String::new()
@@ -504,10 +502,10 @@ pub fn format_scenario_director_summary(input: ScenarioDirectorSummaryInput<'_>)
 /// and summary pill (`#scenario-dials-summary-pill`) whenever Scenario Director controls change.
 #[wasm_bindgen]
 pub fn satya_update_scenario_dial_readouts() {
-    let flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode"));
-    let pacing_mode = BeatPacingMode::from_code_str(&select_value("scenario-pacing-mode"));
+    let flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode")).unwrap_or_default();
+    let pacing_mode = BeatPacingMode::from_code_str(&select_value("scenario-pacing-mode")).unwrap_or_default();
     let combat_policy =
-        CombatBeatPolicy::from_code_str(&select_value("scenario-combat-beat-policy"));
+        CombatBeatPolicy::from_code_str(&select_value("scenario-combat-beat-policy")).unwrap_or_default();
 
     let is_sim = flow_mode.is_combat_simulator();
     let is_disabled = flow_mode.is_director_disabled();
@@ -607,7 +605,7 @@ pub fn satya_update_scenario_dial_readouts() {
 /// Applies sensible Combat Simulator defaults when `#scenario-flow-mode` changes and refreshes DOM visibility.
 #[wasm_bindgen]
 pub fn satya_on_scenario_flow_mode_changed() {
-    let flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode"));
+    let flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode")).unwrap_or_default();
     if flow_mode == ScenarioFlowMode::MeleeCombatSim {
         if select_value("scenario-sim-start-range").starts_with("ranged_") {
             set_select_value("scenario-sim-start-range", "auto");
@@ -624,7 +622,7 @@ pub fn satya_on_scenario_flow_mode_changed() {
 /// Selects a Scenario Director `flow_mode` from a Quick Mode chip (`"disabled"`, `"melee_combat_sim"`, etc.).
 #[wasm_bindgen]
 pub fn satya_select_scenario_flow_mode(mode: String) {
-    let flow_mode = ScenarioFlowMode::from_code_str(&mode);
+    let flow_mode = ScenarioFlowMode::from_code_str(&mode).unwrap_or_default();
     set_select_value("scenario-flow-mode", flow_mode.as_str());
     satya_on_scenario_flow_mode_changed();
 }
@@ -720,16 +718,16 @@ pub fn build_scenario_director_config_json_full(draft: ScenarioDirectorConfigDra
     }
     let sim_opp = draft.combat_sim_opponent_template.trim();
     let cfg = ScenarioDirectorConfig {
-        flow_mode: ScenarioFlowMode::from_code_str(draft.flow_mode),
+        flow_mode: ScenarioFlowMode::from_code_str(draft.flow_mode).unwrap_or_default(),
         campaign_premise: draft.campaign_premise.trim().to_string(),
         planned_beats,
         player_desires,
         beat_probability_per_turn: (draft.beat_prob_pct.min(100) as f64) / 100.0,
         beat_interval_turns: draft.beat_interval_turns.clamp(1, 20),
         event_weights: weights_map,
-        pacing_mode: BeatPacingMode::from_code_str(draft.pacing_mode),
+        pacing_mode: BeatPacingMode::from_code_str(draft.pacing_mode).unwrap_or_default(),
         narrative_beat_target_minutes: draft.narrative_beat_target_minutes.clamp(5, 240),
-        combat_beat_policy: CombatBeatPolicy::from_code_str(draft.combat_beat_policy),
+        combat_beat_policy: CombatBeatPolicy::from_code_str(draft.combat_beat_policy).unwrap_or_default(),
         combat_beat_interval_sec: draft.combat_beat_interval_sec.clamp(10, 600),
         combat_sim_opponent_template: if sim_opp.is_empty() {
             "COMBAT_SOLDIER".to_string()
@@ -891,7 +889,7 @@ pub fn satya_launch_combat_simulator() {
         );
         return;
     }
-    let mut flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode"));
+    let mut flow_mode = ScenarioFlowMode::from_code_str(&select_value("scenario-flow-mode")).unwrap_or_default();
     if !flow_mode.is_combat_simulator() {
         flow_mode = ScenarioFlowMode::MeleeCombatSim;
         set_select_value("scenario-flow-mode", flow_mode.as_str());
@@ -1016,10 +1014,12 @@ pub fn satya_launch_combat_simulator() {
             grid_x: Some(gx),
             grid_y: Some(gy),
             zone_label: Some(spec.zone_label.clone()),
-            combat_mode: Some(spec.combat_mode.to_string()),
-            measure_band: spec.measure_band.clone(),
-            ranged_distance_m: spec.ranged_distance_m,
-            ranged_cover_mod: spec.ranged_cover_mod,
+            table: satya_schema::CombatTableContext {
+                combat_mode: Some(spec.combat_mode.to_string()),
+                measure_band: spec.measure_band.clone(),
+                ranged_distance_m: spec.ranged_distance_m,
+                ranged_cover_mod: spec.ranged_cover_mod,
+            },
             ..Default::default()
         };
         if let Err(err) = fetch_json::<_, serde_json::Value>(

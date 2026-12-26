@@ -248,11 +248,7 @@ impl SplitMix64 {
     }
 
     fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
+        satya_schema::splitmix64_step(&mut self.state)
     }
 
     fn roll_die(&mut self, sides: i32) -> i32 {
@@ -264,12 +260,7 @@ impl SplitMix64 {
 }
 
 fn fnv1a_hash(text: &str) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in text.bytes() {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
+    satya_schema::fnv1a64_bytes(text.as_bytes())
 }
 
 pub(crate) fn any_cue(haystack_lower: &str, words: &[&str], cues: &[&str]) -> bool {

@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 
 use satya_engine_core::dice_probabilities::{CascadeOutcomeKind, CascadeRollOutcome};
 use satya_engine_core::impl_static_catalog;
-use satya_engine_core::primitives::StaticCatalog;
 // ============================================================================
 // Ranged Combat: Fire Modes, Recoil Bracing & Suppression
 // ============================================================================
@@ -136,12 +135,7 @@ pub const RANGED_FIRE_MODES: [RangedFireModeProfile; 5] = [
     ),
 ];
 
-impl_static_catalog!(RangedFireModeId => RangedFireModeProfile : RANGED_FIRE_MODES);
-
-#[must_use]
-pub const fn canonical_ranged_fire_modes() -> &'static [RangedFireModeProfile] {
-    RangedFireModeId::CATALOG
-}
+impl_static_catalog!(RangedFireModeId => RangedFireModeProfile : RANGED_FIRE_MODES, id = id, fn = canonical_ranged_fire_modes);
 
 /// Evaluation of a ranged weapon triad allocation against Recoil (`R`) and Suppressive Fire rules
 /// (`docs/ttrpg/05-combat/ranged_combat_and_armor.md` §2.2–§2.3).
@@ -189,7 +183,7 @@ pub fn evaluate_ranged_recoil_and_suppression(
 pub fn evaluate_ranged_recoil_with_gait(
     allocated_force: i32,
     weapon_recoil_r: i32,
-    movement_gait: crate::environment_vehicles::CombatMovementGait,
+    movement_gait: satya_engine_survival::environment_vehicles::CombatMovementGait,
     is_suppressive_or_full_auto: bool,
 ) -> RangedExchangeEvaluation {
     evaluate_ranged_recoil_and_suppression(
@@ -265,8 +259,6 @@ pub struct ArmorProfile {
     /// Environmental Heat Retention penalty (`+6` for Full Riot/Breacher Suit, else `0`).
     pub heat_retention_delta: i32,
 }
-
-satya_engine_core::impl_catalog_logistics!(ArmorProfile, mass: weight_kg, cost: cost_usd);
 
 macro_rules! ar {
     ($id:ident, $name:literal, $edged:expr, $ice:expr, $bal:expr, $vis:expr, $btd:expr, $wt:expr, $zones:literal, $cost:expr, $exo:expr, $heat:expr) => {
@@ -389,12 +381,7 @@ pub const ARMOR_CATALOG: [ArmorProfile; 7] = [
     ),
 ];
 
-impl_static_catalog!(ArmorProfileId => ArmorProfile : ARMOR_CATALOG);
-
-#[must_use]
-pub const fn canonical_armor_catalog() -> &'static [ArmorProfile] {
-    ArmorProfileId::CATALOG
-}
+impl_static_catalog!(ArmorProfileId => ArmorProfile : ARMOR_CATALOG, id = id, fn = canonical_armor_catalog);
 
 satya_engine_core::define_coded_enum! {
     /// Incoming weapon damage type for Armor `PR` vs. `BABT` and anatomical wound resolution

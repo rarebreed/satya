@@ -22,6 +22,7 @@ use satya_schema::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
+use crate::action_economy::ActionTimeFactorParams;
 use crate::define_coded_enum;
 use crate::dice_pools::normalize_hash_pmf;
 pub use crate::dice_pools::{
@@ -618,18 +619,6 @@ pub fn evaluate_cascade_roll(pairs: &[(i32, i32)], cfg: &CascadeRollConfig) -> C
     }
 }
 
-#[inline]
-const fn stance_base_tc(combat_stance: Option<CombatStance>) -> i32 {
-    match combat_stance {
-        Some(CombatStance::Power) => 14,
-        Some(CombatStance::Maneuver) => 11,
-        Some(CombatStance::Stability) => 9,
-        Some(CombatStance::RangedAimed) => 12,
-        Some(CombatStance::RangedSnap) => 7,
-        None => 10,
-    }
-}
-
 /// Telemetry metadata and actor state attached to a cascade task evaluation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CascadeEventContext {
@@ -656,9 +645,14 @@ pub(crate) fn build_cascade_mechanics_event(
     ctx: CascadeEventContext,
     roll: CascadeEventRollSummary,
 ) -> TtrpgMechanicsEvent {
-    let base_tc = stance_base_tc(ctx.combat_stance);
-    let time_factor = (1.0 + (ctx.fatigue_level as f32 * 0.1) + (ctx.wound_shock_index * 0.25))
-        * roll.outcome_tc_mult;
+    let base_tc = CombatStance::optional_base_tc(ctx.combat_stance);
+    let time_params = ActionTimeFactorParams {
+        fatigue_level: ctx.fatigue_level,
+        wound_shock_index: f64::from(ctx.wound_shock_index),
+        ..Default::default()
+    };
+    let time_factor =
+        (time_params.cognitive_action_time_factor() as f32) * roll.outcome_tc_mult;
     let action_count_cost = ((base_tc as f32) * time_factor).round() as i32;
 
     TtrpgMechanicsEvent {

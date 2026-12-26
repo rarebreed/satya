@@ -54,8 +54,7 @@ async fn maybe_bind_and_broadcast_session(
             &record.character_id,
             &record.character_name,
         )
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
     if emit_bind_event {
         let _ = emit_and_mirror_character_bundle(
             &state.storage,

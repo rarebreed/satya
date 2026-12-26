@@ -9,11 +9,8 @@
 //! `x = grid_width`.
 
 use crate::define_wire_enum;
+use crate::serde_defaults::default_one_i32;
 use serde::{Deserialize, Serialize};
-
-const fn default_one_cell() -> i32 {
-    1
-}
 
 const fn is_false(b: &bool) -> bool {
     !*b
@@ -384,17 +381,25 @@ pub struct MapWallEdge {
 }
 
 impl MapWallEdge {
+    /// Returns `true` when `(x, y, side)` is a valid cell-boundary edge within `(grid_width, grid_height)`.
+    #[must_use]
+    pub const fn coords_in_bounds(
+        x: i32,
+        y: i32,
+        side: EdgeSide,
+        grid_width: i32,
+        grid_height: i32,
+    ) -> bool {
+        match side {
+            EdgeSide::North => x >= 0 && x < grid_width && y >= 0 && y <= grid_height,
+            EdgeSide::West => x >= 0 && x <= grid_width && y >= 0 && y < grid_height,
+        }
+    }
+
     /// Returns `true` when this cell-boundary edge lies within `(grid_width, grid_height)`.
     #[must_use]
     pub const fn in_bounds(&self, grid_width: i32, grid_height: i32) -> bool {
-        match self.side {
-            EdgeSide::North => {
-                self.x >= 0 && self.x < grid_width && self.y >= 0 && self.y <= grid_height
-            }
-            EdgeSide::West => {
-                self.x >= 0 && self.x <= grid_width && self.y >= 0 && self.y < grid_height
-            }
-        }
+        Self::coords_in_bounds(self.x, self.y, self.side, grid_width, grid_height)
     }
 }
 
@@ -404,6 +409,14 @@ pub struct MapEdgeRef {
     pub x: i32,
     pub y: i32,
     pub side: EdgeSide,
+}
+
+impl MapEdgeRef {
+    /// Returns `true` when this edge reference lies within `(grid_width, grid_height)`.
+    #[must_use]
+    pub const fn in_bounds(&self, grid_width: i32, grid_height: i32) -> bool {
+        MapWallEdge::coords_in_bounds(self.x, self.y, self.side, grid_width, grid_height)
+    }
 }
 
 /// Precomputed continuous world-space center, canonical unrotated span/half-extents,
@@ -474,9 +487,9 @@ pub struct MapPropPlacement {
     pub x: i32,
     #[serde(default, alias = "origin_y")]
     pub y: i32,
-    #[serde(default = "default_one_cell", alias = "span_w")]
+    #[serde(default = "default_one_i32", alias = "span_w")]
     pub w_cells: i32,
-    #[serde(default = "default_one_cell", alias = "span_h")]
+    #[serde(default = "default_one_i32", alias = "span_h")]
     pub h_cells: i32,
     #[serde(default)]
     pub rotation_deg: i32,

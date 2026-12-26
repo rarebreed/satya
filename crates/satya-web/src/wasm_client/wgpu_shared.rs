@@ -544,6 +544,59 @@ impl WgpuCanvasSurface {
     }
 }
 
+/// Shared lifecycle shell (`pipeline`, `initializing`, `listeners_attached`) across browser WebGPU
+/// canvas controllers ([`crate::wasm_client::dice_3d_wgpu`], [`crate::wasm_client::map_3d_wgpu`],
+/// [`crate::wasm_client::model_3d_wgpu`]).
+#[cfg(target_arch = "wasm32")]
+pub struct WgpuControllerShell<P> {
+    pub pipeline: Option<P>,
+    pub initializing: bool,
+    pub listeners_attached: bool,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<P> Default for WgpuControllerShell<P> {
+    fn default() -> Self {
+        Self {
+            pipeline: None,
+            initializing: false,
+            listeners_attached: false,
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<P> WgpuControllerShell<P> {
+    /// Marks listeners attached if not already claimed; returns `true` when already attached.
+    pub fn claim_listeners(&mut self) -> bool {
+        if self.listeners_attached {
+            true
+        } else {
+            self.listeners_attached = true;
+            false
+        }
+    }
+
+    /// Transitions into `initializing = true` when neither pipeline nor init is active.
+    /// Returns `true` when initialization should start.
+    pub fn begin_init(&mut self) -> bool {
+        if self.pipeline.is_some() || self.initializing {
+            false
+        } else {
+            self.initializing = true;
+            true
+        }
+    }
+
+    /// Clears `initializing` and stores `pipe` when initialization succeeded.
+    pub fn finish_init(&mut self, pipe: Option<P>) {
+        self.initializing = false;
+        if let Some(p) = pipe {
+            self.pipeline = Some(p);
+        }
+    }
+}
+
 /// Shared camera drag gesture classification across WebGPU canvases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanvasDragMode {

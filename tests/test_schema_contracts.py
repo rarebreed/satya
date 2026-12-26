@@ -531,7 +531,7 @@ def test_battlemap_2d_texture_catalog_matches_rust_wasm_registry() -> None:
 
     repo_root = Path(__file__).resolve().parent.parent
     rust_src = (
-        repo_root / "crates" / "satya-map-art" / "src" / "textures.rs"
+        repo_root / "crates" / "satya-maps-core" / "src" / "map_theme.rs"
     ).read_text(encoding="utf-8")
     rust_entries = {
         asset: (int(span), hex_val.lower())

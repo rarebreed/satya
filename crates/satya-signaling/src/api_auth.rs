@@ -141,12 +141,6 @@ impl From<GmDocSanitizeError> for ApiError {
     }
 }
 
-impl From<sqlx::Error> for ApiError {
-    fn from(err: sqlx::Error) -> Self {
-        StoreError::Db(err).into()
-    }
-}
-
 /// Cookie name storing the `HttpOnly` bearer session token for browser clients.
 pub const AUTH_COOKIE_NAME: &str = "satya_session";
 
@@ -650,6 +644,20 @@ impl SessionAccess {
             return host_uid == user.user_id || user.account_role == AccountRole::Admin;
         }
         user.account_role.can_host_sessions()
+    }
+
+    /// Requires AI GM / AI Player session orchestration authority (`403 Forbidden` with `msg` otherwise).
+    pub async fn require_ai_orchestrator(
+        state: &SignalingAppState,
+        session_id: &str,
+        user: &UserAccount,
+        denied_msg: &'static str,
+    ) -> Result<(), ApiError> {
+        if Self::can_orchestrate_ai_session(state, session_id, user).await {
+            Ok(())
+        } else {
+            Err(ApiError::forbidden(denied_msg))
+        }
     }
 }
 

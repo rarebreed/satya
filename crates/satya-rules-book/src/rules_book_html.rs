@@ -24,20 +24,7 @@ pub fn extract_markdown_headings(markdown: &str) -> Vec<String> {
     headings
 }
 
-pub fn escape_html_text(input: &str) -> String {
-    let mut out = String::with_capacity(input.len() + 16);
-    for ch in input.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
+pub use satya_schema::escape_html as escape_html_text;
 
 /// Maps a relative Markdown link URL (such as `../01-foundation/mathematical_notation_glossary.md`)
 /// to its canonical `chapter_id` if it points to one of the Satya Rules Book chapters.

@@ -67,11 +67,8 @@ pub async fn resume_session_handler(
         )
         .await?;
 
-    let (join_token, session_mode, self_participant, roster, history) = state
-        .auth
-        .resume_session(&user, &req)
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+    let (join_token, session_mode, self_participant, roster, history) =
+        state.auth.resume_session(&user, &req).await?;
 
     if let Ok(meta) = state.storage.registry().build_metadata(
         state.next_seq(),

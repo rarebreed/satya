@@ -14,7 +14,7 @@ satya-schema = { path = "../satya-schema" }
 satya-storage = { path = "../satya-storage" }
 satya-engine-core = { path = "../satya-engine-core" }
 satya-engine-character = { path = "../satya-engine-character" }
-satya-maps = { path = "../satya-maps" }
+satya-maps-core = { path = "../satya-maps-core" }
 satya-campaign = { path = "../satya-campaign" }
 argon2.workspace = true
 rand.workspace = true

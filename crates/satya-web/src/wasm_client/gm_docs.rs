@@ -1,7 +1,7 @@
 //! `GM_ONLY` Document Vault (`#notebook-pane-docs`) and Google Drive (`drive.file`) OAuth/Picker integration.
 
 use crate::wasm_client::dom::{
-    active_session_and_token_or_feedback, escape_html, escape_js_single_quoted_attr, fetch_json,
+    active_session_and_token_or_feedback, escape_html, fetch_json, format_vault_item_actions_html,
     input_checked, input_value, read_first_file_bytes, select_value, set_display, set_feedback,
     set_html, set_input_value, set_select_value, set_text,
 };
@@ -85,24 +85,15 @@ pub fn format_gm_documents_list_html(docs: &[GmDocumentRecord]) -> String {
             } else {
                 r#" <span class="pill pill-muted" title="Session-only unless marked persistent">Session-Only</span>"#.to_string()
             };
-            let js_id = escape_js_single_quoted_attr(&d.doc_id);
-            let mut controls_html = String::new();
-            if show_persist_controls && !is_default {
-                let next_persist = !d.is_persistent;
-                let toggle_btn_label = if d.is_persistent {
-                    "Unmark Persistent"
-                } else {
-                    "Mark Persistent"
-                };
-                controls_html.push_str(&format!(
-                    r#"<button type="button" class="btn-chip" onclick="window.satyaToggleGmDocPersistence('{js_id}', {next_persist})">{toggle_btn_label}</button>"#
-                ));
-            }
-            if can_delete_specific_doc(d) {
-                controls_html.push_str(&format!(
-                    r#" <button type="button" class="btn-chip btn-chip-danger" onclick="window.satyaDeleteGmDocument('{js_id}')">Delete</button>"#
-                ));
-            }
+            let controls_html = format_vault_item_actions_html(
+                (show_persist_controls && !is_default).then_some("satyaToggleGmDocPersistence"),
+                can_delete_specific_doc(d).then_some("satyaDeleteGmDocument"),
+                &d.doc_id,
+                d.is_persistent,
+                "btn-chip",
+                "btn-chip btn-chip-danger",
+                "Delete",
+            );
             format!(
                 r#"<div class="gm-doc-card">
                     <div class="gm-doc-header">

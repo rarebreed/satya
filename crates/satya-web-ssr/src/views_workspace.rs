@@ -3,6 +3,7 @@
 //! - Center column (`#center-column`): Targeted Session Chat (`#chat-card`) + Satya 2d20 Task Resolution (`#ttrpg-drawer`)
 //! - Right column (`#webrtc-dock-column`): WebRTC Audio/Video + Prosody Mesh (`#webrtc-card`) & collapsible drawer rails (`#right-drawer-rails`)
 
+use crate::render_option_list;
 use crate::views_notebook::NotebookColumn;
 use leptos::prelude::*;
 use satya_engine::CombatMoveCategory;
@@ -253,7 +254,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                     aria-label="IN_CHARACTER"
                                     aria-pressed="true"
                                     onclick="window.satyaSelectChatContext('IN_CHARACTER')"
-                                    inner_html=satya_web::wasm_client::CTX_IC_SVG
+                                    inner_html=satya_ui_core::CTX_IC_SVG
                                 ></button>
                                 <button
                                     type="button"
@@ -263,7 +264,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                     aria-label="OUT_OF_CHARACTER"
                                     aria-pressed="false"
                                     onclick="window.satyaSelectChatContext('OUT_OF_CHARACTER')"
-                                    inner_html=satya_web::wasm_client::CTX_OOC_SVG
+                                    inner_html=satya_ui_core::CTX_OOC_SVG
                                 ></button>
                                 <button
                                     type="button"
@@ -274,7 +275,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                     aria-label="GM_NARRATION"
                                     aria-pressed="false"
                                     onclick="window.satyaSelectChatContext('GM_NARRATION')"
-                                    inner_html=satya_web::wasm_client::CTX_GM_SVG
+                                    inner_html=satya_ui_core::CTX_GM_SVG
                                 ></button>
                             </div>
                         </div>
@@ -318,7 +319,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                         </div>
                         <div class="webcam-frame-actions">
                             <span id="ttrpg-odds-pill" class="pill pill-active">
-                                {satya_web::wasm_client::format_cascade_odds_preview(
+                                {satya_ui_core::format_cascade_odds_preview(
                                     &satya_engine::CascadeTaskParams::new_k20(3, 12, 0, 0),
                                 )}
                             </span>
@@ -384,7 +385,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                 role="listbox"
                                 aria-label="Canonical Satya Skills"
                                 style="display: none;"
-                                inner_html=satya_web::wasm_client::default_ttrpg_skill_dropdown_html()
+                                inner_html=satya_ui_core::default_ttrpg_skill_dropdown_html()
                             ></div>
                         </div>
                         {render_drawer_number_inputs(
@@ -477,16 +478,15 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                 id="ttrpg-combat-posture"
                                 onchange="window.satyaUpdateDrawerTriadPreview()"
                             >
-                                {satya_engine::CombatPostureMode::ALL
-                                    .iter()
-                                    .copied()
-                                    .map(|p| {
-                                        let code = p.as_str();
-                                        let label = p.label();
-                                        let is_def = p == satya_engine::CombatPostureMode::Neutral;
-                                        view! { <option value=code selected=is_def>{label}</option> }
-                                    })
-                                    .collect_view()}
+                                {render_option_list(
+                                    satya_engine::CombatPostureMode::ALL.iter().copied().map(|p| {
+                                        (
+                                            p.as_str(),
+                                            p.label(),
+                                            p == satya_engine::CombatPostureMode::Neutral,
+                                        )
+                                    }),
+                                )}
                             </select>
                         </label>
                         <label class="ttrpg-advanced-control">
@@ -495,16 +495,15 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                 id="ttrpg-melee-measure"
                                 onchange="window.satyaUpdateDrawerTriadPreview()"
                             >
-                                {satya_engine::MeasureBand::ALL
-                                    .iter()
-                                    .copied()
-                                    .map(|m| {
-                                        let code = m.as_str();
-                                        let label = m.label();
-                                        let is_def = m == satya_engine::MeasureBand::Pocket;
-                                        view! { <option value=code selected=is_def>{label}</option> }
-                                    })
-                                    .collect_view()}
+                                {render_option_list(
+                                    satya_engine::MeasureBand::ALL.iter().copied().map(|m| {
+                                        (
+                                            m.as_str(),
+                                            m.label(),
+                                            m == satya_engine::MeasureBand::Pocket,
+                                        )
+                                    }),
+                                )}
                             </select>
                         </label>
                         <label class="ttrpg-advanced-control">
@@ -513,16 +512,15 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                                 id="ttrpg-melee-opening"
                                 onchange="window.satyaUpdateDrawerTriadPreview()"
                             >
-                                {satya_engine::OpeningTier::ALL
-                                    .iter()
-                                    .copied()
-                                    .map(|o| {
-                                        let code = o.as_str();
-                                        let label = o.label();
-                                        let is_def = o == satya_engine::OpeningTier::None;
-                                        view! { <option value=code selected=is_def>{label}</option> }
-                                    })
-                                    .collect_view()}
+                                {render_option_list(
+                                    satya_engine::OpeningTier::ALL.iter().copied().map(|o| {
+                                        (
+                                            o.as_str(),
+                                            o.label(),
+                                            o == satya_engine::OpeningTier::None,
+                                        )
+                                    }),
+                                )}
                             </select>
                         </label>
                         <label class="ttrpg-advanced-control">
@@ -558,7 +556,7 @@ pub fn ActiveSessionWorkspace() -> impl IntoView {
                         id="ttrpg-odds-readout"
                         class="ttrpg-odds-readout"
                         aria-live="polite"
-                        inner_html=satya_web::wasm_client::format_cascade_odds_summary(
+                        inner_html=satya_ui_core::format_cascade_odds_summary(
                             3,
                             12,
                             0,

@@ -28,7 +28,18 @@ const fn classify_wall(m: MaterialClass) -> WallRunClass {
         MaterialClass::ConcreteBlock
         | MaterialClass::ReinforcedConcrete
         | MaterialClass::ArmorSteel => WallRunClass::Heavy,
-        _ => WallRunClass::Light,
+        MaterialClass::Drywall
+        | MaterialClass::Glass
+        | MaterialClass::SolidWood
+        | MaterialClass::WoodFurniture
+        | MaterialClass::Upholstery
+        | MaterialClass::SheetSteel
+        | MaterialClass::Appliance
+        | MaterialClass::Ceramic
+        | MaterialClass::Earth
+        | MaterialClass::Foliage
+        | MaterialClass::LiveWood
+        | MaterialClass::VehicleBody => WallRunClass::Light,
     }
 }
 

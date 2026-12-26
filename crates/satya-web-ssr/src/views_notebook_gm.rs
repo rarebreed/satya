@@ -3,38 +3,8 @@
 //! `GM_ONLY` Document Vault, Scenario Director Dials, GM Archivist Omnisearch, and
 //! Persistent GM Memory Notes (`#notebook-pane-docs`).
 
+use crate::render_option_list;
 use leptos::prelude::*;
-
-/// Canonical NPC roll-up archetype `<option>` pairs (`(code, label)`).
-const NPC_ARCHETYPE_OPTIONS: &[(&str, &str)] = &[
-    ("AUTO", "Auto-Infer from Description"),
-    ("MEDICAL_DOCTOR", "General MD / Physician / Surgeon"),
-    ("COMBAT_SOLDIER", "Combat Soldier / Tactical Operator"),
-    (
-        "DETECTIVE_INVESTIGATOR",
-        "Detective / Law Enforcement Investigator",
-    ),
-    (
-        "SYNDICATE_ENFORCER",
-        "Syndicate Enforcer / Underworld Fixer",
-    ),
-    (
-        "STEM_ENGINEER",
-        "STEM Scientist / Cyber & Robotics Engineer",
-    ),
-    (
-        "INTELLIGENCE_OPERATIVE",
-        "Clandestine Intelligence Operative / Handler",
-    ),
-    (
-        "BLUE_COLLAR_TECH",
-        "Blue-Collar Technician / Mechanic / Pilot",
-    ),
-    (
-        "FRONTIER_RANGER",
-        "Frontier Ranger / Wilderness Scout & Herbalist",
-    ),
-];
 
 /// Quick Scenario Director mode chips (`(mode_id, label)`).
 const SCENARIO_MODE_CHIP_SPECS: &[(&str, &str)] = &[
@@ -43,17 +13,16 @@ const SCENARIO_MODE_CHIP_SPECS: &[(&str, &str)] = &[
     ("ranged_combat_sim", "Ranged Combat Sim"),
 ];
 
-/// Combat Simulator arena preset `<option>` pairs (`(code, label)`).
-const COMBAT_SIM_MAP_PRESET_OPTIONS: &[(&str, &str)] = &[
-    ("", "Auto Arena (Alley for Melee · Parking Garage for Ranged)"),
-    ("urban_back_alley", "Urban Back Alley & Service Corridor"),
-    ("parking_garage", "Multi-Level Parking Garage"),
-    ("warehouse", "Logistics & High-Bay Warehouse"),
-    ("derelict_corridor", "Breached Utility Tunnel & Sub-Level"),
-    ("orbital_airlock", "Pressurized Transfer Airlock"),
-    ("brownout_logistics_depot", "Brownout Logistics Depot & Substation"),
-    ("community_clinic_annex", "Community Clinic Annex (2035)"),
-    ("corporate_server_bunker", "Corporate AI 2.0 Server Bunker"),
+/// Combat Simulator arena [`SectorPreset`] choices rendered after the `"Auto Arena"` empty option.
+const COMBAT_SIM_MAP_PRESETS: &[satya_maps_core::tactical_map::SectorPreset] = &[
+    satya_maps_core::tactical_map::SectorPreset::UrbanBackAlley,
+    satya_maps_core::tactical_map::SectorPreset::ParkingGarage,
+    satya_maps_core::tactical_map::SectorPreset::Warehouse,
+    satya_maps_core::tactical_map::SectorPreset::DerelictCorridor,
+    satya_maps_core::tactical_map::SectorPreset::OrbitalAirlock,
+    satya_maps_core::tactical_map::SectorPreset::BrownoutLogisticsDepot,
+    satya_maps_core::tactical_map::SectorPreset::CommunityClinicAnnex,
+    satya_maps_core::tactical_map::SectorPreset::CorporateServerBunker,
 ];
 
 /// Combat Simulator starting distance / measure `<option>` pairs (`(code, label)`).
@@ -89,18 +58,6 @@ const GM_OMNISEARCH_SCOPE_OPTIONS: &[(&str, &str)] = &[
     ("LORE", "Campaign Lore & Faction Clocks"),
     ("COMBAT", "Combat Tracker & Tick Timeline"),
     ("MAP", "Tactical Map & Telemetry"),
-];
-
-/// Persistent GM Memory category `<option>` pairs (`(code, label)`).
-const GM_MEMORY_CATEGORY_OPTIONS: &[(&str, &str)] = &[
-    ("SCENE_STATE", "Scene State (`SCENE_STATE`)"),
-    ("NPC_SECRET", "NPC Secret / Agenda (`NPC_SECRET`)"),
-    ("QUEST_HOOK", "Quest Hook / Objective (`QUEST_HOOK`)"),
-    ("RULING", "Table Ruling (`RULING`)"),
-    (
-        "ROLLING_SUMMARY",
-        "Rolling Session Summary (`ROLLING_SUMMARY`)",
-    ),
 ];
 
 /// Renders the NPC Roster/Generator (`#notebook-pane-npcs`) and `GM_ONLY` Document Vault,
@@ -214,10 +171,10 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                     <label>
                         <span>"Archetype Template (or Auto-Infer from Prompt)"</span>
                         <select id="npc-gen-template">
-                            {NPC_ARCHETYPE_OPTIONS
+                            {satya_campaign::NpcTemplateKind::ALL
                                 .iter()
                                 .copied()
-                                .map(|(code, label)| view! { <option value=code>{label}</option> })
+                                .map(|arch| view! { <option value=arch.code()>{arch.label()}</option> })
                                 .collect_view()}
                             <optgroup label="Awakened Campaign Faction Archetypes">
                                 {satya_campaign::FactionArchetypeId::ALL
@@ -349,24 +306,13 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                             id="scenario-flow-mode"
                             onchange="window.satyaOnScenarioFlowModeChanged()"
                         >
-                            <option value="hybrid" selected>
-                                "Hybrid (Overarching Plot Milestones + Weighted Emergent Dials)"
-                            </option>
-                            <option value="scenario_driven">
-                                "Scenario-Driven (Non-Railroaded Overarching Plot Adaptation)"
-                            </option>
-                            <option value="free_form">
-                                "Free-Form Sandbox (Sample Purely from Event Probability Dials)"
-                            </option>
-                            <option value="disabled">
-                                "Disabled (No Automatic Scenario Director Beats)"
-                            </option>
-                            <option value="melee_combat_sim">
-                                "Melee Combat Simulator (Close-Quarters Action Mode Referee · No Story Beats)"
-                            </option>
-                            <option value="ranged_combat_sim">
-                                "Ranged Combat Simulator (Ballistic Firefight Action Mode Referee · No Story Beats)"
-                            </option>
+                            {render_option_list(satya_schema::ScenarioFlowMode::ALL.iter().map(|m| {
+                                (
+                                    m.code(),
+                                    m.label(),
+                                    *m == satya_schema::ScenarioFlowMode::Hybrid,
+                                )
+                            }))}
                         </select>
                     </label>
                 </div>
@@ -392,10 +338,11 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                                 id="scenario-sim-map-preset"
                                 onchange="window.satyaUpdateScenarioDialReadouts()"
                             >
-                                {COMBAT_SIM_MAP_PRESET_OPTIONS
+                                <option value="">"Auto Arena (Alley for Melee · Parking Garage for Ranged)"</option>
+                                {COMBAT_SIM_MAP_PRESETS
                                     .iter()
                                     .copied()
-                                    .map(|(code, label)| view! { <option value=code>{label}</option> })
+                                    .map(|preset| view! { <option value=preset.code()>{preset.label()}</option> })
                                     .collect_view()}
                             </select>
                         </label>
@@ -405,15 +352,19 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                                 id="scenario-sim-opponent"
                                 onchange="window.satyaUpdateScenarioDialReadouts()"
                             >
-                                {NPC_ARCHETYPE_OPTIONS
-                                    .iter()
-                                    .copied()
-                                    .filter(|(code, _)| *code != "AUTO")
-                                    .map(|(code, label)| {
-                                        let is_def = code == "COMBAT_SOLDIER";
-                                        view! { <option value=code selected=is_def>{label}</option> }
-                                    })
-                                    .collect_view()}
+                                {render_option_list(
+                                    satya_campaign::NpcTemplateKind::ALL
+                                        .iter()
+                                        .copied()
+                                        .filter(|k| *k != satya_campaign::NpcTemplateKind::Auto)
+                                        .map(|k| {
+                                            (
+                                                k.code(),
+                                                k.label(),
+                                                k == satya_campaign::NpcTemplateKind::CombatSoldier,
+                                            )
+                                        }),
+                                )}
                                 <optgroup label="Awakened Campaign Faction Archetypes">
                                     {satya_campaign::FactionArchetypeId::ALL
                                         .iter()
@@ -461,12 +412,13 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                                 id="scenario-pacing-mode"
                                 onchange="window.satyaUpdateScenarioDialReadouts()"
                             >
-                                <option value="game_time_subjective" selected>
-                                    "Game Time & Subjective Pacing (Recommended — Narrative Minutes + AI GM Discretion)"
-                                </option>
-                                <option value="turn_count">
-                                    "Legacy Chat-Turn Counter (Fixed Turn Probability & Ceiling)"
-                                </option>
+                                {render_option_list(satya_schema::BeatPacingMode::ALL.iter().map(|m| {
+                                    (
+                                        m.code(),
+                                        m.label(),
+                                        *m == satya_schema::BeatPacingMode::GameTimeSubjective,
+                                    )
+                                }))}
                             </select>
                         </label>
                         <label id="scenario-narrative-minutes-wrap">
@@ -487,12 +439,13 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                                 id="scenario-combat-beat-policy"
                                 onchange="window.satyaUpdateScenarioDialReadouts()"
                             >
-                                <option value="paused" selected>
-                                    "Paused / Disabled During Combat (Recommended)"
-                                </option>
-                                <option value="strict_game_time">
-                                    "Strict Combat Game Time (Reinforcements / Hazards / Clocks Only)"
-                                </option>
+                                {render_option_list(satya_schema::CombatBeatPolicy::ALL.iter().map(|p| {
+                                    (
+                                        p.code(),
+                                        p.label(),
+                                        *p == satya_schema::CombatBeatPolicy::Paused,
+                                    )
+                                }))}
                             </select>
                         </label>
                         <label id="scenario-combat-interval-wrap" style="display: none;">
@@ -840,10 +793,9 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                     <label>
                         <span>"Memory Category"</span>
                         <select id="gm-memory-category">
-                            {GM_MEMORY_CATEGORY_OPTIONS
+                            {satya_schema::GmMemoryCategory::ALL
                                 .iter()
-                                .copied()
-                                .map(|(code, label)| view! { <option value=code>{label}</option> })
+                                .map(|cat| view! { <option value=cat.code()>{cat.label()}</option> })
                                 .collect_view()}
                         </select>
                     </label>

@@ -19,34 +19,18 @@ pub use satya_engine::{CombatRollActionInput, evaluate_roll_combat_action_and_tr
 use satya_maps::tactical_map::{SectorPreset, generate_procedural_sector};
 use satya_maps::tactical_map_geom::migrate_legacy_tiles_to_vector;
 use satya_maps::tactical_map_ops::sanitize_and_validate_map;
+pub use satya_schema::{AiGmConfigStatusResponse, AiGmOpeningSceneResponse};
 use satya_schema::{
     AiGmOperatingMode, AiGmProviderConfig, AiGmTrajectoryEvent, AiGmTurnTriggerRequest,
     AiTurnTriggerKind, CanvasEventType, ChannelContext, ChatMessageEvent, CombatStance,
-    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest, GmSessionLogEntry,
+    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest,
     GmTrajectoryReportRequest, LogLevel, MechanicEventType, MessageVisibility, Participant,
     ParticipantKind, RollResistanceMode, SessionLogEvent, SessionMode, SessionRole,
     TabletopCanvasEvent, TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
 };
 use satya_session_store::validation::{validate_api_key_header_safe, validate_provider_base_url};
-use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
-
-/// Response returned by `POST /api/sessions/:session_id/gm-config`.
-#[derive(Debug, Serialize)]
-pub struct AiGmConfigStatusResponse {
-    pub status: &'static str,
-    pub session_id: String,
-    pub has_api_key: bool,
-    pub ai_gm_participant: Participant,
-}
-
-/// Response returned by `POST /api/sessions/:session_id/ai-gm/opening-scene`.
-#[derive(Debug, Serialize)]
-pub struct AiGmOpeningSceneResponse {
-    pub status: &'static str,
-    pub session_id: String,
-}
 
 use crate::ai_client::{ai_config_offline_payload, resolve_session_ai_provider_config};
 use crate::api_auth::{AiServiceAuth, ApiError, AuthUser, SessionAccess};
@@ -59,7 +43,7 @@ use crate::state::SignalingAppState;
 /// Production deployments must configure `SATYA_AI_GM_SERVICE_TOKEN` / `SATYA_GM_SERVICE_TOKEN`
 /// or `ai_gm.service_token`. The legacy dev token is accepted only in `#[cfg(test)]` or when
 /// `ai_gm.allow_dev_service_token_fallback == Some(true)`.
-pub(crate) fn resolve_effective_gm_service_token(state: &SignalingAppState) -> Option<String> {
+pub fn resolve_effective_gm_service_token(state: &SignalingAppState) -> Option<String> {
     for env_key in ["SATYA_AI_GM_SERVICE_TOKEN", "SATYA_GM_SERVICE_TOKEN"] {
         if let Ok(val) = std::env::var(env_key) {
             let trimmed = val.trim();
@@ -77,19 +61,6 @@ pub(crate) fn resolve_effective_gm_service_token(state: &SignalingAppState) -> O
     allow_fallback.then(|| "satya_gm_secret_dev_token".to_string())
 }
 
-async fn require_ai_orchestrator(
-    state: &SignalingAppState,
-    session_id: &str,
-    user: &satya_session_store::UserAccount,
-    denied_msg: &str,
-) -> Result<(), ApiError> {
-    if SessionAccess::can_orchestrate_ai_session(state, session_id, user).await {
-        Ok(())
-    } else {
-        Err(ApiError::forbidden(denied_msg))
-    }
-}
-
 /// Configures or updates ephemeral BYOK AI GM provider credentials at `POST /api/sessions/:session_id/gm-config`.
 pub async fn update_session_gm_config_handler(
     State(state): State<Arc<SignalingAppState>>,
@@ -97,7 +68,7 @@ pub async fn update_session_gm_config_handler(
     AuthUser(user): AuthUser,
     Json(mut req): Json<AiGmProviderConfig>,
 ) -> Result<Json<AiGmConfigStatusResponse>, ApiError> {
-    require_ai_orchestrator(
+    SessionAccess::require_ai_orchestrator(
         &state,
         &session_id,
         &user,
@@ -128,8 +99,7 @@ pub async fn update_session_gm_config_handler(
     let (ai_participant, roster) = state
         .auth
         .configure_session_ai_gm(&session_id, &user.user_id, req)
-        .await
-        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        .await?;
 
     state.broadcast_roster_sync(&session_id, &roster).await;
     let has_api_key = state
@@ -141,7 +111,7 @@ pub async fn update_session_gm_config_handler(
         .is_some_and(|k| !k.trim().is_empty());
 
     Ok(Json(AiGmConfigStatusResponse {
-        status: "configured",
+        status: "configured".to_string(),
         session_id,
         has_api_key,
         ai_gm_participant: ai_participant,
@@ -155,7 +125,7 @@ pub async fn verify_session_gm_config_handler(
     Path(session_id): Path<String>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    require_ai_orchestrator(
+    SessionAccess::require_ai_orchestrator(
         &state,
         &session_id,
         &user,
@@ -229,7 +199,7 @@ pub async fn get_session_gm_usage_handler(
     Path(session_id): Path<String>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    require_ai_orchestrator(
+    SessionAccess::require_ai_orchestrator(
         &state,
         &session_id,
         &user,
@@ -1029,9 +999,9 @@ pub async fn gm_session_map_handler(
             req.grid_height,
             req.seed.unwrap_or(42),
         );
-        req.wall_edges = sec.wall_edges;
-        req.props = sec.props;
-        req.surfaces = sec.surfaces;
+        req.wall_edges = sec.ground.wall_edges;
+        req.props = sec.ground.props;
+        req.surfaces = sec.ground.surfaces;
         req.floors = sec.floors;
         req.active_floor = sec.active_floor;
     }
@@ -1162,30 +1132,8 @@ pub async fn gm_session_trajectory_handler(
 
     let trigger_actor = req.trigger_actor.clone();
     let trace_id = req.trace_id.clone();
-    let turn_logs: Vec<GmSessionLogEntry> = req.turn_logs;
-
-    let traj_ev = AiGmTrajectoryEvent {
-        metadata: meta,
-        turn_id: req.turn_id,
-        trace_id: req.trace_id,
-        operating_mode: req.operating_mode,
-        ai_participant,
-        trigger_actor: req.trigger_actor,
-        trigger_event_id: req.trigger_event_id,
-        trigger_summary: req.trigger_summary,
-        llm_provider: req.llm_provider.code().to_string(),
-        reasoning_model_id: req.reasoning_model_id,
-        vision_model_id: req.vision_model_id,
-        ruleset_engine_id: req.ruleset_engine_id,
-        tool_invocations: req.tool_invocations,
-        rag_sources_used: req.rag_sources_used,
-        emitted_event_ids: req.emitted_event_ids,
-        prompt_tokens: req.prompt_tokens,
-        completion_tokens: req.completion_tokens,
-        cached_tokens: req.cached_tokens,
-        total_turn_latency_ms: req.total_turn_latency_ms,
-        turn_status: req.turn_status,
-    };
+    let turn_logs = req.turn_logs.clone();
+    let traj_ev = req.into_trajectory_event(meta, ai_participant);
 
     let _ = state.storage.log_ai_gm_trajectory(&traj_ev).await;
 
@@ -1548,7 +1496,7 @@ pub async fn trigger_ai_gm_opening_scene_handler(
     AuthUser(user): AuthUser,
 ) -> Result<Json<AiGmOpeningSceneResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    require_ai_orchestrator(
+    SessionAccess::require_ai_orchestrator(
         &state,
         &sid,
         &user,
@@ -1607,7 +1555,7 @@ pub async fn trigger_ai_gm_opening_scene_handler(
     });
 
     Ok(Json(AiGmOpeningSceneResponse {
-        status: "opening_scene_triggered",
+        status: "opening_scene_triggered".to_string(),
         session_id: sid,
     }))
 }

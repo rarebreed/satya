@@ -21,3 +21,6 @@ pub use dice_probabilities::*;
 pub use primitives::*;
 pub use satya_schema::CodedEnum;
 pub use task_resolution::*;
+
+#[cfg(test)]
+mod tests;

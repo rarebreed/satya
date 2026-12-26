@@ -12,3 +12,6 @@ pub use engineering_design::*;
 pub use loadout_carry::*;
 pub use portable_computing::*;
 pub use robotics_and_ai_design::*;
+
+#[cfg(test)]
+mod tests;

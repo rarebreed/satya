@@ -5,7 +5,7 @@ use crate::wasm_client::dom::{
     EYE_OFF_SVG, EYE_OPEN_SVG, active_session_and_token_or_feedback, fetch_json, get_element,
     input_checked, input_value, local_storage_get, local_storage_set, select_value, set_class,
     set_display, set_feedback, set_input_checked, set_input_value, set_root_data_attribute,
-    set_select_value, set_text, toggle_element_display,
+    set_select_value, set_text, slugify_identifier, toggle_element_display,
 };
 use crate::wasm_client::options::{
     APPEARANCE_FIELD_SPECS, APPEARANCE_THEME_OPTIONS, default_model_for_provider,
@@ -13,7 +13,9 @@ use crate::wasm_client::options::{
 };
 use crate::wasm_client::state::with_state_mut;
 use satya_schema::{
-    AiGmProviderConfig, AiPlayerConfig, AiProviderKind, StepAiPlayerRequest, UpdateAiRallyRequest,
+    AiGmConfigStatusResponse, AiGmOpeningSceneResponse, AiGmProviderConfig, AiPlayerConfig,
+    AiProviderKind, PlayerAiRallyStatusResponse, PlayerAiRemoveResponse, PlayerAiStepResponse,
+    PlayerAiUpsertResponse, StepAiPlayerRequest, UpdateAiRallyRequest,
 };
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -25,22 +27,11 @@ fn ai_player_uid_from_name(display_name: &str) -> String {
         .strip_suffix("(AI Player)")
         .unwrap_or(display_name)
         .trim();
-    let mut slug = String::new();
-    let mut prev_dash = false;
-    for ch in base_label.to_ascii_lowercase().chars() {
-        if ch.is_ascii_alphanumeric() {
-            slug.push(ch);
-            prev_dash = false;
-        } else if !prev_dash && !slug.is_empty() {
-            slug.push('-');
-            prev_dash = true;
-        }
-    }
-    let slug = slug.trim_end_matches('-');
+    let slug = slugify_identifier(base_label, "");
     if slug.is_empty() {
         "ai-player-1".to_string()
     } else if slug.starts_with("ai-player-") {
-        slug.to_string()
+        slug
     } else if let Some(rest) = slug.strip_prefix("ai-") {
         format!("ai-player-{rest}")
     } else {
@@ -335,13 +326,10 @@ pub fn satya_update_session_gm_config() {
             clear_api_key,
         };
         let path = format!("/api/sessions/{sid}/gm-config");
-        match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&cfg)).await {
+        match fetch_json::<_, AiGmConfigStatusResponse>("POST", &path, Some(&tok), Some(&cfg)).await
+        {
             Ok(resp) => {
-                let key_badge = if resp
-                    .get("has_api_key")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false)
-                {
+                let key_badge = if resp.has_api_key {
                     "RAM BYOK key active"
                 } else {
                     "No RAM key (uses server env/local)"
@@ -495,7 +483,7 @@ pub fn satya_trigger_ai_gm_opening_scene() {
             return;
         };
         let path = format!("/api/sessions/{sid}/ai-gm/opening-scene");
-        match fetch_json::<(), serde_json::Value>("POST", &path, Some(&tok), None).await {
+        match fetch_json::<(), AiGmOpeningSceneResponse>("POST", &path, Some(&tok), None).await {
             Ok(_) => {
                 crate::wasm_client::state::with_state_mut(|st| {
                     st.ai_rally_paused = false;
@@ -560,7 +548,7 @@ pub fn satya_spawn_session_ai_player() {
             max_rally_turns: max_rally,
         };
         let path = format!("/api/sessions/{sid}/ai-players");
-        match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&cfg)).await {
+        match fetch_json::<_, PlayerAiUpsertResponse>("POST", &path, Some(&tok), Some(&cfg)).await {
             Ok(_) => {
                 set_feedback(
                     "menu-ai-player-feedback",
@@ -588,7 +576,7 @@ pub fn satya_remove_session_ai_player() {
         let display_name = input_value("menu-ai-player-name").trim().to_string();
         let uid = ai_player_uid_from_name(&display_name);
         let path = format!("/api/sessions/{sid}/ai-players/{uid}");
-        match fetch_json::<(), serde_json::Value>("DELETE", &path, Some(&tok), None).await {
+        match fetch_json::<(), PlayerAiRemoveResponse>("DELETE", &path, Some(&tok), None).await {
             Ok(_) => {
                 set_feedback(
                     "menu-ai-player-feedback",
@@ -620,7 +608,9 @@ pub fn satya_toggle_ai_rally_paused() {
             reset_counter: None,
         };
         let path = format!("/api/sessions/{sid}/ai-players/rally");
-        match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&req)).await {
+        match fetch_json::<_, PlayerAiRallyStatusResponse>("POST", &path, Some(&tok), Some(&req))
+            .await
+        {
             Ok(_) => {
                 crate::wasm_client::state::with_state_mut(|st| {
                     st.ai_rally_paused = next_paused;
@@ -671,7 +661,9 @@ pub fn satya_update_ai_rally_settings() {
             reset_counter: Some(true),
         };
         let path = format!("/api/sessions/{sid}/ai-players/rally");
-        match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&req)).await {
+        match fetch_json::<_, PlayerAiRallyStatusResponse>("POST", &path, Some(&tok), Some(&req))
+            .await
+        {
             Ok(_) => {
                 crate::wasm_client::state::with_state_mut(|st| {
                     st.ai_rally_max_rounds = rounds;
@@ -705,7 +697,7 @@ pub fn satya_step_session_ai_player() {
             auto_trigger_gm: true,
         };
         let path = format!("/api/sessions/{sid}/ai-players/step");
-        match fetch_json::<_, serde_json::Value>("POST", &path, Some(&tok), Some(&req)).await {
+        match fetch_json::<_, PlayerAiStepResponse>("POST", &path, Some(&tok), Some(&req)).await {
             Ok(_) => {
                 set_feedback("menu-ai-player-feedback", "Stepped AI Player turn!", false);
             }

@@ -705,6 +705,7 @@ pub fn compute_reachable_zone(
 /// Evaluates indoor blast overpressure, barrier-shielded shrapnel, and structural wall breaches.
 #[pyfunction]
 #[pyo3(signature = (map_state, x_m, y_m, ordnance_code="M67_FRAG", demolitions_net_successes=0, apply_wall_breaches=true, floor_index=None))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_spatial_blast_and_breach(
     py: Python<'_>,
     map_state: PyFlexibleMap,
@@ -1067,7 +1068,7 @@ pub fn render_tactical_map_svg(
 ) -> PyResult<String> {
     let map = map_for_floor(map_state.0, floor_index)?;
     let ink = style
-        .map(BattlemapInkStyle::from_code_str)
+        .and_then(BattlemapInkStyle::from_code_str)
         .unwrap_or_default();
     let (w, h) = (map.grid_width.max(1), map.grid_height.max(1));
     let (vw, vh) = (w * BATTLEMAP_CELL_PX, h * BATTLEMAP_CELL_PX);

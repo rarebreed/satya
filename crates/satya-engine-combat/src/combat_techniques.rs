@@ -32,7 +32,7 @@ use satya_engine_core::action_economy::{
     ActionTimeFactorParams, CombatActionCostInput, TwoComponentActionCost,
     evaluate_combat_action_cost,
 };
-use satya_engine_core::primitives::{StaticCatalog, Triad};
+use satya_engine_core::primitives::Triad;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
 use satya_schema::CombatStance;
 
@@ -522,13 +522,7 @@ pub const COMBAT_TECHNIQUE_CATALOG: [CombatTechniqueSpec; 31] = [
     ),
 ];
 
-impl_static_catalog!(CombatTechniqueId => CombatTechniqueSpec : COMBAT_TECHNIQUE_CATALOG);
-
-/// Returns the full 30-entry canonical Combat Technique catalog.
-#[must_use]
-pub const fn canonical_combat_technique_catalog() -> &'static [CombatTechniqueSpec] {
-    CombatTechniqueId::CATALOG
-}
+impl_static_catalog!(CombatTechniqueId => CombatTechniqueSpec : COMBAT_TECHNIQUE_CATALOG, id = id, fn = canonical_combat_technique_catalog);
 
 /// Returns the static [`CombatTechniqueSpec`] for a given [`CombatTechniqueId`].
 #[must_use]

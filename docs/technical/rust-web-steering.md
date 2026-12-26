@@ -1,7 +1,7 @@
 # Rust Web & WebAssembly Steering Guide (`satya-web`)
 
 > [!NOTE]
-> The canonical, agent-loaded fast-path task router and architectural rules for `crates/satya-web` (`SatyaApp` one-shot SSR, `bind_window_callbacks!`, `dom.rs` / `dom_tooltip.rs` / `wgpu_shared.rs`, and host verification) live in [`.agents/skills/satya-rust-web/SKILL.md`](../../.agents/skills/satya-rust-web/SKILL.md).
+> The canonical, agent-loaded fast-path task router and architectural rules for the layered frontend crates (`satya-map-art`, `satya-3d-core`, `satya-3d-diorama`, `satya-3d-assets`, `satya-ui-core`, `satya-web`, `satya-web-ssr`: `SatyaApp` one-shot SSR, `bind_window_callbacks!`, `dom.rs` / `dom_tooltip.rs` / `wgpu_shared.rs`, and host verification) live in [`.agents/skills/satya-rust-web/SKILL.md`](../../.agents/skills/satya-rust-web/SKILL.md).
 
 ## Companion Architecture Chapters (`docs/technical/satya-web/`)
 

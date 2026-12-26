@@ -216,8 +216,10 @@ pub struct WebRtcTelemetryEvent {
 
 crate::define_wire_enum! {
     /// Delivery audience and access control scope for a [`ChatMessageEvent`].
+    #[derive(Default)]
     pub enum MessageVisibility [count = 4] {
         /// Broadcast to all participants in the session.
+        #[default]
         Public => ("PUBLIC", "Public"),
         /// Whispered privately only to explicitly selected recipient `user_id`s.
         Private => ("PRIVATE", "Private"),
@@ -308,6 +310,56 @@ pub struct ChatMessageEventV2 {
     pub detected_intent: Option<String>,
 }
 
+impl ChatMessageEvent {
+    /// Upgrades a `v1` [`ChatMessageEvent`] to [`ChatMessageEventV2`] with `None` ML fields.
+    #[must_use]
+    pub fn to_v2(&self) -> ChatMessageEventV2 {
+        ChatMessageEventV2 {
+            metadata: self.metadata.clone(),
+            message_id: self.message_id.clone(),
+            sender: self.sender.clone(),
+            visibility: self.visibility,
+            recipients: self.recipients.clone(),
+            channel_context: self.channel_context,
+            reply_to_message_id: self.reply_to_message_id.clone(),
+            body: self.body.clone(),
+            char_count: self.char_count,
+            word_count: self.word_count,
+            composition_time_ms: self.composition_time_ms,
+            is_edited: self.is_edited,
+            sentiment_score: None,
+            detected_intent: None,
+        }
+    }
+
+    /// Consumes a `v1` [`ChatMessageEvent`] into [`ChatMessageEventV2`] with `None` ML fields.
+    #[must_use]
+    pub fn into_v2(self) -> ChatMessageEventV2 {
+        ChatMessageEventV2 {
+            metadata: self.metadata,
+            message_id: self.message_id,
+            sender: self.sender,
+            visibility: self.visibility,
+            recipients: self.recipients,
+            channel_context: self.channel_context,
+            reply_to_message_id: self.reply_to_message_id,
+            body: self.body,
+            char_count: self.char_count,
+            word_count: self.word_count,
+            composition_time_ms: self.composition_time_ms,
+            is_edited: self.is_edited,
+            sentiment_score: None,
+            detected_intent: None,
+        }
+    }
+}
+
+impl From<ChatMessageEvent> for ChatMessageEventV2 {
+    fn from(ev: ChatMessageEvent) -> Self {
+        ev.into_v2()
+    }
+}
+
 /// Classification of a conversational or voice-activity turn in [`InteractionDynamicsEvent`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -395,6 +447,29 @@ crate::define_wire_enum! {
     }
 }
 
+impl CombatStance {
+    /// Canonical unmodified base time cost (`TC`) of this combat stance (`action_economy_and_ooda.md` §3.1).
+    #[must_use]
+    pub const fn base_tc(self) -> i32 {
+        match self {
+            Self::Power => 14,
+            Self::Maneuver => 11,
+            Self::Stability => 9,
+            Self::RangedAimed => 12,
+            Self::RangedSnap => 7,
+        }
+    }
+
+    /// Base `TC` for an optional stance (`10` standard non-stance action fallback).
+    #[must_use]
+    pub const fn optional_base_tc(stance: Option<Self>) -> i32 {
+        match stance {
+            Some(s) => s.base_tc(),
+            None => 10,
+        }
+    }
+}
+
 /// Event emitted to the `ttrpg-mechanics` topic capturing Satya d20 pool rolls and count-up combat economy metrics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TtrpgMechanicsEvent {
@@ -432,87 +507,6 @@ pub struct TtrpgMechanicsEvent {
     pub wound_shock_index: f32,
     /// Optional adjudication notes attached to the roll.
     pub notes: Option<String>,
-}
-
-impl TtrpgMechanicsEvent {
-    /// Evaluates a Satya d20 pool roll against an attribute Target Number (TN) and difficulty rating.
-    #[allow(clippy::too_many_arguments)]
-    pub fn evaluate_satya_task(
-        metadata: EventMetadata,
-        actor: Participant,
-        target_participants: Vec<Participant>,
-        skill_name: String,
-        attribute_tn: i32,
-        difficulty_rating: i32,
-        dice_rolled_d20: Vec<i32>,
-        combat_stance: Option<CombatStance>,
-        fatigue_level: i32,
-        wound_shock_index: f32,
-    ) -> Self {
-        let mut successes = 0;
-        let mut nat_20s = 0;
-        let mut nat_1s = 0;
-        for &roll in &dice_rolled_d20 {
-            if roll <= attribute_tn {
-                successes += 1;
-            }
-            if roll == 1 {
-                successes += 1;
-                nat_1s += 1;
-            } else if roll == 20 {
-                nat_20s += 1;
-            }
-        }
-
-        let outcome_tier = if successes == 0 && nat_20s > 0 {
-            OutcomeTier::CriticalFailure
-        } else if successes < difficulty_rating {
-            if successes > 0 && successes + 1 == difficulty_rating {
-                OutcomeTier::PartialSuccess
-            } else {
-                OutcomeTier::Failure
-            }
-        } else if successes >= difficulty_rating + 2 || nat_1s >= 2 {
-            OutcomeTier::ExtraordinarySuccess
-        } else {
-            OutcomeTier::Success
-        };
-
-        let base_tc = match combat_stance {
-            Some(CombatStance::Power) => 14,
-            Some(CombatStance::Maneuver) => 11,
-            Some(CombatStance::Stability) => 9,
-            Some(CombatStance::RangedAimed) => 12,
-            Some(CombatStance::RangedSnap) => 7,
-            None => 10,
-        };
-        let time_factor = 1.0 + (fatigue_level as f32 * 0.1) + (wound_shock_index * 0.25);
-        let action_count_cost = ((base_tc as f32) * time_factor).round() as i32;
-
-        Self {
-            metadata,
-            mechanic_type: if combat_stance.is_some() {
-                MechanicEventType::CombatAction
-            } else {
-                MechanicEventType::TaskResolution
-            },
-            actor,
-            target_participants,
-            skill_name: Some(skill_name),
-            attribute_tn: Some(attribute_tn),
-            difficulty_rating: Some(difficulty_rating),
-            dice_rolled_d20,
-            successes_counted: successes,
-            outcome_tier,
-            action_time_factor: Some(time_factor),
-            action_time_cost: Some(base_tc),
-            action_count_cost: Some(action_count_cost),
-            combat_stance,
-            fatigue_level,
-            wound_shock_index,
-            notes: None,
-        }
-    }
 }
 
 /// Type of visual mutation recorded in a [`TabletopCanvasEvent`].
@@ -803,7 +797,7 @@ pub struct SavedMapEvent {
     pub surface_count: i32,
     /// Hex-encoded SHA-256 digest of the canonical battlemap JSON snapshot.
     pub content_sha256: String,
-    /// Complete serialized [`crate::protocol_map_ai::GmMapUpdateRequest`] JSON snapshot (`None` on `MAP_DELETED` or GDPR erasure).
+    /// Complete serialized [`crate::dto_map_requests::GmMapUpdateRequest`] JSON snapshot (`None` on `MAP_DELETED` or GDPR erasure).
     pub map_json: Option<String>,
 }
 

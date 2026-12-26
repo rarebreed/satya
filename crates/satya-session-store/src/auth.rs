@@ -25,6 +25,7 @@ use crate::crypto::{
     sha256_hex, verify_secret, verify_secret_async,
 };
 use crate::db::init_schema;
+use crate::error::StoreError;
 use crate::validation::{
     normalize_and_validate_email, validate_account_password, validate_and_normalize_username,
     validate_display_name, validate_password_upper_bound,
@@ -555,7 +556,7 @@ impl AuthAndSessionManager {
         username: &str,
         password: &str,
         display_name: &str,
-    ) -> anyhow::Result<AuthSuccessResponse> {
+    ) -> Result<AuthSuccessResponse, StoreError> {
         self.register_user_with_email(username, password, display_name, None)
             .await
     }
@@ -567,18 +568,21 @@ impl AuthAndSessionManager {
         password: &str,
         display_name: &str,
         email: Option<&str>,
-    ) -> anyhow::Result<AuthSuccessResponse> {
-        let uname = validate_and_normalize_username(username).map_err(|e| anyhow::anyhow!(e))?;
-        validate_account_password(password).map_err(|e| anyhow::anyhow!(e))?;
+    ) -> Result<AuthSuccessResponse, StoreError> {
+        let uname = validate_and_normalize_username(username).map_err(StoreError::Validation)?;
+        validate_account_password(password).map_err(StoreError::Validation)?;
         let clean_display_name = if display_name.trim().is_empty() {
             uname.clone()
         } else {
-            validate_display_name(display_name).map_err(|e| anyhow::anyhow!(e))?
+            validate_display_name(display_name).map_err(StoreError::Validation)?
         };
-        let clean_email = normalize_and_validate_email(email)?;
+        let clean_email =
+            normalize_and_validate_email(email).map_err(|e| StoreError::Validation(e.to_string()))?;
 
         if self.users_by_username.read().await.contains_key(&uname) {
-            anyhow::bail!("Username '{uname}' is already registered");
+            return Err(StoreError::Conflict(format!(
+                "Username '{uname}' is already registered"
+            )));
         }
         if let Some(ref em) = clean_email {
             let exists: i64 =
@@ -588,7 +592,9 @@ impl AuthAndSessionManager {
                     .await
                     .unwrap_or(0);
             if exists > 0 {
-                anyhow::bail!("Email '{em}' is already registered");
+                return Err(StoreError::Conflict(format!(
+                    "Email '{em}' is already registered"
+                )));
             }
         }
 
@@ -596,7 +602,9 @@ impl AuthAndSessionManager {
         let account = {
             let mut guard = self.users_by_username.write().await;
             if guard.contains_key(&uname) {
-                anyhow::bail!("Username '{uname}' is already registered");
+                return Err(StoreError::Conflict(format!(
+                    "Username '{uname}' is already registered"
+                )));
             }
             if let Some(ref em) = clean_email {
                 let exists: i64 = sqlx::query_scalar(
@@ -607,7 +615,9 @@ impl AuthAndSessionManager {
                 .await
                 .unwrap_or(0);
                 if exists > 0 {
-                    anyhow::bail!("Email '{em}' is already registered");
+                    return Err(StoreError::Conflict(format!(
+                        "Email '{em}' is already registered"
+                    )));
                 }
             }
             let account_role = if self.bootstrap_admins.contains(&uname) {
@@ -658,13 +668,16 @@ impl AuthAndSessionManager {
         user_id: &str,
         new_display_name: Option<&str>,
         new_email: Option<&str>,
-    ) -> anyhow::Result<UserAccount> {
+    ) -> Result<UserAccount, StoreError> {
         let clean_dname = match new_display_name.map(str::trim).filter(|s| !s.is_empty()) {
-            Some(d) => Some(validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?),
+            Some(d) => Some(validate_display_name(d).map_err(StoreError::Validation)?),
             None => None,
         };
         let next_email_opt = match new_email {
-            Some(raw) => Some(normalize_and_validate_email(Some(raw))?),
+            Some(raw) => Some(
+                normalize_and_validate_email(Some(raw))
+                    .map_err(|e| StoreError::Validation(e.to_string()))?,
+            ),
             None => None,
         };
 
@@ -678,7 +691,9 @@ impl AuthAndSessionManager {
             .await
             .unwrap_or(0);
             if taken > 0 {
-                anyhow::bail!("Email '{em}' is already in use by another account");
+                return Err(StoreError::Conflict(format!(
+                    "Email '{em}' is already in use by another account"
+                )));
             }
         }
 
@@ -687,7 +702,7 @@ impl AuthAndSessionManager {
             let acct = guard
                 .values_mut()
                 .find(|u| u.user_id == user_id)
-                .ok_or_else(|| anyhow::anyhow!("Unknown user_id '{user_id}'"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Unknown user_id '{user_id}'")))?;
             if let Some(dname) = clean_dname {
                 acct.display_name = dname;
             }
@@ -719,13 +734,13 @@ impl AuthAndSessionManager {
         &self,
         username: &str,
         role: AccountRole,
-    ) -> anyhow::Result<UserAccount> {
+    ) -> Result<UserAccount, StoreError> {
         let uname = username.trim().to_lowercase();
         let updated = {
             let mut guard = self.users_by_username.write().await;
             let acct = guard
                 .get_mut(&uname)
-                .ok_or_else(|| anyhow::anyhow!("Unknown username '{uname}'"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Unknown username '{uname}'")))?;
             sqlx::query("UPDATE users SET account_role = ?1 WHERE username = ?2")
                 .bind(role.as_db_str())
                 .bind(&uname)
@@ -750,9 +765,11 @@ impl AuthAndSessionManager {
         &self,
         username: &str,
         password: &str,
-    ) -> anyhow::Result<AuthSuccessResponse> {
+    ) -> Result<AuthSuccessResponse, StoreError> {
         if validate_password_upper_bound(password).is_err() {
-            anyhow::bail!("Invalid username or password");
+            return Err(StoreError::Unauthorized(
+                "Invalid username or password".to_string(),
+            ));
         }
         let uname = username.trim().to_lowercase();
         let account_opt = {
@@ -763,11 +780,15 @@ impl AuthAndSessionManager {
         let Some(account) = account_opt else {
             let _ =
                 verify_secret_async(password.to_string(), dummy_argon2_hash().to_string()).await;
-            anyhow::bail!("Invalid username or password");
+            return Err(StoreError::Unauthorized(
+                "Invalid username or password".to_string(),
+            ));
         };
 
         if !verify_secret_async(password.to_string(), account.password_hash.clone()).await {
-            anyhow::bail!("Invalid username or password");
+            return Err(StoreError::Unauthorized(
+                "Invalid username or password".to_string(),
+            ));
         }
 
         self.issue_auth_token(account).await
@@ -778,10 +799,12 @@ impl AuthAndSessionManager {
     pub async fn request_password_reset(
         &self,
         identifier: &str,
-    ) -> anyhow::Result<PasswordResetRequestOutcome> {
+    ) -> Result<PasswordResetRequestOutcome, StoreError> {
         let trimmed = identifier.trim();
         if trimmed.is_empty() || trimmed.len() > 254 || trimmed.chars().any(char::is_control) {
-            anyhow::bail!("Please enter your email address or username");
+            return Err(StoreError::Validation(
+                "Please enter your email address or username".to_string(),
+            ));
         }
 
         let candidate = trimmed.strip_prefix('@').unwrap_or(trimmed);
@@ -898,12 +921,14 @@ impl AuthAndSessionManager {
         &self,
         raw_token: &str,
         new_password: &str,
-    ) -> anyhow::Result<(UserAccount, Vec<SessionDisconnectSummary>)> {
-        validate_account_password(new_password).map_err(|e| anyhow::anyhow!(e))?;
+    ) -> Result<(UserAccount, Vec<SessionDisconnectSummary>), StoreError> {
+        validate_account_password(new_password).map_err(StoreError::Validation)?;
 
         let trimmed_tok = raw_token.trim();
         if trimmed_tok.is_empty() || trimmed_tok.len() > 256 {
-            anyhow::bail!("Invalid or expired password reset token");
+            return Err(StoreError::Validation(
+                "Invalid or expired password reset token".to_string(),
+            ));
         }
         let token_hash = sha256_hex(trimmed_tok.as_bytes());
         let now_us = Utc::now().timestamp_micros();
@@ -916,13 +941,17 @@ impl AuthAndSessionManager {
         .await?;
 
         let Some(row) = row_opt else {
-            anyhow::bail!("Invalid or expired password reset token");
+            return Err(StoreError::Validation(
+                "Invalid or expired password reset token".to_string(),
+            ));
         };
         let user_id: String = row.try_get("user_id")?;
         let expires_at_us: i64 = row.try_get("expires_at_us")?;
         let used_at_us: Option<i64> = row.try_get("used_at_us")?;
         if used_at_us.is_some() || expires_at_us <= now_us {
-            anyhow::bail!("Invalid or expired password reset token");
+            return Err(StoreError::Validation(
+                "Invalid or expired password reset token".to_string(),
+            ));
         }
 
         let new_hash = hash_secret_async(new_password.to_string()).await?;
@@ -935,7 +964,9 @@ impl AuthAndSessionManager {
         .execute(&self.db_pool)
         .await?;
         if res.rows_affected() != 1 {
-            anyhow::bail!("Invalid or expired password reset token");
+            return Err(StoreError::Validation(
+                "Invalid or expired password reset token".to_string(),
+            ));
         }
         let _ = sqlx::query(
             "DELETE FROM password_reset_tokens WHERE user_id = ?1 AND used_at_us IS NULL",
@@ -946,10 +977,9 @@ impl AuthAndSessionManager {
 
         let updated = {
             let mut guard = self.users_by_username.write().await;
-            let acct = guard
-                .values_mut()
-                .find(|u| u.user_id == user_id)
-                .ok_or_else(|| anyhow::anyhow!("Invalid or expired password reset token"))?;
+            let acct = guard.values_mut().find(|u| u.user_id == user_id).ok_or_else(|| {
+                StoreError::Validation("Invalid or expired password reset token".to_string())
+            })?;
             sqlx::query("UPDATE users SET password_hash = ?1 WHERE user_id = ?2")
                 .bind(&new_hash)
                 .bind(&user_id)
@@ -966,7 +996,7 @@ impl AuthAndSessionManager {
     pub(crate) async fn issue_auth_token(
         &self,
         account: UserAccount,
-    ) -> anyhow::Result<AuthSuccessResponse> {
+    ) -> Result<AuthSuccessResponse, StoreError> {
         let token = generate_secure_token("satya_tok_");
         let token_hash = hash_auth_token(&token);
         let now_us = Utc::now().timestamp_micros();

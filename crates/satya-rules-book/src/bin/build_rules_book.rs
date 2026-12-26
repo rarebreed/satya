@@ -122,7 +122,8 @@ function satyaBookRecalc() {
       nextCarry = dOver;
     } else if (yn < tnEff) {
       const dist = tnEff - yn;
-      minMissTier = Math.min(minMissTier, Math.min(5, Math.floor(dist / 4)));
+      const tier = dist < 8 ? 0 : Math.min(5, 1 + Math.floor((dist - 8) / 4));
+      minMissTier = Math.min(minMissTier, tier);
       if (yn < 2) {
         botch += 1;
         status = '<strong style="color:#fb7185">FLOOR BREACH (&lt;2)</strong>';
@@ -152,7 +153,7 @@ function satyaBookRecalc() {
   const fVal = parseInt(document.getElementById('bk-f').value || '0', 10);
   const wTc = parseInt(document.getElementById('bk-wtc').value || '8', 10);
   const sumTcf = tVal + ctrlVal + fVal;
-  const effTc = Math.max(3, wTc - Math.floor((tVal - bVal) / 2));
+  const effTc = Math.max(1, wTc - Math.floor((tVal - bVal) / 2));
   const impactMult = (fVal / Math.max(1, bVal)).toFixed(2);
   const validBadge = sumTcf <= pBase
     ? '<span style="color:#34d399">VALID (' + sumTcf + ' / ' + pBase + ' pts)</span>'
@@ -168,211 +169,20 @@ window.addEventListener('DOMContentLoaded', satyaBookRecalc);
 "##;
 
 fn rewrite_chapter_links(rendered_html: &str) -> String {
-    let mapping = [
-        (
-            "01-foundation/design_philosophy.md",
-            "design_philosophy.html",
-        ),
-        (
-            "../01-foundation/design_philosophy.md",
-            "design_philosophy.html",
-        ),
-        ("design_philosophy.md", "design_philosophy.html"),
-        (
-            "01-foundation/mathematical_notation_glossary.md",
-            "notation_glossary.html",
-        ),
-        (
-            "../01-foundation/mathematical_notation_glossary.md",
-            "notation_glossary.html",
-        ),
-        (
-            "mathematical_notation_glossary.md",
-            "notation_glossary.html",
-        ),
-        (
-            "01-foundation/probability_and_calibration.md",
-            "probability.html",
-        ),
-        (
-            "../01-foundation/probability_and_calibration.md",
-            "probability.html",
-        ),
-        ("probability_and_calibration.md", "probability.html"),
-        ("02-core-mechanics/cascading_d20_and_tasks.md", "tasks.html"),
-        (
-            "../02-core-mechanics/cascading_d20_and_tasks.md",
-            "tasks.html",
-        ),
-        ("cascading_d20_and_tasks.md", "tasks.html"),
-        (
-            "02-core-mechanics/task_requirements_catalog.md",
-            "task_requirements_catalog.html",
-        ),
-        (
-            "../02-core-mechanics/task_requirements_catalog.md",
-            "task_requirements_catalog.html",
-        ),
-        (
-            "task_requirements_catalog.md",
-            "task_requirements_catalog.html",
-        ),
-        (
-            "02-core-mechanics/action_economy_and_ooda.md",
-            "action_economy.html",
-        ),
-        (
-            "../02-core-mechanics/action_economy_and_ooda.md",
-            "action_economy.html",
-        ),
-        ("action_economy_and_ooda.md", "action_economy.html"),
-        (
-            "02-core-mechanics/stealth_awareness_and_investigation.md",
-            "stealth_and_awareness.html",
-        ),
-        (
-            "../02-core-mechanics/stealth_awareness_and_investigation.md",
-            "stealth_and_awareness.html",
-        ),
-        (
-            "stealth_awareness_and_investigation.md",
-            "stealth_and_awareness.html",
-        ),
-        (
-            "03-character/characteristics_and_aptitudes.md",
-            "characteristics.html",
-        ),
-        (
-            "../03-character/characteristics_and_aptitudes.md",
-            "characteristics.html",
-        ),
-        ("characteristics_and_aptitudes.md", "characteristics.html"),
-        ("03-character/skills_and_trees.md", "skills_and_trees.html"),
-        (
-            "../03-character/skills_and_trees.md",
-            "skills_and_trees.html",
-        ),
-        ("skills_and_trees.md", "skills_and_trees.html"),
-        (
-            "03-character/skills_trees_tactical_and_social.md",
-            "skills_trees_tactical_and_social.html",
-        ),
-        (
-            "../03-character/skills_trees_tactical_and_social.md",
-            "skills_trees_tactical_and_social.html",
-        ),
-        (
-            "skills_trees_tactical_and_social.md",
-            "skills_trees_tactical_and_social.html",
-        ),
-        (
-            "03-character/lifepaths_and_economy.md",
-            "lifepaths_and_economy.html",
-        ),
-        (
-            "../03-character/lifepaths_and_economy.md",
-            "lifepaths_and_economy.html",
-        ),
-        ("lifepaths_and_economy.md", "lifepaths_and_economy.html"),
-        (
-            "03-character/lifepath_events_hobbies_and_factions.md",
-            "lifepath_events_hobbies_and_factions.html",
-        ),
-        (
-            "../03-character/lifepath_events_hobbies_and_factions.md",
-            "lifepath_events_hobbies_and_factions.html",
-        ),
-        (
-            "lifepath_events_hobbies_and_factions.md",
-            "lifepath_events_hobbies_and_factions.html",
-        ),
-        (
-            "04-psyche-and-social/psyche_morale_and_social_combat.md",
-            "psyche_and_social.html",
-        ),
-        (
-            "../04-psyche-and-social/psyche_morale_and_social_combat.md",
-            "psyche_and_social.html",
-        ),
-        (
-            "psyche_morale_and_social_combat.md",
-            "psyche_and_social.html",
-        ),
-        (
-            "05-combat/tactical_triad_and_pools.md",
-            "tactical_triad.html",
-        ),
-        (
-            "../05-combat/tactical_triad_and_pools.md",
-            "tactical_triad.html",
-        ),
-        ("tactical_triad_and_pools.md", "tactical_triad.html"),
-        ("05-combat/melee_combat.md", "melee_combat.html"),
-        ("../05-combat/melee_combat.md", "melee_combat.html"),
-        ("melee_combat.md", "melee_combat.html"),
-        (
-            "05-combat/firearms_and_ballistics.md",
-            "firearms_and_ballistics.html",
-        ),
-        (
-            "../05-combat/firearms_and_ballistics.md",
-            "firearms_and_ballistics.html",
-        ),
-        ("firearms_and_ballistics.md", "firearms_and_ballistics.html"),
-        (
-            "05-combat/ranged_combat_and_armor.md",
-            "ranged_combat_and_armor.html",
-        ),
-        (
-            "../05-combat/ranged_combat_and_armor.md",
-            "ranged_combat_and_armor.html",
-        ),
-        ("ranged_combat_and_armor.md", "ranged_combat_and_armor.html"),
-        (
-            "05-combat/arsenal_explosives_and_tactical_gear.md",
-            "arsenal_and_explosives.html",
-        ),
-        (
-            "../05-combat/arsenal_explosives_and_tactical_gear.md",
-            "arsenal_and_explosives.html",
-        ),
-        (
-            "arsenal_explosives_and_tactical_gear.md",
-            "arsenal_and_explosives.html",
-        ),
-        (
-            "06-health-and-survival/health_and_trauma.md",
-            "health_and_trauma.html",
-        ),
-        (
-            "../06-health-and-survival/health_and_trauma.md",
-            "health_and_trauma.html",
-        ),
-        ("health_and_trauma.md", "health_and_trauma.html"),
-        (
-            "06-health-and-survival/movement_encumbrance_and_vehicles.md",
-            "movement_and_vehicles.html",
-        ),
-        (
-            "../06-health-and-survival/movement_encumbrance_and_vehicles.md",
-            "movement_and_vehicles.html",
-        ),
-        (
-            "movement_encumbrance_and_vehicles.md",
-            "movement_and_vehicles.html",
-        ),
-        (
-            "06-health-and-survival/environmental_hazards_and_survival.md",
-            "environmental_hazards.html",
-        ),
-        (
-            "../06-health-and-survival/environmental_hazards_and_survival.md",
-            "environmental_hazards.html",
-        ),
-        (
-            "environmental_hazards_and_survival.md",
-            "environmental_hazards.html",
-        ),
+    let mut out = rendered_html.to_string();
+    let mut replace_pair = |src: &str, dst: &str| {
+        out = out.replace(&format!("href=\"{src}\""), &format!("href=\"{dst}\""));
+        out = out.replace(&format!("href=\"{src}#"), &format!("href=\"{dst}#"));
+    };
+    for ch in satya_rules_book::list_rules_chapters() {
+        let dst = format!("{}.html", ch.chapter_id);
+        replace_pair(&ch.relative_path, &dst);
+        replace_pair(&format!("../{}", ch.relative_path), &dst);
+        if let Some((_, file_name)) = ch.relative_path.rsplit_once('/') {
+            replace_pair(file_name, &dst);
+        }
+    }
+    for (src, dst) in [
         (
             "06-health-and-survival/movement_vehicles_and_environment.md",
             "movement_and_vehicles.html",
@@ -385,47 +195,8 @@ fn rewrite_chapter_links(rendered_html: &str) -> String {
             "movement_vehicles_and_environment.md",
             "movement_and_vehicles.html",
         ),
-        (
-            "07-engineering-and-tech/engineering_and_weapon_design.md",
-            "engineering_and_weapon_design.html",
-        ),
-        (
-            "../07-engineering-and-tech/engineering_and_weapon_design.md",
-            "engineering_and_weapon_design.html",
-        ),
-        (
-            "engineering_and_weapon_design.md",
-            "engineering_and_weapon_design.html",
-        ),
-        (
-            "07-engineering-and-tech/robotics_drones_and_ai_architecture.md",
-            "robotics_and_ai_architecture.html",
-        ),
-        (
-            "../07-engineering-and-tech/robotics_drones_and_ai_architecture.md",
-            "robotics_and_ai_architecture.html",
-        ),
-        (
-            "robotics_drones_and_ai_architecture.md",
-            "robotics_and_ai_architecture.html",
-        ),
-        (
-            "07-engineering-and-tech/electronic_warfare_and_surveillance.md",
-            "electronic_warfare.html",
-        ),
-        (
-            "../07-engineering-and-tech/electronic_warfare_and_surveillance.md",
-            "electronic_warfare.html",
-        ),
-        (
-            "electronic_warfare_and_surveillance.md",
-            "electronic_warfare.html",
-        ),
-    ];
-    let mut out = rendered_html.to_string();
-    for (src, dst) in mapping {
-        out = out.replace(&format!("href=\"{src}\""), &format!("href=\"{dst}\""));
-        out = out.replace(&format!("href=\"{src}#"), &format!("href=\"{dst}#"));
+    ] {
+        replace_pair(src, dst);
     }
     for (src, dst) in [
         ("README.md", "index.html"),

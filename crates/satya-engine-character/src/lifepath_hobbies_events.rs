@@ -263,7 +263,7 @@ pub const PERSONAL_HOBBY_CATALOG: [HobbySpec; 12] = [
     ),
 ];
 
-impl_static_catalog!(PersonalHobbyId => HobbySpec : PERSONAL_HOBBY_CATALOG);
+impl_static_catalog!(PersonalHobbyId => HobbySpec : PERSONAL_HOBBY_CATALOG, id = id);
 
 /// Returns `true` when `skill_id` matches a signature skill of any chosen hobby (`§1.1`).
 #[must_use]

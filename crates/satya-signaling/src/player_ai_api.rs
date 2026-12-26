@@ -11,6 +11,11 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
+pub use satya_schema::{
+    PlayerAiContextQuery, PlayerAiListResponse, PlayerAiRallyStatusResponse, PlayerAiRemoveResponse,
+    PlayerAiSessionSnapshot, PlayerAiStepResponse, PlayerAiUpsertResponse, SessionAiPlayerEntry,
+    default_ai_player_uid,
+};
 use satya_schema::{
     AiPlayerConfig, AiPlayerTurnTriggerRequest, AiProviderKind, AiTurnTriggerKind, ChannelContext,
     ChatMessageEvent, MessageVisibility, Participant, ParticipantKind, PlayerAiChatRequest,
@@ -21,7 +26,6 @@ use satya_session_store::{
     AuthAndSessionManager, get_or_init_world_ledger, query_session_npc_rows,
     validation::parse_http_origin,
 };
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::api_auth::{AiServiceAuth, ApiError, AuthUser, SessionAccess};
@@ -33,75 +37,8 @@ use crate::gm_api::{
 use crate::map_handlers::filter_map_for_role;
 use crate::state::{MAX_AUTONOMOUS_RALLY_ROUNDS, SessionRallyState, SignalingAppState};
 
-/// Active AI Player configuration and participant record stored per session.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SessionAiPlayerEntry {
-    pub participant: Participant,
-    pub persona_prompt: String,
-    pub provider: AiProviderKind,
-    pub model_id: String,
-    pub service_url: Option<String>,
-    pub auto_respond: bool,
-    pub max_rally_turns: u32,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PlayerAiContextQuery {
-    #[serde(default = "default_ai_player_uid")]
-    pub user_id: String,
-}
-
-pub(crate) fn default_ai_player_uid() -> String {
-    "ai-player-1".to_string()
-}
-
-/// Typed response returned by `GET /api/sessions/:session_id/ai-players`.
-#[derive(Debug, Serialize)]
-pub struct PlayerAiListResponse {
-    pub session_id: String,
-    pub ai_players: Vec<SessionAiPlayerEntry>,
-    pub rally_turns_used: u32,
-    pub max_rally_rounds: u32,
-    pub rally_paused: bool,
-}
-
-/// Typed response returned by `POST /api/sessions/:session_id/ai-players/rally`.
-#[derive(Debug, Serialize)]
-pub struct PlayerAiRallyStatusResponse {
-    pub session_id: String,
-    pub rally_turns_used: u32,
-    pub max_rally_rounds: u32,
-    pub rally_paused: bool,
-}
-
-/// Typed response returned by `POST /api/sessions/:session_id/ai-players`.
-#[derive(Debug, Serialize)]
-pub struct PlayerAiUpsertResponse {
-    pub status: &'static str,
-    pub session_id: String,
-    pub ai_player: SessionAiPlayerEntry,
-    pub roster: Vec<Participant>,
-}
-
-/// Typed response returned by `DELETE /api/sessions/:session_id/ai-players/:player_user_id`.
-#[derive(Debug, Serialize)]
-pub struct PlayerAiRemoveResponse {
-    pub status: &'static str,
-    pub session_id: String,
-    pub player_user_id: String,
-    pub roster: Vec<Participant>,
-}
-
-/// Typed response returned by `POST /api/sessions/:session_id/ai-players/step`.
-#[derive(Debug, Serialize)]
-pub struct PlayerAiStepResponse {
-    pub status: &'static str,
-    pub session_id: String,
-    pub stepped_player_user_ids: Vec<String>,
-}
-
 /// Validates an external or custom AI Player `service_url` against loopback and configured allowlists (C2 SSRF guard).
-pub(crate) fn validate_ai_player_service_url(
+pub fn validate_ai_player_service_url(
     raw_url: &str,
     allowed_origins: &[String],
 ) -> anyhow::Result<String> {
@@ -292,9 +229,7 @@ pub async fn list_session_ai_players_handler(
     Ok(Json(PlayerAiListResponse {
         session_id: sid,
         ai_players,
-        rally_turns_used: rally_state.rounds_used,
-        max_rally_rounds: rally_state.max_rounds,
-        rally_paused: rally_state.paused,
+        rally: rally_state,
     }))
 }
 
@@ -306,17 +241,17 @@ pub async fn update_session_ai_rally_handler(
     Json(req): Json<UpdateAiRallyRequest>,
 ) -> Result<Json<PlayerAiRallyStatusResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can control autonomous AI rallies",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &sid,
+        &user,
+        "Only the session GM or host can control autonomous AI rallies",
+    )
+    .await?;
     let st = state.update_ai_rally_state(&sid, &req).await;
     Ok(Json(PlayerAiRallyStatusResponse {
         session_id: sid,
-        rally_turns_used: st.rounds_used,
-        max_rally_rounds: st.max_rounds,
-        rally_paused: st.paused,
+        rally: st,
     }))
 }
 
@@ -328,11 +263,13 @@ pub async fn upsert_session_ai_player_handler(
     Json(req): Json<AiPlayerConfig>,
 ) -> Result<Json<PlayerAiUpsertResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can configure AI Players",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &sid,
+        &user,
+        "Only the session GM or host can configure AI Players",
+    )
+    .await?;
 
     let default_cfg = &state.storage.config().ai_gm;
     let pack_defaults = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
@@ -485,7 +422,7 @@ pub async fn upsert_session_ai_player_handler(
     state.broadcast_roster_sync(&sid, &roster).await;
 
     Ok(Json(PlayerAiUpsertResponse {
-        status: "configured",
+        status: "configured".to_string(),
         session_id: sid,
         ai_player: entry,
         roster,
@@ -499,11 +436,13 @@ pub async fn remove_session_ai_player_handler(
     AuthUser(user): AuthUser,
 ) -> Result<Json<PlayerAiRemoveResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can remove AI Players",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &sid,
+        &user,
+        "Only the session GM or host can remove AI Players",
+    )
+    .await?;
     let uid = player_user_id.trim().to_string();
     if !uid.starts_with("ai-player-") {
         return Err(ApiError::bad_request(
@@ -541,7 +480,7 @@ pub async fn remove_session_ai_player_handler(
     }
 
     Ok(Json(PlayerAiRemoveResponse {
-        status: "removed",
+        status: "removed".to_string(),
         session_id: sid,
         player_user_id: uid,
         roster,
@@ -556,11 +495,13 @@ pub async fn step_session_ai_player_handler(
     Json(req): Json<StepAiPlayerRequest>,
 ) -> Result<Json<PlayerAiStepResponse>, ApiError> {
     let sid = session_id.trim().to_string();
-    if !SessionAccess::can_orchestrate_ai_session(&state, &sid, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can step AI Players",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &sid,
+        &user,
+        "Only the session GM or host can step AI Players",
+    )
+    .await?;
     state.ensure_session_ai_players_loaded(&sid).await;
     state.reset_ai_rally_counter(&sid).await;
 
@@ -619,7 +560,7 @@ pub async fn step_session_ai_player_handler(
     }
 
     Ok(Json(PlayerAiStepResponse {
-        status: "stepped",
+        status: "stepped".to_string(),
         session_id: sid,
         stepped_player_user_ids: stepped_ids,
     }))
@@ -709,20 +650,22 @@ pub async fn player_ai_session_context_handler(
     });
 
     Ok(Json(PlayerAiSessionContextResponse {
-        session_id: sid,
-        player_user_id: player_uid.to_string(),
-        player_display_name: ai_entry
-            .as_ref()
-            .map(|e| e.participant.display_name.clone())
-            .unwrap_or_else(|| pack_defaults.default_ai_player_name),
-        persona_prompt: ai_entry
-            .as_ref()
-            .map(|e| e.persona_prompt.clone())
-            .unwrap_or_default(),
-        roster: gm_ctx.roster,
-        character_sheet: bound_sheet,
-        combat_tracker: filtered_combat_tracker,
-        active_map: filtered_active_map,
+        session: PlayerAiSessionSnapshot {
+            session_id: sid,
+            player_user_id: player_uid.to_string(),
+            player_display_name: ai_entry
+                .as_ref()
+                .map(|e| e.participant.display_name.clone())
+                .unwrap_or_else(|| pack_defaults.default_ai_player_name),
+            persona_prompt: ai_entry
+                .as_ref()
+                .map(|e| e.persona_prompt.clone())
+                .unwrap_or_default(),
+            roster: gm_ctx.roster,
+            character_sheet: bound_sheet,
+            combat_tracker: filtered_combat_tracker,
+            active_map: filtered_active_map,
+        },
         public_npcs,
         world_ledger: filtered_world_ledger,
         recent_messages,
@@ -1046,17 +989,19 @@ pub async fn trigger_ai_player_turn(
     });
 
     let payload = AiPlayerTurnTriggerRequest {
-        session_id: session_id.to_string(),
-        player_user_id: entry.participant.user_id.clone(),
-        player_display_name: entry.participant.display_name.clone(),
-        persona_prompt: entry.persona_prompt.clone(),
-        roster: ctx_opt
-            .as_ref()
-            .map(|c| c.roster.clone())
-            .unwrap_or_default(),
-        character_sheet: bound_sheet,
-        combat_tracker: filtered_tracker,
-        active_map: filtered_active_map,
+        session: PlayerAiSessionSnapshot {
+            session_id: session_id.to_string(),
+            player_user_id: entry.participant.user_id.clone(),
+            player_display_name: entry.participant.display_name.clone(),
+            persona_prompt: entry.persona_prompt.clone(),
+            roster: ctx_opt
+                .as_ref()
+                .map(|c| c.roster.clone())
+                .unwrap_or_default(),
+            character_sheet: bound_sheet,
+            combat_tracker: filtered_tracker,
+            active_map: filtered_active_map,
+        },
         content: prompt_text.to_string(),
         auto_trigger_gm,
         provider: entry.provider,

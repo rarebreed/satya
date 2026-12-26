@@ -134,7 +134,7 @@ pub const MELEE_POSTURE_SPECS: [MeleePostureSpec; 4] = [
     },
 ];
 
-impl_static_catalog!(CombatPostureMode => MeleePostureSpec : MELEE_POSTURE_SPECS);
+impl_static_catalog!(CombatPostureMode => MeleePostureSpec : MELEE_POSTURE_SPECS, id = id);
 
 impl CombatPostureMode {
     /// Whether this posture is permitted under the combatant's active [`MoraleState`]

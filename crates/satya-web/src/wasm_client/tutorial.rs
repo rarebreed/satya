@@ -39,126 +39,15 @@ use crate::wasm_client::workspace_drawers::{
     sync_workspace_drawers_dom, viewport_size_px,
 };
 use satya_schema::{
-    ChatMessageEvent, CombatantTickEntry, GmMapUpdateRequest, SessionNpcEntry, TtrpgMechanicsEvent,
+    CombatantTickEntry, GmMapUpdateRequest, SessionNpcEntry,
 };
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, HtmlElement, KeyboardEvent};
 
-/// Selectable canonical combat walkthrough tracks shipped in `satya-web`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum TutorialTrackId {
-    #[default]
-    StairwellMeleeGuide05,
-    ParkingDeckFirefightGuide06,
-}
-
-impl TutorialTrackId {
-    /// Canonical list of all available walkthrough tracks.
-    pub const ALL: [Self; 2] = [
-        Self::StairwellMeleeGuide05,
-        Self::ParkingDeckFirefightGuide06,
-    ];
-
-    /// Parses a JS callback track slug (unknown slugs fall back to [`Self::StairwellMeleeGuide05`]).
-    #[must_use]
-    pub fn from_slug(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "parking_deck_firefight" | "parking_deck" | "guide06" | "guide6" => {
-                Self::ParkingDeckFirefightGuide06
-            }
-            _ => Self::StairwellMeleeGuide05,
-        }
-    }
-
-    /// Stable wire/DOM `<option>` value slug.
-    #[must_use]
-    pub const fn slug(self) -> &'static str {
-        match self {
-            Self::StairwellMeleeGuide05 => "stairwell_melee",
-            Self::ParkingDeckFirefightGuide06 => "parking_deck_firefight",
-        }
-    }
-
-    /// Human-readable display title shown inside the Tutorial Wizard selector.
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::StairwellMeleeGuide05 => "Guide 05 · Stairwell Melee Brawl (Ticks 0–44)",
-            Self::ParkingDeckFirefightGuide06 => {
-                "Guide 06 · Parking-Deck Firefight & Triage (Ticks 0–66)"
-            }
-        }
-    }
-}
-
-/// Primary workspace panel visually spotlighted during a tutorial step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TutorialFocusTarget {
-    #[default]
-    Map,
-    CombatTracker,
-    CharacterSheet,
-    Chat,
-    TaskDrawer,
-    MapAndChat,
-}
-
-impl TutorialFocusTarget {
-    /// Returns the workspace element IDs highlighted with `.tutorial-spotlight` for this step.
-    #[must_use]
-    pub const fn spotlight_ids(self) -> &'static [&'static str] {
-        match self {
-            Self::Map | Self::CombatTracker | Self::CharacterSheet => &["tabletop-canvas-card"],
-            Self::Chat => &["chat-card"],
-            Self::TaskDrawer => &["ttrpg-drawer"],
-            Self::MapAndChat => &["tabletop-canvas-card", "chat-card"],
-        }
-    }
-}
-
-/// Single deterministic timeline item rendered into `#chat-log` up to `step.chat_count`.
-#[derive(Debug, Clone)]
-pub enum TutorialChatItem {
-    Chat(ChatMessageEvent),
-    Mechanics(TtrpgMechanicsEvent),
-    System(String),
-}
-
-/// Complete client-side UI state projected onto the Satya workspace for one tutorial step.
-#[derive(Debug, Clone)]
-pub struct TutorialStep {
-    pub phase_badge: &'static str,
-    pub title: &'static str,
-    pub narrative_markdown: &'static str,
-    pub hover_hint: &'static str,
-    pub active_tab: NotebookTab,
-    pub character_section: Option<&'static str>,
-    pub focus_target: TutorialFocusTarget,
-    pub map_snapshot: GmMapUpdateRequest,
-    pub selected_token_id: Option<String>,
-    pub combat_round: u32,
-    pub combat_tick: u32,
-    pub combatants: Vec<CombatantTickEntry>,
-    pub session_npcs: Vec<SessionNpcEntry>,
-    pub character_sheet: Option<CharacterSheetState>,
-    pub planned_action: Option<PlannedCombatActionState>,
-    pub drawer_skill_name: Option<&'static str>,
-    pub drawer_skill_n: Option<usize>,
-    pub drawer_control_c: Option<i32>,
-    pub drawer_delta_ext: i32,
-    pub chat_count: usize,
-}
-
-/// Full scripted walkthrough track containing a monotonically sliced chat timeline + ordered steps.
-#[derive(Debug, Clone)]
-pub struct TutorialTrack {
-    pub id: TutorialTrackId,
-    pub title: &'static str,
-    pub subtitle: &'static str,
-    pub chat_timeline: Vec<TutorialChatItem>,
-    pub steps: Vec<TutorialStep>,
-}
+pub use satya_ui_core::ttrpg_state::{
+    TutorialChatItem, TutorialFocusTarget, TutorialStep, TutorialTrack, TutorialTrackId,
+};
 
 /// Pre-tutorial workspace & DOM state preserved so Exiting Tutorial restores the screen intact.
 #[derive(Debug, Clone)]
@@ -447,8 +336,8 @@ fn capture_workspace_snapshot() -> SavedWorkspaceSnapshot {
             ui.selected_entity_id.clone(),
             ui.view_battlemap,
             ui.camera_2d.clone(),
-            ui.inspect_mode_pinned,
-            ui.show_fov_overlay,
+            ui.inspect_toggle.pinned,
+            ui.fov_toggle.pinned,
         )
     });
 
@@ -521,8 +410,8 @@ fn restore_workspace_snapshot(snap: SavedWorkspaceSnapshot) {
         ui.view_battlemap = snap.map_view_battlemap;
         ui.camera_2d = snap.map_camera_2d;
         ui.camera_2d.clear_drag();
-        ui.inspect_mode_pinned = snap.map_inspect_mode_pinned;
-        ui.show_fov_overlay = snap.map_show_fov_overlay;
+        ui.inspect_toggle.pinned = snap.map_inspect_mode_pinned;
+        ui.fov_toggle.pinned = snap.map_show_fov_overlay;
         ui.hover_inspection = None;
         ui.hovered_point_m = None;
         ui.hovered_cell = None;
@@ -610,8 +499,8 @@ fn apply_tutorial_step(reset_camera: bool) {
         }
         ui.selected_entity_id = step.selected_token_id.clone();
         ui.view_battlemap = true;
-        ui.inspect_mode_pinned = true;
-        ui.show_fov_overlay = false;
+        ui.inspect_toggle.pinned = true;
+        ui.fov_toggle.pinned = false;
         ui.hover_inspection = None;
         ui.recompute_overlays();
     });

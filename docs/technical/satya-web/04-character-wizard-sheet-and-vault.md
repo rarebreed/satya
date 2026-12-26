@@ -1,6 +1,6 @@
 # Satya Web Client — 6-Step Character Wizard, 13-Zone Sheet & `.satyachar` Vault
 
-This document specifies the client-side character lifecycle subsystem in `crates/satya-web/src/wasm_client/`: the 6-step Character Creation Wizard (`wizard.rs`, `wizard_views_stats.rs`, `wizard_views_lifepath.rs`, `wizard_views_skills.rs`), the interactive 13-zone anatomical Operator Character Sheet (`character_sheet.rs`, `character_sheet_views.rs`, `character_sheet_equip_views.rs`, `character_sheet_status_views.rs`), and the cryptographically verified `.satyachar` Avro Vault (`character_sheet_record.rs`, `character_sheet_vault.rs`).
+This document specifies the character lifecycle subsystem across `crates/satya-ui-core` (pure-Rust state, wizard/sheet views & `.satyachar` conversion) and `crates/satya-web/src/wasm_client/` (DOM & Vault API handlers): the 6-step Character Creation Wizard (`wizard.rs`, `wizard_views_stats.rs`, `wizard_views_lifepath.rs`, `wizard_views_skills.rs`), the interactive 13-zone anatomical Operator Character Sheet (`character_sheet.rs`, `character_sheet_views.rs`, `character_sheet_equip_views.rs`, `character_sheet_status_views.rs`), and the cryptographically verified `.satyachar` Avro Vault (`character_sheet_record.rs`, `character_sheet_vault.rs`).
 
 ---
 

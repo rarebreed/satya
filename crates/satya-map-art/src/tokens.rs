@@ -1,6 +1,6 @@
 //! # 2D Battlemap Paper/Ink Filter Styles & Top-Down Token Figures (`map_2d_tokens`)
 //!
-//! Companion to [`crate::art`], [`crate::wasm_client::map_2d_art_overlay`],
+//! Companion to [`crate::art`], `satya-web`'s `map_2d_art_overlay`,
 //! and [`crate::token_sprites`].
 //! Implements visual polish without changing `satya-engine` mechanics:
 //! - Selectable paper/ink filter styles (`ModernVellum`, `CleanVector`, `Blueprint`, `FieldSketch`)
@@ -12,27 +12,15 @@
 use crate::props::BATTLEMAP_INK;
 use crate::textures::BattlemapTextureMode;
 use crate::token_sprites::{
-    BATTLEMAP_TOKEN_SPRITE_BASE_URL, canonical_2d_token_preset, resolve_token_sprite,
+    BATTLEMAP_TOKEN_SPRITE_BASE_URL, canonical_token_figure_preset, resolve_token_sprite,
 };
-use satya_schema::{MessageVisibility, TokenPlacement, TokenStanceKind, sanitize_portrait_url};
+use satya_schema::{
+    MessageVisibility, TokenFigurePreset, TokenPlacement, TokenStanceKind, sanitize_portrait_url,
+};
 use std::fmt::Write as _;
 
-/// Minimal HTML/XML attribute text escaper so `satya-map-art` stays free of DOM helpers.
-#[must_use]
-pub fn escape_html_attr(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    for ch in raw.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
+/// Canonical HTML/XML attribute text escaper re-exported from [`satya_schema::escape_html`].
+pub use satya_schema::escape_html as escape_html_attr;
 
 /// Up-to-2-letter uppercase initials callsign badge from a token label.
 #[must_use]
@@ -52,54 +40,19 @@ pub fn token_initials(label: &str) -> String {
 
 pub const INK_STYLE_PREF_KEY: &str = "satya.map.ink_style";
 
-/// User-selectable SVG paper/ink finish preset for the illustrated 2D battlemap.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BattlemapInkStyle {
-    #[default]
-    ModernVellum,
-    CleanVector,
-    Blueprint,
-    FieldSketch,
+satya_schema::define_flexible_wire_enum! {
+    /// User-selectable SVG paper/ink finish preset for the illustrated 2D battlemap.
+    #[derive(Default)]
+    pub enum BattlemapInkStyle {
+        #[default]
+        ModernVellum => ("vellum", "Modern Vellum"),
+        CleanVector => ("clean", "Crisp Vector", aliases: ["crisp", "vector"]),
+        Blueprint => ("blueprint", "Tactical Blueprint", aliases: ["cyanotype"]),
+        FieldSketch => ("sketch", "Aged Field Sketch", aliases: ["sepia", "parchment"]),
+    }
 }
 
 impl BattlemapInkStyle {
-    pub const ALL: [Self; 4] = [
-        Self::ModernVellum,
-        Self::CleanVector,
-        Self::Blueprint,
-        Self::FieldSketch,
-    ];
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ModernVellum => "vellum",
-            Self::CleanVector => "clean",
-            Self::Blueprint => "blueprint",
-            Self::FieldSketch => "sketch",
-        }
-    }
-
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::ModernVellum => "Modern Vellum",
-            Self::CleanVector => "Crisp Vector",
-            Self::Blueprint => "Tactical Blueprint",
-            Self::FieldSketch => "Aged Field Sketch",
-        }
-    }
-
-    #[must_use]
-    pub fn from_code_str(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "clean" | "crisp" | "vector" => Self::CleanVector,
-            "blueprint" | "cyanotype" => Self::Blueprint,
-            "sketch" | "sepia" | "parchment" => Self::FieldSketch,
-            _ => Self::ModernVellum,
-        }
-    }
-
     #[must_use]
     pub const fn margin_fill(self) -> &'static str {
         match self {
@@ -224,73 +177,69 @@ enum VectorWeaponKind {
     Knife,
 }
 
-fn vector_palette_for(canonical: &str) -> FigureVectorPalette {
+fn vector_palette_for(canonical: TokenFigurePreset) -> FigureVectorPalette {
     match canonical {
-        "civilian_unarmed" => FigureVectorPalette {
+        TokenFigurePreset::CivilianUnarmed
+        | TokenFigurePreset::DroneQuad
+        | TokenFigurePreset::DroneAero => FigureVectorPalette {
             garment: "#5c6b57",
             trim: "#334155",
             head: "#3f2e26",
             weapon: Some(VectorWeaponKind::None),
         },
-        "civilian_handgun" => FigureVectorPalette {
+        TokenFigurePreset::CivilianHandgun => FigureVectorPalette {
             garment: "#4f6d8a",
             trim: "#334155",
             head: "#4a372d",
             weapon: Some(VectorWeaponKind::Handgun),
         },
-        "civilian_rifle" => FigureVectorPalette {
+        TokenFigurePreset::CivilianRifle => FigureVectorPalette {
             garment: "#8a7254",
             trim: "#4c5c4a",
             head: "#3d2d23",
             weapon: Some(VectorWeaponKind::Rifle),
         },
-        "civilian_knife" => FigureVectorPalette {
+        TokenFigurePreset::CivilianKnife => FigureVectorPalette {
             garment: "#9c7a54",
             trim: "#334155",
             head: "#43464b",
             weapon: Some(VectorWeaponKind::Knife),
         },
-        "security_handgun" => FigureVectorPalette {
+        TokenFigurePreset::SecurityHandgun => FigureVectorPalette {
             garment: "#253954",
             trim: "#1f2937",
             head: "#273445",
             weapon: Some(VectorWeaponKind::Handgun),
         },
-        "soldier_rifle" => FigureVectorPalette {
+        TokenFigurePreset::SoldierRifle => FigureVectorPalette {
             garment: "#5b6a5e",
             trim: "#3d4a41",
             head: "#4c5a50",
             weapon: Some(VectorWeaponKind::Rifle),
         },
-        "sniper_rifle" => FigureVectorPalette {
+        TokenFigurePreset::SniperRifle => FigureVectorPalette {
             garment: "#4d5e52",
             trim: "#36433a",
             head: "#435247",
             weapon: Some(VectorWeaponKind::Sniper),
         },
-        "android_domestic" => FigureVectorPalette {
+        TokenFigurePreset::AndroidDomestic => FigureVectorPalette {
             garment: "#e2e8f0",
             trim: "#94a3b8",
             head: "#f1f5f9",
             weapon: Some(VectorWeaponKind::None),
         },
-        "android_industrial" => FigureVectorPalette {
+        TokenFigurePreset::AndroidIndustrial => FigureVectorPalette {
             garment: "#94a3b8",
             trim: "#eab308",
             head: "#64748b",
             weapon: Some(VectorWeaponKind::None),
         },
-        "android_security" => FigureVectorPalette {
+        TokenFigurePreset::AndroidSecurity => FigureVectorPalette {
             garment: "#475569",
             trim: "#556458",
             head: "#334155",
             weapon: Some(VectorWeaponKind::Rifle),
-        },
-        _ => FigureVectorPalette {
-            garment: "#5c6b57",
-            trim: "#334155",
-            head: "#3f2e26",
-            weapon: Some(VectorWeaponKind::None),
         },
     }
 }
@@ -335,12 +284,12 @@ fn push_vector_weapon(out: &mut String, kind: VectorWeaponKind, y_anchor: f32) {
 /// Renders a bespoke top-down 90° SVG figure centered at `(0, 0)` facing North (`-Y`) for Vector mode.
 fn push_topdown_vector_figure(
     out: &mut String,
-    canonical: &str,
+    canonical: TokenFigurePreset,
     stance: TokenStanceKind,
     accent: &str,
 ) {
     match canonical {
-        "drone_quad" => {
+        TokenFigurePreset::DroneQuad => {
             for (lx, ly) in [(-12, -13), (12, -13), (-12, 13), (12, 13)] {
                 let _ = write!(
                     out,
@@ -355,7 +304,7 @@ fn push_topdown_vector_figure(
             );
             return;
         }
-        "drone_aero" => {
+        TokenFigurePreset::DroneAero => {
             let _ = write!(
                 out,
                 r##"<path d="M-19 -19L19 19M19 -19L-19 19" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/><ellipse cx="0" cy="0" rx="7" ry="15" fill="#334155" stroke="{BATTLEMAP_INK}" stroke-width="1.8"/><circle cx="0" cy="-11" r="3" fill="#0f172a" stroke="{accent}" stroke-width="1"/>"##
@@ -373,7 +322,12 @@ fn push_topdown_vector_figure(
 
     let pal = vector_palette_for(canonical);
     let wpn = pal.weapon.unwrap_or(VectorWeaponKind::None);
-    let is_android = canonical.starts_with("android_");
+    let is_android = matches!(
+        canonical,
+        TokenFigurePreset::AndroidDomestic
+            | TokenFigurePreset::AndroidIndustrial
+            | TokenFigurePreset::AndroidSecurity
+    );
     match stance {
         TokenStanceKind::Prone => {
             // Elongated North-South prone figure: boots at +Y, torso mid, arms/weapon at -Y.
@@ -545,10 +499,11 @@ pub fn push_token_2d_svg(out: &mut String, input: &TokenRenderInput<'_>) {
         push_portrait_disc_svg(out, input, cx, cy, &col, &safe_url);
     } else {
         let stance = TokenStanceKind::from_stance_str(input.stance_pose);
-        let canonical = canonical_2d_token_preset(input.preset);
+        let canonical = canonical_token_figure_preset(input.preset);
         let resolved = resolve_token_sprite(input.preset, stance);
         let effective_stance = resolved.map_or(stance, |s| s.stance);
-        let is_airborne = resolved.is_some_and(|s| s.is_airborne) || canonical == "drone_aero";
+        let is_airborne = resolved.is_some_and(|s| s.is_airborne)
+            || canonical == TokenFigurePreset::DroneAero;
         let is_prone = effective_stance == TokenStanceKind::Prone;
         let ring_r = if effective_stance == TokenStanceKind::Kneeling {
             (0.26 * cf).round() as i32

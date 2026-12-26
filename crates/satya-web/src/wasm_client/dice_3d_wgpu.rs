@@ -24,11 +24,9 @@ use wasm_bindgen::JsCast;
 #[derive(Default)]
 pub struct DiceRendererController {
     #[cfg(target_arch = "wasm32")]
-    pub pipeline: Option<webgpu_runtime::WebGpuDicePipeline>,
-    #[cfg(target_arch = "wasm32")]
-    pub initializing: bool,
-    #[cfg(target_arch = "wasm32")]
-    pub canvas_listeners_attached: bool,
+    pub shell: crate::wasm_client::wgpu_shared::WgpuControllerShell<
+        webgpu_runtime::WebGpuDicePipeline,
+    >,
     pub material: DiceMaterialConfig,
     pub pair_palette: DicePairPaletteConfig,
     pub pair_palette_loaded: bool,
@@ -45,7 +43,7 @@ impl DiceRendererController {
     const fn has_pipeline(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
         {
-            self.pipeline.is_some()
+            self.shell.pipeline.is_some()
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -95,15 +93,7 @@ mod webgpu_runtime {
     }
 
     pub fn attach_canvas_camera_listeners_if_needed() {
-        let already_attached = with_dice_controller(|ctrl| {
-            if ctrl.canvas_listeners_attached {
-                true
-            } else {
-                ctrl.canvas_listeners_attached = true;
-                false
-            }
-        });
-        if already_attached {
+        if with_dice_controller(|ctrl| ctrl.shell.claim_listeners()) {
             return;
         }
         let attached = attach_canvas_orbit_listeners(
@@ -157,7 +147,7 @@ mod webgpu_runtime {
         .is_some();
         if !attached {
             with_dice_controller(|ctrl| {
-                ctrl.canvas_listeners_attached = false;
+                ctrl.shell.listeners_attached = false;
             });
         }
     }
@@ -165,14 +155,11 @@ mod webgpu_runtime {
     pub fn ensure_webgpu_initialized_and_render() {
         attach_canvas_camera_listeners_if_needed();
         let should_init = with_dice_controller(|ctrl| {
-            if ctrl.pipeline.is_some() {
+            if ctrl.shell.pipeline.is_some() {
                 render_current_frame(ctrl);
                 false
-            } else if ctrl.initializing {
-                false
             } else {
-                ctrl.initializing = true;
-                true
+                ctrl.shell.begin_init()
             }
         });
         if !should_init {
@@ -182,7 +169,6 @@ mod webgpu_runtime {
         spawn_local(async move {
             let init_res = init_webgpu_pipeline().await;
             with_dice_controller(|ctrl| {
-                ctrl.initializing = false;
                 match init_res {
                     Ok(pipe) => {
                         crate::wasm_client::dom::set_text(
@@ -190,7 +176,7 @@ mod webgpu_runtime {
                             "WebGPU Active · 2-Pass Translucent",
                         );
                         crate::wasm_client::dom::set_class("wgpu-status-pill", "pill pill-active");
-                        ctrl.pipeline = Some(pipe);
+                        ctrl.shell.finish_init(Some(pipe));
                         if ctrl.scene.is_none() {
                             ctrl.scene = Some(DicePhysicsScene::from_spec(&WgpuDiceSpec {
                                 dice_notation: "2d20".to_string(),
@@ -522,7 +508,7 @@ mod webgpu_runtime {
     }
 
     pub fn render_current_frame(ctrl: &mut DiceRendererController) {
-        let Some(pipe) = ctrl.pipeline.as_mut() else {
+        let Some(pipe) = ctrl.shell.pipeline.as_mut() else {
             return;
         };
         let Some(scene) = ctrl.scene.as_ref() else {

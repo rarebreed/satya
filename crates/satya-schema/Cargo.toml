@@ -13,4 +13,3 @@ uuid.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
 hex.workspace = true
-bytes.workspace = true

@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use satya_schema::{
-    AiPlayerConfig, AiProviderKind, CharacterSheetRecord, ChatMessageEvent, GmMapUpdateRequest,
-    MessageVisibility, Participant, ParticipantKind, ResumeSessionRequest, SavedSessionSummary,
-    SessionHistorySnapshot, SessionMode, SessionRole, TtrpgMechanicsEvent,
+    AiPlayerConfig, AiProviderKind, CharacterSheetRecord, ChatMessageEvent, CodedEnum,
+    GmMapUpdateRequest, MessageVisibility, Participant, ParticipantKind, ResumeSessionRequest,
+    SavedSessionSummary, SessionHistorySnapshot, SessionMode, SessionRole, TtrpgMechanicsEvent,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -15,6 +15,7 @@ use sqlx::Row;
 use crate::auth::{AuthAndSessionManager, ProtectedSession, SessionAiGmVault, UserAccount};
 use crate::crypto::verify_secret_async;
 use crate::db::{DbEnum, SessionHistoryEventKind, SqliteRowExt};
+use crate::error::StoreError;
 use crate::validation::{validate_display_name, validate_password_upper_bound};
 
 struct SessionHistoryInsert<'a> {
@@ -51,36 +52,6 @@ impl From<&SessionAiGmVault> for PersistedAiGmMeta {
             base_url: v.base_url.clone(),
         }
     }
-}
-
-/// Converts a [`SessionMode`] to its SQLite `TEXT` representation.
-#[must_use]
-pub fn session_mode_to_db(mode: SessionMode) -> &'static str {
-    mode.code()
-}
-
-/// Parses a SQLite `TEXT` value into [`SessionMode`] (defaulting to [`SessionMode::Ttrpg`]).
-#[must_use]
-pub fn session_mode_from_db(raw: &str) -> SessionMode {
-    SessionMode::from_code_str(raw).unwrap_or(SessionMode::Ttrpg)
-}
-
-/// Converts a [`SessionRole`] to its SQLite `TEXT` representation.
-#[must_use]
-pub fn session_role_to_db(role: SessionRole) -> &'static str {
-    role.code()
-}
-
-/// Parses a SQLite `TEXT` value into [`SessionRole`] (defaulting to [`SessionRole::Player`]).
-#[must_use]
-pub fn session_role_from_db(raw: &str) -> SessionRole {
-    SessionRole::from_code_str(raw).unwrap_or(SessionRole::Player)
-}
-
-/// Converts a [`MessageVisibility`] to its SQLite `TEXT` representation.
-#[must_use]
-pub fn visibility_to_db(vis: MessageVisibility) -> &'static str {
-    vis.code()
 }
 
 impl AuthAndSessionManager {
@@ -148,7 +119,7 @@ impl AuthAndSessionManager {
         .await
         .ok()
         .flatten()
-        .map(|s| session_role_from_db(&s))
+        .map(|s| SessionRole::from_code_str_or_default(&s))
     }
 
     /// Persists an autonomous AI Player's metadata (never secrets) into SQLite `session_ai_players`.
@@ -407,7 +378,7 @@ impl AuthAndSessionManager {
 
         let password_hash: String = row.try_get("password_hash").ok()?;
         let mode_str: String = row.try_get("session_mode").ok()?;
-        let session_mode = session_mode_from_db(&mode_str);
+        let session_mode = SessionMode::from_code_str_or_default(&mode_str);
         let host_user_id: String = row.try_get("host_user_id").ok()?;
         let owner_user_id = row
             .get_opt_nonempty_str("owner_user_id")
@@ -797,8 +768,8 @@ impl AuthAndSessionManager {
 
             summaries.push(SavedSessionSummary {
                 session_id: sid,
-                session_mode: session_mode_from_db(&mode_str),
-                role: session_role_from_db(&role_str),
+                session_mode: SessionMode::from_code_str_or_default(&mode_str),
+                role: SessionRole::from_code_str_or_default(&role_str),
                 display_name: row.try_get("user_display_name").unwrap_or_default(),
                 host_user_id: row.try_get("host_user_id").unwrap_or_default(),
                 owner_user_id: row.try_get("owner_user_id").unwrap_or_default(),
@@ -825,19 +796,24 @@ impl AuthAndSessionManager {
         &self,
         user: &UserAccount,
         req: &ResumeSessionRequest,
-    ) -> anyhow::Result<(
-        String,
-        SessionMode,
-        Participant,
-        Vec<Participant>,
-        SessionHistorySnapshot,
-    )> {
+    ) -> Result<
+        (
+            String,
+            SessionMode,
+            Participant,
+            Vec<Participant>,
+            SessionHistorySnapshot,
+        ),
+        StoreError,
+    > {
         let sid = req.session_id.trim();
         if sid.is_empty() {
-            anyhow::bail!("session_id cannot be empty");
+            return Err(StoreError::Validation(
+                "session_id cannot be empty".to_string(),
+            ));
         }
         if let Some(pwd) = req.session_password.as_deref() {
-            validate_password_upper_bound(pwd).map_err(|e| anyhow::anyhow!(e))?;
+            validate_password_upper_bound(pwd).map_err(StoreError::Validation)?;
         }
         if let Some(dname) = req
             .display_name
@@ -845,13 +821,15 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            validate_display_name(dname).map_err(|e| anyhow::anyhow!(e))?;
+            validate_display_name(dname).map_err(StoreError::Validation)?;
         }
 
         if !self.sessions.read().await.contains_key(sid) {
             self.rehydrate_session_from_db(sid)
                 .await
-                .ok_or_else(|| anyhow::anyhow!("Saved session '{sid}' does not exist"))?;
+                .ok_or_else(|| {
+                    StoreError::NotFound(format!("Saved session '{sid}' does not exist"))
+                })?;
         }
 
         let saved_part_row = sqlx::query(
@@ -870,7 +848,7 @@ impl AuthAndSessionManager {
         let saved_role: Option<SessionRole> = saved_part_row
             .as_ref()
             .and_then(|r| r.try_get::<String, _>("role").ok())
-            .map(|s| session_role_from_db(&s));
+            .map(|s| SessionRole::from_code_str_or_default(&s));
         let saved_cid = saved_part_row
             .as_ref()
             .and_then(|r| r.get_opt_nonempty_str("character_id"));
@@ -892,7 +870,7 @@ impl AuthAndSessionManager {
             let guard = self.sessions.read().await;
             let session = guard
                 .get(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             let is_known_member = session.host_user_id == user.user_id
                 || saved_part_row.is_some()
                 || session.roster.contains_key(&user.user_id);
@@ -906,13 +884,15 @@ impl AuthAndSessionManager {
             match req.session_password.as_deref().filter(|s| !s.is_empty()) {
                 Some(pwd) => {
                     if !verify_secret_async(pwd.to_string(), stored_pw_hash).await {
-                        anyhow::bail!("Invalid session password for session '{sid}'");
+                        return Err(StoreError::Unauthorized(format!(
+                            "Invalid session password for session '{sid}'"
+                        )));
                     }
                 }
                 None => {
-                    anyhow::bail!(
+                    return Err(StoreError::Unauthorized(format!(
                         "Session password is required to join session '{sid}' for the first time"
-                    );
+                    )));
                 }
             }
         }
@@ -921,7 +901,7 @@ impl AuthAndSessionManager {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
 
             let resolved_role = req.role.or(saved_role).unwrap_or_else(|| {
                 if session.host_user_id == user.user_id {
@@ -937,18 +917,24 @@ impl AuthAndSessionManager {
                 }
             });
             if resolved_role == SessionRole::AiGm {
-                anyhow::bail!("Human participants cannot resume with the AI_GM role");
+                return Err(StoreError::Forbidden(
+                    "Human participants cannot resume with the AI_GM role".to_string(),
+                ));
             }
             if saved_role == Some(SessionRole::Observer)
                 && resolved_role != SessionRole::Observer
                 && session.host_user_id != user.user_id
             {
-                anyhow::bail!("Observers cannot escalate their role on session resume");
+                return Err(StoreError::Forbidden(
+                    "Observers cannot escalate their role on session resume".to_string(),
+                ));
             }
             if matches!(resolved_role, SessionRole::Gm | SessionRole::Host)
                 && !matches!(saved_role, Some(SessionRole::Gm | SessionRole::Host))
             {
-                anyhow::bail!("Cannot escalate role to GM/HOST on session resume");
+                return Err(StoreError::Forbidden(
+                    "Cannot escalate role to GM/HOST on session resume".to_string(),
+                ));
             }
             if resolved_role == SessionRole::SoloGm
                 && !matches!(saved_role, Some(SessionRole::SoloGm))
@@ -963,9 +949,10 @@ impl AuthAndSessionManager {
                         )
                 });
                 if session.host_user_id != user.user_id || !has_ai_gm || has_other_human_actor {
-                    anyhow::bail!(
+                    return Err(StoreError::Forbidden(
                         "Cannot switch to SOLO_GM unless you are the host of a solo AI GM session"
-                    );
+                            .to_string(),
+                    ));
                 }
             }
 
@@ -1003,5 +990,89 @@ impl AuthAndSessionManager {
             .await;
 
         Ok((join_token, mode, self_participant, roster_vec, history))
+    }
+
+    /// Resolves a session's owner user ID from live memory or `saved_sessions` in SQLite.
+    pub async fn get_saved_session_owner_user_id(&self, session_id: &str) -> Option<String> {
+        let sid = session_id.trim();
+        if let Some(owner_id) = self
+            .sessions
+            .read()
+            .await
+            .get(sid)
+            .map(|s| s.owner_user_id.clone())
+        {
+            return Some(owner_id);
+        }
+        let row = sqlx::query(
+            "SELECT COALESCE(NULLIF(owner_user_id, ''), host_user_id) AS owner_id FROM saved_sessions WHERE session_id = ?1",
+        )
+        .bind(sid)
+        .fetch_optional(&self.db_pool)
+        .await
+        .ok()
+        .flatten()?;
+        row.try_get::<String, _>("owner_id")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+    }
+
+    /// Opaque handle for recording outbound email audit entries without exposing `sqlx`.
+    #[must_use]
+    pub fn email_outbox_store(&self) -> EmailOutboxStore {
+        EmailOutboxStore {
+            pool: self.db_pool.clone(),
+        }
+    }
+
+    /// Inserts an outbound email delivery or local-outbox audit row into `email_outbox`.
+    pub async fn record_email_outbox(
+        &self,
+        to_email: &str,
+        subject: &str,
+        body_text: &str,
+        request_id: &str,
+        status: &str,
+    ) -> Result<String, StoreError> {
+        self.email_outbox_store()
+            .record_email_outbox(to_email, subject, body_text, request_id, status)
+            .await
+    }
+}
+
+/// Cloneable, `sqlx`-encapsulated handle for persisting rows into `email_outbox`.
+#[derive(Debug, Clone)]
+pub struct EmailOutboxStore {
+    pool: sqlx::SqlitePool,
+}
+
+impl EmailOutboxStore {
+    /// Inserts an outbound email delivery or local-outbox audit row into `email_outbox`.
+    pub async fn record_email_outbox(
+        &self,
+        to_email: &str,
+        subject: &str,
+        body_text: &str,
+        request_id: &str,
+        status: &str,
+    ) -> Result<String, StoreError> {
+        let outbox_id = format!("mail_{}", uuid::Uuid::now_v7());
+        let now_us = Utc::now().timestamp_micros();
+        sqlx::query(
+            r#"
+            INSERT INTO email_outbox (outbox_id, to_email, subject, body_text, request_id, status, created_at_us)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "#,
+        )
+        .bind(&outbox_id)
+        .bind(to_email)
+        .bind(subject)
+        .bind(body_text)
+        .bind(request_id)
+        .bind(status)
+        .bind(now_us)
+        .execute(&self.pool)
+        .await?;
+        Ok(outbox_id)
     }
 }

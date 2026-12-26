@@ -190,7 +190,7 @@ pub fn controlling_scale_to_spectrum(scale: i32) -> f64 {
 }
 
 define_coded_enum! {
-    /// Bipolar disposition pole for the 7 Psyche characteristics (`docs/ttrpg/03-character/characteristics_and_aptitudes.md` §7.2).
+    /// Bipolar disposition pole for the 9 Psyche characteristics (`docs/ttrpg/03-character/characteristics_and_aptitudes.md` §7.2).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum PsychePole {

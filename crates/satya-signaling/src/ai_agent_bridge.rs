@@ -15,9 +15,11 @@ use axum::{
     response::IntoResponse,
 };
 use futures::{SinkExt, StreamExt};
-use satya_schema::AiGmTurnTriggerRequest;
+pub use satya_schema::{
+    AiAgentBridgeStatusResponse, AiGmTurnTriggerRequest, IssueAiAgentTokenRequest,
+    IssueAiAgentTokenResponse, RevokeAiAgentTokenResponse,
+};
 use satya_session_store::{generate_secure_token, sha256_hex};
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::{RwLock, mpsc, oneshot};
 
@@ -42,55 +44,6 @@ pub struct AiAgentTokenRecord {
     pub created_at_us: i64,
     /// Expiration timestamp in Unix microseconds.
     pub expires_at_us: i64,
-}
-
-/// Optional JSON body for `POST /api/sessions/:session_id/ai-agent/token`.
-#[derive(Debug, Default, Deserialize)]
-pub struct IssueAiAgentTokenRequest {
-    /// Optional token lifetime in seconds (`60..=604800`, defaults to 24h).
-    #[serde(default)]
-    pub ttl_secs: Option<i64>,
-}
-
-/// JSON response returned by `POST /api/sessions/:session_id/ai-agent/token`.
-#[derive(Debug, Clone, Serialize)]
-pub struct IssueAiAgentTokenResponse {
-    /// Raw single-session bearer token (`satya_agent_*`), returned once at issuance.
-    pub token: String,
-    /// Session ID bound to this token.
-    pub session_id: String,
-    /// Relative WebSocket path for the outbound local AI GM bridge.
-    pub ws_path: &'static str,
-    /// Lifetime in seconds.
-    pub expires_in_secs: i64,
-    /// Expiration timestamp in Unix microseconds.
-    pub expires_at_us: i64,
-}
-
-/// JSON response returned by `GET /api/sessions/:session_id/ai-agent/status`.
-#[derive(Debug, Clone, Serialize)]
-pub struct AiAgentBridgeStatusResponse {
-    /// Session ID inspected.
-    pub session_id: String,
-    /// Whether an active unexpired bridge token exists for this session.
-    pub has_token: bool,
-    /// Whether a local AI GM agent WebSocket is currently connected for this session.
-    pub connected: bool,
-    /// User ID of the token owner, if a token is active.
-    pub owner_user_id: Option<String>,
-    /// Expiration timestamp in Unix microseconds, if a token is active.
-    pub expires_at_us: Option<i64>,
-}
-
-/// JSON response returned by `DELETE /api/sessions/:session_id/ai-agent/token`.
-#[derive(Debug, Clone, Serialize)]
-pub struct RevokeAiAgentTokenResponse {
-    /// Status string (`"revoked"` or `"none"`).
-    pub status: &'static str,
-    /// Session ID affected.
-    pub session_id: String,
-    /// `true` if a token or active socket was removed.
-    pub revoked: bool,
 }
 
 type BridgeSocketEntry = (u64, mpsc::Sender<String>, oneshot::Sender<()>);
@@ -321,11 +274,13 @@ pub async fn issue_ai_agent_token_handler(
     AuthUser(user): AuthUser,
     body: Option<Json<IssueAiAgentTokenRequest>>,
 ) -> Result<Json<IssueAiAgentTokenResponse>, ApiError> {
-    if !SessionAccess::can_orchestrate_ai_session(&state, &session_id, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can issue a local AI GM bridge token",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &session_id,
+        &user,
+        "Only the session GM or host can issue a local AI GM bridge token",
+    )
+    .await?;
     let ttl_secs = body
         .and_then(|Json(b)| b.ttl_secs)
         .unwrap_or(DEFAULT_AI_AGENT_TOKEN_TTL_SECS)
@@ -337,7 +292,7 @@ pub async fn issue_ai_agent_token_handler(
     Ok(Json(IssueAiAgentTokenResponse {
         token,
         session_id,
-        ws_path: "/ws/ai-agent",
+        ws_path: "/ws/ai-agent".to_string(),
         expires_in_secs: ttl_secs,
         expires_at_us,
     }))
@@ -361,14 +316,16 @@ pub async fn revoke_ai_agent_token_handler(
     Path(session_id): Path<String>,
     AuthUser(user): AuthUser,
 ) -> Result<Json<RevokeAiAgentTokenResponse>, ApiError> {
-    if !SessionAccess::can_orchestrate_ai_session(&state, &session_id, &user).await {
-        return Err(ApiError::forbidden(
-            "Only the session GM or host can revoke a local AI GM bridge token",
-        ));
-    }
+    SessionAccess::require_ai_orchestrator(
+        &state,
+        &session_id,
+        &user,
+        "Only the session GM or host can revoke a local AI GM bridge token",
+    )
+    .await?;
     let revoked = state.ai_agent_bridge.revoke_session(&session_id).await;
     Ok(Json(RevokeAiAgentTokenResponse {
-        status: if revoked { "revoked" } else { "none" },
+        status: if revoked { "revoked" } else { "none" }.to_string(),
         session_id,
         revoked,
     }))

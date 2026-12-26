@@ -1,4 +1,4 @@
-//! Unified SQLite schema initialization (all 19 tables), `DbEnum<T: CodedEnum>` sqlx adapter,
+//! Unified SQLite schema initialization (all 24 tables), `DbEnum<T: CodedEnum>` sqlx adapter,
 //! [`SessionHistoryEventKind`], [`SqliteRowExt`], and typed database row helpers.
 
 use satya_schema::{CodedEnum, define_wire_enum};
@@ -104,7 +104,7 @@ impl SqliteRowExt for SqliteRow {
     }
 }
 
-/// Initializes all 19 Satya SQLite tables, indexes, and idempotent column migrations once at
+/// Initializes all 24 Satya SQLite tables, indexes, and idempotent column migrations once at
 /// pool startup so request paths never run ad-hoc DDL.
 pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
     sqlx::query(
@@ -116,6 +116,7 @@ pub async fn init_schema(db_pool: &SqlitePool) -> anyhow::Result<()> {
             email         TEXT,
             password_hash TEXT NOT NULL,
             account_role  TEXT NOT NULL DEFAULT 'USER',
+            plan_tier     TEXT NOT NULL DEFAULT 'FREE',
             created_at_us INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS characters (

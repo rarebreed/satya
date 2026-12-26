@@ -366,7 +366,7 @@ const CANONICAL_ACTION_CATALOG_ARRAY: [CanonicalActionSpec; 37] = [
     ),
 ];
 
-impl_static_catalog!(CanonicalActionId => CanonicalActionSpec : CANONICAL_ACTION_CATALOG_ARRAY);
+impl_static_catalog!(CanonicalActionId => CanonicalActionSpec : CANONICAL_ACTION_CATALOG_ARRAY, id = id);
 
 /// Full canonical 37-entry Reference Catalog of Base Action Time Costs (§4.1–§4.4 of `action_economy_and_ooda.md`).
 pub const CANONICAL_ACTION_CATALOG: &[CanonicalActionSpec] = &CANONICAL_ACTION_CATALOG_ARRAY;
@@ -402,32 +402,8 @@ impl StealthGait {
     }
 }
 
-/// Sensory channel used by an observer in a Multi-Sensory Perception Contest (`action_economy_and_ooda.md` §6.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum SensoryChannel {
-    /// Visual Detection: `SIG / FOC` (`Alertness` or `Surveillance & Reconnaissance`)
-    VisualSigFoc,
-    /// Auditory Detection: `HEA / FOC` (`Alertness`)
-    AuditoryHeaFoc,
-    /// Olfactory / Chemical Detection: `OLF / INS` (`Alertness` or `Tracking`)
-    OlfactoryOlfIns,
-    /// Intuition / Sixth Sense ("Hair on the Back of the Neck"): `ITU / INS` (`Alertness`)
-    SixthSenseItuIns,
-}
-
-impl SensoryChannel {
-    /// Canonical `(primary, secondary)` [`CharacteristicCode`] pair governing this sensory channel (`action_economy_and_ooda.md` §6.1).
-    #[must_use]
-    pub const fn controllers(self) -> (CharacteristicCode, CharacteristicCode) {
-        match self {
-            Self::VisualSigFoc => (CharacteristicCode::SIG, CharacteristicCode::FOC),
-            Self::AuditoryHeaFoc => (CharacteristicCode::HEA, CharacteristicCode::FOC),
-            Self::OlfactoryOlfIns => (CharacteristicCode::OLF, CharacteristicCode::INS),
-            Self::SixthSenseItuIns => (CharacteristicCode::ITU, CharacteristicCode::INS),
-        }
-    }
-}
+/// Unified sensory channel type alias pointing to [`ActiveSensoryChannel`].
+pub type SensoryChannel = ActiveSensoryChannel;
 
 /// Illumination and atmospheric visibility conditions (`action_economy_and_ooda.md` §6.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -569,16 +545,19 @@ pub fn compute_stealth_and_perception_modifiers(
         .compute_controller(obs_primary, Some(obs_secondary));
 
     let observer_delta_ext = match params.observer_channel {
-        SensoryChannel::VisualSigFoc => compute_illumination_visual_delta_ext(
+        ActiveSensoryChannel::VisualSigFoc => compute_illumination_visual_delta_ext(
             params.illumination,
             params.countermeasure,
             params.infiltrator_thermally_shielded,
         ),
-        SensoryChannel::AuditoryHeaFoc => match params.illumination {
+        ActiveSensoryChannel::AuditoryHeaFoc => match params.illumination {
             IlluminationCondition::HeavyFogRainSmoke => 2,
             _ => 0,
         },
-        SensoryChannel::OlfactoryOlfIns | SensoryChannel::SixthSenseItuIns => 0,
+        ActiveSensoryChannel::TactileTacFoc
+        | ActiveSensoryChannel::OlfactoryOlfIns
+        | ActiveSensoryChannel::GustatoryTasIns
+        | ActiveSensoryChannel::SixthSenseItuIns => 0,
     };
 
     StealthPerceptionModifiers {
@@ -638,17 +617,6 @@ impl ActiveSensoryChannel {
             Self::OlfactoryOlfIns => (CharacteristicCode::OLF, CharacteristicCode::INS),
             Self::GustatoryTasIns => (CharacteristicCode::TAS, CharacteristicCode::INS),
             Self::SixthSenseItuIns => (CharacteristicCode::ITU, CharacteristicCode::INS),
-        }
-    }
-}
-
-impl From<SensoryChannel> for ActiveSensoryChannel {
-    fn from(channel: SensoryChannel) -> Self {
-        match channel {
-            SensoryChannel::VisualSigFoc => Self::VisualSigFoc,
-            SensoryChannel::AuditoryHeaFoc => Self::AuditoryHeaFoc,
-            SensoryChannel::OlfactoryOlfIns => Self::OlfactoryOlfIns,
-            SensoryChannel::SixthSenseItuIns => Self::SixthSenseItuIns,
         }
     }
 }

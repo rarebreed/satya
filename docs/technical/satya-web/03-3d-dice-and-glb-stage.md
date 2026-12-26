@@ -1,6 +1,6 @@
 # Satya Web Client — 3D Polyhedral WebGPU Dice & Binary glTF 2.0 (`.glb`) Stage
 
-This document specifies the client-side 3D rendering subsystem in `crates/satya-web/src/wasm_client/`: the shared `wgpu` foundation (`wgpu_shared.rs`), the deterministic 2-pass translucent polyhedral dice engine (`dice_3d.rs`, `dice_3d_wgpu.rs`), and the zero-dependency binary glTF 2.0 (`.glb`) miniature codec and turntable stage (`glb_model.rs`, `model_3d_wgpu.rs`).
+This document specifies the client-side 3D rendering subsystem split cleanly across `crates/satya-3d-core` (`math.rs`, `dice_3d.rs`, `glb_model.rs`, `glb_png.rs`, re-exported via `satya-3d-assets`) and `crates/satya-web/src/wasm_client/` (`wgpu_shared.rs`, `dice_3d.rs`, `dice_3d_wgpu.rs`, `model_3d_wgpu.rs`).
 
 ---
 

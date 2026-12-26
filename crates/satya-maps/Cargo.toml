@@ -6,8 +6,11 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+satya-maps-core = { path = "../satya-maps-core" }
+satya-maps-gen = { path = "../satya-maps-gen" }
 satya-schema = { path = "../satya-schema" }
 satya-engine-core = { path = "../satya-engine-core" }
+satya-engine-survival = { path = "../satya-engine-survival" }
 satya-engine-combat = { path = "../satya-engine-combat" }
 serde.workspace = true
 serde_json.workspace = true

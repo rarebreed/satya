@@ -1,6 +1,6 @@
 # Action Economy, OODA Loops, The Count-Up Tick Clock & Multi-Sensory Perception
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/action_economy.rs`](../../../crates/satya-engine/src/action_economy.rs) (`ActionTimeScale`, `OodaPhase`, `ClockActorEntry`, `compute_action_time_factor`, `compute_effective_tick_cost`, `evaluate_full_ooda_cycle`, `evaluate_ooda_interrupt_pivot`, `resolve_clock_tie_break`) and [`crates/satya-engine/src/action_catalog_stealth.rs`](../../../crates/satya-engine/src/action_catalog_stealth.rs) (`ActionClockCategory`, `BaseActionSpec`, `SensoryChannel`, `ConcealmentTier`, `NoiseSignatureTier`, `CANONICAL_BASE_ACTIONS`, `evaluate_stealth_detection`).  
+> **Rust Engine Implementation**: [`crates/satya-engine-core/src/action_economy.rs`](../../../crates/satya-engine-core/src/action_economy.rs) (`ActionTimeScale`, `OodaPhase`, `ClockActorEntry`, `compute_action_time_factor`, `compute_effective_tick_cost`, `evaluate_full_ooda_cycle`, `evaluate_ooda_interrupt_pivot`, `resolve_clock_tie_break`) and [`crates/satya-engine-core/src/action_catalog_stealth.rs`](../../../crates/satya-engine-core/src/action_catalog_stealth.rs) (`ActionClockCategory`, `BaseActionSpec`, `SensoryChannel`, `ConcealmentTier`, `NoiseSignatureTier`, `CANONICAL_BASE_ACTIONS`, `evaluate_stealth_detection`).  
 > **Guided Play Example**: See [Guide 03: The `0.25s` Count-Up Clock, `OODA` & Multi-Sensory Stealth](../../ttrpg-examples/03-ooda-clock-and-stealth.md).
 
 This chapter defines the canonical **Action Economy, Temporal Resolution, and Multi-Sensory Perception System** for **Satya**. Unlike traditional tabletop systems that slice time into rigid, alternating 6-second turns where every participant receives an identical bundle of "1 Standard Action + 1 Move Action + 1 Bonus Action," Satya resolves time on a continuous **Count-Up Tick Clock**.
@@ -124,7 +124,7 @@ $$\text{Effective TC} = \max\!\Big(2,\; \text{round}\big(\text{Base TC} \times \
    - If Combatant A begins a slow, low-`Tempo` haymaker on `Tick 3` that takes `12 Ticks` (completing on `Tick 15`), and Combatant B on `Tick 5` executes a fast `5-Tick` stop-thrust or snap-shot (completing on `Tick 10`), Combatant B's strike **lands first on Tick 10** and can **interrupt or spoil** Combatant A's wind-up!
 
 ### 3.1 Quick Reference: Engine Combat Stances (`CombatStance`)
-In `satya-engine` (`crates/satya-engine/src/dice_probabilities.rs`), six canonical stance presets summarize common action time costs (`TC`):
+In `satya-engine` (`crates/satya-engine-core/src/dice_probabilities.rs`), six canonical stance presets summarize common action time costs (`TC`):
 - **`POWER`** (`TC = 14` / `3.50s`): Heavy, high-impact melee or ordnance strike; slower recovery.
 - **`RANGED_AIMED`** (`TC = 12` / `3.00s`): Deliberate sighted fire; grants accuracy at higher tick cost.
 - **`MANEUVER`** (`TC = 11` / `2.75s`): Mobile tactical engagement, flanking, or repositioning during an exchange.

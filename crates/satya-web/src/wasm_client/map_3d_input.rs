@@ -165,7 +165,7 @@ pub fn set_selected_token_facing_local(
 #[wasm_bindgen]
 pub fn satya_toggle_map_fov() {
     let battlemap_on = with_map_ui_mut(|ui| {
-        ui.show_fov_overlay = !ui.show_fov_overlay;
+        ui.fov_toggle.toggle_pinned();
         ui.recompute_selected_fov();
         ui.view_battlemap
     });

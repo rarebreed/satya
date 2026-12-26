@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use chrono::Utc;
-use satya_maps::sync_combatants_onto_tactical_map;
+use satya_maps_core::sync_combatants_onto_tactical_map;
 use satya_schema::{
     CharacterSheetRecord, CombatStance, CombatTrackerState, CombatantTickEntry, GmDocumentRecord,
     GmDocumentSource, GmMapUpdateRequest, GmMemoryCategory, GmMemoryNoteRecord, MessageVisibility,
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::auth::{AuthAndSessionManager, ProtectedSession};
 use crate::db::{DbEnum, SqliteRowExt};
+use crate::error::StoreError;
 use crate::validation::sanitize_and_guard_gm_document;
 
 /// Extracts a normalized NPC name from an auto-generated `NPC: <Name> (<Role>)` memory title.
@@ -57,12 +58,12 @@ pub trait GmVaultRecord: Sized {
     fn upsert_in_pool<'a>(
         &'a self,
         pool: &'a SqlitePool,
-    ) -> impl std::future::Future<Output = anyhow::Result<()>> + Send + 'a;
+    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send + 'a;
     /// Deletes a record by ID from SQLite.
     fn delete_from_pool<'a>(
         pool: &'a SqlitePool,
         record_id: &'a str,
-    ) -> impl std::future::Future<Output = anyhow::Result<()>> + Send + 'a;
+    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send + 'a;
 }
 
 impl GmVaultRecord for GmDocumentRecord {
@@ -101,7 +102,7 @@ impl GmVaultRecord for GmDocumentRecord {
         })
     }
 
-    async fn upsert_in_pool(&self, pool: &SqlitePool) -> anyhow::Result<()> {
+    async fn upsert_in_pool(&self, pool: &SqlitePool) -> Result<(), StoreError> {
         let tag = self
             .campaign_tag
             .as_deref()
@@ -140,7 +141,7 @@ impl GmVaultRecord for GmDocumentRecord {
         Ok(())
     }
 
-    async fn delete_from_pool(pool: &SqlitePool, record_id: &str) -> anyhow::Result<()> {
+    async fn delete_from_pool(pool: &SqlitePool, record_id: &str) -> Result<(), StoreError> {
         sqlx::query("DELETE FROM gm_documents WHERE doc_id = ?1")
             .bind(record_id)
             .execute(pool)
@@ -179,7 +180,7 @@ impl GmVaultRecord for GmMemoryNoteRecord {
         })
     }
 
-    async fn upsert_in_pool(&self, pool: &SqlitePool) -> anyhow::Result<()> {
+    async fn upsert_in_pool(&self, pool: &SqlitePool) -> Result<(), StoreError> {
         sqlx::query(
             r#"
             INSERT INTO gm_memories (
@@ -213,7 +214,7 @@ impl GmVaultRecord for GmMemoryNoteRecord {
         Ok(())
     }
 
-    async fn delete_from_pool(pool: &SqlitePool, record_id: &str) -> anyhow::Result<()> {
+    async fn delete_from_pool(pool: &SqlitePool, record_id: &str) -> Result<(), StoreError> {
         sqlx::query("DELETE FROM gm_memories WHERE memory_id = ?1")
             .bind(record_id)
             .execute(pool)
@@ -247,27 +248,27 @@ impl AuthAndSessionManager {
         caller_user_id: Option<&str>,
         is_gm_service: bool,
         err_msg: &str,
-    ) -> anyhow::Result<(String, String)> {
+    ) -> Result<(String, String), StoreError> {
         if !is_gm_service {
             let uid = caller_user_id.unwrap_or("");
             let caller = session
                 .roster
                 .get(uid)
-                .ok_or_else(|| anyhow::anyhow!("Caller is not in session '{sid}'"))?;
+                .ok_or_else(|| StoreError::Forbidden(format!("Caller is not in session '{sid}'")))?;
             if !caller.role.is_human_gm_or_co_gm() {
-                anyhow::bail!("{err_msg}");
+                return Err(StoreError::Forbidden(err_msg.to_string()));
             }
         }
         Ok((session.campaign_tag.clone(), session.host_user_id.clone()))
     }
 
     /// Persists or updates a [`GmDocumentRecord`] in SQLite `gm_documents`.
-    pub async fn persist_gm_doc_to_db(&self, doc: &GmDocumentRecord) -> anyhow::Result<()> {
+    pub async fn persist_gm_doc_to_db(&self, doc: &GmDocumentRecord) -> Result<(), StoreError> {
         doc.upsert_in_pool(self.db_pool()).await
     }
 
     /// Removes a [`GmDocumentRecord`] from SQLite `gm_documents`.
-    pub async fn delete_gm_doc_from_db(&self, doc_id: &str) -> anyhow::Result<()> {
+    pub async fn delete_gm_doc_from_db(&self, doc_id: &str) -> Result<(), StoreError> {
         GmDocumentRecord::delete_from_pool(self.db_pool(), doc_id).await
     }
 
@@ -328,17 +329,16 @@ impl AuthAndSessionManager {
         doc_id: &str,
         is_persistent: bool,
         campaign_tag: Option<String>,
-    ) -> anyhow::Result<(GmDocumentRecord, Vec<String>)> {
+    ) -> Result<(GmDocumentRecord, Vec<String>), StoreError> {
         let sid = session_id.trim();
         let (updated_doc, delivery_ids) = {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
-            let caller =
-                session.roster.get(caller_user_id).cloned().ok_or_else(|| {
-                    anyhow::anyhow!("Caller is not an active participant in '{sid}'")
-                })?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
+            let caller = session.roster.get(caller_user_id).cloned().ok_or_else(|| {
+                StoreError::Forbidden(format!("Caller is not an active participant in '{sid}'"))
+            })?;
             let is_gm = caller.role.is_human_gm_or_co_gm();
 
             if let Some(tag_override) = campaign_tag
@@ -355,10 +355,14 @@ impl AuthAndSessionManager {
                 .gm_documents
                 .iter_mut()
                 .find(|d| d.doc_id == doc_id.trim())
-                .ok_or_else(|| anyhow::anyhow!("Document '{doc_id}' not found in '{sid}'"))?;
+                .ok_or_else(|| {
+                    StoreError::NotFound(format!("Document '{doc_id}' not found in '{sid}'"))
+                })?;
 
             if !is_gm && doc.uploader_user_id != caller_user_id {
-                anyhow::bail!("Only the session GM or document uploader can change persistence");
+                return Err(StoreError::Forbidden(
+                    "Only the session GM or document uploader can change persistence".to_string(),
+                ));
             }
 
             doc.is_persistent = is_persistent;
@@ -401,30 +405,32 @@ impl AuthAndSessionManager {
         session_id: &str,
         caller_user_id: &str,
         doc_id: &str,
-    ) -> anyhow::Result<bool> {
+    ) -> Result<bool, StoreError> {
         let sid = session_id.trim();
         let did = doc_id.trim();
         if is_campaign_default_id(did) {
-            anyhow::bail!("Built-in campaign default documents cannot be deleted");
+            return Err(StoreError::Forbidden(
+                "Built-in campaign default documents cannot be deleted".to_string(),
+            ));
         }
         let (removed_in_mem, is_gm, session_ctag, host_uid) = {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
-            let caller = session
-                .roster
-                .get(caller_user_id)
-                .ok_or_else(|| anyhow::anyhow!("Caller is not an active participant in '{sid}'"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
+            let caller = session.roster.get(caller_user_id).ok_or_else(|| {
+                StoreError::Forbidden(format!("Caller is not an active participant in '{sid}'"))
+            })?;
             let is_gm = caller.role.is_human_gm_or_co_gm();
             let ctag = session.campaign_tag.clone();
             let huid = session.host_user_id.clone();
 
             if let Some(idx) = session.gm_documents.iter().position(|d| d.doc_id == did) {
                 if !is_gm && session.gm_documents[idx].uploader_user_id != caller_user_id {
-                    anyhow::bail!(
+                    return Err(StoreError::Forbidden(
                         "Only the session GM or document uploader can delete this document"
-                    );
+                            .to_string(),
+                    ));
                 }
                 session.gm_documents.remove(idx);
                 (true, is_gm, ctag, huid)
@@ -450,10 +456,14 @@ impl AuthAndSessionManager {
                 && row_ctag.eq_ignore_ascii_case(&session_ctag)
                 && uploader_uid == host_uid;
             if row_sid != sid && !owned_campaign {
-                anyhow::bail!("Document '{did}' does not belong to session '{sid}'");
+                return Err(StoreError::Forbidden(format!(
+                    "Document '{did}' does not belong to session '{sid}'"
+                )));
             }
             if !is_gm && uploader_uid != caller_user_id {
-                anyhow::bail!("Only the session GM or document uploader can delete this document");
+                return Err(StoreError::Forbidden(
+                    "Only the session GM or document uploader can delete this document".to_string(),
+                ));
             }
         }
 
@@ -539,10 +549,9 @@ impl AuthAndSessionManager {
         author_display_name: &str,
         is_gm_service: bool,
         req: UpsertGmMemoryRequest,
-    ) -> anyhow::Result<GmMemoryNoteRecord> {
+    ) -> Result<GmMemoryNoteRecord, StoreError> {
         let (clean_title, clean_content, _) =
-            sanitize_and_guard_gm_document(&req.title, &req.content)
-                .map_err(|e| anyhow::anyhow!(e))?;
+            sanitize_and_guard_gm_document(&req.title, &req.content)?;
 
         let sid = session_id.trim();
         let now_us = Utc::now().timestamp_micros();
@@ -565,7 +574,9 @@ impl AuthAndSessionManager {
             let existing_author: String =
                 existing_row.try_get("author_user_id").unwrap_or_default();
             if existing_sid != sid && existing_author != author_user_id {
-                anyhow::bail!("memory_id '{mem_id}' belongs to another session");
+                return Err(StoreError::Forbidden(format!(
+                    "memory_id '{mem_id}' belongs to another session"
+                )));
             }
         }
 
@@ -574,10 +585,14 @@ impl AuthAndSessionManager {
             if let Some(session) = guard.get_mut(sid) {
                 if !is_gm_service {
                     let caller = session.roster.get(author_user_id).ok_or_else(|| {
-                        anyhow::anyhow!("Caller is not an active participant in '{sid}'")
+                        StoreError::Forbidden(format!(
+                            "Caller is not an active participant in '{sid}'"
+                        ))
                     })?;
                     if !caller.role.is_human_gm_or_co_gm() {
-                        anyhow::bail!("Only the session Game Master can edit GM memory notes");
+                        return Err(StoreError::Forbidden(
+                            "Only the session Game Master can edit GM memory notes".to_string(),
+                        ));
                     }
                 }
                 if let Some(ctag) = req
@@ -639,7 +654,9 @@ impl AuthAndSessionManager {
                     updated_at_us: now_us,
                 }
             } else {
-                anyhow::bail!("Session '{sid}' does not exist");
+                return Err(StoreError::NotFound(format!(
+                    "Session '{sid}' does not exist"
+                )));
             }
         };
 
@@ -659,7 +676,7 @@ impl AuthAndSessionManager {
     pub(crate) async fn persist_gm_memory_to_db(
         &self,
         record: &GmMemoryNoteRecord,
-    ) -> anyhow::Result<()> {
+    ) -> Result<(), StoreError> {
         record.upsert_in_pool(self.db_pool()).await
     }
 
@@ -745,7 +762,7 @@ impl AuthAndSessionManager {
         memory_id: &str,
         is_persistent: bool,
         campaign_tag: Option<String>,
-    ) -> anyhow::Result<GmMemoryNoteRecord> {
+    ) -> Result<GmMemoryNoteRecord, StoreError> {
         let sid = session_id.trim();
         let mid = canonicalize_gm_memory_id(sid, memory_id);
         let now_us = Utc::now().timestamp_micros();
@@ -760,7 +777,9 @@ impl AuthAndSessionManager {
             } else if is_gm_service {
                 (sid.to_string(), String::new())
             } else {
-                anyhow::bail!("Session '{sid}' does not exist");
+                return Err(StoreError::NotFound(format!(
+                    "Session '{sid}' does not exist"
+                )));
             }
         };
 
@@ -818,7 +837,9 @@ impl AuthAndSessionManager {
                     session.gm_memories.push(mem.clone());
                     mem
                 } else {
-                    anyhow::bail!("GM memory note '{mid}' not found in '{sid}'");
+                    return Err(StoreError::NotFound(format!(
+                        "GM memory note '{mid}' not found in '{sid}'"
+                    )));
                 };
 
                 if updated.memory_id.starts_with("mem_npc_")
@@ -834,7 +855,7 @@ impl AuthAndSessionManager {
                 updated
             } else if is_gm_service {
                 let mut mem = db_fallback.ok_or_else(|| {
-                    anyhow::anyhow!("GM memory note '{mid}' not found in '{sid}'")
+                    StoreError::NotFound(format!("GM memory note '{mid}' not found in '{sid}'"))
                 })?;
                 mem.is_persistent = is_persistent;
                 mem.updated_at_us = now_us;
@@ -847,7 +868,9 @@ impl AuthAndSessionManager {
                 }
                 mem
             } else {
-                anyhow::bail!("Session '{sid}' does not exist");
+                return Err(StoreError::NotFound(format!(
+                    "Session '{sid}' does not exist"
+                )));
             }
         };
 
@@ -898,7 +921,7 @@ impl AuthAndSessionManager {
         session_id: &str,
         caller_user_id: Option<&str>,
         is_gm_service: bool,
-    ) -> anyhow::Result<(String, Vec<GmMemoryNoteRecord>)> {
+    ) -> Result<(String, Vec<GmMemoryNoteRecord>), StoreError> {
         let sid = session_id.trim();
         let guard = self.sessions.read().await;
         if let Some(session) = guard.get(sid) {
@@ -915,7 +938,9 @@ impl AuthAndSessionManager {
                 // while non-participant returns Caller error.
                 let uid = caller_user_id.unwrap_or("");
                 if !session.roster.contains_key(uid) {
-                    anyhow::bail!("Caller is not in session '{sid}'");
+                    return Err(StoreError::Forbidden(format!(
+                        "Caller is not in session '{sid}'"
+                    )));
                 }
                 return Ok((session.campaign_tag.clone(), Vec::new()));
             }
@@ -927,7 +952,9 @@ impl AuthAndSessionManager {
             let db_mems = self.load_persistent_gm_memories_from_db(sid, None).await;
             return Ok((sid.to_string(), db_mems));
         }
-        anyhow::bail!("Session '{sid}' does not exist")
+        Err(StoreError::NotFound(format!(
+            "Session '{sid}' does not exist"
+        )))
     }
 
     /// Deletes a GM memory note by `memory_id` from both in-memory session state and SQLite.
@@ -937,11 +964,13 @@ impl AuthAndSessionManager {
         caller_user_id: Option<&str>,
         is_gm_service: bool,
         memory_id: &str,
-    ) -> anyhow::Result<bool> {
+    ) -> Result<bool, StoreError> {
         let sid = session_id.trim();
         let mid = canonicalize_gm_memory_id(sid, memory_id);
         if is_campaign_default_id(&mid) {
-            anyhow::bail!("Built-in campaign default memory notes cannot be deleted");
+            return Err(StoreError::Forbidden(
+                "Built-in campaign default memory notes cannot be deleted".to_string(),
+            ));
         }
         if !self.sessions.read().await.contains_key(sid) {
             let _ = self.rehydrate_session_from_db(sid).await;
@@ -950,7 +979,7 @@ impl AuthAndSessionManager {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             let (ctag, huid) = Self::check_gm_caller(
                 session,
                 sid,
@@ -1200,14 +1229,14 @@ impl AuthAndSessionManager {
         &self,
         session_id: &str,
         req: UpdateCombatTrackerRequest,
-    ) -> anyhow::Result<CombatTrackerState> {
+    ) -> Result<CombatTrackerState, StoreError> {
         let sid = session_id.trim();
         let now_us = Utc::now().timestamp_micros();
         let updated = {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             let is_condition_only_update = req.is_condition_only();
             if let Some(ref eid) = req.entity_id
                 && !session
@@ -1227,18 +1256,7 @@ impl AuthAndSessionManager {
             if let Some(active) = req.combat_active {
                 tracker.combat_active = active;
             }
-            if let Some(ref mode) = req.combat_mode {
-                tracker.combat_mode = Some(mode.clone());
-            }
-            if let Some(ref measure) = req.measure_band {
-                tracker.measure_band = Some(measure.clone());
-            }
-            if let Some(dist_m) = req.ranged_distance_m {
-                tracker.ranged_distance_m = Some(dist_m.max(0));
-            }
-            if let Some(cov) = req.ranged_cover_mod {
-                tracker.ranged_cover_mod = Some(cov.max(0));
-            }
+            tracker.table.apply_patch(&req.table);
             if let Some(delta) = req.tick_delta {
                 if delta <= 0 {
                     tracker.round = 1;
@@ -1279,57 +1297,12 @@ impl AuthAndSessionManager {
                     if let Some(ref zl) = req.zone_label {
                         entry.zone_label = Some(zl.clone());
                     }
-                    if let Some(ref p) = req.posture {
-                        entry.posture = Some(p.clone());
-                    }
-                    if let Some(ref g) = req.ground_role {
-                        entry.ground_role = Some(g.clone());
-                    }
-                    if let Some(ref o) = req.opening_tier {
-                        entry.opening_tier = Some(o.clone());
-                    }
-                    if let Some(ref m) = req.morale_state {
-                        entry.morale_state = Some(m.clone());
-                    }
-                    if let Some(cuf) = req.effective_cuf_n {
-                        entry.effective_cuf_n = Some(cuf.min(6));
-                    }
+                    entry.tactical.apply_patch_sanitized(&req.tactical);
                     if let Some(crisis) = req.is_unoriented_crisis {
                         entry.is_unoriented_crisis = crisis;
                     }
-                    if let Some(ref tech) = req.active_technique {
-                        entry.active_technique = Some(tech.clone());
-                    }
-                    if let Some(tt) = req.triad_t {
-                        entry.triad_t = Some(tt.max(0));
-                    }
-                    if let Some(tc) = req.triad_c {
-                        entry.triad_c = Some(tc.max(0));
-                    }
-                    if let Some(tf) = req.triad_f {
-                        entry.triad_f = Some(tf.max(0));
-                    }
-                    if let Some(pag) = req.post_action_guard {
-                        entry.post_action_guard = Some(pag.max(0));
-                    }
-                    if let Some(exp) = req.commitment_exposure {
-                        entry.commitment_exposure = Some(exp.max(0));
-                    }
-                    if let Some(ref mw) = req.melee_weapon_id {
-                        entry.melee_weapon_id = (!mw.trim().is_empty()).then(|| mw.clone());
-                    }
-                    if let Some(ref grip) = req.weapon_grip {
-                        entry.weapon_grip = Some(grip.clone());
-                    }
-                    if let Some(ref fw) = req.firearm_preset_id {
-                        entry.firearm_preset_id = Some(fw.clone());
-                    }
                     if let Some(br) = req.ranged_braced {
                         entry.ranged_braced = br;
-                    }
-                    if let Some(ref pt) = req.primary_target_id {
-                        let trimmed = pt.trim();
-                        entry.primary_target_id = (!trimmed.is_empty()).then(|| trimmed.to_string());
                     }
                     if let Some(ref engaged) = req.engaged_opponent_ids {
                         entry.engaged_opponent_ids = sanitize_unique_target_ids(engaged);
@@ -1363,31 +1336,9 @@ impl AuthAndSessionManager {
                             .clone()
                             .or_else(|| Some("Entry Bulkhead".to_string())),
                         visibility: MessageVisibility::Public,
-                        posture: req.posture.clone(),
-                        ground_role: req.ground_role.clone(),
-                        opening_tier: req.opening_tier.clone(),
-                        morale_state: req.morale_state.clone(),
-                        effective_cuf_n: req.effective_cuf_n.map(|v| v.min(6)),
+                        tactical: req.tactical.sanitized_clone(),
                         is_unoriented_crisis: req.is_unoriented_crisis.unwrap_or(false),
-                        active_technique: req.active_technique.clone(),
-                        triad_t: req.triad_t.map(|v| v.max(0)),
-                        triad_c: req.triad_c.map(|v| v.max(0)),
-                        triad_f: req.triad_f.map(|v| v.max(0)),
-                        post_action_guard: req.post_action_guard.map(|v| v.max(0)),
-                        commitment_exposure: req.commitment_exposure.map(|v| v.max(0)),
-                        melee_weapon_id: req
-                            .melee_weapon_id
-                            .clone()
-                            .filter(|s| !s.trim().is_empty()),
-                        weapon_grip: req.weapon_grip.clone(),
-                        firearm_preset_id: req.firearm_preset_id.clone(),
                         ranged_braced: req.ranged_braced.unwrap_or(false),
-                        primary_target_id: req
-                            .primary_target_id
-                            .as_deref()
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_string),
                         engaged_opponent_ids: req
                             .engaged_opponent_ids
                             .as_deref()
@@ -1488,7 +1439,10 @@ mod combat_target_tests {
                 CombatantTickEntry {
                     entity_id: "u-p1".to_string(),
                     display_name: "Sara".to_string(),
-                    primary_target_id: Some("npc-ambush".to_string()),
+                    tactical: satya_schema::CombatantTacticalState {
+                        primary_target_id: Some("npc-ambush".to_string()),
+                        ..Default::default()
+                    },
                     engaged_opponent_ids: vec![
                         "npc-sentry".to_string(),
                         "npc-ambush".to_string(),

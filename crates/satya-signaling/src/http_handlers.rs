@@ -140,8 +140,7 @@ pub async fn login_handler(
     let auth_resp = state
         .auth
         .authenticate_user(&req.username, &req.password)
-        .await
-        .map_err(|e| ApiError::unauthorized(e.to_string()))?;
+        .await?;
 
     let cookie = build_auth_cookie_header(
         &auth_resp.auth_token,
@@ -863,8 +862,7 @@ pub async fn join_session_handler(
             req.role,
             req.display_name,
         )
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     if let Some(req_id) = consumed_req_id
         && let Ok(meta) = state.storage.registry().build_metadata(
@@ -1053,8 +1051,7 @@ pub async fn update_profile_handler(
             req.display_name.as_deref(),
             req.email.as_deref(),
         )
-        .await
-        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        .await?;
 
     Ok(Json(AuthSuccessResponse {
         auth_token: clean,
@@ -1086,8 +1083,7 @@ pub async fn admin_set_user_role_handler(
     let updated = state
         .auth
         .set_user_account_role(&req.username, req.account_role)
-        .await
-        .map_err(|e| ApiError::not_found(e.to_string()))?;
+        .await?;
 
     Ok(Json(AdminSetRoleResponse {
         status: "updated",

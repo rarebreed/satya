@@ -129,16 +129,10 @@ const SHOTGUN_LOAD_CATALOG_ARRAY: [ShotgunLoadSpec; 5] = [
     },
 ];
 
-impl_static_catalog!(ShotgunLoadId => ShotgunLoadSpec : SHOTGUN_LOAD_CATALOG_ARRAY);
+impl_static_catalog!(ShotgunLoadId => ShotgunLoadSpec : SHOTGUN_LOAD_CATALOG_ARRAY, id = id, fn = canonical_shotgun_load_catalog);
 
 /// Canonical 5-entry 12-Gauge specialty shell catalog.
 pub const SHOTGUN_LOAD_CATALOG: &[ShotgunLoadSpec] = &SHOTGUN_LOAD_CATALOG_ARRAY;
-
-/// Return the canonical 5-entry 12-Gauge specialty shell catalog.
-#[must_use]
-pub const fn canonical_shotgun_load_catalog() -> &'static [ShotgunLoadSpec] {
-    SHOTGUN_LOAD_CATALOG
-}
 
 // ============================================================================
 // 2. Muscle-Powered & Less-Lethal Systems (§2)
@@ -289,16 +283,10 @@ const NON_FIREARM_WEAPON_CATALOG_ARRAY: [NonFirearmWeaponSpec; 6] = [
     },
 ];
 
-impl_static_catalog!(NonFirearmWeaponId => NonFirearmWeaponSpec : NON_FIREARM_WEAPON_CATALOG_ARRAY);
+impl_static_catalog!(NonFirearmWeaponId => NonFirearmWeaponSpec : NON_FIREARM_WEAPON_CATALOG_ARRAY, id = id, fn = canonical_non_firearm_weapon_catalog);
 
 /// Canonical 6-entry Muscle-Powered & Less-Lethal catalog.
 pub const NON_FIREARM_WEAPON_CATALOG: &[NonFirearmWeaponSpec] = &NON_FIREARM_WEAPON_CATALOG_ARRAY;
-
-/// Return the canonical 6-entry Muscle-Powered & Less-Lethal catalog.
-#[must_use]
-pub const fn canonical_non_firearm_weapon_catalog() -> &'static [NonFirearmWeaponSpec] {
-    NON_FIREARM_WEAPON_CATALOG
-}
 
 /// Physiological outcome of a less-lethal hit (TASER, OC spray, 40mm sponge, or beanbag)
 /// (`docs/ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md` §2.1).
@@ -634,16 +622,10 @@ const EXPLOSIVE_ORDNANCE_CATALOG_ARRAY: [ExplosiveOrdnanceSpec; 7] = [
     },
 ];
 
-impl_static_catalog!(ExplosiveOrdnanceId => ExplosiveOrdnanceSpec : EXPLOSIVE_ORDNANCE_CATALOG_ARRAY);
+impl_static_catalog!(ExplosiveOrdnanceId => ExplosiveOrdnanceSpec : EXPLOSIVE_ORDNANCE_CATALOG_ARRAY, id = id, fn = canonical_explosive_ordnance_catalog);
 
 /// Canonical 7-entry Explosives & Ordnance catalog.
 pub const EXPLOSIVE_ORDNANCE_CATALOG: &[ExplosiveOrdnanceSpec] = &EXPLOSIVE_ORDNANCE_CATALOG_ARRAY;
-
-/// Return the canonical 7-entry Explosives & Ordnance catalog.
-#[must_use]
-pub const fn canonical_explosive_ordnance_catalog() -> &'static [ExplosiveOrdnanceSpec] {
-    EXPLOSIVE_ORDNANCE_CATALOG
-}
 
 /// Blast overpressure, fragmentation cone, flash/tinnitus, and cover evaluation for a target at `distance_m`
 /// (`docs/ttrpg/05-combat/arsenal_explosives_and_tactical_gear.md` §3.1).
@@ -904,25 +886,6 @@ pub struct TacticalOpticOrGearSpec {
     pub notes: &'static str,
 }
 
-satya_engine_core::impl_catalog_logistics!(
-    NonFirearmWeaponSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
-satya_engine_core::impl_catalog_logistics!(
-    ExplosiveOrdnanceSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
-satya_engine_core::impl_catalog_logistics!(
-    TacticalOpticOrGearSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
-
 const TACTICAL_OPTICS_GEAR_CATALOG_ARRAY: [TacticalOpticOrGearSpec; 8] = [
     TacticalOpticOrGearSpec {
         id: TacticalOpticOrGearId::MicroRedDotReflex,
@@ -1022,14 +985,8 @@ const TACTICAL_OPTICS_GEAR_CATALOG_ARRAY: [TacticalOpticOrGearSpec; 8] = [
     },
 ];
 
-impl_static_catalog!(TacticalOpticOrGearId => TacticalOpticOrGearSpec : TACTICAL_OPTICS_GEAR_CATALOG_ARRAY);
+impl_static_catalog!(TacticalOpticOrGearId => TacticalOpticOrGearSpec : TACTICAL_OPTICS_GEAR_CATALOG_ARRAY, id = id, fn = canonical_tactical_optics_gear_catalog);
 
 /// Canonical 8-entry Optics & Tactical Gear catalog.
 pub const TACTICAL_OPTICS_GEAR_CATALOG: &[TacticalOpticOrGearSpec] =
     &TACTICAL_OPTICS_GEAR_CATALOG_ARRAY;
-
-/// Return the canonical 8-entry Optics & Tactical Gear catalog.
-#[must_use]
-pub const fn canonical_tactical_optics_gear_catalog() -> &'static [TacticalOpticOrGearSpec] {
-    TACTICAL_OPTICS_GEAR_CATALOG
-}

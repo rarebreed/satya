@@ -11,6 +11,7 @@
 //!   and `evaluate_custom_armor_design`.
 
 use serde::{Deserialize, Serialize};
+use std::ops::{Deref, DerefMut};
 
 use crate::loadout_carry::CarrySlotKind;
 use satya_engine_combat::ballistics::{
@@ -30,7 +31,7 @@ define_coded_enum! {
     /// Workshop or Manufacturing Facility Tier governing machining tolerance ceiling ($\tau_{\max}$),
     /// manufacturing quality ceiling ($Q_{\text{mfg},\max}$), and $\Delta_{\text{tool}}$ modifier
     /// (`docs/ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md` §1.1).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum WorkshopFacilityTier [count = 4] {
         /// Improvised vice, rotary tool, and hand files (`+4` $\Delta_{\text{tool}}$, $\tau_{\max}=-0.5$, $Q_{\text{mfg},\max}=-1$).
@@ -40,6 +41,7 @@ define_coded_enum! {
             aliases: ["FIELD_BENCH_IMPROVISED", "IMPROVISED"],
         },
         /// Home garage lathe, mill, TIG welder, and 3D printer (`0` $\Delta_{\text{tool}}$, $\tau_{\max}=0.0$, $Q_{\text{mfg},\max}=0$).
+        #[default]
         HomeGarageShop => {
             code: "HOME_GARAGE",
             label: "Home Garage Machine Shop",
@@ -127,21 +129,16 @@ pub const WORKSHOP_FACILITY_CATALOG: [WorkshopFacilityProfile; 4] = [
     ),
 ];
 
-impl_static_catalog!(WorkshopFacilityTier => WorkshopFacilityProfile : WORKSHOP_FACILITY_CATALOG);
-
-/// Returns all 4 canonical Workshop Facility Tiers.
-#[must_use]
-pub const fn canonical_workshop_facility_catalog() -> &'static [WorkshopFacilityProfile] {
-    &WORKSHOP_FACILITY_CATALOG
-}
+impl_static_catalog!(WorkshopFacilityTier => WorkshopFacilityProfile : WORKSHOP_FACILITY_CATALOG, id = id, fn = canonical_workshop_facility_catalog);
 
 define_coded_enum! {
     /// Engineering Extended Project Clock Complexity Tier
     /// (`docs/ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md` §1.2).
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum ProjectClockComplexity [count = 4] {
         /// `4` net successes, `2 h` intervals (`1.0×` parts cost): trigger job, glass bedding, rail swap.
+        #[default]
         FieldModification => {
             code: "FIELD_MODIFICATION",
             label: "Field Modification / Conversion (4 Successes)",
@@ -214,13 +211,7 @@ pub const PROJECT_COMPLEXITY_CATALOG: [ProjectClockComplexitySpec; 4] = [
     },
 ];
 
-impl_static_catalog!(ProjectClockComplexity => ProjectClockComplexitySpec : PROJECT_COMPLEXITY_CATALOG);
-
-/// Returns all 4 canonical Project Clock Complexity Tiers.
-#[must_use]
-pub const fn canonical_project_complexity_catalog() -> &'static [ProjectClockComplexitySpec] {
-    &PROJECT_COMPLEXITY_CATALOG
-}
+impl_static_catalog!(ProjectClockComplexity => ProjectClockComplexitySpec : PROJECT_COMPLEXITY_CATALOG, id = id, fn = canonical_project_complexity_catalog);
 
 define_coded_enum! {
     /// Hardware prototype quirk acquired from workshop clamping, rushed tolerances, or Floor Breaches
@@ -306,6 +297,14 @@ pub fn apply_workshop_build_outcome(
     }
     outcome == BuildOutcomeQuality::MasterworkExtraordinary
         && workshop >= WorkshopFacilityTier::CommercialCncMachineShop
+}
+
+/// Shared fabrication parameters (`workshop`, `complexity`, `build_outcome`) embedded across custom gear blueprints.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkshopBuildParams {
+    pub workshop: WorkshopFacilityTier,
+    pub complexity: ProjectClockComplexity,
+    pub build_outcome: BuildOutcomeQuality,
 }
 
 // ============================================================================
@@ -425,9 +424,21 @@ pub struct CustomFirearmBlueprint {
     pub requested_tolerance_tau: f64,
     pub requested_barrel_quality_q: f64,
     pub requested_mfg_quality_q: i32,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for CustomFirearmBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for CustomFirearmBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Evaluated custom firearm build including [`GranularFirearmSpec`], [`GranularBallisticsEvaluation`],
@@ -1187,7 +1198,7 @@ pub const WEAPON_PLATFORM_DEFAULTS: [WeaponPlatformDefaults; 11] = [
     ),
 ];
 
-impl_static_catalog!(WeaponPlatformSize => WeaponPlatformDefaults : WEAPON_PLATFORM_DEFAULTS);
+impl_static_catalog!(WeaponPlatformSize => WeaponPlatformDefaults : WEAPON_PLATFORM_DEFAULTS, id = size);
 
 impl WeaponPlatformSize {
     /// Returns canonical baseline parameters and rail mount constraints for this platform size.
@@ -1282,13 +1293,7 @@ pub const WEAPON_RAIL_SYSTEM_CATALOG: [WeaponRailSystemSpec; 5] = [
     },
 ];
 
-impl_static_catalog!(WeaponRailSystemKind => WeaponRailSystemSpec : WEAPON_RAIL_SYSTEM_CATALOG);
-
-/// Returns all 5 canonical Firearm Rail System Specifications.
-#[must_use]
-pub const fn canonical_weapon_rail_system_catalog() -> &'static [WeaponRailSystemSpec] {
-    &WEAPON_RAIL_SYSTEM_CATALOG
-}
+impl_static_catalog!(WeaponRailSystemKind => WeaponRailSystemSpec : WEAPON_RAIL_SYSTEM_CATALOG, id = id, fn = canonical_weapon_rail_system_catalog);
 
 impl WeaponRailSystemKind {
     /// Intersects rail slot capacities with physical chassis constraints of `platform`.
@@ -1361,20 +1366,6 @@ pub struct WeaponAccessorySpec {
     pub access_class: BlackMarketRestrictionClass,
     pub notes: &'static str,
 }
-
-satya_engine_core::impl_catalog_logistics!(CustomMeleeDesignResult, mass: weight_kg, cost: cost_usd);
-satya_engine_core::impl_catalog_logistics!(
-    CustomArmorDesignResult,
-    mass: weight_kg,
-    cost: cost_usd,
-    access: access_class
-);
-satya_engine_core::impl_catalog_logistics!(
-    WeaponAccessorySpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
 
 const fn optic_acc(
     id: WeaponAccessoryId,
@@ -1629,23 +1620,24 @@ pub const WEAPON_ACCESSORY_CATALOG: [WeaponAccessorySpec; 17] = [
     },
 ];
 
-impl_static_catalog!(WeaponAccessoryId => WeaponAccessorySpec : WEAPON_ACCESSORY_CATALOG);
+impl_static_catalog!(WeaponAccessoryId => WeaponAccessorySpec : WEAPON_ACCESSORY_CATALOG, id = id, fn = canonical_weapon_accessory_catalog);
 
-/// Returns all 17 canonical Weapon Accessory Specifications.
-#[must_use]
-pub const fn canonical_weapon_accessory_catalog() -> &'static [WeaponAccessorySpec] {
-    &WEAPON_ACCESSORY_CATALOG
+/// Shared optic sensor capabilities aggregated across mounted rail optics and accessories.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticAccessoryProfile {
+    pub grants_thermal_flir: bool,
+    pub has_emp_vulnerable_optics: bool,
+    pub has_smart_cuas_optic: bool,
 }
 
-/// Complete firearm + mounted accessory evaluation returned by [`evaluate_weapon_with_rail_accessories`].
+/// Shared firearm rail geometry, mass/OAL, optics capability, and slot warning evaluation
+/// flattened across [`CustomFirearmWithAccessoriesResult`] and [`ModifiedFirearmEvaluation`].
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct CustomFirearmWithAccessoriesResult {
-    pub base: CustomFirearmDesignResult,
+pub struct RailAccessoryEvalSummary {
     pub platform_size: WeaponPlatformSize,
     pub rail_system: WeaponRailSystemKind,
     pub rail_slots_used: [u8; 5],
     pub rail_slots_max: [u8; 5],
-    pub mounted_accessories: Vec<WeaponAccessoryId>,
     pub accessory_mass_kg: f64,
     pub total_loaded_mass_kg: f64,
     pub extended_oal_cm: f64,
@@ -1653,12 +1645,48 @@ pub struct CustomFirearmWithAccessoriesResult {
     pub combined_aim_delta_tool: i32,
     pub combined_cqb_snap_delta_tool: i32,
     pub effective_recoil_r: i32,
-    pub grants_thermal_flir: bool,
-    pub has_emp_vulnerable_optics: bool,
-    pub has_smart_cuas_optic: bool,
+    #[serde(flatten)]
+    pub optics: OpticAccessoryProfile,
+    pub mount_warnings: Vec<String>,
+}
+
+impl Deref for RailAccessoryEvalSummary {
+    type Target = OpticAccessoryProfile;
+
+    fn deref(&self) -> &Self::Target {
+        &self.optics
+    }
+}
+
+impl DerefMut for RailAccessoryEvalSummary {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.optics
+    }
+}
+
+/// Complete firearm + mounted accessory evaluation returned by [`evaluate_weapon_with_rail_accessories`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CustomFirearmWithAccessoriesResult {
+    pub base: CustomFirearmDesignResult,
+    pub mounted_accessories: Vec<WeaponAccessoryId>,
+    #[serde(flatten)]
+    pub rail_eval: RailAccessoryEvalSummary,
     pub total_cost_usd: i32,
     pub access_class: BlackMarketRestrictionClass,
-    pub mount_warnings: Vec<String>,
+}
+
+impl Deref for CustomFirearmWithAccessoriesResult {
+    type Target = RailAccessoryEvalSummary;
+
+    fn deref(&self) -> &Self::Target {
+        &self.rail_eval
+    }
+}
+
+impl DerefMut for CustomFirearmWithAccessoriesResult {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.rail_eval
+    }
 }
 
 /// Evaluates a [`CustomFirearmBlueprint`] fitted with `accessories` on `platform_size` using its
@@ -1687,12 +1715,47 @@ struct RailAccessoryAggregate {
     combined_aim_delta_tool: i32,
     combined_cqb_snap_delta_tool: i32,
     recoil_reduction: i32,
-    grants_thermal_flir: bool,
-    has_emp_vulnerable_optics: bool,
-    has_smart_cuas_optic: bool,
+    optics: OpticAccessoryProfile,
     acc_cost: i32,
     access_class: BlackMarketRestrictionClass,
     mount_warnings: Vec<String>,
+}
+
+impl RailAccessoryAggregate {
+    fn into_eval_summary(
+        self,
+        platform_size: WeaponPlatformSize,
+        rail_system: WeaponRailSystemKind,
+        base_loaded_mass_kg: f64,
+        base_oal_cm: f64,
+        base_recoil_r: i32,
+    ) -> (
+        RailAccessoryEvalSummary,
+        i32,
+        BlackMarketRestrictionClass,
+    ) {
+        let extended_oal_cm = (base_oal_cm + self.oal_delta_cm).max(12.0);
+        let folded_oal_cm = (extended_oal_cm - self.folded_reduction_cm).max(12.0);
+        let effective_recoil_r = (base_recoil_r - self.recoil_reduction).max(1);
+        let total_loaded_mass_kg =
+            ((base_loaded_mass_kg + self.accessory_mass_kg) * 100.0).round() / 100.0;
+        let summary = RailAccessoryEvalSummary {
+            platform_size,
+            rail_system,
+            rail_slots_used: self.rail_slots_used,
+            rail_slots_max: self.rail_slots_max,
+            accessory_mass_kg: self.accessory_mass_kg,
+            total_loaded_mass_kg,
+            extended_oal_cm,
+            folded_oal_cm,
+            combined_aim_delta_tool: self.combined_aim_delta_tool,
+            combined_cqb_snap_delta_tool: self.combined_cqb_snap_delta_tool,
+            effective_recoil_r,
+            optics: self.optics,
+            mount_warnings: self.mount_warnings,
+        };
+        (summary, self.acc_cost, self.access_class)
+    }
 }
 
 fn aggregate_rail_accessories(
@@ -1810,9 +1873,11 @@ fn aggregate_rail_accessories(
         combined_aim_delta_tool: (best_top_aim + extra_aim_bonus.max(-2)).clamp(-6, 4),
         combined_cqb_snap_delta_tool: (best_cqb_snap + cqb_penalties).clamp(-4, 6),
         recoil_reduction,
-        grants_thermal_flir,
-        has_emp_vulnerable_optics,
-        has_smart_cuas_optic,
+        optics: OpticAccessoryProfile {
+            grants_thermal_flir,
+            has_emp_vulnerable_optics,
+            has_smart_cuas_optic,
+        },
         acc_cost,
         access_class,
         mount_warnings,
@@ -1830,33 +1895,20 @@ pub fn evaluate_weapon_with_rail_accessories(
 ) -> CustomFirearmWithAccessoriesResult {
     let base = build_custom_firearm_design(bp, eval_range_m);
     let agg = aggregate_rail_accessories(platform_size, rail_system, accessories, base.access_class);
-
-    let extended_oal_cm = (base.spec.overall_length_cm + agg.oal_delta_cm).max(12.0);
-    let folded_oal_cm = (extended_oal_cm - agg.folded_reduction_cm).max(12.0);
-    let effective_recoil_r = (base.ballistics.base_recoil_r - agg.recoil_reduction).max(1);
-    let total_loaded_mass_kg =
-        ((base.spec.loaded_weight_kg + agg.accessory_mass_kg) * 100.0).round() / 100.0;
-
-    CustomFirearmWithAccessoriesResult {
-        total_cost_usd: base.estimated_cost_usd + agg.acc_cost,
-        base,
+    let (rail_eval, acc_cost, access_class) = agg.into_eval_summary(
         platform_size,
         rail_system,
-        rail_slots_used: agg.rail_slots_used,
-        rail_slots_max: agg.rail_slots_max,
+        base.spec.loaded_weight_kg,
+        base.spec.overall_length_cm,
+        base.ballistics.base_recoil_r,
+    );
+
+    CustomFirearmWithAccessoriesResult {
+        total_cost_usd: base.estimated_cost_usd + acc_cost,
+        base,
         mounted_accessories: accessories.to_vec(),
-        accessory_mass_kg: agg.accessory_mass_kg,
-        total_loaded_mass_kg,
-        extended_oal_cm,
-        folded_oal_cm,
-        combined_aim_delta_tool: agg.combined_aim_delta_tool,
-        combined_cqb_snap_delta_tool: agg.combined_cqb_snap_delta_tool,
-        effective_recoil_r,
-        grants_thermal_flir: agg.grants_thermal_flir,
-        has_emp_vulnerable_optics: agg.has_emp_vulnerable_optics,
-        has_smart_cuas_optic: agg.has_smart_cuas_optic,
-        access_class: agg.access_class,
-        mount_warnings: agg.mount_warnings,
+        rail_eval,
+        access_class,
     }
 }
 
@@ -2019,22 +2071,23 @@ pub fn compatible_accessories_for_platform(
 pub struct ModifiedFirearmEvaluation {
     pub effective_spec: GranularFirearmSpec,
     pub ballistics: GranularBallisticsEvaluation,
-    pub platform_size: WeaponPlatformSize,
-    pub rail_system: WeaponRailSystemKind,
-    pub rail_slots_used: [u8; 5],
-    pub rail_slots_max: [u8; 5],
-    pub accessory_mass_kg: f64,
-    pub total_loaded_mass_kg: f64,
-    pub extended_oal_cm: f64,
-    pub folded_oal_cm: f64,
-    pub combined_aim_delta_tool: i32,
-    pub combined_cqb_snap_delta_tool: i32,
-    pub effective_recoil_r: i32,
-    pub grants_thermal_flir: bool,
-    pub has_emp_vulnerable_optics: bool,
-    pub has_smart_cuas_optic: bool,
+    #[serde(flatten)]
+    pub rail_eval: RailAccessoryEvalSummary,
     pub added_cost_usd: i32,
-    pub mount_warnings: Vec<String>,
+}
+
+impl Deref for ModifiedFirearmEvaluation {
+    type Target = RailAccessoryEvalSummary;
+
+    fn deref(&self) -> &Self::Target {
+        &self.rail_eval
+    }
+}
+
+impl DerefMut for ModifiedFirearmEvaluation {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.rail_eval
+    }
 }
 
 /// Applies [`FirearmModConfig`] onto a canonical [`GranularFirearmSpec`] preset and evaluates
@@ -2079,35 +2132,23 @@ pub fn evaluate_modified_firearm_preset(
         BlackMarketRestrictionClass::Class1LicensedCivilian,
     );
 
-    let extended_oal_cm = (effective_spec.overall_length_cm + agg.oal_delta_cm).max(12.0);
-    let folded_oal_cm = (extended_oal_cm - agg.folded_reduction_cm).max(12.0);
-    let effective_recoil_r = (ballistics.base_recoil_r - agg.recoil_reduction).max(1);
-    let total_loaded_mass_kg =
-        ((effective_spec.loaded_weight_kg + agg.accessory_mass_kg) * 100.0).round() / 100.0;
-    let added_cost_usd = (effective_spec.cost_usd - base.cost_usd) + agg.acc_cost;
+    let (rail_eval, acc_cost, _) = agg.into_eval_summary(
+        platform_size,
+        rail_system,
+        effective_spec.loaded_weight_kg,
+        effective_spec.overall_length_cm,
+        ballistics.base_recoil_r,
+    );
+    let added_cost_usd = (effective_spec.cost_usd - base.cost_usd) + acc_cost;
 
-    effective_spec.loaded_weight_kg = total_loaded_mass_kg;
-    effective_spec.overall_length_cm = extended_oal_cm;
+    effective_spec.loaded_weight_kg = rail_eval.total_loaded_mass_kg;
+    effective_spec.overall_length_cm = rail_eval.extended_oal_cm;
 
     ModifiedFirearmEvaluation {
         effective_spec,
         ballistics,
-        platform_size,
-        rail_system,
-        rail_slots_used: agg.rail_slots_used,
-        rail_slots_max: agg.rail_slots_max,
-        accessory_mass_kg: agg.accessory_mass_kg,
-        total_loaded_mass_kg,
-        extended_oal_cm,
-        folded_oal_cm,
-        combined_aim_delta_tool: agg.combined_aim_delta_tool,
-        combined_cqb_snap_delta_tool: agg.combined_cqb_snap_delta_tool,
-        effective_recoil_r,
-        grants_thermal_flir: agg.grants_thermal_flir,
-        has_emp_vulnerable_optics: agg.has_emp_vulnerable_optics,
-        has_smart_cuas_optic: agg.has_smart_cuas_optic,
+        rail_eval,
         added_cost_usd,
-        mount_warnings: agg.mount_warnings,
     }
 }
 
@@ -2161,9 +2202,21 @@ pub struct AntiTankWeaponBlueprint {
     pub launcher: AntiTankLauncherClass,
     pub warhead: AntiTankWarheadKind,
     pub guidance: AntiTankGuidanceKind,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for AntiTankWeaponBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for AntiTankWeaponBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Complete engineering & tactical evaluation of a man-portable anti-tank weapon.

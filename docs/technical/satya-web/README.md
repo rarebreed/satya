@@ -118,22 +118,22 @@ In [`crates/satya-web/src/tests.rs`](../../../crates/satya-web/src/tests.rs), ho
 
 Every `.rs` and `.css` file adheres to the workspace `< 40 KB` / `< 780`-line modularization target with flat `pub use` re-exports so external callers and tests enjoy stable paths.
 
-### 3.1 Top-Level SSR Views, Slash-Command Parser & Stylesheets (`src/`)
+### 3.1 Top-Level SSR Views (`satya-web-ssr/src/`), Shared Command DSL (`satya-ui-core/src/`) & Stylesheets
 
 | File | Key Symbols | Responsibility |
 | :--- | :--- | :--- |
 | [`lib.rs`](../../../crates/satya-web/src/lib.rs) | `SatyaApp`, `render_satya_app_html`, `WASM_BOOTSTRAP_LOADER` | Root `<!DOCTYPE html>` shell, inline CSS concatenation, FOUC-free bootstrap script, and flat `pub use` re-exports. |
-| [`views_header.rs`](../../../crates/satya-web/src/views_header.rs) | `HeaderBar`, `THEME_SWATCH_SPECS`, `CHAT_FILTER_SPECS` | Brand bar, `#auth-status-pill`, `#session-status-pill`, and `#hamburger-menu-dropdown` (pane toggles, 6-axis appearance, chat filters, BYOK AI GM & AI Player panels). |
-| [`views_gate.rs`](../../../crates/satya-web/src/views_gate.rs) | `AuthAndSessionGate`, `PasswordToggleButton`, `DEMO_ACCOUNT_SPECS` | Pre-session `#gate-panel` with `#auth-card` (demo chips, Argon2id auth, Google `drive.file`) and `#session-card` (SQLite resume, `.satyasession`, mode/role/BYOK). |
-| [`views_notebook.rs`](../../../crates/satya-web/src/views_notebook.rs) | `NotebookColumn`, `QUICK_3D_DICE_SPECS` | `#notebook-column` tablist (`NOTEBOOK_TAB_SPECS`) and interactive stages for `maps`, `dice`, `model`, `character`, and `wizard`. |
-| [`views_notebook_docs.rs`](../../../crates/satya-web/src/views_notebook_docs.rs) | `NotebookReferencePanes` | Tab panes for `combat` (`0.25s` tick timeline + 30 techniques), `rules` (chapter reader and live search), and `iggy` (`#admin-inspector-card`). |
-| [`views_notebook_gm.rs`](../../../crates/satya-web/src/views_notebook_gm.rs) | `NotebookGmAndNpcPanes` | Tab panes for `npcs` (role-filtered NPC cards + roll-up generator) and `docs` (12-dial Scenario Director, 6-source Omnisearch, `GM_ONLY` Vault, GM Memories). |
-| [`views_workspace.rs`](../../../crates/satya-web/src/views_workspace.rs) | `ActiveSessionWorkspace` | 3-column `#workspace-panel`: `#notebook-column`, `#workspace-col-splitter`, `#center-column` (`#chat-card` + `#ttrpg-drawer`), and `#webrtc-dock-column` (`#webrtc-card` + `#right-drawer-rails`). |
-| [`chat_cmd.rs`](../../../crates/satya-web/src/chat_cmd.rs) | `ChatCommand`, `DicePipeline`, `ChatInputHistory`, `parse_chat_command` | Parser for `/msg`, `/w`, `/whisper` (fuzzy `@handle`), `/roll`, `/r`, `/help`, `\|>` dice pipelines (`4d10\|>hi(3)`, `e`, `lo`, `sum`, `>=TN`), and `50`-entry Up/Down history. |
-| [`styles_themes.css`](../../../crates/satya-web/src/styles_themes.css) | `html[data-theme=*]`, `html:is(..., [data-style=*])` | 13 palettes, 5 structural frames (`default`, `mil-spec`, `lcars`, `pulp`, `wehrmacht`), density, corners, font, and scale tokens. |
-| [`styles.css`](../../../crates/satya-web/src/styles.css) | `.workspace-columns`, `.chat-card`, `.ttrpg-card`, `.webrtc-card` | Core 3-column Grid, splitter, `@container ttrpg-card` queries, WebRTC tiles, floating/collapsed drawers, and targeted chat styles. |
-| [`styles_stages.css`](../../../crates/satya-web/src/styles_stages.css) | `.wgpu-map-canvas`, `.wgpu-dice-canvas`, `.wgpu-model-canvas` | Viewport framing, HUD overlays, material/camera toolbars, and SVG fallback styling for the three 3D WebGPU stages. |
-| [`styles_notebook.css`](../../../crates/satya-web/src/styles_notebook.css) | `.rules-book-viewport`, `.wiz-fieldset`, `.char-sheet-section`, `.gm-doc-card` | Rules Book typography, 6-step Character Wizard grids, 13-zone Character Sheet & anatomical SVG, and GM Vault cards. |
+| [`views_header.rs`](../../../crates/satya-web-ssr/src/views_header.rs) | `HeaderBar`, `THEME_SWATCH_SPECS`, `CHAT_FILTER_SPECS` | Brand bar, `#auth-status-pill`, `#session-status-pill`, and `#hamburger-menu-dropdown` (pane toggles, 6-axis appearance, chat filters, BYOK AI GM & AI Player panels). |
+| [`views_gate.rs`](../../../crates/satya-web-ssr/src/views_gate.rs) | `AuthAndSessionGate`, `PasswordToggleButton`, `DEMO_ACCOUNT_SPECS` | Pre-session `#gate-panel` with `#auth-card` (demo chips, Argon2id auth, Google `drive.file`) and `#session-card` (SQLite resume, `.satyasession`, mode/role/BYOK). |
+| [`views_notebook.rs`](../../../crates/satya-web-ssr/src/views_notebook.rs) | `NotebookColumn`, `QUICK_3D_DICE_SPECS` | `#notebook-column` tablist (`NOTEBOOK_TAB_SPECS`) and interactive stages for `maps`, `dice`, `model`, `character`, and `wizard`. |
+| [`views_notebook_docs.rs`](../../../crates/satya-web-ssr/src/views_notebook_docs.rs) | `NotebookReferencePanes` | Tab panes for `combat` (`0.25s` tick timeline + 30 techniques), `rules` (chapter reader and live search), and `iggy` (`#admin-inspector-card`). |
+| [`views_notebook_gm.rs`](../../../crates/satya-web-ssr/src/views_notebook_gm.rs) | `NotebookGmAndNpcPanes` | Tab panes for `npcs` (role-filtered NPC cards + roll-up generator) and `docs` (12-dial Scenario Director, 6-source Omnisearch, `GM_ONLY` Vault, GM Memories). |
+| [`views_workspace.rs`](../../../crates/satya-web-ssr/src/views_workspace.rs) | `ActiveSessionWorkspace` | 3-column `#workspace-panel`: `#notebook-column`, `#workspace-col-splitter`, `#center-column` (`#chat-card` + `#ttrpg-drawer`), and `#webrtc-dock-column` (`#webrtc-card` + `#right-drawer-rails`). |
+| [`chat_cmd.rs`](../../../crates/satya-ui-core/src/chat_cmd.rs) | `ChatCommand`, `DicePipeline`, `ChatInputHistory`, `parse_chat_command` | Parser for `/msg`, `/w`, `/whisper` (fuzzy `@handle`), `/roll`, `/r`, `/help`, `\|>` dice pipelines (`4d10\|>hi(3)`, `e`, `lo`, `sum`, `>=TN`), and `50`-entry Up/Down history. |
+| [`styles_themes.css`](../../../crates/satya-web-ssr/src/styles_themes.css) | `html[data-theme=*]`, `html:is(..., [data-style=*])` | 13 palettes, 5 structural frames (`default`, `mil-spec`, `lcars`, `pulp`, `wehrmacht`), density, corners, font, and scale tokens. |
+| [`styles.css`](../../../crates/satya-web-ssr/src/styles.css) | `.workspace-columns`, `.chat-card`, `.ttrpg-card`, `.webrtc-card` | Core 3-column Grid, splitter, `@container ttrpg-card` queries, WebRTC tiles, floating/collapsed drawers, and targeted chat styles. |
+| [`styles_stages.css`](../../../crates/satya-web-ssr/src/styles_stages.css) | `.wgpu-map-canvas`, `.wgpu-dice-canvas`, `.wgpu-model-canvas` | Viewport framing, HUD overlays, material/camera toolbars, and SVG fallback styling for the three 3D WebGPU stages. |
+| [`styles_notebook.css`](../../../crates/satya-web-ssr/src/styles_notebook.css) | `.rules-book-viewport`, `.wiz-fieldset`, `.char-sheet-section`, `.gm-doc-card` | Rules Book typography, 6-step Character Wizard grids, 13-zone Character Sheet & anatomical SVG, and GM Vault cards. |
 | [`tests.rs`](../../../crates/satya-web/src/tests.rs) | SSR & Wasm contract suite | Verifies SSR HTML structure, `REGISTERED_WINDOW_CALLBACKS` parity, DOM `id` uniqueness, `naga` WGSL compilation, and formatter outputs. |
 
 ### 3.2 Browser WebAssembly Runtime (`src/wasm_client/`)
@@ -261,7 +261,7 @@ Use this table to jump straight to the exact 1–2 source files and companion ar
 | Edit login/register or session create/join/resume gate | `views_gate.rs`, `wasm_client/auth_session.rs`, `wasm_client/session_persistence.rs` | [`01`](01-ssr-shell-and-theming.md), [`05`](05-session-webrtc-chat-and-gm-vault.md) |
 | Add/tune a color palette, frame style (`lcars`, `mil-spec`, `pulp`), or CSS layout | `styles_themes.css`, `styles.css`, `wasm_client/options.rs`, `wasm_client/menu.rs` | [`01-ssr-shell-and-theming.md`](01-ssr-shell-and-theming.md) |
 | Modify collapsible drawer rails, floating webcams, or column splitter | `views_workspace.rs`, `wasm_client/webrtc.rs`, `styles.css` | [`01-ssr-shell-and-theming.md`](01-ssr-shell-and-theming.md) |
-| Modify `1.0m` 3D Tactical Map geometry, LoS laser, gait pads, picking, or SVG | `wasm_client/map_3d.rs`, `wasm_client/map_3d_wgpu.rs`, `crates/satya-maps/src/tactical_map.rs` | [`02-3d-tactical-map-diorama.md`](02-3d-tactical-map-diorama.md) |
+| Modify `1.0m` 3D Tactical Map geometry, LoS laser, gait pads, picking, or SVG | `wasm_client/map_3d.rs`, `wasm_client/map_3d_wgpu.rs`, `crates/satya-maps-core/src/tactical_map.rs` | [`02-3d-tactical-map-diorama.md`](02-3d-tactical-map-diorama.md) |
 | Modify 2D SVG Battlemap art, paper/ink styles, portrait discs, or GM prop brush | `wasm_client/map_2d_art*.rs`, `wasm_client/map_2d_tokens.rs`, `wasm_client/map_edge_edit.rs` | [`06-2d-battlemap-art.md`](06-2d-battlemap-art.md) |
 | Modify shared `OrbitOrthoCamera` or `SHARED_GLB_DIORAMA_WGSL` shader | `wasm_client/wgpu_shared.rs`, `wasm_client/model_3d_wgpu.rs` | [`02`](02-3d-tactical-map-diorama.md), [`03`](03-3d-dice-and-glb-stage.md) |
 | Modify 3D polyhedral dice meshes, SDF numerals, physics, or glass shader | `wasm_client/dice_3d.rs`, `wasm_client/dice_3d_wgpu.rs` | [`03-3d-dice-and-glb-stage.md`](03-3d-dice-and-glb-stage.md) |
@@ -278,6 +278,6 @@ Use this table to jump straight to the exact 1–2 source files and companion ar
 All SSR templates, `REGISTERED_WINDOW_CALLBACKS` parity assertions, DOM ID uniqueness checks, CPU 3D mesh builders, `naga` WGSL shader validators, and HTML formatters execute natively on the host without requiring `wasm-pack` or a GPU:
 
 ```powershell
-cargo test --offline -p satya-web
-cargo clippy --offline -p satya-web --all-targets -- -D warnings
+pixi run test-web
+pixi run cargo clippy --offline -p satya-map-art -p satya-3d-core -p satya-3d-diorama -p satya-3d-assets -p satya-ui-core -p satya-web -p satya-web-ssr --all-targets -- -D warnings
 ```

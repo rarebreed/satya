@@ -20,11 +20,8 @@ pub const BATTLEMAP_INK: &str = "#2a2622";
 
 /// Deterministic `SplitMix64` finalizer used for per-cell art variation (never for game mechanics).
 #[must_use]
-pub const fn battlemap_mix_u64(mut z: u64) -> u64 {
-    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+pub const fn battlemap_mix_u64(z: u64) -> u64 {
+    satya_schema::splitmix64_mix(z.wrapping_add(0x9E37_79B9_7F4A_7C15))
 }
 
 /// Stable per-cell art hash from the map `seed`, cell `(x, y)`, and a layer `salt`.

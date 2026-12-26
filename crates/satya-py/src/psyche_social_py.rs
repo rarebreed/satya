@@ -250,6 +250,7 @@ pub fn evaluate_empathy_read(
     target_foc=12,
     ego_wound_dis_check_passed=None
 ))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_social_exchange(
     py: Python<'_>,
     target_psyche: PyJsonInput<'_>,

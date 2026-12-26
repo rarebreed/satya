@@ -27,7 +27,7 @@ use satya_engine_core::characteristics::{
     compute_ooda_score, compute_pow_striking_power,
 };
 use satya_engine_core::impl_static_catalog;
-use satya_engine_core::primitives::{ConditionImpact, StaticCatalog, Triad};
+use satya_engine_core::primitives::{ConditionImpact, Triad};
 // ============================================================================
 // Combat Tactical Pool ("Envelope & Fill" — Tempo, Control, Force) Calculator
 // ============================================================================
@@ -978,6 +978,26 @@ pub struct MeleeWeaponProfile {
 }
 
 impl MeleeWeaponProfile {
+    #[must_use]
+    const fn base_effective_stats(&self, grip: WeaponGripMode) -> EffectiveMeleeWeaponStats {
+        EffectiveMeleeWeaponStats {
+            family: self.family,
+            balance_profile: self.balance_profile,
+            grip,
+            min_reach: self.min_reach,
+            max_reach: self.max_reach,
+            base_tc: self.base_tc,
+            guard_bonus: self.guard_bonus,
+            pow_multiplier: self.pow_multiplier,
+            swing_mode: self.swing_mode,
+            thrust_mode: self.thrust_mode,
+            trap_bind_bonus: self.trap_bind_bonus,
+            disarm_bonus: self.disarm_bonus,
+            block_sweep_force_bonus: self.block_sweep_force_bonus,
+            has_keep_out_property: self.has_keep_out_property,
+        }
+    }
+
     /// Resolves effective weapon statistics under an optional [`WeaponGripMode`] override
     /// (`OneHanded` *katate-uchi*/bastard handling, `TwoHanded` heavy chopper brace, or `HalfSwordRicasso` *Halbschwert*).
     pub fn resolve_for_grip(
@@ -986,22 +1006,7 @@ impl MeleeWeaponProfile {
     ) -> Result<EffectiveMeleeWeaponStats, String> {
         let active_grip = grip.unwrap_or(self.default_grip);
         if active_grip == self.default_grip {
-            return Ok(EffectiveMeleeWeaponStats {
-                family: self.family,
-                balance_profile: self.balance_profile,
-                grip: active_grip,
-                min_reach: self.min_reach,
-                max_reach: self.max_reach,
-                base_tc: self.base_tc,
-                guard_bonus: self.guard_bonus,
-                pow_multiplier: self.pow_multiplier,
-                swing_mode: self.swing_mode,
-                thrust_mode: self.thrust_mode,
-                trap_bind_bonus: self.trap_bind_bonus,
-                disarm_bonus: self.disarm_bonus,
-                block_sweep_force_bonus: self.block_sweep_force_bonus,
-                has_keep_out_property: self.has_keep_out_property,
-            });
+            return Ok(self.base_effective_stats(active_grip));
         }
         match active_grip {
             WeaponGripMode::OneHanded
@@ -1009,19 +1014,10 @@ impl MeleeWeaponProfile {
             {
                 Ok(EffectiveMeleeWeaponStats {
                     family: WeaponErgonomicFamily::OneHandedSwords,
-                    balance_profile: self.balance_profile,
-                    grip: active_grip,
-                    min_reach: self.min_reach,
-                    max_reach: self.max_reach,
                     base_tc: self.base_tc + 1,
                     guard_bonus: self.guard_bonus - 1,
                     pow_multiplier: (self.pow_multiplier - 0.25).max(0.85),
-                    swing_mode: self.swing_mode,
-                    thrust_mode: self.thrust_mode,
-                    trap_bind_bonus: self.trap_bind_bonus,
-                    disarm_bonus: self.disarm_bonus,
-                    block_sweep_force_bonus: self.block_sweep_force_bonus,
-                    has_keep_out_property: self.has_keep_out_property,
+                    ..self.base_effective_stats(active_grip)
                 })
             }
             WeaponGripMode::TwoHanded
@@ -1033,31 +1029,17 @@ impl MeleeWeaponProfile {
                     } else {
                         self.family
                     },
-                    balance_profile: self.balance_profile,
-                    grip: active_grip,
-                    min_reach: self.min_reach,
-                    max_reach: self.max_reach,
-                    base_tc: self.base_tc,
                     guard_bonus: self.guard_bonus + 1,
                     pow_multiplier: self.pow_multiplier + 0.15,
-                    swing_mode: self.swing_mode,
-                    thrust_mode: self.thrust_mode,
-                    trap_bind_bonus: self.trap_bind_bonus,
-                    disarm_bonus: self.disarm_bonus,
-                    block_sweep_force_bonus: self.block_sweep_force_bonus,
-                    has_keep_out_property: self.has_keep_out_property,
+                    ..self.base_effective_stats(active_grip)
                 })
             }
             WeaponGripMode::HalfSwordRicasso if self.allows_half_sword_ricasso => {
                 Ok(EffectiveMeleeWeaponStats {
-                    family: self.family,
                     balance_profile: WeaponBalanceProfile::Thruster,
-                    grip: active_grip,
                     min_reach: 1,
                     max_reach: 2,
-                    base_tc: self.base_tc,
                     guard_bonus: self.guard_bonus + 1,
-                    pow_multiplier: self.pow_multiplier,
                     swing_mode: Some(MeleeAttackModeSpec {
                         damage_type: WeaponDamageType::Blunt,
                         pow_multiplier_override: Some(0.95),
@@ -1076,8 +1058,8 @@ impl MeleeWeaponProfile {
                     }),
                     trap_bind_bonus: self.trap_bind_bonus + 2,
                     disarm_bonus: self.disarm_bonus + 1,
-                    block_sweep_force_bonus: self.block_sweep_force_bonus,
                     has_keep_out_property: false,
+                    ..self.base_effective_stats(active_grip)
                 })
             }
             _ => Err(format!(
@@ -1423,12 +1405,7 @@ pub const MELEE_WEAPON_CATALOG: [MeleeWeaponProfile; 33] = [
     ),
 ];
 
-impl_static_catalog!(MeleeWeaponId => MeleeWeaponProfile : MELEE_WEAPON_CATALOG);
-
-#[must_use]
-pub const fn canonical_melee_weapon_catalog() -> &'static [MeleeWeaponProfile] {
-    MeleeWeaponId::CATALOG
-}
+impl_static_catalog!(MeleeWeaponId => MeleeWeaponProfile : MELEE_WEAPON_CATALOG, id = id, fn = canonical_melee_weapon_catalog);
 
 /// Computes the **Reach Advantage & Clinch Polarity Flip** external penalty $\Delta_{\text{ext}}$
 /// (`docs/ttrpg/05-combat/melee_combat.md` §4).

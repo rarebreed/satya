@@ -6,8 +6,10 @@ use uuid::Uuid;
 
 crate::define_wire_enum! {
     /// High-level business operating mode for a Satya session.
+    #[derive(Default)]
     pub enum SessionMode [count = 2] {
         /// Tabletop roleplaying simulation mode (GM, AI GM, and players).
+        #[default]
         Ttrpg => ("TTRPG", "TTRPG Mode"),
         /// Multi-participant audio/video and chat meeting mode (Host and attendees).
         Meeting => ("MEETING", "Meeting Mode"),
@@ -16,8 +18,10 @@ crate::define_wire_enum! {
 
 crate::define_wire_enum! {
     /// Distinguishes human users from autonomous AI agent participants.
+    #[derive(Default)]
     pub enum ParticipantKind [count = 2] {
         /// A human participant authenticated via username and password.
+        #[default]
         Human => ("HUMAN", "Human"),
         /// An autonomous AI agent participant (such as the Satya AI Game Master).
         AiAgent => ("AI_AGENT", "AI Agent"),
@@ -26,6 +30,7 @@ crate::define_wire_enum! {
 
 crate::define_wire_enum! {
     /// Role assigned to a [`Participant`] within a TTRPG or Meeting session.
+    #[derive(Default)]
     pub enum SessionRole [count = 7] {
         /// Human Game Master adjudicating a TTRPG session.
         Gm => ("GM", "Game Master"),
@@ -34,6 +39,7 @@ crate::define_wire_enum! {
         /// Solo tabletop player acting as both Player Character and Co-GM alongside the AI Game Master.
         SoloGm => ("SOLO_GM", "Solo Player (Co-GM)", aliases: ["solo_gm", "solo_player", "player_gm", "co_gm"]),
         /// Player character participant in a TTRPG session.
+        #[default]
         Player => ("PLAYER", "Player"),
         /// Host of a Meeting session.
         Host => ("HOST", "Host"),
@@ -76,7 +82,7 @@ pub struct AiAgentInfo {
 }
 
 /// Nested `Participant` record shared across all Satya event schemas.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Participant {
     /// Persistent UUIDv7 user identifier across sessions.
     pub user_id: String,

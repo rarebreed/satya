@@ -29,7 +29,14 @@ Domain-specific workflows and module maps:
    - When splitting `foo.rs` into `foo.rs` + `foo_sub.rs`, put `pub use crate::...::foo_sub::*;` in `foo.rs` and declare `pub mod foo_sub;` in the parent `lib.rs` / `mod.rs` (keeping `pub use foo::*;` in `lib.rs` / `mod.rs` without ALSO adding `pub use foo_sub::*;` there, which triggers `unused_imports` under `clippy -- -D warnings`).
 3. **Crate-Level Modularization & Anti-Monolith Firewall (Unidirectional DAGs)**:
    - Keep crates focused by **dependency profile and consumer boundary** (never arbitrary line-count caps). Extract a focused library crate when a subtree has (a) heavy target/framework deps (`web-sys`, `wgpu`, `leptos`, `axum`, `sqlx`, `pyo3`) that unrelated consumers (`satya-signaling`, offline tools, tests) shouldn't pull, (b) pure CPU algorithms/contracts reusable by host tests or another crate, or (c) `> 25–30k` LOC of distinct procedural generators hurting incremental rebuilds.
-   - Maintain a clean **unidirectional DAG** (e.g., `satya-schema -> satya-map-art -> satya-3d-assets -> satya-web -> satya-web-ssr -> satya-signaling`) so pure data, SVG/mesh math, and SSR templates stay independently host-testable without framework coupling.
+   - Maintain a clean **unidirectional DAG** (e.g., `satya-schema -> satya-maps-core -> {satya-map-art, satya-3d-core -> satya-3d-diorama -> satya-3d-assets} -> satya-ui-core -> {satya-web, satya-web-ssr}` and `satya-config -> satya-storage -> satya-session-store -> {satya-ai-bridge, satya-cloud-integrations} -> satya-signaling`) so pure data, SVG/mesh math, UI formatters, persistence, and SSR templates stay independently host-testable without framework coupling.
+   - **Verified Dependency Firewall (`cargo tree --offline -e normal`)**: Preserve these hard architectural boundaries whenever adding dependencies:
+     - `satya-config`: zero `apache-avro`, `object_store`, or `tokio`.
+     - `satya-ui-core`: zero `web-sys`, `wasm-bindgen`, `js-sys`, `wgpu`, or `leptos`.
+     - `satya-web-ssr` & `satya-signaling` (normal `[dependencies]`): zero `satya-web`; `satya-signaling` also keeps `sqlx` in `[dev-dependencies]` only.
+     - `satya-3d-core` / `satya-3d-diorama` / `satya-3d-assets`: zero `satya-map-art` and zero `satya-maps-gen`.
+     - `satya-map-art` & `satya-session-store`: zero `satya-maps-gen`.
+     - `satya-ai-bridge` & `satya-cloud-integrations`: zero `axum` anywhere and zero direct `satya-storage`.
 
 ---
 
@@ -75,6 +82,8 @@ Domain-specific workflows and module maps:
    - On Windows, apply multiple edits to different regions of the same file sequentially, or combine them safely so stale targets/handles cannot conflict.
 3. **Run Cross-Crate `cargo check --offline` Early**:
    - After modifying any shared DTO (`satya-schema`) or engine signature (`satya-engine`), immediately run `cargo check --offline` across downstream crates before writing more code.
+4. **Test-Only Imports & Avoiding `cargo fix --all-targets` Traps**:
+   - Keep imports used exclusively by unit tests inside `#[cfg(test)] mod tests` rather than at module top level. Avoid running `cargo fix --all-targets` blindly on crates with large `#[cfg(test)]` suites (it strips top-level imports unused by lib targets and breaks test compilation).
 
 ---
 
@@ -91,10 +100,10 @@ Always invoke tools via `pixi run ...` (never call `.pixi/envs/default/*.exe` di
 | **Python-Only** (`src/satya_ml/`, `tests/` without `.rs` or `docs/ttrpg/` edits) | `pixi run pyrefly check <edited_files>` and `PYTHONPATH=src pixi run python -m pytest <targeted_files_or_-n_auto>` | `pixi run test-py` (forces `depends-on = ["build-py"]` release Rust build) |
 | **Targeted Rust Crate Edits** (`crates/satya-{signaling,engine,maps,campaign,rules-book}`) | `pixi run test-{rules-book,engine,maps,campaign}` or filtered `pixi run cargo test --offline -p <crate> <filter>` while iterating | Full multi-crate `clippy` / `test` suites until cross-crate verification or explicit full-suite checks are needed |
 
-- **Core Rust Workspace (11 non-PyO3 crates)**:
+- **Core Rust Workspace (25 non-PyO3 crates)**:
   ```powershell
-  pixi run cargo clippy --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr -p satya-signaling -p satya-storage --all-targets -- -D warnings
-  pixi run cargo test --offline -p satya-schema -p satya-rules-book -p satya-engine -p satya-maps -p satya-campaign -p satya-map-art -p satya-3d-assets -p satya-web -p satya-web-ssr -p satya-signaling -p satya-storage
+  pixi run cargo clippy --offline --workspace --exclude satya-py --all-targets -- -D warnings
+  pixi run cargo test --offline --workspace --exclude satya-py --no-fail-fast
   ```
 - **PyO3 Extension (`satya-py`)**: use `--no-default-features` (`auto-initialize` off) for Rust unit tests/clippy, and `pixi run build-py` to compile release `src/satya_py/_native.pyd`:
   ```powershell

@@ -11,14 +11,13 @@ use crate::wasm_client::character_sheet::{
 pub use crate::wasm_client::character_sheet_record::*;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 pub use crate::wasm_client::dom::encode_base64_bytes;
-use crate::wasm_client::dom::{escape_html, fetch_json, select_value, set_text, slugify_identifier};
+use crate::wasm_client::dom::{fetch_json, select_value, set_text, slugify_identifier};
 pub(crate) use crate::wasm_client::dom::{
     prompt_save_bytes as prompt_save_satyachar_bytes, read_first_file_bytes,
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_schema::{
-    BindCharacterSessionRequest, CharacterAssetKind, CharacterListResponse, CharacterSheetRecord,
-    CharacterVerificationStatus, ImportCharacterRequest, SaveCharacterRequest,
+    BindCharacterSessionRequest, CharacterAssetKind, CharacterListResponse, CharacterSheetRecord, ImportCharacterRequest, SaveCharacterRequest,
     SaveCharacterResponse, UploadCharacterAssetRequest,
 };
 use std::cell::RefCell;
@@ -176,264 +175,10 @@ pub fn schedule_session_character_autosave() {
     reset_character_autosave_state();
 }
 
-/// Formats the Anti-Cheat Verification Badge HTML (`VERIFIED_OFFICIAL`, `LEGAL_CUSTOM`, `TAMPERED_OR_OVER_BUDGET`).
-#[must_use]
-pub fn format_verification_badge_html(sheet: &CharacterSheetState) -> String {
-    format_verification_badge_with_id_html(sheet, Some("char-sheet-verification-badge"))
-}
-
-/// Formats the Anti-Cheat Verification Badge HTML with an optional `id` attribute so multiple
-/// placements in the same DOM never collide on `id="char-sheet-verification-badge"`.
-#[must_use]
-pub fn format_verification_badge_with_id_html(
-    sheet: &CharacterSheetState,
-    elem_id: Option<&str>,
-) -> String {
-    let id_attr = match elem_id {
-        Some(id) => format!(r#" id="{}""#, escape_html(id)),
-        None => String::new(),
-    };
-    match sheet.verification_status {
-        CharacterVerificationStatus::VerifiedOfficial => format!(
-            r#"<span{id_attr} class="pill pill-active" title="Server HMAC-SHA256 verified and all Satya Engine budgets/DAG gates passed">Verified Official · Satya Signed</span>"#
-        ),
-        CharacterVerificationStatus::LegalCustom => format!(
-            r#"<span{id_attr} class="pill pill-iggy" title="All Satya Engine Characteristic, Aptitude, SP Ledger, and Skill DAG gates passed">Legal Custom · Engine Audited</span>"#
-        ),
-        CharacterVerificationStatus::TamperedOrOverBudget => {
-            let reason = if sheet.audit_violations.is_empty() {
-                "Failed anti-cheat audit".to_string()
-            } else {
-                escape_html(&sheet.audit_violations.join(" | "))
-            };
-            format!(
-                r#"<span{id_attr} class="pill pill-danger" title="{reason}">Tampered / Over-Budget</span>"#
-            )
-        }
-    }
-}
-
-/// Formats the Character Persistence Vault, `.satyachar` Export/Import, and Multimodal Assets panel.
-#[must_use]
-pub fn format_character_vault_and_assets_html(sheet: &CharacterSheetState) -> String {
-    let badge_html = format_verification_badge_html(sheet);
-    let saved_opts: String = if sheet.saved_vault_list.is_empty() {
-        r#"<option value="">-- Click 'Refresh Vault' or 'Save to Vault' --</option>"#.to_string()
-    } else {
-        sheet
-            .saved_vault_list
-            .iter()
-            .map(|c| {
-                let sel = if c.character_id == sheet.character_id {
-                    " selected"
-                } else {
-                    ""
-                };
-                let v_tag = match c.verification_status {
-                    CharacterVerificationStatus::VerifiedOfficial => "Verified",
-                    CharacterVerificationStatus::LegalCustom => "Legal Custom",
-                    CharacterVerificationStatus::TamperedOrOverBudget => "Tampered/Over-Budget",
-                };
-                format!(
-                    r#"<option value="{id}"{sel}>{name} ({role} · {v_tag})</option>"#,
-                    id = escape_html(&c.character_id),
-                    name = escape_html(&c.character_name),
-                    role = escape_html(&c.callsign_or_role),
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("")
-    };
-
-    let violations_html = if sheet.audit_violations.is_empty() {
-        String::new()
-    } else {
-        let items: String = sheet
-            .audit_violations
-            .iter()
-            .map(|v| format!("<li>{}</li>", escape_html(v)))
-            .collect::<Vec<_>>()
-            .join("");
-        format!(
-            r#"<div class="feedback-box feedback-error"><strong>Anti-Cheat Audit Findings:</strong><ul>{items}</ul></div>"#
-        )
-    };
-
-    let local_path_note = sheet
-        .local_satya_file_path
-        .as_deref()
-        .map(|p| {
-            format!(
-                r#"<span class="pill pill-iggy" title="Saved to local home folder">Local File: {}</span>"#,
-                escape_html(p)
-            )
-        })
-        .unwrap_or_default();
-
-    let feedback_html = if sheet.vault_feedback.trim().is_empty() {
-        String::new()
-    } else {
-        format!(
-            r#"<div id="char-sheet-vault-feedback" class="stat-note">{}</div>"#,
-            escape_html(&sheet.vault_feedback)
-        )
-    };
-
-    let assets_rows: String = if sheet.assets.is_empty() {
-        r#"<tr><td colspan="5" class="subtitle">No multimodal assets attached yet. Upload a character portrait (PNG/WebP), tactical token, backstory PDF, or 3D miniature (`.glb`).</td></tr>"#.to_string()
-    } else {
-        sheet
-            .assets
-            .iter()
-            .map(|a| {
-                let kind_lbl = match a.asset_kind {
-                    CharacterAssetKind::PortraitImage => "Portrait Image",
-                    CharacterAssetKind::TacticalToken => "Tactical Token",
-                    CharacterAssetKind::DossierPdf => "Backstory / Dossier PDF",
-                    CharacterAssetKind::Model3dGlb => "3D Miniature (.glb)",
-                };
-                let kb = (a.size_bytes as f64) / 1024.0;
-                let sha_short = a.sha256_hex.chars().take(12).collect::<String>();
-                let cid_js =
-                    crate::wasm_client::dom::escape_js_single_quoted_attr(&sheet.character_id);
-                let aid_js = crate::wasm_client::dom::escape_js_single_quoted_attr(&a.asset_id);
-                let fname_js = crate::wasm_client::dom::escape_js_single_quoted_attr(&a.filename);
-                format!(
-                    r#"<tr>
-                        <td><span class="pill pill-iggy">{kind_lbl}</span></td>
-                        <td><strong>{fname}</strong></td>
-                        <td class="mono">{mime} · {kb:.1} KB</td>
-                        <td class="mono">{sha_short}…</td>
-                        <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaOpenCharacterAsset('{cid_js}', '{aid_js}', '{fname_js}')">Open / Download</button></td>
-                    </tr>"#,
-                    fname = escape_html(&a.filename),
-                    mime = escape_html(&a.mime_type),
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("")
-    };
-
-    let is_bound = sheet.is_session_bound();
-    let staged_pill_html = if is_bound {
-        String::new()
-    } else {
-        format!(
-            r#"<span class="pill pill-muted">Staged: {} · Not Bound to Active Session</span>"#,
-            escape_html(&sheet.character_name)
-        )
-    };
-    let close_btn_html = if is_bound {
-        r#"<button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetToggleVault()">Close Vault</button>"#
-            .to_string()
-    } else {
-        String::new()
-    };
-    let bind_btn_class = if is_bound {
-        "btn btn-sm btn-secondary"
-    } else {
-        "btn btn-sm btn-accent"
-    };
-
-    format!(
-        r#"<section id="char-sheet-vault-bar" class="char-sheet-section" aria-label="Character Persistence Vault, .satyachar Export/Import &amp; Multimodal Assets">
-            <div class="char-section-header">
-                <div>
-                    <h3>Character Vault</h3>
-                </div>
-                <div class="btn-row-compact">
-                    {staged_pill_html}
-                    {badge_html}
-                    {local_path_note}
-                    {close_btn_html}
-                </div>
-            </div>
-
-            {violations_html}
-
-            <div class="char-tables-two-col">
-                <div class="char-table-card">
-                    <div class="char-table-title">
-                        <span>Save, Export &amp; Import</span>
-                        <span class="pill pill-muted">CharacterSheet v5 · CRC-64-AVRO + HMAC-SHA256</span>
-                    </div>
-                    <div class="model-controls-row">
-                        <button type="button" id="char-sheet-save-vault-btn" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetSaveToVault()">
-                            Save to Vault &amp; ~/Satya
-                        </button>
-                        <button type="button" id="char-sheet-export-btn" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetExportFile()">
-                            Export .satyachar File…
-                        </button>
-                        <button type="button" id="char-sheet-bind-session-btn" class="{bind_btn_class}" onclick="window.satyaCharSheetBindSession()">
-                            Bind to Active Session
-                        </button>
-                    </div>
-                    <div class="model-controls-row">
-                        <label class="inline-label" for="char-sheet-import-file-input">
-                            <span>Import <code>.satyachar</code> Bundle</span>
-                            <input
-                                id="char-sheet-import-file-input"
-                                type="file"
-                                accept=".satyachar,.bin,application/octet-stream"
-                                onchange="window.satyaCharSheetImportFile()"
-                            />
-                        </label>
-                    </div>
-                    <div class="model-controls-row">
-                        <label class="inline-label" for="char-sheet-vault-select">
-                            <span>Saved Vault Characters</span>
-                            <select id="char-sheet-vault-select">{saved_opts}</select>
-                        </label>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetLoadSaved('')">Load &amp; Bind</button>
-                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaCharSheetRefreshVault()">Refresh Vault</button>
-                    </div>
-                    {feedback_html}
-                </div>
-
-                <div class="char-table-card">
-                    <div class="char-table-title">
-                        <span>Character Assets</span>
-                        <span class="pill pill-muted">{asset_count} Attached</span>
-                    </div>
-                    <div class="model-controls-row">
-                        <label class="inline-label" for="char-asset-kind-select">
-                            <span>Asset Type</span>
-                            <select id="char-asset-kind-select">
-                                <option value="PORTRAIT_IMAGE">Portrait Image (PNG / WebP / JPEG)</option>
-                                <option value="TACTICAL_TOKEN">Tactical Map Token (PNG / WebP)</option>
-                                <option value="DOSSIER_PDF">Backstory / Character Dossier (PDF)</option>
-                                <option value="MODEL_3D_GLB">3D Character Miniature (.glb)</option>
-                            </select>
-                        </label>
-                        <input
-                            id="char-asset-file-input"
-                            type="file"
-                            accept="image/*,application/pdf,.glb,.gltf"
-                        />
-                        <button type="button" class="btn btn-sm btn-accent" onclick="window.satyaCharSheetUploadAsset()">
-                            + Upload Asset
-                        </button>
-                    </div>
-                    <div class="char-table-scroll">
-                        <table id="char-sheet-assets-table" class="char-data-table">
-                            <thead>
-                                <tr>
-                                    <th>Type</th>
-                                    <th>Filename</th>
-                                    <th>Format &amp; Size</th>
-                                    <th>SHA-256</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>{assets_rows}</tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>"#,
-        asset_count = sheet.assets.len(),
-    )
-}
+pub use satya_ui_core::character_state::{
+    format_character_vault_and_assets_html, format_verification_badge_html,
+    format_verification_badge_with_id_html,
+};
 
 /// Saves the current Character Sheet to the SQLite Vault, writes `~/Satya/characters/<slug>.satyachar`
 /// in local mode, and publishes a `CHARACTER_CREATED` / `CHARACTER_UPDATED` event to the Apache Iggy
@@ -969,7 +714,7 @@ pub fn satya_char_sheet_upload_asset() {
             return;
         };
         let kind_str = select_value("char-asset-kind-select");
-        let asset_kind = CharacterAssetKind::from_code_str(&kind_str);
+        let asset_kind = CharacterAssetKind::from_code_str(&kind_str).unwrap_or_default();
         if asset_kind == CharacterAssetKind::Model3dGlb {
             let _ =
                 crate::wasm_client::model_3d_wgpu::set_custom_glb_asset(&filename, bytes.clone());

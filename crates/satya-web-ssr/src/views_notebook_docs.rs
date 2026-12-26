@@ -119,7 +119,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
             <div
                 id="combat-tick-strip"
                 class="combat-tick-strip"
-                inner_html=satya_web::wasm_client::default_combat_tick_strip_html()
+                inner_html=satya_ui_core::default_combat_tick_strip_html()
             ></div>
 
             <div id="combat-workbench-panel" class="combat-workbench-panel">
@@ -130,10 +130,13 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                             id="combat-triad-preset"
                             onchange="window.satyaOnCombatWorkbenchInput()"
                         >
-                            <option value="balanced" selected>"Balanced (B / B / B)"</option>
-                            <option value="blitz_tempo">"Blitz Tempo (Max T)"</option>
-                            <option value="max_control">"Precision & Guard (Max C)"</option>
-                            <option value="heavy_force">"Heavy Force (Max F)"</option>
+                            {satya_ui_core::TriadPreset::ALL
+                                .iter()
+                                .map(|preset| {
+                                    let sel = *preset == satya_ui_core::TriadPreset::Balanced;
+                                    view! { <option value=preset.code() selected=sel>{preset.label()}</option> }
+                                })
+                                .collect_view()}
                             <option value="custom">"Custom T / C / F"</option>
                         </select>
                     </label>
@@ -473,7 +476,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                 id="combat-action-mode-readout"
                 class="ttrpg-odds-readout combat-action-mode-card"
                 aria-live="polite"
-                inner_html=satya_web::wasm_client::default_ttrpg_triad_readout_html()
+                inner_html=satya_ui_core::default_ttrpg_triad_readout_html()
             ></div>
             <div class="roster-bar">
                 <span class="roster-title">"Active Combatants & Session Order:"</span>
@@ -484,7 +487,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
             <div
                 id="combat-technique-catalog-wrap"
                 class="metrics-table-wrap"
-                inner_html=satya_web::wasm_client::default_combat_technique_catalog_html()
+                inner_html=satya_ui_core::default_combat_technique_catalog_html()
             ></div>
         </div>
 
@@ -505,8 +508,21 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                             id="rules-lore-source-select"
                             onchange="window.satyaSelectReaderSource('')"
                         >
-                            <option value="RULES" selected>"TTRPG Rules Book (24 Ch.)"</option>
-                            <option value="CAMPAIGN_LORE">"Campaign Lore (Awakened)"</option>
+                            {satya_ui_core::ReaderSourceMode::ALL
+                                .iter()
+                                .map(|mode| {
+                                    let sel = *mode == satya_ui_core::ReaderSourceMode::Rules;
+                                    let label = if sel {
+                                        format!(
+                                            "TTRPG Rules Book ({} Ch.)",
+                                            satya_rules_book::list_rules_chapters().len()
+                                        )
+                                    } else {
+                                        mode.label().to_string()
+                                    };
+                                    view! { <option value=mode.code() selected=sel>{label}</option> }
+                                })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="rules-chapter-select">
@@ -543,7 +559,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
                 </div>
                 <div class="btn-row-compact">
                     <span id="rules-chapter-pill" class="pill pill-active">
-                        {satya_web::wasm_client::format_rules_chapter_html("tasks").1}
+                        {satya_ui_core::format_rules_chapter_html("tasks").1}
                     </span>
                     <a
                         href="/book/index.html"
@@ -587,7 +603,7 @@ pub fn NotebookReferencePanes() -> impl IntoView {
             <div
                 id="rules-book-viewport"
                 class="rules-book-viewport"
-                inner_html=satya_web::wasm_client::default_rules_book_chapter_html()
+                inner_html=satya_ui_core::default_rules_book_chapter_html()
             ></div>
         </div>
 

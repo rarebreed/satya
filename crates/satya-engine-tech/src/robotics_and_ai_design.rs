@@ -15,11 +15,11 @@
 //!   immunosuppressant rejection $\Delta_{\text{int}}$, proprioceptive friction, and EMP hardening.
 
 use serde::{Deserialize, Serialize};
+use std::ops::{Deref, DerefMut};
 
 use crate::electronic_warfare::EccmHardeningId;
 use crate::engineering_design::{
-    BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
-    apply_workshop_build_outcome,
+    PrototypeQuirkId, WorkshopBuildParams, WorkshopFacilityTier, apply_workshop_build_outcome,
 };
 use crate::loadout_carry::DroneControlLinkMode;
 use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
@@ -474,13 +474,7 @@ pub const DRONE_CHASSIS_CATALOG: [DroneChassisSpec; 16] = [
     ),
 ];
 
-impl_static_catalog!(DroneChassisClass => DroneChassisSpec : DRONE_CHASSIS_CATALOG);
-
-/// Returns all 16 canonical Drone & UGV Chassis Specifications.
-#[must_use]
-pub const fn canonical_drone_chassis_catalog() -> &'static [DroneChassisSpec] {
-    &DRONE_CHASSIS_CATALOG
-}
+impl_static_catalog!(DroneChassisClass => DroneChassisSpec : DRONE_CHASSIS_CATALOG, id = id, fn = canonical_drone_chassis_catalog);
 
 define_coded_enum! {
     /// Hardpoint mount category on a drone or UGV airframe/chassis.
@@ -754,13 +748,7 @@ pub const DRONE_MODULE_CATALOG: [DroneModuleSpec; 18] = [
     ),
 ];
 
-impl_static_catalog!(DroneModuleId => DroneModuleSpec : DRONE_MODULE_CATALOG);
-
-/// Returns all 18 canonical Drone Payload Modules.
-#[must_use]
-pub const fn canonical_drone_module_catalog() -> &'static [DroneModuleSpec] {
-    &DRONE_MODULE_CATALOG
-}
+impl_static_catalog!(DroneModuleId => DroneModuleSpec : DRONE_MODULE_CATALOG, id = id, fn = canonical_drone_module_catalog);
 
 /// Complete physical & endurance evaluation of an assembled modular drone or UGV.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1060,13 +1048,7 @@ pub const AI_ARCHITECTURE_CATALOG: [AiArchitectureSpec; 5] = [
     ),
 ];
 
-impl_static_catalog!(AiArchitectureParadigm => AiArchitectureSpec : AI_ARCHITECTURE_CATALOG);
-
-/// Returns all 5 canonical AI 2.0 Architecture Specifications.
-#[must_use]
-pub const fn canonical_ai_architecture_catalog() -> &'static [AiArchitectureSpec] {
-    &AI_ARCHITECTURE_CATALOG
-}
+impl_static_catalog!(AiArchitectureParadigm => AiArchitectureSpec : AI_ARCHITECTURE_CATALOG, id = id, fn = canonical_ai_architecture_catalog);
 
 /// Effect payload of a Human–AI Co-Design engineering sprint
 /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §3.2).
@@ -1473,13 +1455,7 @@ pub const CYBER_AUGMENT_CATALOG: [CyberAugmentSpec; 8] = [
     },
 ];
 
-impl_static_catalog!(CyberAugmentId => CyberAugmentSpec : CYBER_AUGMENT_CATALOG);
-
-/// Returns all 8 canonical Clinical Cyber-Prosthetics & Augmentation Specifications.
-#[must_use]
-pub const fn canonical_cyber_augment_catalog() -> &'static [CyberAugmentSpec] {
-    &CYBER_AUGMENT_CATALOG
-}
+impl_static_catalog!(CyberAugmentId => CyberAugmentSpec : CYBER_AUGMENT_CATALOG, id = id, fn = canonical_cyber_augment_catalog);
 
 /// Complete clinical, physiological, EMP, and Psyche proprioceptive evaluation of a cybernetic loadout
 /// (`docs/ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md` §4.2).
@@ -1683,7 +1659,7 @@ pub const DRONE_OPTICS_CATALOG: [DroneOpticsSpec; 5] = [
     },
 ];
 
-impl_static_catalog!(DroneOpticsKind => DroneOpticsSpec : DRONE_OPTICS_CATALOG);
+impl_static_catalog!(DroneOpticsKind => DroneOpticsSpec : DRONE_OPTICS_CATALOG, id = id);
 
 define_coded_enum! {
     /// Energy storage or internal-combustion powerplant for a drone or UGV.
@@ -1792,7 +1768,7 @@ pub const DRONE_POWERPLANT_CATALOG: [DronePowerplantSpec; 6] = [
     },
 ];
 
-impl_static_catalog!(DronePowerplantKind => DronePowerplantSpec : DRONE_POWERPLANT_CATALOG);
+impl_static_catalog!(DronePowerplantKind => DronePowerplantSpec : DRONE_POWERPLANT_CATALOG, id = id);
 
 define_coded_enum! {
     /// Active or passive thermal dissipation & IR baffling package for a drone or UGV.
@@ -1819,20 +1795,6 @@ pub struct DroneCoolingSpec {
     pub lwir_signature_delta: i32,
     pub cost_usd: i32,
 }
-
-satya_engine_core::impl_catalog_logistics!(
-    DroneModuleSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
-satya_engine_core::impl_catalog_logistics!(
-    DroneOpticsSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
-satya_engine_core::impl_catalog_logistics!(DroneCoolingSpec, mass: mass_kg, cost: cost_usd);
 
 /// Canonical 4-entry Drone Cooling Catalog.
 pub const DRONE_COOLING_CATALOG: [DroneCoolingSpec; 4] = [
@@ -1874,7 +1836,7 @@ pub const DRONE_COOLING_CATALOG: [DroneCoolingSpec; 4] = [
     },
 ];
 
-impl_static_catalog!(DroneCoolingSystemKind => DroneCoolingSpec : DRONE_COOLING_CATALOG);
+impl_static_catalog!(DroneCoolingSystemKind => DroneCoolingSpec : DRONE_COOLING_CATALOG, id = id);
 
 define_coded_enum! {
     /// Drivetrain & artificial-muscle actuation suite, including MIT Media Lab EHD electrofluidic
@@ -1991,7 +1953,7 @@ pub const DRONE_ACTUATOR_CATALOG: [DroneActuatorSpec; 6] = [
     },
 ];
 
-impl_static_catalog!(DroneActuatorKind => DroneActuatorSpec : DRONE_ACTUATOR_CATALOG);
+impl_static_catalog!(DroneActuatorKind => DroneActuatorSpec : DRONE_ACTUATOR_CATALOG, id = id);
 
 /// Full engineering blueprint for a custom drone or UGV in the Equipment Builder.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -2009,9 +1971,21 @@ pub struct CustomDroneBlueprint {
     pub modules: Vec<DroneModuleId>,
     pub extra_armor_pr: i32,
     pub emp_hardened: bool,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for CustomDroneBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for CustomDroneBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Complete physical, endurance, thermal, RF, hardpoint, and cost evaluation for [`CustomDroneBlueprint`].

@@ -9,6 +9,7 @@ license.workspace = true
 satya-schema = { path = "../satya-schema" }
 satya-engine-core = { path = "../satya-engine-core" }
 satya-engine-character = { path = "../satya-engine-character" }
+satya-engine-survival = { path = "../satya-engine-survival" }
 satya-engine-combat = { path = "../satya-engine-combat" }
 satya-engine-tech = { path = "../satya-engine-tech" }
 serde.workspace = true

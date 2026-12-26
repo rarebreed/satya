@@ -471,13 +471,7 @@ pub fn AuthAndSessionGate() -> impl IntoView {
                                         name="ai_gm_provider"
                                         onchange="window.satyaAiGmProviderChanged()"
                                     >
-                                        {AI_GM_PROVIDER_OPTIONS
-                                            .iter()
-                                            .copied()
-                                            .map(|(val, label)| {
-                                                view! { <option value=val>{label}</option> }
-                                            })
-                                            .collect_view()}
+                                        {crate::views_header::render_ai_provider_options()}
                                     </select>
                                 </label>
                                 <label for="ai-gm-model-input">

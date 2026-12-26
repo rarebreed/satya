@@ -129,7 +129,7 @@ pub fn NotebookColumn() -> impl IntoView {
                 <div class="notebook-header">
                     <h2 class="notebook-header-title">"Features"</h2>
                     <div class="notebook-tabs" role="tablist" aria-label="Features">
-                        {satya_web::wasm_client::NotebookTab::ALL
+                        {satya_ui_core::NotebookTab::ALL
                             .into_iter()
                             .enumerate()
                             .map(|(idx, tab)| {
@@ -146,7 +146,7 @@ pub fn NotebookColumn() -> impl IntoView {
                                 };
                                 let onclick_js = format!("window.satyaSelectNotebookTab('{key}')");
                                 let initial_style =
-                                    (tab == satya_web::wasm_client::NotebookTab::Iggy)
+                                    (tab == satya_ui_core::NotebookTab::Iggy)
                                         .then_some("display: none");
                                 let icon_svg = tab.icon_svg();
                                 view! {
@@ -318,7 +318,7 @@ fn NotebookDicePane() -> impl IntoView {
                     </div>
                 </div>
                 <div class="dice-pair-swatches">
-                    {satya_web::wasm_client::DEFAULT_DICE_PAIR_PALETTE
+                    {satya_ui_core::DEFAULT_DICE_PAIR_PALETTE
                         .iter()
                         .copied()
                         .enumerate()
@@ -472,12 +472,13 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
                             id="model-render-mode"
                             onchange="window.satyaUpdate3dModelView()"
                         >
-                            <option value="wireframe_pbr">"Wireframe + PBR"</option>
-                            <option value="pbr">"Clean PBR Armor"</option>
-                            <option value="cel">"Cel-Shaded (Style C)"</option>
-                            <option value="cel_graphic_novel">"Cel-Shaded (Graphic Novel Ink)"</option>
-                            <option value="hit_zones">"Anatomical Hit Zones"</option>
-                            <option value="thermal">"Thermal / IR Sensor"</option>
+                            {satya_ui_core::DioramaShaderMode::ALL
+                                .iter()
+                                .map(|mode| {
+                                    let sel = matches!(*mode, satya_ui_core::DioramaShaderMode::WireframePbr);
+                                    view! { <option value=mode.as_str() selected=sel>{mode.label()}</option> }
+                                })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="model-lighting-mode">
@@ -486,11 +487,13 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
                             id="model-lighting-mode"
                             onchange="window.satyaUpdate3dModelView()"
                         >
-                            <option value="studio_matte">"Studio Matte"</option>
-                            <option value="daylight">"Outdoor Daylight"</option>
-                            <option value="dramatic_rim">"Dramatic Rim"</option>
-                            <option value="sunset">"Warm Sunset"</option>
-                            <option value="noir_night">"Noir Moonlight"</option>
+                            {satya_ui_core::DioramaLightingPreset::ALL
+                                .iter()
+                                .map(|preset| {
+                                    let sel = matches!(*preset, satya_ui_core::DioramaLightingPreset::StudioMatte);
+                                    view! { <option value=preset.as_str() selected=sel>{preset.label()}</option> }
+                                })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="model-tint-color">
@@ -548,7 +551,7 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
             <div
                 id="model-preview-stage"
                 class="model-preview-stage"
-                inner_html=satya_web::wasm_client::default_3d_model_stage_html()
+                inner_html=satya_ui_core::default_3d_model_stage_html()
             ></div>
         </div>
 
@@ -595,7 +598,7 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
             <div
                 id="char-sheet-stage-container"
                 class="char-sheet-stage-container"
-                inner_html=satya_web::wasm_client::default_character_sheet_html()
+                inner_html=satya_ui_core::default_character_sheet_html()
             ></div>
         </div>
 
@@ -631,7 +634,7 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
             <div
                 id="wizard-stage-container"
                 class="wizard-stage-container"
-                inner_html=satya_web::wasm_client::default_character_wizard_html()
+                inner_html=satya_ui_core::default_character_wizard_html()
             ></div>
         </div>
 
@@ -656,7 +659,7 @@ fn NotebookModelAndCharacterPanes() -> impl IntoView {
             <div
                 id="equip-builder-stage-container"
                 class="equip-builder-stage-container"
-                inner_html=satya_web::wasm_client::default_equipment_builder_html()
+                inner_html=satya_ui_core::default_equipment_builder_html()
             ></div>
         </div>
     }

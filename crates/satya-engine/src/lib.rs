@@ -69,6 +69,7 @@ pub use character_digest::*;
 pub use satya_engine_character::*;
 pub use satya_engine_combat::*;
 pub use satya_engine_core::*;
+pub use satya_engine_survival::*;
 pub use satya_engine_tech::*;
 // Explicitly disambiguate items defined in `primitives` and re-exported by sub-crates.
 pub use satya_engine_core::primitives::{
@@ -77,7 +78,3 @@ pub use satya_engine_core::primitives::{
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_domain;
-#[cfg(test)]
-mod tests_phase2;

@@ -28,7 +28,7 @@ use satya_maps::tactical_map_geom::prop_contains_point;
 use satya_schema::{
     EdgeSide, GenerateSessionMapRequest, GmMapUpdateRequest, MapFloorLevel, MapPointCm,
     MapPropPlacement, MapSurfaceFeature, MapWallEdge, MaterialClass, PropKind, SurfaceFeatureKind,
-    SurfaceShapeKind, WallEdgeKind, default_floor_badge, format_rgb_hex, parse_hex_rgb,
+    SurfaceShapeKind, default_floor_badge, format_rgb_hex, parse_hex_rgb,
 };
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -37,159 +37,31 @@ use wasm_bindgen::prelude::*;
 pub const MAX_EDITOR_UNDO: usize = 30;
 
 /// Selectable base ground pattern overrides for Editor Mode (`"texture_key"`, `"Label"`).
-pub const GROUND_OVERRIDE_OPTIONS: &[(&str, &str)] = &[
-    ("", "Theme Default (Auto)"),
-    ("grass_meadow", "Meadow Grass"),
-    ("grass_lush", "Lush Suburban Lawn"),
-    ("grass_dry", "Dry Field Grass"),
-    ("hardwood_plank", "Warm Hardwood Plank"),
-    ("hardwood_walnut", "Dark Walnut Hardwood"),
-    ("hardwood_ash", "Pale Ash Hardwood"),
-    ("clinical_vinyl", "Clinical Hospital Vinyl"),
-    ("linoleum_check", "Checkered Linoleum"),
-    ("terrazzo_stone", "Polished Terrazzo"),
-    ("ceramic_tile", "Ceramic Bath Tile"),
-    ("marble_floor", "Polished Marble"),
-    ("carpet_plush", "Plush Woven Carpet"),
-    ("concrete_slab", "Clean Concrete Slab"),
-    ("stained_concrete", "Stained Utility Concrete"),
-    ("asphalt_road", "Asphalt Roadway"),
-    ("herringbone_brick", "Herringbone Brick Pavers"),
-    ("flagstone_paver", "Flagstone Courtyard"),
-    ("server_raised_tile", "Server Room Raised Steel"),
-    ("wood_deck", "Timber Decking"),
-    ("packed_dirt", "Packed Dirt"),
-    ("gravel_shoal", "Natural Gravel"),
-];
+pub use satya_ui_core::map_ui::GROUND_OVERRIDE_OPTIONS;
 
-/// Primary tool modes in the interactive Battlemap Editor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum EditorTool {
-    #[default]
-    SelectMove,
-    AddProp,
-    PaintWall,
-    PaintSurface,
-    GroundStyle,
-    Erase,
+
+satya_schema::define_flexible_wire_enum! {
+    /// Primary tool modes in the interactive Battlemap Editor.
+    #[derive(Default)]
+    pub enum EditorTool {
+        #[default]
+        SelectMove => ("select", "Select / Move"),
+        AddProp => ("prop", "Add Prop"),
+        PaintWall => ("wall", "Paint Wall / Edge"),
+        PaintSurface => ("surface", "Paint Ground Surface"),
+        GroundStyle => ("ground", "Ground Style"),
+        Erase => ("erase", "Erase"),
+    }
 }
 
 impl EditorTool {
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::SelectMove => "select",
-            Self::AddProp => "prop",
-            Self::PaintWall => "wall",
-            Self::PaintSurface => "surface",
-            Self::GroundStyle => "ground",
-            Self::Erase => "erase",
-        }
-    }
-
-    #[must_use]
     pub fn parse_code(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "prop" => Self::AddProp,
-            "wall" => Self::PaintWall,
-            "surface" => Self::PaintSurface,
-            "ground" => Self::GroundStyle,
-            "erase" => Self::Erase,
-            _ => Self::SelectMove,
-        }
+        Self::from_code_str(raw).unwrap_or_default()
     }
 }
 
-/// Edge stroke kind for [`EditorTool::PaintWall`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum WallBrushMode {
-    #[default]
-    Wall,
-    DoorClosed,
-    DoorOpen,
-    Window,
-    FenceWood,
-    FenceWire,
-    LowWallStone,
-    StallPartition,
-    EraseEdge,
-}
-
-impl WallBrushMode {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Wall => "wall",
-            Self::DoorClosed => "door_closed",
-            Self::DoorOpen => "door_open",
-            Self::Window => "window",
-            Self::FenceWood => "fence_wood",
-            Self::FenceWire => "fence_wire",
-            Self::LowWallStone => "low_wall_stone",
-            Self::StallPartition => "stall_partition",
-            Self::EraseEdge => "erase",
-        }
-    }
-
-    #[must_use]
-    pub fn parse_code(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "door_closed" => Self::DoorClosed,
-            "door_open" => Self::DoorOpen,
-            "window" => Self::Window,
-            "fence_wood" => Self::FenceWood,
-            "fence_wire" => Self::FenceWire,
-            "low_wall_stone" => Self::LowWallStone,
-            "stall_partition" => Self::StallPartition,
-            "erase" => Self::EraseEdge,
-            _ => Self::Wall,
-        }
-    }
-
-    #[must_use]
-    pub const fn to_edge_kind(self) -> Option<WallEdgeKind> {
-        match self {
-            Self::Wall => Some(WallEdgeKind::Wall),
-            Self::DoorClosed => Some(WallEdgeKind::DoorClosed),
-            Self::DoorOpen => Some(WallEdgeKind::DoorOpen),
-            Self::Window => Some(WallEdgeKind::Window),
-            Self::FenceWood => Some(WallEdgeKind::FenceWood),
-            Self::FenceWire => Some(WallEdgeKind::FenceWire),
-            Self::LowWallStone => Some(WallEdgeKind::LowWallStone),
-            Self::StallPartition => Some(WallEdgeKind::StallPartition),
-            Self::EraseEdge => None,
-        }
-    }
-}
-
-/// Geometric drawing mode for [`EditorTool::PaintSurface`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SurfaceBrushShape {
-    #[default]
-    Rect,
-    Polygon,
-    Ribbon,
-}
-
-impl SurfaceBrushShape {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Rect => "rect",
-            Self::Polygon => "polygon",
-            Self::Ribbon => "ribbon",
-        }
-    }
-
-    #[must_use]
-    pub fn parse_code(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "polygon" => Self::Polygon,
-            "ribbon" => Self::Ribbon,
-            _ => Self::Rect,
-        }
-    }
-}
+pub use satya_ui_core::map_ui::{SurfaceBrushShape, WallBrushMode};
 
 /// Currently selected object or ground zone in Editor Mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

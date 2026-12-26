@@ -244,7 +244,7 @@ class TaskGateResolution:
 
 
 # ---------------------------------------------------------------------------
-# Core dice probabilities, cascading task params, combat pools & rules book (`lib.rs`)
+# Core dice probabilities, cascading task params, contested odds & progression (`dice_py.rs`)
 # ---------------------------------------------------------------------------
 
 def audit_canonical_lifepath_character(
@@ -252,7 +252,6 @@ def audit_canonical_lifepath_character(
     skill_id: str,
     target_level: int,
 ) -> dict[str, Any]: ...
-def build_martial_style(definition: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def center_distance_selection_pmf(
     pool_size: int,
     sides: int,
@@ -281,17 +280,123 @@ def compute_contested_cascade_odds(
     gm_over_tier_step: int = 4,
 ) -> dict[str, Any]: ...
 def compute_dual_skill_pool(skill_n1: int, skill_n2: int) -> int: ...
-def compute_effective_melee_reach(
-    hgt_m: float = 1.75,
-    kin: int = 10,
-    weapon_or_tech_reach_tier: int = 1,
-    elevation_diff_m: float = 0.0,
-) -> dict[str, Any]: ...
 def compute_lifepath_skill_progression(
     hours_studied: float,
     difficulty_multiplier: float = 1.0,
     instruction_quality: float = 1.0,
     aptitude_bonus: int = 0,
+) -> dict[str, Any]: ...
+def compute_social_dissonance_check(
+    argument_margin: int,
+    target_conviction: int,
+    evidence_tier: int,
+    shared_values_bonus: int = 0,
+    public_audience_pressure: int = 0,
+) -> dict[str, Any]: ...
+def compute_stats(pmf: Mapping[int, float]) -> DistributionStats: ...
+def compute_supporting_characteristic_shortfall_penalty(supporting_c: int, min_required_c: int) -> int: ...
+def convolve_pmfs(pmf_a: Mapping[int, float], pmf_b: Mapping[int, float]) -> dict[int, float]: ...
+def count_successes_pmf(
+    pool_size: int,
+    sides: int,
+    target_num: int,
+    roll_under: bool = True,
+    crit_on_one_double: bool = False,
+) -> dict[int, float]: ...
+def evaluate_cascade_roll(
+    skill_level: int,
+    control_c: int,
+    internal_mod: int,
+    external_mod: int,
+    pairs: Sequence[tuple[int, int]],
+    carry_mode: str | None = None,
+    botch_rule: str | None = None,
+) -> CascadeRollOutcome: ...
+def evaluate_complementary_setup_synergy(setup_total_successes: int, setup_signed_margin: int) -> ComplementarySynergyResult: ...
+def evaluate_educational_advancement_roll(
+    dis: int,
+    c_mental: int,
+    aptitude_domain: int,
+    school_quality_modifier_sqm: int,
+    pair1: tuple[int, int],
+    pair2: tuple[int, int],
+) -> dict[str, Any]: ...
+def evaluate_psyche_friction_check(
+    trait_code: str,
+    trait_score: int,
+    violates_high_pole: bool,
+    dis: int,
+    has_sere_training: bool,
+    delta_int: int,
+    delta_ext: int,
+    player_pairs: Sequence[tuple[int, int]],
+    gm_pair: tuple[int, int],
+) -> dict[str, Any]: ...
+def exploding_pool_keep_highest_pmf(
+    pool_size: int,
+    sides: int,
+    explode_min: int | None = None,
+    max_explosions: int = 4,
+) -> dict[int, float]: ...
+def median_gated_bimodal_pmf(
+    pool_size: int,
+    sides: int,
+    gate_tn: int,
+    roll_under: bool = False,
+) -> dict[int, float]: ...
+def multiplicative_pool_pmf(pool_size: int, sides: int) -> dict[int, float]: ...
+def normalize_pmf(pmf: Mapping[int, float]) -> dict[int, float]: ...
+def order_statistic_pmf(pool_size: int, sides: int, k_rank_from_lowest: int) -> dict[int, float]: ...
+def paired_list_cascade_pmfs(
+    num_pairs: int,
+    sides: int,
+    characteristic_c: int,
+    delta_over: int = 3,
+    delta_under: int = 3,
+    mode: str | None = None,
+    count_under_as_success: bool = False,
+    invert_feedback: bool = False,
+) -> tuple[dict[int, float], dict[int, float]]: ...
+def paired_list_signed_margin_pmfs(
+    num_pairs: int,
+    sides: int,
+    characteristic_c: int,
+    delta_over: int = 3,
+    delta_under: int = 3,
+    mode: str | None = None,
+    count_under_as_success: bool = True,
+    invert_feedback: bool = False,
+    botch_rule: str | None = None,
+    margin_aggregation: str | None = None,
+) -> SignedCascadeResult: ...
+def resolve_task_gate_and_tools(
+    gate_class: str = "class_a",
+    trained_skill_n: int = 0,
+    talent_or_parent_n: int = 0,
+    default_penalty_ext: int = 4,
+    tool_dependency: str = "none",
+    tool_tier: str = "standard_kit",
+    min_skill_n: int = 1,
+) -> TaskGateResolution: ...
+def single_die_pmf(sides: int, negative: bool = False) -> dict[int, float]: ...
+def single_exploding_die_pmf(
+    sides: int,
+    explode_min: int | None = None,
+    max_explosions: int = 4,
+) -> dict[int, float]: ...
+def sum_dice_pool_pmf(pos_dice: int, sides: int, neg_dice: int = 0) -> dict[int, float]: ...
+
+
+# ---------------------------------------------------------------------------
+# Combat tactical pools, triad evaluation, armor/health, movement & martial styles (`combat_py.rs`)
+# ---------------------------------------------------------------------------
+
+def build_martial_style(definition: Mapping[str, Any] | str) -> dict[str, Any]: ...
+def compute_effective_melee_reach(
+    hgt_m: float = 1.75,
+    kin: int = 10,
+    weapon_or_tech_reach_tier: int = 1,
+    elevation_diff_m: float = 0.0,
 ) -> dict[str, Any]: ...
 def compute_ooda_reset_pivot_ticks(
     d_cog: int,
@@ -301,13 +406,6 @@ def compute_ooda_reset_pivot_ticks(
     morale_state: str | None = None,
     is_unoriented_crisis: bool = False,
 ) -> int: ...
-def compute_social_dissonance_check(
-    argument_margin: int,
-    target_conviction: int,
-    evidence_tier: int,
-    shared_values_bonus: int = 0,
-    public_audience_pressure: int = 0,
-) -> dict[str, Any]: ...
 def compute_starting_tick(
     ooda: int,
     awareness_margin: int = 0,
@@ -319,8 +417,6 @@ def compute_starting_tick(
     morale_state: str | None = None,
     is_live_crisis_shock: bool = False,
 ) -> int: ...
-def compute_stats(pmf: Mapping[int, float]) -> DistributionStats: ...
-def compute_supporting_characteristic_shortfall_penalty(supporting_c: int, min_required_c: int) -> int: ...
 def compute_tactical_pool(
     spd: int = 10,
     for_stat: int = 10,
@@ -355,23 +451,6 @@ def compute_tactical_pool_envelope(
     weapon_reach: int = 2,
     opponent_reach: int = 2,
 ) -> dict[str, Any]: ...
-def convolve_pmfs(pmf_a: Mapping[int, float], pmf_b: Mapping[int, float]) -> dict[int, float]: ...
-def count_successes_pmf(
-    pool_size: int,
-    sides: int,
-    target_num: int,
-    roll_under: bool = True,
-    crit_on_one_double: bool = False,
-) -> dict[int, float]: ...
-def evaluate_cascade_roll(
-    skill_level: int,
-    control_c: int,
-    internal_mod: int,
-    external_mod: int,
-    pairs: Sequence[tuple[int, int]],
-    carry_mode: str | None = None,
-    botch_rule: str | None = None,
-) -> CascadeRollOutcome: ...
 def evaluate_combat_technique_triad(
     technique_id: str,
     tempo: int,
@@ -403,21 +482,12 @@ def evaluate_combat_technique_triad(
     opening_tier: str | None = None,
     martial_style: str | None = None,
 ) -> dict[str, Any]: ...
-def evaluate_complementary_setup_synergy(setup_total_successes: int, setup_signed_margin: int) -> ComplementarySynergyResult: ...
 def evaluate_custom_style_access(
     definition: Mapping[str, Any] | str,
     skill_n: int,
     technique_id: str,
     weapon_id: str | None = None,
     weapon_grip: str | None = None,
-) -> dict[str, Any]: ...
-def evaluate_educational_advancement_roll(
-    dis: int,
-    c_mental: int,
-    aptitude_domain: int,
-    school_quality_modifier_sqm: int,
-    pair1: tuple[int, int],
-    pair2: tuple[int, int],
 ) -> dict[str, Any]: ...
 def evaluate_health_fatigue_and_bleed(
     fatigue_level: int = 0,
@@ -435,17 +505,6 @@ def evaluate_movement_and_encumbrance(
     for_stat: int = 10,
     carried_mass_kg: float = 12.0,
     exo_offset_kg: float = 0.0,
-) -> dict[str, Any]: ...
-def evaluate_psyche_friction_check(
-    trait_code: str,
-    trait_score: int,
-    violates_high_pole: bool,
-    dis: int,
-    has_sere_training: bool,
-    delta_int: int,
-    delta_ext: int,
-    player_pairs: Sequence[tuple[int, int]],
-    gm_pair: tuple[int, int],
 ) -> dict[str, Any]: ...
 def evaluate_ranged_recoil_and_suppression(
     allocated_tempo: int,
@@ -492,48 +551,8 @@ def evaluate_two_component_action_cost(
     effective_cuf_n: int | None = None,
     is_unoriented_crisis: bool = False,
 ) -> dict[str, Any]: ...
-def exploding_pool_keep_highest_pmf(
-    pool_size: int,
-    sides: int,
-    explode_min: int | None = None,
-    max_explosions: int = 4,
-) -> dict[int, float]: ...
-def get_rules_chapter(chapter_id: str) -> RulesChapterDocument | None: ...
 def list_combat_techniques(domain: str | None = None, category: str | None = None) -> list[dict[str, Any]]: ...
 def list_martial_styles() -> list[dict[str, Any]]: ...
-def list_rules_chapters() -> list[RulesChapterSummary]: ...
-def median_gated_bimodal_pmf(
-    pool_size: int,
-    sides: int,
-    gate_tn: int,
-    roll_under: bool = False,
-) -> dict[int, float]: ...
-def multiplicative_pool_pmf(pool_size: int, sides: int) -> dict[int, float]: ...
-def normalize_pmf(pmf: Mapping[int, float]) -> dict[int, float]: ...
-def order_statistic_pmf(pool_size: int, sides: int, k_rank_from_lowest: int) -> dict[int, float]: ...
-def paired_list_cascade_pmfs(
-    num_pairs: int,
-    sides: int,
-    characteristic_c: int,
-    delta_over: int = 3,
-    delta_under: int = 3,
-    mode: str | None = None,
-    count_under_as_success: bool = False,
-    invert_feedback: bool = False,
-) -> tuple[dict[int, float], dict[int, float]]: ...
-def paired_list_signed_margin_pmfs(
-    num_pairs: int,
-    sides: int,
-    characteristic_c: int,
-    delta_over: int = 3,
-    delta_under: int = 3,
-    mode: str | None = None,
-    count_under_as_success: bool = True,
-    invert_feedback: bool = False,
-    botch_rule: str | None = None,
-    margin_aggregation: str | None = None,
-) -> SignedCascadeResult: ...
-def render_rules_markdown_to_html(markdown: str) -> str: ...
 def resolve_canonical_armor_impact(
     armor_index: int,
     damage_type: str,
@@ -549,23 +568,16 @@ def resolve_hit_location_d20(
 ) -> dict[str, Any]: ...
 def resolve_melee_engagement_beat(params: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def resolve_melee_wound(params: Mapping[str, Any] | str) -> dict[str, Any]: ...
-def resolve_task_gate_and_tools(
-    gate_class: str = "class_a",
-    trained_skill_n: int = 0,
-    talent_or_parent_n: int = 0,
-    default_penalty_ext: int = 4,
-    tool_dependency: str = "none",
-    tool_tier: str = "standard_kit",
-    min_skill_n: int = 1,
-) -> TaskGateResolution: ...
+
+
+# ---------------------------------------------------------------------------
+# Canonical 24-chapter Rules Book catalog, search & Markdown rendering (`rules_book_py.rs`)
+# ---------------------------------------------------------------------------
+
+def get_rules_chapter(chapter_id: str) -> RulesChapterDocument | None: ...
+def list_rules_chapters() -> list[RulesChapterSummary]: ...
+def render_rules_markdown_to_html(markdown: str) -> str: ...
 def search_rules_book(query: str, max_results: int = 5) -> list[RulesSearchHit]: ...
-def single_die_pmf(sides: int, negative: bool = False) -> dict[int, float]: ...
-def single_exploding_die_pmf(
-    sides: int,
-    explode_min: int | None = None,
-    max_explosions: int = 4,
-) -> dict[int, float]: ...
-def sum_dice_pool_pmf(pos_dice: int, sides: int, neg_dice: int = 0) -> dict[int, float]: ...
 
 
 # ---------------------------------------------------------------------------

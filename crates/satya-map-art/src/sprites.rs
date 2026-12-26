@@ -1,14 +1,14 @@
 //! # Painted Top-Down Battlemap Prop Sprite Registry (`map_2d_art_sprites`)
 //!
-//! Maps `159` discrete [`PropKind`] placements onto alpha-matted top-down WebP sprites (`3`
-//! deterministic visual variants each = `477` assets) served from `/assets/sprites/props/*.webp`
+//! Maps `163` discrete [`PropKind`] placements onto alpha-matted top-down WebP sprites (`3`
+//! deterministic visual variants each = `489` assets) served from `/assets/sprites/props/*.webp`
 //! when [`BattlemapTextureMode::Painted`] is active. Stretchable modular props tile horizontally
 //! across longer runs, while [`BattlemapTextureMode::ProceduralVector`], custom GM `tint_rgb`
 //! overrides, terrain ribbons, and overhead canopies fall back cleanly to procedural SVG glyphs.
 
 use std::fmt::Write as _;
 
-use satya_maps::map_dressing::prop_spec;
+use satya_maps_core::map_dressing::prop_spec;
 use satya_schema::{MapPropPlacement, PropKind};
 
 use crate::props::battlemap_mix_u64;
@@ -29,9 +29,10 @@ pub struct PropSpriteSpec {
 }
 
 macro_rules! prop_sprite_specs {
-    ($($kind:ident => $stem:literal ($w:literal x $h:literal $(, tile=$tile:literal)?));+ $(;)?) => {
-        /// Complete `140`-prop × `3`-variant (`420` WebP sprites) registry synchronized with
-        /// `src/satya_ml/texture_gen/prop_catalog.py`.
+    ($($kind:ident => $stem:literal $(($w:literal x $h:literal))?);+ $(;)?) => {
+        /// Complete `163`-prop × `3`-variant (`489` WebP sprites) registry synchronized with
+        /// `src/satya_ml/texture_gen/prop_catalog.py`. Cell dims and tiling derive from
+        /// `prop_spec(kind)`, except where the baked WebP tile intentionally uses a custom aspect.
         pub const BATTLEMAP_PROP_SPRITE_SPECS: &[PropSpriteSpec] = &[
             $(PropSpriteSpec {
                 kind: PropKind::$kind,
@@ -40,192 +41,196 @@ macro_rules! prop_sprite_specs {
                     concat!($stem, "_v1.webp"),
                     concat!($stem, "_v2.webp"),
                 ],
-                base_w_cells: $w,
-                base_h_cells: $h,
-                tile_along_width: prop_sprite_specs!(@tile $($tile)?),
+                base_w_cells: prop_sprite_specs!(@w $kind $($w)?),
+                base_h_cells: prop_sprite_specs!(@h $kind $($h)?),
+                tile_along_width: prop_spec(PropKind::$kind).stretchable,
             }),+
         ];
     };
-    (@tile $t:literal) => { $t };
-    (@tile) => { false };
+    (@w $kind:ident $w:literal) => { $w };
+    (@w $kind:ident) => { prop_spec(PropKind::$kind).base_w_cells() };
+    (@h $kind:ident $h:literal) => { $h };
+    (@h $kind:ident) => { prop_spec(PropKind::$kind).base_h_cells() };
 }
 
 prop_sprite_specs! {
     // --- Batch 1: Pilot Clinic & Vault Pack (12) ---
-    HospitalBed => "hospital_bed" (2 x 1);
-    Gurney => "gurney" (1 x 2);
-    SurgicalTable => "surgical_table" (2 x 1);
-    ImagingScanner => "imaging_scanner" (2 x 2);
-    NurseStation => "nurse_station" (3 x 2, tile=true);
-    TelemetryMonitor => "telemetry_monitor" (1 x 1);
-    LinenCart => "linen_cart" (2 x 1);
-    BiohazardBin => "biohazard_bin" (1 x 1);
-    CryoComputeCluster => "cryo_compute_cluster" (2 x 1);
-    BioServerVat => "bio_server_vat" (1 x 1);
-    DieselGenerator => "diesel_generator" (2 x 1);
-    UtilityVan => "utility_van" (2 x 5);
+    HospitalBed => "hospital_bed";
+    Gurney => "gurney";
+    SurgicalTable => "surgical_table";
+    ImagingScanner => "imaging_scanner";
+    NurseStation => "nurse_station";
+    TelemetryMonitor => "telemetry_monitor";
+    LinenCart => "linen_cart";
+    BiohazardBin => "biohazard_bin";
+    CryoComputeCluster => "cryo_compute_cluster";
+    BioServerVat => "bio_server_vat";
+    DieselGenerator => "diesel_generator";
+    UtilityVan => "utility_van";
     // --- Batch 2: Clinic Lobby, Wards, Labs, Vault & Exterior (12) ---
-    Cot => "cot" (1 x 2);
-    LabBench => "lab_bench" (2 x 1, tile=true);
-    FumeHood => "fume_hood" (2 x 1);
-    AirGappedTerminal => "air_gapped_terminal" (1 x 1);
-    BiometricTurnstile => "biometric_turnstile" (2 x 1);
-    WaterPurifierKiosk => "water_purifier_kiosk" (1 x 1);
-    BatteryBankWall => "battery_bank_wall" (2 x 1, tile=true);
-    ReclinerChair => "recliner_chair" (1 x 1);
-    Desk => "desk" (2 x 1);
-    SteelShelving => "steel_shelving" (2 x 1);
-    Dumpster => "dumpster" (2 x 1);
-    AcUnit => "ac_unit" (1 x 1);
+    Cot => "cot";
+    LabBench => "lab_bench";
+    FumeHood => "fume_hood";
+    AirGappedTerminal => "air_gapped_terminal";
+    BiometricTurnstile => "biometric_turnstile";
+    WaterPurifierKiosk => "water_purifier_kiosk";
+    BatteryBankWall => "battery_bank_wall";
+    ReclinerChair => "recliner_chair";
+    Desk => "desk";
+    SteelShelving => "steel_shelving";
+    Dumpster => "dumpster";
+    AcUnit => "ac_unit";
     // --- Batch 3: Living & Bedroom (16) ---
-    Sofa => "sofa" (3 x 1);
-    Loveseat => "loveseat" (2 x 1);
-    Armchair => "armchair" (1 x 1);
-    CoffeeTable => "coffee_table" (2 x 1);
-    Rug => "rug" (3 x 2);
-    RunnerRug => "runner_rug" (2 x 1, tile=true);
-    RoundRug => "round_rug" (2 x 2);
-    DiningTable => "dining_table" (2 x 2);
-    RoundTable => "round_table" (2 x 1);
-    Bed => "bed" (2 x 2);
-    SingleBed => "single_bed" (1 x 2);
-    Bookshelf => "bookshelf" (2 x 1);
-    Wardrobe => "wardrobe" (2 x 1);
-    Nightstand => "nightstand" (1 x 1);
-    Dresser => "dresser" (2 x 1);
-    TvStand => "tv_stand" (2 x 1, tile=true);
+    Sofa => "sofa";
+    Loveseat => "loveseat";
+    Armchair => "armchair";
+    CoffeeTable => "coffee_table";
+    Rug => "rug";
+    RunnerRug => "runner_rug";
+    RoundRug => "round_rug";
+    DiningTable => "dining_table";
+    RoundTable => "round_table";
+    Bed => "bed";
+    SingleBed => "single_bed";
+    Bookshelf => "bookshelf";
+    Wardrobe => "wardrobe";
+    Nightstand => "nightstand";
+    Dresser => "dresser";
+    TvStand => "tv_stand";
     // --- Batch 4: Kitchen, Bath & Bar (17) ---
-    KitchenCounter => "kitchen_counter" (1 x 1, tile=true);
-    Stove => "stove" (1 x 1);
-    Fridge => "fridge" (1 x 1);
-    BarCounter => "bar_counter" (2 x 1, tile=true);
-    BackBarShelf => "back_bar_shelf" (1 x 1, tile=true);
-    BarStool => "bar_stool" (1 x 1);
-    PoolTable => "pool_table" (3 x 2);
-    Jukebox => "jukebox" (1 x 1);
-    Booth => "booth" (2 x 2);
-    Bathtub => "bathtub" (2 x 1);
-    Toilet => "toilet" (1 x 1);
-    BathroomSink => "bathroom_sink" (1 x 1, tile=true);
-    ShowerStall => "shower_stall" (1 x 1);
-    SpaBath => "spa_bath" (2 x 2);
-    LinenCloset => "linen_closet" (1 x 1);
-    WasherDryer => "washer_dryer" (2 x 1);
-    Stereo => "stereo" (1 x 1, tile=true);
+    KitchenCounter => "kitchen_counter";
+    Stove => "stove";
+    Fridge => "fridge";
+    // Baked 512x256 modular tile spans 2x1 cells for crisper high-res counter detail.
+    BarCounter => "bar_counter" (2 x 1);
+    BackBarShelf => "back_bar_shelf";
+    BarStool => "bar_stool";
+    PoolTable => "pool_table";
+    Jukebox => "jukebox";
+    Booth => "booth";
+    Bathtub => "bathtub";
+    Toilet => "toilet";
+    BathroomSink => "bathroom_sink";
+    ShowerStall => "shower_stall";
+    SpaBath => "spa_bath";
+    LinenCloset => "linen_closet";
+    WasherDryer => "washer_dryer";
+    Stereo => "stereo";
     // --- Batch 5: Office, Clutter, Clinical & Vertical Portals (16) ---
-    DeskL => "desk_l" (2 x 2);
-    DeskT => "desk_t" (3 x 2);
-    DeskLamp => "desk_lamp" (1 x 1);
-    StandingLamp => "standing_lamp" (1 x 1);
-    DeskClutter => "desk_clutter" (1 x 1);
-    FilingCabinet => "filing_cabinet" (1 x 1, tile=true);
-    WaterCooler => "water_cooler" (1 x 1);
-    FireExtinguisher => "fire_extinguisher" (1 x 1);
-    TrashCan => "trash_can" (1 x 1);
-    FloorClothes => "floor_clothes" (1 x 1);
-    FloorToys => "floor_toys" (1 x 1);
-    MedicalCounter => "medical_counter" (1 x 1, tile=true);
-    PrivacyCurtain => "privacy_curtain" (2 x 1, tile=true);
-    Stairwell => "stairwell" (2 x 3);
-    ElevatorCar => "elevator_car" (2 x 2);
-    ServiceElevator => "service_elevator" (3 x 2);
+    DeskL => "desk_l";
+    DeskT => "desk_t";
+    DeskLamp => "desk_lamp";
+    StandingLamp => "standing_lamp";
+    DeskClutter => "desk_clutter";
+    FilingCabinet => "filing_cabinet";
+    WaterCooler => "water_cooler";
+    FireExtinguisher => "fire_extinguisher";
+    TrashCan => "trash_can";
+    FloorClothes => "floor_clothes";
+    FloorToys => "floor_toys";
+    MedicalCounter => "medical_counter";
+    PrivacyCurtain => "privacy_curtain";
+    Stairwell => "stairwell";
+    ElevatorCar => "elevator_car";
+    ServiceElevator => "service_elevator";
     // --- Batch 6: Lab, Retail & Industrial (18) ---
-    SolderingStation => "soldering_station" (2 x 1);
-    TestBench => "test_bench" (2 x 1);
-    Printer3dStation => "printer3d_station" (2 x 1);
-    AirCompressor => "air_compressor" (1 x 1);
-    CncMill => "cnc_mill" (3 x 2);
-    ServerRack => "server_rack" (1 x 1, tile=true);
-    DisplayRack => "display_rack" (2 x 1, tile=true);
-    CheckoutCounter => "checkout_counter" (2 x 1, tile=true);
-    MallKiosk => "mall_kiosk" (3 x 2);
-    ConveyorBelt => "conveyor_belt" (3 x 1, tile=true);
-    IndustrialPress => "industrial_press" (2 x 2);
-    PalletRack => "pallet_rack" (3 x 1, tile=true);
-    Forklift => "forklift" (2 x 1);
-    ShippingContainer => "shipping_container" (6 x 2, tile=true);
-    WoodCrate => "wood_crate" (1 x 1);
-    DrumCluster => "drum_cluster" (1 x 1);
-    StructuralPillar => "structural_pillar" (1 x 1);
-    ElevatedCatwalk => "elevated_catwalk" (1 x 1, tile=true);
+    SolderingStation => "soldering_station";
+    TestBench => "test_bench";
+    Printer3dStation => "printer3d_station";
+    AirCompressor => "air_compressor";
+    CncMill => "cnc_mill";
+    ServerRack => "server_rack";
+    DisplayRack => "display_rack";
+    CheckoutCounter => "checkout_counter";
+    MallKiosk => "mall_kiosk";
+    ConveyorBelt => "conveyor_belt";
+    IndustrialPress => "industrial_press";
+    PalletRack => "pallet_rack";
+    Forklift => "forklift";
+    ShippingContainer => "shipping_container";
+    WoodCrate => "wood_crate";
+    DrumCluster => "drum_cluster";
+    StructuralPillar => "structural_pillar";
+    ElevatedCatwalk => "elevated_catwalk";
     // --- Batch 7: Outdoor, Vehicles & Infrastructure (23) ---
-    Car => "car" (2 x 5);
-    JerseyBarrier => "jersey_barrier" (2 x 1, tile=true);
-    ParkBench => "park_bench" (2 x 1);
-    PicnicTable => "picnic_table" (2 x 2);
-    Planter => "planter" (1 x 1);
-    PlanterTable => "planter_table" (2 x 1, tile=true);
-    CropRow => "crop_row" (3 x 1, tile=true);
-    Hedge => "hedge" (1 x 1, tile=true);
-    Bush => "bush" (1 x 1);
-    Boulder => "boulder" (2 x 1);
-    FallenLog => "fallen_log" (3 x 1);
-    SmallFountain => "small_fountain" (1 x 1);
-    MediumFountain => "medium_fountain" (2 x 2);
-    LargeFountain => "large_fountain" (3 x 3);
-    BbqGrill => "bbq_grill" (1 x 1);
-    GardenShed => "garden_shed" (3 x 2);
-    HotTub => "hot_tub" (2 x 2);
-    GarbagePile => "garbage_pile" (2 x 1);
-    StreetDebris => "street_debris" (2 x 1, tile=true);
-    BrownstoneStoop => "brownstone_stoop" (2 x 2);
-    SecurityCameraMast => "security_camera_mast" (1 x 1);
-    DroneDockPad => "drone_dock_pad" (2 x 2);
-    HvTransformer => "hv_transformer" (2 x 2);
+    Car => "car";
+    JerseyBarrier => "jersey_barrier";
+    ParkBench => "park_bench";
+    PicnicTable => "picnic_table";
+    Planter => "planter";
+    PlanterTable => "planter_table";
+    CropRow => "crop_row";
+    Hedge => "hedge";
+    Bush => "bush";
+    Boulder => "boulder";
+    FallenLog => "fallen_log";
+    SmallFountain => "small_fountain";
+    MediumFountain => "medium_fountain";
+    LargeFountain => "large_fountain";
+    BbqGrill => "bbq_grill";
+    GardenShed => "garden_shed";
+    HotTub => "hot_tub";
+    GarbagePile => "garbage_pile";
+    StreetDebris => "street_debris";
+    BrownstoneStoop => "brownstone_stoop";
+    SecurityCameraMast => "security_camera_mast";
+    DroneDockPad => "drone_dock_pad";
+    HvTransformer => "hv_transformer";
     // --- Batch 8: Cafe, Restaurant & Retail (10) ---
-    EspressoCounter => "espresso_counter" (2 x 1, tile=true);
-    CommercialPrepTable => "commercial_prep_table" (2 x 1, tile=true);
-    CommercialGrillHood => "commercial_grill_hood" (2 x 1);
-    PatioUmbrellaTable => "patio_umbrella_table" (2 x 2);
-    BuffetCounter => "buffet_counter" (2 x 1, tile=true);
-    RefrigeratedDisplayCase => "refrigerated_display_case" (2 x 1, tile=true);
-    ClothingRack => "clothing_rack" (2 x 1, tile=true);
-    PharmacyCounter => "pharmacy_counter" (2 x 1, tile=true);
-    VendingMachine => "vending_machine" (1 x 1);
-    AtmKiosk => "atm_kiosk" (1 x 1);
+    EspressoCounter => "espresso_counter";
+    CommercialPrepTable => "commercial_prep_table";
+    CommercialGrillHood => "commercial_grill_hood";
+    PatioUmbrellaTable => "patio_umbrella_table";
+    BuffetCounter => "buffet_counter";
+    RefrigeratedDisplayCase => "refrigerated_display_case";
+    ClothingRack => "clothing_rack";
+    PharmacyCounter => "pharmacy_counter";
+    VendingMachine => "vending_machine";
+    AtmKiosk => "atm_kiosk";
     // --- Batch 9: Industrial, Farm & Conservatory (8) ---
-    RoboticAssemblyArm => "robotic_assembly_arm" (2 x 2);
-    ToolChestWorkbench => "tool_chest_workbench" (2 x 1);
-    CargoPallet => "cargo_pallet" (1 x 1);
-    ElectricalSwitchgear => "electrical_switchgear" (2 x 1, tile=true);
-    Tractor => "tractor" (2 x 3);
-    HayBaleStack => "hay_bale_stack" (2 x 1);
-    LivestockTrough => "livestock_trough" (2 x 1);
-    ConservatorySpecimenIsland => "conservatory_specimen_island" (2 x 2);
+    RoboticAssemblyArm => "robotic_assembly_arm";
+    ToolChestWorkbench => "tool_chest_workbench";
+    CargoPallet => "cargo_pallet";
+    ElectricalSwitchgear => "electrical_switchgear";
+    Tractor => "tractor";
+    HayBaleStack => "hay_bale_stack";
+    LivestockTrough => "livestock_trough";
+    ConservatorySpecimenIsland => "conservatory_specimen_island";
     // --- Batch 10: Sci-Fi, Office & Streetscape (8) ---
-    CommandConsole => "command_console" (2 x 1, tile=true);
-    EvaSuitLocker => "eva_suit_locker" (2 x 1, tile=true);
-    SciFiCargoPod => "scifi_cargo_pod" (2 x 1);
-    HullDebris => "hull_debris" (2 x 1);
-    ConferenceTable => "conference_table" (3 x 2);
-    CopyMachine => "copy_machine" (1 x 1);
-    StreetLamp => "street_lamp" (1 x 1);
-    BusShelter => "bus_shelter" (3 x 1);
+    CommandConsole => "command_console";
+    EvaSuitLocker => "eva_suit_locker";
+    SciFiCargoPod => "scifi_cargo_pod";
+    HullDebris => "hull_debris";
+    ConferenceTable => "conference_table";
+    CopyMachine => "copy_machine";
+    StreetLamp => "street_lamp";
+    BusShelter => "bus_shelter";
     // --- Batch 11: Restroom Suites, Restaurants, Pickup Truck & Livestock (17) ---
-    Urinal => "urinal" (1 x 1);
-    ChangingTable => "changing_table" (1 x 1);
-    SnackVendingMachine => "snack_vending_machine" (1 x 1);
-    FastFoodCounter => "fast_food_counter" (3 x 1, tile=true);
-    SodaFountain => "soda_fountain" (2 x 1);
-    DriveThruMenuBoard => "drive_thru_menu_board" (2 x 1);
-    HostStand => "host_stand" (1 x 1);
-    DeepFryerStation => "deep_fryer_station" (2 x 1);
-    PickupTruck => "pickup_truck" (2 x 5);
-    Horse => "horse" (2 x 1);
-    Cow => "cow" (2 x 1);
-    Pig => "pig" (1 x 1);
-    Chicken => "chicken" (1 x 1);
-    Goat => "goat" (1 x 1);
-    Dog => "dog" (1 x 1);
-    Silo => "silo" (3 x 3);
-    Wheelbarrow => "wheelbarrow" (1 x 1);
+    Urinal => "urinal";
+    ChangingTable => "changing_table";
+    SnackVendingMachine => "snack_vending_machine";
+    FastFoodCounter => "fast_food_counter";
+    SodaFountain => "soda_fountain";
+    DriveThruMenuBoard => "drive_thru_menu_board";
+    HostStand => "host_stand";
+    DeepFryerStation => "deep_fryer_station";
+    PickupTruck => "pickup_truck";
+    Horse => "horse";
+    Cow => "cow";
+    Pig => "pig";
+    Chicken => "chicken";
+    Goat => "goat";
+    Dog => "dog";
+    Silo => "silo";
+    Wheelbarrow => "wheelbarrow";
     // --- Batch 12: Indoor & Bathroom Trash Cans (2) ---
-    IndoorTrashCan => "indoor_trash_can" (1 x 1);
-    BathroomTrashCan => "bathroom_trash_can" (1 x 1);
+    IndoorTrashCan => "indoor_trash_can";
+    BathroomTrashCan => "bathroom_trash_can";
     // --- Batch 13: Urban CQB Stairwell, Fire Escape & Utility Props (4) ---
-    SwitchbackStairwell => "switchback_stairwell" (2 x 2);
-    FireEscapeStairs => "fire_escape_stairs" (2 x 1);
-    WiringJunctionBox => "wiring_junction_box" (1 x 1);
+    SwitchbackStairwell => "switchback_stairwell";
+    FireEscapeStairs => "fire_escape_stairs";
+    WiringJunctionBox => "wiring_junction_box";
+    // Baked 512x256 asset matches 2x1 aspect ratio cleanly on the 2x2m clearance footprint.
     PadTransformer => "pad_transformer" (2 x 1);
 }
 

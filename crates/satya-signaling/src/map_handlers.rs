@@ -13,7 +13,7 @@ use axum::{
 use satya_maps::map_narrative_manifest::evaluate_passive_movement_perceptions;
 use satya_maps::tactical_map::build_procedural_map_request;
 use satya_maps::tactical_map_geom::resolve_token_destination_cm;
-pub(crate) use satya_maps::tactical_map_ops::{
+pub use satya_maps::tactical_map_ops::{
     ensure_vector_map_ready, find_target_floor_portal_center_cm, is_near_vertical_portal,
 };
 use satya_schema::{

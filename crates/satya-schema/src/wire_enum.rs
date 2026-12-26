@@ -40,6 +40,15 @@ pub trait CodedEnum: Copy + Eq + 'static {
     fn label(self) -> &'static str;
 
     fn from_code_str(raw: &str) -> Option<Self>;
+
+    /// Parses `raw` case-insensitively, falling back to `Self::default()` when unrecognized.
+    #[must_use]
+    fn from_code_str_or_default(raw: &str) -> Self
+    where
+        Self: Default,
+    {
+        Self::from_code_str(raw).unwrap_or_default()
+    }
 }
 
 /// Generates the shared `ALL`, `as_str`, `code`, `label`, `from_code_str`, `CodedEnum`,
@@ -130,6 +139,25 @@ macro_rules! __impl_wire_enum_common {
 macro_rules! define_wire_enum {
     (
         $(#[$meta:meta])*
+        pub enum $Name:ident {
+            $(
+                $(#[$vmeta:meta])*
+                $Variant:ident => ($code:literal, $label:literal $(, aliases: [$($alias:literal),* $(,)?])?)
+            ),+ $(,)?
+        }
+    ) => {
+        $crate::define_wire_enum! {
+            $(#[$meta])*
+            pub enum $Name [count = 0usize $(+ { let _ = stringify!($Variant); 1usize })+] {
+                $(
+                    $(#[$vmeta])*
+                    $Variant => ($code, $label $(, aliases: [$($alias),*])?)
+                ),+
+            }
+        }
+    };
+    (
+        $(#[$meta:meta])*
         pub enum $Name:ident [count = $Count:expr] {
             $(
                 $(#[$vmeta:meta])*
@@ -162,6 +190,25 @@ macro_rules! define_wire_enum {
 macro_rules! define_flexible_wire_enum {
     (
         $(#[$meta:meta])*
+        pub enum $Name:ident {
+            $(
+                $(#[$vmeta:meta])*
+                $Variant:ident => ($code:literal, $label:literal $(, aliases: [$($alias:literal),* $(,)?])?)
+            ),+ $(,)?
+        }
+    ) => {
+        $crate::define_flexible_wire_enum! {
+            $(#[$meta])*
+            pub enum $Name [count = 0usize $(+ { let _ = stringify!($Variant); 1usize })+] {
+                $(
+                    $(#[$vmeta])*
+                    $Variant => ($code, $label $(, aliases: [$($alias),*])?)
+                ),+
+            }
+        }
+    };
+    (
+        $(#[$meta:meta])*
         pub enum $Name:ident [count = $Count:expr] {
             $(
                 $(#[$vmeta:meta])*
@@ -184,17 +231,17 @@ macro_rules! define_flexible_wire_enum {
             }
         }
 
-        impl serde::Serialize for $Name {
-            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        impl $crate::__serde::Serialize for $Name {
+            fn serialize<S: $crate::__serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.serialize_str(self.code())
             }
         }
 
-        impl<'de> serde::Deserialize<'de> for $Name {
-            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        impl<'de> $crate::__serde::Deserialize<'de> for $Name {
+            fn deserialize<D: $crate::__serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let raw = String::deserialize(deserializer)?;
                 Self::from_code_str(&raw).ok_or_else(|| {
-                    serde::de::Error::custom($crate::wire_enum::ParseWireEnumError::for_enum::<Self>(
+                    $crate::__serde::de::Error::custom($crate::wire_enum::ParseWireEnumError::for_enum::<Self>(
                         stringify!($Name),
                         &raw,
                     ))

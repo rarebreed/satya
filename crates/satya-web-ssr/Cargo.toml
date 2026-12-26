@@ -8,17 +8,18 @@ license.workspace = true
 [features]
 default = []
 # Enables quick-fill demo account buttons on the login card for local development only (never enabled in prod).
-demo-accounts = ["satya-web/demo-accounts"]
+demo-accounts = ["satya-ui-core/demo-accounts"]
 
 [dependencies]
-satya-web = { path = "../satya-web" }
-satya-map-art = { path = "../satya-map-art" }
-satya-3d-assets = { path = "../satya-3d-assets" }
+satya-ui-core = { path = "../satya-ui-core" }
 satya-schema = { path = "../satya-schema" }
 satya-rules-book = { path = "../satya-rules-book" }
 satya-engine = { path = "../satya-engine" }
-satya-maps = { path = "../satya-maps" }
+satya-maps-core = { path = "../satya-maps-core" }
 satya-campaign = { path = "../satya-campaign" }
 leptos.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+satya-web = { path = "../satya-web" }

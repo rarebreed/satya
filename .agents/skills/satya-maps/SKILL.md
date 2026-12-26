@@ -11,15 +11,15 @@ description: >-
 
 # Satya Continuous Metric Tactical Maps & Prop Sprite Pipeline (`satya-maps`)
 
-Use alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever modifying [`crates/satya-maps`](../../../crates/satya-maps), battlemap art in [`crates/satya-web`](../../../crates/satya-web), or battlemap sprite/texture tooling in [`src/satya_ml/texture_gen/`](../../../src/satya_ml/texture_gen).
+Use alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) whenever modifying [`crates/satya-maps-core`](../../../crates/satya-maps-core), [`crates/satya-maps-gen`](../../../crates/satya-maps-gen), [`crates/satya-maps`](../../../crates/satya-maps), battlemap art in [`crates/satya-map-art`](../../../crates/satya-map-art), or battlemap sprite/texture tooling in [`src/satya_ml/texture_gen/`](../../../src/satya_ml/texture_gen).
 
 ---
 
-## 1. Module Map (`crates/satya-maps/src/`)
+## 1. Module Map (`satya-maps-core` + `satya-maps-gen` + thin `satya-maps` facade)
 
-- **Spatial Core & Ballistics**: `tactical_map.rs` (procedural sectors, `evaluate_los_continuous`, `compute_reachable_continuous`), `tactical_map_{geom,inspect,edges,reach,spatial}.rs`, `map_dressing.rs`, `map_surface_{geom,queries}.rs`, `barrier_ballistics.rs`.
-- **Procedural Sector Generators**: `map_interior_{gen,topologies}.rs`, `map_home_floorplan.rs`, `map_room_furnish.rs`, `map_outdoor_{gen,natural}.rs`, `map_estate_grammars.rs`, `map_sector_{gen,scifi}.rs`, `map_urban_grammars.rs`, `map_gen_{residential,commercial,zoning,civic_retail,agro_industrial,awakened}.rs`, `map_pool_spa_gen.rs`.
-- **Continuation, World Graph & Narrative**: `map_continuation*.rs`, `map_world_{graph,transitions}.rs`, `map_narrative_manifest.rs` (`prop_semantic_zone`, `SectorNarrativeManifest`, `evaluate_passive_movement_perceptions`).
+- **Spatial Core, Floor Themes & Ballistics (`crates/satya-maps-core/src/`)**: `tactical_map.rs` (`build_procedural_map_request`, `evaluate_los_continuous`, `compute_reachable_continuous`), `tactical_map_{geom,inspect,edges,reach,spatial}.rs`, `map_dressing.rs` (`PROP_CATALOG`), `map_theme.rs` (`BATTLEMAP_ART_THEMES`, `BATTLEMAP_TEXTURE_SPECS`), `map_surface_{geom,queries}.rs`, `barrier_ballistics.rs`.
+- **Procedural Sector Generators, Continuation & Narrative (`crates/satya-maps-gen/src/`)**: `map_interior_{gen,topologies}.rs`, `map_home_floorplan.rs`, `map_room_furnish.rs`, `map_outdoor_{gen,natural}.rs`, `map_estate_grammars.rs`, `map_sector_{gen,scifi}.rs`, `map_urban_grammars.rs`, `map_gen_{residential,commercial,zoning,civic_retail,agro_industrial,awakened}.rs`, `map_pool_spa_gen.rs`, `map_continuation*.rs`, `map_world_{graph,transitions}.rs`, `map_narrative_manifest.rs` (`prop_semantic_zone`, `SectorNarrativeManifest`, `evaluate_passive_movement_perceptions`).
+- **`crates/satya-maps`**: Backward-compatible thin facade re-exporting `satya-maps-core` + `satya-maps-gen` (keep `satya-maps-gen` out of normal dependencies of `satya-map-art`, `satya-3d-*`, `satya-campaign`, and `satya-session-store`).
 
 ---
 
@@ -52,29 +52,29 @@ Use alongside [`satya-rust-workspace`](../satya-rust-workspace/SKILL.md) wheneve
 - **Placement Clearance & Multi-Floor Test Invariants**:
   - Inset multi-cell props by their full `w_cells`/`h_cells` before interior partitions (`x <= wall_x - w_cells`) so they aren't silently dropped by `try_push_prop`. Keep wide promenade props (`BusShelter`, `PatioUmbrellaTable`) clear of neighbors.
   - Keep exterior props clear of spawn pads (`(2.5, h/2 ± 0.5)` and `(w - 2.5, h/2 + 0.5..+1.5)`) and keep non-vehicle street props off `AsphaltRoad` (`Car | UtilityVan | JerseyBarrier` only, except `DockingBay`'s indoor apron) via `SurfaceAllowance::EXTERIOR_OFF_ROAD` or `try_place_off_road_cm`.
-  - Check `1F` connectivity via `all_walkable_areas_connected`, check enclosed `B1`/`2F` levels via `floor_lot_connected`, and assert scale-appropriate minimum prop counts + required theme props in `crates/satya-maps/src/tests_tactical_map.rs`.
+  - Check `1F` connectivity via `all_walkable_areas_connected`, check enclosed `B1`/`2F` levels via `floor_lot_connected`, and assert scale-appropriate minimum prop counts + required theme props in `crates/satya-maps-gen/src/tests_tactical_map.rs`.
 
 ---
 
 ## 4. Full-Stack Checklist for New `PropKind`s, Sprites & WebP Textures
 
 1. **Schema (`crates/satya-schema/src/tactical_map_dressing_dto.rs`)**: Append variant to `PropKind` via `define_wire_enum!` and update `[count = N]` + `PropKind::ALL.len()`. Ensure `serde` `SCREAMING_SNAKE_CASE` matches the primary code across digit/acronym boundaries (e.g. `Printer3dStation` → `"PRINTER3D_STATION"`, `SciFiCargoPod` → `"SCI_FI_CARGO_POD"`).
-2. **Engine Catalog & Narrative (`crates/satya-maps`)**: Append matching `PropSpec` in identical enum order to `PROP_CATALOG` (`map_dressing.rs`), and add the variant to `prop_semantic_zone` (`map_narrative_manifest.rs`).
-3. **2D SVG, 3D Mesh & Editor Palette (`crates/satya-web/src/wasm_client/`)**: Add 2D fallback SVG glyph (`map_2d_art_props*.rs` + dispatch in `map_2d_art_furniture.rs`), 3D diorama mesh (`map_3d_props*.rs` + dispatch in `map_3d_dressing_geom.rs`), and unique `PROP_BRUSH_GROUPS` entry (`map_edge_edit.rs`).
-4. **Painted Sprite Registry (`crates/satya-web/src/wasm_client/map_2d_art_sprites.rs`)**: Register `PropKind => "stem" (W x H[, tile=true])` in `prop_sprite_specs!` and update `all_<N>_prop_sprite_variants_exist_and_toggle_with_texture_mode`. (For terrain tiles, sync `src/satya_ml/texture_gen/catalog.py`, `map_2d_art_textures.rs`, `tests/test_texture_gen_seamless.py`, and run `pixi run verify-textures`).
+2. **Engine Catalog & Narrative (`crates/satya-maps-core` + `crates/satya-maps-gen`)**: Append matching `PropSpec` in identical enum order to `PROP_CATALOG` (`crates/satya-maps-core/src/map_dressing.rs`), and add the variant to `prop_semantic_zone` (`crates/satya-maps-gen/src/map_narrative_manifest.rs`).
+3. **2D SVG (`satya-map-art`), 3D Mesh (`satya-3d-diorama`) & Editor Palette (`satya-web`)**: Add 2D fallback SVG glyph (`crates/satya-map-art/src/props*.rs` + dispatch in `furniture.rs`), 3D diorama mesh (`crates/satya-3d-diorama/src/props*.rs` + exhaustive dispatch in `dressing_geom.rs`), and unique `PROP_BRUSH_GROUPS` entry (`crates/satya-web/src/wasm_client/map_edge_edit.rs`).
+4. **Painted Sprite Registry (`crates/satya-map-art/src/sprites.rs`)**: Register `PropKind => "stem" (W x H[, tile=true])` in `prop_sprite_specs!` and update `all_<N>_prop_sprite_variants_exist_and_toggle_with_texture_mode` in `crates/satya-web/src/wasm_client/map_2d_art.rs`. (For terrain tiles, sync `src/satya_ml/texture_gen/catalog.py`, `crates/satya-maps-core/src/map_theme.rs`, `crates/satya-map-art/src/textures.rs`, `tests/test_texture_gen_seamless.py`, and `tests/test_schema_contracts.py`, and run `pixi run verify-textures`).
 5. **Python Sprite Catalog (`src/satya_ml/texture_gen/`)**: Add `PropSpriteSpec` (strictly 90° bird's-eye `#FF00FF` magenta prompt + `3` `variant_directives`) to `prop_catalog_packs.py` (or thematic module), register batch IDs in `prop_catalog.py`, `prop_cli.py`, and `__init__.py`, and update `tests/test_prop_sprite_matting.py`. Avoid magenta/pink prop pigments unless overriding `key_color="green"`.
 6. **Generate Raw Sprites & Bake Locally (`Nano Banana 2`)**:
    - Step A (**Outside Sandbox**, network only):
      ```powershell
-     $env:PYTHONPATH='src'; .\.pixi\envs\default\python.exe -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --workers 6 --fetch-raw-only --skip-existing
+     $env:PYTHONPATH='src'; pixi run python -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --workers 6 --fetch-raw-only --skip-existing
      ```
    - Step B (**Inside Sandbox**, matte + contact sheet + verification):
      ```powershell
-     $env:PYTHONPATH='src'; .\.pixi\envs\default\python.exe -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --process-raw-dir data/prop_sprites_raw --contact-sheet <artifact_dir>/props_<batch>_preview.png
-     $env:PYTHONPATH='src'; .\.pixi\envs\default\python.exe -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --verify-only
+     $env:PYTHONPATH='src'; pixi run python -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --process-raw-dir data/prop_sprites_raw --contact-sheet <artifact_dir>/props_<batch>_preview.png
+     $env:PYTHONPATH='src'; pixi run python -m satya_ml.texture_gen.prop_cli --batch <batch> --variants 3 --verify-only
      ```
      `--verify-only` enforces `corner_alpha_max < 16`, `0.08 <= fg_coverage <= 0.96`, and `edge_spill_frac <= 0.08`. Delete any bad `_raw.png` and re-fetch with `--only <id>` if needed, then visually inspect the contact sheet.
 7. **Full Verification**:
    ```powershell
-   cargo test --offline -p satya-schema; if ($LASTEXITCODE -eq 0) { cargo test --offline -p satya-maps }; if ($LASTEXITCODE -eq 0) { cargo test --offline -p satya-web --lib }; if ($LASTEXITCODE -eq 0) { cargo clippy --offline -p satya-web --target wasm32-unknown-unknown -- -D warnings }; if ($LASTEXITCODE -eq 0) { .\.pixi\envs\default\python.exe -m pytest tests/test_prop_sprite_matting.py }
+   pixi run cargo test --offline -p satya-schema; if ($LASTEXITCODE -eq 0) { pixi run test-maps }; if ($LASTEXITCODE -eq 0) { pixi run test-web }; if ($LASTEXITCODE -eq 0) { pixi run python -m pytest tests/test_prop_sprite_matting.py }
    ```

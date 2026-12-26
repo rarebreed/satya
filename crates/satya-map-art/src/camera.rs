@@ -8,7 +8,7 @@
 //! in AI GM sessions (`!has_human_gm`).
 
 use crate::art::{BATTLEMAP_CELL_PX, BATTLEMAP_PAD_PX};
-use satya_maps::tactical_map::can_continue_map;
+use satya_maps_core::tactical_map::can_continue_map;
 use satya_schema::{
     GmMapUpdateRequest, MapContinuationDir, Participant, ParticipantKind, SessionRole,
 };

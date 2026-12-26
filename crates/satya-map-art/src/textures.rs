@@ -14,39 +14,20 @@ pub const TEXTURE_MODE_PREF_KEY: &str = "satya.map.texture_mode";
 /// Base HTTP route prefix mounted by `satya-signaling` for static WebP battlemap tiles.
 pub const BATTLEMAP_TEXTURE_BASE_URL: &str = "/assets/textures/map2d";
 
-/// Rendering toggle between Gemini Nano Banana painted WebP patterns and crisp SVG vector fills.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BattlemapTextureMode {
-    #[default]
-    Painted,
-    ProceduralVector,
+satya_schema::define_flexible_wire_enum! {
+    /// Rendering toggle between Gemini Nano Banana painted WebP patterns and crisp SVG vector fills.
+    #[derive(Default)]
+    pub enum BattlemapTextureMode {
+        #[default]
+        Painted => ("painted", "Textures: Painted"),
+        ProceduralVector => ("vector", "Textures: Vector", aliases: ["procedural", "flat"]),
+    }
 }
 
 impl BattlemapTextureMode {
-    pub const ALL: [Self; 2] = [Self::Painted, Self::ProceduralVector];
-
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Painted => "painted",
-            Self::ProceduralVector => "vector",
-        }
-    }
-
     #[must_use]
     pub const fn button_label(self) -> &'static str {
-        match self {
-            Self::Painted => "Textures: Painted",
-            Self::ProceduralVector => "Textures: Vector",
-        }
-    }
-
-    #[must_use]
-    pub fn from_code_str(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "vector" | "procedural" | "flat" => Self::ProceduralVector,
-            _ => Self::Painted,
-        }
+        self.label()
     }
 
     #[must_use]
@@ -63,84 +44,10 @@ impl BattlemapTextureMode {
     }
 }
 
-/// Static catalog entry pairing one SVG `<pattern>` ID with a seamless WebP tile under
-/// `/assets/textures/map2d/`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BattlemapTextureSpec {
-    pub pattern_id: &'static str,
-    pub asset_file: &'static str,
-    pub span_px: i32,
-    pub fallback_hex: &'static str,
-}
-
-macro_rules! texture_specs {
-    ($(($pattern_id:expr, asset_file: $asset_file:expr, span_px: $span_px:expr, fallback_hex: $fallback_hex:expr)),* $(,)?) => {
-        &[
-            $(
-                BattlemapTextureSpec {
-                    pattern_id: $pattern_id,
-                    asset_file: $asset_file,
-                    span_px: $span_px,
-                    fallback_hex: $fallback_hex,
-                },
-            )*
-        ]
-    };
-}
-
-/// Complete 50-tile battlemap texture catalog synchronized with `src/satya_ml/texture_gen/catalog.py`.
-pub const BATTLEMAP_TEXTURE_SPECS: &[BattlemapTextureSpec] = texture_specs![
-    ("bm-grass", asset_file: "grass_meadow.webp", span_px: 256, fallback_hex: "#638045"),
-    ("bm-gravel", asset_file: "gravel_shoal.webp", span_px: 128, fallback_hex: "#b7afa2"),
-    ("bm-tarmac", asset_file: "asphalt_road.webp", span_px: 256, fallback_hex: "#55585c"),
-    ("bm-oak", asset_file: "wood_oak.webp", span_px: 128, fallback_hex: "#a47b55"),
-    ("bm-dirt", asset_file: "packed_dirt.webp", span_px: 192, fallback_hex: "#9e8260"),
-    ("bm-mulch", asset_file: "bark_mulch.webp", span_px: 128, fallback_hex: "#5c402c"),
-    ("bm-creek", asset_file: "creek_water.webp", span_px: 192, fallback_hex: "#4689a3"),
-    ("bm-ditch", asset_file: "drainage_ditch.webp", span_px: 128, fallback_hex: "#546854"),
-    ("bm-paver", asset_file: "flagstone_paver.webp", span_px: 128, fallback_hex: "#cfc7b8"),
-    ("bm-concrete", asset_file: "concrete_slab.webp", span_px: 256, fallback_hex: "#bdb9b0"),
-    ("bm-stained-conc", asset_file: "stained_concrete.webp", span_px: 256, fallback_hex: "#a8a397"),
-    ("bm-hardwood", asset_file: "hardwood_plank.webp", span_px: 128, fallback_hex: "#c8a57e"),
-    ("bm-vinyl", asset_file: "vinyl_tile.webp", span_px: 128, fallback_hex: "#d4d8dc"),
-    ("bm-leaf-tex", asset_file: "foliage_canopy.webp", span_px: 128, fallback_hex: "#4b7b37"),
-    ("bm-rock", asset_file: "granite_boulder.webp", span_px: 128, fallback_hex: "#7b7972"),
-    ("bm-fabric", asset_file: "woven_fabric.webp", span_px: 96, fallback_hex: "#d6d3cd"),
-    ("bm-steel", asset_file: "brushed_steel.webp", span_px: 128, fallback_hex: "#9aa2a9"),
-    ("bm-roof-gravel", asset_file: "rooftop_gravel.webp", span_px: 128, fallback_hex: "#736f68"),
-    ("bm-ceramic", asset_file: "ceramic_tile.webp", span_px: 96, fallback_hex: "#dfe5e8"),
-    ("bm-brick", asset_file: "brick_masonry.webp", span_px: 96, fallback_hex: "#9c5a49"),
-    ("bm-spill", asset_file: "hazard_spill.webp", span_px: 128, fallback_hex: "#9db82c"),
-    ("bm-marble", asset_file: "marble_floor.webp", span_px: 128, fallback_hex: "#eceae6"),
-    ("bm-terracotta", asset_file: "terracotta_tile.webp", span_px: 112, fallback_hex: "#c67856"),
-    ("bm-carpet", asset_file: "carpet_plush.webp", span_px: 96, fallback_hex: "#c5bdb1"),
-    ("bm-pool-water", asset_file: "pool_water.webp", span_px: 160, fallback_hex: "#38b6d6"),
-    ("bm-wood-deck", asset_file: "wood_deck.webp", span_px: 128, fallback_hex: "#9c6a47"),
-    ("bm-hardwood-walnut", asset_file: "hardwood_walnut.webp", span_px: 128, fallback_hex: "#5d3f2c"),
-    ("bm-hardwood-ash", asset_file: "hardwood_ash.webp", span_px: 128, fallback_hex: "#d9c6a3"),
-    ("bm-gravel-pea", asset_file: "gravel_pea.webp", span_px: 128, fallback_hex: "#c8b38d"),
-    ("bm-gravel-slate", asset_file: "gravel_slate.webp", span_px: 128, fallback_hex: "#5b6169"),
-    ("bm-grass-lush", asset_file: "grass_lush.webp", span_px: 192, fallback_hex: "#4e8442"),
-    ("bm-grass-dry", asset_file: "grass_dry.webp", span_px: 192, fallback_hex: "#9e9555"),
-    ("bm-wood-veneer", asset_file: "wood_veneer.webp", span_px: 128, fallback_hex: "#d4cfc7"),
-    ("bm-clinical-vinyl", asset_file: "clinical_vinyl.webp", span_px: 128, fallback_hex: "#d2dce0"),
-    ("bm-linoleum-check", asset_file: "linoleum_check.webp", span_px: 128, fallback_hex: "#cbd2d6"),
-    ("bm-terrazzo", asset_file: "terrazzo_stone.webp", span_px: 128, fallback_hex: "#d8d4cb"),
-    ("bm-herringbone-brick", asset_file: "herringbone_brick.webp", span_px: 128, fallback_hex: "#a2614c"),
-    ("bm-server-tile", asset_file: "server_raised_tile.webp", span_px: 128, fallback_hex: "#2d353e"),
-    ("bm-spa-water", asset_file: "spa_jacuzzi_water.webp", span_px: 128, fallback_hex: "#3ec6dc"),
-    ("bm-travertine", asset_file: "travertine_stone.webp", span_px: 128, fallback_hex: "#ddd5c7"),
-    ("bm-porcelain", asset_file: "glazed_porcelain.webp", span_px: 96, fallback_hex: "#eef2f5"),
-    ("bm-rug-weave", asset_file: "persian_rug.webp", span_px: 128, fallback_hex: "#d4cdc3"),
-    ("bm-leather", asset_file: "tufted_leather.webp", span_px: 96, fallback_hex: "#d2ccc4"),
-    ("bm-shingle", asset_file: "cedar_shingle.webp", span_px: 96, fallback_hex: "#825e42"),
-    ("bm-bark", asset_file: "tree_bark.webp", span_px: 96, fallback_hex: "#6b4c33"),
-    ("bm-car-coat", asset_file: "metallic_coat.webp", span_px: 128, fallback_hex: "#cfd4da"),
-    ("bm-faraday-copper", asset_file: "faraday_copper_mesh.webp", span_px: 128, fallback_hex: "#8a5634"),
-    ("bm-esd-cleanroom", asset_file: "esd_cleanroom_tile.webp", span_px: 128, fallback_hex: "#cfdbe0"),
-    ("bm-substation-grate", asset_file: "substation_grating.webp", span_px: 128, fallback_hex: "#3b444e"),
-    ("bm-flooded-asphalt", asset_file: "flooded_asphalt.webp", span_px: 192, fallback_hex: "#2d3942"),
-];
+pub use satya_maps_core::map_theme::{
+    BATTLEMAP_TEXTURE_SPECS, BattlemapTextureSpec, DioramaFloorClass,
+    ground_override_texture_spec,
+};
 
 fn floor_webp_spec_for_theme_seeded(
     t: &BattlemapArtTheme,
@@ -298,20 +205,6 @@ fn push_extra_vector_pattern_defs(out: &mut String) {
     out.push_str(
         r##"<pattern id="bm-flooded-asphalt" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#2d3942"/><ellipse cx="26" cy="30" rx="18" ry="10" fill="#1e3a4c" fill-opacity=".55"/><path d="M12 30q14-6 28 0" fill="none" stroke="#7dd3fc" stroke-opacity=".35" stroke-width="1.2"/></pattern>"##,
     );
-}
-
-/// Resolves a base ground floor pattern override key (e.g. `"grass_lush"`, `"clinical_vinyl"`)
-/// onto `(pattern_id, asset_file, span_px, fallback_hex)`.
-#[must_use]
-pub fn ground_override_texture_spec(key: &str) -> Option<&'static BattlemapTextureSpec> {
-    let needle = key.trim().to_ascii_lowercase();
-    if needle.is_empty() {
-        return None;
-    }
-    BATTLEMAP_TEXTURE_SPECS.iter().find(|spec| {
-        spec.asset_file.strip_suffix(".webp") == Some(needle.as_str())
-            || spec.pattern_id == needle.as_str()
-    })
 }
 
 /// Seed- and Editor-ground-aware variant of `push_battlemap_material_defs_seeded` selecting grass/hardwood varieties,

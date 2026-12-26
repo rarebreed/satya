@@ -1,6 +1,9 @@
 //! Canonical Character Sheet, Multimodal Asset, Anti-Cheat Provenance, and Avro Event types
 //! (`com.satya.events.CharacterSheetEvent`, `schema_id = 11` v1 / `schema_id = 12` v2 / `schema_id = 13` v3 / `schema_id = 18` v4 / `schema_id = 19` v5, topic `character-sheets`).
 
+use crate::serde_defaults::{
+    default_five_i32, default_one_i32, default_ten_i32, default_true,
+};
 use crate::types::{EventMetadata, Participant};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::borrow::Borrow;
@@ -148,37 +151,15 @@ pub enum CharacterEventType {
     CharacterAssetUploaded,
 }
 
-/// Multimodal asset classification attached to a character sheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CharacterAssetKind {
-    #[default]
-    PortraitImage,
-    TacticalToken,
-    DossierPdf,
-    #[serde(rename = "MODEL_3D_GLB", alias = "MODEL3D_GLB")]
-    Model3dGlb,
-}
-
-impl CharacterAssetKind {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::PortraitImage => "PORTRAIT_IMAGE",
-            Self::TacticalToken => "TACTICAL_TOKEN",
-            Self::DossierPdf => "DOSSIER_PDF",
-            Self::Model3dGlb => "MODEL_3D_GLB",
-        }
-    }
-
-    #[must_use]
-    pub fn from_code_str(s: &str) -> Self {
-        match s.trim().to_ascii_uppercase().as_str() {
-            "TACTICAL_TOKEN" | "TOKEN" => Self::TacticalToken,
-            "DOSSIER_PDF" | "PDF" => Self::DossierPdf,
-            "MODEL_3D_GLB" | "GLB" | "MODEL_3D" => Self::Model3dGlb,
-            _ => Self::PortraitImage,
-        }
+crate::define_flexible_wire_enum! {
+    /// Multimodal asset classification attached to a character sheet.
+    #[derive(Default)]
+    pub enum CharacterAssetKind {
+        #[default]
+        PortraitImage => ("PORTRAIT_IMAGE", "Portrait Image"),
+        TacticalToken => ("TACTICAL_TOKEN", "Tactical Token", aliases: ["TOKEN"]),
+        DossierPdf => ("DOSSIER_PDF", "Dossier PDF", aliases: ["PDF"]),
+        Model3dGlb => ("MODEL_3D_GLB", "3D GLB Model", aliases: ["MODEL3D_GLB", "GLB", "MODEL_3D"]),
     }
 }
 
@@ -194,36 +175,17 @@ pub struct CharacterAssetRef {
     pub created_at_us: i64,
 }
 
-/// Two-layer anti-cheat & ruleset legality status for a character sheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CharacterVerificationStatus {
-    /// Signed by a Satya server authority AND passes all `satya-engine` Lifepath/SP/DAG legality checks.
-    #[default]
-    VerifiedOfficial,
-    /// Created offline or customized without a matching server key, but passes 100% of `satya-engine` Lifepath/SP/DAG legality checks.
-    LegalCustom,
-    /// Cryptographic signature invalid OR violates `satya-engine` characteristic, SP budget, or 4-gate skill DAG constraints.
-    TamperedOrOverBudget,
-}
-
-impl CharacterVerificationStatus {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::VerifiedOfficial => "VERIFIED_OFFICIAL",
-            Self::LegalCustom => "LEGAL_CUSTOM",
-            Self::TamperedOrOverBudget => "TAMPERED_OR_OVER_BUDGET",
-        }
-    }
-
-    #[must_use]
-    pub fn from_code_str(s: &str) -> Self {
-        match s.trim().to_ascii_uppercase().as_str() {
-            "VERIFIED_OFFICIAL" => Self::VerifiedOfficial,
-            "LEGAL_CUSTOM" => Self::LegalCustom,
-            _ => Self::TamperedOrOverBudget,
-        }
+crate::define_wire_enum! {
+    /// Two-layer anti-cheat & ruleset legality status for a character sheet.
+    #[derive(Default)]
+    pub enum CharacterVerificationStatus {
+        /// Signed by a Satya server authority AND passes all `satya-engine` Lifepath/SP/DAG legality checks.
+        #[default]
+        VerifiedOfficial => ("VERIFIED_OFFICIAL", "Verified Official"),
+        /// Created offline or customized without a matching server key, but passes 100% of `satya-engine` Lifepath/SP/DAG legality checks.
+        LegalCustom => ("LEGAL_CUSTOM", "Legal Custom"),
+        /// Cryptographic signature invalid OR violates `satya-engine` characteristic, SP budget, or 4-gate skill DAG constraints.
+        TamperedOrOverBudget => ("TAMPERED_OR_OVER_BUDGET", "Tampered / Over Budget"),
     }
 }
 
@@ -249,13 +211,13 @@ pub struct CharacterCharacteristicsRecord {
     pub pre: i32,
     pub elo: i32,
     /// Social Savvy (`1..=20`, default `10`: cognitive empathy and reading rooms/subtext).
-    #[serde(default = "default_ten")]
+    #[serde(default = "default_ten_i32")]
     pub sav: i32,
     /// Bearing (`1..=20`, default `10`: non-verbal composure, poker face, social blending).
-    #[serde(default = "default_ten")]
+    #[serde(default = "default_ten_i32")]
     pub bea: i32,
     /// Warmth (`1..=20`, default `10`: disarming approachability and rapport).
-    #[serde(default = "default_ten")]
+    #[serde(default = "default_ten_i32")]
     pub wrm: i32,
     pub sig: i32,
     pub hea: i32,
@@ -271,19 +233,11 @@ pub struct CharacterCharacteristicsRecord {
     pub cnf: i32,
     pub agg: i32,
     /// Trust (`1..=20`, equilibrium `10`: Zero-Trust/Suspicious vs. Open-Handed/Trusting).
-    #[serde(default = "default_ten")]
+    #[serde(default = "default_ten_i32")]
     pub trs: i32,
     /// Compassion (`1..=20`, equilibrium `10`: Utilitarian/Ruthless vs. Merciful/Pacifistic).
-    #[serde(default = "default_ten")]
+    #[serde(default = "default_ten_i32")]
     pub cps: i32,
-}
-
-fn default_ten() -> i32 {
-    10
-}
-
-fn default_five() -> i32 {
-    5
 }
 
 impl Default for CharacterCharacteristicsRecord {
@@ -427,11 +381,6 @@ pub struct AnatomicalZoneRecord {
     pub bleed_grade: i32,
 }
 
-fn default_one() -> i32 {
-    1
-}
-
-/// Persistent placement record for an item carried on the character sheet (weapon, armor, gear, or custom item).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarriedEquipmentRecord {
     pub item_kind: String,
@@ -439,7 +388,7 @@ pub struct CarriedEquipmentRecord {
     pub carry_slot: String,
     #[serde(default)]
     pub container_id: Option<String>,
-    #[serde(default = "default_one")]
+    #[serde(default = "default_one_i32")]
     pub quantity: i32,
     #[serde(default)]
     pub custom_name: Option<String>,
@@ -507,7 +456,7 @@ pub struct CharacterSheetRecord {
     #[serde(default)]
     pub faction_archetype: Option<String>,
     /// Institutional Status (`1..=10`, default `5`: civic/corporate/legal standing & clearance).
-    #[serde(default = "default_five")]
+    #[serde(default = "default_five_i32")]
     pub institutional_status: i32,
     /// Street & Subculture Cred (`0..=5`, default `0`: underworld, union, and grassroots credibility).
     #[serde(default)]
@@ -527,10 +476,6 @@ pub struct CharacterSheetRecord {
     /// Assigned default tactical miniature `#RRGGBB` tint color.
     #[serde(default)]
     pub miniature_color_hex: Option<String>,
-}
-
-fn default_true() -> bool {
-    true
 }
 
 impl Default for CharacterSheetRecord {

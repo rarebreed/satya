@@ -29,7 +29,9 @@ class _RustSourceSpec:
 
 
 _RUST_SOURCES: Final[tuple[_RustSourceSpec, ...]] = (
-    _RustSourceSpec("lib.rs", "Core dice probabilities, cascading task params, combat pools & rules book"),
+    _RustSourceSpec("dice_py.rs", "Core dice probabilities, cascading task params, contested odds & progression"),
+    _RustSourceSpec("combat_py.rs", "Combat tactical pools, triad evaluation, armor/health, movement & martial styles"),
+    _RustSourceSpec("rules_book_py.rs", "Canonical 24-chapter Rules Book catalog, search & Markdown rendering"),
     _RustSourceSpec("schema_py.rs", "Canonical satya-schema DTO normalization, validation, wire enums & Avro schema registry"),
     _RustSourceSpec("tactical_map_py.rs", "Continuous metric tactical maps, LoS/cover, reachability, ballistics & spatial edits"),
     _RustSourceSpec("hooks_and_npc_py.rs", "Motivational hook weaver, procedural NPCs, lifepath anchors & embedded campaign config"),
@@ -544,81 +546,13 @@ def generate_native_stub() -> str:
     return "\n".join(out)
 
 
-_STUBBED_WIRE_ENUMS: Final[tuple[str, ...]] = (
-    "AiGmOperatingMode",
-    "AiGmTurnStatus",
-    "AwakenedFactionId",
-    "BarrierPenetrationVerdict",
-    "BotchRule",
-    "CageInterventionAction",
-    "CampaignArcStage",
-    "CarryMode",
-    "CenterDistanceMode",
-    "ChannelContext",
-    "CombatDomain",
-    "CombatMoveCategory",
-    "CombatMovementGait",
-    "CombatStance",
-    "ContestedTieRule",
-    "CoverGrade",
-    "EconomicTier",
-    "EdgeSide",
-    "ExplosiveOrdnanceId",
-    "GmLookupSourceKind",
-    "GmMemoryCategory",
-    "LogLevel",
-    "MapContinuationDir",
-    "MapHoverCategory",
-    "MapScalePreset",
-    "MarginAggregation",
-    "MartialStyleId",
-    "MaterialClass",
-    "McpServerTier",
-    "MessageVisibility",
-    "MoraleState",
-    "NarrativeZoneCategory",
-    "NarrativeZoneKind",
-    "NonSolidPropKind",
-    "OutcomeTier",
-    "ParticipantKind",
-    "PoliticalEconomyTrigger",
-    "PolycrisisGridMode",
-    "PrecursorMysteryStage",
-    "PropKind",
-    "PsycheTraitId",
-    "SectorPreset",
-    "SessionMode",
-    "SessionRole",
-    "SpatialSensoryChannel",
-    "StoreArchetype",
-    "StylePillarId",
-    "StylePillarTier",
-    "SubstrateCounterplayAction",
-    "SurfaceFeatureKind",
-    "SurfaceShapeKind",
-    "SurfaceTractionTier",
-    "SurveillanceNodeKind",
-    "TacticalTileKind",
-    "TokenStanceKind",
-    "ToolDependency",
-    "TradecraftChannelKind",
-    "WallEdgeKind",
-    "WeaponBalanceProfile",
-    "WeaponDamageType",
-    "WeaponErgonomicFamily",
-    "WeaponFamiliarityStatus",
-    "WeaponGripMode",
-    "ZoningContext",
-)
-
-
 def _enum_member_key(code: str) -> str:
     raw = (
         code
         if ("_" in code or code == code.upper() or code == code.lower())
         else re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", code)
     )
-    key = raw.replace("-", "_").upper()
+    key = re.sub(r"[^A-Z0-9_]", "_", raw.upper())
     return f"_{key}" if key[:1].isdigit() else key
 
 
@@ -646,8 +580,9 @@ def generate_enums_stub() -> str:
         "from typing import Final",
     ]
     _emit_stub_enum(lines, "SchemaDtoName", list(native.list_schema_dto_names()))
-    _emit_stub_enum(lines, "WireEnumName", list(native.list_wire_enum_names()))
-    for enum_name in _STUBBED_WIRE_ENUMS:
+    wire_enum_names = sorted(native.list_wire_enum_names())
+    _emit_stub_enum(lines, "WireEnumName", wire_enum_names)
+    for enum_name in wire_enum_names:
         _emit_stub_enum(lines, enum_name, list(native.list_wire_enum_codes(enum_name)))
 
     lines.extend(

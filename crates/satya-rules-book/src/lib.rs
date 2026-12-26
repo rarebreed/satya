@@ -137,7 +137,7 @@ const STATIC_CHAPTERS: &[StaticChapterSpec] = &[
         part: "Part III: Character Architecture, Skills, Lifepaths & Economy",
         title: "Lifepath Hobbies, Formative Life Events, Faction Templates & Walkthroughs",
         relative_path: "03-character/lifepath_events_hobbies_and_factions.md",
-        description: "12 Personal Hobbies/Clubs (Experience SP), 2d20 Formative Life Events Table, 5 Awakened Faction Psyche & Lifepath Templates (TRS/CPS), and 4 Worked Walkthroughs.",
+        description: "12 Personal Hobbies/Clubs (Experience SP), 2d20 Formative Life Events Table, 6 Awakened Faction Psyche & Lifepath Templates (TRS/CPS), and 4 Worked Walkthroughs.",
         embedded_markdown: include_str!(
             "../../../docs/ttrpg/03-character/lifepath_events_hobbies_and_factions.md"
         ),
@@ -147,7 +147,7 @@ const STATIC_CHAPTERS: &[StaticChapterSpec] = &[
         part: "Part IV: Psyche, Morale & Social Combat",
         title: "Psyche, Morale & Social Combat",
         relative_path: "04-psyche-and-social/psyche_morale_and_social_combat.md",
-        description: "Acting against Psyche (DIS Friction Checks & Trait Drift), Conviction Surges, Psychological Drives (Harm:Other vs. Self:Protect), the 5 Morale Conditions, and Social Combat (Cognitive Dissonance).",
+        description: "Acting against Psyche (DIS Friction Checks & Trait Drift), Conviction Surges, Psychological Drives (Harm:Other vs. Self:Protect), the 6 Morale Conditions, and Social Combat (Cognitive Dissonance).",
         embedded_markdown: include_str!(
             "../../../docs/ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md"
         ),
@@ -251,7 +251,7 @@ const STATIC_CHAPTERS: &[StaticChapterSpec] = &[
         part: "Part VII: Engineering, Robotics, AI Architectures & Electronic Warfare",
         title: "Electronic Warfare, 2035 Surveillance, ECM & ECCM",
         relative_path: "07-engineering-and-tech/electronic_warfare_and_surveillance.md",
-        description: "7-node 2035 Surveillance Stack, 4-phase Network Intrusion & hard Air-Gap rule, 6 ECM & 5 ECCM methods, active RF DF Triangulation paradox, Optical/Fiber RF immunity, AI uplink severing, and Custom EW Hardware Designer.",
+        description: "7-node 2035 Surveillance Stack, 4-phase Network Intrusion & hard Air-Gap rule, 9 ECM & 6 ECCM methods, active RF DF Triangulation paradox, Optical/Fiber RF immunity, AI uplink severing, and Custom EW Hardware Designer.",
         embedded_markdown: include_str!(
             "../../../docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md"
         ),
@@ -273,35 +273,42 @@ fn load_chapter_markdown(spec: &StaticChapterSpec) -> String {
     spec.embedded_markdown.to_string()
 }
 
+fn build_chapter_summary(spec: &StaticChapterSpec, markdown: &str) -> RulesChapterSummary {
+    RulesChapterSummary {
+        chapter_id: spec.chapter_id.to_string(),
+        part: spec.part.to_string(),
+        title: spec.title.to_string(),
+        relative_path: spec.relative_path.to_string(),
+        description: spec.description.to_string(),
+        headings: extract_markdown_headings(markdown),
+    }
+}
+
+fn build_chapter_document(spec: &StaticChapterSpec) -> RulesChapterDocument {
+    let markdown = load_chapter_markdown(spec);
+    let summary = build_chapter_summary(spec, &markdown);
+    let rendered_html = render_rules_markdown_to_html(&markdown);
+    RulesChapterDocument {
+        summary,
+        markdown,
+        rendered_html,
+    }
+}
+
 /// Returns all canonical chapters in the Satya TTRPG Rules Book (`docs/ttrpg/`),
 /// including metadata summaries, raw Markdown, and rendered HTML.
 pub fn canonical_rules_chapters() -> Vec<RulesChapterDocument> {
+    STATIC_CHAPTERS.iter().map(build_chapter_document).collect()
+}
+
+/// Returns lightweight chapter metadata summaries without rendering Markdown to HTML.
+pub fn list_rules_chapters() -> Vec<RulesChapterSummary> {
     STATIC_CHAPTERS
         .iter()
         .map(|spec| {
             let markdown = load_chapter_markdown(spec);
-            let headings = extract_markdown_headings(&markdown);
-            let rendered_html = render_rules_markdown_to_html(&markdown);
-            RulesChapterDocument {
-                summary: RulesChapterSummary {
-                    chapter_id: spec.chapter_id.to_string(),
-                    part: spec.part.to_string(),
-                    title: spec.title.to_string(),
-                    relative_path: spec.relative_path.to_string(),
-                    description: spec.description.to_string(),
-                    headings,
-                },
-                markdown,
-                rendered_html,
-            }
+            build_chapter_summary(spec, &markdown)
         })
-        .collect()
-}
-
-pub fn list_rules_chapters() -> Vec<RulesChapterSummary> {
-    canonical_rules_chapters()
-        .into_iter()
-        .map(|doc| doc.summary)
         .collect()
 }
 
@@ -343,20 +350,22 @@ pub fn get_rules_chapter(chapter_id: &str) -> Option<RulesChapterDocument> {
         .to_lowercase()
         .replace('_', "-");
     let needle = resolve_chapter_alias(&raw_needle);
-    canonical_rules_chapters().into_iter().find(|doc| {
-        doc.summary.chapter_id.to_lowercase().replace('_', "-") == needle
-            || doc
-                .summary
-                .relative_path
-                .to_lowercase()
-                .trim_end_matches(".md")
-                .replace('_', "-")
-                == needle
-    })
+    STATIC_CHAPTERS
+        .iter()
+        .find(|spec| {
+            spec.chapter_id.to_lowercase().replace('_', "-") == needle
+                || spec
+                    .relative_path
+                    .to_lowercase()
+                    .trim_end_matches(".md")
+                    .replace('_', "-")
+                    == needle
+        })
+        .map(build_chapter_document)
 }
 
 /// Searches across all chapters of the Satya TTRPG Rules Book (`docs/ttrpg/`) and returns
-/// the top matching sections ranked by keyword relevance.
+/// the top matching sections ranked by keyword relevance (without rendering HTML).
 pub fn search_rules_book(query: &str, max_results: usize) -> Vec<RulesSearchHit> {
     let limit = max_results.max(1);
     let q_lower = query.trim().to_lowercase();
@@ -366,18 +375,18 @@ pub fn search_rules_book(query: &str, max_results: usize) -> Vec<RulesSearchHit>
         .map(str::to_string)
         .collect();
 
-    let chapters = canonical_rules_chapters();
     if tokens.is_empty() {
-        return chapters
-            .into_iter()
+        return STATIC_CHAPTERS
+            .iter()
             .take(limit)
-            .map(|doc| {
-                let snippet: String = doc.markdown.lines().take(12).collect::<Vec<_>>().join("\n");
+            .map(|spec| {
+                let markdown = load_chapter_markdown(spec);
+                let snippet: String = markdown.lines().take(12).collect::<Vec<_>>().join("\n");
                 RulesSearchHit {
-                    chapter_id: doc.summary.chapter_id,
-                    chapter_title: doc.summary.title.clone(),
-                    relative_path: doc.summary.relative_path,
-                    section_heading: doc.summary.title,
+                    chapter_id: spec.chapter_id.to_string(),
+                    chapter_title: spec.title.to_string(),
+                    relative_path: spec.relative_path.to_string(),
+                    section_heading: spec.title.to_string(),
                     snippet,
                     score: 1,
                 }
@@ -386,12 +395,13 @@ pub fn search_rules_book(query: &str, max_results: usize) -> Vec<RulesSearchHit>
     }
 
     let mut hits = Vec::new();
-    for doc in &chapters {
+    for spec in STATIC_CHAPTERS {
+        let markdown = load_chapter_markdown(spec);
         let mut sections: Vec<(String, String)> = Vec::new();
-        let mut current_heading = doc.summary.title.clone();
+        let mut current_heading = spec.title.to_string();
         let mut current_lines = Vec::new();
 
-        for line in doc.markdown.lines() {
+        for line in markdown.lines() {
             if let Some(h2) = line.trim().strip_prefix("## ") {
                 if !current_lines.is_empty() {
                     sections.push((current_heading.clone(), current_lines.join("\n")));
@@ -407,8 +417,8 @@ pub fn search_rules_book(query: &str, max_results: usize) -> Vec<RulesSearchHit>
             sections.push((current_heading, current_lines.join("\n")));
         }
 
-        let title_lower = doc.summary.title.to_lowercase();
-        let id_lower = doc.summary.chapter_id.to_lowercase();
+        let title_lower = spec.title.to_lowercase();
+        let id_lower = spec.chapter_id.to_lowercase();
 
         for (heading, body) in sections {
             let heading_lower = heading.to_lowercase();
@@ -429,9 +439,9 @@ pub fn search_rules_book(query: &str, max_results: usize) -> Vec<RulesSearchHit>
             if score > 0 {
                 let snippet: String = body.lines().take(24).collect::<Vec<_>>().join("\n");
                 hits.push(RulesSearchHit {
-                    chapter_id: doc.summary.chapter_id.clone(),
-                    chapter_title: doc.summary.title.clone(),
-                    relative_path: doc.summary.relative_path.clone(),
+                    chapter_id: spec.chapter_id.to_string(),
+                    chapter_title: spec.title.to_string(),
+                    relative_path: spec.relative_path.to_string(),
                     section_heading: heading,
                     snippet,
                     score,

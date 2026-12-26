@@ -55,7 +55,7 @@ pub async fn ws_notifications_handler(
     if entry.expires_at_us <= now_us {
         return (StatusCode::UNAUTHORIZED, "Expired WebSocket ticket").into_response();
     }
-    let crate::state::WsTicketKind::Notifications(user) = entry.kind else {
+    let crate::state::WsTicketPayload::Notifications(user) = entry.kind else {
         return (StatusCode::UNAUTHORIZED, "Invalid ticket kind").into_response();
     };
     let open_count = state

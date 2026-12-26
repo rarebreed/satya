@@ -1,0 +1,17 @@
+[package]
+name = "satya-3d-diorama"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+satya-3d-core = { path = "../satya-3d-core" }
+satya-schema = { path = "../satya-schema" }
+satya-maps-core = { path = "../satya-maps-core" }
+bytemuck.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+satya-maps = { path = "../satya-maps" }

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use satya_maps::sanitize_and_validate_map;
+use satya_maps_core::sanitize_and_validate_map;
 use satya_schema::{
     ImportSessionSnapshotRequest, MessageVisibility, Participant, SavedSessionSummary,
     SessionHistorySnapshot, SessionMode, SessionRole, SessionSnapshotBundle, SessionTranscriptItem,

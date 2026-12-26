@@ -1,6 +1,6 @@
 # Illustrated 2D SVG Battlemap (`map_2d_art*` & `map_2d_tokens`)
 
-`crates/satya-web/src/wasm_client/map_2d_art*.rs` renders the top-down architectural 2D battlemap inside `#tabletop-map-svg-fallback` (`Mode: 2D Battlemap` via `#btn-map-view-mode`, persisted in `localStorage["satya.map.view_mode"]`, and automatic no-WebGPU fallback) from the exact same `GmMapUpdateRequest` payload that feeds the 3D WebGPU diorama and `satya-engine` pathing / LoS / barrier ballistics.
+Pure-Rust [`crates/satya-map-art`](../../../crates/satya-map-art), floor themes in [`crates/satya-maps-core/src/map_theme.rs`](../../../crates/satya-maps-core/src/map_theme.rs), SVG markup formatters in [`crates/satya-ui-core/src/map_ui.rs`](../../../crates/satya-ui-core/src/map_ui.rs), and browser handlers in [`crates/satya-web/src/wasm_client/`](../../../crates/satya-web/src/wasm_client) render the top-down architectural 2D battlemap inside `#tabletop-map-svg-fallback` (`Mode: 2D Battlemap` via `#btn-map-view-mode`, persisted in `localStorage["satya.map.view_mode"]`, and automatic no-WebGPU fallback) from the exact same `GmMapUpdateRequest` payload that feeds the 3D WebGPU diorama and `satya-engine` pathing / LoS / barrier ballistics.
 
 ---
 

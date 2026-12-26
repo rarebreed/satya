@@ -1,6 +1,6 @@
 # Probability, Distribution Topology & `2d20` Calibration in Satya
 
-> **Rust Engine Implementation**: [`crates/satya-engine/src/dice_probabilities.rs`](../../../crates/satya-engine/src/dice_probabilities.rs) (`CarryMode`, `compute_stats`, `paired_list_signed_margin_pmfs`, `paired_list_cascade_pmfs`) and [`crates/satya-engine/src/contested_cascade.rs`](../../../crates/satya-engine/src/contested_cascade.rs) (`GmResistanceMode`, `ContestedTieRule`, `contested_2d20_cascade_pmfs`).  
+> **Rust Engine Implementation**: [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs) (`CarryMode`, `compute_stats`, `paired_list_signed_margin_pmfs`, `paired_list_cascade_pmfs`) and [`crates/satya-engine-core/src/contested_cascade.rs`](../../../crates/satya-engine-core/src/contested_cascade.rs) (`GmResistanceMode`, `ContestedTieRule`, `contested_2d20_cascade_pmfs`).  
 > **Guided Play Example**: See [Guide 02: Cascading `2d20` Dice, Fog of War & Always-Contested Tasks](../../ttrpg-examples/02-cascading-dice-and-tasks.md).
 
 Dice are a tool to inject uncertainty, risk, and surprise into a roleplaying game. Whenever a character attempts an action where the outcome is uncertain and meaningful, the game's resolution engine must answer two questions:
@@ -57,7 +57,7 @@ flowchart LR
     C2 -- "No (0 Successes)" --> NextUnder["Next Carry = -δ_under"]
 ```
 
-Satya supports two primary state-transition modes in [`paired_list_signed_margin_pmfs`](../../../src/satya_ml/dice_probabilities.py) and [`crates/satya-engine/src/dice_probabilities.rs`](../../../crates/satya-engine/src/dice_probabilities.rs):
+Satya supports two primary state-transition modes in [`paired_list_signed_margin_pmfs`](../../../src/satya_ml/dice_probabilities.py) and [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs):
 - **Single-Step Markov Carry (`markov_step` / `CarryMode::MarkovStep` — Standard Resolution):**
   Pair $n$ receives a single $+\delta_{\text{over}}$ (`+6`) if Pair $n-1$ succeeded, or a single $-\delta_{\text{under}}$ ($-(6 + \Delta_{\text{int}})$) if Pair $n-1$ failed. Mathematically, this forms a **first-order Markov chain** over `{Success, Failure}` states. It allows a skilled character who misses Pair 1 to fight through the $-\delta_{\text{under}}$ penalty on Pair 2 or 3, recover their footing, and flip the cascade back into positive $+\delta_{\text{over}}$ momentum.
 - **Cumulative Snowball Carry (`cumulative_snowball` / `CarryMode::CumulativeSnowball` — High-Stakes Resolution):**
@@ -267,5 +267,5 @@ This guarantees **bidirectional epistemic uncertainty** on every roll:
 
 - **Exact Combinatorial & DP Engine (Python, PyO3 & Rust):**
   - Python & PyO3 (`satya_py`): [`src/satya_ml/dice_probabilities.py`](../../../src/satya_ml/dice_probabilities.py) & [`crates/satya-py/src/lib.rs`](../../../crates/satya-py/src/lib.rs)
-  - Rust Game Engine Crate (`satya-engine`): [`crates/satya-engine/src/dice_probabilities.rs`](../../../crates/satya-engine/src/dice_probabilities.rs)
+  - Rust Game Engine Crate (`satya-engine`): [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs)
 - **Interactive Marimo Notebooks & Rules Book:** [`notebooks/dice_probability_distributions.py`](../../../notebooks/dice_probability_distributions.py) & [`notebooks/satya_rules_book.py`](../../../notebooks/satya_rules_book.py) (`pixi run notebook` / `pixi run rules-book`)

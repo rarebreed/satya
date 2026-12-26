@@ -128,7 +128,7 @@ pub fn format_map_hover_tooltip_html(ins: &MapHoverInspection) -> String {
 pub fn format_map_inspect_popup_html(ui: &TacticalMapUiState) -> String {
     let foot = if crate::wasm_client::tutorial::is_tutorial_mode_active() {
         "Tutorial Hover Inspect · move cursor over tokens, cover, or walls"
-    } else if ui.inspect_mode_pinned {
+    } else if ui.inspect_toggle.pinned {
         "Inspect Pinned [I] · press I or click Inspect to close"
     } else {
         "Holding [Alt] · release Alt to hide"
@@ -168,13 +168,17 @@ fn sync_hover_tooltip_dom() {
             .hovered_point_m
             .map(|(x, y)| format!("{x:05.2}m, {y:05.2}m"))
             .unwrap_or_else(|| "Hover: --".to_string());
-        let visible = ui.inspect_mode_pinned || ui.alt_inspect_held;
-        let html = if visible {
+        let html = if ui.inspect_toggle.is_visible() {
             format_map_inspect_popup_html(ui)
         } else {
             String::new()
         };
-        (ui.inspect_mode_pinned, ui.alt_inspect_held, coords, html)
+        (
+            ui.inspect_toggle.pinned,
+            ui.inspect_toggle.hold_active,
+            coords,
+            html,
+        )
     });
     set_text("map-hover-coords-pill", &coords_txt);
     set_text(
@@ -206,7 +210,7 @@ fn sync_hover_tooltip_dom() {
 #[wasm_bindgen]
 pub fn satya_toggle_map_inspect_mode() {
     with_map_ui_mut(|ui| {
-        ui.inspect_mode_pinned = !ui.inspect_mode_pinned;
+        ui.inspect_toggle.toggle_pinned();
     });
     sync_hover_tooltip_dom();
 }
@@ -268,7 +272,7 @@ pub(crate) fn apply_hover_map_point(
     ui.hovered_cell = Some(cell);
     ui.hover_inspection = next_ins;
     let mut aim_changed = false;
-    if ui.ctrl_aim_held
+    if ui.fov_toggle.hold_active
         && allow_ctrl_aim
         && let Some(sel_id) = ui.selected_entity_id.as_deref()
         && ui.map.token_floor(sel_id) == ui.map.active_floor
@@ -351,20 +355,6 @@ pub fn satya_leave_map_hover() {
     }
 }
 
-/// Legacy cell-level hover entrypoint retained for existing callers/tests.
-#[wasm_bindgen]
-pub fn satya_hover_map_cell(gx: i32, gy: i32) {
-    if gx < 0 || gy < 0 {
-        satya_leave_map_hover();
-        return;
-    }
-    let (xm, ym) = with_map_ui(|ui| {
-        let cell_m = ui.map.cell_size_m().max(0.25);
-        ((gx as f32 + 0.5) * cell_m, (gy as f32 + 0.5) * cell_m)
-    });
-    satya_hover_map_point(xm, ym, 0.0, 0.0);
-}
-
 fn is_maps_pane_active() -> bool {
     get_element("notebook-pane-maps")
         .and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
@@ -373,9 +363,8 @@ fn is_maps_pane_active() -> bool {
 
 fn finish_ctrl_aim_and_sync() {
     let outcome = with_map_ui_mut(|ui| {
-        let was_aim = ui.ctrl_aim_held;
+        let was_aim = ui.fov_toggle.set_hold(false);
         let was_dirty = ui.ctrl_aim_dirty;
-        ui.ctrl_aim_held = false;
         ui.ctrl_aim_dirty = false;
         if !was_aim {
             return None;
@@ -416,7 +405,7 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
     }
     if ev.key() == "Alt" {
         if is_maps_pane_active() {
-            with_map_ui_mut(|ui| ui.alt_inspect_held = true);
+            with_map_ui_mut(|ui| ui.inspect_toggle.set_hold(true));
             sync_hover_tooltip_dom();
         }
         return;
@@ -438,7 +427,7 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
             && !ev.repeat()
         {
             let battlemap_on = with_map_ui_mut(|ui| {
-                ui.ctrl_aim_held = true;
+                ui.fov_toggle.set_hold(true);
                 ui.ctrl_aim_dirty = false;
                 if let Some((hx, hy)) = ui.hovered_point_m
                     && let Some(sel_id) = ui.selected_entity_id.as_deref()
@@ -473,8 +462,7 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
     if ev.ctrl_key() || ev.meta_key() {
         if ev.ctrl_key() {
             let had_aim = with_map_ui_mut(|ui| {
-                let prev = ui.ctrl_aim_held;
-                ui.ctrl_aim_held = false;
+                let prev = ui.fov_toggle.set_hold(false);
                 ui.ctrl_aim_dirty = false;
                 if prev {
                     ui.recompute_selected_fov();
@@ -570,11 +558,7 @@ pub fn handle_map_global_keydown(ev: &web_sys::KeyboardEvent) {
 /// Releases `Alt`-hold tooltip preview, `Ctrl`-hold cursor aim, and Arrow compass bitmasks cleanly.
 pub fn handle_map_global_keyup(ev: &web_sys::KeyboardEvent) {
     if ev.key() == "Alt" {
-        let was_held = with_map_ui_mut(|ui| {
-            let prev = ui.alt_inspect_held;
-            ui.alt_inspect_held = false;
-            prev
-        });
+        let was_held = with_map_ui_mut(|ui| ui.inspect_toggle.set_hold(false));
         if was_held {
             sync_hover_tooltip_dom();
         }
@@ -595,10 +579,8 @@ pub fn handle_map_global_keyup(ev: &web_sys::KeyboardEvent) {
 /// Resets held modifier/arrow keys when the browser window loses focus.
 pub fn handle_map_global_blur() {
     let was_alt = with_map_ui_mut(|ui| {
-        let prev = ui.alt_inspect_held;
-        ui.alt_inspect_held = false;
         ui.held_compass_arrows = 0;
-        prev
+        ui.inspect_toggle.set_hold(false)
     });
     if was_alt {
         sync_hover_tooltip_dom();
@@ -739,12 +721,12 @@ mod tests {
 
         // 3. set_selected_token_facing_local + SVG FOV overlay toggle + HUD awareness pills
         let mut ui = TacticalMapUiState::default();
-        assert!(!ui.show_fov_overlay);
+        assert!(!ui.fov_toggle.pinned);
         assert!(ui.selected_fov.is_none());
         let svg_off = format_battlemap_overlay_inner(&ui);
         assert!(!svg_off.contains("map-token-fov-overlay"));
 
-        ui.show_fov_overlay = true;
+        ui.fov_toggle.pinned = true;
         let sync_req = set_selected_token_facing_local(&mut ui, 0)
             .expect("changing facing from 90° to 0° must produce sync request");
         assert_eq!(sync_req.facing_deg, Some(0));
@@ -756,8 +738,8 @@ mod tests {
         let svg_on = format_battlemap_overlay_inner(&ui);
         assert!(svg_on.contains("map-token-fov-overlay"));
 
-        ui.show_fov_overlay = false;
-        ui.ctrl_aim_held = true;
+        ui.fov_toggle.pinned = false;
+        ui.fov_toggle.hold_active = true;
         set_selected_token_facing_local(&mut ui, 45);
         let svg_ctrl = format_battlemap_overlay_inner(&ui);
         assert!(svg_ctrl.contains("map-token-fov-overlay"));

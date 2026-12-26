@@ -376,9 +376,7 @@ pub async fn list_session_npcs_handler(
     let access = SessionAccess::resolve(&state, sid, &caller).await?;
     let can_see_gm = access.can_view_gm_secrets(shield.spoiler_shield);
 
-    let npcs = query_session_npc_rows(state.auth.db_pool(), sid, can_see_gm)
-        .await
-        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let npcs = query_session_npc_rows(state.auth.db_pool(), sid, can_see_gm).await?;
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
     let campaign_npcs = load_pack_starter_npcs(Some(state.campaign_pack.as_str()), can_see_gm);
 

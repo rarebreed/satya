@@ -19,17 +19,18 @@ satya-rules-book = { path = "../satya-rules-book" }
 satya-engine = { path = "../satya-engine" }
 satya-maps = { path = "../satya-maps" }
 satya-campaign = { path = "../satya-campaign" }
+satya-config = { path = "../satya-config" }
 satya-storage = { path = "../satya-storage" }
+satya-ai-bridge = { path = "../satya-ai-bridge" }
+satya-cloud-integrations = { path = "../satya-cloud-integrations" }
 satya-session-store = { path = "../satya-session-store" }
 satya-web-ssr = { path = "../satya-web-ssr" }
-argon2.workspace = true
 axum.workspace = true
 tower.workspace = true
 tower-http.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-toml.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
@@ -40,8 +41,6 @@ tracing-subscriber.workspace = true
 zeroize.workspace = true
 rand.workspace = true
 futures.workspace = true
-sqlx.workspace = true
-hex.workspace = true
 base64.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
@@ -49,3 +48,6 @@ rustls-pki-types.workspace = true
 tokio-rustls.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true

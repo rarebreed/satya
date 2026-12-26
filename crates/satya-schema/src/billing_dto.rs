@@ -8,83 +8,67 @@
 use crate::protocol::AccountRole;
 use serde::{Deserialize, Serialize};
 
-/// Commercial subscription tier for cloud-hosted deployments (`FREE`, `PRO`, `GUILD`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum PlanTier {
-    /// Free cloud tier (2 campaigns, 5 sessions, 50 MiB assets, STUN-only) or default self-hosted tier.
-    #[default]
-    Free,
-    /// Paid individual GM/host tier (15 campaigns, 75 sessions, 2 GiB assets, 50 GiB managed TURN).
-    Pro,
-    /// Paid studio/guild tier (50 campaigns, 250 sessions, 10 GiB assets, 150 GiB TURN, official packs included).
-    Guild,
+crate::define_wire_enum! {
+    /// Commercial subscription tier for cloud-hosted deployments (`FREE`, `PRO`, `GUILD`).
+    #[derive(Default)]
+    pub enum PlanTier {
+        /// Free cloud tier (2 campaigns, 5 sessions, 50 MiB assets, STUN-only) or default self-hosted tier.
+        #[default]
+        Free => ("FREE", "Free"),
+        /// Paid individual GM/host tier (15 campaigns, 75 sessions, 2 GiB assets, 50 GiB managed TURN).
+        Pro => ("PRO", "Pro"),
+        /// Paid studio/guild tier (50 campaigns, 250 sessions, 10 GiB assets, 150 GiB TURN, official packs included).
+        Guild => ("GUILD", "Guild"),
+    }
 }
 
 impl PlanTier {
     /// Returns the canonical uppercase database string (`"FREE"`, `"PRO"`, or `"GUILD"`).
     #[must_use]
     pub const fn as_db_str(self) -> &'static str {
-        match self {
-            Self::Free => "FREE",
-            Self::Pro => "PRO",
-            Self::Guild => "GUILD",
-        }
+        self.as_str()
     }
 
     /// Parses a tier string (case-insensitive) into [`PlanTier`], defaulting to [`PlanTier::Free`].
     #[must_use]
     pub fn from_db_str(raw: &str) -> Self {
-        match raw.trim().to_ascii_uppercase().as_str() {
-            "PRO" => Self::Pro,
-            "GUILD" => Self::Guild,
-            _ => Self::Free,
-        }
+        Self::from_code_str(raw).unwrap_or_default()
     }
 }
 
-/// Billing subscription lifecycle state synced from Paddle or Stripe webhooks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum SubscriptionStatus {
-    /// No active recurring subscription record.
-    #[default]
-    None,
-    /// Active free/paid trial period.
-    Trialing,
-    /// Paid subscription in good standing.
-    Active,
-    /// Payment failed; grace window before cancellation.
-    PastDue,
-    /// Canceled or expired; account reverts to [`PlanTier::Free`] soft-downgrade limits.
-    Canceled,
+crate::define_wire_enum! {
+    /// Billing subscription lifecycle state synced from Paddle or Stripe webhooks.
+    #[derive(Default)]
+    pub enum SubscriptionStatus {
+        /// No active recurring subscription record.
+        #[default]
+        None => ("NONE", "None"),
+        /// Active free/paid trial period.
+        Trialing => ("TRIALING", "Trialing"),
+        /// Paid subscription in good standing.
+        Active => ("ACTIVE", "Active"),
+        /// Payment failed; grace window before cancellation.
+        PastDue => ("PAST_DUE", "Past Due", aliases: ["PAST-DUE"]),
+        /// Canceled or expired; account reverts to [`PlanTier::Free`] soft-downgrade limits.
+        Canceled => (
+            "CANCELED",
+            "Canceled",
+            aliases: ["CANCELLED", "PAUSED", "UNPAID", "INCOMPLETE_EXPIRED"]
+        ),
+    }
 }
 
 impl SubscriptionStatus {
     /// Returns the canonical uppercase database string.
     #[must_use]
     pub const fn as_db_str(self) -> &'static str {
-        match self {
-            Self::None => "NONE",
-            Self::Trialing => "TRIALING",
-            Self::Active => "ACTIVE",
-            Self::PastDue => "PAST_DUE",
-            Self::Canceled => "CANCELED",
-        }
+        self.as_str()
     }
 
     /// Parses a provider/database subscription status string into [`SubscriptionStatus`].
     #[must_use]
     pub fn from_db_str(raw: &str) -> Self {
-        match raw.trim().to_ascii_uppercase().as_str() {
-            "TRIALING" => Self::Trialing,
-            "ACTIVE" => Self::Active,
-            "PAST_DUE" | "PAST-DUE" => Self::PastDue,
-            "CANCELED" | "CANCELLED" | "PAUSED" | "UNPAID" | "INCOMPLETE_EXPIRED" => {
-                Self::Canceled
-            }
-            _ => Self::None,
-        }
+        Self::from_code_str(raw).unwrap_or_default()
     }
 }
 

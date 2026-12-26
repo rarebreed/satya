@@ -42,31 +42,6 @@ pub enum StoreError {
     Internal(#[from] anyhow::Error),
 }
 
-impl StoreError {
-    /// Classifies an [`anyhow::Error`] message emitted by legacy helpers into the appropriate
-    /// HTTP-mappable [`StoreError`] variant.
-    #[must_use]
-    pub fn classify_anyhow(err: anyhow::Error) -> Self {
-        let msg = err.to_string();
-        if msg.starts_with("Quota exceeded:") {
-            Self::QuotaExceeded(msg)
-        } else if msg.contains("does not exist") || msg.contains("not found") {
-            Self::NotFound(msg)
-        } else if msg.contains("Only ")
-            || msg.contains("cannot ")
-            || msg.contains("Cannot ")
-            || msg.contains("not an active participant")
-            || msg.contains("belongs to another session")
-        {
-            Self::Forbidden(msg)
-        } else if msg.contains("already ") || msg.contains("exists") {
-            Self::Conflict(msg)
-        } else {
-            Self::Validation(msg)
-        }
-    }
-}
-
 /// Typed validation and content-safety error returned by [`crate::sanitize_and_guard_gm_document`].
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum GmDocSanitizeError {

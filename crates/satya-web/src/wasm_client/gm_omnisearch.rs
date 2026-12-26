@@ -6,7 +6,7 @@
 
 use crate::wasm_client::dom::{
     active_session_and_token_or_feedback, escape_html, escape_js_single_quoted_attr, fetch_json,
-    input_value, select_value, set_display, set_html, set_text,
+    format_vault_item_actions_html, input_value, select_value, set_display, set_html, set_text,
 };
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_schema::{
@@ -36,22 +36,15 @@ fn format_vault_hit_actions_html(
     item_id: &str,
     is_persistent: bool,
 ) -> String {
-    let js_id = escape_js_single_quoted_attr(item_id);
-    let next_persist = !is_persistent;
-    let toggle_label = if is_persistent {
-        "Unmark Persistent"
-    } else {
-        "Mark Persistent"
-    };
-    let mut html = format!(
-        r#"<button type="button" class="btn-chip" onclick="window.{toggle_cb}('{js_id}', {next_persist})">{toggle_label}</button>"#
-    );
-    if let Some(del_cb) = delete_cb {
-        html.push_str(&format!(
-            r#"<button type="button" class="btn-chip btn-chip-danger" onclick="window.{del_cb}('{js_id}')">Delete</button>"#
-        ));
-    }
-    html
+    format_vault_item_actions_html(
+        Some(toggle_cb),
+        delete_cb,
+        item_id,
+        is_persistent,
+        "btn-chip",
+        "btn-chip btn-chip-danger",
+        "Delete",
+    )
 }
 
 fn is_markdown_lore_hit(hit: &GmLookupHit) -> bool {
@@ -220,39 +213,28 @@ pub fn format_archivist_modal_html(
             ));
         }
         GmLookupSourceKind::GmDocument => {
-            if can_manage {
-                let next_p = !hit.is_persistent;
-                let lbl = if hit.is_persistent {
-                    "Unmark Persistent"
-                } else {
-                    "Mark Persistent"
-                };
-                actions.push_str(&format!(
-                    r#"<button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaToggleGmDocPersistence('{js_id}', {next_p})">{lbl}</button>"#
-                ));
-            }
-            if hit.can_delete && !hit.is_campaign_default {
-                actions.push_str(&format!(
-                    r#"<button type="button" class="btn btn-sm btn-danger" onclick="window.satyaDeleteGmDocument('{js_id}')">Delete Document</button>"#
-                ));
-            }
+            actions.push_str(&format_vault_item_actions_html(
+                can_manage.then_some("satyaToggleGmDocPersistence"),
+                (hit.can_delete && !hit.is_campaign_default).then_some("satyaDeleteGmDocument"),
+                &hit.item_id,
+                hit.is_persistent,
+                "btn btn-sm btn-secondary",
+                "btn btn-sm btn-danger",
+                "Delete Document",
+            ));
         }
         GmLookupSourceKind::GmMemory => {
             if can_manage {
-                let next_p = !hit.is_persistent;
-                let lbl = if hit.is_persistent {
-                    "Unmark Persistent"
-                } else {
-                    "Mark Persistent"
-                };
-                actions.push_str(&format!(
-                    r#"<button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaToggleGmMemoryPersistence('{js_id}', {next_p})">{lbl}</button>"#
+                actions.push_str(&format_vault_item_actions_html(
+                    Some("satyaToggleGmMemoryPersistence"),
+                    (hit.can_delete && !hit.is_campaign_default)
+                        .then_some("satyaDeleteGmMemory"),
+                    &hit.item_id,
+                    hit.is_persistent,
+                    "btn btn-sm btn-secondary",
+                    "btn btn-sm btn-danger",
+                    "Delete Memory Note",
                 ));
-                if hit.can_delete && !hit.is_campaign_default {
-                    actions.push_str(&format!(
-                        r#"<button type="button" class="btn btn-sm btn-danger" onclick="window.satyaDeleteGmMemory('{js_id}')">Delete Memory Note</button>"#
-                    ));
-                }
             }
         }
         GmLookupSourceKind::SessionNpc => {
@@ -269,20 +251,16 @@ pub fn format_archivist_modal_html(
                     ));
                 }
                 if can_manage {
-                    let next_p = !hit.is_persistent;
-                    let lbl = if hit.is_persistent {
-                        "Unmark Persistent"
-                    } else {
-                        "Mark Persistent"
-                    };
-                    actions.push_str(&format!(
-                        r#"<button type="button" class="btn btn-sm btn-secondary" onclick="window.satyaToggleNpcPersistence('{js_id}', {next_p})">{lbl}</button>"#
+                    actions.push_str(&format_vault_item_actions_html(
+                        Some("satyaToggleNpcPersistence"),
+                        (hit.can_delete && !hit.is_campaign_default)
+                            .then_some("satyaDeleteSessionNpc"),
+                        &hit.item_id,
+                        hit.is_persistent,
+                        "btn btn-sm btn-secondary",
+                        "btn btn-sm btn-danger",
+                        "Remove NPC",
                     ));
-                    if hit.can_delete && !hit.is_campaign_default {
-                        actions.push_str(&format!(
-                            r#"<button type="button" class="btn btn-sm btn-danger" onclick="window.satyaDeleteSessionNpc('{js_id}')">Remove NPC</button>"#
-                        ));
-                    }
                 }
             }
         }

@@ -1,12 +1,9 @@
 //! Campaign ownership, GM directory discovery, passwordless join-request grants,
 //! account quotas, and account-level `/ws/notifications` DTOs.
 
+use crate::serde_defaults::default_true;
 use crate::types::{SessionMode, SessionRole};
 use serde::{Deserialize, Serialize};
-
-fn default_true() -> bool {
-    true
-}
 
 fn default_requested_player_role() -> SessionRole {
     SessionRole::Player

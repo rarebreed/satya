@@ -2,7 +2,7 @@
 //! combatant Health & Fatigue projection, planned `T/C/F` reflection, and
 //! Character Sheet <-> Task Resolution condition auto-synchronization.
 
-use crate::wasm_client::character_sheet::{BoneFractureStatus, CharacterSheetState};
+use crate::wasm_client::character_sheet::CharacterSheetState;
 use crate::wasm_client::combat_targets::{
     CombatTargetResolutionContext, extract_character_cuf_rank, format_melee_weapon_options_html,
     format_melee_engagement_panel_html, format_ranged_targets_panel_html,
@@ -10,7 +10,7 @@ use crate::wasm_client::combat_targets::{
     resolve_available_ranged_weapons, resolve_combat_targets, visible_aware_hostile_ids,
 };
 use crate::wasm_client::dom::{
-    escape_html, escape_js_single_quoted_attr, fetch_json, get_element, input_checked, input_value,
+    fetch_json, get_element, input_checked, input_value,
     select_value, set_button_disabled, set_class, set_display, set_html, set_input_checked,
     set_input_value, set_select_value, set_text,
 };
@@ -22,897 +22,25 @@ use crate::wasm_client::state::{
     with_state_mut,
 };
 use crate::wasm_client::ttrpg_drawer_triad::{
-    evaluate_combat_pillar_access, extract_character_pillar_ranks, satya_apply_triad_preset,
+    extract_character_pillar_ranks, satya_apply_triad_preset,
     satya_on_combat_tracker_technique_change, satya_update_drawer_triad_preview,
 };
 use satya_engine::{
-    CombatMoveCategory, CombatPostureMode, CombatTechniqueId, EffectiveReachInput, GroundRole,
-    HemorrhageGrade, MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier,
-    StylePillarId, TechniqueAccessStatus, TechniqueMeasureLegalityInput, WeaponGripMode,
-    canonical_combat_technique_catalog, compute_effective_melee_reach,
-    evaluate_preset_style_access, evaluate_technique_measure_legality,
-    technique_base_commitment,
+    CombatPostureMode, CombatTechniqueId, EffectiveReachInput, GroundRole, MartialStyleId, MeasureBand, MeleeWeaponId, MoraleState, OpeningTier, WeaponGripMode, compute_effective_melee_reach,
 };
 use satya_schema::{
-    CharacterSheetRecord, CombatTrackerState, CombatantTickEntry, Participant, ParticipantKind,
-    SessionNpcEntry, SessionRole, UpdateCombatTrackerRequest,
+    CombatTrackerState, Participant, SessionRole, UpdateCombatTrackerRequest,
 };
 use wasm_bindgen::prelude::*;
 
-/// Inputs needed to render the Combat Tracker combatant list (`#combat-tracker-list`).
-pub struct CombatTrackerRenderContext<'a> {
-    pub in_session: bool,
-    pub round: u32,
-    pub tick: u32,
-    pub combatants: &'a [CombatantTickEntry],
-    pub roster: &'a [Participant],
-    pub self_participant: Option<&'a Participant>,
-    pub character_sheet: &'a CharacterSheetState,
-    pub session_npcs: &'a [SessionNpcEntry],
-    pub can_see_gm_secrets: bool,
-    pub planned_action: &'a PlannedCombatActionState,
-}
-
-fn condition_severity_pill_class(level: i32) -> &'static str {
-    if level <= 0 {
-        "pill-muted"
-    } else if level <= 2 {
-        "pill-warn"
-    } else {
-        "pill-danger"
-    }
-}
-
-fn summarize_trauma_counts(
-    injured_zones: usize,
-    max_wound_tier: u8,
-    max_bleed_grade: i32,
-    fractures: usize,
-    blood_units_lost: f64,
-) -> Vec<(&'static str, String)> {
-    if injured_zones == 0 && blood_units_lost < 1.0 && fractures == 0 && max_bleed_grade <= 0 {
-        return vec![("pill-muted", "Intact".to_string())];
-    }
-
-    let mut pills = Vec::new();
-    if injured_zones > 0 {
-        let cls = if max_wound_tier >= 3 || fractures > 0 {
-            "pill-danger"
-        } else {
-            "pill-warn"
-        };
-        let suffix = if injured_zones == 1 { "" } else { "s" };
-        let mut lbl = format!("{injured_zones} Wound{suffix} (T{max_wound_tier}");
-        if fractures > 0 {
-            lbl.push_str(&format!(", {fractures} Fx"));
-        }
-        lbl.push(')');
-        pills.push((cls, lbl));
-    } else if fractures > 0 {
-        pills.push(("pill-danger", format!("{fractures} Fx")));
-    }
-
-    if max_bleed_grade > 0 {
-        pills.push(("pill-danger", format!("Bleed G{max_bleed_grade}")));
-    }
-    if blood_units_lost >= 1.0 {
-        pills.push(("pill-danger", format!("Blood -{blood_units_lost:.1}U")));
-    }
-    pills
-}
-
-fn summarize_sheet_trauma_pills(sheet: &CharacterSheetState) -> Vec<(&'static str, String)> {
-    let mut injured_zones = 0usize;
-    let mut max_tier = 0u8;
-    let mut max_bleed = 0i32;
-    let mut fractures = 0usize;
-    for z in &sheet.hit_zones {
-        if z.is_injured() {
-            injured_zones += 1;
-        }
-        max_tier = max_tier.max(z.wound_tier);
-        max_bleed = max_bleed.max(z.bleed_grade.grade_number());
-        if !matches!(z.bone_status, BoneFractureStatus::Intact) {
-            fractures += 1;
-        }
-    }
-    summarize_trauma_counts(
-        injured_zones,
-        max_tier,
-        max_bleed,
-        fractures,
-        sheet.blood_units_lost,
-    )
-}
-
-fn summarize_record_trauma_pills(rec: &CharacterSheetRecord) -> Vec<(&'static str, String)> {
-    let mut injured_zones = 0usize;
-    let mut max_tier = 0u8;
-    let mut max_bleed = 0i32;
-    let mut fractures = 0usize;
-    for z in &rec.hit_zones {
-        let bone = BoneFractureStatus::from_code(&z.bone_status);
-        let bleed = HemorrhageGrade::from_grade_number(z.bleed_grade);
-        let has_fx = !matches!(bone, BoneFractureStatus::Intact);
-        if z.wound_tier > 0 || has_fx || bleed != HemorrhageGrade::Grade0None {
-            injured_zones += 1;
-        }
-        max_tier = max_tier.max(z.wound_tier.clamp(0, 5) as u8);
-        max_bleed = max_bleed.max(bleed.grade_number());
-        if has_fx {
-            fractures += 1;
-        }
-    }
-    summarize_trauma_counts(
-        injured_zones,
-        max_tier,
-        max_bleed,
-        fractures,
-        rec.blood_units_lost,
-    )
-}
-
-/// Semantic apparent-condition severity tier shared across Combat Tracker and NPC cards.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ApparentConditionTier {
-    Critical,
-    InjuredOrFatigued,
-    Healthy,
-}
-
-impl ApparentConditionTier {
-    /// Classifies an apparent-condition label paired with `(fatigue, shock)` counters.
-    #[must_use]
-    pub fn classify(label: &str, fatigue: i32, shock: i32) -> Self {
-        let low = label.to_ascii_lowercase();
-        if shock >= 3
-            || fatigue >= 4
-            || low.contains("severe")
-            || low.contains("critical")
-            || low.contains("bleed")
-            || low.contains("unconscious")
-            || low.contains("incapacitated")
-        {
-            Self::Critical
-        } else if shock >= 1
-            || fatigue >= 2
-            || low.contains("winded")
-            || low.contains("wounded")
-            || low.contains("injured")
-            || low.contains("fatigued")
-            || low.contains("exhausted")
-        {
-            Self::InjuredOrFatigued
-        } else {
-            Self::Healthy
-        }
-    }
-
-    /// Classifies a standalone apparent-condition label string.
-    #[must_use]
-    pub fn from_label(label: &str) -> Self {
-        Self::classify(label, 0, 0)
-    }
-
-    /// Compact pill CSS class used inside Combat Tracker rows.
-    #[must_use]
-    pub const fn tracker_pill_class(self) -> &'static str {
-        match self {
-            Self::Critical => "pill-danger",
-            Self::InjuredOrFatigued => "pill-warn",
-            Self::Healthy => "pill-muted",
-        }
-    }
-
-    /// Full pill CSS class used inside NPC cards.
-    #[must_use]
-    pub const fn npc_pill_class(self) -> &'static str {
-        match self {
-            Self::Critical => "pill pill-danger",
-            Self::InjuredOrFatigued => "pill pill-iggy",
-            Self::Healthy => "pill pill-active",
-        }
-    }
-}
-
-fn apparent_condition_pill(
-    apparent: Option<&str>,
-    fatigue: i32,
-    shock: i32,
-) -> (&'static str, String) {
-    let label = apparent
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| {
-            if shock >= 3 || fatigue >= 4 {
-                "Severely Injured / Critical".to_string()
-            } else if shock >= 1 || fatigue >= 2 {
-                "Winded / Wounded".to_string()
-            } else {
-                "Healthy & Alert".to_string()
-            }
-        });
-    let cls = ApparentConditionTier::classify(&label, fatigue, shock).tracker_pill_class();
-    (cls, label)
-}
-
-fn format_planned_action_pill(planned: &PlannedCombatActionState) -> String {
-    if let Some(tech_name) = planned.technique_name() {
-        let tc_part = planned
-            .effective_tc
-            .map(|tc| format!(" · {tc}t"))
-            .unwrap_or_default();
-        let (cls, violation_tag) = if planned.valid {
-            ("pill-active", "")
-        } else {
-            ("pill-danger", " · Pool Violation")
-        };
-        let mut html = format!(
-            r#"<span class="pill {cls}">Planned: {} (T{}/C{}/F{}{tc_part}{violation_tag})</span>"#,
-            escape_html(tech_name),
-            planned.triad.tempo,
-            planned.triad.control,
-            planned.triad.force,
-        );
-        let has_melee_state = planned.post_action_guard.is_some()
-            || planned.posture != satya_engine::CombatPostureMode::Neutral
-            || planned.measure != satya_engine::MeasureBand::Pocket
-            || planned.opening != satya_engine::OpeningTier::None
-            || planned.style_access != satya_engine::TechniqueAccessStatus::Unlocked;
-        if has_melee_state {
-            let mut parts = vec![
-                planned.posture.label().to_string(),
-                planned.measure.label().to_string(),
-            ];
-            if planned.opening != satya_engine::OpeningTier::None {
-                parts.push(format!("{} Opening", planned.opening.label()));
-            }
-            if let Some(pag) = planned.post_action_guard {
-                if planned.commitment_exposure > 0 {
-                    parts.push(format!("PAG {pag} (Exp -{})", planned.commitment_exposure));
-                } else {
-                    parts.push(format!("PAG {pag}"));
-                }
-            }
-            let state_cls = if planned.measure_illegal {
-                parts.push("Illegal Measure".to_string());
-                "pill-danger"
-            } else {
-                match planned.style_access {
-                    satya_engine::TechniqueAccessStatus::LockedRequiresTraining => {
-                        parts.push("Locked".to_string());
-                        "pill-danger"
-                    }
-                    satya_engine::TechniqueAccessStatus::ImprovisedPenalty => {
-                        parts.push("Improvised".to_string());
-                        "pill-warn"
-                    }
-                    satya_engine::TechniqueAccessStatus::Unlocked => {
-                        if planned.reach_blitz_warning {
-                            parts.push("Reach Blitz!".to_string());
-                            "pill-warn"
-                        } else {
-                            "pill-muted"
-                        }
-                    }
-                }
-            };
-            html.push_str(&format_pill(state_cls, &parts.join(" · ")));
-        }
-        html
-    } else if planned.p_eff > 0 {
-        format!(
-            r#"<span class="pill pill-muted">T{}/C{}/F{}</span>"#,
-            planned.triad.tempo, planned.triad.control, planned.triad.force,
-        )
-    } else {
-        String::new()
-    }
-}
-
-fn append_combatant_wire_tactical_pills(
-    pills: &mut Vec<String>,
-    c: &CombatantTickEntry,
-    include_secrets: bool,
-) {
-    if let Some(p) = c
-        .posture
-        .as_deref()
-        .and_then(CombatPostureMode::from_code_str)
-    {
-        pills.push(format_pill("pill-muted", p.label()));
-    }
-    if let Some(o) = c
-        .opening_tier
-        .as_deref()
-        .and_then(OpeningTier::from_code_str)
-        && o != OpeningTier::None
-    {
-        pills.push(format_pill("pill-warn", &format!("Suki: {}", o.label())));
-    }
-    if !include_secrets {
-        return;
-    }
-    if let Some(m) = c
-        .morale_state
-        .as_deref()
-        .and_then(MoraleState::from_code_str)
-    {
-        let cls = match m {
-            MoraleState::Steady | MoraleState::High => "pill-muted",
-            MoraleState::Rage | MoraleState::Wavering => "pill-warn",
-            MoraleState::Broken | MoraleState::Panic => "pill-danger",
-        };
-        pills.push(format_pill(cls, &format!("Morale: {}", m.label())));
-    }
-    if let Some(pag) = c.post_action_guard {
-        let exp = c.commitment_exposure.unwrap_or(0);
-        let exp_str = if exp > 0 {
-            format!("-{exp}")
-        } else {
-            "0".to_string()
-        };
-        let cls = if pag <= 2 { "pill-warn" } else { "pill-muted" };
-        pills.push(format_pill(cls, &format!("PAG {pag} (Exp {exp_str})")));
-    }
-}
-
-fn format_pill(cls: &str, text: &str) -> String {
-    format!(r#"<span class="pill {cls}">{}</span>"#, escape_html(text))
-}
-
-fn render_combatant_row_html(row_cls: &str, main_html: &str, pills_html: &[String]) -> String {
-    let joined_pills = pills_html.join("");
-    format!(
-        r#"<div class="{row_cls}"><div class="combatant-main">{main_html}</div><div class="combatant-status-pills">{joined_pills}</div></div>"#
-    )
-}
-
-fn append_self_sheet_pills(
-    pills: &mut Vec<String>,
-    sheet: &CharacterSheetState,
-    planned: &PlannedCombatActionState,
-) {
-    let fat = sheet.effective_fatigue_level();
-    let shock = sheet.effective_wound_shock_index();
-    pills.push(format_pill(
-        condition_severity_pill_class(fat),
-        &format!("Fatigue L{fat}/5"),
-    ));
-    pills.push(format_pill(
-        condition_severity_pill_class(shock),
-        &format!("Shock {shock}/5"),
-    ));
-    for (cls, lbl) in summarize_sheet_trauma_pills(sheet) {
-        pills.push(format_pill(cls, &lbl));
-    }
-    let planned_pill = format_planned_action_pill(planned);
-    if !planned_pill.is_empty() {
-        pills.push(planned_pill);
-    }
-    pills.push(
-        r#"<button type="button" class="btn-chip combatant-inspect-btn" onclick="window.satyaOpenCombatantDetails('self', '')">Sheet ↗</button>"#
-            .to_string(),
-    );
-}
-
-/// Formats the rich, role-aware Combat Tracker combatant list (`#combat-tracker-list`),
-/// combining Count-Up Tick readiness, live Health & Fatigue summary pills, planned `T/C/F`,
-/// and one-click Character Sheet / NPC List navigation.
-#[must_use]
-pub fn format_combat_tracker_rich_html(ctx: &CombatTrackerRenderContext<'_>) -> String {
-    if ctx.in_session || !ctx.combatants.is_empty() {
-        if ctx.combatants.is_empty() {
-            return r#"<span class="pill pill-muted">No active combatants recorded in session tracker.</span>"#
-                .to_string();
-        }
-        let mut ordered: Vec<&CombatantTickEntry> = ctx.combatants.iter().collect();
-        ordered.sort_by_key(|c| (c.next_action_tick, c.display_name.as_str()));
-        return ordered
-            .into_iter()
-            .map(|c| {
-                let actor_sec = f64::from(c.next_action_tick) * SECONDS_PER_TICK;
-                let role_low = c.role_or_faction.to_ascii_lowercase();
-                let is_self = ctx.self_participant.is_some_and(|me| {
-                    me.role != SessionRole::Observer
-                        && (c.entity_id == me.user_id
-                            || (me.role.is_player_actor()
-                                && c.display_name.eq_ignore_ascii_case(&me.display_name)))
-                });
-                let matched_npc = if is_self {
-                    None
-                } else {
-                    ctx.session_npcs.iter().find(|n| {
-                        n.character_id == c.entity_id
-                            || n.character_name.eq_ignore_ascii_case(&c.display_name)
-                            || n.character_name.eq_ignore_ascii_case(&c.entity_id)
-                    })
-                };
-                let is_npc_or_ai = matched_npc.is_some()
-                    || c.entity_id.starts_with("ai-")
-                    || c.entity_id.starts_with("npc")
-                    || role_low.contains("ai")
-                    || role_low.contains("npc")
-                    || role_low.contains("enemy")
-                    || role_low.contains("hostile");
-
-                let mut row_cls = String::from("combatant-row");
-                if is_npc_or_ai {
-                    row_cls.push_str(" ai");
-                }
-                if is_self {
-                    row_cls.push_str(" is-self");
-                }
-
-                let stance = c
-                    .active_stance
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| format!(" · {}", escape_html(s)))
-                    .unwrap_or_default();
-                let zone = c
-                    .zone_label
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|z| !z.is_empty())
-                    .map(|z| format!(" · {}", escape_html(z)))
-                    .unwrap_or_default();
-
-                let main_html = format!(
-                    r#"<strong>{}</strong> [{}] · OODA {} · Next Action @ Tick {} ({actor_sec:.2}s · W{}){stance}{zone}"#,
-                    escape_html(&c.display_name),
-                    escape_html(&c.role_or_faction),
-                    c.ooda_score,
-                    c.next_action_tick,
-                    ctx.round,
-                );
-
-                let mut pills = Vec::new();
-                if is_self {
-                    append_self_sheet_pills(&mut pills, ctx.character_sheet, ctx.planned_action);
-                } else if is_npc_or_ai {
-                    if ctx.can_see_gm_secrets {
-                        let (fat, shock, gm_char_opt) = match matched_npc
-                            .and_then(|n| n.gm_character.as_ref())
-                        {
-                            Some(rec) => (
-                                rec.fatigue_level.max(c.fatigue_level),
-                                rec.wound_shock_index.max(c.wound_shock),
-                                Some(rec),
-                            ),
-                            None => (c.fatigue_level, c.wound_shock, None),
-                        };
-                        pills.push(format_pill(
-                            condition_severity_pill_class(fat),
-                            &format!("Fatigue L{fat}/5"),
-                        ));
-                        pills.push(format_pill(
-                            condition_severity_pill_class(shock),
-                            &format!("Shock {shock}/5"),
-                        ));
-                        if let Some(rec) = gm_char_opt {
-                            for (cls, lbl) in summarize_record_trauma_pills(rec) {
-                                pills.push(format_pill(cls, &lbl));
-                            }
-                        }
-                        append_combatant_wire_tactical_pills(&mut pills, c, true);
-                    } else {
-                        let (cls, lbl) = apparent_condition_pill(
-                            matched_npc.map(|n| n.apparent_condition.as_str()),
-                            c.fatigue_level,
-                            c.wound_shock,
-                        );
-                        pills.push(format_pill(cls, &lbl));
-                        append_combatant_wire_tactical_pills(&mut pills, c, false);
-                    }
-                    if let Some(npc) = matched_npc {
-                        let js_id = escape_js_single_quoted_attr(&npc.character_id);
-                        pills.push(format!(
-                            r#"<button type="button" class="btn-chip combatant-inspect-btn" onclick="window.satyaOpenCombatantDetails('npc', '{js_id}')">NPC ↗</button>"#
-                        ));
-                    }
-                } else {
-                    pills.push(format_pill(
-                        condition_severity_pill_class(c.fatigue_level),
-                        &format!("Fatigue L{}/5", c.fatigue_level),
-                    ));
-                    pills.push(format_pill(
-                        condition_severity_pill_class(c.wound_shock),
-                        &format!("Shock {}/5", c.wound_shock),
-                    ));
-                    append_combatant_wire_tactical_pills(&mut pills, c, true);
-                }
-
-                if !is_self {
-                    let js_eid = escape_js_single_quoted_attr(&c.entity_id);
-                    pills.push(format!(
-                        r#"<button type="button" class="btn-chip" onclick="window.satyaCombatSelectPrimaryTarget('{js_eid}')">Target</button>"#
-                    ));
-                    pills.push(format!(
-                        r#"<button type="button" class="btn-chip" onclick="window.satyaCombatToggleMeleeEngage('{js_eid}')">Engage</button>"#
-                    ));
-                }
-
-                render_combatant_row_html(&row_cls, &main_html, &pills)
-            })
-            .collect::<Vec<_>>()
-            .join("");
-    }
-
-    let combatants: Vec<&Participant> = ctx
-        .roster
-        .iter()
-        .filter(|p| p.role.is_player_actor())
-        .collect();
-    if !combatants.is_empty() {
-        return combatants
-            .into_iter()
-            .enumerate()
-            .map(|(idx, p)| {
-                let ooda = (13 - (idx as i32)).clamp(8, 16);
-                let start_tick = satya_engine::compute_starting_tick(ooda, 0, 0, ooda + 1, 12) as u32;
-                let actor_tick = ctx.tick.max(start_tick) + (idx as u32) * 2;
-                let actor_sec = f64::from(actor_tick) * SECONDS_PER_TICK;
-                let is_self = ctx
-                    .self_participant
-                    .map(|me| p.user_id == me.user_id)
-                    .unwrap_or(idx == 0);
-                let mut row_cls = String::from("combatant-row");
-                if p.participant_kind == ParticipantKind::AiAgent {
-                    row_cls.push_str(" ai");
-                }
-                if is_self {
-                    row_cls.push_str(" is-self");
-                }
-                let main_html = format!(
-                    r#"<strong>{}</strong> [{:?}] · OODA {ooda} · Next Action @ Tick {actor_tick} ({actor_sec:.2}s · W{})"#,
-                    escape_html(&p.display_name),
-                    p.role,
-                    ctx.round,
-                );
-                let mut pills = Vec::new();
-                if is_self {
-                    append_self_sheet_pills(&mut pills, ctx.character_sheet, ctx.planned_action);
-                } else {
-                    pills.push(format_pill("pill-muted", "Fatigue L0/5"));
-                    pills.push(format_pill("pill-muted", "Shock 0/5"));
-                }
-                render_combatant_row_html(&row_cls, &main_html, &pills)
-            })
-            .collect::<Vec<_>>()
-            .join("");
-    }
-
-    let derived = ctx.character_sheet.characteristics.compute_derived(0);
-    let ooda = derived.ooda_initiative;
-    let d_cog = derived.d_cog_quick_thinking;
-    let start_tick = satya_engine::compute_starting_tick(
-        ooda,
-        ctx.character_sheet.effective_fatigue_level(),
-        ctx.character_sheet.effective_wound_shock_index(),
-        d_cog,
-        12,
-    ) as u32;
-    let actor_tick = ctx.tick.max(start_tick);
-    let actor_sec = f64::from(actor_tick) * SECONDS_PER_TICK;
-    let main_html = format!(
-        r#"<strong>{}</strong> [Local PC] · OODA {ooda} · Next Action @ Tick {actor_tick} ({actor_sec:.2}s · W{})"#,
-        escape_html(&ctx.character_sheet.character_name),
-        ctx.round,
-    );
-    let mut pills = Vec::new();
-    append_self_sheet_pills(&mut pills, ctx.character_sheet, ctx.planned_action);
-    render_combatant_row_html("combatant-row is-self", &main_html, &pills)
-}
-
-/// Formats the 20-Tick Count-Up Clock Strip (`0..=19` per 5.0s window) highlighting `current_tick`,
-/// planned completion tick (`current_tick + planned_tc`), and combatant tick pips.
-#[must_use]
-pub fn format_combat_tick_strip_html(
-    round: u32,
-    current_tick: u32,
-    combatants: &[CombatantTickEntry],
-    planned_tc: Option<i32>,
-) -> String {
-    let window = round.max(1);
-    let now_slot = current_tick % 20;
-    let planned_abs = planned_tc
-        .filter(|&tc| tc > 0)
-        .map(|tc| current_tick + (tc as u32));
-    let planned_slot = planned_abs.map(|t| t % 20);
-    let window_start = (current_tick / 20) * 20;
-
-    let mut cells = String::with_capacity(20 * 140);
-    for slot in 0..20u32 {
-        let abs_tick = window_start + slot;
-        let is_now = slot == now_slot;
-        let is_planned = planned_slot == Some(slot);
-        let is_sec_end = slot % 4 == 3;
-        let mut cls = String::from("combat-tick-cell");
-        if is_sec_end {
-            cls.push_str(" sec-end");
-        }
-        if is_now {
-            cls.push_str(" is-now");
-        }
-        if is_planned {
-            cls.push_str(" is-planned");
-        }
-        let sec_tag = if slot == 0 {
-            format!("W{window}")
-        } else if is_sec_end {
-            format!("{}s", (slot + 1) / 4)
-        } else {
-            String::new()
-        };
-        let now_badge = if is_now {
-            r#"<span class="tick-badge tick-now">NOW</span>"#
-        } else if is_planned {
-            r#"<span class="tick-badge tick-act">ACT</span>"#
-        } else {
-            ""
-        };
-        let pips: Vec<String> = combatants
-            .iter()
-            .filter(|c| c.next_action_tick % 20 == slot)
-            .take(3)
-            .map(|c| {
-                let initial = c
-                    .display_name
-                    .chars()
-                    .next()
-                    .unwrap_or('?')
-                    .to_ascii_uppercase();
-                format!(
-                    r#"<span class="tick-pip" title="{} (Tick {})">{initial}</span>"#,
-                    escape_html(&c.display_name),
-                    c.next_action_tick
-                )
-            })
-            .collect();
-        let pips_html = if pips.is_empty() {
-            String::new()
-        } else {
-            format!(r#"<span class="tick-pips">{}</span>"#, pips.join(""))
-        };
-        cells.push_str(&format!(
-            r#"<div class="{cls}" title="Tick {abs_tick}"><span class="tick-num">{abs_tick}</span>{now_badge}{pips_html}<span class="tick-sec">{sec_tag}</span></div>"#
-        ));
-    }
-
-    let wrap_note = planned_abs
-        .map(|end_tick| {
-            let next_w = (end_tick / 20) + 1;
-            format!(
-                " · Planned completion: <strong>Tick {end_tick}</strong> (W{next_w}, {:.2}s)",
-                f64::from(end_tick) * SECONDS_PER_TICK
-            )
-        })
-        .unwrap_or_default();
-
-    format!(
-        r#"<div class="combat-tick-strip-head">
-            <span><strong>Count-Up Tick Clock (0.25s/Tick · 20 Ticks = 5.0s)</strong>{wrap_note}</span>
-            <span class="mono">Lowest Tick Acts First</span>
-        </div>
-        <div class="combat-tick-grid">{cells}</div>"#
-    )
-}
-
-/// Default SSR HTML for `#combat-tick-strip`.
-#[must_use]
-pub fn default_combat_tick_strip_html() -> String {
-    format_combat_tick_strip_html(1, 0, &[], None)
-}
-
-/// Formats the mode-filtered clickable Technique Reference Table inside `#combat-technique-catalog-wrap`.
-#[must_use]
-#[allow(clippy::too_many_arguments)]
-pub fn format_combat_technique_catalog_html(
-    mode: CombatTabMode,
-    selected: Option<CombatTechniqueId>,
-    measure: MeasureBand,
-    ground_role: GroundRole,
-    attacker_reach_idx: i32,
-    opponent_reach_idx: i32,
-    weapon_max_reach: i32,
-    opening: OpeningTier,
-    martial_style: Option<MartialStyleId>,
-    skill_n: usize,
-    pillar_ranks: &[(StylePillarId, usize)],
-) -> String {
-    let mut rows = String::with_capacity(4096);
-    for spec in canonical_combat_technique_catalog() {
-        let include = match mode {
-            CombatTabMode::Melee => matches!(
-                spec.category,
-                CombatMoveCategory::Control
-                    | CombatMoveCategory::Strike
-                    | CombatMoveCategory::Intercept
-                    | CombatMoveCategory::Maneuver
-            ),
-            CombatTabMode::Ranged => {
-                matches!(
-                    spec.category,
-                    CombatMoveCategory::RangedShot | CombatMoveCategory::RangedManeuver
-                ) || matches!(
-                    spec.id,
-                    CombatTechniqueId::Dodge | CombatTechniqueId::Escape
-                )
-            }
-        };
-        if !include {
-            continue;
-        }
-
-        let code = spec.id.as_str();
-        let js_code = escape_js_single_quoted_attr(code);
-        let is_selected = selected == Some(spec.id);
-
-        if mode == CombatTabMode::Melee {
-            let eff_role = if measure.is_ground() && ground_role == GroundRole::Standing {
-                GroundRole::NeutralGround
-            } else if measure.is_ground() {
-                ground_role
-            } else {
-                GroundRole::Standing
-            };
-            let leg = evaluate_technique_measure_legality(TechniqueMeasureLegalityInput {
-                technique: spec.id,
-                measure,
-                ground_role: eff_role,
-                attacker_tech_reach_index: attacker_reach_idx,
-                defender_outer_reach_index: opponent_reach_idx,
-                weapon_max_reach,
-                opening_tier: opening,
-            });
-            let (status_cls, status_lbl) = if !leg.legal {
-                ("pill-danger", "Blocked")
-            } else if leg.requires_reach_blitz {
-                ("pill-warn", "Blitz!")
-            } else if leg.crowding_delta_ext > 0 {
-                ("pill-warn", "Crowd +4")
-            } else {
-                ("pill-active", "OK")
-            };
-            let style_badge = if let Some(st) = martial_style {
-                let acc = evaluate_preset_style_access(st, skill_n, spec.id, None, None);
-                match acc.status {
-                    TechniqueAccessStatus::Unlocked => {
-                        r#" <span class="pill pill-muted">Style OK</span>"#
-                    }
-                    TechniqueAccessStatus::ImprovisedPenalty => {
-                        r#" <span class="pill pill-warn">Improv</span>"#
-                    }
-                    TechniqueAccessStatus::LockedRequiresTraining => {
-                        r#" <span class="pill pill-danger">Locked</span>"#
-                    }
-                }
-            } else if !pillar_ranks.is_empty() {
-                match evaluate_combat_pillar_access(pillar_ranks, spec.id, None, None).status {
-                    TechniqueAccessStatus::Unlocked => {
-                        r#" <span class="pill pill-muted">Pillar OK</span>"#
-                    }
-                    TechniqueAccessStatus::ImprovisedPenalty => {
-                        r#" <span class="pill pill-warn">Improv</span>"#
-                    }
-                    TechniqueAccessStatus::LockedRequiresTraining => {
-                        r#" <span class="pill pill-danger">Locked</span>"#
-                    }
-                }
-            } else {
-                ""
-            };
-            let mut row_cls = String::from("combat-tech-row");
-            if is_selected {
-                row_cls.push_str(" is-selected");
-            }
-            if !leg.legal {
-                row_cls.push_str(" is-illegal");
-            }
-            let cmt = technique_base_commitment(spec.id);
-            rows.push_str(&format!(
-                r#"<tr class="{row_cls}" onclick="window.satyaSelectCombatTechnique('{js_code}')">
-                    <td><strong>{}: {}</strong></td>
-                    <td><span class="pill {status_cls}">{status_lbl}</span>{style_badge}</td>
-                    <td class="mono">{} TC ({}d+{}a)</td>
-                    <td class="mono">{cmt}</td>
-                    <td class="mono">{:.2}&times; (G {:+}, R {:+})</td>
-                    <td>{}</td>
-                </tr>"#,
-                escape_html(spec.category.label()),
-                escape_html(spec.name),
-                spec.base_total_tc,
-                spec.base_tc_decide,
-                spec.base_tc_act,
-                spec.pow_multiplier,
-                spec.guard_mod,
-                spec.root_mod,
-                escape_html(spec.tcf_interplay_notes),
-            ));
-        } else {
-            let mut row_cls = String::from("combat-tech-row");
-            if is_selected {
-                row_cls.push_str(" is-selected");
-            }
-            let acc_lbl = if spec.uses_full_weapon_acc {
-                "Full Acc"
-            } else {
-                "Pos Acc 0"
-            };
-            rows.push_str(&format!(
-                r#"<tr class="{row_cls}" onclick="window.satyaSelectCombatTechnique('{js_code}')">
-                    <td><strong>{}: {}</strong></td>
-                    <td class="mono">{} TC ({}d+{}a)</td>
-                    <td class="mono">R {:+} · {acc_lbl}</td>
-                    <td class="mono">{:+}</td>
-                    <td>{}</td>
-                </tr>"#,
-                escape_html(spec.category.label()),
-                escape_html(spec.name),
-                spec.base_total_tc,
-                spec.base_tc_decide,
-                spec.base_tc_act,
-                spec.recoil_adder,
-                spec.delta_ext_mod,
-                escape_html(spec.tcf_interplay_notes),
-            ));
-        }
-    }
-
-    if mode == CombatTabMode::Melee {
-        format!(
-            r#"<table class="metrics-table">
-                <thead>
-                    <tr>
-                        <th>Melee Technique (Click to Select)</th>
-                        <th>Measure / Style</th>
-                        <th>Base TC</th>
-                        <th>Cmt</th>
-                        <th>POW&times; / G / R</th>
-                        <th>TCF Triad Notes</th>
-                    </tr>
-                </thead>
-                <tbody>{rows}</tbody>
-            </table>"#
-        )
-    } else {
-        format!(
-            r#"<table class="metrics-table">
-                <thead>
-                    <tr>
-                        <th>Ranged Technique (Click to Select)</th>
-                        <th>Base TC</th>
-                        <th>Recoil / Acc</th>
-                        <th>&Delta;_ext</th>
-                        <th>TCF Triad Notes</th>
-                    </tr>
-                </thead>
-                <tbody>{rows}</tbody>
-            </table>"#
-        )
-    }
-}
-
-/// Default SSR HTML for `#combat-technique-catalog-wrap` (Melee mode at `Pocket`).
-#[must_use]
-pub fn default_combat_technique_catalog_html() -> String {
-    format_combat_technique_catalog_html(
-        CombatTabMode::Melee,
-        None,
-        MeasureBand::Pocket,
-        GroundRole::Standing,
-        2,
-        2,
-        1,
-        OpeningTier::None,
-        None,
-        3,
-        &[],
-    )
-}
+pub use satya_ui_core::combat_views::{
+    ApparentConditionTier, CombatTrackerRenderContext, append_combatant_wire_tactical_pills,
+    append_self_sheet_pills, apparent_condition_pill, condition_severity_pill_class,
+    default_combat_technique_catalog_html, default_combat_tick_strip_html,
+    format_combat_technique_catalog_html, format_combat_tick_strip_html,
+    format_combat_tracker_rich_html, format_pill, format_planned_action_pill,
+    render_combatant_row_html, summarize_record_trauma_pills,
+};
 
 fn sync_combat_workbench_dom() {
     let style_raw = select_value("ttrpg-martial-style");
@@ -1434,8 +562,7 @@ pub fn apply_remote_combat_tracker_to_workbench(
     let mut patch = RemoteCombatSyncDomPatch::default();
     if let Some(raw_mode) = ct.combat_mode.as_deref() {
         let low = raw_mode.trim().to_ascii_lowercase();
-        if low == "melee" || low == "ranged" {
-            let mode = CombatTabMode::from_code_str(&low);
+        if let Some(mode) = CombatTabMode::from_code_str(&low) {
             wb.mode = mode;
             patch.combat_mode = Some(mode);
         }
@@ -1637,37 +764,41 @@ pub fn build_combat_workbench_sync_request(
     let can_manage_table = me.role.is_human_gm_or_co_gm();
     UpdateCombatTrackerRequest {
         entity_id: Some(me.user_id.clone()),
-        combat_mode: can_manage_table.then(|| {
-            match wb.mode {
-                CombatTabMode::Melee => "melee",
-                CombatTabMode::Ranged => "ranged",
-            }
-            .to_string()
-        }),
-        measure_band: can_manage_table.then(|| planned.measure.as_str().to_string()),
-        ranged_distance_m: can_manage_table.then(|| wb.ranged_distance_m.round() as i32),
-        ranged_cover_mod: can_manage_table.then_some(wb.ranged_cover_mod),
-        posture: Some(planned.posture.as_str().to_string()),
-        ground_role: Some(wb.ground_role.as_str().to_string()),
-        opening_tier: Some(planned.opening.as_str().to_string()),
-        morale_state: Some(wb.morale_state.as_str().to_string()),
-        effective_cuf_n: Some(wb.effective_cuf_n.min(6) as u8),
-        is_unoriented_crisis: Some(wb.is_unoriented_crisis),
-        active_technique: planned.technique.map(|t| t.as_str().to_string()),
-        triad_t: Some(planned.triad.tempo),
-        triad_c: Some(planned.triad.control),
-        triad_f: Some(planned.triad.force),
-        post_action_guard: planned.post_action_guard,
-        commitment_exposure: Some(planned.commitment_exposure),
-        melee_weapon_id: wb.melee_weapon.map(|w| w.as_str().to_string()),
-        weapon_grip: Some(wb.weapon_grip.as_str().to_string()),
-        firearm_preset_id: if wb.firearm_preset_id.trim().is_empty() {
-            None
-        } else {
-            Some(wb.firearm_preset_id.clone())
+        table: satya_schema::CombatTableContext {
+            combat_mode: can_manage_table.then(|| {
+                match wb.mode {
+                    CombatTabMode::Melee => "melee",
+                    CombatTabMode::Ranged => "ranged",
+                }
+                .to_string()
+            }),
+            measure_band: can_manage_table.then(|| planned.measure.as_str().to_string()),
+            ranged_distance_m: can_manage_table.then(|| wb.ranged_distance_m.round() as i32),
+            ranged_cover_mod: can_manage_table.then_some(wb.ranged_cover_mod),
         },
+        tactical: satya_schema::CombatantTacticalState {
+            posture: Some(planned.posture.as_str().to_string()),
+            ground_role: Some(wb.ground_role.as_str().to_string()),
+            opening_tier: Some(planned.opening.as_str().to_string()),
+            morale_state: Some(wb.morale_state.as_str().to_string()),
+            effective_cuf_n: Some(wb.effective_cuf_n.min(6) as u8),
+            active_technique: planned.technique.map(|t| t.as_str().to_string()),
+            triad_t: Some(planned.triad.tempo),
+            triad_c: Some(planned.triad.control),
+            triad_f: Some(planned.triad.force),
+            post_action_guard: planned.post_action_guard,
+            commitment_exposure: Some(planned.commitment_exposure),
+            melee_weapon_id: wb.melee_weapon.map(|w| w.as_str().to_string()),
+            weapon_grip: Some(wb.weapon_grip.as_str().to_string()),
+            firearm_preset_id: if wb.firearm_preset_id.trim().is_empty() {
+                None
+            } else {
+                Some(wb.firearm_preset_id.clone())
+            },
+            primary_target_id: Some(wb.primary_target_id.clone().unwrap_or_default()),
+        },
+        is_unoriented_crisis: Some(wb.is_unoriented_crisis),
         ranged_braced: Some(wb.ranged_braced),
-        primary_target_id: Some(wb.primary_target_id.clone().unwrap_or_default()),
         engaged_opponent_ids: Some(wb.engaged_opponent_ids.clone()),
         selected_target_ids: Some(wb.selected_ranged_target_ids.clone()),
         ..Default::default()
@@ -1820,7 +951,7 @@ fn ensure_posture_allowed_for_morale(morale: MoraleState) {
 /// Switches `#notebook-pane-combat` between **Melee** and **Ranged** combat workbenches.
 #[wasm_bindgen]
 pub fn satya_set_combat_mode(mode_raw: String) {
-    let target = CombatTabMode::from_code_str(&mode_raw);
+    let target = CombatTabMode::from_code_str(&mode_raw).unwrap_or_default();
     with_state_mut(|st| {
         st.combat_workbench.mode = target;
     });
@@ -2382,7 +1513,12 @@ pub(crate) fn sync_character_sheet_conditions_locally() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use satya_schema::{AnatomicalZoneRecord, MessageVisibility};
+    use satya_ui_core::html::escape_html;
+    use satya_engine::{HemorrhageGrade, StylePillarId};
+    use satya_schema::{
+        AnatomicalZoneRecord, CombatantTickEntry, MessageVisibility, ParticipantKind,
+        SessionNpcEntry,
+    };
 
     #[test]
     fn test_format_combat_tracker_rich_html_pc_npc_redaction_and_offline() {
@@ -2449,11 +1585,14 @@ mod tests {
                 grid_y: Some(6),
                 zone_label: Some("Gate".to_string()),
                 visibility: MessageVisibility::Public,
-                posture: Some("defensive".to_string()),
-                opening_tier: Some("minor".to_string()),
-                morale_state: Some("wavering".to_string()),
-                post_action_guard: Some(6),
-                commitment_exposure: Some(1),
+                tactical: satya_schema::CombatantTacticalState {
+                    posture: Some("defensive".to_string()),
+                    opening_tier: Some("minor".to_string()),
+                    morale_state: Some("wavering".to_string()),
+                    post_action_guard: Some(6),
+                    commitment_exposure: Some(1),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         ];
@@ -2543,8 +1682,14 @@ mod tests {
 
     #[test]
     fn test_combat_tick_strip_and_mode_filtered_technique_catalog() {
-        assert_eq!(CombatTabMode::from_code_str("ranged"), CombatTabMode::Ranged);
-        assert_eq!(CombatTabMode::from_code_str("melee"), CombatTabMode::Melee);
+        assert_eq!(
+            CombatTabMode::from_code_str("ranged"),
+            Some(CombatTabMode::Ranged)
+        );
+        assert_eq!(
+            CombatTabMode::from_code_str("melee"),
+            Some(CombatTabMode::Melee)
+        );
 
         let combatants = vec![CombatantTickEntry {
             entity_id: "u-sara".to_string(),
@@ -2625,31 +1770,36 @@ mod tests {
             combat_active: true,
             round: 2,
             tick: 24,
-            combat_mode: Some("ranged".to_string()),
-            measure_band: Some("clinch".to_string()),
-            ranged_distance_m: Some(85),
-            ranged_cover_mod: Some(4),
+            table: satya_schema::CombatTableContext {
+                combat_mode: Some("ranged".to_string()),
+                measure_band: Some("clinch".to_string()),
+                ranged_distance_m: Some(85),
+                ranged_cover_mod: Some(4),
+            },
             combatants: vec![CombatantTickEntry {
                 entity_id: "u-sara".to_string(),
                 display_name: "Sara".to_string(),
                 role_or_faction: "Player".to_string(),
                 ooda_score: 13,
                 next_action_tick: 24,
-                posture: Some("aggressive".to_string()),
-                ground_role: Some("top".to_string()),
-                opening_tier: Some("clean".to_string()),
-                morale_state: Some("rage".to_string()),
-                effective_cuf_n: Some(3),
+                tactical: satya_schema::CombatantTacticalState {
+                    posture: Some("aggressive".to_string()),
+                    ground_role: Some("top".to_string()),
+                    opening_tier: Some("clean".to_string()),
+                    morale_state: Some("rage".to_string()),
+                    effective_cuf_n: Some(3),
+                    active_technique: Some("punch".to_string()),
+                    triad_t: Some(8),
+                    triad_c: Some(6),
+                    triad_f: Some(5),
+                    post_action_guard: Some(5),
+                    commitment_exposure: Some(2),
+                    melee_weapon_id: Some("two_handed_staff_spear_riot_shield".to_string()),
+                    weapon_grip: Some("two_handed".to_string()),
+                    firearm_preset_id: Some("wpn_suppressed_300blk".to_string()),
+                    ..Default::default()
+                },
                 is_unoriented_crisis: true,
-                active_technique: Some("punch".to_string()),
-                triad_t: Some(8),
-                triad_c: Some(6),
-                triad_f: Some(5),
-                post_action_guard: Some(5),
-                commitment_exposure: Some(2),
-                melee_weapon_id: Some("two_handed_staff_spear_riot_shield".to_string()),
-                weapon_grip: Some("two_handed".to_string()),
-                firearm_preset_id: Some("wpn_suppressed_300blk".to_string()),
                 ranged_braced: true,
                 ..Default::default()
             }],
@@ -2701,19 +1851,19 @@ mod tests {
         let player_req = build_combat_workbench_sync_request(&player_part, &wb, &planned);
         assert!(player_req.is_condition_only());
         assert!(player_req.has_self_tactical_or_condition_fields());
-        assert!(player_req.combat_mode.is_none());
-        assert!(player_req.measure_band.is_none());
-        assert!(player_req.ranged_distance_m.is_none());
-        assert!(player_req.ranged_cover_mod.is_none());
+        assert!(player_req.table.combat_mode.is_none());
+        assert!(player_req.table.measure_band.is_none());
+        assert!(player_req.table.ranged_distance_m.is_none());
+        assert!(player_req.table.ranged_cover_mod.is_none());
 
         let gm_part = Participant {
             role: SessionRole::Gm,
             ..player_part
         };
         let gm_req = build_combat_workbench_sync_request(&gm_part, &wb, &planned);
-        assert_eq!(gm_req.combat_mode.as_deref(), Some("ranged"));
-        assert_eq!(gm_req.measure_band.as_deref(), Some("clinch"));
-        assert_eq!(gm_req.ranged_distance_m, Some(85));
-        assert_eq!(gm_req.ranged_cover_mod, Some(4));
+        assert_eq!(gm_req.table.combat_mode.as_deref(), Some("ranged"));
+        assert_eq!(gm_req.table.measure_band.as_deref(), Some("clinch"));
+        assert_eq!(gm_req.table.ranged_distance_m, Some(85));
+        assert_eq!(gm_req.table.ranged_cover_mod, Some(4));
     }
 }

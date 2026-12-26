@@ -6,22 +6,17 @@
 //! and grid-overlay toggles.
 
 use crate::wasm_client::dom::{
-    encode_base64_bytes, escape_html, get_element, local_storage_get, local_storage_set,
+    encode_base64_bytes, get_element, local_storage_get, local_storage_set,
     set_button_disabled, set_display, set_select_value, set_text,
 };
 use crate::wasm_client::map_2d_art::{
-    BATTLEMAP_CELL_PX, battlemap_art_cache_key, battlemap_theme_for_preset,
-    format_battlemap_art_layer, load_persisted_ink_style_pref, load_persisted_texture_mode_pref,
+    battlemap_art_cache_key, load_persisted_ink_style_pref, load_persisted_texture_mode_pref,
 };
 use crate::wasm_client::map_3d::{
-    TacticalMapUiState, mark_map_wgpu_dirty, refresh_map_wgpu_if_active, resolve_token_visual,
+    TacticalMapUiState, mark_map_wgpu_dirty, refresh_map_wgpu_if_active,
     with_map_ui, with_map_ui_mut,
 };
-use satya_map_art::{TokenRenderInput, push_token_2d_svg};
 use satya_maps::map_dressing::make_prop_at_cm;
-use satya_maps::tactical_map::compass_label_for_deg;
-use satya_maps::tactical_map_geom::MapHoverCategory;
-use satya_schema::CoverGrade;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -223,255 +218,23 @@ fn push_editor_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
     });
 }
 
-/// Dynamic tactical overlay (inner markup of `#battlemap-overlay`): grid, reach strips, hover, LoS, tokens.
+/// Dynamic tactical overlay (inner markup of `#battlemap-overlay`) with browser portrait cache and editor overlay.
 #[must_use]
 pub fn format_battlemap_overlay_inner(ui: &TacticalMapUiState) -> String {
-    let t = battlemap_theme_for_preset(ui.map.theme_preset.as_deref());
-    let (w, h) = (ui.map.grid_width.max(1), ui.map.grid_height.max(1));
-    let c = BATTLEMAP_CELL_PX;
-    let cf = c as f32;
-    let (vw, vh) = (w * c, h * c);
-    let mut out = String::with_capacity(16 * 1024);
-    let _ = write!(
-        out,
-        r##"<rect width="{vw}" height="{vh}" fill="#000" fill-opacity="0"/>"##
-    );
-
-    if ui.show_grid_overlay {
-        let ink = ui.ink_style.grid_ink_override().unwrap_or(t.grid_ink);
-        let _ = write!(
-            out,
-            r##"<defs><pattern id="bmo-grid" width="{c}" height="{c}" patternUnits="userSpaceOnUse"><path d="M{c} 0H0V{c}" fill="none" stroke="{ink}" stroke-opacity=".24" stroke-width="1.1"/></pattern><pattern id="bmo-grid5" width="{c5}" height="{c5}" patternUnits="userSpaceOnUse"><path d="M{c5} 0H0V{c5}" fill="none" stroke="{ink}" stroke-opacity=".42" stroke-width="1.8"/></pattern></defs><rect width="{vw}" height="{vh}" fill="url(#bmo-grid)" pointer-events="none"/><rect width="{vw}" height="{vh}" fill="url(#bmo-grid5)" pointer-events="none"/><rect width="{vw}" height="{vh}" fill="none" stroke="{ink}" stroke-opacity=".42" stroke-width="2" pointer-events="none"/>"##,
-            c5 = c * 5
-        );
-    }
-
-    // Continuous 0.25m gait reach strips
-    if !ui.reachable_strips.is_empty() {
-        out.push_str(
-            r##"<g pointer-events="none" fill="#10b981" fill-opacity=".17" stroke="#047857" stroke-opacity=".28" stroke-width="1">"##,
-        );
-        for s in &ui.reachable_strips {
-            let x = s.x_min_m * cf;
-            let y = (s.y_m - s.step_m * 0.5) * cf;
-            let w_px = (s.x_max_m - s.x_min_m).max(0.05) * cf;
-            let h_px = s.step_m * cf;
-            let _ = write!(
-                out,
-                r#"<rect x="{x:.1}" y="{y:.1}" width="{w_px:.1}" height="{h_px:.1}" rx="3"/>"#
-            );
-        }
-        out.push_str("</g>");
-    }
-
-    if let Some((hx_m, hy_m)) = ui.hovered_point_m {
-        if ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
-            && ui.edit_prop_brush == crate::wasm_client::map_3d::TerrainBrush::Erase
-        {
-            let _ = write!(
-                out,
-                r##"<circle cx="{:.1}" cy="{:.1}" r="24" fill="#f43f5e" fill-opacity=".2" stroke="#e11d48" stroke-width="3" stroke-dasharray="7 4" pointer-events="none"/>"##,
-                hx_m * cf,
-                hy_m * cf,
-            );
-        } else if ui.interaction_mode == crate::wasm_client::map_3d::MapInteractionMode::EditTerrain
-            && let Some(kind) = ui.edit_prop_brush.prop_kind()
-        {
-            let (px_m, py_m) = if ui.snap_to_half_meter {
-                ((hx_m * 2.0).round() * 0.5, (hy_m * 2.0).round() * 0.5)
-            } else {
-                (hx_m, hy_m)
-            };
-            let p = make_prop_at_cm(
-                kind,
-                (px_m * 100.0).round() as i32,
-                (py_m * 100.0).round() as i32,
-                ui.edit_prop_rotation_deg,
-                None,
-                0,
-            );
-            let (pcx, pcy) = p.center_m();
-            let (psw, psh) = p.local_span_m();
-            let (bw, bh) = (psw * cf, psh * cf);
-            let _ = write!(
-                out,
-                r##"<g transform="translate({:.1} {:.1}) rotate({})" pointer-events="none"><rect x="{:.1}" y="{:.1}" width="{bw:.1}" height="{bh:.1}" rx="5" fill="#0ea5e9" fill-opacity=".18" stroke="#0284c7" stroke-width="2.8" stroke-dasharray="7 4"/></g>"##,
-                pcx * cf,
-                pcy * cf,
-                p.rotation_deg,
-                -bw * 0.5,
-                -bh * 0.5,
-            );
-        } else {
-            if let Some(ins) = ui.hover_inspection.as_ref()
-                && ins.category == MapHoverCategory::SolidProp
-                && let Some(idx_str) = ins.target_ref.strip_prefix("prop:")
-                && let Ok(idx) = idx_str.parse::<usize>()
-                && let Some(p) = ui.map.props.get(idx)
-            {
-                let (pcx, pcy) = p.center_m();
-                let (psw, psh) = p.local_span_m();
-                let (bw, bh) = (psw * cf, psh * cf);
-                let _ = write!(
-                    out,
-                    r##"<g transform="translate({:.1} {:.1}) rotate({})" pointer-events="none"><rect x="{:.1}" y="{:.1}" width="{bw:.1}" height="{bh:.1}" rx="6" fill="#0ea5e9" fill-opacity=".10" stroke="#0284c7" stroke-width="2.4"/></g>"##,
-                    pcx * cf,
-                    pcy * cf,
-                    p.rotation_deg,
-                    -bw * 0.5,
-                    -bh * 0.5,
-                );
-            }
-            let _ = write!(
-                out,
-                r##"<circle cx="{:.1}" cy="{:.1}" r="14" fill="#0ea5e9" fill-opacity=".12" stroke="#0284c7" stroke-width="2.2" pointer-events="none"/>"##,
-                hx_m * cf,
-                hy_m * cf,
-            );
-        }
-    }
-
-    push_editor_overlay_svg(&mut out, ui, cf);
-    push_token_fov_overlay_svg(&mut out, ui, cf);
-
-    if let Some(los) = ui.last_los.as_ref() {
-        let (x1, y1) = (los.attacker_m.0 * cf, los.attacker_m.1 * cf);
-        let (x2, y2) = (los.target_m.0 * cf, los.target_m.1 * cf);
-        let blind_pen = ui
-            .last_ballistic
-            .as_ref()
-            .is_some_and(|b| b.is_blind_fire && b.can_reach_target);
-        let stroke = match los.cover_grade {
-            CoverGrade::Clear => "#0891b2",
-            CoverGrade::Concealment => "#16a34a",
-            CoverGrade::LowCover => "#d97706",
-            CoverGrade::HighCover => "#ea580c",
-            CoverGrade::Blocked if blind_pen => "#9333ea",
-            CoverGrade::Blocked => "#e11d48",
-        };
-        let ray_tag = ui
-            .last_ballistic
-            .as_ref()
-            .filter(|b| b.effective_delta_ext != los.recommended_delta_ext)
-            .map(|b| format!("{} (+{} Δ_ext)", b.verdict.label(), b.effective_delta_ext))
-            .unwrap_or_else(|| los.cover_grade.label().to_string());
-        let (mx, my) = ((x1 + x2) * 0.5, (y1 + y2) * 0.5);
-        let _ = write!(
-            out,
-            r##"<g pointer-events="none"><line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}" stroke="#fff" stroke-opacity=".7" stroke-width="8" stroke-linecap="round"/><line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}" stroke="{stroke}" stroke-width="4" stroke-dasharray="11 7" stroke-linecap="round"/><circle cx="{x2:.1}" cy="{y2:.1}" r="13" fill="none" stroke="{stroke}" stroke-width="3"/><path d="M{x2:.1} {:.1}v10M{x2:.1} {:.1}v10M{:.1} {y2:.1}h10M{:.1} {y2:.1}h10" stroke="{stroke}" stroke-width="2.4"/>"##,
-            y2 - 20.0,
-            y2 + 10.0,
-            x2 - 20.0,
-            x2 + 10.0,
-        );
-        if los.distance_m >= 2.5 {
-            let (dx, dy) = (x2 - x1, y2 - y1);
-            let len = (dx * dx + dy * dy).sqrt().max(1.0);
-            let (nx, ny) = (-dy / len * 22.0, dx / len * 22.0);
-            let (nx, ny) = if ny > 0.0 { (-nx, -ny) } else { (nx, ny) };
-            let _ = write!(
-                out,
-                r##"<text x="{:.0}" y="{:.0}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="700" font-size="17" fill="{stroke}" stroke="#fff" stroke-width="4.5" paint-order="stroke">{:.1}m · {}</text>"##,
-                mx + nx,
-                my + ny + 6.0,
-                los.distance_m,
-                escape_html(&ray_tag),
-            );
-        }
-        out.push_str("</g>");
-    }
-
-    for (idx, tok) in ui.map.tokens.iter().enumerate() {
-        if ui.map.token_floor(&tok.entity_id) != ui.map.active_floor {
-            continue;
-        }
-        let (preset, col, facing) = resolve_token_visual(&ui.map, tok);
-        let vis = ui.map.visual_for(&tok.entity_id);
-        let raw_portrait = vis.and_then(|v| v.portrait_url.as_deref());
-        let cached_portrait = raw_portrait.and_then(cached_portrait_data_uri);
-        let portrait_url = cached_portrait.as_deref().or(raw_portrait);
-        let stance_pose = vis.map_or("standing", |v| v.stance_pose.as_wire_str());
-        let is_sel = ui.selected_entity_id.as_deref() == Some(tok.entity_id.as_str());
-        push_token_2d_svg(
-            &mut out,
-            &TokenRenderInput {
-                idx,
-                tok,
-                pos_m: ui.map.token_pos_m(tok),
-                preset: &preset,
-                stance_pose,
-                color_hex: &col,
-                facing_deg: facing,
-                portrait_url,
-                is_selected: is_sel,
-                cell_px: c,
-                texture_mode: ui.texture_mode,
-            },
-        );
-    }
-    out
+    satya_ui_core::map_ui::format_battlemap_overlay_inner_with(
+        ui,
+        &cached_portrait_data_uri,
+        &push_editor_overlay_svg,
+    )
 }
 
-fn push_token_fov_overlay_svg(out: &mut String, ui: &TacticalMapUiState, cf: f32) {
-    let Some(fov) = ui.selected_fov.as_ref() else {
-        return;
-    };
-    let (ox, oy) = (fov.origin_m.0 * cf, fov.origin_m.1 * cf);
-    let format_poly_points = |arc: &[(f32, f32)]| -> String {
-        let mut pts = String::with_capacity(arc.len() * 14 + 16);
-        let _ = write!(pts, "{ox:.1},{oy:.1}");
-        for &(ax, ay) in arc {
-            let _ = write!(pts, " {:.1},{:.1}", ax * cf, ay * cf);
-        }
-        pts
-    };
-
-    out.push_str(r##"<g class="map-token-fov-overlay" pointer-events="none">"##);
-    if fov.peripheral_arc_m.len() >= 2 {
-        let pts = format_poly_points(&fov.peripheral_arc_m);
-        let _ = write!(
-            out,
-            r##"<polygon points="{pts}" fill="#38bdf8" fill-opacity=".10" stroke="#0284c7" stroke-opacity=".38" stroke-width="1.5" stroke-dasharray="5 4"/>"##
-        );
-    }
-    if fov.focal_arc_m.len() >= 2 {
-        let pts = format_poly_points(&fov.focal_arc_m);
-        let _ = write!(
-            out,
-            r##"<polygon points="{pts}" fill="#22d3ee" fill-opacity=".20" stroke="#06b6d4" stroke-opacity=".70" stroke-width="1.8"/>"##
-        );
-        let mid = fov.focal_arc_m[fov.focal_arc_m.len() / 2];
-        let _ = write!(
-            out,
-            r##"<line x1="{ox:.1}" y1="{oy:.1}" x2="{:.1}" y2="{:.1}" stroke="#06b6d4" stroke-opacity=".80" stroke-width="1.8" stroke-dasharray="6 4"/>"##,
-            mid.0 * cf,
-            mid.1 * cf,
-        );
-    }
-    if ui.ctrl_aim_held {
-        let facing_i = (fov.facing_deg.round() as i32).rem_euclid(360);
-        let compass = compass_label_for_deg(facing_i);
-        let _ = write!(
-            out,
-            r##"<text x="{ox:.1}" y="{:.1}" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-weight="700" font-size="14" fill="#0891b2" stroke="#ffffff" stroke-width="4" paint-order="stroke">{facing_i:03}° {compass}</text>"##,
-            oy - 32.0,
-        );
-    }
-    out.push_str("</g>");
-}
-
-/// Full layered battlemap markup for `#tabletop-map-svg-fallback` (static art and interactive overlay).
+/// Full layered battlemap markup for `#tabletop-map-svg-fallback` (with browser portrait cache and editor overlay).
 #[must_use]
 pub fn format_tactical_map_svg_markup(ui: &TacticalMapUiState) -> String {
-    let (bw_m, bh_m) = ui.map.board_size_m();
-    let view_box = ui
-        .camera_2d
-        .view_box_attr((bw_m, bh_m), ui.map.cell_size_m());
-    let key = battlemap_art_cache_key(ui);
-    format!(
-        r#"<div class="battlemap-stack"><svg id="battlemap-art" class="battlemap-art" data-art-key="{key}" xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">{art}</svg><svg id="battlemap-overlay" class="battlemap-overlay" xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Illustrated 2D tactical battlemap ({bw_m:.0}m x {bh_m:.0}m)" onwheel="event.preventDefault();window.satyaBattlemapWheel(event.deltaY,event.clientX,event.clientY)" onmousedown="window.satyaBattlemapMouseDown(event.button,event.clientX,event.clientY)" onmousemove="window.satyaBattlemapMouseMove(event.buttons,event.clientX,event.clientY)" onmouseup="window.satyaBattlemapMouseUp(event.button,event.clientX,event.clientY)" onmouseleave="window.satyaBattlemapMouseLeave()" ondblclick="window.satyaResetMapCamera()" oncontextmenu="event.preventDefault()">{overlay}</svg></div>"#,
-        art = format_battlemap_art_layer(ui),
-        overlay = format_battlemap_overlay_inner(ui),
+    satya_ui_core::map_ui::format_tactical_map_svg_markup_with(
+        ui,
+        &cached_portrait_data_uri,
+        &push_editor_overlay_svg,
     )
 }
 
@@ -642,6 +405,8 @@ pub fn satya_toggle_battlemap_grid() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wasm_client::map_2d_art::format_battlemap_art_layer;
+    use satya_map_art::BATTLEMAP_CELL_PX;
     use satya_maps::tactical_map::{SectorPreset, build_procedural_map_request};
     use satya_schema::{MessageVisibility, TokenPlacement};
 

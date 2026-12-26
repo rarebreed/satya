@@ -139,40 +139,45 @@ Detailed across all 18 chapters of [`docs/ttrpg/`](docs/ttrpg/SUMMARY.md) (and m
 
 ```mermaid
 flowchart LR
-    Web["satya-web (Leptos SSR + Wasm + WebGPU 3D Maps & Dice)"] <-->|"HTTP / WS + WebRTC"| Sig["satya-signaling (Axum Server, Auth, GM Vault & AI Bridge)"]
-    Engine["satya-engine (Pure Rust 2d20, Triad, Ballistics & Psyche)"] --> Web
-    Maps["satya-maps (Continuous 1.0m Battlemap, LoS & Procedural Sectors)"] --> Web
-    Campaign["satya-campaign (Awakened 2035 Factions, Hooks, NPCs & Clocks)"] --> Web
-    Book["satya-rules-book (Embedded docs/ttrpg/ Catalog, Search & HTML)"] --> Web
-    Engine --> Maps
-    Engine --> Campaign
-    Maps --> Sig
-    Campaign --> Sig
-    Book --> Sig
-    Engine --> Sig
+    SSR["satya-web-ssr (Leptos SSR HTML + CSS)"] -->|"Mounted by"| Sig["satya-signaling (Axum Server, Routes & WS Hub)"]
+    UICore["satya-ui-core (Pure-Rust UI State & Formatters)"] --> SSR
+    UICore --> Web["satya-web (Wasm Client + WebGPU 3D Maps & Dice)"]
+    Art["satya-map-art (2D SVG) & satya-3d-* (3D WGSL/GLB/Diorama)"] --> UICore
+    Art --> Web
+    Web <-->|"HTTP / WS + WebRTC"| Sig
+    Engine["satya-engine* (core, character, survival, combat, tech)"] --> UICore
+    Engine --> Maps["satya-maps* (core + gen)"]
+    Engine --> Campaign["satya-campaign (Factions, Hooks, NPCs & Clocks)"]
+    Maps --> UICore
+    Maps --> Web
+    Campaign --> UICore
+    Book["satya-rules-book (Embedded docs/ttrpg/ Catalog & HTML)"] --> UICore
+    Store["satya-session-store (SQLite, Auth & Crypto)"] --> Sig
+    Integrations["satya-ai-bridge + satya-cloud-integrations"] --> Sig
     Engine --> PyO3["satya-py (PyO3 Extension)"]
     Maps --> PyO3
     Campaign --> PyO3
     Book --> PyO3
-    Schema["satya-schema (Wire Contracts & Avro Schemas)"] --> Web
+    Schema["satya-schema (Wire Contracts & Avro Schemas)"] --> Engine
+    Schema --> Store
     Schema --> Sig
-    Schema --> Store["satya-storage (Apache Iggy WAL + Avro Sink)"]
-    Sig --> Store
+    Config["satya-config"] --> Storage["satya-storage (Apache Iggy WAL + Avro Sink)"]
+    Storage --> Store
     Sig <-->|"FastAPI /events"| ML["src/satya_ml (LangGraph AI GM, AI Player & PyLance RAG)"]
     PyO3 --> ML
-    Store -->|"Avro -> Lance"| ML
+    Storage -->|"Avro -> Lance"| ML
 ```
 
 | Path | Role in the Workspace |
 | :--- | :--- |
-| [`crates/satya-engine`](crates/satya-engine) | Deterministic core TTRPG rules simulation engine (`2d20` cascades, `0.25s` OODA ticks, `T/C/F` Triad, 4-chain ballistics, `13`-zone trauma, `9`-axis Psyche, lifepaths, engineering/EW). |
-| [`crates/satya-maps`](crates/satya-maps) | Continuous metric (`f32` m / `i32` cm) battlemap geometry, LoS/cover, barrier ballistics, gait reachability, and procedural sector/interior/outdoor generators. |
+| [`crates/satya-engine`](crates/satya-engine) | Deterministic TTRPG engine facade over 5 sub-crates (`satya-engine-core`, `satya-engine-character`, `satya-engine-survival`, `satya-engine-combat`, `satya-engine-tech`): `2d20` cascades, `0.25s` OODA ticks, `T/C/F` Triad, 4-chain ballistics, `13`-zone trauma, `9`-axis Psyche, lifepaths, and engineering/EW. |
+| [`crates/satya-maps`](crates/satya-maps) | Continuous metric (`f32` m / `i32` cm) battlemap facade over [`crates/satya-maps-core`](crates/satya-maps-core) (LoS/cover, barrier ballistics, gait reachability, floor themes) and [`crates/satya-maps-gen`](crates/satya-maps-gen) (procedural sector/interior/outdoor generators & narrative manifest). |
 | [`crates/satya-campaign`](crates/satya-campaign) | *Awakened* 2035 AI substrates, conspiracy arcs, 5 Faction / 14 Archetype blueprints, party hook weaver, prompt-driven NPC generator, and world clocks. |
 | [`crates/satya-rules-book`](crates/satya-rules-book) | Embedded `docs/ttrpg/` rules book catalog, multi-chapter search, Markdown/LaTeX/Mermaid HTML renderer, and optional `build-rules-book` CLI. |
-| [`crates/satya-schema`](crates/satya-schema) | Shared wire DTOs, `.satyachar`/`.satyasession` persistence, and versioned Apache Avro schemas (`schemas/`). |
-| [`crates/satya-web`](crates/satya-web) | 100% Rust Leptos one-shot SSR + `wasm32` browser client, 2D SVG & 3D WebGPU tactical map/dice/GLB stages, 6-step Character Wizard, and P2P WebRTC chat. |
-| [`crates/satya-signaling`](crates/satya-signaling) | Axum HTTP/WebSocket hub (`satya-server`), Argon2 auth, SQLite GM Memory Vault, Drive sync, and async AI GM bridge. |
-| [`crates/satya-storage`](crates/satya-storage) | Apache Iggy Write-Ahead Log & offset-tracked Avro micro-batch telemetry sink. |
+| [`crates/satya-schema`](crates/satya-schema) | Shared wire DTOs (`dto_*` domain modules behind `protocol.rs`), `.satyachar`/`.satyasession` persistence, and versioned Apache Avro schemas (`schemas/`). |
+| [`crates/satya-web`](crates/satya-web) | Layered frontend stack: [`crates/satya-map-art`](crates/satya-map-art) (pure 2D SVG/sprites), [`crates/satya-3d-core`](crates/satya-3d-core) + [`crates/satya-3d-diorama`](crates/satya-3d-diorama) (behind `satya-3d-assets` facade), [`crates/satya-ui-core`](crates/satya-ui-core) (pure-Rust UI state & HTML/SVG formatters), [`crates/satya-web`](crates/satya-web) (`wasm32` WebGPU/WebRTC runtime), and [`crates/satya-web-ssr`](crates/satya-web-ssr) (Leptos one-shot SSR shell & CSS). |
+| [`crates/satya-signaling`](crates/satya-signaling) | Axum HTTP/WebSocket hub (`satya-server`), backed by SQLite persistence/auth in [`crates/satya-session-store`](crates/satya-session-store) and Axum-free outbound bridges in [`crates/satya-ai-bridge`](crates/satya-ai-bridge) and [`crates/satya-cloud-integrations`](crates/satya-cloud-integrations). |
+| [`crates/satya-storage`](crates/satya-storage) | Apache Iggy Write-Ahead Log & offset-tracked Avro micro-batch telemetry sink, with TOML config loading in [`crates/satya-config`](crates/satya-config). |
 | [`crates/satya-py`](crates/satya-py) & [`src/satya_ml`](src/satya_ml) | PyO3 native extension + LangGraph stateful AI GM & AI Player services (local Ollama or BYOK cloud LLMs + Vision) + PyLance hybrid BM25/vector RAG. |
 | [`notebooks/`](notebooks/satya_rules_book.py) | Interactive Marimo Rules Book (`satya_rules_book.py`) and live `2d20xN` cascade probability explorer (`dice_probability_distributions.py`). |
 | [`docs/`](docs/ttrpg/SUMMARY.md) | Canonical [18-Chapter TTRPG Rules Book](docs/ttrpg/SUMMARY.md), [**Guided Play Examples**](docs/ttrpg-examples/README.md), [**Awakened Campaign Bible**](docs/campaign/SUMMARY.md), [**User Manuals**](docs/manuals/README.md) ([AI GM User Guide](docs/manuals/ai-gm-user-guide.md)), and [Technical Docs](docs/technical/satya-web/README.md). |

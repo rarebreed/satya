@@ -2,7 +2,7 @@
 //!
 //! Companion to [`crate::tactical_map_dto`] providing `Eq`-safe integer/enum wire types
 //! (`WorldSectorCell`, `SectorBoundaryProfile`, `SectorBoundaryEdge`) persisted on
-//! [`crate::protocol_map_ai::GmMapUpdateRequest`] with `#[serde(default)]` backwards compatibility
+//! [`crate::dto_map_requests::GmMapUpdateRequest`] with `#[serde(default)]` backwards compatibility
 //! and zero changes to locked `v1` Avro schemas.
 
 use serde::{Deserialize, Serialize};

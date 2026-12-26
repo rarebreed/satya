@@ -1,0 +1,21 @@
+[package]
+name = "satya-cloud-integrations"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+satya-schema = { path = "../satya-schema" }
+satya-config = { path = "../satya-config" }
+satya-session-store = { path = "../satya-session-store" }
+satya-ai-bridge = { path = "../satya-ai-bridge" }
+async-trait.workspace = true
+base64.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true

@@ -130,9 +130,7 @@ mod map_wgpu_runtime {
     }
 
     pub struct MapDioramaController {
-        pub pipeline: Option<MapDioramaPipeline>,
-        pub initializing: bool,
-        pub listeners_attached: bool,
+        pub shell: WgpuControllerShell<MapDioramaPipeline>,
         pub camera: OrbitOrthoCamera,
         /// `(is_pan, start_x, start_y, last_x, last_y, moved_beyond_click)`
         pub drag_state: Option<(bool, i32, i32, i32, i32, bool)>,
@@ -145,9 +143,7 @@ mod map_wgpu_runtime {
     impl Default for MapDioramaController {
         fn default() -> Self {
             Self {
-                pipeline: None,
-                initializing: false,
-                listeners_attached: false,
+                shell: WgpuControllerShell::default(),
                 camera: OrbitOrthoCamera::tactical_map_default(),
                 drag_state: None,
                 editor_pointer_active: false,
@@ -237,7 +233,7 @@ mod map_wgpu_runtime {
     }
 
     pub fn render_map_frame(ctrl: &mut MapDioramaController) {
-        let Some(pipe) = ctrl.pipeline.as_mut() else {
+        let Some(pipe) = ctrl.shell.pipeline.as_mut() else {
             return;
         };
 
@@ -443,15 +439,7 @@ mod map_wgpu_runtime {
     }
 
     fn attach_map_listeners_if_needed() {
-        let already = with_map_ctrl(|c| {
-            if c.listeners_attached {
-                true
-            } else {
-                c.listeners_attached = true;
-                false
-            }
-        });
-        if already {
+        if with_map_ctrl(|c| c.shell.claim_listeners()) {
             return;
         }
         let Some(canvas) = attach_canvas_orbit_listeners(
@@ -560,7 +548,7 @@ mod map_wgpu_runtime {
                 }
             },
         ) else {
-            with_map_ctrl(|c| c.listeners_attached = false);
+            with_map_ctrl(|c| c.shell.listeners_attached = false);
             return;
         };
 
@@ -609,7 +597,7 @@ mod map_wgpu_runtime {
         let cb = Closure::once_into_js(move || {
             if !with_map_ui(|ui| ui.view_battlemap) {
                 with_map_ctrl(|c| {
-                    if c.pipeline.is_some() {
+                    if c.shell.pipeline.is_some() {
                         render_map_frame(c);
                     }
                 });
@@ -622,14 +610,11 @@ mod map_wgpu_runtime {
     pub fn ensure_map_wgpu_initialized_and_render() {
         attach_map_listeners_if_needed();
         let (should_init, rendered) = with_map_ctrl(|c| {
-            if c.pipeline.is_some() {
+            if c.shell.pipeline.is_some() {
                 render_map_frame(c);
                 (false, true)
-            } else if c.initializing {
-                (false, false)
             } else {
-                c.initializing = true;
-                (true, false)
+                (c.shell.begin_init(), false)
             }
         });
         if rendered {
@@ -645,15 +630,15 @@ mod map_wgpu_runtime {
         }
         spawn_local(async move {
             let res = init_map_pipeline().await;
-            let outcome = with_map_ctrl(|c| {
-                c.initializing = false;
-                match res {
-                    Ok(pipe) => {
-                        c.pipeline = Some(pipe);
-                        c.scene_dirty = true;
-                        Ok(())
-                    }
-                    Err(err) => Err(err),
+            let outcome = with_map_ctrl(|c| match res {
+                Ok(pipe) => {
+                    c.shell.finish_init(Some(pipe));
+                    c.scene_dirty = true;
+                    Ok(())
+                }
+                Err(err) => {
+                    c.shell.finish_init(None);
+                    Err(err)
                 }
             });
             match outcome {

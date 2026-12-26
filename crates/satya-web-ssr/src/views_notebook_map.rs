@@ -1,6 +1,7 @@
 //! Tactical Map Pane component ([`NotebookMapPane`]) extracted from [`crate::views_notebook`]
 //! so each SSR view file stays concise while rendering `#notebook-pane-maps`.
 
+use crate::render_option_list;
 use crate::views_notebook::MODEL_RIG_OPTIONS;
 use leptos::prelude::*;
 
@@ -82,7 +83,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                     <label class="inline-label" for="map-preset-select">
                         <span>"Sector"</span>
                         <select id="map-preset-select">
-                            {satya_maps::SECTOR_PRESET_GROUPS
+                            {satya_maps_core::SECTOR_PRESET_GROUPS
                                 .iter()
                                 .map(|grp| {
                                     view! {
@@ -206,12 +207,11 @@ pub fn NotebookMapPane() -> impl IntoView {
                             title="2D SVG battlemap paper and ink filter finish"
                             onchange="window.satyaSetBattlemapInkStyle()"
                         >
-                            {satya_web::wasm_client::BattlemapInkStyle::ALL
-                                .iter()
-                                .map(|style| {
-                                    view! { <option value=style.as_str()>{style.label()}</option> }
-                                })
-                                .collect_view()}
+                            {render_option_list(
+                                satya_ui_core::BattlemapInkStyle::ALL
+                                    .iter()
+                                    .map(|style| (style.as_str(), style.label(), false)),
+                            )}
                         </select>
                     </label>
                     <label
@@ -225,12 +225,15 @@ pub fn NotebookMapPane() -> impl IntoView {
                             title="3D Diorama surface and miniature shader style"
                             onchange="window.satyaUpdate3dMapStyle()"
                         >
-                            <option value="cel">"Cel-Shaded (Style C)"</option>
-                            <option value="cel_graphic_novel">"Cel-Shaded (Graphic Novel Ink)"</option>
-                            <option value="pbr">"Clean PBR"</option>
-                            <option value="wireframe_pbr">"Wireframe + PBR"</option>
-                            <option value="hit_zones">"Hit Zones"</option>
-                            <option value="thermal">"Thermal / IR"</option>
+                            {render_option_list(
+                                satya_ui_core::DioramaShaderMode::ALL.iter().map(|mode| {
+                                    (
+                                        mode.as_str(),
+                                        mode.label(),
+                                        matches!(*mode, satya_ui_core::DioramaShaderMode::Cel),
+                                    )
+                                }),
+                            )}
                         </select>
                     </label>
                     <label
@@ -244,11 +247,20 @@ pub fn NotebookMapPane() -> impl IntoView {
                             title="3D Diorama key/fill lighting preset"
                             onchange="window.satyaUpdate3dMapStyle()"
                         >
-                            <option value="studio_matte">"Studio Matte"</option>
-                            <option value="daylight">"Outdoor Daylight"</option>
-                            <option value="dramatic_rim">"Dramatic Rim"</option>
-                            <option value="sunset">"Warm Sunset"</option>
-                            <option value="noir_night">"Noir Moonlight"</option>
+                            {render_option_list(
+                                satya_ui_core::DioramaLightingPreset::ALL
+                                    .iter()
+                                    .map(|preset| {
+                                        (
+                                            preset.as_str(),
+                                            preset.label(),
+                                            matches!(
+                                                *preset,
+                                                satya_ui_core::DioramaLightingPreset::StudioMatte
+                                            ),
+                                        )
+                                    }),
+                            )}
                         </select>
                     </label>
                     <button
@@ -561,7 +573,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                             id="map-editor-prop-select"
                             onchange="window.satyaUpdateEditorBrushControls()"
                         >
-                            {satya_web::wasm_client::PROP_BRUSH_GROUPS
+                            {satya_ui_core::PROP_BRUSH_GROUPS
                                 .iter()
                                 .map(|&(group_label, kinds)| {
                                     view! {
@@ -626,15 +638,12 @@ pub fn NotebookMapPane() -> impl IntoView {
                             id="map-editor-wall-kind"
                             onchange="window.satyaUpdateEditorBrushControls()"
                         >
-                            <option value="wall">"Solid Wall"</option>
-                            <option value="door_closed">"Closed Door"</option>
-                            <option value="door_open">"Open Door"</option>
-                            <option value="window">"Window Sill"</option>
-                            <option value="fence_wood">"Wooden Fence"</option>
-                            <option value="fence_wire">"Wire / Chain-Link Fence"</option>
-                            <option value="low_wall_stone">"Stone Low Wall"</option>
-                            <option value="stall_partition">"Restroom Stall Divider"</option>
-                            <option value="erase">"Remove Wall / Open"</option>
+                            {satya_ui_core::WallBrushMode::ALL
+                                .iter()
+                                .map(|brush| {
+                                    view! { <option value=brush.code()>{brush.label()}</option> }
+                                })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="map-editor-wall-mat">
@@ -674,9 +683,12 @@ pub fn NotebookMapPane() -> impl IntoView {
                             id="map-editor-surface-shape"
                             onchange="window.satyaUpdateEditorBrushControls()"
                         >
-                            <option value="rect">"Rectangle Drag"</option>
-                            <option value="polygon">"Multi-Point Polygon"</option>
-                            <option value="ribbon">"Curved Path / Ribbon"</option>
+                            {satya_ui_core::SurfaceBrushShape::ALL
+                                .iter()
+                                .map(|shape| {
+                                    view! { <option value=shape.code()>{shape.label()}</option> }
+                                })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="map-editor-surface-width">
@@ -737,7 +749,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                             id="map-editor-ground-override"
                             onchange="window.satyaApplyEditorGroundStyle()"
                         >
-                            {satya_web::wasm_client::GROUND_OVERRIDE_OPTIONS
+                            {satya_ui_core::GROUND_OVERRIDE_OPTIONS
                                 .iter()
                                 .map(|&(val, label)| {
                                     view! { <option value=val>{label}</option> }
@@ -892,13 +904,26 @@ pub fn NotebookMapPane() -> impl IntoView {
                         title="Active firearm used to grade cover penetration vs. concealment"
                         onchange="window.satyaUpdateMapTacticalControls()"
                     >
-                        <option value="hk416_carbine_556">"5.56mm HK416 (Pen 6)"</option>
-                        <option value="sig_p320_9mm">"9mm P320 JHP (Pen 2)"</option>
-                        <option value="mp7_pdw_57">"5.7mm MP7 AP (Pen 6)"</option>
-                        <option value="benelli_m4_12ga">"12-Ga Benelli (Pen 4)"</option>
-                        <option value="akm_762x39">"7.62×39 AKM (Pen 5)"</option>
-                        <option value="scar_h_762x51">"7.62 NATO SCAR-H (Pen 7)"</option>
-                        <option value="ai_atx_65cm">"6.5 CM AT-X (Pen 8)"</option>
+                        {[
+                            "hk416_carbine_556",
+                            "sig_p320_9mm",
+                            "mp7_pdw_57",
+                            "benelli_m4_12ga",
+                            "akm_762x39",
+                            "scar_h_762x51",
+                            "ai_atx_65cm",
+                        ]
+                        .into_iter()
+                        .filter_map(|id| {
+                            satya_engine::lookup_firearm_preset(id).map(|spec| (id, spec))
+                        })
+                        .map(|(id, spec)| {
+                            let pen = satya_engine::evaluate_granular_firearm_ballistics(spec, 15.0)
+                                .base_armor_pen;
+                            let label = format!("{} (Pen {pen})", spec.name);
+                            view! { <option value=id>{label}</option> }
+                        })
+                        .collect_view()}
                     </select>
                 </label>
                 <label class="inline-label" for="map-gait-select">
@@ -907,11 +932,14 @@ pub fn NotebookMapPane() -> impl IntoView {
                         id="map-gait-select"
                         onchange="window.satyaUpdateMapTacticalControls()"
                     >
-                        <option value="combat_glide">"Combat Glide (Walk)"</option>
-                        <option value="prone_crawl">"Prone Low Crawl"</option>
-                        <option value="stealth_creep">"Stealth Creep"</option>
-                        <option value="bounding_run">"Bounding Run"</option>
-                        <option value="all_out_sprint">"All-Out Sprint"</option>
+                        {satya_engine::environment_vehicles::CombatMovementGait::ALL
+                            .iter()
+                            .copied()
+                            .map(|gait| {
+                                let sel = gait == satya_engine::environment_vehicles::CombatMovementGait::CombatGlideTacticalWalk;
+                                view! { <option value=gait.code() selected=sel>{gait.label()}</option> }
+                            })
+                            .collect_view()}
                     </select>
                 </label>
                 <label class="inline-label" for="map-ticks-input">
@@ -932,9 +960,10 @@ pub fn NotebookMapPane() -> impl IntoView {
                         id="map-click-mode"
                         onchange="window.satyaUpdateMapTacticalControls()"
                     >
-                        <option value="move_or_select">"Select / Move / Door"</option>
-                        <option value="measure_los">"Measure Range & Cover"</option>
-                        <option value="edit_terrain">"Paint Cover / Wall / Prop"</option>
+                        {satya_ui_core::MapInteractionMode::ALL
+                            .iter()
+                            .map(|mode| view! { <option value=mode.code()>{mode.label()}</option> })
+                            .collect_view()}
                     </select>
                 </label>
                 <label
@@ -951,7 +980,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                     >
                         <option value="">"Wall / Door / Window Edge"</option>
                         <option value="__erase__">"Erase Prop"</option>
-                        {satya_web::wasm_client::PROP_BRUSH_GROUPS
+                        {satya_ui_core::PROP_BRUSH_GROUPS
                             .iter()
                             .map(|&(group_label, kinds)| {
                                 view! {
@@ -1052,8 +1081,13 @@ pub fn NotebookMapPane() -> impl IntoView {
                         title="Selected token visibility (Public or GM Only hidden)"
                         onchange="window.satyaUpdateSelectedTokenVisual()"
                     >
-                        <option value="PUBLIC">"Public"</option>
-                        <option value="GM_ONLY">"GM Only (Hidden)"</option>
+                        {[
+                            satya_schema::MessageVisibility::Public,
+                            satya_schema::MessageVisibility::GmOnly,
+                        ]
+                        .into_iter()
+                        .map(|vis| view! { <option value=vis.code()>{vis.label()}</option> })
+                        .collect_view()}
                     </select>
                 </label>
                 <div class="map-editor-row">
@@ -1107,10 +1141,10 @@ pub fn NotebookMapPane() -> impl IntoView {
                             id="map-spawn-faction-select"
                             onchange="window.satyaSpawnFactionChanged()"
                         >
-                            <option value="party_pc">"Party Character (PC)"</option>
-                            <option value="ally_npc">"Ally NPC"</option>
-                            <option value="enemy_npc">"Enemy / Hostile"</option>
-                            <option value="neutral_npc">"Neutral / Civilian"</option>
+                            {satya_ui_core::SpawnFactionRole::ALL
+                                .iter()
+                                .map(|role| view! { <option value=role.code()>{role.label()}</option> })
+                                .collect_view()}
                         </select>
                     </label>
                     <label class="inline-label" for="map-spawn-model-select">
@@ -1135,8 +1169,13 @@ pub fn NotebookMapPane() -> impl IntoView {
                     >
                         <span>"Visibility"</span>
                         <select id="map-spawn-visibility-select">
-                            <option value="PUBLIC">"Public"</option>
-                            <option value="GM_ONLY">"GM Only (Hidden)"</option>
+                            {[
+                                satya_schema::MessageVisibility::Public,
+                                satya_schema::MessageVisibility::GmOnly,
+                            ]
+                            .into_iter()
+                            .map(|vis| view! { <option value=vis.code()>{vis.label()}</option> })
+                            .collect_view()}
                         </select>
                     </label>
                     <div class="map-editor-row">
@@ -1223,7 +1262,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                     id="tabletop-map-svg-fallback"
                     class="tabletop-map-svg-fallback"
                     style="display: none;"
-                    inner_html=satya_web::wasm_client::default_tactical_map_svg_html()
+                    inner_html=satya_ui_core::default_tactical_map_svg_html()
                 ></div>
                 <div
                     id="tabletop-map-placeholder"
@@ -1296,14 +1335,14 @@ pub fn NotebookMapPane() -> impl IntoView {
                 id="tabletop-map-los-hud"
                 class="map-los-hud"
                 aria-live="polite"
-                inner_html=satya_web::wasm_client::default_tactical_map_hud_html()
+                inner_html=satya_ui_core::default_tactical_map_hud_html()
             ></div>
             <div class="roster-bar">
                 <span class="roster-title">"Miniatures (1.0m Grid · Wheel: Zoom · Drag: Pan [2D] / Orbit [3D] · Click: Move · Ctrl+Hover: Aim · Arrows: Compass · V: FOV):"</span>
                 <div
                     id="tabletop-token-list"
                     class="roster-chips"
-                    inner_html=satya_web::wasm_client::default_tactical_map_tokens_html()
+                    inner_html=satya_ui_core::default_tactical_map_tokens_html()
                 ></div>
             </div>
         </div>

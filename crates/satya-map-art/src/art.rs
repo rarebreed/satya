@@ -20,7 +20,7 @@ use crate::surfaces::{push_ground_dressing_and_lanes_svg, push_landscaping_surfa
 use crate::textures::{BattlemapTextureMode, push_battlemap_material_defs_with_ground};
 use crate::tokens::{BattlemapInkStyle, push_ink_style_filters, push_ink_style_finish};
 use crate::walls::push_edge_walls_svg_with_mode;
-use satya_maps::map_dressing::prop_spec;
+use satya_maps_core::map_dressing::prop_spec;
 use satya_schema::GmMapUpdateRequest;
 use satya_schema::PropKind;
 use std::fmt::Write as _;
@@ -31,240 +31,10 @@ pub const BATTLEMAP_CELL_PX: i32 = 64;
 pub const BATTLEMAP_PAD_PX: i32 = 12;
 pub const CELL_F: f32 = BATTLEMAP_CELL_PX as f32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BattlemapFloorPattern {
-    Hardwood,
-    PolishedConcrete,
-    VinylTile,
-    Asphalt,
-    StainedConcrete,
-    Grass,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BattlemapWallStyle {
-    /// Architectural floorplan poché (solid hatched wall mass).
-    Poche,
-    /// Building blocks seen from above (roof slab, parapet, HVAC units).
-    Rooftop,
-}
-
-/// One visual theme: palette, materials and prop vocabulary for a setting or location type.
-#[derive(Debug, Clone, Copy)]
-pub struct BattlemapArtTheme {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub floor: BattlemapFloorPattern,
-    pub floor_base: &'static str,
-    pub floor_line: &'static str,
-    pub wall_style: BattlemapWallStyle,
-    pub wall_fill: &'static str,
-    pub wall_hatch: &'static str,
-    pub door_fill: &'static str,
-    pub platform_fill: &'static str,
-    pub is_indoor: bool,
-    pub lane_markings: bool,
-    pub floor_stains: bool,
-    /// Grid-overlay ink (dark on light floors, light on asphalt).
-    pub grid_ink: &'static str,
-}
-
-/// Canonical battlemap themes (modern-day defaults). Add rows here to support other settings.
-pub const BATTLEMAP_ART_THEMES: &[BattlemapArtTheme] = &[
-    BattlemapArtTheme {
-        id: "modern_interior",
-        label: "Modern Interior (Apartment / Condo)",
-        floor: BattlemapFloorPattern::Hardwood,
-        floor_base: "#c8a57e",
-        floor_line: "#8a6a4a",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#3b3835",
-        wall_hatch: "#5a5550",
-        door_fill: "#9a6b43",
-        platform_fill: "#8e969c",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: false,
-        grid_ink: "#1f1b16",
-    },
-    BattlemapArtTheme {
-        id: "office_interior",
-        label: "Corporate Office Suite",
-        floor: BattlemapFloorPattern::VinylTile,
-        floor_base: "#d4d8dc",
-        floor_line: "#aeb5bc",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#363b42",
-        wall_hatch: "#525963",
-        door_fill: "#7c8b99",
-        platform_fill: "#8e969c",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: false,
-        grid_ink: "#1c2026",
-    },
-    BattlemapArtTheme {
-        id: "industrial",
-        label: "Industrial / Warehouse",
-        floor: BattlemapFloorPattern::PolishedConcrete,
-        floor_base: "#bdb9b0",
-        floor_line: "#8f8a80",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#45474a",
-        wall_hatch: "#606368",
-        door_fill: "#6f7d88",
-        platform_fill: "#7a8288",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: false,
-        grid_ink: "#1f1b16",
-    },
-    BattlemapArtTheme {
-        id: "clinic",
-        label: "Clinic / Hospital Ward",
-        floor: BattlemapFloorPattern::VinylTile,
-        floor_base: "#e2e5e1",
-        floor_line: "#b9bfbb",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#4a4f55",
-        wall_hatch: "#676d73",
-        door_fill: "#7b8f9e",
-        platform_fill: "#9aa3a8",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: false,
-        grid_ink: "#1f1b16",
-    },
-    BattlemapArtTheme {
-        id: "urban_street",
-        label: "Urban Street",
-        floor: BattlemapFloorPattern::Asphalt,
-        floor_base: "#55585c",
-        floor_line: "#3f4246",
-        wall_style: BattlemapWallStyle::Rooftop,
-        wall_fill: "#6a6661",
-        wall_hatch: "#837e77",
-        door_fill: "#8a6a4a",
-        platform_fill: "#7c8389",
-        is_indoor: false,
-        lane_markings: true,
-        floor_stains: false,
-        grid_ink: "#f4f1ea",
-    },
-    BattlemapArtTheme {
-        id: "derelict_industrial",
-        label: "Derelict Industrial",
-        floor: BattlemapFloorPattern::StainedConcrete,
-        floor_base: "#a8a397",
-        floor_line: "#7d786d",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#3e3c39",
-        wall_hatch: "#5b5853",
-        door_fill: "#6b5b4a",
-        platform_fill: "#6e6a63",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: true,
-        grid_ink: "#1f1b16",
-    },
-    BattlemapArtTheme {
-        id: "bar_interior",
-        label: "Bar / Tavern Interior",
-        floor: BattlemapFloorPattern::Hardwood,
-        floor_base: "#8a6646",
-        floor_line: "#5a3f29",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#33302c",
-        wall_hatch: "#4f4a44",
-        door_fill: "#7a4f2f",
-        platform_fill: "#6e6a63",
-        is_indoor: true,
-        lane_markings: false,
-        floor_stains: true,
-        grid_ink: "#1f1b16",
-    },
-    BattlemapArtTheme {
-        id: "park_grounds",
-        label: "Park / Estate Grounds",
-        floor: BattlemapFloorPattern::Grass,
-        floor_base: "#7d9a5a",
-        floor_line: "#5c7840",
-        wall_style: BattlemapWallStyle::Poche,
-        wall_fill: "#5b554e",
-        wall_hatch: "#787168",
-        door_fill: "#4a4e52",
-        platform_fill: "#8f897e",
-        is_indoor: false,
-        lane_markings: false,
-        floor_stains: false,
-        grid_ink: "#1c2214",
-    },
-];
-
-/// Maps engine `SectorPreset` codes onto modern-day art themes until presets carry an explicit theme.
-const PRESET_ART_THEME_MAP: &[(&str, &str)] = &[
-    ("orbital_airlock", "industrial"),
-    ("docking_bay", "industrial"),
-    ("med_lab", "clinic"),
-    ("urban_crossroads", "urban_street"),
-    ("derelict_corridor", "derelict_industrial"),
-    ("residential_apartment", "modern_interior"),
-    ("office_floor", "office_interior"),
-    ("corner_bar", "bar_interior"),
-    ("fast_food_restaurant", "urban_street"),
-    ("bistro_diner", "bar_interior"),
-    ("fine_dining_restaurant", "bar_interior"),
-    ("wooded_park", "park_grounds"),
-    ("garden_estate", "park_grounds"),
-    ("woodland_creek", "park_grounds"),
-    ("roadside_ditch", "park_grounds"),
-    ("urban_residential", "urban_street"),
-    ("projects_high_density", "urban_street"),
-    ("suburban_neighborhood", "park_grounds"),
-    ("rural_countryside", "park_grounds"),
-    ("luxury_mansion", "park_grounds"),
-    ("downtown_commercial", "urban_street"),
-    ("hospital", "clinic"),
-    ("shopping_plaza", "urban_street"),
-    ("shopping_mall", "office_interior"),
-    ("farms", "park_grounds"),
-    ("botanical_garden", "park_grounds"),
-    ("manufacturing_plant", "industrial"),
-    ("warehouse", "industrial"),
-    ("community_clinic_annex", "clinic"),
-    ("corporate_server_bunker", "industrial"),
-    ("satyang_safehouse", "modern_interior"),
-    ("brownout_logistics_depot", "industrial"),
-    ("urban_back_alley", "urban_street"),
-    ("parking_garage", "industrial"),
-];
-
-pub fn battlemap_theme_for_map(
-    map: &satya_schema::GmMapUpdateRequest,
-) -> &'static BattlemapArtTheme {
-    if map.active_floor < 0 {
-        return battlemap_theme_for_preset(Some("industrial"));
-    } else if map.active_floor > 0 {
-        return battlemap_theme_for_preset(Some("modern_interior"));
-    }
-    battlemap_theme_for_preset(map.theme_preset.as_deref())
-}
-
-/// Resolves a theme from a `theme_preset` that is either a theme `id` or a mapped `SectorPreset` code.
-/// Falls back to `modern_interior`.
-#[must_use]
-pub fn battlemap_theme_for_preset(code: Option<&str>) -> &'static BattlemapArtTheme {
-    let code = code.unwrap_or_default().trim();
-    let theme_id = PRESET_ART_THEME_MAP
-        .iter()
-        .find(|(p, _)| *p == code)
-        .map_or(code, |(_, t)| *t);
-    BATTLEMAP_ART_THEMES
-        .iter()
-        .find(|t| t.id == theme_id)
-        .unwrap_or(&BATTLEMAP_ART_THEMES[0])
-}
-
+pub use satya_maps_core::map_theme::{
+    BATTLEMAP_ART_THEMES, BattlemapArtTheme, BattlemapFloorPattern, BattlemapWallStyle,
+    battlemap_theme_for_map, battlemap_theme_for_preset,
+};
 #[must_use]
 pub fn map_grid_dims(map: &GmMapUpdateRequest) -> (i32, i32) {
     (map.grid_width.max(1), map.grid_height.max(1))
@@ -333,12 +103,10 @@ pub fn battlemap_art_cache_key_for_map(
     ink_style: BattlemapInkStyle,
     texture_mode: BattlemapTextureMode,
 ) -> String {
-    const fn fnv(h: u64, b: u64) -> u64 {
-        (h ^ b).wrapping_mul(0x0100_0000_01B3)
-    }
+    use satya_schema::{FNV1A64_OFFSET_BASIS, fnv1a64_step as fnv};
     let (w, h) = map_grid_dims(map);
     let theme = battlemap_theme_for_map(map);
-    let mut acc = fnv(0xCBF2_9CE4_8422_2325, w as u64);
+    let mut acc = fnv(FNV1A64_OFFSET_BASIS, w as u64);
     acc = fnv(acc, h as u64);
     acc = fnv(acc, map.seed.unwrap_or(0) as u64);
     acc = fnv(acc, map.active_floor as u64);

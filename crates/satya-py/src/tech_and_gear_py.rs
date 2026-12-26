@@ -51,7 +51,7 @@ use satya_engine::robotics_and_ai_design::{
     AiArchitectureParadigm, ChassisHitZone, CyberAugmentId, DroneChassisClass, DroneModuleId,
     HumanAiCodesignInput, evaluate_human_ai_codesign_session,
 };
-use satya_schema::MaterialClass;
+use satya_schema::{CodedEnum, MaterialClass};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -64,116 +64,18 @@ use super::py_bridge::{
 const fn def_usize<const N: usize>() -> usize {
     N
 }
-fn d_hardwood() -> String {
-    "hardwood_asphalt_concrete".to_string()
+const fn def_i32<const N: i32>() -> i32 {
+    N
 }
-fn d_temperate() -> String {
-    "temperate_low_activity".to_string()
+const fn def_bool<const B: bool>() -> bool {
+    B
 }
-fn d_taser() -> String {
-    "taser_cew_pulsed".to_string()
-}
-fn d_calm() -> String {
-    "calm_under_15_kmh".to_string()
-}
-fn d_dry() -> String {
-    "dry_solid".to_string()
-}
-fn d_stage0() -> String {
-    "stage0_clean".to_string()
-}
-fn d_clean() -> String {
-    "clean_irrigated".to_string()
-}
-fn d_pair10() -> (i32, i32) {
-    (10, 10)
-}
-fn d_pairs10() -> Vec<(i32, i32)> {
-    vec![(10, 10)]
-}
-fn d_f64_3() -> f64 {
-    3.0
-}
-fn d_f64_12() -> f64 {
-    12.0
-}
-fn d_f64_20() -> f64 {
-    20.0
-}
-fn d_f64_25() -> f64 {
-    25.0
-}
-fn d_f64_100() -> f64 {
-    100.0
-}
-fn d_f64_085() -> f64 {
-    0.85
-}
-fn d_f64_220() -> f64 {
-    220.0
-}
-fn d_i32_3() -> i32 {
-    3
-}
-fn d_i32_10() -> i32 {
-    10
-}
-fn d_i32_15() -> i32 {
-    15
-}
-fn d_true() -> bool {
-    true
-}
-fn d_knife() -> String {
-    "KNIFE".to_string()
-}
-fn d_spring() -> String {
-    "SPRING_CARBON".to_string()
-}
-fn d_bal() -> String {
-    "BALANCED".to_string()
-}
-fn d_garage() -> String {
-    "HOME_GARAGE".to_string()
-}
-fn d_cnc() -> String {
-    "COMMERCIAL_CNC".to_string()
-}
-fn d_clean_build() -> String {
-    "clean_standard".to_string()
-}
-fn d_aramid() -> String {
-    "PARA_ARAMID".to_string()
-}
-fn d_carrier() -> String {
-    "TACTICAL_CARRIER".to_string()
-}
-fn d_9mm() -> String {
-    "parabellum9x19".to_string()
-}
-fn d_fmj() -> String {
-    "FMJ_BALL".to_string()
-}
-fn d_striker() -> String {
-    "striker_fired".to_string()
-}
-fn d_boxmag() -> String {
-    "detachable_box_magazine".to_string()
-}
-fn d_pmount() -> String {
-    "standard_pistol_mount".to_string()
-}
-fn d_crown() -> String {
-    "bare_crown".to_string()
-}
-fn d_cog() -> String {
-    "chamber_neutral".to_string()
-}
-fn d_subassy() -> String {
-    "CUSTOM_SUBASSEMBLY".to_string()
-}
-fn d_sniffer() -> String {
-    "PASSIVE_DF_SNIFFER".to_string()
+
+fn opt_coded<T: CodedEnum>(val: Option<&str>, label: &str, default: T) -> PyResult<T> {
+    match val {
+        Some(s) => parse_coded_enum(s, label),
+        None => Ok(default),
+    }
 }
 
 fn opt_serde<T: serde::de::DeserializeOwned>(
@@ -255,20 +157,20 @@ struct PyMultiSpectrumStealthInput {
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
 enum PyHazardRequest {
     FallImpact {
-        #[serde(default = "d_f64_3")]
-        height_m: f64,
-        #[serde(default = "d_hardwood")]
-        surface: String,
+        #[serde(default)]
+        height_m: Option<f64>,
+        #[serde(default)]
+        surface: Option<String>,
         #[serde(default)]
         breakfall_net_successes: i32,
         #[serde(default)]
         clean_water_dive: bool,
     },
     Dehydration {
-        #[serde(default = "d_temperate")]
-        env: String,
-        #[serde(default = "d_f64_3")]
-        water_consumed_liters: f64,
+        #[serde(default)]
+        env: Option<String>,
+        #[serde(default)]
+        water_consumed_liters: Option<f64>,
         #[serde(default)]
         extra_sweat_deficit_liters: f64,
     },
@@ -277,131 +179,132 @@ enum PyHazardRequest {
         cumulative_sieverts_sv: f64,
     },
     ElectricalShock {
-        #[serde(default = "d_taser")]
-        tier: String,
+        #[serde(default)]
+        tier: Option<String>,
         #[serde(default)]
         wet_or_submerged: bool,
         #[serde(default)]
         insulated_ppe: bool,
-        #[serde(default = "d_i32_10")]
+        #[serde(default = "def_i32::<10>")]
         hlt: i32,
-        #[serde(default = "d_i32_10")]
+        #[serde(default = "def_i32::<10>")]
         dis: i32,
-        #[serde(default = "d_pairs10")]
-        player_pairs: Vec<(i32, i32)>,
-        #[serde(default = "d_pair10")]
-        gm_pair: (i32, i32),
+        #[serde(default)]
+        player_pairs: Option<Vec<(i32, i32)>>,
+        #[serde(default)]
+        gm_pair: Option<(i32, i32)>,
     },
     WeatherFooting {
-        #[serde(default = "d_calm")]
-        wind: String,
-        #[serde(default = "d_dry")]
-        traction: String,
-        #[serde(default = "d_f64_100")]
-        range_m: f64,
+        #[serde(default)]
+        wind: Option<String>,
+        #[serde(default)]
+        traction: Option<String>,
+        #[serde(default)]
+        range_m: Option<f64>,
         #[serde(default)]
         has_crampons: bool,
     },
     WoundSepsis {
-        #[serde(default = "d_stage0")]
-        current_stage: String,
-        #[serde(default = "d_clean")]
-        contamination: String,
+        #[serde(default)]
+        current_stage: Option<String>,
+        #[serde(default)]
+        contamination: Option<String>,
         #[serde(default)]
         antibiotics_active: bool,
-        #[serde(default = "d_i32_10")]
+        #[serde(default = "def_i32::<10>")]
         hlt: i32,
-        #[serde(default = "d_pairs10")]
-        player_pairs: Vec<(i32, i32)>,
-        #[serde(default = "d_pair10")]
-        gm_pair: (i32, i32),
+        #[serde(default)]
+        player_pairs: Option<Vec<(i32, i32)>>,
+        #[serde(default)]
+        gm_pair: Option<(i32, i32)>,
     },
 }
 
 /// Serde internally tagged union replacing procedural design_kind branches.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE")]
+#[allow(clippy::large_enum_variant)]
 enum PyCustomGearRequest {
     Melee {
-        #[serde(default = "d_knife")]
-        chassis: String,
-        #[serde(default = "d_spring")]
-        material: String,
-        #[serde(default = "d_bal")]
-        tuning: String,
-        #[serde(default = "d_garage")]
-        workshop: String,
-        #[serde(default = "d_clean_build")]
-        outcome: String,
+        #[serde(default)]
+        chassis: Option<String>,
+        #[serde(default)]
+        material: Option<String>,
+        #[serde(default)]
+        tuning: Option<String>,
+        #[serde(default)]
+        workshop: Option<String>,
+        #[serde(default)]
+        outcome: Option<String>,
     },
     Armor {
-        #[serde(default = "d_aramid")]
-        material: String,
-        #[serde(default = "d_carrier")]
-        coverage: String,
-        #[serde(default = "d_cnc")]
-        workshop: String,
-        #[serde(default = "d_clean_build")]
-        outcome: String,
+        #[serde(default)]
+        material: Option<String>,
+        #[serde(default)]
+        coverage: Option<String>,
+        #[serde(default)]
+        workshop: Option<String>,
+        #[serde(default)]
+        outcome: Option<String>,
     },
     Firearm {
-        #[serde(default = "d_9mm")]
-        caliber: String,
-        #[serde(default = "d_fmj")]
-        bullet: String,
+        #[serde(default)]
+        caliber: Option<String>,
+        #[serde(default)]
+        bullet: Option<String>,
         #[serde(default)]
         handload_quality_q: f64,
-        #[serde(default = "d_striker")]
-        action_type: String,
-        #[serde(default = "d_boxmag")]
-        feed_type: String,
-        #[serde(default = "d_i32_15")]
+        #[serde(default)]
+        action_type: Option<String>,
+        #[serde(default)]
+        feed_type: Option<String>,
+        #[serde(default = "def_i32::<15>")]
         capacity_rounds: i32,
-        #[serde(default = "d_f64_12")]
-        barrel_length_cm: f64,
-        #[serde(default = "d_f64_20")]
-        overall_length_cm: f64,
-        #[serde(default = "d_f64_085")]
-        unloaded_weight_kg: f64,
-        #[serde(default = "d_pmount")]
-        barrel_mounting: String,
-        #[serde(default = "d_crown")]
-        muzzle_device: String,
-        #[serde(default = "d_cog")]
-        center_of_gravity: String,
+        #[serde(default)]
+        barrel_length_cm: Option<f64>,
+        #[serde(default)]
+        overall_length_cm: Option<f64>,
+        #[serde(default)]
+        unloaded_weight_kg: Option<f64>,
+        #[serde(default)]
+        barrel_mounting: Option<String>,
+        #[serde(default)]
+        muzzle_device: Option<String>,
+        #[serde(default)]
+        center_of_gravity: Option<String>,
         #[serde(default)]
         requested_tolerance_tau: f64,
         #[serde(default)]
         requested_barrel_quality_q: f64,
         #[serde(default)]
         requested_mfg_quality_q: i32,
-        #[serde(default = "d_garage")]
-        workshop: String,
-        #[serde(default = "d_subassy")]
-        complexity: String,
-        #[serde(default = "d_clean_build")]
-        build_outcome: String,
-        #[serde(default = "d_f64_25")]
-        eval_range_m: f64,
+        #[serde(default)]
+        workshop: Option<String>,
+        #[serde(default)]
+        complexity: Option<String>,
+        #[serde(default)]
+        build_outcome: Option<String>,
+        #[serde(default)]
+        eval_range_m: Option<f64>,
     },
 }
 
 #[derive(Debug, Deserialize)]
 struct PyCustomEwInput {
-    #[serde(default = "d_sniffer")]
-    role: String,
-    #[serde(default = "d_i32_3")]
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default = "def_i32::<3>")]
     requested_ew_power: i32,
-    #[serde(default = "d_true")]
+    #[serde(default = "def_bool::<true>")]
     rf_stealth_baffled: bool,
-    #[serde(default = "d_f64_220")]
-    battery_wh: f64,
-    #[serde(default = "d_cnc")]
-    workshop: String,
-    #[serde(default = "d_subassy")]
-    complexity: String,
-    #[serde(default = "d_clean_build")]
-    build_outcome: String,
+    #[serde(default)]
+    battery_wh: Option<f64>,
+    #[serde(default)]
+    workshop: Option<String>,
+    #[serde(default)]
+    complexity: Option<String>,
+    #[serde(default)]
+    build_outcome: Option<String>,
 }
 
 /// Evaluates Multi-Spectrum / Social Stealth and Passive Awareness vs. Active Observation (Ch. 7).
@@ -498,6 +401,7 @@ pub fn evaluate_multi_spectrum_stealth(
 /// Evaluates one urban tail / Surveillance Detection Route (`SDR`) leg (Ch. 7 §4.1).
 #[pyfunction]
 #[pyo3(signature = (tail_stance, shadower_skill_n, shadower_control_c, shadower_pairs, target_gm_pair, shadower_internal_mod=0, shadower_tool_delta_mod=0, target_sdr_delta_ext=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_surveillance_tail(
     py: Python<'_>,
     tail_stance: PySerdeEnum<TailStance>,
@@ -530,6 +434,7 @@ pub fn evaluate_surveillance_tail(
 /// Evaluates trace decay and forensic / DFIR / deepfake audit sweeps (Ch. 7 §4.2–§4.3).
 #[pyfunction]
 #[pyo3(signature = (decay_context, hours_elapsed, investigator_skill_n, investigator_control_c, investigator_pairs, gm_pair, base_obscurity_delta_ext=0, internal_mod=0, tool_delta_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_forensic_clue_search(
     py: Python<'_>,
     decay_context: PySerdeEnum<ForensicDecayContext>,
@@ -566,6 +471,7 @@ pub fn evaluate_forensic_clue_search(
 /// Evaluates a Campaign Contact favor request with reach/loyalty/exposure modifiers (Ch. 11 §3.3).
 #[pyfunction]
 #[pyo3(signature = (reach_access_tier, reliability_trust, exposure_burn_risk, favor_severity, required_reach_tier, jurisdiction_heat, requester_skill_n, requester_control_c, player_pairs, gm_pair, internal_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_contact_favor(
     py: Python<'_>,
     reach_access_tier: u8,
@@ -608,6 +514,7 @@ pub fn evaluate_contact_favor(
 /// Evaluates layered Cover Identity checkpoint or biometric scrutiny (Ch. 11 §3.4).
 #[pyfunction]
 #[pyo3(signature = (cover_tier, scrutiny_level, cover_heat, holder_skill_n, holder_control_c, player_pairs, gm_pair, internal_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_cover_identity_scrutiny(
     py: Python<'_>,
     cover_tier: PyEnum<CoverIdentityTier>,
@@ -643,6 +550,7 @@ pub fn evaluate_cover_identity_scrutiny(
 /// Evaluates whether returning hot or tailed compromises a Safehouse, enforcing Faraday shielding (Ch. 11 §3.5).
 #[pyfunction]
 #[pyo3(signature = (safehouse_tier, returning_heat, actively_tailed, rf_hygiene_breached, operator_skill_n, operator_control_c, operator_pairs, gm_pair, internal_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_safehouse_compromise(
     py: Python<'_>,
     safehouse_tier: PyEnum<SafehouseTier>,
@@ -806,10 +714,19 @@ pub fn evaluate_environmental_hazard(
             breakfall_net_successes,
             clean_water_dive,
         } => {
-            let s = parse_serde_enum_ci::<LandingSurfaceClass>(&surface, "landing_surface")?;
+            let s = opt_serde(
+                surface.as_deref(),
+                "landing_surface",
+                LandingSurfaceClass::HardwoodAsphaltConcrete,
+            )?;
             to_py_object(
                 py,
-                &evaluate_fall_impact(height_m, s, breakfall_net_successes, clean_water_dive),
+                &evaluate_fall_impact(
+                    height_m.unwrap_or(3.0),
+                    s,
+                    breakfall_net_successes,
+                    clean_water_dive,
+                ),
             )
         }
         PyHazardRequest::Dehydration {
@@ -817,10 +734,18 @@ pub fn evaluate_environmental_hazard(
             water_consumed_liters,
             extra_sweat_deficit_liters,
         } => {
-            let e = parse_serde_enum_ci::<HydrationEnvironment>(&env, "hydration_environment")?;
+            let e = opt_serde(
+                env.as_deref(),
+                "hydration_environment",
+                HydrationEnvironment::TemperateLowActivity,
+            )?;
             to_py_object(
                 py,
-                &evaluate_dehydration(e, water_consumed_liters, extra_sweat_deficit_liters),
+                &evaluate_dehydration(
+                    e,
+                    water_consumed_liters.unwrap_or(3.0),
+                    extra_sweat_deficit_liters,
+                ),
             )
         }
         PyHazardRequest::Radiation {
@@ -835,7 +760,12 @@ pub fn evaluate_environmental_hazard(
             player_pairs,
             gm_pair,
         } => {
-            let t = parse_serde_enum_ci::<ElectricalHazardTier>(&tier, "electrical_hazard_tier")?;
+            let t = opt_serde(
+                tier.as_deref(),
+                "electrical_hazard_tier",
+                ElectricalHazardTier::TaserCewPulsed,
+            )?;
+            let pairs = player_pairs.unwrap_or_else(|| vec![(10, 10)]);
             to_py_object(
                 py,
                 &evaluate_electrical_shock(ElectricalShockInput {
@@ -844,8 +774,8 @@ pub fn evaluate_environmental_hazard(
                     insulated_ppe,
                     hlt,
                     dis,
-                    player_pairs: &player_pairs,
-                    gm_pair,
+                    player_pairs: &pairs,
+                    gm_pair: gm_pair.unwrap_or((10, 10)),
                     tie_rule: ContestedTieRule::HybridSignedMargin,
                 }),
             )
@@ -856,11 +786,19 @@ pub fn evaluate_environmental_hazard(
             range_m,
             has_crampons,
         } => {
-            let w = parse_serde_enum_ci::<WindIntensityTier>(&wind, "wind_intensity")?;
-            let tr = parse_coded_enum::<SurfaceTractionTier>(&traction, "surface_traction")?;
+            let w = opt_serde(
+                wind.as_deref(),
+                "wind_intensity",
+                WindIntensityTier::CalmUnder15Kmh,
+            )?;
+            let tr = opt_coded(
+                traction.as_deref(),
+                "surface_traction",
+                SurfaceTractionTier::DrySolid,
+            )?;
             to_py_object(
                 py,
-                &evaluate_weather_and_footing(w, tr, range_m, has_crampons),
+                &evaluate_weather_and_footing(w, tr, range_m.unwrap_or(100.0), has_crampons),
             )
         }
         PyHazardRequest::WoundSepsis {
@@ -871,11 +809,17 @@ pub fn evaluate_environmental_hazard(
             player_pairs,
             gm_pair,
         } => {
-            let st = parse_serde_enum_ci::<SepsisStage>(&current_stage, "sepsis_stage")?;
-            let ct = parse_serde_enum_ci::<WoundContaminationLevel>(
-                &contamination,
-                "wound_contamination",
+            let st = opt_serde(
+                current_stage.as_deref(),
+                "sepsis_stage",
+                SepsisStage::Stage0Clean,
             )?;
+            let ct = opt_serde(
+                contamination.as_deref(),
+                "wound_contamination",
+                WoundContaminationLevel::CleanIrrigated,
+            )?;
+            let pairs = player_pairs.unwrap_or_else(|| vec![(10, 10)]);
             to_py_object(
                 py,
                 &evaluate_wound_sepsis(
@@ -883,8 +827,8 @@ pub fn evaluate_environmental_hazard(
                     ct,
                     antibiotics_active,
                     hlt,
-                    &player_pairs,
-                    gm_pair,
+                    &pairs,
+                    gm_pair.unwrap_or((10, 10)),
                     ContestedTieRule::HybridSignedMargin,
                 ),
             )
@@ -924,11 +868,23 @@ pub fn evaluate_custom_gear_design(
         } => to_py_object(
             py,
             &evaluate_custom_melee_design(
-                parse_coded_enum::<MeleeChassisClass>(&chassis, "melee_chassis")?,
-                parse_coded_enum::<MeleeMaterialGrade>(&material, "melee_material")?,
-                parse_coded_enum::<MeleeErgonomicTuning>(&tuning, "melee_tuning")?,
-                parse_coded_enum::<WorkshopFacilityTier>(&workshop, "workshop_tier")?,
-                parse_serde_enum_ci::<BuildOutcomeQuality>(&outcome, "build_outcome")?,
+                opt_coded(chassis.as_deref(), "melee_chassis", MeleeChassisClass::Knife)?,
+                opt_coded(
+                    material.as_deref(),
+                    "melee_material",
+                    MeleeMaterialGrade::SpringCarbonSteel,
+                )?,
+                opt_coded(tuning.as_deref(), "melee_tuning", MeleeErgonomicTuning::Balanced)?,
+                opt_coded(
+                    workshop.as_deref(),
+                    "workshop_tier",
+                    WorkshopFacilityTier::HomeGarageShop,
+                )?,
+                opt_serde(
+                    outcome.as_deref(),
+                    "build_outcome",
+                    BuildOutcomeQuality::CleanStandard,
+                )?,
             ),
         ),
         PyCustomGearRequest::Armor {
@@ -939,10 +895,26 @@ pub fn evaluate_custom_gear_design(
         } => to_py_object(
             py,
             &evaluate_custom_armor_design(
-                parse_coded_enum::<ArmorMaterialArchitecture>(&material, "armor_material")?,
-                parse_coded_enum::<ArmorCoverageTier>(&coverage, "armor_coverage")?,
-                parse_coded_enum::<WorkshopFacilityTier>(&workshop, "workshop_tier")?,
-                parse_serde_enum_ci::<BuildOutcomeQuality>(&outcome, "build_outcome")?,
+                opt_coded(
+                    material.as_deref(),
+                    "armor_material",
+                    ArmorMaterialArchitecture::ParaAramidSoftWeave,
+                )?,
+                opt_coded(
+                    coverage.as_deref(),
+                    "armor_coverage",
+                    ArmorCoverageTier::TacticalCarrier,
+                )?,
+                opt_coded(
+                    workshop.as_deref(),
+                    "workshop_tier",
+                    WorkshopFacilityTier::CommercialCncMachineShop,
+                )?,
+                opt_serde(
+                    outcome.as_deref(),
+                    "build_outcome",
+                    BuildOutcomeQuality::CleanStandard,
+                )?,
             ),
         ),
         PyCustomGearRequest::Firearm {
@@ -968,38 +940,63 @@ pub fn evaluate_custom_gear_design(
         } => {
             let bp = CustomFirearmBlueprint {
                 name: "Custom Build",
-                caliber: parse_serde_enum_ci::<AmmoCaliberId>(&caliber, "caliber")?,
-                bullet: parse_coded_enum::<BulletConstructionKind>(&bullet, "bullet")?,
+                caliber: opt_serde(caliber.as_deref(), "caliber", AmmoCaliberId::Parabellum9x19)?,
+                bullet: opt_coded(bullet.as_deref(), "bullet", BulletConstructionKind::FmjBall)?,
                 handload_quality_q,
-                action_type: parse_serde_enum_ci::<FirearmActionType>(&action_type, "action_type")?,
-                feed_type: parse_serde_enum_ci::<WeaponFeedType>(&feed_type, "feed_type")?,
+                action_type: opt_serde(
+                    action_type.as_deref(),
+                    "action_type",
+                    FirearmActionType::StrikerFired,
+                )?,
+                feed_type: opt_serde(
+                    feed_type.as_deref(),
+                    "feed_type",
+                    WeaponFeedType::DetachableBoxMagazine,
+                )?,
                 capacity_rounds,
-                barrel_length_cm,
-                overall_length_cm,
-                unloaded_weight_kg,
-                barrel_mounting: parse_serde_enum_ci::<BarrelMountingType>(
-                    &barrel_mounting,
+                barrel_length_cm: barrel_length_cm.unwrap_or(12.0),
+                overall_length_cm: overall_length_cm.unwrap_or(20.0),
+                unloaded_weight_kg: unloaded_weight_kg.unwrap_or(0.85),
+                barrel_mounting: opt_serde(
+                    barrel_mounting.as_deref(),
                     "barrel_mounting",
+                    BarrelMountingType::StandardPistolMount,
                 )?,
-                muzzle_device: parse_serde_enum_ci::<MuzzleDeviceType>(
-                    &muzzle_device,
+                muzzle_device: opt_serde(
+                    muzzle_device.as_deref(),
                     "muzzle_device",
+                    MuzzleDeviceType::BareCrown,
                 )?,
-                center_of_gravity: parse_serde_enum_ci::<CenterOfGravityProfile>(
-                    &center_of_gravity,
+                center_of_gravity: opt_serde(
+                    center_of_gravity.as_deref(),
                     "center_of_gravity",
+                    CenterOfGravityProfile::ChamberNeutral,
                 )?,
                 requested_tolerance_tau,
                 requested_barrel_quality_q,
                 requested_mfg_quality_q,
-                workshop: parse_coded_enum::<WorkshopFacilityTier>(&workshop, "workshop_tier")?,
-                complexity: parse_coded_enum::<ProjectClockComplexity>(&complexity, "complexity")?,
-                build_outcome: parse_serde_enum_ci::<BuildOutcomeQuality>(
-                    &build_outcome,
-                    "build_outcome",
-                )?,
+                fab: satya_engine::WorkshopBuildParams {
+                    workshop: opt_coded(
+                        workshop.as_deref(),
+                        "workshop_tier",
+                        WorkshopFacilityTier::HomeGarageShop,
+                    )?,
+                    complexity: opt_coded(
+                        complexity.as_deref(),
+                        "complexity",
+                        ProjectClockComplexity::CustomSubassembly,
+                    )?,
+                    build_outcome: opt_serde(
+                        build_outcome.as_deref(),
+                        "build_outcome",
+                        BuildOutcomeQuality::CleanStandard,
+                    )?,
+                },
             };
-            to_py_object(py, &build_custom_firearm_design(&bp, eval_range_m))
+            to_py_object(
+                py,
+                &build_custom_firearm_design(&bp, eval_range_m.unwrap_or(25.0)),
+            )
         }
     }
 }
@@ -1033,6 +1030,7 @@ pub fn evaluate_modular_drone_design(
 /// Resolves component damage, battery thermal fires, and EMP reboot ticks on a drone/UGV chassis (Ch. 23 §2).
 #[pyfunction]
 #[pyo3(signature = (current_si, chassis_pr, hit_zone, attack_pen, raw_impact, net_successes=1, is_emp_or_arc=false, emp_hardened=false))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_robot_chassis_damage(
     py: Python<'_>,
     current_si: i32,
@@ -1064,6 +1062,7 @@ pub fn evaluate_robot_chassis_damage(
 /// Resolves Human–AI Co-Design engineering velocity vs. Verification Debt $D_{\text{verify}}$ (Ch. 23 §3.2).
 #[pyfunction]
 #[pyo3(signature = (paradigm_code, human_domain_n, ai_autonomy_leverage, human_control_c, human_pairs, gm_pair, internal_mod=0, base_task_delta_ext=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_human_ai_codesign(
     py: Python<'_>,
     paradigm_code: PyEnum<AiArchitectureParadigm>,
@@ -1094,6 +1093,7 @@ pub fn evaluate_human_ai_codesign(
 /// Resolves a Formal Verification & Weight Audit check to scrub Verification Debt (Ch. 23 §3.3).
 #[pyfunction]
 #[pyo3(signature = (current_debt, paradigm_code, auditor_n, auditor_control_c, auditor_pairs, gm_pair, internal_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_verification_debt_audit(
     py: Python<'_>,
     current_debt: i32,
@@ -1149,6 +1149,7 @@ pub fn evaluate_cyber_augmentation_loadout(
 /// Evaluates a 2035 surveillance / SCADA intrusion step, enforcing hard physical-tap air-gap rules (Ch. 24 §1).
 #[pyfunction]
 #[pyo3(signature = (node_code, phase_code, is_physically_tapped, operator_control_c, operator_pairs, gm_pair, internal_mod=0, tool_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_network_intrusion(
     py: Python<'_>,
     node_code: PyEnum<SurveillanceNodeKind>,
@@ -1179,6 +1180,7 @@ pub fn evaluate_network_intrusion(
 /// Evaluates ECM jamming vs. ECCM link hardening, RF optical/fiber immunity, and DF triangulation (Ch. 24 §2–§3).
 #[pyfunction]
 #[pyo3(signature = (ecm_code, eccm_code, distance_m, active_duration_min, operator_control_c, operator_pairs, gm_pair, internal_mod=0))]
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_ecm_vs_eccm(
     py: Python<'_>,
     ecm_code: PyEnum<EcmMethodId>,
@@ -1217,16 +1219,31 @@ pub fn evaluate_custom_ew_hardware(
     let p: PyCustomEwInput = serde_json::from_value(val)
         .map_err(|e| to_py_err(format!("Invalid custom EW hardware spec: {e}")))?;
     let bp = CustomEwHardwareBlueprint {
-        role: parse_coded_enum::<EwHardwareRole>(&p.role, "ew_hardware_role")?,
+        role: opt_coded(
+            p.role.as_deref(),
+            "ew_hardware_role",
+            EwHardwareRole::PassiveDfSniffer,
+        )?,
         requested_ew_power: p.requested_ew_power,
         rf_stealth_baffled: p.rf_stealth_baffled,
-        battery_wh: p.battery_wh,
-        workshop: parse_coded_enum::<WorkshopFacilityTier>(&p.workshop, "workshop_tier")?,
-        complexity: parse_coded_enum::<ProjectClockComplexity>(&p.complexity, "complexity")?,
-        build_outcome: parse_serde_enum_ci::<BuildOutcomeQuality>(
-            &p.build_outcome,
-            "build_outcome",
-        )?,
+        battery_wh: p.battery_wh.unwrap_or(220.0),
+        fab: satya_engine::WorkshopBuildParams {
+            workshop: opt_coded(
+                p.workshop.as_deref(),
+                "workshop_tier",
+                WorkshopFacilityTier::CommercialCncMachineShop,
+            )?,
+            complexity: opt_coded(
+                p.complexity.as_deref(),
+                "complexity",
+                ProjectClockComplexity::CustomSubassembly,
+            )?,
+            build_outcome: opt_serde(
+                p.build_outcome.as_deref(),
+                "build_outcome",
+                BuildOutcomeQuality::CleanStandard,
+            )?,
+        },
     };
     to_py_object(py, &evaluate_custom_ew_hardware_design(&bp))
 }

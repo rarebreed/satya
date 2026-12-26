@@ -1,9 +1,11 @@
 //! Campaign management and Request-to-Join SQLite persistence helpers, including atomic
 //! `sqlx::Transaction` handling for request approval + campaign session provisioning.
 
+use std::collections::HashMap;
+
 use chrono::Utc;
 use satya_schema::{
-    AccountRole, CampaignSummary, JoinRequestKind, JoinRequestRecord, JoinRequestStatus,
+    AccountRole, CampaignSummary, CodedEnum, JoinRequestKind, JoinRequestRecord, JoinRequestStatus,
     SessionMode, SessionRole,
 };
 use sqlx::{Row, SqlitePool};
@@ -14,7 +16,7 @@ use crate::crypto::hash_secret_async;
 use crate::db::{DbEnum, SqliteRowExt};
 use crate::error::StoreError;
 use crate::portable_bundle::{SlugSeparator, slugify};
-use crate::session_store::{session_mode_from_db, session_role_from_db};
+use crate::validation::{validate_description, validate_title};
 
 /// Canonical 4-table projection for `session_join_requests` listings and lookups.
 pub const JOIN_REQUEST_SELECT_SQL: &str = r#"
@@ -72,7 +74,7 @@ pub fn decode_join_request_row(
         .unwrap_or(JoinRequestKind::JoinSession);
     let proposed_session_mode = row
         .get_opt_nonempty_str("proposed_session_mode")
-        .map(|s| session_mode_from_db(&s));
+        .map(|s| SessionMode::from_code_str_or_default(&s));
     let proposed_enable_ai_gm = row.get_bool("proposed_enable_ai_gm", false);
     let approval_token = if include_token && status == JoinRequestStatus::Approved {
         row.try_get::<Option<String>, _>("approval_token")
@@ -96,7 +98,7 @@ pub fn decode_join_request_row(
         requester_user_id: row.try_get("requester_user_id").ok()?,
         requester_username: row.try_get("requester_username").unwrap_or_default(),
         requester_display_name: row.try_get("requester_display_name").unwrap_or_default(),
-        requested_role: session_role_from_db(
+        requested_role: SessionRole::from_code_str_or_default(
             &row.try_get::<String, _>("requested_role")
                 .unwrap_or_default(),
         ),
@@ -295,7 +297,7 @@ pub async fn decide_join_request_tx(
                 .proposed_session_mode
                 .map(|m| m.code().to_string())
         })
-        .map(|s| session_mode_from_db(&s))
+        .map(|s| SessionMode::from_code_str_or_default(&s))
         .unwrap_or(SessionMode::Ttrpg);
 
     // Pre-compute Argon2 hash and fetch owner BEFORE opening the SQLite write transaction so the
@@ -540,4 +542,827 @@ pub async fn purge_saved_session_rows(pool: &SqlitePool, session_id: &str) {
     ] {
         let _ = sqlx::query(sql).bind(session_id).execute(pool).await;
     }
+}
+
+fn escape_sqlite_like(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '%' => out.push_str("\\%"),
+            '_' => out.push_str("\\_"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// Inserts a new campaign row owned by `owner_user_id` and returns its [`CampaignSummary`].
+pub async fn create_campaign_in_db(
+    auth: &AuthAndSessionManager,
+    owner_user_id: &str,
+    slug_hint: Option<&str>,
+    title: &str,
+    description: &str,
+    setting_pack: &str,
+    is_discoverable: bool,
+) -> Result<CampaignSummary, StoreError> {
+    let pool = auth.db_pool();
+    let slug = allocate_unique_campaign_slug(pool, owner_user_id, slug_hint.unwrap_or(title)).await;
+    let campaign_id = format!("camp_{}", Uuid::now_v7());
+    let now_us = Utc::now().timestamp_micros();
+
+    sqlx::query(
+        r#"
+        INSERT INTO campaigns (
+            campaign_id, owner_user_id, slug, title, description,
+            setting_pack, is_discoverable, is_archived, created_at_us, updated_at_us
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?9)
+        "#,
+    )
+    .bind(&campaign_id)
+    .bind(owner_user_id)
+    .bind(&slug)
+    .bind(title)
+    .bind(description)
+    .bind(setting_pack)
+    .bind(i64::from(is_discoverable))
+    .bind(now_us)
+    .bind(now_us)
+    .execute(pool)
+    .await
+    .map_err(|e| StoreError::Validation(format!("Failed to create campaign: {e}")))?;
+
+    Ok(CampaignSummary {
+        campaign_id,
+        owner_user_id: owner_user_id.to_string(),
+        slug,
+        title: title.to_string(),
+        description: description.to_string(),
+        setting_pack: setting_pack.to_string(),
+        is_discoverable,
+        is_archived: false,
+        session_count: 0,
+        created_at_us: now_us,
+        updated_at_us: now_us,
+    })
+}
+
+/// Outcome returned by [`update_campaign_in_db`].
+pub struct UpdatedCampaignOutcome {
+    pub summary: CampaignSummary,
+    pub was_archived: bool,
+}
+
+/// Updates mutable metadata and discoverability/archive state for `campaign_id`.
+pub async fn update_campaign_in_db(
+    auth: &AuthAndSessionManager,
+    actor: &UserAccount,
+    campaign_id: &str,
+    title_opt: Option<&str>,
+    description_opt: Option<&str>,
+    is_discoverable_opt: Option<bool>,
+    is_archived_opt: Option<bool>,
+) -> Result<UpdatedCampaignOutcome, StoreError> {
+    let cid = campaign_id.trim().to_string();
+    let pool = auth.db_pool();
+    let row = sqlx::query(
+        "SELECT owner_user_id, slug, title, description, setting_pack, is_discoverable, is_archived, created_at_us FROM campaigns WHERE campaign_id = ?1",
+    )
+    .bind(&cid)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| StoreError::NotFound(format!("Campaign '{cid}' not found")))?;
+
+    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
+    if owner_user_id != actor.user_id && actor.account_role != AccountRole::Admin {
+        return Err(StoreError::Forbidden(
+            "Only the campaign owner or Admin can modify this campaign".to_string(),
+        ));
+    }
+
+    let slug: String = row.try_get("slug").unwrap_or_default();
+    let title = match title_opt.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => validate_title("Campaign title", t, 128).map_err(StoreError::Validation)?,
+        None => row.try_get("title").unwrap_or_default(),
+    };
+    let description = match description_opt {
+        Some(d) => {
+            validate_description("Campaign description", d, 2048).map_err(StoreError::Validation)?
+        }
+        None => row.try_get("description").unwrap_or_default(),
+    };
+    let setting_pack: String = row.try_get("setting_pack").unwrap_or_default();
+    let is_discoverable = is_discoverable_opt.unwrap_or_else(|| row.get_bool("is_discoverable", true));
+    let was_archived = row.get_bool("is_archived", false);
+    let is_archived = is_archived_opt.unwrap_or(was_archived);
+    let created_at_us: i64 = row.try_get("created_at_us").unwrap_or(0);
+    let now_us = Utc::now().timestamp_micros();
+
+    sqlx::query(
+        r#"
+        UPDATE campaigns
+        SET title = ?1, description = ?2, is_discoverable = ?3, is_archived = ?4, updated_at_us = ?5
+        WHERE campaign_id = ?6
+        "#,
+    )
+    .bind(&title)
+    .bind(&description)
+    .bind(i64::from(is_discoverable))
+    .bind(i64::from(is_archived))
+    .bind(now_us)
+    .bind(&cid)
+    .execute(pool)
+    .await?;
+
+    let session_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM saved_sessions WHERE campaign_id = ?1")
+            .bind(&cid)
+            .fetch_one(pool)
+            .await
+            .unwrap_or(0);
+
+    Ok(UpdatedCampaignOutcome {
+        summary: CampaignSummary {
+            campaign_id: cid,
+            owner_user_id,
+            slug,
+            title,
+            description,
+            setting_pack,
+            is_discoverable,
+            is_archived,
+            session_count: session_count.max(0) as usize,
+            created_at_us,
+            updated_at_us: now_us,
+        },
+        was_archived,
+    })
+}
+
+/// Ownership and child-session metadata verified before deleting a campaign.
+pub struct DeletedCampaignInfo {
+    pub owner_user_id: String,
+    pub slug: String,
+    pub title: String,
+    pub session_ids: Vec<String>,
+}
+
+/// Verifies ownership and collects child session IDs before campaign deletion.
+pub async fn inspect_campaign_for_delete(
+    auth: &AuthAndSessionManager,
+    actor: &UserAccount,
+    campaign_id: &str,
+    force: bool,
+) -> Result<DeletedCampaignInfo, StoreError> {
+    let cid = campaign_id.trim();
+    let pool = auth.db_pool();
+    let row =
+        sqlx::query("SELECT owner_user_id, slug, title FROM campaigns WHERE campaign_id = ?1")
+            .bind(cid)
+            .fetch_optional(pool)
+            .await?
+            .ok_or_else(|| StoreError::NotFound(format!("Campaign '{cid}' not found")))?;
+
+    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
+    let slug: String = row.try_get("slug").unwrap_or_default();
+    let title: String = row.try_get("title").unwrap_or_default();
+
+    if owner_user_id != actor.user_id && actor.account_role != AccountRole::Admin {
+        return Err(StoreError::Forbidden(
+            "Only the campaign owner or Admin can delete this campaign".to_string(),
+        ));
+    }
+
+    let session_ids: Vec<String> =
+        sqlx::query_scalar("SELECT session_id FROM saved_sessions WHERE campaign_id = ?1")
+            .bind(cid)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+
+    if !session_ids.is_empty() && !force {
+        return Err(StoreError::Conflict(format!(
+            "Campaign '{title}' still contains {} session(s); delete sessions first or pass ?force=true",
+            session_ids.len()
+        )));
+    }
+
+    Ok(DeletedCampaignInfo {
+        owner_user_id,
+        slug,
+        title,
+        session_ids,
+    })
+}
+
+/// Deletes the campaign row `campaign_id` after its sessions have been purged.
+pub async fn delete_campaign_row(
+    auth: &AuthAndSessionManager,
+    campaign_id: &str,
+) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM campaigns WHERE campaign_id = ?1")
+        .bind(campaign_id.trim())
+        .execute(auth.db_pool())
+        .await?;
+    Ok(())
+}
+
+/// Ownership and metadata verified before purging a saved session.
+pub struct DeletedSessionInfo {
+    pub owner_user_id: String,
+    pub campaign_id: Option<String>,
+    pub title: Option<String>,
+}
+
+/// Verifies ownership/admin rights to delete `session_id` and returns its audit metadata.
+pub async fn authorize_session_delete(
+    auth: &AuthAndSessionManager,
+    actor: &UserAccount,
+    session_id: &str,
+) -> Result<DeletedSessionInfo, StoreError> {
+    let sid = session_id.trim();
+    let row = sqlx::query(
+        "SELECT COALESCE(NULLIF(owner_user_id, ''), host_user_id) AS owner_user_id, campaign_id, title FROM saved_sessions WHERE session_id = ?1",
+    )
+    .bind(sid)
+    .fetch_optional(auth.db_pool())
+    .await?
+    .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' not found")))?;
+
+    let owner_user_id: String = row.try_get("owner_user_id").unwrap_or_default();
+    let campaign_id: Option<String> = row.try_get("campaign_id").ok().flatten();
+    let title: Option<String> = row.try_get("title").ok().flatten();
+
+    if owner_user_id != actor.user_id && actor.account_role != AccountRole::Admin {
+        return Err(StoreError::Forbidden(
+            "Only the session owner or Admin can delete this session".to_string(),
+        ));
+    }
+
+    Ok(DeletedSessionInfo {
+        owner_user_id,
+        campaign_id,
+        title,
+    })
+}
+
+/// Persisted discoverable campaign summary returned by [`search_directory_in_db`].
+pub struct RawDirectoryCampaign {
+    pub campaign_id: String,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub setting_pack: String,
+}
+
+/// Persisted discoverable session summary returned by [`search_directory_in_db`].
+pub struct RawDirectorySession {
+    pub session_id: String,
+    pub session_mode: SessionMode,
+    pub campaign_id: Option<String>,
+    pub title: Option<String>,
+    pub enable_ai_gm: bool,
+    pub allow_join_requests: bool,
+    pub updated_at_us: i64,
+}
+
+/// Matched GM row with discoverable campaigns and sessions returned by [`search_directory_in_db`].
+pub struct RawDirectoryGm {
+    pub user_id: String,
+    pub username: String,
+    pub display_name: String,
+    pub campaigns: Vec<RawDirectoryCampaign>,
+    pub sessions: Vec<RawDirectorySession>,
+}
+
+/// Caller's membership and join-request status across saved sessions.
+pub struct CallerDirectoryParticipation {
+    pub member_sids: Vec<String>,
+    pub req_by_sid: HashMap<String, (String, JoinRequestStatus, Option<String>)>,
+}
+
+/// Queries matching GMs, their discoverable campaigns/sessions, and caller's participation state.
+pub async fn search_directory_in_db(
+    auth: &AuthAndSessionManager,
+    caller_user_id: &str,
+    raw_query: &str,
+    is_email_query: bool,
+) -> (Vec<RawDirectoryGm>, CallerDirectoryParticipation) {
+    let pool = auth.db_pool();
+    let gm_rows = if is_email_query {
+        sqlx::query(
+            r#"
+            SELECT user_id, username, display_name
+            FROM users
+            WHERE email = ?1 COLLATE NOCASE
+            LIMIT 5
+            "#,
+        )
+        .bind(raw_query.to_lowercase())
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default()
+    } else {
+        let handle = raw_query
+            .strip_prefix('@')
+            .unwrap_or(raw_query)
+            .trim()
+            .to_lowercase();
+        if handle.chars().count() < 3 {
+            Vec::new()
+        } else {
+            let prefix_pat = format!("{}%", escape_sqlite_like(&handle));
+            sqlx::query(
+                r#"
+                SELECT user_id, username, display_name
+                FROM users
+                WHERE username = ?1 COLLATE NOCASE OR username LIKE ?2 ESCAPE '\' COLLATE NOCASE
+                ORDER BY CASE WHEN username = ?1 COLLATE NOCASE THEN 0 ELSE 1 END, username ASC
+                LIMIT 10
+                "#,
+            )
+            .bind(&handle)
+            .bind(&prefix_pat)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default()
+        }
+    };
+
+    let member_sids: Vec<String> =
+        sqlx::query_scalar("SELECT session_id FROM session_participants WHERE user_id = ?1")
+            .bind(caller_user_id)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+
+    let caller_reqs = sqlx::query(
+        r#"
+        SELECT session_id, request_id, status, approval_token
+        FROM session_join_requests
+        WHERE requester_user_id = ?1
+        ORDER BY updated_at_us DESC
+        "#,
+    )
+    .bind(caller_user_id)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
+
+    let mut req_by_sid: HashMap<String, (String, JoinRequestStatus, Option<String>)> =
+        HashMap::new();
+    for r in caller_reqs {
+        let Ok(sid) = r.try_get::<String, _>("session_id") else {
+            continue;
+        };
+        if req_by_sid.contains_key(&sid) {
+            continue;
+        }
+        let req_id: String = r.try_get("request_id").unwrap_or_default();
+        let status = r
+            .get_enum::<JoinRequestStatus>("status")
+            .unwrap_or(JoinRequestStatus::Pending);
+        let token = if status == JoinRequestStatus::Approved {
+            r.try_get::<Option<String>, _>("approval_token")
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
+        req_by_sid.insert(sid, (req_id, status, token));
+    }
+
+    let mut gms = Vec::with_capacity(gm_rows.len());
+    for gm_row in gm_rows {
+        let Ok(gm_uid) = gm_row.try_get::<String, _>("user_id") else {
+            continue;
+        };
+        let gm_username: String = gm_row.try_get("username").unwrap_or_default();
+        let gm_display_name: String = gm_row.try_get("display_name").unwrap_or_default();
+
+        let camp_rows = sqlx::query(
+            r#"
+            SELECT campaign_id, slug, title, description, setting_pack
+            FROM campaigns
+            WHERE owner_user_id = ?1 AND is_discoverable = 1 AND is_archived = 0
+            ORDER BY updated_at_us DESC
+            "#,
+        )
+        .bind(&gm_uid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+
+        let campaigns = camp_rows
+            .into_iter()
+            .filter_map(|crow| {
+                Some(RawDirectoryCampaign {
+                    campaign_id: crow.try_get::<String, _>("campaign_id").ok()?,
+                    slug: crow.try_get("slug").unwrap_or_default(),
+                    title: crow.try_get("title").unwrap_or_default(),
+                    description: crow.try_get("description").unwrap_or_default(),
+                    setting_pack: crow
+                        .try_get("setting_pack")
+                        .unwrap_or_else(|_| "awakened".to_string()),
+                })
+            })
+            .collect();
+
+        let sess_rows = sqlx::query(
+            r#"
+            SELECT session_id, session_mode, campaign_id, title, enable_ai_gm,
+                   allow_join_requests, updated_at_us
+            FROM saved_sessions
+            WHERE COALESCE(NULLIF(owner_user_id, ''), host_user_id) = ?1
+              AND is_discoverable = 1
+            ORDER BY updated_at_us DESC
+            "#,
+        )
+        .bind(&gm_uid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+
+        let sessions = sess_rows
+            .into_iter()
+            .filter_map(|srow| {
+                let session_id = srow.try_get::<String, _>("session_id").ok()?;
+                let mode_str: String = srow.try_get("session_mode").unwrap_or_default();
+                Some(RawDirectorySession {
+                    session_id,
+                    session_mode: SessionMode::from_code_str_or_default(&mode_str),
+                    campaign_id: srow.get_opt_nonempty_str("campaign_id"),
+                    title: srow.get_opt_nonempty_str("title"),
+                    enable_ai_gm: srow.get_bool("enable_ai_gm", false),
+                    allow_join_requests: srow.get_bool("allow_join_requests", true),
+                    updated_at_us: srow.try_get("updated_at_us").unwrap_or(0),
+                })
+            })
+            .collect();
+
+        gms.push(RawDirectoryGm {
+            user_id: gm_uid,
+            username: gm_username,
+            display_name: gm_display_name,
+            campaigns,
+            sessions,
+        });
+    }
+
+    (
+        gms,
+        CallerDirectoryParticipation {
+            member_sids,
+            req_by_sid,
+        },
+    )
+}
+
+/// Resolved target metadata validated by [`prepare_join_session_request`].
+pub struct JoinSessionTarget {
+    pub session_mode: SessionMode,
+    pub owner_user_id: String,
+    pub owner_username: String,
+    pub owner_display_name: String,
+    pub owner_email: Option<String>,
+    pub campaign_id: Option<String>,
+    pub campaign_title: Option<String>,
+    pub session_title: Option<String>,
+}
+
+/// Expires stale join requests and validates target `session_id` eligibility for a join request.
+pub async fn prepare_join_session_request(
+    auth: &AuthAndSessionManager,
+    caller_user_id: &str,
+    session_id: &str,
+) -> Result<JoinSessionTarget, StoreError> {
+    let pool = auth.db_pool();
+    let sid = session_id.trim();
+    let now_us = Utc::now().timestamp_micros();
+    expire_stale_join_requests(pool, now_us).await;
+
+    let sess_row = sqlx::query(
+        r#"
+        SELECT s.session_mode,
+               COALESCE(NULLIF(s.owner_user_id, ''), s.host_user_id) AS owner_user_id,
+               s.campaign_id,
+               s.title AS session_title,
+               s.is_discoverable,
+               s.allow_join_requests,
+               c.title AS campaign_title,
+               u.username AS owner_username,
+               u.display_name AS owner_display_name,
+               u.email AS owner_email
+        FROM saved_sessions s
+        LEFT JOIN campaigns c ON c.campaign_id = s.campaign_id
+        JOIN users u ON u.user_id = COALESCE(NULLIF(s.owner_user_id, ''), s.host_user_id)
+        WHERE s.session_id = ?1
+        "#,
+    )
+    .bind(sid)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
+
+    let session_mode = SessionMode::from_code_str_or_default(
+        &sess_row
+            .try_get::<String, _>("session_mode")
+            .unwrap_or_default(),
+    );
+    let owner_user_id: String = sess_row.try_get("owner_user_id").unwrap_or_default();
+    let owner_username: String = sess_row.try_get("owner_username").unwrap_or_default();
+    let owner_display_name: String = sess_row.try_get("owner_display_name").unwrap_or_default();
+    let owner_email = sess_row.get_opt_nonempty_str("owner_email");
+    let campaign_id: Option<String> = sess_row.try_get("campaign_id").ok().flatten();
+    let campaign_title: Option<String> = sess_row.try_get("campaign_title").ok().flatten();
+    let session_title: Option<String> = sess_row.try_get("session_title").ok().flatten();
+    let is_discoverable = sess_row.get_bool("is_discoverable", true);
+    let allow_join_requests = sess_row.get_bool("allow_join_requests", true);
+
+    if !is_discoverable {
+        let is_participant: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM session_participants WHERE session_id = ?1 AND user_id = ?2",
+        )
+        .bind(sid)
+        .bind(caller_user_id)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0);
+        if is_participant == 0 {
+            return Err(StoreError::Forbidden(
+                "This session is private and does not accept join requests".to_string(),
+            ));
+        }
+    }
+    if !allow_join_requests {
+        return Err(StoreError::Forbidden(
+            "This session is invite-password only and does not accept join requests".to_string(),
+        ));
+    }
+    if owner_user_id == caller_user_id {
+        return Err(StoreError::Validation(
+            "You own this session; resume it directly".to_string(),
+        ));
+    }
+
+    let already_pending: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM session_join_requests WHERE session_id = ?1 AND requester_user_id = ?2 AND status = 'PENDING'",
+    )
+    .bind(sid)
+    .bind(caller_user_id)
+    .fetch_one(pool)
+    .await
+    .unwrap_or(0);
+    if already_pending > 0 {
+        return Err(StoreError::Conflict(
+            "You already have a pending join request for this session".to_string(),
+        ));
+    }
+
+    Ok(JoinSessionTarget {
+        session_mode,
+        owner_user_id,
+        owner_username,
+        owner_display_name,
+        owner_email,
+        campaign_id,
+        campaign_title,
+        session_title,
+    })
+}
+
+/// Resolved campaign metadata validated by [`prepare_campaign_session_request`].
+pub struct CampaignSessionRequestTarget {
+    pub slug: String,
+    pub campaign_title: String,
+    pub owner_user_id: String,
+    pub owner_username: String,
+    pub owner_display_name: String,
+    pub owner_email: Option<String>,
+}
+
+/// Expires stale join requests and validates `campaign_id` eligibility for a session-creation request.
+pub async fn prepare_campaign_session_request(
+    auth: &AuthAndSessionManager,
+    caller_user_id: &str,
+    campaign_id: &str,
+) -> Result<CampaignSessionRequestTarget, StoreError> {
+    let pool = auth.db_pool();
+    let cid = campaign_id.trim();
+    let now_us = Utc::now().timestamp_micros();
+    expire_stale_join_requests(pool, now_us).await;
+
+    let camp_row = sqlx::query(
+        r#"
+        SELECT c.campaign_id, c.slug, c.title AS campaign_title,
+               c.is_discoverable, c.is_archived, c.owner_user_id,
+               u.username AS owner_username,
+               u.display_name AS owner_display_name,
+               u.email AS owner_email
+        FROM campaigns c
+        JOIN users u ON u.user_id = c.owner_user_id
+        WHERE c.campaign_id = ?1
+        "#,
+    )
+    .bind(cid)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| StoreError::NotFound(format!("Campaign '{cid}' not found")))?;
+
+    let owner_user_id: String = camp_row.try_get("owner_user_id").unwrap_or_default();
+    if owner_user_id == caller_user_id {
+        return Err(StoreError::Validation(
+            "You own this campaign; create the session directly".to_string(),
+        ));
+    }
+    if camp_row.get_bool("is_archived", false) {
+        return Err(StoreError::Validation(
+            "Cannot request a new session in an archived campaign".to_string(),
+        ));
+    }
+    if !camp_row.get_bool("is_discoverable", true) {
+        return Err(StoreError::Forbidden(
+            "This campaign is private and does not accept session requests".to_string(),
+        ));
+    }
+
+    Ok(CampaignSessionRequestTarget {
+        slug: camp_row.try_get("slug").unwrap_or_default(),
+        campaign_title: camp_row.try_get("campaign_title").unwrap_or_default(),
+        owner_user_id,
+        owner_username: camp_row.try_get("owner_username").unwrap_or_default(),
+        owner_display_name: camp_row.try_get("owner_display_name").unwrap_or_default(),
+        owner_email: camp_row.get_opt_nonempty_str("owner_email"),
+    })
+}
+
+/// Parameters for [`insert_join_request_in_db`].
+pub struct InsertJoinRequestParams<'a> {
+    pub request_kind: JoinRequestKind,
+    pub session_id: &'a str,
+    pub session_title: Option<&'a str>,
+    pub proposed_session_mode: Option<SessionMode>,
+    pub proposed_enable_ai_gm: bool,
+    pub campaign_id: Option<&'a str>,
+    pub campaign_title: Option<&'a str>,
+    pub owner_user_id: &'a str,
+    pub owner_username: &'a str,
+    pub owner_display_name: &'a str,
+    pub requester: &'a UserAccount,
+    pub requested_role: SessionRole,
+    pub clean_message: Option<&'a str>,
+    pub ttl_hours: u64,
+}
+
+/// Persists a `PENDING` join or campaign-session request in `session_join_requests`.
+pub async fn insert_join_request_in_db(
+    auth: &AuthAndSessionManager,
+    p: InsertJoinRequestParams<'_>,
+) -> Result<JoinRequestRecord, StoreError> {
+    let now_us = Utc::now().timestamp_micros();
+    let request_id = format!("jreq_{}", Uuid::now_v7());
+    let expires_at_us = now_us + (p.ttl_hours as i64) * 3_600_000_000;
+    let proposed_mode_db = p.proposed_session_mode.map(|m| m.code());
+
+    if let Err(e) = sqlx::query(
+        r#"
+        INSERT INTO session_join_requests (
+            request_id, request_kind, session_id, proposed_session_title,
+            proposed_session_mode, proposed_enable_ai_gm, campaign_id, owner_user_id,
+            requester_user_id, requester_username, requester_display_name,
+            requested_role, message, status, approval_token, decision_note,
+            emailed_offline, created_at_us, updated_at_us, expires_at_us
+        )
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'PENDING', NULL, NULL, 0, ?14, ?15, ?16)
+        "#,
+    )
+    .bind(&request_id)
+    .bind(DbEnum(p.request_kind))
+    .bind(p.session_id)
+    .bind(p.session_title)
+    .bind(proposed_mode_db)
+    .bind(i64::from(p.proposed_enable_ai_gm))
+    .bind(p.campaign_id)
+    .bind(p.owner_user_id)
+    .bind(&p.requester.user_id)
+    .bind(&p.requester.username)
+    .bind(&p.requester.display_name)
+    .bind(p.requested_role.code())
+    .bind(p.clean_message)
+    .bind(now_us)
+    .bind(now_us)
+    .bind(expires_at_us)
+    .execute(auth.db_pool())
+    .await
+    {
+        if e.to_string().contains("UNIQUE constraint failed") {
+            return Err(StoreError::Conflict(
+                "You already have a pending join request for this session".to_string(),
+            ));
+        }
+        return Err(StoreError::Internal(anyhow::anyhow!(
+            "Failed to persist request: {e}"
+        )));
+    }
+
+    Ok(JoinRequestRecord {
+        request_id,
+        request_kind: p.request_kind,
+        session_id: p.session_id.to_string(),
+        session_title: p.session_title.map(ToOwned::to_owned),
+        proposed_session_mode: p.proposed_session_mode,
+        proposed_enable_ai_gm: p.proposed_enable_ai_gm,
+        campaign_id: p.campaign_id.map(ToOwned::to_owned),
+        campaign_title: p.campaign_title.map(ToOwned::to_owned),
+        owner_user_id: p.owner_user_id.to_string(),
+        owner_username: p.owner_username.to_string(),
+        owner_display_name: p.owner_display_name.to_string(),
+        requester_user_id: p.requester.user_id.clone(),
+        requester_username: p.requester.username.clone(),
+        requester_display_name: p.requester.display_name.clone(),
+        requested_role: p.requested_role,
+        message: p.clean_message.map(ToOwned::to_owned),
+        status: JoinRequestStatus::Pending,
+        approval_token: None,
+        decision_note: None,
+        emailed_offline: false,
+        created_at_us: now_us,
+        updated_at_us: now_us,
+        expires_at_us,
+    })
+}
+
+/// Marks `emailed_offline = 1` on `session_join_requests` for `request_id`.
+pub async fn mark_join_request_emailed_offline(auth: &AuthAndSessionManager, request_id: &str) {
+    let _ = sqlx::query("UPDATE session_join_requests SET emailed_offline = 1 WHERE request_id = ?1")
+        .bind(request_id)
+        .execute(auth.db_pool())
+        .await;
+}
+
+/// Audit metadata returned by [`cancel_join_request_in_db`].
+pub struct CancelledJoinRequestInfo {
+    pub session_id: String,
+    pub owner_user_id: String,
+    pub campaign_id: Option<String>,
+    pub requested_role: SessionRole,
+}
+
+/// Cancels a caller-owned `PENDING` join request in SQLite and returns its audit metadata.
+pub async fn cancel_join_request_in_db(
+    auth: &AuthAndSessionManager,
+    actor: &UserAccount,
+    request_id: &str,
+) -> Result<CancelledJoinRequestInfo, StoreError> {
+    let rid = request_id.trim();
+    let pool = auth.db_pool();
+    let now_us = Utc::now().timestamp_micros();
+
+    let row = sqlx::query(
+        "SELECT session_id, campaign_id, owner_user_id, requester_user_id, requested_role, status FROM session_join_requests WHERE request_id = ?1",
+    )
+    .bind(rid)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| StoreError::NotFound(format!("Join request '{rid}' not found")))?;
+
+    let requester_uid: String = row.try_get("requester_user_id").unwrap_or_default();
+    if requester_uid != actor.user_id && actor.account_role != AccountRole::Admin {
+        return Err(StoreError::Forbidden(
+            "Only the requester can cancel this join request".to_string(),
+        ));
+    }
+    let status = row
+        .get_enum::<JoinRequestStatus>("status")
+        .unwrap_or(JoinRequestStatus::Pending);
+    if status != JoinRequestStatus::Pending {
+        return Err(StoreError::Conflict(
+            "Only PENDING join requests can be cancelled".to_string(),
+        ));
+    }
+
+    let cancel_res = sqlx::query(
+        "UPDATE session_join_requests SET status = 'CANCELLED', updated_at_us = ?1 WHERE request_id = ?2 AND status = 'PENDING'",
+    )
+    .bind(now_us)
+    .bind(rid)
+    .execute(pool)
+    .await?;
+    if cancel_res.rows_affected() != 1 {
+        return Err(StoreError::Conflict(
+            "Only PENDING join requests can be cancelled".to_string(),
+        ));
+    }
+
+    Ok(CancelledJoinRequestInfo {
+        session_id: row.try_get("session_id").unwrap_or_default(),
+        owner_user_id: row.try_get("owner_user_id").unwrap_or_default(),
+        campaign_id: row.try_get("campaign_id").ok().flatten(),
+        requested_role: SessionRole::from_code_str_or_default(
+            &row.try_get::<String, _>("requested_role")
+                .unwrap_or_default(),
+        ),
+    })
 }

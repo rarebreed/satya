@@ -12,6 +12,7 @@
 use std::ops::{Add, AddAssign, Deref, DerefMut, Index, IndexMut, Neg, Sub, SubAssign};
 
 use serde::{Deserialize, Serialize};
+pub use satya_schema::wire_enum::ParseWireEnumError;
 
 use crate::contested_cascade::{
     ContestedCascadeRollOutcome, ContestedCascadeTaskParams, ContestedTieRule,
@@ -588,10 +589,12 @@ macro_rules! define_coded_enum {
         }
 
         impl ::std::str::FromStr for $Name {
-            type Err = String;
+            type Err = $crate::primitives::ParseWireEnumError;
 
             fn from_str(s: &str) -> Result<Self, Self::Err> {
-                Self::from_code_str(s).ok_or_else(|| format!("unknown {}: {s}", stringify!($Name)))
+                Self::from_code_str(s).ok_or_else(|| {
+                    $crate::primitives::ParseWireEnumError::for_enum::<Self>(stringify!($Name), s)
+                })
             }
         }
 
@@ -876,54 +879,4 @@ define_coded_enum! {
             aliases: ["FARADAY_ISOLATED", "SEVERED_UPLINK", "LOCAL_REFLEX"],
         },
     }
-}
-
-/// Shared physical logistics and market-access contract for catalogued equipment and hardware specs.
-pub trait CatalogLogistics {
-    fn mass_kg(&self) -> f64;
-    fn cost_usd(&self) -> i32;
-    fn access_class(&self) -> Option<BlackMarketRestrictionClass> {
-        None
-    }
-}
-
-/// Implements [`CatalogLogistics`] concisely for catalog spec structs.
-#[macro_export]
-macro_rules! impl_catalog_logistics {
-    ($Spec:ty, mass: $mass:ident, cost: $cost:ident) => {
-        impl $crate::primitives::CatalogLogistics for $Spec {
-            fn mass_kg(&self) -> f64 {
-                self.$mass
-            }
-            fn cost_usd(&self) -> i32 {
-                self.$cost as i32
-            }
-        }
-    };
-    ($Spec:ty, mass: $mass:ident, cost: $cost:ident, access: $access:ident) => {
-        impl $crate::primitives::CatalogLogistics for $Spec {
-            fn mass_kg(&self) -> f64 {
-                self.$mass
-            }
-            fn cost_usd(&self) -> i32 {
-                self.$cost as i32
-            }
-            fn access_class(&self) -> Option<$crate::primitives::BlackMarketRestrictionClass> {
-                Some(self.$access)
-            }
-        }
-    };
-    ($Spec:ty, mass: $mass:ident, cost: $cost:ident, opt_access: $access:ident) => {
-        impl $crate::primitives::CatalogLogistics for $Spec {
-            fn mass_kg(&self) -> f64 {
-                self.$mass
-            }
-            fn cost_usd(&self) -> i32 {
-                self.$cost as i32
-            }
-            fn access_class(&self) -> Option<$crate::primitives::BlackMarketRestrictionClass> {
-                self.$access
-            }
-        }
-    };
 }

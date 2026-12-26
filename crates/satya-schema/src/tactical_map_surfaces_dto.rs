@@ -239,12 +239,36 @@ impl MapPointCm {
         (self.x_cm as f32 / 100.0, self.y_cm as f32 / 100.0)
     }
 
+    /// Mirrors a 1D interval `(v0, v1)` across `[0, span_cm]`, keeping `v0 <= v1`.
+    #[must_use]
+    pub const fn mirror_span_cm(v0: i32, v1: i32, span_cm: i32) -> (i32, i32) {
+        let a = span_cm - v1;
+        let b = span_cm - v0;
+        if a <= b { (a, b) } else { (b, a) }
+    }
+
     /// Returns a translated copy shifted by `(dx_cm, dy_cm)`.
     #[must_use]
     pub const fn translated(self, dx_cm: i32, dy_cm: i32) -> Self {
         Self {
             x_cm: self.x_cm + dx_cm,
             y_cm: self.y_cm + dy_cm,
+        }
+    }
+
+    /// Mirrors this point across X (`flip_x = true`) or Y (`flip_x = false`) within `(span_w_cm, span_h_cm)`.
+    #[must_use]
+    pub const fn mirrored(self, span_w_cm: i32, span_h_cm: i32, flip_x: bool) -> Self {
+        if flip_x {
+            Self {
+                x_cm: span_w_cm - self.x_cm,
+                y_cm: self.y_cm,
+            }
+        } else {
+            Self {
+                x_cm: self.x_cm,
+                y_cm: span_h_cm - self.y_cm,
+            }
         }
     }
 }
@@ -302,11 +326,7 @@ impl MapSurfaceFeature {
     pub fn mirrored(&self, span_w_cm: i32, span_h_cm: i32, flip_x: bool) -> Self {
         let mut out = self.clone();
         for pt in &mut out.points_cm {
-            if flip_x {
-                pt.x_cm = span_w_cm - pt.x_cm;
-            } else {
-                pt.y_cm = span_h_cm - pt.y_cm;
-            }
+            *pt = pt.mirrored(span_w_cm, span_h_cm, flip_x);
         }
         if matches!(
             out.shape,

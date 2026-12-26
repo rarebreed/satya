@@ -945,16 +945,10 @@ const COVER_IDENTITY_CATALOG_ARRAY: [CoverIdentitySpec; 4] = [
     },
 ];
 
-impl_static_catalog!(CoverIdentityTier => CoverIdentitySpec : COVER_IDENTITY_CATALOG_ARRAY);
+impl_static_catalog!(CoverIdentityTier => CoverIdentitySpec : COVER_IDENTITY_CATALOG_ARRAY, id = tier, fn = canonical_cover_identity_catalog);
 
 /// Canonical 4-tier Cover Identity reference catalog (`lifepaths_and_economy.md` §3.4).
 pub const COVER_IDENTITY_CATALOG: &[CoverIdentitySpec] = &COVER_IDENTITY_CATALOG_ARRAY;
-
-/// Return the full canonical 4-tier Cover Identity catalog.
-#[must_use]
-pub const fn canonical_cover_identity_catalog() -> &'static [CoverIdentitySpec] {
-    COVER_IDENTITY_CATALOG
-}
 
 /// Checkpoint / authority inspection depth against a Cover Identity (`lifepaths_and_economy.md` §3.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1246,16 +1240,10 @@ const SAFEHOUSE_CATALOG_ARRAY: [SafehouseSpec; 4] = [
     },
 ];
 
-impl_static_catalog!(SafehouseTier => SafehouseSpec : SAFEHOUSE_CATALOG_ARRAY);
+impl_static_catalog!(SafehouseTier => SafehouseSpec : SAFEHOUSE_CATALOG_ARRAY, id = tier, fn = canonical_safehouse_catalog);
 
 /// Canonical 4-tier Safehouse & Bolt-Hole reference catalog (`lifepaths_and_economy.md` §3.5).
 pub const SAFEHOUSE_CATALOG: &[SafehouseSpec] = &SAFEHOUSE_CATALOG_ARRAY;
-
-/// Return the full canonical 4-tier Safehouse catalog.
-#[must_use]
-pub const fn canonical_safehouse_catalog() -> &'static [SafehouseSpec] {
-    SAFEHOUSE_CATALOG
-}
 
 satya_engine_core::define_coded_enum! {
     /// Compromise posture of a Safehouse after operatives return hot (`lifepaths_and_economy.md` §3.5).

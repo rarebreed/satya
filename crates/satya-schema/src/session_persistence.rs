@@ -8,13 +8,10 @@ use crate::events::{ChatMessageEvent, MessageVisibility, TtrpgMechanicsEvent};
 use crate::protocol::{
     CombatTrackerState, GmDocumentRecord, GmMapUpdateRequest, GmMemoryNoteRecord,
 };
-use crate::protocol_map_ai::AiPlayerConfig;
+use crate::dto_ai_gm::AiPlayerConfig;
+use crate::serde_defaults::default_true;
 use crate::types::{Participant, SessionMode, SessionRole};
 use serde::{Deserialize, Serialize};
-
-fn default_true_summary() -> bool {
-    true
-}
 
 /// Metadata summary of a saved session that an authenticated user has created or joined.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +39,7 @@ pub struct SavedSessionSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// Whether this session is discoverable in the GM directory.
-    #[serde(default = "default_true_summary")]
+    #[serde(default = "default_true")]
     pub is_discoverable: bool,
     /// Campaign tag grouping persistent GM documents, memories, and NPCs.
     pub campaign_tag: String,

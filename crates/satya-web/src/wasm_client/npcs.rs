@@ -5,8 +5,8 @@ use crate::wasm_client::character_sheet::render_character_sheet;
 use crate::wasm_client::chat_and_ttrpg::append_system_notice;
 use crate::wasm_client::dom::{
     active_session_and_token_or_feedback, escape_html, escape_js_single_quoted_attr, fetch_json,
-    get_element, input_checked, input_value, select_value, set_display, set_feedback, set_html,
-    set_text,
+    format_vault_item_actions_html, get_element, input_checked, input_value, select_value,
+    set_display, set_feedback, set_html, set_text,
 };
 use crate::wasm_client::gm_memories_and_director::{
     satya_refresh_gm_memories, sync_local_gm_memories_dom,
@@ -67,41 +67,7 @@ pub fn viewer_can_manage_npcs() -> bool {
 }
 
 /// Pure role-and-roster policy determining whether a viewer can inspect GM-only NPC secrets.
-/// Returns `true` when offline (`session_id.is_none()`), or when the viewer is `GM`/`Host`/`AiGm`;
-/// always returns `false` for `Observer` or for a non-GM `Player` when a Human GM is in the roster;
-/// for `SoloGm` or empty-roster fallback, defers to server/shield-adjusted `fallback` (`viewer_can_see_gm_secrets`).
-#[must_use]
-pub fn can_viewer_see_npc_secrets(
-    session_id: Option<&str>,
-    self_part: Option<&Participant>,
-    roster: &[Participant],
-    fallback: bool,
-) -> bool {
-    if session_id.is_none() {
-        return true;
-    }
-    if let Some(me) = self_part {
-        if me.role == SessionRole::Observer {
-            return false;
-        }
-        if matches!(
-            me.role,
-            SessionRole::Gm | SessionRole::Host | SessionRole::AiGm
-        ) {
-            return true;
-        }
-        if me.role == SessionRole::SoloGm {
-            return fallback;
-        }
-    }
-    if roster
-        .iter()
-        .any(|p| p.participant_kind == ParticipantKind::Human && p.role == SessionRole::Gm)
-    {
-        return false;
-    }
-    fallback
-}
+pub use satya_ui_core::ttrpg_state::can_viewer_see_npc_secrets;
 
 /// Determines whether the local viewer is allowed to see GM-only NPC secrets, Psyche traits, and full skill ranks.
 #[must_use]
@@ -174,15 +140,14 @@ pub fn format_npc_card_html(npc: &SessionNpcEntry, can_see_gm_secrets: bool) -> 
         r#"<span class="pill pill-muted">Session NPC</span>"#
     };
     let gm_controls_html = if can_see_gm_secrets {
-        let js_id = escape_js_single_quoted_attr(&npc.character_id);
-        let next_persist = !npc.is_persistent;
-        let toggle_label = if npc.is_persistent {
-            "Unmark Persistent"
-        } else {
-            "Mark Persistent"
-        };
-        format!(
-            r#"<button type="button" class="btn-chip" onclick="window.satyaToggleNpcPersistence('{js_id}', {next_persist})">{toggle_label}</button><button type="button" class="btn-chip" onclick="window.satyaDeleteSessionNpc('{js_id}')">Delete NPC</button>"#
+        format_vault_item_actions_html(
+            Some("satyaToggleNpcPersistence"),
+            Some("satyaDeleteSessionNpc"),
+            &npc.character_id,
+            npc.is_persistent,
+            "btn-chip",
+            "btn-chip btn-chip-danger",
+            "Delete NPC",
         )
     } else {
         String::new()

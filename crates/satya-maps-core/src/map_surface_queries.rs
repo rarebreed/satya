@@ -1,0 +1,648 @@
+//! Continuous Vector Surface Spatial Queries (`map_surface_queries`)
+//!
+//! Companion module to [`crate::map_surface_geom`] providing distance-to-polyline checks,
+//! closed-ring point containment, priority-ordered [`topmost_surface_at_m`] queries,
+//! higher-surface masking, and road/water/channel protection checks.
+
+use satya_schema::tactical_map_surfaces_dto::{
+    MapSurfaceFeature, SurfaceFeatureKind, SurfaceShapeKind,
+};
+
+#[cfg(test)]
+use crate::map_surface_geom::sample_open_catmull_rom_m;
+use crate::map_surface_geom::{
+    SampledArcTable, build_sampled_arc_table, local_ribbon_half_width_m,
+    ribbon_edge_roughness_spec, sampled_closed_ring_m, visit_open_catmull_rom_segments,
+};
+
+/// Axis-aligned metric bounding rectangle `[x0, x1] × [y0, y1]` in meters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RectM {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+}
+
+impl RectM {
+    pub(crate) const EMPTY: Self = Self {
+        x0: 0.0,
+        y0: 0.0,
+        x1: -1.0,
+        y1: -1.0,
+    };
+
+    #[must_use]
+    pub const fn new(x0: f32, y0: f32, x1: f32, y1: f32) -> Self {
+        Self { x0, y0, x1, y1 }
+    }
+
+    #[must_use]
+    pub const fn poly_m(self) -> [(f32, f32); 4] {
+        [
+            (self.x0, self.y0),
+            (self.x1, self.y0),
+            (self.x1, self.y1),
+            (self.x0, self.y1),
+        ]
+    }
+
+    pub(crate) fn from_pts(pts: impl IntoIterator<Item = (f32, f32)>, pad: f32) -> Self {
+        let (mut x0, mut y0, mut x1, mut y1) = (
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        );
+        for (x, y) in pts {
+            x0 = x0.min(x - pad);
+            y0 = y0.min(y - pad);
+            x1 = x1.max(x + pad);
+            y1 = y1.max(y + pad);
+        }
+        Self { x0, y0, x1, y1 }
+    }
+
+    #[inline]
+    pub(crate) fn contains(self, px: f32, py: f32) -> bool {
+        px >= self.x0 && px <= self.x1 && py >= self.y0 && py <= self.y1
+    }
+}
+
+#[inline]
+fn check_rough_ribbon_hit(
+    kind: SurfaceFeatureKind,
+    variant_seed: u32,
+    half_w: f32,
+    rough_rel: f32,
+    best_dist: f32,
+    best_arc: f32,
+    best_left: bool,
+) -> bool {
+    if rough_rel <= 0.0 {
+        best_dist <= half_w
+    } else {
+        let local_hw =
+            local_ribbon_half_width_m(half_w, kind, variant_seed, best_left, best_arc, 1.0);
+        best_dist <= local_hw
+    }
+}
+
+/// Computes minimum Euclidean distance in meters from `(px, py)` to a 2D polyline.
+#[must_use]
+pub fn distance_point_to_polyline_m(px: f32, py: f32, polyline: &[(f32, f32)]) -> f32 {
+    if polyline.is_empty() {
+        return f32::INFINITY;
+    }
+    if polyline.len() == 1 {
+        return (px - polyline[0].0).hypot(py - polyline[0].1);
+    }
+    let mut best = f32::INFINITY;
+    for w in polyline.windows(2) {
+        let (d, _) = crate::tactical_map_geom::distance_point_to_segment(px, py, w[0], w[1]);
+        if d < best {
+            best = d;
+        }
+    }
+    best
+}
+
+/// Ray-casting point-in-polygon check against a closed ring in meters.
+#[must_use]
+pub fn point_in_ring_m(px: f32, py: f32, ring: &[(f32, f32)]) -> bool {
+    if ring.len() < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = ring.len() - 1;
+    for i in 0..ring.len() {
+        let (xi, yi) = ring[i];
+        let (xj, yj) = ring[j];
+        let crosses = (yi > py) != (yj > py);
+        if crosses {
+            let denom = (yj - yi).abs().max(1e-7) * if yj >= yi { 1.0 } else { -1.0 };
+            let x_int = xi + (py - yi) * (xj - xi) / denom;
+            if px < x_int {
+                inside = !inside;
+            }
+        }
+        j = i;
+    }
+    inside
+}
+
+/// Exact geometric containment test for any [`MapSurfaceFeature`] at world `(px_m, py_m)`.
+#[must_use]
+pub fn surface_contains_point_m(surface: &MapSurfaceFeature, px_m: f32, py_m: f32) -> bool {
+    if surface.points_cm.is_empty() {
+        return false;
+    }
+    let half_w = (surface.width_cm.max(20) as f32 / 100.0) * 0.5;
+    let (_, rough_rel) = ribbon_edge_roughness_spec(surface.kind);
+    let rough_max_amp = if rough_rel > 0.0 {
+        half_w * rough_rel * 1.35
+    } else {
+        0.0
+    };
+    let quick_pad_m = match surface.shape {
+        SurfaceShapeKind::RibbonSpline => half_w + rough_max_amp + 1.5,
+        SurfaceShapeKind::OrganicClosed => 1.5,
+        SurfaceShapeKind::Polygon => 0.1,
+    };
+    let quick_box = RectM::from_pts(surface.points_cm.iter().map(|pt| pt.to_m()), quick_pad_m);
+    if !quick_box.contains(px_m, py_m) {
+        return false;
+    }
+
+    match surface.shape {
+        SurfaceShapeKind::RibbonSpline => {
+            let subdivs = if surface.points_cm.len() >= 8 { 4 } else { 6 };
+            let mut best_dist = f32::INFINITY;
+            let mut best_arc = 0.0_f32;
+            let mut best_left = true;
+            let mut arc_m = 0.0_f32;
+            visit_open_catmull_rom_segments(&surface.points_cm, subdivs, |a, b| {
+                let (d, t) = crate::tactical_map_geom::distance_point_to_segment(px_m, py_m, a, b);
+                if rough_rel <= 0.0 {
+                    if d < best_dist {
+                        best_dist = d;
+                    }
+                } else {
+                    let seg_len = (b.0 - a.0).hypot(b.1 - a.1);
+                    if d < best_dist {
+                        best_dist = d;
+                        best_arc = arc_m + t * seg_len;
+                        let qx = a.0 + (b.0 - a.0) * t;
+                        let qy = a.1 + (b.1 - a.1) * t;
+                        best_left = (b.0 - a.0) * (py_m - qy) - (b.1 - a.1) * (px_m - qx) >= 0.0;
+                    }
+                    arc_m += seg_len;
+                }
+            });
+            check_rough_ribbon_hit(
+                surface.kind,
+                surface.variant_seed,
+                half_w,
+                rough_rel,
+                best_dist,
+                best_arc,
+                best_left,
+            )
+        }
+        SurfaceShapeKind::OrganicClosed | SurfaceShapeKind::Polygon => {
+            let ring = sampled_closed_ring_m(surface);
+            if ring.len() < 3 {
+                return false;
+            }
+            if !RectM::from_pts(ring.iter().copied(), 0.0).contains(px_m, py_m) {
+                return false;
+            }
+            point_in_ring_m(px_m, py_m, &ring)
+        }
+    }
+}
+
+/// Returns the topmost (highest [`SurfaceFeatureKind::layer_priority`], last-drawn tiebreaker)
+/// surface covering `(px_m, py_m)`.
+#[must_use]
+pub fn topmost_surface_at_m<'a>(
+    surfaces: &'a [MapSurfaceFeature],
+    px_m: f32,
+    py_m: f32,
+) -> Option<&'a MapSurfaceFeature> {
+    let mut best: Option<&'a MapSurfaceFeature> = None;
+    let mut best_prio = 0u8;
+    for s in surfaces {
+        let prio = s.kind.layer_priority();
+        if best.is_some() && prio < best_prio {
+            continue;
+        }
+        if surface_contains_point_m(s, px_m, py_m) {
+            best = Some(s);
+            best_prio = prio;
+        }
+    }
+    best
+}
+
+/// Returns `true` when `(px_m, py_m)` is covered by any surface strictly higher than
+/// `min_priority` (used to mask ditch berms, road curbs, and low organic soil patches under
+/// roads, walkways, or bridge overpasses).
+#[must_use]
+pub fn point_masked_by_higher_surface(
+    surfaces: &[MapSurfaceFeature],
+    min_priority: u8,
+    px_m: f32,
+    py_m: f32,
+) -> bool {
+    surfaces
+        .iter()
+        .any(|s| s.kind.layer_priority() > min_priority && surface_contains_point_m(s, px_m, py_m))
+}
+
+/// Returns `true` if any road, pavement, bridge, or water surface covers `(px_m, py_m)` within `pad_m`.
+#[must_use]
+pub fn point_near_protected_surface_m(
+    surfaces: &[MapSurfaceFeature],
+    px_m: f32,
+    py_m: f32,
+    pad_m: f32,
+) -> bool {
+    const DIRS: [(f32, f32); 5] = [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
+    surfaces.iter().any(|s| {
+        (s.kind.is_road_or_pavement()
+            || s.kind.is_water_or_channel()
+            || s.kind == SurfaceFeatureKind::DirtTrail)
+            && DIRS
+                .iter()
+                .any(|&(dx, dy)| surface_contains_point_m(s, px_m + dx * pad_m, py_m + dy * pad_m))
+    })
+}
+
+pub(crate) enum PreSampledSurfaceShape {
+    Empty,
+    Ring(Vec<(f32, f32)>),
+    Ribbon {
+        arc: SampledArcTable,
+        half_w: f32,
+        rough_rel: f32,
+        variant_seed: u32,
+    },
+}
+
+pub(crate) struct PreSampledSurfaceEntry {
+    pub(crate) kind: SurfaceFeatureKind,
+    pub(crate) prio: u8,
+    pub(crate) aabb: RectM,
+    pub(crate) shape: PreSampledSurfaceShape,
+}
+
+impl PreSampledSurfaceEntry {
+    pub(crate) fn from_feature(s: &MapSurfaceFeature) -> Self {
+        let prio = s.kind.layer_priority();
+        if s.points_cm.is_empty() {
+            return Self {
+                kind: s.kind,
+                prio,
+                aabb: RectM::EMPTY,
+                shape: PreSampledSurfaceShape::Empty,
+            };
+        }
+        match s.shape {
+            SurfaceShapeKind::RibbonSpline => {
+                let subdivs = if s.points_cm.len() >= 8 { 4 } else { 6 };
+                let Some(arc) = build_sampled_arc_table(s, subdivs) else {
+                    return Self {
+                        kind: s.kind,
+                        prio,
+                        aabb: RectM::EMPTY,
+                        shape: PreSampledSurfaceShape::Empty,
+                    };
+                };
+                let half_w = (s.width_cm.max(10) as f32) / 200.0;
+                let (rough_rel, rough_max_amp) = ribbon_edge_roughness_spec(s.kind);
+                let aabb = RectM::from_pts(arc.pts.iter().copied(), half_w + rough_max_amp);
+                Self {
+                    kind: s.kind,
+                    prio,
+                    aabb,
+                    shape: PreSampledSurfaceShape::Ribbon {
+                        arc,
+                        half_w,
+                        rough_rel,
+                        variant_seed: s.variant_seed,
+                    },
+                }
+            }
+            SurfaceShapeKind::OrganicClosed | SurfaceShapeKind::Polygon => {
+                let ring = sampled_closed_ring_m(s);
+                if ring.len() < 3 {
+                    return Self {
+                        kind: s.kind,
+                        prio,
+                        aabb: RectM::EMPTY,
+                        shape: PreSampledSurfaceShape::Empty,
+                    };
+                }
+                let aabb = RectM::from_pts(ring.iter().copied(), 0.0);
+                Self {
+                    kind: s.kind,
+                    prio,
+                    aabb,
+                    shape: PreSampledSurfaceShape::Ring(ring),
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn contains(&self, px_m: f32, py_m: f32) -> bool {
+        if !self.aabb.contains(px_m, py_m) {
+            return false;
+        }
+        match &self.shape {
+            PreSampledSurfaceShape::Empty => false,
+            PreSampledSurfaceShape::Ring(ring) => point_in_ring_m(px_m, py_m, ring),
+            PreSampledSurfaceShape::Ribbon {
+                arc,
+                half_w,
+                rough_rel,
+                variant_seed,
+            } => {
+                let cl = &arc.pts;
+                if *rough_rel <= 0.0 {
+                    return distance_point_to_polyline_m(px_m, py_m, cl) <= *half_w;
+                }
+                if cl.len() < 2 {
+                    return cl
+                        .first()
+                        .is_some_and(|&(x, y)| (px_m - x).hypot(py_m - y) <= *half_w);
+                }
+                let mut best_dist = f32::INFINITY;
+                let mut best_arc = 0.0_f32;
+                let mut best_left = true;
+                for i in 0..cl.len() - 1 {
+                    let (a, b) = (cl[i], cl[i + 1]);
+                    let (d, t) =
+                        crate::tactical_map_geom::distance_point_to_segment(px_m, py_m, a, b);
+                    if d < best_dist {
+                        best_dist = d;
+                        let seg_len = arc.cum_m[i + 1] - arc.cum_m[i];
+                        best_arc = arc.cum_m[i] + t * seg_len;
+                        let qx = a.0 + (b.0 - a.0) * t;
+                        let qy = a.1 + (b.1 - a.1) * t;
+                        best_left = (b.0 - a.0) * (py_m - qy) - (b.1 - a.1) * (px_m - qx) >= 0.0;
+                    }
+                }
+                check_rough_ribbon_hit(
+                    self.kind,
+                    *variant_seed,
+                    *half_w,
+                    *rough_rel,
+                    best_dist,
+                    best_arc,
+                    best_left,
+                )
+            }
+        }
+    }
+}
+
+/// Pre-sampled surface index accelerating dense grid queries (`prune_occluded_surfaces`, test grids).
+pub struct PreparedSurfaceGrid {
+    entries: Vec<PreSampledSurfaceEntry>,
+}
+
+impl PreparedSurfaceGrid {
+    /// Pre-samples all vector surface contours and tight bounding boxes once.
+    #[must_use]
+    pub fn new(surfaces: &[MapSurfaceFeature]) -> Self {
+        Self {
+            entries: surfaces
+                .iter()
+                .map(PreSampledSurfaceEntry::from_feature)
+                .collect(),
+        }
+    }
+
+    /// Returns `true` if surface `idx` covers world point `(px_m, py_m)`.
+    #[must_use]
+    pub fn contains_surface(&self, idx: usize, px_m: f32, py_m: f32) -> bool {
+        self.entries
+            .get(idx)
+            .is_some_and(|e| e.contains(px_m, py_m))
+    }
+
+    /// Returns the topmost [`SurfaceFeatureKind`] at `(px_m, py_m)` matching [`topmost_surface_at_m`].
+    #[must_use]
+    pub fn topmost_kind_at_m(&self, px_m: f32, py_m: f32) -> Option<SurfaceFeatureKind> {
+        let mut best: Option<SurfaceFeatureKind> = None;
+        let mut best_prio = 0u8;
+        for entry in &self.entries {
+            if best.is_some() && entry.prio < best_prio {
+                continue;
+            }
+            if entry.contains(px_m, py_m) {
+                best = Some(entry.kind);
+                best_prio = entry.prio;
+            }
+        }
+        best
+    }
+}
+
+/// Drops any surface patch that has zero exposed `0.25m` sample points inside `[0, w] x [0, h]`
+/// (for instance, a cramped decorative bed completely covered by a higher-priority building slab).
+pub fn prune_occluded_surfaces(surfaces: &mut Vec<MapSurfaceFeature>, w: i32, h: i32) {
+    let max_gx = (w * 4 - 1).max(1);
+    let max_gy = (h * 4 - 1).max(1);
+    let grid = PreparedSurfaceGrid::new(surfaces);
+    let mut keep = vec![false; surfaces.len()];
+    for (idx, entry) in grid.entries.iter().enumerate() {
+        if entry.aabb.x1 < entry.aabb.x0 || entry.aabb.y1 < entry.aabb.y0 {
+            continue;
+        }
+        let gx_min = ((entry.aabb.x0 * 4.0).floor() as i32).clamp(1, max_gx);
+        let gx_max = ((entry.aabb.x1 * 4.0).ceil() as i32).clamp(gx_min, max_gx);
+        let gy_min = ((entry.aabb.y0 * 4.0).floor() as i32).clamp(1, max_gy);
+        let gy_max = ((entry.aabb.y1 * 4.0).ceil() as i32).clamp(gy_min, max_gy);
+
+        let mut exposed = false;
+        for gy in gy_min..=gy_max {
+            let py = gy as f32 * 0.25;
+            for gx in gx_min..=gx_max {
+                let px = gx as f32 * 0.25;
+                if grid.contains_surface(idx, px, py)
+                    && grid.topmost_kind_at_m(px, py) == Some(entry.kind)
+                {
+                    exposed = true;
+                    break;
+                }
+            }
+            if exposed {
+                break;
+            }
+        }
+        keep[idx] = exposed;
+    }
+    let mut i = 0;
+    surfaces.retain(|_| {
+        let k = keep[i];
+        i += 1;
+        k
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map_surface_geom::{
+        along_tangent_rot_deg, triangulate_simple_polygon_m, vehicle_forward_rot_deg,
+    };
+    use satya_schema::tactical_map_surfaces_dto::MapPointCm;
+
+    #[test]
+    fn catmull_rom_interpolates_control_points_smoothly() {
+        let ctrl = [(0.0, 4.0), (5.0, 6.0), (11.0, 3.0), (18.0, 7.0)];
+        let sampled = sample_open_catmull_rom_m(&ctrl, 8);
+        assert!(sampled.len() > 20);
+        assert!((sampled[0].0 - 0.0).abs() < 1e-4);
+        assert!((sampled.last().unwrap().0 - 18.0).abs() < 1e-4);
+        // Curve passes exactly through interior control knots.
+        assert!((sampled[8].0 - 5.0).abs() < 1e-3 && (sampled[8].1 - 6.0).abs() < 1e-3);
+        assert!((sampled[16].0 - 11.0).abs() < 1e-3 && (sampled[16].1 - 3.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn concave_ear_clipping_covers_l_shape_exact_area() {
+        let l_shape = [
+            (0.0, 0.0),
+            (6.0, 0.0),
+            (6.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 6.0),
+            (0.0, 6.0),
+        ];
+        let (verts, tris) = triangulate_simple_polygon_m(&l_shape);
+        assert_eq!(tris.len(), verts.len() - 2);
+        let tri_area: f32 = tris
+            .iter()
+            .map(|&[i0, i1, i2]| {
+                let (a, b, c) = (verts[i0], verts[i1], verts[i2]);
+                0.5 * ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs()
+            })
+            .sum();
+        assert!(
+            (tri_area - 20.0).abs() < 1e-3,
+            "expected L-area 20, got {tri_area}"
+        );
+    }
+
+    #[test]
+    fn surface_priority_picks_bridge_over_creek_and_road_over_mulch() {
+        let mulch = MapSurfaceFeature {
+            kind: SurfaceFeatureKind::MulchZone,
+            shape: SurfaceShapeKind::OrganicClosed,
+            points_cm: vec![
+                MapPointCm::new(200, 200),
+                MapPointCm::new(900, 200),
+                MapPointCm::new(900, 900),
+                MapPointCm::new(200, 900),
+            ],
+            width_cm: 0,
+            border_style_cm: 0,
+            variant_seed: 1,
+            tint_rgb: None,
+        };
+        let creek = MapSurfaceFeature {
+            kind: SurfaceFeatureKind::CreekChannel,
+            shape: SurfaceShapeKind::RibbonSpline,
+            points_cm: vec![MapPointCm::new(0, 500), MapPointCm::new(1200, 500)],
+            width_cm: 240,
+            border_style_cm: 0,
+            variant_seed: 2,
+            tint_rgb: None,
+        };
+        let bridge = MapSurfaceFeature {
+            kind: SurfaceFeatureKind::BridgeDeck,
+            shape: SurfaceShapeKind::Polygon,
+            points_cm: vec![
+                MapPointCm::new(400, 350),
+                MapPointCm::new(700, 350),
+                MapPointCm::new(700, 650),
+                MapPointCm::new(400, 650),
+            ],
+            width_cm: 0,
+            border_style_cm: 10,
+            variant_seed: 3,
+            tint_rgb: None,
+        };
+        let list = [bridge.clone(), creek.clone(), mulch.clone()];
+        assert_eq!(
+            topmost_surface_at_m(&list, 5.5, 5.0).unwrap().kind,
+            SurfaceFeatureKind::BridgeDeck
+        );
+        assert_eq!(
+            topmost_surface_at_m(&list, 2.5, 5.0).unwrap().kind,
+            SurfaceFeatureKind::CreekChannel
+        );
+        assert_eq!(
+            topmost_surface_at_m(&list, 5.5, 8.0).unwrap().kind,
+            SurfaceFeatureKind::MulchZone
+        );
+    }
+
+    #[test]
+    fn tangent_rotation_helpers_match_prop_footprint_conventions() {
+        let east_deg = vehicle_forward_rot_deg(1.0, 0.0);
+        let fp_east = crate::map_dressing::make_prop_at_cm(
+            satya_schema::PropKind::Car,
+            0,
+            0,
+            east_deg,
+            None,
+            0,
+        )
+        .footprint_m();
+        let dir_east = fp_east.local_dir_to_world(0.0, 1.0);
+        assert!((dir_east.0 - 1.0).abs() < 1e-4 && dir_east.1.abs() < 1e-4);
+
+        // Diagonal tangent (~37 deg) rotates (+1, 0) bench length axis -> (0.8, 0.6)
+        let diag_deg = along_tangent_rot_deg(0.8, 0.6);
+        assert_ne!(diag_deg % 45, 0);
+        let fp_diag = crate::map_dressing::make_prop_at_cm(
+            satya_schema::PropKind::ParkBench,
+            0,
+            0,
+            diag_deg,
+            None,
+            0,
+        )
+        .footprint_m();
+        let dir_diag = fp_diag.local_dir_to_world(1.0, 0.0);
+        assert!((dir_diag.0 - 0.8).abs() < 0.02 && (dir_diag.1 - 0.6).abs() < 0.02);
+    }
+
+    #[test]
+    fn ribbon_caps_bulge_outward_across_cardinal_and_diagonal_axes() {
+        use crate::map_surface_geom::{extrude_ribbon_strip_m, signed_area_2d};
+
+        let half_w = 0.925_f32;
+        let cases = [
+            ((5.0, 5.0), (12.0, 5.0)),
+            ((12.0, 5.0), (5.0, 5.0)),
+            ((5.0, 5.0), (5.0, 12.0)),
+            ((5.0, 12.0), (5.0, 5.0)),
+            ((4.0, 4.0), (10.0, 9.0)),
+        ];
+        for (a, b) in cases {
+            let mesh = extrude_ribbon_strip_m(&[a, b], half_w, true, true);
+            let ring = mesh.to_closed_ring_m();
+            let area = signed_area_2d(&ring).abs();
+            let seg_len = (b.0 - a.0).hypot(b.1 - a.1);
+            let rect_area = seg_len * 2.0 * half_w;
+            assert!(
+                area > rect_area + 2.0 * half_w * half_w,
+                "ribbon {a:?}->{b:?} endcap inverted (area={area:.2}, rect={rect_area:.2})"
+            );
+            let tx = (b.0 - a.0) / seg_len;
+            let ty = (b.1 - a.1) / seg_len;
+            let start_ext = ring
+                .iter()
+                .map(|&(px, py)| (a.0 - px) * tx + (a.1 - py) * ty)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let end_ext = ring
+                .iter()
+                .map(|&(px, py)| (px - b.0) * tx + (py - b.1) * ty)
+                .fold(f32::NEG_INFINITY, f32::max);
+            assert!(
+                start_ext >= 0.9 * half_w,
+                "start cap did not bulge outward for {a:?}->{b:?}: {start_ext}"
+            );
+            assert!(
+                end_ext >= 0.9 * half_w,
+                "end cap did not bulge outward for {a:?}->{b:?}: {end_ext}"
+            );
+        }
+    }
+}

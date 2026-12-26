@@ -7,7 +7,9 @@ use satya_schema::{CharacterSheetRecord, SessionNpcEntry};
 use sqlx::{Row, SqlitePool};
 
 use crate::AuthAndSessionManager;
+use crate::character_store::upsert_character_in_sqlite;
 use crate::db::SqliteRowExt;
+use crate::error::StoreError;
 
 /// Canonical column projection for `session_npcs` queries.
 pub const NPC_SELECT_COLS: &str = "character_id, character_name, callsign_or_role, age_years, public_summary, apparent_condition, gm_secret_dossier, psyche_json, top_skills_json, sheet_json, is_persistent, disposition, faction_id, immediate_agenda, core_drive, dual_psyche_wedge_hint";
@@ -20,7 +22,7 @@ pub async fn upsert_session_npc_row(
     owner_uid: &str,
     entry: &SessionNpcEntry,
     now_us: i64,
-) -> anyhow::Result<()> {
+) -> Result<(), StoreError> {
     let psyche_json = serde_json::to_string(&entry.psyche_summary).unwrap_or_default();
     let top_skills_json = serde_json::to_string(&entry.top_skills).unwrap_or_default();
     let sheet_json = entry
@@ -114,38 +116,8 @@ pub async fn upsert_npc_sheet_binding(
     sid: &str,
     ch: &CharacterSheetRecord,
     now_us: i64,
-) -> anyhow::Result<()> {
-    let sheet_json = serde_json::to_string(ch)?;
-    sqlx::query(
-        r#"
-        INSERT INTO characters (
-            character_id, owner_user_id, character_name, version,
-            verification_status, content_sha256, signature_hex, sheet_json,
-            created_at_us, updated_at_us
-        )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-        ON CONFLICT(character_id) DO UPDATE SET
-            character_name      = excluded.character_name,
-            version             = excluded.version,
-            verification_status = excluded.verification_status,
-            content_sha256      = excluded.content_sha256,
-            signature_hex       = excluded.signature_hex,
-            sheet_json          = excluded.sheet_json,
-            updated_at_us       = excluded.updated_at_us
-        "#,
-    )
-    .bind(&ch.character_id)
-    .bind(&ch.owner_user_id)
-    .bind(&ch.character_name)
-    .bind(ch.version)
-    .bind(ch.verification_status.as_str())
-    .bind(&ch.content_sha256)
-    .bind(&ch.server_signature_hex)
-    .bind(&sheet_json)
-    .bind(now_us)
-    .bind(now_us)
-    .execute(pool)
-    .await?;
+) -> Result<(), StoreError> {
+    upsert_character_in_sqlite(pool, ch).await?;
 
     let npc_slot_user_id = format!("npc:{}", ch.character_id);
     sqlx::query(
@@ -198,7 +170,7 @@ pub async fn sync_npc_persistence_by_name(
     sid: &str,
     character_name: &str,
     is_persistent: bool,
-) -> anyhow::Result<()> {
+) -> Result<(), StoreError> {
     sqlx::query(
         "UPDATE session_npcs SET is_persistent = ?1 WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(?2)) AND (session_id = ?3 OR campaign_tag = ?3 COLLATE NOCASE)",
     )
@@ -347,7 +319,7 @@ pub async fn query_session_npc_rows(
     pool: &SqlitePool,
     sid: &str,
     can_see_gm: bool,
-) -> anyhow::Result<Vec<SessionNpcEntry>> {
+) -> Result<Vec<SessionNpcEntry>, StoreError> {
     let sql = format!(
         "SELECT {NPC_SELECT_COLS} FROM session_npcs WHERE session_id = ?1 OR (campaign_tag = ?1 COLLATE NOCASE AND is_persistent = 1) ORDER BY updated_at_us DESC"
     );

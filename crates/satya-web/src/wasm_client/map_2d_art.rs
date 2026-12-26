@@ -10,26 +10,16 @@ pub use crate::wasm_client::map_2d_art_overlay::*;
 pub use crate::wasm_client::map_2d_camera::*;
 
 use crate::wasm_client::dom::{local_storage_get, local_storage_set, select_value, set_text};
-use crate::wasm_client::map_3d::{TacticalMapUiState, with_map_ui_mut};
+use crate::wasm_client::map_3d::with_map_ui_mut;
 use wasm_bindgen::prelude::*;
 
-/// FNV-1a hash over everything the static vector art layer depends on (`wall_edges`, `props`, theme, ink).
-#[must_use]
-pub fn battlemap_art_cache_key(ui: &TacticalMapUiState) -> String {
-    satya_map_art::battlemap_art_cache_key_for_map(&ui.map, ui.ink_style, ui.texture_mode)
-}
-
-/// Static illustrated art layer (inner markup of `#battlemap-art`).
-#[must_use]
-pub fn format_battlemap_art_layer(ui: &TacticalMapUiState) -> String {
-    satya_map_art::format_battlemap_art_layer_for_map(&ui.map, ui.ink_style, ui.texture_mode)
-}
+pub use satya_ui_core::map_ui::{battlemap_art_cache_key, format_battlemap_art_layer};
 
 /// Loads the persisted `localStorage` texture mode (`"painted"` / `"vector"`).
 #[must_use]
 pub fn load_persisted_texture_mode_pref() -> BattlemapTextureMode {
     local_storage_get(TEXTURE_MODE_PREF_KEY)
-        .map(|s| BattlemapTextureMode::from_code_str(&s))
+        .and_then(|s| BattlemapTextureMode::from_code_str(&s))
         .unwrap_or_default()
 }
 
@@ -49,7 +39,7 @@ pub fn satya_toggle_battlemap_textures() {
 #[must_use]
 pub fn load_persisted_ink_style_pref() -> BattlemapInkStyle {
     local_storage_get(INK_STYLE_PREF_KEY)
-        .map(|s| BattlemapInkStyle::from_code_str(&s))
+        .and_then(|s| BattlemapInkStyle::from_code_str(&s))
         .unwrap_or_default()
 }
 
@@ -57,7 +47,7 @@ pub fn load_persisted_ink_style_pref() -> BattlemapInkStyle {
 #[wasm_bindgen]
 pub fn satya_set_battlemap_ink_style() {
     let raw = select_value("map-ink-style-select");
-    let style = BattlemapInkStyle::from_code_str(&raw);
+    let style = BattlemapInkStyle::from_code_str(&raw).unwrap_or_default();
     with_map_ui_mut(|ui| {
         ui.ink_style = style;
     });

@@ -41,7 +41,7 @@ pub async fn issue_ws_ticket_handler(
     Json(req): Json<IssueWsTicketRequest>,
 ) -> Result<Json<WsTicketResponse>, ApiError> {
     let entry_kind = match req.parsed_kind() {
-        Some(WsTicketKind::Notifications) => crate::state::WsTicketKind::Notifications(user),
+        Some(WsTicketKind::Notifications) => crate::state::WsTicketPayload::Notifications(user),
         Some(WsTicketKind::Session) => {
             let jtok = req
                 .join_token
@@ -61,7 +61,7 @@ pub async fn issue_ws_ticket_handler(
                     "join_token does not belong to authenticated user",
                 ));
             }
-            crate::state::WsTicketKind::Session {
+            crate::state::WsTicketPayload::Session {
                 claims,
                 join_token: jtok.to_string(),
             }
@@ -110,7 +110,7 @@ pub struct WsConnectQuery {
 }
 
 /// Consumes a single-use `session` WebSocket ticket from `state.ws_tickets`.
-pub(crate) async fn consume_ws_session_ticket(
+pub async fn consume_ws_session_ticket(
     state: &SignalingAppState,
     ticket_opt: Option<&str>,
 ) -> Result<(JoinTokenClaims, String), (StatusCode, &'static str)> {
@@ -124,7 +124,7 @@ pub(crate) async fn consume_ws_session_ticket(
     if entry.expires_at_us <= now_us {
         return Err((StatusCode::UNAUTHORIZED, "Expired WebSocket ticket"));
     }
-    let crate::state::WsTicketKind::Session { claims, join_token } = entry.kind else {
+    let crate::state::WsTicketPayload::Session { claims, join_token } = entry.kind else {
         return Err((StatusCode::UNAUTHORIZED, "Invalid ticket kind"));
     };
     if state.auth.verify_join_token(&join_token).await.is_none() {
@@ -732,7 +732,7 @@ async fn handle_ws_client(
     }
 }
 
-pub(crate) fn observer_chat_allowed(
+pub fn observer_chat_allowed(
     channel_context: ChannelContext,
     visibility: MessageVisibility,
     body: &str,
@@ -742,7 +742,7 @@ pub(crate) fn observer_chat_allowed(
         && !satya_rules_book::inspect_embedded_chat_channels(body).has_embedded_ic
 }
 
-pub(crate) fn chat_message_has_ic_content(channel_context: ChannelContext, body: &str) -> bool {
+pub fn chat_message_has_ic_content(channel_context: ChannelContext, body: &str) -> bool {
     let summary = satya_rules_book::inspect_embedded_chat_channels(body);
     summary.has_embedded_ic
         || (channel_context == ChannelContext::InCharacter

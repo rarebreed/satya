@@ -15,9 +15,10 @@
 //!   [`BuildOutcomeQuality`], and [`PrototypeQuirkId`] from [`crate::engineering_design`].
 
 use serde::{Deserialize, Serialize};
+use std::ops::{Deref, DerefMut};
 
 use crate::engineering_design::{
-    BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
+    BuildOutcomeQuality, PrototypeQuirkId, WorkshopBuildParams, WorkshopFacilityTier,
     apply_workshop_build_outcome,
 };
 use satya_engine_core::contested_cascade::{ContestedOutcomeKind, ContestedTieRule};
@@ -461,13 +462,7 @@ pub const ECM_METHOD_CATALOG: [EcmMethodSpec; 9] = [
     ),
 ];
 
-impl_static_catalog!(EcmMethodId => EcmMethodSpec : ECM_METHOD_CATALOG);
-
-/// Returns all 9 canonical ECM Method Specifications.
-#[must_use]
-pub const fn canonical_ecm_method_catalog() -> &'static [EcmMethodSpec] {
-    &ECM_METHOD_CATALOG
-}
+impl_static_catalog!(EcmMethodId => EcmMethodSpec : ECM_METHOD_CATALOG, id = id, fn = canonical_ecm_method_catalog);
 
 // ============================================================================
 // §3 ECCM Hardening, DF Triangulation & Contested EW Resolution
@@ -573,13 +568,7 @@ pub const ECCM_HARDENING_CATALOG: [EccmHardeningSpec; 6] = [
     ),
 ];
 
-impl_static_catalog!(EccmHardeningId => EccmHardeningSpec : ECCM_HARDENING_CATALOG);
-
-/// Returns all 6 canonical ECCM Link Hardening Specifications.
-#[must_use]
-pub const fn canonical_eccm_hardening_catalog() -> &'static [EccmHardeningSpec] {
-    &ECCM_HARDENING_CATALOG
-}
+impl_static_catalog!(EccmHardeningId => EccmHardeningSpec : ECCM_HARDENING_CATALOG, id = id, fn = canonical_eccm_hardening_catalog);
 
 /// Outcome of an Electronic Warfare contest pairing [`EcmMethodId`] vs. [`EccmHardeningId`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -775,9 +764,21 @@ pub struct CustomEwHardwareBlueprint {
     pub requested_ew_power: i32,
     pub rf_stealth_baffled: bool,
     pub battery_wh: f64,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for CustomEwHardwareBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for CustomEwHardwareBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Output specification for a fabricated custom EW hardware system.
@@ -796,13 +797,6 @@ pub struct CustomEwHardwareDesignResult {
     pub masterwork_bonus_applied: bool,
     pub quirks: Vec<PrototypeQuirkId>,
 }
-
-satya_engine_core::impl_catalog_logistics!(
-    CustomEwHardwareDesignResult,
-    mass: mass_kg,
-    cost: estimated_cost_usd,
-    access: access_class
-);
 
 /// Evaluates custom ECM/ECCM hardware against [`WorkshopFacilityTier`] RF-precision ceilings,
 /// Masterwork bonus, spurious emission bleed, battery endurance, and `[Access]`.
@@ -1090,7 +1084,7 @@ pub const EMF_MEDIUM_CATALOG: [EmfMediumSpec; 7] = [
     },
 ];
 
-impl_static_catalog!(EmfMediumBand => EmfMediumSpec : EMF_MEDIUM_CATALOG);
+impl_static_catalog!(EmfMediumBand => EmfMediumSpec : EMF_MEDIUM_CATALOG, id = id);
 
 define_coded_enum! {
     /// Operational communications or EW engagement range band driving TX wattage and mass.
@@ -1182,9 +1176,21 @@ pub struct CommsEwSystemBlueprint {
     pub tempest_shielded: bool,
     pub rf_stealth_baffled: bool,
     pub battery_wh: f64,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for CommsEwSystemBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for CommsEwSystemBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Complete engineering evaluation for a [`CommsEwSystemBlueprint`].
@@ -1217,9 +1223,7 @@ pub fn evaluate_comms_ew_system_design(bp: &CommsEwSystemBlueprint) -> CommsEwSy
         requested_ew_power: bp.requested_ew_power,
         rf_stealth_baffled: bp.rf_stealth_baffled,
         battery_wh: bp.battery_wh,
-        workshop: bp.workshop,
-        complexity: bp.complexity,
-        build_outcome: bp.build_outcome,
+        fab: bp.fab,
     });
     let emf = bp.emf_medium.spec();
     let eccm = bp.eccm_hardening.spec();

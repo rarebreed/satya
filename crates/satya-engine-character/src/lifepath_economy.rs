@@ -47,6 +47,65 @@ pub(crate) fn insert_skill_ranks(
     }
 }
 
+const ELEMENTARY_SCHOOL_BASE_SKILLS: &[(&str, usize)] = &[
+    ("reading_comprehension", 1),
+    ("writing_composition", 1),
+    ("arithmetic", 1),
+    ("digital_ai_literacy", 1),
+];
+
+/// Initializes Stage 1 universal talents + early-environment bonus and Stage 2 elementary grants.
+fn initialize_stage1_and_stage2_baseline(
+    origin: &SocioeconomicOriginSpec,
+    requested_early_talent: &str,
+    fallback_to_origin_default: bool,
+) -> (BTreeMap<SkillId, usize>, &'static str, Vec<SkillAccessTier>) {
+    let mut skills = initialize_universal_talents();
+    let is_valid_early = skills.contains_key(requested_early_talent)
+        || origin
+            .early_environment_bonus_talents
+            .contains(&requested_early_talent);
+    let selected_early = if is_valid_early {
+        Some(requested_early_talent)
+    } else if fallback_to_origin_default {
+        Some(
+            origin
+                .early_environment_bonus_talents
+                .first()
+                .copied()
+                .unwrap_or("alertness_situational_awareness"),
+        )
+    } else {
+        None
+    };
+
+    if let Some(early_tal) = selected_early
+        && let Ok(early_key) = SkillId::new(early_tal)
+    {
+        if !skills.contains_key(early_tal) {
+            skills.insert(early_key.clone(), 1);
+        }
+        let level = skills.entry(early_key).or_insert(0);
+        *level = (*level + 1).clamp(2, 3);
+    }
+
+    bump_skill_floors(&mut skills, ELEMENTARY_SCHOOL_BASE_SKILLS);
+    let resolved_label = origin
+        .early_environment_bonus_talents
+        .iter()
+        .copied()
+        .find(|&id| id == requested_early_talent)
+        .unwrap_or(
+            origin
+                .early_environment_bonus_talents
+                .first()
+                .copied()
+                .unwrap_or("alertness_situational_awareness"),
+        );
+    let access_tags = vec![SkillAccessTier::Universal, SkillAccessTier::Academic];
+    (skills, resolved_label, access_tags)
+}
+
 /// Complete Lifepath Character Profile produced by the 5-Stage Chronological Lifepath Engine
 /// (`docs/ttrpg/03-character/lifepaths_and_economy.md` §1.1–§1.7, §2.1–§2.3).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -77,29 +136,8 @@ impl LifepathCharacterProfile {
         aptitudes: CharacterAptitudes,
     ) -> Self {
         let origin = resolve_socioeconomic_origin(origin_roll_2d20);
-        let mut skills = initialize_universal_talents();
-
-        if (skills.contains_key(early_talent_choice)
-            || origin
-                .early_environment_bonus_talents
-                .contains(&early_talent_choice))
-            && let Ok(early_key) = SkillId::new(early_talent_choice)
-        {
-            let level = skills.entry(early_key).or_insert(1);
-            *level = (*level + 1).max(2);
-        }
-
-        insert_skill_ranks(
-            &mut skills,
-            &[
-                ("reading_comprehension", 1),
-                ("writing_composition", 1),
-                ("arithmetic", 1),
-                ("digital_ai_literacy", 1),
-            ],
-        );
-
-        let granted_access_tags = vec![SkillAccessTier::Universal, SkillAccessTier::Academic];
+        let (skills, _, granted_access_tags) =
+            initialize_stage1_and_stage2_baseline(&origin, early_talent_choice, false);
         let stage_history = vec![
             format!(
                 "Stage 1 (Ages 0–5): {} (SQM {:+}) — Early Talent '{}' -> N=2",
@@ -663,31 +701,16 @@ pub fn compute_lifepath_baseline_from_config(
 ) -> LifepathBaselineResult {
     let origin = resolve_socioeconomic_origin(cfg.origin_roll_2d20.clamp(2, 40));
     let sqm = origin.school_quality_modifier_sqm;
-    let mut skills = initialize_universal_talents();
-    let mut granted_access_tags = vec![SkillAccessTier::Universal, SkillAccessTier::Academic];
+    let (mut skills, fallback_early, mut granted_access_tags) =
+        initialize_stage1_and_stage2_baseline(&origin, cfg.stage1_early_talent.as_str(), true);
     let mut stage_history = Vec::new();
 
     // Stage 1: Ages 0–5 (Universal Talents + Early Environment Bonus Talent)
-    let early_tal = if skills.contains_key(cfg.stage1_early_talent.as_str())
-        || origin
-            .early_environment_bonus_talents
-            .contains(&cfg.stage1_early_talent.as_str())
-    {
+    let early_tal = if skills.contains_key(cfg.stage1_early_talent.as_str()) {
         cfg.stage1_early_talent.as_str()
     } else {
-        origin
-            .early_environment_bonus_talents
-            .first()
-            .copied()
-            .unwrap_or("alertness_situational_awareness")
+        fallback_early
     };
-    if let Ok(early_key) = SkillId::new(early_tal) {
-        if !skills.contains_key(early_tal) {
-            skills.insert(early_key.clone(), 1);
-        }
-        let entry = skills.entry(early_key).or_insert(0);
-        *entry = (*entry + 1).min(3);
-    }
     stage_history.push(format!(
         "Stage 1 (Ages 0–5): {} (2d20={}, SQM {:+}) — Early Talent '{}' -> N={}",
         origin.label,
@@ -698,15 +721,6 @@ pub fn compute_lifepath_baseline_from_config(
     ));
 
     // Stage 2: Ages 6–11 (Elementary School Automatic Grants + Literacy & Math Rolls + Playground Talent)
-    bump_skill_floors(
-        &mut skills,
-        &[
-            ("reading_comprehension", 1),
-            ("writing_composition", 1),
-            ("arithmetic", 1),
-            ("digital_ai_literacy", 1),
-        ],
-    );
 
     let stage2_lit_eval = evaluate_educational_advancement_with_override(
         chars.dis,

@@ -10,7 +10,7 @@
 
 use std::fmt::Write as _;
 
-use satya_maps::map_surface_geom::{
+use satya_maps_core::map_surface_geom::{
     extrude_surface_ribbon_m, point_masked_by_higher_surface, sample_open_catmull_rom_m,
     sampled_closed_ring_m,
 };
@@ -881,7 +881,7 @@ pub fn push_ground_dressing_and_lanes_svg(
                 && [(0.0, 0.0), (rm, 0.0), (-rm, 0.0), (0.0, rm), (0.0, -rm)]
                     .into_iter()
                     .any(|(dx, dy)| {
-                        satya_maps::map_surface_geom::topmost_surface_at_m(
+                        satya_maps_core::map_surface_geom::topmost_surface_at_m(
                             &map.surfaces,
                             xm + dx,
                             ym + dy,
@@ -923,7 +923,7 @@ pub fn push_ground_dressing_and_lanes_svg(
                     let masked =
                         point_masked_by_higher_surface(&map.surfaces, min_prio, pt.0, pt.1)
                             || roads[..r_idx].iter().any(|prev| {
-                                satya_maps::map_surface_geom::surface_contains_point_m(
+                                satya_maps_core::map_surface_geom::surface_contains_point_m(
                                     prev, pt.0, pt.1,
                                 )
                             });

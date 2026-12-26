@@ -22,3 +22,6 @@ pub use psyche_social::*;
 pub use skills_trees::*;
 pub use social_combat::*;
 pub use walkthroughs::*;
+
+#[cfg(test)]
+mod tests;

@@ -1,11 +1,12 @@
 # `satya-maps` Agent Coding & Architecture Rules
 
-Activate [`satya-maps`](../../.agents/skills/satya-maps/SKILL.md) and [`satya-rust-workspace`](../../.agents/skills/satya-rust-workspace/SKILL.md) before modifying `crates/satya-maps`.
+Activate [`satya-maps`](../../.agents/skills/satya-maps/SKILL.md) and [`satya-rust-workspace`](../../.agents/skills/satya-rust-workspace/SKILL.md) before modifying `crates/satya-maps*`.
 
-1. **Module Map**:
-   - **Spatial Core & Grounding**: `tactical_map.rs`, `tactical_map_geom.rs`, `tactical_map_inspect.rs`, `tactical_map_edges.rs`, `tactical_map_reach.rs`, `tactical_map_spatial.rs`, `map_dressing.rs`, `map_surface_{geom,queries}.rs`, `barrier_ballistics.rs` (re-exporting `MaterialBallisticProfile` / `material_ballistic_profile` from `satya_engine::ballistics`).
-   - **Procedural Indoor, Outdoor & Sector Generators**: `map_interior_{gen,topologies}.rs`, `map_home_floorplan.rs`, `map_room_furnish.rs`, `map_outdoor_{gen,natural}.rs`, `map_estate_grammars.rs`, `map_sector_{gen,scifi}.rs`, `map_urban_grammars.rs`, `map_gen_{residential,commercial,zoning,civic_retail,agro_industrial,awakened}.rs`, `map_pool_spa_gen.rs`.
-   - **Continuation, World Graph & Narrative Perceptions**: `map_continuation*.rs`, `map_world_{graph,transitions}.rs`, `map_narrative_manifest.rs` (`SectorNarrativeManifest` + `evaluate_passive_movement_perceptions`).
+1. **Module Map (`satya-maps-core` + `satya-maps-gen` behind `satya-maps` facade)**:
+   - **Spatial Core, Floor Themes & Grounding (`crates/satya-maps-core/src/`)**: `tactical_map.rs`, `tactical_map_geom.rs`, `tactical_map_inspect.rs`, `tactical_map_edges.rs`, `tactical_map_reach.rs`, `tactical_map_spatial.rs`, `map_dressing.rs`, `map_theme.rs` (shared floor themes & texture specs), `map_surface_{geom,queries}.rs`, `barrier_ballistics.rs` (re-exporting `MaterialBallisticProfile` / `material_ballistic_profile` from `satya_engine_combat::ballistics_catalog`).
+   - **Procedural Indoor, Outdoor & Sector Generators (`crates/satya-maps-gen/src/`)**: `map_interior_{gen,topologies}.rs`, `map_home_floorplan.rs`, `map_room_furnish.rs`, `map_outdoor_{gen,natural}.rs`, `map_estate_grammars.rs`, `map_sector_{gen,scifi}.rs`, `map_urban_grammars.rs`, `map_gen_{residential,commercial,zoning,civic_retail,agro_industrial,awakened}.rs`, `map_pool_spa_gen.rs`.
+   - **Continuation, World Graph & Narrative Perceptions (`crates/satya-maps-gen/src/`)**: `map_continuation*.rs`, `map_world_{graph,transitions}.rs`, `map_narrative_manifest.rs` (`SectorNarrativeManifest` + `evaluate_passive_movement_perceptions`).
+   - **`crates/satya-maps`**: Thin facade crate re-exporting `satya-maps-core` and `satya-maps-gen`. Keep `satya-maps-gen` excluded from normal dependencies of `satya-map-art`, `satya-3d-*`, `satya-campaign`, and `satya-session-store`.
 2. **Spatial & Architectural Realism Invariants**:
    - Use `f32` meters (`_m`) and `MapPropPlacement::footprint_m()` (`satya_schema::PropFootprintM`), and `EdgeSide::North` / `EdgeSide::West` only (`South = (x, y + 1, North)`, `East = (x + 1, y, West)`).
    - Resolve vector surfaces strictly by `SurfaceFeatureKind::layer_priority()`, never push order; carve strictly disjoint surface zones, assert non-zero exposed area via `topmost_surface_at_m` in generator tests, and keep non-vehicle street props off `AsphaltRoad` (`Car | UtilityVan | JerseyBarrier` only, except `DockingBay`'s indoor loading apron).

@@ -41,8 +41,7 @@ pub async fn toggle_session_gm_doc_persistence_handler(
             req.is_persistent,
             req.campaign_tag,
         )
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     state
         .send_packet_to_users(
@@ -69,8 +68,7 @@ pub async fn list_session_gm_memories_handler(
     let (campaign_tag, mut memories) = state
         .auth
         .list_session_gm_memories(&session_id, uid, caller.is_ai_service())
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     if !caller.is_ai_service() && shield.spoiler_shield {
         let can_see = SessionAccess::resolve(&state, &session_id, &caller)
@@ -110,8 +108,7 @@ pub async fn upsert_session_gm_memory_handler(
             caller.is_ai_service(),
             req,
         )
-        .await
-        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        .await?;
 
     Ok(Json(record))
 }
@@ -135,8 +132,7 @@ pub async fn toggle_session_gm_memory_persistence_handler(
             req.is_persistent,
             req.campaign_tag,
         )
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     Ok(Json(record))
 }
@@ -151,8 +147,7 @@ pub async fn delete_session_gm_memory_handler(
     let deleted = state
         .auth
         .delete_session_gm_memory(&session_id, uid, caller.is_ai_service(), &memory_id)
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     Ok(Json(json!({
         "status": "ok",
@@ -226,8 +221,7 @@ pub async fn update_session_combat_tracker_handler(
     let tracker = state
         .auth
         .update_session_combat_tracker(&session_id, req)
-        .await
-        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        .await?;
 
     let ctx_opt = state.auth.get_session_gm_context(&session_id).await;
     let active_map = ctx_opt

@@ -7,6 +7,7 @@ use crate::email_notifier::{EmailNotifier, build_email_notifier};
 use crate::gm_guardrails::AiGmGuardrailsManager;
 use crate::player_ai_api::SessionAiPlayerEntry;
 use crate::rate_limit::RateLimiter;
+pub use satya_schema::SessionRallyState;
 use satya_schema::{
     AccountWsPacket, ChatMessageEvent, LifecycleEventType, MessageVisibility, Participant,
     ServerWsPacket, SessionLifecycleEvent, SessionMode, SessionRole, TtrpgMechanicsEvent,
@@ -33,7 +34,7 @@ pub const MAX_WS_SOCKETS_PER_ACCOUNT: usize = 8;
 
 /// Single-use, short-lived WebSocket upgrade ticket payload.
 #[derive(Debug, Clone)]
-pub enum WsTicketKind {
+pub enum WsTicketPayload {
     /// Ticket authorizing `/ws/notifications` for `user`.
     Notifications(UserAccount),
     /// Ticket authorizing `/ws/session` for `claims` + underlying `join_token`.
@@ -47,30 +48,9 @@ pub enum WsTicketKind {
 #[derive(Debug, Clone)]
 pub struct WsTicketEntry {
     /// Target WebSocket stream and authenticated identity/claims.
-    pub kind: WsTicketKind,
+    pub kind: WsTicketPayload,
     /// UTC microsecond expiration timestamp.
     pub expires_at_us: i64,
-}
-
-/// Per-session autonomous AI Player rally scheduler state.
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub struct SessionRallyState {
-    /// Complete AI GM narration rounds dispatched so far since last human turn or reset.
-    pub rounds_used: u32,
-    /// Maximum rounds allowed before pausing (`1..=MAX_AUTONOMOUS_RALLY_ROUNDS`).
-    pub max_rounds: u32,
-    /// Whether autonomous rally progression is paused by an Observer/GM/Host.
-    pub paused: bool,
-}
-
-impl Default for SessionRallyState {
-    fn default() -> Self {
-        Self {
-            rounds_used: 0,
-            max_rounds: 3,
-            paused: false,
-        }
-    }
 }
 
 /// Monotonic connection token paired with a bounded WebSocket outbound channel (`(conn_id, tx)`).
@@ -145,7 +125,7 @@ impl SignalingAppState {
             auth.set_cloud_mode(false);
         }
         let start_seq = auth.max_persisted_sequence_num().await.saturating_add(1);
-        let email_notifier = build_email_notifier(&config.email, auth.db_pool().clone());
+        let email_notifier = build_email_notifier(&config.email, auth.email_outbox_store());
         let mut ai_client = AiServiceClient::new();
         let tls_enabled = if let Some(hint) = tls_hint {
             ai_client.set_signaling_tls_hint(hint.port, hint.leaf_cert_der_b64);
@@ -380,7 +360,7 @@ impl SignalingAppState {
         ev: &ChatMessageEvent,
         delivery_user_ids: &[String],
     ) {
-        let _ = self.storage.log_chat_message(ev).await;
+        let _ = self.storage.log_chat_message(&ev.to_v2()).await;
         self.auth.record_chat_event_to_db(session_id, ev).await;
         let pkt = ServerWsPacket::ChatEvent {
             event: Box::new(ev.clone()),
@@ -487,7 +467,7 @@ impl SignalingAppState {
             composition_time_ms: 0,
             is_edited: false,
         };
-        let _ = self.storage.log_chat_message(&ev).await;
+        let _ = self.storage.log_chat_message(&ev.to_v2()).await;
         self.auth.record_chat_event_to_db(session_id, &ev).await;
         let pkt_str = serde_json::json!({
             "type": "CHAT_EVENT",

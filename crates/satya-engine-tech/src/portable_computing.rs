@@ -7,11 +7,9 @@
 //! targets (`docs/ttrpg/07-engineering-and-tech/electronic_warfare_and_surveillance.md` §1 & §5).
 
 use serde::{Deserialize, Serialize};
+use std::ops::{Deref, DerefMut};
 
-use crate::engineering_design::{
-    BuildOutcomeQuality, ProjectClockComplexity, PrototypeQuirkId, WorkshopFacilityTier,
-    apply_workshop_build_outcome,
-};
+use crate::engineering_design::{PrototypeQuirkId, WorkshopBuildParams, apply_workshop_build_outcome};
 use crate::loadout_carry::CarrySlotKind;
 use crate::robotics_and_ai_design::canonical_ai_architecture_catalog;
 use satya_engine_core::primitives::BlackMarketRestrictionClass;
@@ -118,7 +116,7 @@ pub const PORTABLE_COMPUTE_FORM_FACTORS: [PortableComputeFormFactorSpec; 5] = [
     },
 ];
 
-impl_static_catalog!(PortableComputeFormFactor => PortableComputeFormFactorSpec : PORTABLE_COMPUTE_FORM_FACTORS);
+impl_static_catalog!(PortableComputeFormFactor => PortableComputeFormFactorSpec : PORTABLE_COMPUTE_FORM_FACTORS, id = id);
 
 define_coded_enum! {
     /// Silicon accelerator module installed inside a portable computing unit.
@@ -195,13 +193,6 @@ pub struct PhysicalHackingInterfaceSpec {
     pub cost_usd: i32,
     pub access_class: BlackMarketRestrictionClass,
 }
-
-satya_engine_core::impl_catalog_logistics!(
-    PhysicalHackingInterfaceSpec,
-    mass: mass_kg,
-    cost: cost_usd,
-    access: access_class
-);
 
 /// Canonical 10-entry Air-Gap & Physical Bus Hacking Interface Catalog.
 pub const PHYSICAL_HACKING_INTERFACE_CATALOG: [PhysicalHackingInterfaceSpec; 10] = [
@@ -297,7 +288,7 @@ pub const PHYSICAL_HACKING_INTERFACE_CATALOG: [PhysicalHackingInterfaceSpec; 10]
     },
 ];
 
-impl_static_catalog!(PhysicalHackingInterfaceId => PhysicalHackingInterfaceSpec : PHYSICAL_HACKING_INTERFACE_CATALOG);
+impl_static_catalog!(PhysicalHackingInterfaceId => PhysicalHackingInterfaceSpec : PHYSICAL_HACKING_INTERFACE_CATALOG, id = id);
 
 /// Complete engineering blueprint for a portable computing & air-gap hacking rig.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -311,9 +302,21 @@ pub struct PortableComputeBlueprint {
     pub hardware_killswitches: bool,
     pub crypto_zeroize_deadman: bool,
     pub emp_faraday_chassis: bool,
-    pub workshop: WorkshopFacilityTier,
-    pub complexity: ProjectClockComplexity,
-    pub build_outcome: BuildOutcomeQuality,
+    #[serde(flatten)]
+    pub fab: WorkshopBuildParams,
+}
+
+impl Deref for PortableComputeBlueprint {
+    type Target = WorkshopBuildParams;
+    fn deref(&self) -> &Self::Target {
+        &self.fab
+    }
+}
+
+impl DerefMut for PortableComputeBlueprint {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.fab
+    }
 }
 
 /// Evaluated performance, thermal/power budget, local AI 2.0 fit, air-gap capability,

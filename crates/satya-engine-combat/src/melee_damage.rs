@@ -12,11 +12,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::health_survival::{HemorrhageGrade, HitLocationId};
 use crate::ranged_combat::{
     ArmorImpactOutcome, ArmorProfileId, WeaponDamageType, resolve_armor_impact,
 };
-use crate::status_and_triage::{StructuralWoundTier, classify_structural_wound_tier};
+use satya_engine_survival::health_survival::{HemorrhageGrade, HitLocationId};
+use satya_engine_survival::status_and_triage::{
+    StructuralWoundTier, classify_structural_wound_tier,
+};
 
 /// Per-attack-mode mechanical specification for a melee weapon's `Swing` or `Thrust`
 /// (`docs/ttrpg/05-combat/melee_combat.md` §4–§4.2).

@@ -39,26 +39,48 @@ fn extract_ident(after_kw: &str) -> Option<&str> {
 }
 
 fn find_pyo3_ffi_src() -> Option<PathBuf> {
-    let home = env::var_os("USERPROFILE")
-        .or_else(|| env::var_os("HOME"))
-        .map(PathBuf::from)?;
-    let reg_src = home.join(".cargo").join("registry").join("src");
+    let cargo_home = env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| {
+        env::var_os("USERPROFILE")
+            .or_else(|| env::var_os("HOME"))
+            .map(|h| PathBuf::from(h).join(".cargo"))
+    })?;
+    let reg_src = cargo_home.join("registry").join("src");
     let entries = fs::read_dir(reg_src).ok()?;
+    let mut matches: Vec<PathBuf> = Vec::new();
     for entry in entries.flatten() {
-        let candidate = entry.path().join("pyo3-ffi-0.27.2").join("src");
-        if candidate.is_dir() {
-            return Some(candidate);
+        let Ok(crates) = fs::read_dir(entry.path()) else {
+            continue;
+        };
+        for pkg in crates.flatten() {
+            let name = pkg.file_name();
+            if name.to_string_lossy().starts_with("pyo3-ffi-") {
+                let candidate = pkg.path().join("src");
+                if candidate.is_dir() {
+                    matches.push(candidate);
+                }
+            }
         }
     }
-    None
+    matches.sort();
+    matches.pop()
 }
 
 fn find_msvc_lib_exe() -> PathBuf {
-    let known = PathBuf::from(
-        r"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\bin\HostX64\x64\lib.exe",
-    );
-    if known.exists() {
-        return known;
+    for vs_edition in ["Enterprise", "Professional", "Community", "BuildTools"] {
+        let msvc_root = PathBuf::from(format!(
+            r"C:\Program Files\Microsoft Visual Studio\2022\{vs_edition}\VC\Tools\MSVC"
+        ));
+        if let Ok(versions) = fs::read_dir(msvc_root) {
+            let mut candidates: Vec<PathBuf> = versions
+                .flatten()
+                .map(|v| v.path().join(r"bin\HostX64\x64\lib.exe"))
+                .filter(|p| p.is_file())
+                .collect();
+            candidates.sort();
+            if let Some(latest) = candidates.pop() {
+                return latest;
+            }
+        }
     }
     PathBuf::from("lib.exe")
 }

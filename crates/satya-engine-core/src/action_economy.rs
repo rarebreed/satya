@@ -88,16 +88,6 @@ impl EncumbranceTier {
     }
 
     #[must_use]
-    pub const fn from_tier_number(tier: u8) -> Self {
-        match tier {
-            ..=1 => Self::Tier0Unencumbered,
-            2 => Self::Tier2TacticalFightingLoad,
-            3 => Self::Tier3HeavyMarchLoad,
-            4.. => Self::Tier4OverloadedStaggering,
-        }
-    }
-
-    #[must_use]
     pub const fn from_load_tier_0_to_4(tier_0_to_4: u8) -> Self {
         match tier_0_to_4 {
             0 => Self::Tier0Unencumbered,
@@ -297,12 +287,12 @@ pub const fn compute_orient_skill_bonus(
 ) -> i32 {
     let half = domain_skill_n / 2;
     let raw = if half > 3 { 3 } else { half as i32 };
-    if is_unoriented_crisis {
-        if let Some(cuf) = effective_cuf_n {
-            if cuf < 2 && raw > cuf as i32 {
-                return cuf as i32;
-            }
-        }
+    if is_unoriented_crisis
+        && let Some(cuf) = effective_cuf_n
+        && cuf < 2
+        && raw > cuf as i32
+    {
+        return cuf as i32;
     }
     raw
 }
@@ -341,12 +331,12 @@ pub const fn compute_effective_skill_reflex_compression(
     is_unoriented_crisis: bool,
 ) -> i32 {
     let base = compute_skill_reflex_compression(skill_level_n);
-    if is_unoriented_crisis {
-        if let Some(cuf) = effective_cuf_n {
-            if cuf < 2 && base > cuf as i32 {
-                return cuf as i32;
-            }
-        }
+    if is_unoriented_crisis
+        && let Some(cuf) = effective_cuf_n
+        && cuf < 2
+        && base > cuf as i32
+    {
+        return cuf as i32;
     }
     base
 }

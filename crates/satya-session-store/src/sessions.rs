@@ -6,9 +6,9 @@ use std::collections::HashMap;
 
 use chrono::Utc;
 use satya_schema::{
-    AccountRole, AiGmOperatingMode, AiGmProviderConfig, CharacterSheetRecord, CombatTrackerState,
-    GmContextResponse, GmDocumentRecord, GmMapUpdateRequest, Participant, ParticipantKind,
-    SessionMode, SessionRole,
+    AccountRole, AiGmOperatingMode, AiGmProviderConfig, CharacterSheetRecord, CodedEnum,
+    CombatTrackerState, GmContextResponse, GmDocumentRecord, GmMapUpdateRequest, Participant,
+    ParticipantKind, SessionMode, SessionRole,
 };
 use sqlx::Row;
 use uuid::Uuid;
@@ -18,7 +18,7 @@ use crate::auth::{
     SessionDisconnectSummary, UserAccount,
 };
 use crate::crypto::{hash_secret_async, verify_secret_async};
-use crate::session_store::session_role_from_db;
+use crate::error::StoreError;
 use crate::validation::{
     validate_api_key_header_safe, validate_display_name, validate_password_upper_bound,
     validate_session_slug, validate_title,
@@ -106,15 +106,17 @@ impl AuthAndSessionManager {
         &self,
         owner: &UserAccount,
         params: ProvisionCampaignSessionParams<'_>,
-    ) -> anyhow::Result<()> {
+    ) -> Result<(), StoreError> {
         let sid = params.session_id.trim();
         if sid.is_empty() {
-            anyhow::bail!("session_id cannot be empty");
+            return Err(StoreError::Validation(
+                "session_id cannot be empty".to_string(),
+            ));
         }
         if self.sessions.read().await.contains_key(sid)
             || self.load_saved_session_meta_from_db(sid).await.is_some()
         {
-            anyhow::bail!("Session '{sid}' already exists");
+            return Err(StoreError::Conflict(format!("Session '{sid}' already exists")));
         }
 
         let limits = self.effective_limits_for_user(owner);
@@ -127,9 +129,9 @@ impl AuthAndSessionManager {
         .await
         .unwrap_or(0);
         if (total_used.max(0) as usize) >= total_limit {
-            anyhow::bail!(
+            return Err(StoreError::QuotaExceeded(format!(
                 "Quota exceeded: maximum {total_limit} sessions reached (delete old sessions to reclaim quota)"
-            );
+            )));
         }
         let per_camp_limit = limits.sessions_per_campaign_limit;
         let camp_used: i64 =
@@ -139,10 +141,10 @@ impl AuthAndSessionManager {
                 .await
                 .unwrap_or(0);
         if (camp_used.max(0) as usize) >= per_camp_limit {
-            anyhow::bail!(
+            return Err(StoreError::QuotaExceeded(format!(
                 "Quota exceeded: campaign '{}' reached the limit of {per_camp_limit} sessions",
                 params.campaign_id
-            );
+            )));
         }
 
         let random_pw = format!("satya-aprv-{}", Uuid::new_v4());
@@ -190,26 +192,28 @@ impl AuthAndSessionManager {
         &self,
         user: &UserAccount,
         params: CreateSessionParams<'_>,
-    ) -> anyhow::Result<(String, Participant, Vec<Participant>)> {
+    ) -> Result<(String, Participant, Vec<Participant>), StoreError> {
         if !user.account_role.can_host_sessions() {
-            anyhow::bail!(
+            return Err(StoreError::Forbidden(format!(
                 "Account role '{}' cannot host campaigns or sessions; GM or Admin privilege is required",
                 user.account_role.as_db_str()
-            );
+            )));
         }
 
-        let sid = validate_session_slug(params.session_id).map_err(|e| anyhow::anyhow!(e))?;
+        let sid = validate_session_slug(params.session_id).map_err(StoreError::Validation)?;
         if params.session_password.is_empty() {
-            anyhow::bail!("session_password cannot be empty");
+            return Err(StoreError::Validation(
+                "session_password cannot be empty".to_string(),
+            ));
         }
-        validate_password_upper_bound(params.session_password).map_err(|e| anyhow::anyhow!(e))?;
+        validate_password_upper_bound(params.session_password).map_err(StoreError::Validation)?;
         let clean_display_override = match params
             .display_name_override
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(d) => Some(validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?),
+            Some(d) => Some(validate_display_name(d).map_err(StoreError::Validation)?),
             None => None,
         };
         let clean_title = match params
@@ -218,9 +222,7 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(t) => {
-                Some(validate_title("Session title", t, 128).map_err(|e| anyhow::anyhow!(e))?)
-            }
+            Some(t) => Some(validate_title("Session title", t, 128).map_err(StoreError::Validation)?),
             None => None,
         };
         let sid = sid.as_str();
@@ -234,21 +236,25 @@ impl AuthAndSessionManager {
                         | SessionRole::Player
                         | SessionRole::Observer
                 ) {
-                    anyhow::bail!(
+                    return Err(StoreError::Validation(
                         "TTRPG session creator must be GM, SOLO_GM, or PLAYER/OBSERVER with AI GM enabled"
-                    );
+                            .to_string(),
+                    ));
                 }
                 if matches!(params.role, SessionRole::SoloGm | SessionRole::Observer)
                     && !params.enable_ai_gm
                 {
-                    anyhow::bail!(
+                    return Err(StoreError::Validation(
                         "SOLO_GM and OBSERVER TTRPG session creators require AI GM enabled"
-                    );
+                            .to_string(),
+                    ));
                 }
             }
             SessionMode::Meeting => {
                 if params.role != SessionRole::Host {
-                    anyhow::bail!("Meeting creator must have the HOST role");
+                    return Err(StoreError::Validation(
+                        "Meeting creator must have the HOST role".to_string(),
+                    ));
                 }
             }
         }
@@ -271,9 +277,9 @@ impl AuthAndSessionManager {
             })
         };
         if let Some((_, _, _, _, true)) = live_meta {
-            anyhow::bail!(
+            return Err(StoreError::Conflict(format!(
                 "Session '{sid}' is already live; use /api/sessions/join or /api/sessions/resume"
-            );
+            )));
         }
 
         let db_meta = self.load_saved_session_meta_from_db(sid).await;
@@ -293,16 +299,22 @@ impl AuthAndSessionManager {
             .fetch_optional(&self.db_pool)
             .await?;
             let Some(row) = row else {
-                anyhow::bail!("Campaign '{cid}' does not exist");
+                return Err(StoreError::NotFound(format!(
+                    "Campaign '{cid}' does not exist"
+                )));
             };
             let camp_owner: String = row.try_get("owner_user_id")?;
             let slug: String = row.try_get("slug")?;
             let is_archived: i64 = row.try_get("is_archived").unwrap_or(0);
             if camp_owner != user.user_id && user.account_role != AccountRole::Admin {
-                anyhow::bail!("Campaign '{cid}' is owned by another GM");
+                return Err(StoreError::Forbidden(format!(
+                    "Campaign '{cid}' is owned by another GM"
+                )));
             }
             if is_archived != 0 {
-                anyhow::bail!("Cannot create a new session in archived campaign '{cid}'");
+                return Err(StoreError::Conflict(format!(
+                    "Cannot create a new session in archived campaign '{cid}'"
+                )));
             }
             Some(slug)
         } else {
@@ -321,9 +333,9 @@ impl AuthAndSessionManager {
             .await
             .unwrap_or(0);
             if (total_used.max(0) as usize) >= total_limit {
-                anyhow::bail!(
+                return Err(StoreError::QuotaExceeded(format!(
                     "Quota exceeded: maximum {total_limit} sessions per GM reached (delete old sessions to reclaim quota)"
-                );
+                )));
             }
             if let Some(ref cid) = clean_campaign_id {
                 let per_camp_limit = limits.sessions_per_campaign_limit;
@@ -335,9 +347,9 @@ impl AuthAndSessionManager {
                 .await
                 .unwrap_or(0);
                 if (camp_used.max(0) as usize) >= per_camp_limit {
-                    anyhow::bail!(
+                    return Err(StoreError::QuotaExceeded(format!(
                         "Quota exceeded: campaign '{cid}' reached the limit of {per_camp_limit} sessions"
-                    );
+                    )));
                 }
             }
         }
@@ -357,9 +369,9 @@ impl AuthAndSessionManager {
                 || saved_role.is_some_and(SessionRole::is_human_gm_or_co_gm)
                 || (params.role == SessionRole::SoloGm && params.enable_ai_gm);
             if saved_host != user.user_id || !password_ok || !role_ok {
-                anyhow::bail!(
+                return Err(StoreError::Conflict(format!(
                     "Session '{sid}' already exists; use /api/sessions/join or /api/sessions/resume"
-                );
+                )));
             }
             (saved_pw_hash, saved_map, saved_created_at)
         } else {
@@ -465,7 +477,7 @@ impl AuthAndSessionManager {
         session_password: &str,
         role: SessionRole,
         display_name_override: Option<String>,
-    ) -> anyhow::Result<(String, SessionMode, Participant, Vec<Participant>)> {
+    ) -> Result<(String, SessionMode, Participant, Vec<Participant>), StoreError> {
         let (join_token, mode, part, roster, _) = self
             .join_session_with_approval(
                 user,
@@ -489,23 +501,28 @@ impl AuthAndSessionManager {
         approval_token: Option<&str>,
         role: SessionRole,
         display_name_override: Option<String>,
-    ) -> anyhow::Result<(
-        String,
-        SessionMode,
-        Participant,
-        Vec<Participant>,
-        Option<String>,
-    )> {
+    ) -> Result<
+        (
+            String,
+            SessionMode,
+            Participant,
+            Vec<Participant>,
+            Option<String>,
+        ),
+        StoreError,
+    > {
         if role == SessionRole::AiGm {
-            anyhow::bail!("Human participants cannot join with the AI_GM role");
+            return Err(StoreError::Forbidden(
+                "Human participants cannot join with the AI_GM role".to_string(),
+            ));
         }
-        validate_password_upper_bound(session_password).map_err(|e| anyhow::anyhow!(e))?;
+        validate_password_upper_bound(session_password).map_err(StoreError::Validation)?;
         let clean_display_override = match display_name_override
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            Some(d) => Some(validate_display_name(d).map_err(|e| anyhow::anyhow!(e))?),
+            Some(d) => Some(validate_display_name(d).map_err(StoreError::Validation)?),
             None => None,
         };
         let sid = session_id.trim();
@@ -525,7 +542,9 @@ impl AuthAndSessionManager {
                 role,
                 SessionRole::Gm | SessionRole::Host | SessionRole::SoloGm | SessionRole::AiGm
             ) {
-                anyhow::bail!("Approval tokens cannot grant privileged GM/HOST/SOLO_GM roles");
+                return Err(StoreError::Forbidden(
+                    "Approval tokens cannot grant privileged GM/HOST/SOLO_GM roles".to_string(),
+                ));
             }
             let now_us = Utc::now().timestamp_micros();
             let row = sqlx::query(
@@ -542,16 +561,20 @@ impl AuthAndSessionManager {
             .await?;
 
             let Some(row) = row else {
-                anyhow::bail!("Invalid or unauthorized approval token for session '{sid}'");
+                return Err(StoreError::Forbidden(format!(
+                    "Invalid or unauthorized approval token for session '{sid}'"
+                )));
             };
             let req_id: String = row.try_get("request_id")?;
             let status: String = row.try_get("status")?;
             let expires_at_us: i64 = row.try_get("expires_at_us")?;
             let approved_role_str: String = row.try_get("requested_role")?;
-            let approved_role = session_role_from_db(&approved_role_str);
+            let approved_role = SessionRole::from_code_str_or_default(&approved_role_str);
 
             if status != "APPROVED" {
-                anyhow::bail!("Approval token has already been {status}");
+                return Err(StoreError::Forbidden(format!(
+                    "Approval token has already been {status}"
+                )));
             }
             if expires_at_us <= now_us {
                 let _ = sqlx::query(
@@ -561,14 +584,15 @@ impl AuthAndSessionManager {
                 .bind(&req_id)
                 .execute(&self.db_pool)
                 .await;
-                anyhow::bail!("Approval token has expired; please submit a new join request");
+                return Err(StoreError::Forbidden(
+                    "Approval token has expired; please submit a new join request".to_string(),
+                ));
             }
             if role != approved_role && role != SessionRole::Observer {
-                anyhow::bail!(
+                return Err(StoreError::Forbidden(format!(
                     "Approval token is scoped to role {:?}, not {:?}",
-                    approved_role,
-                    role
-                );
+                    approved_role, role
+                )));
             }
 
             let update_res = sqlx::query(
@@ -583,7 +607,9 @@ impl AuthAndSessionManager {
             .execute(&self.db_pool)
             .await?;
             if update_res.rows_affected() != 1 {
-                anyhow::bail!("Approval token was already consumed");
+                return Err(StoreError::Forbidden(
+                    "Approval token was already consumed".to_string(),
+                ));
             }
             consumed_request_id = Some(req_id);
         }
@@ -592,7 +618,7 @@ impl AuthAndSessionManager {
             let sessions = self.sessions.read().await;
             let session = sessions
                 .get(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             let is_session_owner = session.host_user_id == user.user_id;
             if consumed_request_id.is_none() && !is_session_owner {
                 Some(session.password_hash.clone())
@@ -603,14 +629,16 @@ impl AuthAndSessionManager {
         if let Some(pw_hash) = password_hash_opt
             && !verify_secret_async(session_password.to_string(), pw_hash).await
         {
-            anyhow::bail!("Invalid session password for session '{sid}'");
+            return Err(StoreError::Forbidden(format!(
+                "Invalid session password for session '{sid}'"
+            )));
         }
 
         let (mode, self_participant, roster_vec) = {
             let mut sessions = self.sessions.write().await;
             let session = sessions
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
 
             let has_other_solo_gm = session.roster.values().any(|p| {
                 p.user_id != user.user_id
@@ -618,9 +646,10 @@ impl AuthAndSessionManager {
                     && p.role == SessionRole::SoloGm
             });
             if has_other_solo_gm && role != SessionRole::Observer {
-                anyhow::bail!(
+                return Err(StoreError::Forbidden(
                     "Solo Co-GM sessions allow only one human player (plus AI GM, AI Players, and optional Observers)"
-                );
+                        .to_string(),
+                ));
             }
 
             if role == SessionRole::SoloGm {
@@ -634,9 +663,10 @@ impl AuthAndSessionManager {
                         )
                 });
                 if session.host_user_id != user.user_id || !has_ai_gm || has_other_human_actor {
-                    anyhow::bail!(
+                    return Err(StoreError::Forbidden(
                         "Cannot join as SOLO_GM unless you are the host of a solo AI GM session"
-                    );
+                            .to_string(),
+                    ));
                 }
             }
 
@@ -649,9 +679,10 @@ impl AuthAndSessionManager {
                 if session.host_user_id != user.user_id
                     || !matches!(existing_role, Some(SessionRole::Gm | SessionRole::Host))
                 {
-                    anyhow::bail!(
+                    return Err(StoreError::Forbidden(
                         "Cannot join as GM/HOST without existing session GM/HOST authorization"
-                    );
+                            .to_string(),
+                    ));
                 }
             }
 
@@ -722,15 +753,17 @@ impl AuthAndSessionManager {
         session_id: &str,
         sponsor_user_id: &str,
         cfg: AiGmProviderConfig,
-    ) -> anyhow::Result<(Participant, Vec<Participant>)> {
+    ) -> Result<(Participant, Vec<Participant>), StoreError> {
         let sid = session_id.trim();
         let mut sessions = self.sessions.write().await;
         let session = sessions
             .get_mut(sid)
-            .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+            .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
 
         if session.session_mode != SessionMode::Ttrpg {
-            anyhow::bail!("AI GM configuration is only supported for TTRPG sessions");
+            return Err(StoreError::Validation(
+                "AI GM configuration is only supported for TTRPG sessions".to_string(),
+            ));
         }
 
         let clean_provider = cfg.provider;
@@ -753,8 +786,7 @@ impl AuthAndSessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            let safe_key =
-                validate_api_key_header_safe(explicit_key).map_err(|e| anyhow::anyhow!(e))?;
+            let safe_key = validate_api_key_header_safe(explicit_key).map_err(StoreError::Validation)?;
             Some(zeroize::Zeroizing::new(safe_key))
         } else if cfg.clear_api_key {
             None
@@ -874,18 +906,16 @@ impl AuthAndSessionManager {
         session_id: &str,
         uploader_user_id: &str,
         mut doc: GmDocumentRecord,
-    ) -> anyhow::Result<(GmDocumentRecord, Participant, Vec<String>)> {
+    ) -> Result<(GmDocumentRecord, Participant, Vec<String>), StoreError> {
         let sid = session_id.trim();
         let mut guard = self.sessions.write().await;
         let session = guard
             .get_mut(sid)
-            .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+            .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
 
-        let uploader = session
-            .roster
-            .get(uploader_user_id)
-            .cloned()
-            .ok_or_else(|| anyhow::anyhow!("Caller is not an active participant in '{sid}'"))?;
+        let uploader = session.roster.get(uploader_user_id).cloned().ok_or_else(|| {
+            StoreError::Forbidden(format!("Caller is not an active participant in '{sid}'"))
+        })?;
 
         let can_set_campaign_tag = uploader.role.is_gm_or_co_gm();
         doc.uploader_user_id = uploader.user_id.clone();
@@ -935,17 +965,16 @@ impl AuthAndSessionManager {
         &self,
         session_id: &str,
         caller_user_id: &str,
-    ) -> anyhow::Result<Vec<GmDocumentRecord>> {
+    ) -> Result<Vec<GmDocumentRecord>, StoreError> {
         let sid = session_id.trim();
         let guard = self.sessions.read().await;
         let session = guard
             .get(sid)
-            .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+            .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
 
-        let caller = session
-            .roster
-            .get(caller_user_id)
-            .ok_or_else(|| anyhow::anyhow!("Caller is not an active participant in '{sid}'"))?;
+        let caller = session.roster.get(caller_user_id).ok_or_else(|| {
+            StoreError::Forbidden(format!("Caller is not an active participant in '{sid}'"))
+        })?;
 
         if caller.role.is_human_gm_or_co_gm() {
             Ok(session.gm_documents.clone())
@@ -964,13 +993,13 @@ impl AuthAndSessionManager {
         &self,
         session_id: &str,
         map: GmMapUpdateRequest,
-    ) -> anyhow::Result<()> {
+    ) -> Result<(), StoreError> {
         let sid = session_id.trim();
         {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             session.active_map = Some(map.clone());
         }
         self.persist_session_active_map_to_db(sid, &map).await;
@@ -1178,19 +1207,20 @@ impl AuthAndSessionManager {
         user_id: &str,
         character_id: &str,
         character_name: &str,
-    ) -> anyhow::Result<(Participant, Vec<Participant>)> {
+    ) -> Result<(Participant, Vec<Participant>), StoreError> {
         let sid = session_id.trim();
         let updated = {
             let mut guard = self.sessions.write().await;
             let session = guard
                 .get_mut(sid)
-                .ok_or_else(|| anyhow::anyhow!("Session '{sid}' does not exist"))?;
-            let part = session
-                .roster
-                .get_mut(user_id)
-                .ok_or_else(|| anyhow::anyhow!("Caller is not an active participant in '{sid}'"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
+            let part = session.roster.get_mut(user_id).ok_or_else(|| {
+                StoreError::Forbidden(format!("Caller is not an active participant in '{sid}'"))
+            })?;
             if part.role == SessionRole::Observer {
-                anyhow::bail!("Observers cannot bind character sheets to a session");
+                return Err(StoreError::Forbidden(
+                    "Observers cannot bind character sheets to a session".to_string(),
+                ));
             }
             part.character_id = Some(character_id.to_string());
             if !character_name.trim().is_empty() {

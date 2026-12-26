@@ -3,12 +3,11 @@
 
 use chrono::Utc;
 use satya_campaign::{apply_world_ledger_update, seed_default_world_ledger};
-use satya_maps::SectorPreset;
-use satya_maps::map_gen_zoning::default_zoning_and_tier;
+use satya_maps_core::SectorPreset;
+use satya_maps_core::tactical_map::default_zoning_and_tier;
 use satya_schema::{SessionWorldLedger, UpdateWorldLedgerRequest, WorldLedgerUpdateResponse};
-use sqlx::Row;
-
 use crate::AuthAndSessionManager;
+use crate::db::SqliteRowExt;
 
 /// Loads the persistent [`SessionWorldLedger`] for `session_id`, seeding canonical
 /// campaign-pack faction clocks and map jurisdiction defaults if absent.
@@ -28,11 +27,9 @@ pub async fn get_or_init_world_ledger(
             .bind(sid)
             .fetch_optional(pool)
             .await
+        && let Some(ledger) = row.get_json::<SessionWorldLedger>("ledger_json")
     {
-        let raw_json: String = row.try_get("ledger_json").unwrap_or_default();
-        if let Ok(ledger) = serde_json::from_str::<SessionWorldLedger>(&raw_json) {
-            return ledger;
-        }
+        return ledger;
     }
 
     let gm_ctx_opt = auth.get_session_gm_context(sid).await;

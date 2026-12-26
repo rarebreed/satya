@@ -11,6 +11,7 @@ use axum::{
     extract::{Path, State},
 };
 use chrono::Utc;
+pub use satya_schema::DeleteGmDocResponse;
 use satya_schema::{
     GmDocumentRecord, GmDocumentSource, GoogleAuthLinkRequest, GoogleAuthStatusResponse,
     MessageVisibility, ServerWsPacket, SessionGmDocsResponse, SubmitGmDocumentRequest,
@@ -20,20 +21,11 @@ pub use satya_session_store::{
     MAX_GM_DOC_BYTES, extract_google_drive_file_id, extract_table_from_google_sheet_json,
     extract_text_from_google_doc_json, sanitize_and_guard_gm_document,
 };
-use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::api_auth::{ApiError, AuthUser};
 use crate::state::SignalingAppState;
-
-/// Typed response returned by `DELETE /api/sessions/:session_id/docs/:doc_id`.
-#[derive(Debug, Serialize)]
-pub struct DeleteGmDocResponse {
-    pub status: &'static str,
-    pub doc_id: String,
-    pub deleted: bool,
-}
 
 /// Fetches a Google Doc or Google Sheet using a single-file `drive.file` OAuth access token
 /// over the shared pooled [`reqwest::Client`], or resolves deterministic offline demo documents
@@ -196,8 +188,7 @@ pub async fn submit_session_gm_doc_handler(
     let (stored_doc, _uploader, delivery_ids) = state
         .auth
         .add_session_gm_document(&session_id, &user.user_id, doc_record)
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
 
     state
         .send_packet_to_users(
@@ -221,8 +212,7 @@ pub async fn list_session_gm_docs_handler(
     let documents = state
         .auth
         .list_session_gm_documents_for_user(&session_id, &user.user_id)
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
     Ok(Json(SessionGmDocsResponse {
         session_id,
         documents,
@@ -238,10 +228,9 @@ pub async fn delete_session_gm_doc_handler(
     let deleted = state
         .auth
         .delete_session_gm_document(&session_id, &user.user_id, &doc_id)
-        .await
-        .map_err(|e| ApiError::forbidden(e.to_string()))?;
+        .await?;
     Ok(Json(DeleteGmDocResponse {
-        status: "ok",
+        status: "ok".to_string(),
         doc_id,
         deleted,
     }))

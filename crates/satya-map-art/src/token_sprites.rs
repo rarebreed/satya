@@ -5,7 +5,7 @@
 //! served from `/assets/sprites/tokens/*.webp` when [`BattlemapTextureMode::Painted`] is active.
 
 use crate::props::battlemap_mix_u64;
-use satya_schema::TokenStanceKind;
+use satya_schema::{TokenFigurePreset, TokenStanceKind};
 
 /// Base HTTP route prefix mounted by `satya-signaling` for Style C 2D token sprites.
 pub const BATTLEMAP_TOKEN_SPRITE_BASE_URL: &str = "/assets/sprites/tokens";
@@ -55,24 +55,16 @@ impl TokenSpriteSpec {
     }
 }
 
-/// Normalizes any legacy or unknown `model_preset` slug onto one of the 12 canonical 2D figures.
+/// Normalizes any legacy or unknown `model_preset` slug onto one of the 12 canonical [`TokenFigurePreset`]s.
+#[must_use]
+pub fn canonical_token_figure_preset(raw: &str) -> TokenFigurePreset {
+    TokenFigurePreset::from_code_str(raw).unwrap_or_default()
+}
+
+/// Normalizes any legacy or unknown `model_preset` slug onto one of the 12 canonical 2D figure codes.
 #[must_use]
 pub fn canonical_2d_token_preset(raw: &str) -> &'static str {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "civilian_unarmed" => "civilian_unarmed",
-        "civilian_handgun" => "civilian_handgun",
-        "civilian_rifle" => "civilian_rifle",
-        "civilian_knife" => "civilian_knife",
-        "security_handgun" | "operative_light" => "security_handgun",
-        "soldier_rifle" | "secops_sentry" => "soldier_rifle",
-        "sniper_rifle" | "recon_mk4" => "sniper_rifle",
-        "drone_quad" => "drone_quad",
-        "drone_aero" => "drone_aero",
-        "android_domestic" => "android_domestic",
-        "android_industrial" => "android_industrial",
-        "android_security" | "valkyrie_rig" | "custom_glb" => "android_security",
-        _ => "civilian_unarmed",
-    }
+    canonical_token_figure_preset(raw).code()
 }
 
 macro_rules! token_sprite_specs {

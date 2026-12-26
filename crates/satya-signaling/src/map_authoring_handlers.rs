@@ -19,8 +19,8 @@ use satya_maps::tactical_map_geom::{
     place_prop_on_map, remove_prop_at_point, update_prop_on_map_at_index,
 };
 use satya_maps::tactical_map_ops::{
-    edge_in_bounds, ensure_vector_map_ready, find_unblocked_spawn_pos_cm,
-    sanitize_and_validate_map, upsert_wall_edge_in_list, validate_surface_geometry,
+    ensure_vector_map_ready, find_unblocked_spawn_pos_cm, sanitize_and_validate_map,
+    upsert_wall_edge_in_list,
 };
 use satya_schema::{
     CanvasEventType, EdgeSide, GenerateSessionMapRequest, GmContextResponse, GmMapUpdateRequest,
@@ -130,7 +130,7 @@ async fn handle_edit_edge(
         .clone()
         .ok_or_else(|| ApiError::conflict("No active map to edit"))?;
     ensure_vector_map_ready(&mut map);
-    if !edge_in_bounds(&map, edge_ref.x, edge_ref.y, edge_ref.side) {
+    if !edge_ref.in_bounds(map.grid_width, map.grid_height) {
         return Err(ApiError::bad_request("Edge out of grid bounds"));
     }
 
@@ -234,14 +234,14 @@ async fn handle_interactive_authoring(
 
     if let Some(snap) = req.replace_floor_geometry {
         for e in &snap.wall_edges {
-            if !edge_in_bounds(&map, e.x, e.y, e.side) {
+            if !e.in_bounds(map.grid_width, map.grid_height) {
                 return Err(ApiError::bad_request(
                     "Snapshot wall edge out of grid bounds",
                 ));
             }
         }
         for sf in &snap.surfaces {
-            validate_surface_geometry(sf).map_err(ApiError::bad_request)?;
+            sf.validate_points().map_err(ApiError::bad_request)?;
         }
         map.wall_edges = snap.wall_edges;
         map.props = snap.props;
@@ -253,14 +253,14 @@ async fn handle_interactive_authoring(
     }
 
     for er in &req.clear_edges {
-        if !edge_in_bounds(&map, er.x, er.y, er.side) {
+        if !er.in_bounds(map.grid_width, map.grid_height) {
             return Err(ApiError::bad_request("Edge out of grid bounds"));
         }
         map.wall_edges
             .retain(|e| !(e.x == er.x && e.y == er.y && e.side == er.side));
     }
     for edge in req.batch_edges {
-        if !edge_in_bounds(&map, edge.x, edge.y, edge.side) {
+        if !edge.in_bounds(map.grid_width, map.grid_height) {
             return Err(ApiError::bad_request("Edge out of grid bounds"));
         }
         upsert_wall_edge_in_list(&mut map.wall_edges, edge);
@@ -319,11 +319,11 @@ async fn handle_interactive_authoring(
         if idx >= map.surfaces.len() {
             return Err(ApiError::bad_request("Surface index out of range"));
         }
-        validate_surface_geometry(&sf).map_err(ApiError::bad_request)?;
+        sf.validate_points().map_err(ApiError::bad_request)?;
         map.surfaces[idx] = sf;
     }
     if let Some(sf) = req.add_surface {
-        validate_surface_geometry(&sf).map_err(ApiError::bad_request)?;
+        sf.validate_points().map_err(ApiError::bad_request)?;
         map.surfaces.push(sf);
     }
 

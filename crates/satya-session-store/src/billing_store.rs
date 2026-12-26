@@ -13,6 +13,8 @@ use satya_storage::QuotaConfig;
 use sqlx::Row;
 
 use crate::auth::{AuthAndSessionManager, UserAccount};
+use crate::db::{DbEnum, SqliteRowExt};
+use crate::error::StoreError;
 
 /// Cloud Free tier maximum active campaigns per GM.
 pub const CLOUD_FREE_CAMPAIGNS_LIMIT: usize = 2;
@@ -245,15 +247,15 @@ impl AuthAndSessionManager {
         &self,
         user_id: &str,
         plan_tier: PlanTier,
-    ) -> anyhow::Result<UserAccount> {
+    ) -> Result<UserAccount, StoreError> {
         let updated = {
             let mut guard = self.users_by_username.write().await;
             let acct = guard
                 .values_mut()
                 .find(|u| u.user_id == user_id)
-                .ok_or_else(|| anyhow::anyhow!("Unknown user_id '{user_id}'"))?;
+                .ok_or_else(|| StoreError::NotFound(format!("Unknown user_id '{user_id}'")))?;
             sqlx::query("UPDATE users SET plan_tier = ?1 WHERE user_id = ?2")
-                .bind(plan_tier.as_db_str())
+                .bind(DbEnum(plan_tier))
                 .bind(user_id)
                 .execute(&self.db_pool)
                 .await?;
@@ -277,7 +279,7 @@ impl AuthAndSessionManager {
     pub async fn upsert_subscription(
         &self,
         params: UpsertSubscriptionParams<'_>,
-    ) -> anyhow::Result<UserAccount> {
+    ) -> Result<UserAccount, StoreError> {
         let now_us = Utc::now().timestamp_micros();
         let effective_tier = match params.status {
             SubscriptionStatus::Canceled | SubscriptionStatus::None => PlanTier::Free,
@@ -307,8 +309,8 @@ impl AuthAndSessionManager {
         .bind(params.provider)
         .bind(params.external_customer_id)
         .bind(params.external_subscription_id)
-        .bind(effective_tier.as_db_str())
-        .bind(params.status.as_db_str())
+        .bind(DbEnum(effective_tier))
+        .bind(DbEnum(params.status))
         .bind(params.current_period_end_us)
         .bind(now_us)
         .execute(&self.db_pool)
@@ -324,7 +326,7 @@ impl AuthAndSessionManager {
         event_id: &str,
         provider: &str,
         event_type: &str,
-    ) -> anyhow::Result<bool> {
+    ) -> Result<bool, StoreError> {
         let now_us = Utc::now().timestamp_micros();
         let res = sqlx::query(
             r#"
@@ -348,10 +350,12 @@ impl AuthAndSessionManager {
         pack_id: &str,
         license_source: &str,
         expires_at_us: Option<i64>,
-    ) -> anyhow::Result<ModuleEntitlementRecord> {
+    ) -> Result<ModuleEntitlementRecord, StoreError> {
         let norm_pack = pack_id.trim().to_ascii_lowercase();
         if norm_pack.is_empty() {
-            anyhow::bail!("pack_id cannot be empty");
+            return Err(StoreError::Validation(
+                "pack_id cannot be empty".to_string(),
+            ));
         }
         let now_us = Utc::now().timestamp_micros();
         sqlx::query(
@@ -385,7 +389,7 @@ impl AuthAndSessionManager {
         &self,
         user_id: &str,
         pack_id: &str,
-    ) -> anyhow::Result<bool> {
+    ) -> Result<bool, StoreError> {
         let norm_pack = pack_id.trim().to_ascii_lowercase();
         let res = sqlx::query("DELETE FROM module_entitlements WHERE user_id = ?1 AND pack_id = ?2")
             .bind(user_id)
@@ -526,7 +530,7 @@ impl AuthAndSessionManager {
         turn_bytes_delta: u64,
         ai_cost_microusd_delta: i64,
         asset_bytes_delta: i64,
-    ) -> anyhow::Result<UsageLedgerSnapshot> {
+    ) -> Result<UsageLedgerSnapshot, StoreError> {
         let ym = current_year_month_utc();
         let turn_i64 = i64::try_from(turn_bytes_delta).unwrap_or(i64::MAX);
         sqlx::query(
@@ -586,10 +590,7 @@ impl AuthAndSessionManager {
                     .try_get::<String, _>("provider")
                     .ok()
                     .filter(|s| !s.trim().is_empty());
-                let status = row
-                    .try_get::<String, _>("status")
-                    .map(|s| SubscriptionStatus::from_db_str(&s))
-                    .unwrap_or_default();
+                let status = row.get_enum_or("status", SubscriptionStatus::None);
                 let period_end = row
                     .try_get::<Option<i64>, _>("current_period_end_us")
                     .ok()

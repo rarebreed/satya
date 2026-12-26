@@ -14,22 +14,11 @@ use web_sys::{
 pub(crate) const COOKIE_AUTH_SENTINEL_PREFIX: &str = "__satya_cookie__:";
 
 /// SVG icon markup for the "show password" (open eye) toggle state.
-pub const EYE_OPEN_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>"#;
-
-/// SVG icon markup for the "hide password" (slashed eye) toggle state.
-pub const EYE_OFF_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>"#;
-
-/// SVG icon markup for the top-bar hamburger menu button.
-pub const HAMBURGER_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>"#;
-
-/// SVG icon markup for the `IN_CHARACTER` chat input toggle button (character speech bubble).
-pub const CTX_IC_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>"#;
-
-/// SVG icon markup for the `OUT_OF_CHARACTER` chat input toggle button (brackets / OOC talk).
-pub const CTX_OOC_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>"#;
-
-/// SVG icon markup for the `GM_NARRATION` chat input toggle button (open book / tome).
-pub const CTX_GM_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#;
+pub use satya_ui_core::html::{
+    CTX_GM_SVG, CTX_IC_SVG, CTX_OOC_SVG, EYE_OFF_SVG, EYE_OPEN_SVG, HAMBURGER_SVG,
+    encode_base64_bytes, escape_html, escape_js_single_quoted_attr, format_select_options_html,
+    format_vault_item_actions_html, slugify_identifier,
+};
 
 pub(crate) fn window() -> Option<Window> {
     web_sys::window()
@@ -170,19 +159,6 @@ pub(crate) fn ws_url(path_and_query: &str) -> Option<String> {
     Some(format!("{proto}//{host}{path_and_query}"))
 }
 
-/// Renders HTML `<option>` tags from `(value, label)` pairs, marking `selected`.
-pub(crate) fn format_select_options_html(options: &[(&str, &str)], selected: &str) -> String {
-    let mut out = String::with_capacity(options.len() * 48);
-    for (val, label) in options {
-        let sel = if *val == selected { " selected" } else { "" };
-        out.push_str(&format!(
-            r#"<option value="{}"{sel}>{}</option>"#,
-            escape_html(val),
-            escape_html(label)
-        ));
-    }
-    out
-}
 
 pub(crate) fn set_input_value(id: &str, val: &str) {
     let Some(el) = get_element(id) else {
@@ -284,52 +260,6 @@ pub fn set_feedback(id: &str, text: &str, is_error: bool) {
     }
 }
 
-/// Escapes `&`, `<`, `>`, `"`, and `'` characters in `raw` for safe HTML text and attribute interpolation.
-pub fn escape_html(raw: &str) -> String {
-    raw.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
-}
-
-/// Escapes `raw` for safe interpolation inside a single-quoted JS string literal embedded in a
-/// double-quoted HTML attribute (e.g. `onclick="window.satyaFoo('{escaped}')"`).
-pub fn escape_js_single_quoted_attr(raw: &str) -> String {
-    let js_escaped = raw
-        .replace('\\', "\\\\")
-        .replace('\'', "\\'")
-        .replace('\n', "\\n")
-        .replace('\r', "");
-    js_escaped
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-/// Normalizes an arbitrary display name into a lowercase ASCII `a-z0-9-` slug.
-pub fn slugify_identifier(raw: &str, fallback: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut prev_dash = false;
-    for ch in raw.trim().chars() {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
-            prev_dash = false;
-        } else if !prev_dash && !out.is_empty() {
-            out.push('-');
-            prev_dash = true;
-        }
-    }
-    while out.ends_with('-') {
-        out.pop();
-    }
-    if out.is_empty() {
-        fallback.to_string()
-    } else {
-        out
-    }
-}
 
 /// Returns `(session_id, auth_token)` from [`crate::wasm_client::state::SatyaWasmState`], or writes
 /// an error message into `#feedback_id` when no authenticated session is active.
@@ -346,40 +276,6 @@ pub(crate) fn active_session_and_token_or_feedback(
     pair
 }
 
-const B64_CHARS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// Pure Rust standard Base64 encoder for `.satyachar` and multimodal asset payloads.
-#[must_use]
-pub fn encode_base64_bytes(input: &[u8]) -> String {
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    for chunk in input.chunks(3) {
-        let b0 = u32::from(chunk[0]);
-        let b1 = if chunk.len() > 1 {
-            u32::from(chunk[1])
-        } else {
-            0
-        };
-        let b2 = if chunk.len() > 2 {
-            u32::from(chunk[2])
-        } else {
-            0
-        };
-        let triple = (b0 << 16) | (b1 << 8) | b2;
-        out.push(B64_CHARS[((triple >> 18) & 0x3F) as usize] as char);
-        out.push(B64_CHARS[((triple >> 12) & 0x3F) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            B64_CHARS[((triple >> 6) & 0x3F) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            B64_CHARS[(triple & 0x3F) as usize] as char
-        } else {
-            '='
-        });
-    }
-    out
-}
 
 /// Reads `(filename, mime_type, bytes)` from the first selected file in `<input type="file" id="{input_id}">`.
 pub(crate) async fn read_first_file_bytes(input_id: &str) -> Option<(String, String, Vec<u8>)> {

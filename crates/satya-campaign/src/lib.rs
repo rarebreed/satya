@@ -1,7 +1,7 @@
 //! # `satya-campaign`
 //!
 //! *Awakened* 2035 setting-specific campaign systems, AI 2.0 split-brain substrate & conspiracy
-//! arcs, 5 Faction / 14 Archetype templates, party motivational hook weaving, prompt-driven NPC
+//! arcs, 6 Faction / 16 Archetype templates, party motivational hook weaving, prompt-driven NPC
 //! generation, and role-redacted world clocks (`docs/campaign/`).
 
 pub mod awakened_ai_substrate;

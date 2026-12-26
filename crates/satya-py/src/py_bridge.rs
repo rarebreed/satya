@@ -13,6 +13,17 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Number, Value};
 
+macro_rules! impl_from_fields {
+    ($Src:ty => $Dst:ty { $($field:ident),+ $(,)? }) => {
+        impl From<$Src> for $Dst {
+            fn from(s: $Src) -> Self {
+                Self { $($field: s.$field),+ }
+            }
+        }
+    };
+}
+pub(crate) use impl_from_fields;
+
 /// Semantic type alias representing a Python `dict[str, Any]` returned from Rust via `to_py_object`.
 pub type PyJsonDict = Py<PyAny>;
 

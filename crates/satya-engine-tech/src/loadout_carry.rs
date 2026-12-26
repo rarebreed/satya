@@ -19,14 +19,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::engineering_design::{BulletConstructionKind, build_custom_ammunition_profile};
 use satya_engine_combat::ballistics::{AmmoCaliberId, FirearmCategory};
-use satya_engine_combat::environment_vehicles::{
-    CarryErgonomicMethod, EncumbranceEvaluation, FieldGearItem, evaluate_encumbrance_load,
-};
 use satya_engine_combat::explosives_and_arsenal::{
     ExplosiveOrdnanceId, NonFirearmWeaponId, TacticalOpticOrGearId,
 };
 use satya_engine_core::primitives::BlackMarketRestrictionClass;
 use satya_engine_core::{define_coded_enum, impl_static_catalog};
+use satya_engine_survival::environment_vehicles::{
+    CarryErgonomicMethod, EncumbranceEvaluation, FieldGearItem, evaluate_encumbrance_load,
+};
 
 // ============================================================================
 // 1. Carry Locations, Access Times & Concealment
@@ -735,13 +735,7 @@ pub const LOAD_BEARING_CATALOG: [LoadBearingRigSpec; 16] = [
     ),
 ];
 
-impl_static_catalog!(LoadBearingRigId => LoadBearingRigSpec : LOAD_BEARING_CATALOG);
-
-/// Returns all 16 canonical load-bearing rigs, holsters, plate carriers, and backpacks.
-#[must_use]
-pub const fn canonical_load_bearing_catalog() -> &'static [LoadBearingRigSpec] {
-    &LOAD_BEARING_CATALOG
-}
+impl_static_catalog!(LoadBearingRigId => LoadBearingRigSpec : LOAD_BEARING_CATALOG, id = id, fn = canonical_load_bearing_catalog);
 
 impl LoadBearingRigSpec {
     /// Returns the access time in Count-Up Ticks for `slot` when stowed inside this container.
@@ -943,7 +937,7 @@ pub fn evaluate_loadout_summary(
     items: &[LoadoutItemInput],
     exo_frame_offset_kg: f64,
 ) -> LoadoutCarrySummary {
-    use satya_engine_combat::environment_vehicles::CarriedLoadItem;
+    use satya_engine_survival::environment_vehicles::CarriedLoadItem;
 
     let mut all_loads: Vec<CarriedLoadItem> = Vec::with_capacity(rigs.len() + items.len());
     let mut dropped_loads: Vec<CarriedLoadItem> = Vec::with_capacity(rigs.len() + items.len());
@@ -1079,8 +1073,6 @@ pub struct FieldGearPresetMeta {
     pub drone_link_mode: Option<DroneControlLinkMode>,
     pub notes: &'static str,
 }
-
-satya_engine_core::impl_catalog_logistics!(FieldGearPresetMeta, mass: mass_kg, cost: cost_usd);
 
 impl FieldGearPresetMeta {
     /// Materializes a [`FieldGearItem`] from this static metadata row.

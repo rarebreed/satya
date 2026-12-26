@@ -1,10 +1,10 @@
 # 01 — SSR Application Shell, Workspace Drawers & 6-Axis CSS Theming
 
-This document specifies the Server-Side Rendered (SSR) component tree, stable DOM `id` contracts, responsive 3-column CSS Grid + resizable splitter, collapsible/floating drawer state machine, `@container` responsive rules, and 6-axis decoupled theming architecture in [`crates/satya-web`](../../../crates/satya-web).
+This document specifies the Server-Side Rendered (SSR) component tree, stable DOM `id` contracts, responsive 3-column CSS Grid + resizable splitter, collapsible/floating drawer state machine, `@container` responsive rules, and 6-axis decoupled theming architecture across [`crates/satya-web-ssr`](../../../crates/satya-web-ssr), [`crates/satya-ui-core`](../../../crates/satya-ui-core), and [`crates/satya-web`](../../../crates/satya-web).
 
-- **SSR Component Modules**: [`lib.rs`](../../../crates/satya-web/src/lib.rs), [`views_header.rs`](../../../crates/satya-web/src/views_header.rs), [`views_gate.rs`](../../../crates/satya-web/src/views_gate.rs), [`views_notebook.rs`](../../../crates/satya-web/src/views_notebook.rs), [`views_notebook_docs.rs`](../../../crates/satya-web/src/views_notebook_docs.rs), [`views_notebook_gm.rs`](../../../crates/satya-web/src/views_notebook_gm.rs), [`views_workspace.rs`](../../../crates/satya-web/src/views_workspace.rs)
+- **SSR Component Modules**: [`lib.rs`](../../../crates/satya-web/src/lib.rs), [`views_header.rs`](../../../crates/satya-web-ssr/src/views_header.rs), [`views_gate.rs`](../../../crates/satya-web-ssr/src/views_gate.rs), [`views_notebook.rs`](../../../crates/satya-web-ssr/src/views_notebook.rs), [`views_notebook_docs.rs`](../../../crates/satya-web-ssr/src/views_notebook_docs.rs), [`views_notebook_gm.rs`](../../../crates/satya-web-ssr/src/views_notebook_gm.rs), [`views_workspace.rs`](../../../crates/satya-web-ssr/src/views_workspace.rs)
 - **Wasm Layout & Appearance Modules**: [`wasm_client/menu.rs`](../../../crates/satya-web/src/wasm_client/menu.rs), [`wasm_client/options.rs`](../../../crates/satya-web/src/wasm_client/options.rs), [`wasm_client/webrtc.rs`](../../../crates/satya-web/src/wasm_client/webrtc.rs), [`wasm_client/notebook.rs`](../../../crates/satya-web/src/wasm_client/notebook.rs)
-- **Stylesheets**: [`styles_themes.css`](../../../crates/satya-web/src/styles_themes.css), [`styles.css`](../../../crates/satya-web/src/styles.css), [`styles_stages.css`](../../../crates/satya-web/src/styles_stages.css), [`styles_notebook.css`](../../../crates/satya-web/src/styles_notebook.css)
+- **Stylesheets**: [`styles_themes.css`](../../../crates/satya-web-ssr/src/styles_themes.css), [`styles.css`](../../../crates/satya-web-ssr/src/styles.css), [`styles_stages.css`](../../../crates/satya-web-ssr/src/styles_stages.css), [`styles_notebook.css`](../../../crates/satya-web-ssr/src/styles_notebook.css)
 
 ---
 
@@ -164,7 +164,7 @@ stateDiagram-v2
 
 ### 2.4 CSS Container Queries (`@container ttrpg-card`)
 
-Because `#ttrpg-drawer` can be squeezed by `#workspace-col-splitter` or widened when `#webrtc-card` is undocked/collapsed, viewport `@media` queries cannot accurately size its 16-field `2d20` + `T/C/F` control grid. Instead, `.ttrpg-card` declares `container-type: inline-size; container-name: ttrpg-card;`, driving four `@container ttrpg-card` rules in [`styles.css`](../../../crates/satya-web/src/styles.css):
+Because `#ttrpg-drawer` can be squeezed by `#workspace-col-splitter` or widened when `#webrtc-card` is undocked/collapsed, viewport `@media` queries cannot accurately size its 16-field `2d20` + `T/C/F` control grid. Instead, `.ttrpg-card` declares `container-type: inline-size; container-name: ttrpg-card;`, driving four `@container ttrpg-card` rules in [`styles.css`](../../../crates/satya-web-ssr/src/styles.css):
 
 | `#ttrpg-drawer` Inline Size | `.ttrpg-controls` Grid Columns | Header / Button Adaptation |
 | :--- | :--- | :--- |

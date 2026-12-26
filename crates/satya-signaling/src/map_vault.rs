@@ -30,14 +30,7 @@ fn resolve_local_maps_dir() -> PathBuf {
     {
         return PathBuf::from(custom.trim());
     }
-    #[cfg(test)]
-    {
-        std::env::temp_dir().join("satya_test_maps")
-    }
-    #[cfg(not(test))]
-    {
-        satya_storage::default_local_satya_maps_dir()
-    }
+    satya_storage::default_local_satya_maps_dir()
 }
 
 /// Lists saved battlemaps owned by the authenticated user (`GET /api/maps`).

@@ -32,53 +32,52 @@ const THEME_SWATCH_SPECS: &[(&str, &str, &str, &str)] = &[
 ];
 
 /// Static table of appearance `<select>` controls (`(select_id, select_name, label, options)`).
-const APPEARANCE_SELECT_SPECS: &[(&str, &str, &str, satya_web::wasm_client::SelectOptionSlice)] = &[
+const APPEARANCE_SELECT_SPECS: &[(&str, &str, &str, satya_ui_core::SelectOptionSlice)] = &[
     (
         "menu-theme-select",
         "menu_theme_select",
         "Color Theme",
-        satya_web::wasm_client::APPEARANCE_THEME_OPTIONS,
+        satya_ui_core::APPEARANCE_THEME_OPTIONS,
     ),
     (
         "menu-style-select",
         "menu_style_select",
         "Panel & Frame Style",
-        satya_web::wasm_client::APPEARANCE_STYLE_OPTIONS,
+        satya_ui_core::APPEARANCE_STYLE_OPTIONS,
     ),
     (
         "menu-density-select",
         "menu_density_select",
         "UI Density & Border Padding",
-        satya_web::wasm_client::APPEARANCE_DENSITY_OPTIONS,
+        satya_ui_core::APPEARANCE_DENSITY_OPTIONS,
     ),
     (
         "menu-corners-select",
         "menu_corners_select",
         "Corner Radius",
-        satya_web::wasm_client::APPEARANCE_CORNERS_OPTIONS,
+        satya_ui_core::APPEARANCE_CORNERS_OPTIONS,
     ),
     (
         "menu-font-select",
         "menu_font_select",
         "Font Family",
-        satya_web::wasm_client::APPEARANCE_FONT_OPTIONS,
+        satya_ui_core::APPEARANCE_FONT_OPTIONS,
     ),
     (
         "menu-font-size-select",
         "menu_font_size_select",
         "Font Size",
-        satya_web::wasm_client::APPEARANCE_FONT_SIZE_OPTIONS,
+        satya_ui_core::APPEARANCE_FONT_SIZE_OPTIONS,
     ),
 ];
 
-/// Shared AI GM LLM provider `(value, label)` options rendered in `#menu-ai-gm-provider`
-/// and `#ai-gm-provider-select`.
-pub const AI_GM_PROVIDER_OPTIONS: &[(&str, &str)] = &[
-    ("ollama", "Ollama (Local - Default)"),
-    ("google_genai", "Google Gemini (BYOK / Env)"),
-    ("openai", "OpenAI (BYOK / Env)"),
-    ("anthropic", "Anthropic Claude (BYOK / Env)"),
-];
+/// Shared `<option>` list iterating canonical [`satya_schema::AiProviderKind::ALL`].
+pub(crate) fn render_ai_provider_options() -> impl IntoView {
+    satya_schema::AiProviderKind::ALL
+        .iter()
+        .map(|provider| view! { <option value=provider.code()>{provider.label()}</option> })
+        .collect_view()
+}
 
 /// Shared password visibility toggle button (`EYE_OPEN_SVG` / `EYE_CLOSED_SVG`).
 #[component]
@@ -98,7 +97,7 @@ pub fn PasswordToggleButton(
             aria-label="Show password"
             aria-pressed="false"
             onclick=onclick_js
-            inner_html=satya_web::wasm_client::EYE_OPEN_SVG
+            inner_html=satya_ui_core::EYE_OPEN_SVG
         ></button>
     }
 }
@@ -199,7 +198,7 @@ pub fn HeaderBar() -> impl IntoView {
                         aria-label="User & Pane Menu"
                         aria-expanded="false"
                         onclick="window.satyaToggleHamburgerMenu()"
-                        inner_html=satya_web::wasm_client::HAMBURGER_SVG
+                        inner_html=satya_ui_core::HAMBURGER_SVG
                     ></button>
                     <div
                         id="hamburger-menu-dropdown"
@@ -415,13 +414,7 @@ pub fn HeaderBar() -> impl IntoView {
                                             name="menu_ai_gm_provider"
                                             onchange="window.satyaMenuAiGmProviderChanged()"
                                         >
-                                            {AI_GM_PROVIDER_OPTIONS
-                                                .iter()
-                                                .copied()
-                                                .map(|(val, label)| {
-                                                    view! { <option value=val>{label}</option> }
-                                                })
-                                                .collect_view()}
+                                            {render_ai_provider_options()}
                                         </select>
                                     </label>
                                     <label for="menu-ai-gm-model">
@@ -543,13 +536,7 @@ pub fn HeaderBar() -> impl IntoView {
                                             name="menu_ai_player_provider"
                                             onchange="window.satyaMenuAiPlayerProviderChanged()"
                                         >
-                                            {AI_GM_PROVIDER_OPTIONS
-                                                .iter()
-                                                .copied()
-                                                .map(|(val, label)| {
-                                                    view! { <option value=val>{label}</option> }
-                                                })
-                                                .collect_view()}
+                                            {render_ai_provider_options()}
                                         </select>
                                     </label>
                                     <label for="menu-ai-player-model">

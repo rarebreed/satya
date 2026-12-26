@@ -1,7 +1,7 @@
 //! Saved Battlemap Vault SQLite persistence (`saved_maps`), sanitization, and `.satyamap` mirror.
 
 use chrono::Utc;
-use satya_maps::sanitize_and_validate_map;
+use satya_maps_core::sanitize_and_validate_map;
 use satya_schema::{
     GmMapUpdateRequest, SAVED_MAP_FORMAT_VERSION, SavedMapBundle, SavedMapEvent, SavedMapEventType,
     SavedMapRecordResponse, SavedMapSummary, SessionMode, SessionRole, subjects,

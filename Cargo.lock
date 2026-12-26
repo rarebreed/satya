@@ -2913,13 +2913,49 @@ dependencies = [
 name = "satya-3d-assets"
 version = "0.1.0"
 dependencies = [
+ "satya-3d-core",
+ "satya-3d-diorama",
+]
+
+[[package]]
+name = "satya-3d-core"
+version = "0.1.0"
+dependencies = [
  "bytemuck",
  "naga",
- "satya-map-art",
- "satya-maps",
  "satya-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "satya-3d-diorama"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "satya-3d-core",
+ "satya-maps",
+ "satya-maps-core",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-ai-bridge"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+ "satya-config",
+ "satya-schema",
+ "satya-session-store",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -2935,12 +2971,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "satya-cloud-integrations"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64 0.23.1",
+ "reqwest",
+ "satya-ai-bridge",
+ "satya-config",
+ "satya-schema",
+ "satya-session-store",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "satya-config"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "satya-schema",
+ "serde",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "satya-engine"
 version = "0.1.0"
 dependencies = [
  "satya-engine-character",
  "satya-engine-combat",
  "satya-engine-core",
+ "satya-engine-survival",
  "satya-engine-tech",
  "satya-schema",
  "serde",
@@ -2962,6 +3029,7 @@ name = "satya-engine-combat"
 version = "0.1.0"
 dependencies = [
  "satya-engine-core",
+ "satya-engine-survival",
  "satya-schema",
  "serde",
  "serde_json",
@@ -2977,11 +3045,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "satya-engine-survival"
+version = "0.1.0"
+dependencies = [
+ "satya-engine-core",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "satya-engine-tech"
 version = "0.1.0"
 dependencies = [
  "satya-engine-combat",
  "satya-engine-core",
+ "satya-engine-survival",
  "satya-schema",
  "serde",
  "serde_json",
@@ -2992,6 +3071,7 @@ name = "satya-map-art"
 version = "0.1.0"
 dependencies = [
  "satya-maps",
+ "satya-maps-core",
  "satya-schema",
 ]
 
@@ -3001,6 +3081,34 @@ version = "0.1.0"
 dependencies = [
  "satya-engine-combat",
  "satya-engine-core",
+ "satya-engine-survival",
+ "satya-maps-core",
+ "satya-maps-gen",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-maps-core"
+version = "0.1.0"
+dependencies = [
+ "satya-engine-combat",
+ "satya-engine-core",
+ "satya-engine-survival",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-maps-gen"
+version = "0.1.0"
+dependencies = [
+ "satya-engine-combat",
+ "satya-engine-core",
+ "satya-engine-survival",
+ "satya-maps-core",
  "satya-schema",
  "serde",
  "serde_json",
@@ -3036,7 +3144,6 @@ name = "satya-schema"
 version = "0.1.0"
 dependencies = [
  "apache-avro",
- "bytes",
  "chrono",
  "hex",
  "serde",
@@ -3058,7 +3165,7 @@ dependencies = [
  "satya-campaign",
  "satya-engine-character",
  "satya-engine-core",
- "satya-maps",
+ "satya-maps-core",
  "satya-schema",
  "satya-storage",
  "serde",
@@ -3076,20 +3183,21 @@ name = "satya-signaling"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "argon2",
  "async-trait",
  "axum",
  "base64 0.23.1",
  "chrono",
  "futures",
- "hex",
  "hyper",
  "hyper-util",
  "rand 0.10.5",
  "reqwest",
  "rustls",
  "rustls-pki-types",
+ "satya-ai-bridge",
  "satya-campaign",
+ "satya-cloud-integrations",
+ "satya-config",
  "satya-engine",
  "satya-maps",
  "satya-rules-book",
@@ -3103,7 +3211,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
- "toml",
  "tower",
  "tower-http 0.7.1",
  "tracing",
@@ -3122,13 +3229,29 @@ dependencies = [
  "chrono",
  "hex",
  "object_store",
+ "satya-config",
  "satya-schema",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "toml",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "satya-ui-core"
+version = "0.1.0"
+dependencies = [
+ "satya-3d-assets",
+ "satya-campaign",
+ "satya-engine",
+ "satya-map-art",
+ "satya-maps",
+ "satya-rules-book",
+ "satya-schema",
+ "serde",
+ "serde_json",
  "uuid",
 ]
 
@@ -3145,6 +3268,7 @@ dependencies = [
  "satya-maps",
  "satya-rules-book",
  "satya-schema",
+ "satya-ui-core",
  "serde",
  "serde_json",
  "uuid",
@@ -3159,13 +3283,12 @@ name = "satya-web-ssr"
 version = "0.1.0"
 dependencies = [
  "leptos",
- "satya-3d-assets",
  "satya-campaign",
  "satya-engine",
- "satya-map-art",
- "satya-maps",
+ "satya-maps-core",
  "satya-rules-book",
  "satya-schema",
+ "satya-ui-core",
  "satya-web",
  "serde",
  "serde_json",

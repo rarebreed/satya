@@ -11,7 +11,7 @@ pub use crate::tactical_map_surfaces_dto::*;
 pub use crate::tactical_map_world_dto::*;
 
 use crate::events::MessageVisibility;
-use crate::protocol_map_ai::GmMapUpdateRequest;
+use crate::dto_map_requests::GmMapUpdateRequest;
 use serde::{Deserialize, Serialize};
 
 /// Minimum tactical sector/map grid dimension (`8` meters).
@@ -44,10 +44,6 @@ fn default_map_width() -> i32 {
 
 fn default_map_height() -> i32 {
     14
-}
-
-fn default_true() -> bool {
-    true
 }
 
 crate::define_wire_enum! {
@@ -344,6 +340,27 @@ impl TokenStanceKind {
     }
 }
 
+crate::define_flexible_wire_enum! {
+    /// Canonical 12 top-down 2035 character, drone, and android figure presets shared across
+    /// UI dropdowns, 2D sprites, 3D glTF presets, and PyO3 inference.
+    #[derive(Default)]
+    pub enum TokenFigurePreset [count = 12] {
+        #[default]
+        CivilianUnarmed => ("civilian_unarmed", "Civilian (Empty-Handed)"),
+        CivilianHandgun => ("civilian_handgun", "Civilian (Handgun)"),
+        CivilianRifle => ("civilian_rifle", "Civilian (Rifle)"),
+        CivilianKnife => ("civilian_knife", "Civilian (Knife)"),
+        SecurityHandgun => ("security_handgun", "Police / Security (Handgun)", aliases: ["operative_light"]),
+        SoldierRifle => ("soldier_rifle", "Security / Soldier (Rifle)", aliases: ["secops_sentry"]),
+        SniperRifle => ("sniper_rifle", "Military / Security (Sniper)", aliases: ["recon_mk4"]),
+        DroneQuad => ("drone_quad", "Quadruped Drone (Echo-9)"),
+        DroneAero => ("drone_aero", "Aero Drone (Quadrotor UAV)"),
+        AndroidDomestic => ("android_domestic", "Android — Domestic"),
+        AndroidIndustrial => ("android_industrial", "Android — Industrial"),
+        AndroidSecurity => ("android_security", "Android — Military / Security", aliases: ["valkyrie_rig", "custom_glb"]),
+    }
+}
+
 /// Static catalog descriptor for one top-down 2035 character, drone, or android figure preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TokenFigureMeta {
@@ -605,7 +622,7 @@ pub struct GenerateSessionMapRequest {
     pub cell_size_cm: i32,
     #[serde(default)]
     pub seed: Option<i64>,
-    #[serde(default = "default_true")]
+    #[serde(default = "crate::serde_defaults::default_true")]
     pub populate_roster_tokens: bool,
     /// Optional single-cell mutation X coordinate (`0..grid_width`, legacy door toggle fallback).
     #[serde(default)]

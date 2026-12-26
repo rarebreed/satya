@@ -1352,7 +1352,7 @@ pub fn push_tree_canopy_glyph_with_mode(
     let (cx_m, cy_m) = p.center_m();
     let (cx, cy) = (cx_m * cell_px, cy_m * cell_px);
     let v = p.variant_seed;
-    let r = satya_maps::tactical_map_geom::tree_canopy_radius_m(p.kind) * cell_px;
+    let r = satya_maps_core::tactical_map_geom::tree_canopy_radius_m(p.kind) * cell_px;
     let outer = pick(v, CANOPY_OUTER);
     let mid = pick(v, CANOPY_MID);
     let sun = pick(v, CANOPY_SUN);

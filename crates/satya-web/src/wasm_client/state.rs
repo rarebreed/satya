@@ -1,24 +1,33 @@
 //! Thread-local client state (`SatyaWasmState`) and WebRTC peer entries (`PeerEntry`)
 //! managed in Rust/WebAssembly across the session lifecycle.
 //!
-//! ## Complete Browser `thread_local!` Topology
-//! 1. **`CLIENT_STATE` ([`SatyaWasmState`], this file)**: Auth/session tokens, roster, WebSocket,
-//!    WebRTC peers, prosody audio sampler, chat history/recipients, drawer geometry, combat clock,
-//!    Google Drive/GM Vault caches, NPCs, [`CharacterWizardState`](crate::wasm_client::wizard::CharacterWizardState),
-//!    and [`CharacterSheetState`](crate::wasm_client::character_sheet::CharacterSheetState).
-//! 2. **`MAP_UI_STATE` ([`crate::wasm_client::map_3d`])**: Tactical Map grid, tokens, gait reach,
-//!    and LoS/Cover overlay state (`with_map_ui` / `with_map_ui_mut`).
-//! 3. **`CUSTOM_GLB_MODEL` ([`crate::wasm_client::model_3d_wgpu`])**: User-imported or vault-loaded
-//!    binary glTF 2.0 (`.glb`) mesh & raw bytes shared by the 3D Model tab and Tactical Map tokens.
-//! 4. **WebGPU Canvas Controllers (`wasm32` only)**: `MAP_CTRL` (`map_3d_wgpu.rs`), `DICE_CONTROLLER`
-//!    (`dice_3d_wgpu.rs`), and `MODEL_CTRL` (`model_3d_wgpu.rs`).
+//! ## Complete Browser `thread_local!` Topology (11 Modules / 12 Cells)
+//! - **Primary session state (1)**: `CLIENT_STATE` (`SatyaWasmState`, this module) — auth/session
+//!   tokens, roster, WebSocket, WebRTC peers, prosody audio sampler, chat history/recipients, drawer
+//!   geometry, combat clock, Google Drive/GM Vault caches, NPCs, [`CharacterWizardState`], and
+//!   [`CharacterSheetState`]; cleared in [`crate::wasm_client::auth_session::cleanup_client_session_state`]
+//!   and [`crate::wasm_client::auth_session::satya_logout`].
+//! - **Tactical Map UI & Vault (4)**:
+//!   - `MAP_UI_STATE` (`map_3d.rs`) — live battlemap/3D diorama UI state (`with_map_ui` / `with_map_ui_mut`).
+//!   - `EDITOR_STATE` (`map_editor.rs`) — map terrain/wall authoring draft state.
+//!   - `MAP_VAULT_STATE` (`map_vault.rs`) — saved session/campaign battlemaps drawer list & selection.
+//!   - `PORTRAIT_DATA_URI_CACHE` & `VIEW_PREF_LOADED` (`map_2d_art_overlay.rs`) — authenticated
+//!     token-portrait `data:` URI cache and one-time `localStorage` battlemap pref hydration flag.
+//! - **Character Sheet UI helpers (2)**:
+//!   - `EQUIP_HOVER_CACHE` (`character_sheet.rs`) — cached equipment hotspot tooltip HTML/geometry.
+//!   - `CHAR_AUTOSAVE_STATE` (`character_sheet_vault.rs`) — debounced autosave `in_flight`/`dirty` flags.
+//! - **WebGPU Canvas Controllers & Shared `.glb` Registry (5)**:
+//!   - `DICE_CONTROLLER` (`dice_3d_wgpu.rs`), `MAP_CTRL` (`map_3d_wgpu.rs`), `MODEL_CTRL` (`model_3d_wgpu.rs`)
+//!     — `WgpuControllerShell` GPU pipelines, cameras, and drag state (`wasm32` only).
+//!   - `CUSTOM_GLB_MODEL` & `CUSTOM_GLB_GEN` (`model_3d_wgpu.rs`) — session-imported `.glb` asset
+//!     shared by the 3D Model tab and Tactical Map miniatures.
 
+pub use satya_ui_core::ttrpg_state::{
+    CampaignSelectionKey, CombatTabMode, CombatWorkbenchState, LobbyScope, LobbyStep,
+    PlannedCombatActionState, SECONDS_PER_TICK, SessionSelectionKey,
+};
 use crate::wasm_client::notebook::{NotebookTab, ReaderSourceMode};
 use crate::wasm_client::workspace_drawers::FloatingPaneKind;
-use satya_engine::{
-    CombatPostureMode, CombatTechniqueId, GroundRole, MartialStyleId, MeasureBand, MeleeWeaponId,
-    MoraleState, OpeningTier, TechniqueAccessStatus, Triad, WeaponGripMode,
-};
 use satya_schema::{
     AccountQuotaUsage, AuthSuccessResponse, CampaignLoreChapterSummary, CampaignSummary,
     ChannelContext, DirectorySearchResponse, GmDocumentRecord, GmLookupHit, GmMemoryNoteRecord,
@@ -29,261 +38,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use web_sys::{AudioContext, MediaStream, RtcDataChannel, RtcPeerConnection, WebSocket};
 
-/// Scope toggle in the Campaign & Session lobby (`My Campaigns` vs `Find Another User`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LobbyScope {
-    /// Caller's own campaigns, standalone sessions, and joined sessions.
-    #[default]
-    Mine,
-    /// Directory search for another user's discoverable campaigns and sessions.
-    Search,
-}
 
-/// Current step in the progressive-disclosure Campaign & Session modal wizard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LobbyStep {
-    /// Step 1: Choose an owned campaign, '+ Create New Campaign', or search another user's campaigns.
-    #[default]
-    ChooseCampaign,
-    /// Step 2: Choose a session in the selected campaign, '+ New Session' / '+ Request New Session',
-    /// or configure the new campaign (Row 5).
-    ChooseSession,
-    /// Step 3: Focused action card or compact form for the chosen session (Rows 1-4).
-    TakeAction,
-}
-
-/// Active campaign-column selection in the Campaign & Session lobby.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub enum CampaignSelectionKey {
-    /// Nothing explicitly selected yet (triggers auto-selection on refresh).
-    #[default]
-    None,
-    /// `+ New Campaign` selected (Row 5: `New | Self | New`).
-    NewCampaign,
-    /// Existing owned campaign (`campaign_id`).
-    OwnedCampaign(String),
-    /// Legacy standalone sessions owned by the caller (`campaign_id == None`).
-    StandaloneOwned,
-    /// Sessions owned by other users that the caller has already joined.
-    JoinedOther,
-    /// Another user's discoverable campaign (`owner_user_id`, `Option<campaign_id>`).
-    OtherCampaign {
-        /// Owning user's persistent `user_id`.
-        owner_user_id: String,
-        /// Campaign ID (`None` for uncategorized standalone bucket).
-        campaign_id: Option<String>,
-    },
-}
-
-/// Active session-column selection in the Campaign & Session lobby.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub enum SessionSelectionKey {
-    /// Nothing selected in the session column.
-    #[default]
-    None,
-    /// Existing session (`session_id`).
-    Existing(String),
-    /// `+ New Session` (Row 3) or `+ Request New Session` (Row 4).
-    NewSession,
-}
-
-/// Canonical temporal granularity across the UI and engine (`1 Tick = 0.25s`, `20 Ticks = 5.0s`).
-pub const SECONDS_PER_TICK: f64 = 0.25;
-
-/// Active workbench mode inside `#notebook-pane-combat` (`Melee` vs. `Ranged`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum CombatTabMode {
-    #[default]
-    Melee,
-    Ranged,
-}
-
-impl CombatTabMode {
-    /// Canonical lowercase DOM/wire identifier (`"melee"` or `"ranged"`).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Melee => "melee",
-            Self::Ranged => "ranged",
-        }
-    }
-
-    /// Parses `"melee"` / `"ranged"` (case-insensitive), defaulting to `Melee`.
-    #[must_use]
-    pub fn from_code_str(raw: &str) -> Self {
-        if raw.trim().eq_ignore_ascii_case("ranged") {
-            Self::Ranged
-        } else {
-            Self::Melee
-        }
-    }
-}
-
-/// Interactive Combat Tracker workbench state (`#notebook-pane-combat`) holding Melee & Ranged
-/// geometry, weapon/ballistics selections, Morale, and Coolness Under Fire (`CUF`) context.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CombatWorkbenchState {
-    pub mode: CombatTabMode,
-    pub morale_state: MoraleState,
-    pub effective_cuf_n: usize,
-    pub is_unoriented_crisis: bool,
-    pub ground_role: GroundRole,
-    pub melee_weapon: Option<MeleeWeaponId>,
-    pub weapon_grip: WeaponGripMode,
-    pub elevation_diff_m: f64,
-    pub opponent_reach_index: i32,
-    pub defender_guard_ref: i32,
-    pub is_poised_opponent: bool,
-    pub firearm_preset_id: String,
-    pub ranged_distance_m: f64,
-    pub ranged_braced: bool,
-    pub ranged_cover_mod: i32,
-    /// When `true`, Combat & Map weapon selectors show the full engine catalog instead of only the Character Sheet's readied weapons.
-    pub show_all_catalog_weapons: bool,
-    /// Currently focused primary opponent `entity_id` across Melee & Ranged workbenches.
-    pub primary_target_id: Option<String>,
-    /// Opponent `entity_id`s engaged in close-quarters melee (`1v1` or `1vMany`).
-    pub engaged_opponent_ids: Vec<String>,
-    /// Per-opponent Standing/Ground Measure overrides for multi-opponent melee.
-    pub engaged_measures: std::collections::BTreeMap<String, MeasureBand>,
-    /// Opponents explicitly disengaged so proximity auto-engage waits until they separate (`> 2.2m`).
-    pub manual_disengaged_entity_ids: std::collections::BTreeSet<String>,
-    /// Selected opponent `entity_id`s for ranged targeting.
-    pub selected_ranged_target_ids: Vec<String>,
-    /// Opponents manually marked aware (e.g. heard in blindspot or spotted).
-    pub manual_aware_entity_ids: std::collections::BTreeSet<String>,
-    /// Opponents manually marked unaware.
-    pub manual_unaware_entity_ids: std::collections::BTreeSet<String>,
-    /// Preserves manual `#combat-ranged-distance` edits until target changes or user syncs from Map.
-    pub ranged_distance_manual_override: bool,
-    /// Preserves manual `#combat-ranged-cover` edits until target changes or user syncs from Map.
-    pub ranged_cover_manual_override: bool,
-}
-
-impl CombatWorkbenchState {
-    /// Clears session-specific target, engagement, and map-sync override state.
-    pub fn reset_targeting(&mut self) {
-        self.primary_target_id = None;
-        self.engaged_opponent_ids.clear();
-        self.engaged_measures.clear();
-        self.manual_disengaged_entity_ids.clear();
-        self.selected_ranged_target_ids.clear();
-        self.manual_aware_entity_ids.clear();
-        self.manual_unaware_entity_ids.clear();
-        self.ranged_distance_manual_override = false;
-        self.ranged_cover_manual_override = false;
-    }
-}
-
-impl Default for CombatWorkbenchState {
-    fn default() -> Self {
-        Self {
-            mode: CombatTabMode::Melee,
-            morale_state: MoraleState::Steady,
-            effective_cuf_n: 1,
-            is_unoriented_crisis: false,
-            ground_role: GroundRole::Standing,
-            melee_weapon: None,
-            weapon_grip: WeaponGripMode::OneHanded,
-            elevation_diff_m: 0.0,
-            opponent_reach_index: 2,
-            defender_guard_ref: 7,
-            is_poised_opponent: true,
-            firearm_preset_id: "hk416_carbine_556".to_string(),
-            ranged_distance_m: 25.0,
-            ranged_braced: false,
-            ranged_cover_mod: 0,
-            show_all_catalog_weapons: false,
-            primary_target_id: None,
-            engaged_opponent_ids: Vec::new(),
-            engaged_measures: std::collections::BTreeMap::new(),
-            manual_disengaged_entity_ids: std::collections::BTreeSet::new(),
-            selected_ranged_target_ids: Vec::new(),
-            manual_aware_entity_ids: std::collections::BTreeSet::new(),
-            manual_unaware_entity_ids: std::collections::BTreeSet::new(),
-            ranged_distance_manual_override: false,
-            ranged_cover_manual_override: false,
-        }
-    }
-}
-
-/// Snapshot of the player's currently planned Action Mode and Tactical Triad (`Tempo` / `Control` / `Force`)
-/// shared between `#ttrpg-drawer` (`Task Resolution & Action Pool`) and `#notebook-pane-combat` (`Combat Tracker`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlannedCombatActionState {
-    /// Selected [`CombatTechniqueId`] when a combat technique is active; `None` for Non-Combat.
-    pub technique: Option<CombatTechniqueId>,
-    /// Active Combat Tab domain (`Melee` vs. `Ranged`).
-    pub combat_mode: CombatTabMode,
-    /// Planned Tactical Triad (`Tempo` / `Control` / `Force`) allocation.
-    pub triad: Triad,
-    /// Character's effective Tactical Pool (`P_eff`) for the active parameters.
-    pub p_eff: i32,
-    /// Effective Count-Up Tick cost (`effective_tc`) when a combat technique is active.
-    pub effective_tc: Option<i32>,
-    /// Whether the planned `T / C / F` split respects `P_eff`, aspect caps, Measure, Morale, and Style Curriculum.
-    pub valid: bool,
-    /// Tactical Triad archetype descriptor (e.g. `"Balanced"`, `"Blitz Tempo"`).
-    pub archetype_label: Option<String>,
-    /// Active [`MoraleState`] governing pool deltas, Triad clamps, and OODA modifiers.
-    pub morale_state: MoraleState,
-    /// Active close-quarters [`CombatPostureMode`] (`Neutral` default).
-    pub posture: CombatPostureMode,
-    /// Active Standing + Ground [`MeasureBand`] (`Pocket` default).
-    pub measure: MeasureBand,
-    /// Active Opening (*Suki*) tier (`None` default).
-    pub opening: OpeningTier,
-    /// Optional [`MartialStyleId`] curriculum validating technique access (`None` = unrestricted).
-    pub martial_style: Option<MartialStyleId>,
-    /// Curriculum access status (`Unlocked`, `ImprovisedPenalty`, or `LockedRequiresTraining`).
-    pub style_access: TechniqueAccessStatus,
-    /// Remaining Guard after Commitment Exposure (`post_action_guard`) when a combat technique is active.
-    pub post_action_guard: Option<i32>,
-    /// Structural Commitment Exposure incurred by the planned strike/control (`0` for Intercept/Maneuver).
-    pub commitment_exposure: i32,
-    /// True when an `OuterEdge` strike has lower `R_eff` than the defender and triggers `ReachBlitzStopHit`.
-    pub reach_blitz_warning: bool,
-    /// True when the planned technique is disallowed in the current `MeasureBand` / `GroundRole`.
-    pub measure_illegal: bool,
-}
-
-impl PlannedCombatActionState {
-    /// Canonical `CombatTechniqueId::as_str()` code when a combat technique is active.
-    #[must_use]
-    pub fn technique_code(&self) -> Option<&'static str> {
-        self.technique.map(CombatTechniqueId::as_str)
-    }
-
-    /// Human-readable technique name when a combat technique is active.
-    #[must_use]
-    pub fn technique_name(&self) -> Option<&'static str> {
-        self.technique.map(|t| t.spec().name)
-    }
-}
-
-impl Default for PlannedCombatActionState {
-    fn default() -> Self {
-        Self {
-            technique: None,
-            combat_mode: CombatTabMode::Melee,
-            triad: Triad::new(7, 7, 7),
-            p_eff: 0,
-            effective_tc: None,
-            valid: true,
-            archetype_label: None,
-            morale_state: MoraleState::Steady,
-            posture: CombatPostureMode::Neutral,
-            measure: MeasureBand::Pocket,
-            opening: OpeningTier::None,
-            martial_style: None,
-            style_access: TechniqueAccessStatus::Unlocked,
-            post_action_guard: None,
-            commitment_exposure: 0,
-            reach_blitz_warning: false,
-            measure_illegal: false,
-        }
-    }
-}
 
 /// Active WebRTC peer connection and optional `satya-chat-dc` DataChannel for a remote participant.
 pub struct PeerEntry {
