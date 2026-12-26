@@ -1464,6 +1464,33 @@ input[type="range"].dice-opacity-slider:focus-visible {
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: var(--control-radius, 6px);
 }
+.map-active-tokens-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+}
+.map-active-token-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.map-active-token-row .map-token-select-btn {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.map-active-token-row.is-selected .map-token-select-btn {
+    border-color: rgba(56, 189, 248, 0.8);
+    background: rgba(56, 189, 248, 0.16);
+}
+.map-active-token-row .map-token-remove-x {
+    flex: 0 0 auto;
+    color: #fb7185;
+    border-color: rgba(251, 113, 133, 0.45);
+}
 .map-save-title-input {
     width: clamp(150px, 22vw, 260px);
     padding: 4px 8px;

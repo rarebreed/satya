@@ -865,6 +865,113 @@ def move_map_token(
     return updated
 
 
+@satya_gm_tool(pack="combat", tier="TIER_1_SATYA_CORE")
+def remove_map_token(
+    session_id: str,
+    token_id: str,
+) -> dict[str, Any]:
+    """Remove a miniature token from the active tactical map and prune it from the session Combat Tracker if non-player."""
+    map_state = get_session_map(session_id)
+    if map_state is None:
+        return {"error": f"No active tactical map for session '{session_id}'."}
+
+    needle = (token_id or "").strip()
+    if not needle:
+        return {"error": "Provide a non-empty `token_id` or token label to remove."}
+
+    needle_low = needle.lower()
+    tokens = _merge_tokens_with_visuals(map_state)
+    matched_tok = next(
+        (
+            tok
+            for tok in tokens
+            if str(tok.get("entity_id") or "") == needle
+            or str(tok.get("token_id") or "") == needle
+            or str(tok.get("label") or "").strip().lower() == needle_low
+            or str(tok.get("label") or "").split(" [", 1)[0].strip().lower() == needle_low
+        ),
+        None,
+    )
+    if matched_tok is None:
+        available = [
+            f"{tok.get('entity_id') or tok.get('token_id')} ({tok.get('label', '')})"
+            for tok in tokens
+        ]
+        return {
+            "error": f"Token '{needle}' not found on map '{map_state.get('map_id')}'.",
+            "available_tokens": available,
+        }
+
+    resolved_eid = str(matched_tok.get("entity_id") or matched_tok.get("token_id") or needle)
+    removed_label = str(matched_tok.get("label") or resolved_eid)
+    remaining = [
+        tok
+        for tok in tokens
+        if str(tok.get("entity_id") or "") != resolved_eid
+        and str(tok.get("token_id") or "") != resolved_eid
+    ]
+    remaining_visuals = [
+        v
+        for v in (map_state.get("token_visuals") or [])
+        if isinstance(v, Mapping) and str(v.get("entity_id") or "") != resolved_eid
+    ]
+
+    updated = dict(map_state)
+    updated.pop("passive_whispers", None)
+    updated["event_type"] = "TOKEN_REMOVED"
+    updated["tokens"] = remaining
+    updated["token_visuals"] = _build_wire_tokens_and_visuals(
+        {
+            "active_floor": int(map_state.get("active_floor", 0)),
+            "tokens": remaining,
+            "token_visuals": remaining_visuals,
+        }
+    )[1]
+    _write_map_svg_file(session_id, updated)
+    set_session_map(session_id, updated)
+    _sync_map_with_signaling(session_id, updated)
+
+    try:
+        from satya_ml.ai_gm.tools import get_session_combat_tracker, set_session_combat_tracker
+
+        tracker = get_session_combat_tracker(session_id)
+        if isinstance(tracker, dict) and isinstance(tracker.get("combatants"), list):
+            kept: list[dict[str, Any]] = []
+            for comb in tracker["combatants"]:
+                if not isinstance(comb, dict):
+                    continue
+                cid = str(comb.get("entity_id") or "")
+                role = str(comb.get("role_or_faction") or "").upper()
+                is_player = role in {"PLAYER", "HOST_PLAYER", "SOLO_GM", "SOLOGM"}
+                if cid == resolved_eid and not is_player:
+                    continue
+                kept.append(comb)
+            if len(kept) != len(tracker["combatants"]):
+                tracker["combatants"] = kept
+                set_session_combat_tracker(session_id, tracker)
+    except Exception:
+        pass
+
+    base = _signaling_base_url()
+    if base:
+        http_post_json_detailed(
+            f"{base}/api/gm/sessions/{session_id}/combat",
+            {"remove_entity_id": resolved_eid},
+            timeout=2.5,
+            include_trace=False,
+            record_event_id=False,
+            client_cls=httpx.Client,
+        )
+
+    return {
+        "status": "removed",
+        "map_id": updated.get("map_id"),
+        "removed_entity_id": resolved_eid,
+        "removed_label": removed_label,
+        "remaining_token_count": len(remaining),
+    }
+
+
 @satya_gm_tool(pack="tactical_maps", tier="TIER_1_SATYA_CORE")
 def inspect_tactical_map(session_id: str, question: str) -> str:
     """Inspect the active continuous tactical map geometry, floors, zones, exits, token positions, metric distances, cover `Δ_ext`, and optional VLM analysis."""
@@ -1027,6 +1134,8 @@ def ensure_or_sync_procedural_tactical_map_stub(
     width = int(existing.get("grid_width", 16))
     height = int(existing.get("grid_height", 12))
     active_floor = int(existing.get("active_floor", 0))
+    has_obstacles = bool(existing.get("wall_edges") or existing.get("props"))
+    rust_map_json = _build_rust_map_payload(existing) if has_obstacles else None
     changed = not bool(existing.get("procedural_generator_stub"))
     for idx, c in enumerate(raw_combatants):
         eid = str(c.get("entity_id") or "")
@@ -1046,33 +1155,62 @@ def ensure_or_sync_procedural_tactical_map_stub(
                 matched = tok
                 break
         if matched is not None:
-            if c_px_cm is not None and int(c_px_cm) != matched.get("pos_x_cm"):
-                px = max(55, min(width * 100 - 55, int(c_px_cm)))
-                matched["pos_x_cm"] = px
-                matched["grid_x"] = px // 100
-                matched["x"] = px // 100
-                changed = True
-            elif gx is not None and int(gx) != matched.get("grid_x"):
-                ng = max(1, min(width - 2, int(gx)))
-                matched["grid_x"] = ng
-                matched["x"] = ng
-                matched["pos_x_cm"] = ng * 100 + 50
-                changed = True
-            if c_py_cm is not None and int(c_py_cm) != matched.get("pos_y_cm"):
-                py = max(55, min(height * 100 - 55, int(c_py_cm)))
-                matched["pos_y_cm"] = py
-                matched["grid_y"] = py // 100
-                matched["y"] = py // 100
-                changed = True
-            elif gy is not None and int(gy) != matched.get("grid_y"):
-                ng = max(1, min(height - 2, int(gy)))
-                matched["grid_y"] = ng
-                matched["y"] = ng
-                matched["pos_y_cm"] = ng * 100 + 50
-                changed = True
-            if c_floor is not None and int(c_floor) != matched.get("floor_index"):
-                matched["floor_index"] = int(c_floor)
-                changed = True
+            cand_px = (
+                max(55, min(width * 100 - 55, int(c_px_cm)))
+                if c_px_cm is not None
+                else (
+                    max(1, min(width - 2, int(gx))) * 100 + 50
+                    if gx is not None
+                    else int(matched.get("pos_x_cm", 150))
+                )
+            )
+            cand_py = (
+                max(55, min(height * 100 - 55, int(c_py_cm)))
+                if c_py_cm is not None
+                else (
+                    max(1, min(height - 2, int(gy))) * 100 + 50
+                    if gy is not None
+                    else int(matched.get("pos_y_cm", 150))
+                )
+            )
+            cand_floor = int(c_floor) if c_floor is not None else int(matched.get("floor_index", active_floor))
+            cur_px = int(matched.get("pos_x_cm", cand_px))
+            cur_py = int(matched.get("pos_y_cm", cand_py))
+            cur_floor = int(matched.get("floor_index", active_floor))
+            skip_colliding_sync = (
+                rust_map_json is not None
+                and (cand_px != cur_px or cand_py != cur_py or cand_floor != cur_floor)
+                and _check_rust_collision(rust_map_json, cand_px / 100.0, cand_py / 100.0, floor_index=cand_floor)
+                and not _check_rust_collision(rust_map_json, cur_px / 100.0, cur_py / 100.0, floor_index=cur_floor)
+            )
+            if not skip_colliding_sync:
+                if c_px_cm is not None and int(c_px_cm) != matched.get("pos_x_cm"):
+                    px = max(55, min(width * 100 - 55, int(c_px_cm)))
+                    matched["pos_x_cm"] = px
+                    matched["grid_x"] = px // 100
+                    matched["x"] = px // 100
+                    changed = True
+                elif gx is not None and int(gx) != matched.get("grid_x"):
+                    ng = max(1, min(width - 2, int(gx)))
+                    matched["grid_x"] = ng
+                    matched["x"] = ng
+                    matched["pos_x_cm"] = ng * 100 + 50
+                    changed = True
+                if c_py_cm is not None and int(c_py_cm) != matched.get("pos_y_cm"):
+                    py = max(55, min(height * 100 - 55, int(c_py_cm)))
+                    matched["pos_y_cm"] = py
+                    matched["grid_y"] = py // 100
+                    matched["y"] = py // 100
+                    changed = True
+                elif gy is not None and int(gy) != matched.get("grid_y"):
+                    ng = max(1, min(height - 2, int(gy)))
+                    matched["grid_y"] = ng
+                    matched["y"] = ng
+                    matched["pos_y_cm"] = ng * 100 + 50
+                    changed = True
+                if c_floor is not None and int(c_floor) != matched.get("floor_index"):
+                    matched["floor_index"] = int(c_floor)
+                    changed = True
         elif eid or dname:
             role_str = str(c.get("role_or_faction") or "").lower()
             is_hostile = bool(c.get("is_npc")) or "npc" in role_str or "hostile" in role_str

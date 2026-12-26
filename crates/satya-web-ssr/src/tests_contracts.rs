@@ -634,6 +634,14 @@ fn test_ssr_and_dynamic_window_callbacks_match_registered_bindings() {
         ),
     );
     combined_html.push('\n');
+    combined_html.push_str(
+        &satya_web::wasm_client::format_map_active_tokens_list_html(
+            &map_ui_contract.map,
+            map_ui_contract.selected_entity_id.as_deref(),
+            true,
+        ),
+    );
+    combined_html.push('\n');
     combined_html.push_str(&satya_web::wasm_client::format_map_tactical_hud_html(
         &map_ui_contract,
     ));

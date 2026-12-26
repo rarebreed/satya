@@ -14,10 +14,11 @@ Ensures that:
 
 from __future__ import annotations
 
+import math
 import time
-from typing import Any, Literal, TypedDict
+from typing import Any, Final, Literal, TypedDict
 
-from satya_py import awakened as _awakened
+from satya_py import awakened as _awakened, maps as _maps
 from satya_py.enums import CombatStance, McpServerTier, normalize_combat_stance
 
 from satya_ml.ai_gm.telemetry import build_tool_invocation_record
@@ -439,9 +440,38 @@ def _safe_combat_stance(raw: Any) -> CombatStance:
         return CombatStance.STABILITY
 
 
+MELEE_MAX_REACH_M: Final[float] = 2.5
+RANGED_TECHNIQUES: Final[frozenset[str]] = frozenset(
+    {
+        "snap_shot",
+        "combat_sighted_shot",
+        "deliberate_aimed_shot",
+        "suppressive_burst",
+        "cover_peek",
+    }
+)
+_MELEE_STANCE_HINTS: Final[frozenset[str]] = frozenset(
+    {
+        "PROBE",
+        "POWER",
+        "PARRY",
+        "THRUST",
+        "PUNCH",
+        "CLINCH",
+        "SWING",
+        "KICK",
+        "GRAB",
+        "MELEE",
+    }
+)
+
+
 def _select_npc_combat_technique_and_triad(
     npc_profile: dict[str, Any],
     combatant: dict[str, Any],
+    *,
+    combat_mode: str = "",
+    distance_m: float | None = None,
 ) -> tuple[str, str, int, int, int, int, int]:
     """Select `(skill_name, combat_technique, attribute_tn, skill_rank, tempo, control, force)` for an NPC combatant."""
     skills = npc_profile.get("skills") or {}
@@ -488,39 +518,290 @@ def _select_npc_combat_technique_and_triad(
     dex_c = int(chars.get("dex") or attr_tns.get("DEX") or 12)
     str_c = int(chars.get("for_stat") or attr_tns.get("STR") or 12)
 
-    if best_ranged_n >= best_melee_n and best_ranged_n > 0:
-        skill_name = best_ranged_skill
-        skill_n = max(1, best_ranged_n)
-        control_c = dex_c
-        if stance == CombatStance.RANGED_AIMED or "DEFENSIVE" in raw_stance:
-            technique = "combat_sighted_shot"
-            t, c, f = 3, 5, 3
-        else:
-            technique = "snap_shot"
-            t, c, f = 4, 4, 3
-    elif best_melee_n > 0:
-        skill_name = best_melee_skill
-        skill_n = max(1, best_melee_n)
-        control_c = max(dex_c, str_c)
-        if stance == CombatStance.POWER:
-            technique = "thrust"
-            t, c, f = 4, 3, 4
-        elif stance == CombatStance.STABILITY or "DEFENSIVE" in raw_stance:
-            technique = "parry"
-            t, c, f = 3, 5, 3
-        else:
-            # Default composed melee NPCs open with brisk Measure/Opening probes rather than blind Tick-1 swings.
-            technique = "probe"
-            t, c, f = 4, 5, 2
+    if stance == CombatStance.RANGED_AIMED or "DEFENSIVE" in raw_stance:
+        ranged_choice = (
+            best_ranged_skill if best_ranged_n > 0 else "small_arms",
+            "combat_sighted_shot",
+            dex_c,
+            max(1, best_ranged_n) if best_ranged_n > 0 else 2,
+            3,
+            5,
+            3,
+        )
     else:
-        # Generic tactical NPC fallback
-        skill_name = "small_arms"
-        skill_n = 2
-        control_c = 12
-        technique = "snap_shot"
-        t, c, f = 4, 4, 3
+        ranged_choice = (
+            best_ranged_skill if best_ranged_n > 0 else "small_arms",
+            "snap_shot",
+            dex_c,
+            max(1, best_ranged_n) if best_ranged_n > 0 else 2,
+            4,
+            4,
+            3,
+        )
 
-    return skill_name, technique, control_c, skill_n, t, c, f
+    melee_c = max(dex_c, str_c)
+    if stance == CombatStance.POWER:
+        melee_tech, mt, mc, mf = "thrust", 4, 3, 4
+    elif stance == CombatStance.STABILITY or "DEFENSIVE" in raw_stance:
+        melee_tech, mt, mc, mf = "parry", 3, 5, 3
+    else:
+        # Default composed melee NPCs open with brisk Measure/Opening probes rather than blind Tick-1 swings.
+        melee_tech, mt, mc, mf = "probe", 4, 5, 2
+    melee_choice = (
+        best_melee_skill if best_melee_n > 0 else "brawling_unarmed_striking",
+        melee_tech,
+        melee_c,
+        max(1, best_melee_n) if best_melee_n > 0 else 2,
+        mt,
+        mc,
+        mf,
+    )
+
+    mode_clean = combat_mode.strip().lower()
+    if mode_clean == "melee":
+        return melee_choice
+    if mode_clean == "ranged":
+        if distance_m is not None and distance_m <= 1.5 and best_melee_n > best_ranged_n:
+            return melee_choice
+        return ranged_choice
+
+    stance_head = raw_stance.split(" ", 1)[0].split("(", 1)[0].strip()
+    in_melee_reach = distance_m is not None and distance_m <= MELEE_MAX_REACH_M
+    if best_melee_n > 0 and (
+        best_melee_n > best_ranged_n
+        or (in_melee_reach and best_melee_n >= best_ranged_n)
+        or (stance_head in _MELEE_STANCE_HINTS and best_melee_n >= best_ranged_n)
+    ):
+        return melee_choice
+    if best_ranged_n > 0:
+        return ranged_choice
+    if best_melee_n > 0:
+        return melee_choice
+    if in_melee_reach:
+        return melee_choice
+    return ranged_choice
+
+
+def _resolve_combatant_map_pos(
+    combatant: dict[str, Any],
+    map_state: dict[str, Any] | None,
+) -> tuple[float, float, int] | None:
+    if not isinstance(map_state, dict):
+        return None
+    active_floor = int(map_state.get("active_floor", 0))
+    eid = str(combatant.get("entity_id") or "")
+    dname = str(combatant.get("display_name") or eid).strip().lower()
+    tokens = map_state.get("tokens") or []
+    visuals_by_id = {
+        str(v.get("entity_id") or ""): v
+        for v in (map_state.get("token_visuals") or [])
+        if isinstance(v, dict)
+    }
+    matched_tok: dict[str, Any] | None = None
+    for tok in tokens:
+        if not isinstance(tok, dict):
+            continue
+        tid = str(tok.get("entity_id") or tok.get("token_id") or "")
+        lbl = str(tok.get("label") or "").strip().lower()
+        lbl_base = lbl.split(" [", 1)[0].strip()
+        if (eid and tid == eid) or (dname and (lbl == dname or lbl_base == dname)):
+            matched_tok = tok
+            break
+    if matched_tok is not None:
+        tid = str(matched_tok.get("entity_id") or matched_tok.get("token_id") or "")
+        vis = visuals_by_id.get(tid) or {}
+        px_cm = matched_tok.get("pos_x_cm") if matched_tok.get("pos_x_cm") is not None else vis.get("pos_x_cm")
+        py_cm = matched_tok.get("pos_y_cm") if matched_tok.get("pos_y_cm") is not None else vis.get("pos_y_cm")
+        fl = matched_tok.get("floor_index") if matched_tok.get("floor_index") is not None else vis.get("floor_index")
+        floor_idx = int(fl) if fl is not None else active_floor
+        if px_cm is not None and py_cm is not None:
+            return float(px_cm) / 100.0, float(py_cm) / 100.0, floor_idx
+        gx = int(matched_tok.get("grid_x", matched_tok.get("x", 0)) or 0)
+        gy = int(matched_tok.get("grid_y", matched_tok.get("y", 0)) or 0)
+        return gx + 0.5, gy + 0.5, floor_idx
+
+    gx = combatant.get("grid_x")
+    gy = combatant.get("grid_y")
+    if gx is not None and gy is not None:
+        return int(gx) + 0.5, int(gy) + 0.5, active_floor
+    return None
+
+
+def _evaluate_npc_vs_target_spatial(
+    map_state: dict[str, Any] | None,
+    npc_comb: dict[str, Any],
+    pc_combatants: list[dict[str, Any]],
+) -> dict[str, Any]:
+    default_out: dict[str, Any] = {
+        "evaluated": False,
+        "has_los": True,
+        "distance_m": None,
+        "cover_grade": "CLEAR",
+        "recommended_delta_ext": 0,
+        "same_floor": True,
+        "target": None,
+        "npc_pos": None,
+        "target_pos": None,
+    }
+    if not isinstance(map_state, dict) or not pc_combatants:
+        return default_out
+    npc_pos = _resolve_combatant_map_pos(npc_comb, map_state)
+    if npc_pos is None:
+        return default_out
+
+    primary_tid = str(npc_comb.get("primary_target_id") or "").strip()
+    candidates: list[tuple[int, float, dict[str, Any], tuple[float, float, int]]] = []
+    for pc in pc_combatants:
+        pc_pos = _resolve_combatant_map_pos(pc, map_state)
+        if pc_pos is None:
+            continue
+        is_primary_pen = 0 if (primary_tid and str(pc.get("entity_id") or "") == primary_tid) else 1
+        floor_pen = 0 if pc_pos[2] == npc_pos[2] else 1
+        dist_m = math.hypot(pc_pos[0] - npc_pos[0], pc_pos[1] - npc_pos[1])
+        candidates.append((is_primary_pen * 10 + floor_pen, dist_m, pc, pc_pos))
+    if not candidates:
+        return default_out
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    _, raw_dist_m, target_pc, target_pos = candidates[0]
+
+    if npc_pos[2] != target_pos[2]:
+        return {
+            "evaluated": True,
+            "has_los": False,
+            "distance_m": round(raw_dist_m, 2),
+            "cover_grade": "DIFFERENT_FLOOR",
+            "recommended_delta_ext": 16,
+            "same_floor": False,
+            "target": target_pc,
+            "npc_pos": npc_pos,
+            "target_pos": target_pos,
+        }
+
+    from satya_ml.ai_gm.maps import _build_rust_map_payload
+
+    try:
+        los_res = _maps.evaluate_los_and_cover(
+            _build_rust_map_payload(map_state),
+            float(npc_pos[0]),
+            float(npc_pos[1]),
+            float(target_pos[0]),
+            float(target_pos[1]),
+            floor_index=int(npc_pos[2]),
+        )
+    except Exception:
+        return default_out
+
+    return {
+        "evaluated": True,
+        "has_los": bool(los_res.get("has_los", True)),
+        "distance_m": float(los_res.get("distance_m", raw_dist_m)),
+        "cover_grade": str(los_res.get("cover_grade") or "CLEAR"),
+        "recommended_delta_ext": int(los_res.get("recommended_delta_ext", 0) or 0),
+        "same_floor": True,
+        "target": target_pc,
+        "npc_pos": npc_pos,
+        "target_pos": target_pos,
+    }
+
+
+def _pick_npc_reachable_advance_cm(
+    map_state: dict[str, Any],
+    npc_eid: str,
+    npc_pos: tuple[float, float, int],
+    target_pos: tuple[float, float, int],
+    *,
+    prefer_los: bool,
+    desired_stop_m: float,
+    spd_eff: int = 10,
+) -> tuple[int, int, float, bool] | None:
+    if npc_pos[2] != target_pos[2]:
+        return None
+    from satya_ml.ai_gm.maps import _build_rust_map_payload
+
+    rust_map = _build_rust_map_payload(map_state)
+    nx, ny, floor_idx = npc_pos
+    tx, ty, _ = target_pos
+    cur_dist_m = math.hypot(tx - nx, ty - ny)
+    try:
+        reach = _maps.compute_reachable_zone(
+            rust_map,
+            float(nx),
+            float(ny),
+            spd_eff=max(6, int(spd_eff)),
+            hgt_m=1.75,
+            gait_code="combat_glide_tactical_walk",
+            tick_budget=4,
+            floor_index=int(floor_idx),
+            exclude_entity_id=npc_eid or None,
+        )
+    except Exception:
+        return None
+
+    raw_points: list[tuple[float, float, float]] = []
+    for strip in reach.get("strips") or []:
+        if not isinstance(strip, dict):
+            continue
+        step_m = max(0.25, float(strip.get("step_m", 0.5) or 0.5))
+        cy = float(strip.get("y_m", 0.0)) + step_m * 0.5
+        x0 = float(strip.get("x_min_m", 0.0)) + step_m * 0.5
+        x1 = float(strip.get("x_max_m", 0.0)) - step_m * 0.5
+        if x1 < x0:
+            x1 = x0
+        x_proj = min(x1, max(x0, tx))
+        for cx in (x0, x_proj, x1):
+            d_target = math.hypot(tx - cx, ty - cy)
+            if d_target < 0.85:
+                continue
+            if math.hypot(cx - nx, cy - ny) < 0.25:
+                continue
+            raw_points.append((d_target, cx, cy))
+
+    if not raw_points:
+        return None
+    raw_points.sort(key=lambda p: (abs(p[0] - desired_stop_m), p[0]))
+
+    best_los_cand: tuple[float, float, float, float] | None = None
+    best_close_cand: tuple[float, float, float, float] | None = None
+    eval_limit = 24 if prefer_los else 12
+    seen: set[tuple[int, int]] = set()
+    checked = 0
+    for d_target, cx, cy in raw_points:
+        cx_cm = int(round(cx * 100.0))
+        cy_cm = int(round(cy * 100.0))
+        if (cx_cm, cy_cm) in seen:
+            continue
+        seen.add((cx_cm, cy_cm))
+        if best_close_cand is None and d_target <= cur_dist_m - 0.25:
+            best_close_cand = (abs(d_target - desired_stop_m), d_target, cx, cy)
+        if checked < eval_limit:
+            checked += 1
+            try:
+                los_res = _maps.evaluate_los_and_cover(
+                    rust_map,
+                    float(cx),
+                    float(cy),
+                    float(tx),
+                    float(ty),
+                    floor_index=int(floor_idx),
+                )
+                has_los = bool(los_res.get("has_los", False))
+            except Exception:
+                has_los = False
+            if has_los and (
+                best_los_cand is None
+                or abs(d_target - desired_stop_m) < best_los_cand[0]
+            ):
+                best_los_cand = (abs(d_target - desired_stop_m), d_target, cx, cy)
+                if not prefer_los and abs(d_target - desired_stop_m) <= 0.75:
+                    break
+
+    if best_los_cand is not None:
+        _, nd, bx, by = best_los_cand
+        return int(round(bx * 100.0)), int(round(by * 100.0)), nd, True
+    if best_close_cand is not None:
+        _, nd, bx, by = best_close_cand
+        return int(round(bx * 100.0)), int(round(by * 100.0)), nd, False
+    return None
 
 
 def execute_ready_npc_actions(
@@ -533,6 +814,7 @@ def execute_ready_npc_actions(
     is_ooc: bool,
     trigger: dict[str, Any] | None = None,
     max_npc_actions_per_turn: int = 3,
+    flow_mode: str = "",
 ) -> dict[str, Any]:
     """Execute autonomous NPC actions on the Count-Up Tick Clock (Action Mode) or build the Scene NPC Reaction directive.
 
@@ -597,6 +879,29 @@ def execute_ready_npc_actions(
         invocations: list[dict[str, Any]] = []
         summary_lines: list[str] = []
 
+        from satya_ml.ai_gm.maps import get_session_map, move_map_token
+
+        resolved_flow = flow_mode.strip().lower()
+        if not resolved_flow:
+            try:
+                from satya_ml.ai_gm.scenario_director import get_session_scenario_director
+
+                resolved_flow = str(get_session_scenario_director(session_id).get("flow_mode") or "").strip().lower()
+            except Exception:
+                resolved_flow = ""
+        table_ctx = tracker.get("table") if isinstance(tracker.get("table"), dict) else {}
+        table_mode = str(
+            tracker.get("combat_mode") or table_ctx.get("combat_mode") or ""
+        ).strip().lower()
+        if resolved_flow == "melee_combat_sim" or table_mode == "melee":
+            effective_combat_mode = "melee"
+        elif resolved_flow == "ranged_combat_sim" or table_mode == "ranged":
+            effective_combat_mode = "ranged"
+        else:
+            effective_combat_mode = ""
+
+        map_state = get_session_map(session_id)
+
         for npc_comb in ready_npcs[: max(1, max_npc_actions_per_turn)]:
             eid = str(npc_comb.get("entity_id") or "npc_combatant")
             dname = str(npc_comb.get("display_name") or eid)
@@ -618,7 +923,15 @@ def execute_ready_npc_actions(
 
             from satya_ml.ai_gm.npc_psyche_combat import modulate_npc_combat_selection
 
-            base_selection = _select_npc_combat_technique_and_triad(matched_prof, npc_comb)
+            spatial = _evaluate_npc_vs_target_spatial(map_state, npc_comb, pc_combatants)
+            base_selection = _select_npc_combat_technique_and_triad(
+                matched_prof,
+                npc_comb,
+                combat_mode=effective_combat_mode,
+                distance_m=spatial["distance_m"],
+            )
+            base_technique = base_selection[1]
+            is_ranged_tech = base_technique in RANGED_TECHNIQUES
             skill_name, technique, control_c, skill_n, t_pool, c_pool, f_pool, psyche_meta = (
                 modulate_npc_combat_selection(matched_prof, base_selection)
             )
@@ -657,6 +970,9 @@ def execute_ready_npc_actions(
 
             eff_tc = max(2, base_tc - max(0, (t_pool - neutral_b) // 2) + sub_eff_tc_delta)
             next_tick = act_tick + eff_tc
+            moved_gx: int | None = None
+            moved_gy: int | None = None
+            movement_note = ""
 
             t0 = time.perf_counter()
             roll_res: dict[str, Any]
@@ -678,14 +994,158 @@ def execute_ready_npc_actions(
                     "rolled_pairs": [],
                     "non_attack_action": True,
                 }
+            elif spatial["evaluated"] and not spatial["has_los"]:
+                eff_tc = 4
+                next_tick = act_tick + eff_tc
+                chars = (matched_prof.get("gm_character") or {}).get("characteristics") or {}
+                spd_eff = int(chars.get("spd") or 10)
+                advance = (
+                    _pick_npc_reachable_advance_cm(
+                        map_state,
+                        eid,
+                        spatial["npc_pos"],
+                        spatial["target_pos"],
+                        prefer_los=True,
+                        desired_stop_m=1.5 if not is_ranged_tech else 6.0,
+                        spd_eff=spd_eff,
+                    )
+                    if map_state is not None and spatial["npc_pos"] and spatial["target_pos"]
+                    else None
+                )
+                if advance is not None:
+                    dest_x_cm, dest_y_cm, new_dist_m, new_has_los = advance
+                    mv_res = move_map_token.invoke(
+                        {
+                            "session_id": session_id,
+                            "token_id": eid,
+                            "to_x_cm": dest_x_cm,
+                            "to_y_cm": dest_y_cm,
+                        }
+                    )
+                    if isinstance(mv_res, dict) and not mv_res.get("error"):
+                        map_state = mv_res
+                        moved_gx = dest_x_cm // 100
+                        moved_gy = dest_y_cm // 100
+                        los_txt = "clear LoS" if new_has_los else "closing around cover"
+                        movement_note = (
+                            f"Blocked LoS (`{spatial['cover_grade']}`) prevented firing/striking; "
+                            f"advanced to `({moved_gx}, {moved_gy})` ({new_dist_m:.1f}m, {los_txt})."
+                        )
+                        roll_res = {
+                            "degree_of_success": "REPOSITIONED_FOR_LOS",
+                            "successes_counted": 0,
+                            "signed_margin": 0,
+                            "effective_tn": 31 - control_c,
+                            "rolled_pairs": [],
+                            "non_attack_action": True,
+                        }
+                    else:
+                        movement_note = (
+                            f"Blocked LoS (`{spatial['cover_grade']}`); held position with no sightline to target."
+                        )
+                        roll_res = {
+                            "degree_of_success": "NO_LOS_HOLD_POSITION",
+                            "successes_counted": 0,
+                            "signed_margin": 0,
+                            "effective_tn": 31 - control_c,
+                            "rolled_pairs": [],
+                            "non_attack_action": True,
+                        }
+                else:
+                    movement_note = (
+                        f"Blocked LoS (`{spatial['cover_grade']}`); held position with no sightline to target."
+                    )
+                    roll_res = {
+                        "degree_of_success": "NO_LOS_HOLD_POSITION",
+                        "successes_counted": 0,
+                        "signed_margin": 0,
+                        "effective_tn": 31 - control_c,
+                        "rolled_pairs": [],
+                        "non_attack_action": True,
+                    }
+            elif (
+                spatial["evaluated"]
+                and not is_ranged_tech
+                and spatial["distance_m"] is not None
+                and float(spatial["distance_m"]) > MELEE_MAX_REACH_M
+            ):
+                eff_tc = 4
+                next_tick = act_tick + eff_tc
+                old_dist_m = float(spatial["distance_m"])
+                chars = (matched_prof.get("gm_character") or {}).get("characteristics") or {}
+                spd_eff = int(chars.get("spd") or 10)
+                advance = (
+                    _pick_npc_reachable_advance_cm(
+                        map_state,
+                        eid,
+                        spatial["npc_pos"],
+                        spatial["target_pos"],
+                        prefer_los=False,
+                        desired_stop_m=1.5,
+                        spd_eff=spd_eff,
+                    )
+                    if map_state is not None and spatial["npc_pos"] and spatial["target_pos"]
+                    else None
+                )
+                if advance is not None:
+                    dest_x_cm, dest_y_cm, new_dist_m, _ = advance
+                    mv_res = move_map_token.invoke(
+                        {
+                            "session_id": session_id,
+                            "token_id": eid,
+                            "to_x_cm": dest_x_cm,
+                            "to_y_cm": dest_y_cm,
+                        }
+                    )
+                    if isinstance(mv_res, dict) and not mv_res.get("error"):
+                        map_state = mv_res
+                        moved_gx = dest_x_cm // 100
+                        moved_gy = dest_y_cm // 100
+                        movement_note = (
+                            f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); "
+                            f"closed distance to `({moved_gx}, {moved_gy})` (`{new_dist_m:.1f}m`)."
+                        )
+                        roll_res = {
+                            "degree_of_success": "CLOSED_DISTANCE_FOR_MELEE",
+                            "successes_counted": 0,
+                            "signed_margin": 0,
+                            "effective_tn": 31 - control_c,
+                            "rolled_pairs": [],
+                            "non_attack_action": True,
+                        }
+                    else:
+                        movement_note = (
+                            f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); held guard."
+                        )
+                        roll_res = {
+                            "degree_of_success": "HELD_POSITION_OUT_OF_REACH",
+                            "successes_counted": 0,
+                            "signed_margin": 0,
+                            "effective_tn": 31 - control_c,
+                            "rolled_pairs": [],
+                            "non_attack_action": True,
+                        }
+                else:
+                    movement_note = (
+                        f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); held guard."
+                    )
+                    roll_res = {
+                        "degree_of_success": "HELD_POSITION_OUT_OF_REACH",
+                        "successes_counted": 0,
+                        "signed_margin": 0,
+                        "effective_tn": 31 - control_c,
+                        "rolled_pairs": [],
+                        "non_attack_action": True,
+                    }
             else:
+                cover_diff = int(spatial["recommended_delta_ext"]) if is_ranged_tech else 0
                 roll_args = {
                     "session_id": session_id,
                     "actor_name": dname,
                     "check_category": skill_name,
                     "attribute_tn": control_c,
                     "skill_rank": skill_n,
-                    "difficulty_mod": 0,
+                    "difficulty_mod": cover_diff,
                     "internal_mod": fatigue + sub_int_mod,
                     "combat_technique": technique,
                     "tempo_pool": t_pool,
@@ -705,15 +1165,17 @@ def execute_ready_npc_actions(
                 f"MORALE={psyche_meta['morale_state'].upper()})"
             )
             tick_advance = max(0, act_tick - current_tick)
-            tracker = advance_combat_tracker.invoke(
-                {
-                    "tick_delta": tick_advance if tick_advance > 0 else 1,
-                    "entity_id": eid,
-                    "active_stance": stance_str,
-                    "next_action_tick": next_tick,
-                    "session_id": session_id,
-                }
-            )
+            tracker_args: dict[str, Any] = {
+                "tick_delta": tick_advance if tick_advance > 0 else 1,
+                "entity_id": eid,
+                "active_stance": stance_str,
+                "next_action_tick": next_tick,
+                "session_id": session_id,
+            }
+            if moved_gx is not None and moved_gy is not None:
+                tracker_args["grid_x"] = moved_gx
+                tracker_args["grid_y"] = moved_gy
+            tracker = advance_combat_tracker.invoke(tracker_args)
             current_tick = max(1, int(tracker.get("tick", tracker.get("current_tick", act_tick))))
 
             deg = str(
@@ -752,6 +1214,10 @@ def execute_ready_npc_actions(
                 summary_lines.append(
                     f"- **{dname}** (`{eid}`) acted on **Tick {act_tick}** — Morale `{morale_upper}` triggered defensive disengagement (`{technique}`, no attack roll, Triad `T={t_pool}/C={c_pool}/F={f_pool}`, `Effective TC = {eff_tc} ticks` -> `NextTick = {next_tick}`)."
                 )
+            elif movement_note:
+                summary_lines.append(
+                    f"- **{dname}** (`{eid}`) acted on **Tick {act_tick}** — **{deg}**: {movement_note} (`Effective TC = {eff_tc} ticks` -> `NextTick = {next_tick}`)."
+                )
             else:
                 restraint_note = f", Non-Lethal Restraint (`CPS={psyche_meta['cps']}`)" if psyche_meta["non_lethal_restraint"] else ""
                 summary_lines.append(
@@ -759,16 +1225,21 @@ def execute_ready_npc_actions(
                     f"(`{skill_name}` N={skill_n}, C={control_c}, Triad `T={t_pool}/C={c_pool}/F={f_pool}`, Morale `{morale_upper}`{restraint_note}, `Effective TC = {eff_tc} ticks` -> `NextTick = {next_tick}`): "
                     f"rolled `{pairs}` vs `TN_eff = {tn_eff}` -> **{deg}** (`{succ}` successes, signed margin `{margin:+d}`)."
                 )
+            tool_used = (
+                "move_map_token"
+                if moved_gx is not None and moved_gy is not None
+                else (
+                    "advance_combat_tracker"
+                    if roll_res.get("non_attack_action")
+                    else "roll_satya_d20_check"
+                )
+            )
             invocations.append(
                 build_tool_invocation_record(
                     {
                         "mcp_tier": McpServerTier.TIER_1_SATYA_CORE.value,
                         "server_id": "satya-core",
-                        "tool_name": (
-                            "advance_combat_tracker"
-                            if psyche_meta["retreat_or_surrender"]
-                            else "roll_satya_d20_check"
-                        ),
+                        "tool_name": tool_used,
                         "arguments_json": f'{{"actor_name": "{dname}", "combat_technique": "{technique}", "triad": "T{t_pool}/C{c_pool}/F{f_pool}", "morale": "{morale_upper}"}}',
                         "result_summary_json": f"{deg} (successes={succ}, margin={margin:+d}, next_tick={next_tick})",
                         "is_error": False,

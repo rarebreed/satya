@@ -624,6 +624,10 @@ pub struct GenerateSessionMapRequest {
     pub seed: Option<i64>,
     #[serde(default = "crate::serde_defaults::default_true")]
     pub populate_roster_tokens: bool,
+    /// When `true` alongside `populate_roster_tokens`, spawns the default pack hostile token (`npc-secops-1`).
+    /// Combat Simulator launches pass `false` so only the generated simulator opponent spawns.
+    #[serde(default = "crate::serde_defaults::default_true")]
+    pub populate_default_hostile: bool,
     /// Optional single-cell mutation X coordinate (`0..grid_width`, legacy door toggle fallback).
     #[serde(default)]
     pub edit_cell_x: Option<i32>,
@@ -753,6 +757,7 @@ impl Default for GenerateSessionMapRequest {
             cell_size_cm: default_cell_size_cm(),
             seed: None,
             populate_roster_tokens: true,
+            populate_default_hostile: true,
             edit_cell_x: None,
             edit_cell_y: None,
             set_tile_kind: None,

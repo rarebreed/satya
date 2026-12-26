@@ -306,6 +306,13 @@ _TURN_INTENT_PREACTIVATION_RULES: Final[tuple[tuple[re.Pattern[str], tuple[str, 
         ),
         ("generate_tactical_map",),
     ),
+    (
+        re.compile(
+            r"\b(?:remove|delete|clear|drop|despawn)\b[^.!?\n]{0,35}\b(?:tokens?|miniatures?|minis?|npc\s+token)\b",
+            re.IGNORECASE,
+        ),
+        ("remove_map_token",),
+    ),
 )
 
 

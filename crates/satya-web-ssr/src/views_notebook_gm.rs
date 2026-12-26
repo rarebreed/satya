@@ -339,6 +339,7 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                                 onchange="window.satyaUpdateScenarioDialReadouts()"
                             >
                                 <option value="">"Auto Arena (Alley for Melee · Parking Garage for Ranged)"</option>
+                                <option value="current_map">"Use Current Map (Keep Active Arena · Clear Old NPCs)"</option>
                                 {COMBAT_SIM_MAP_PRESETS
                                     .iter()
                                     .copied()
@@ -517,8 +518,8 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                         <input
                             id="scenario-premise"
                             type="text"
-                            value="Orbital quarantine aboard Aethelgard Sector 4; rival syndicates vying over synthetic telemetry."
-                            placeholder="e.g. Orbital quarantine aboard Aethelgard Sector 4..."
+                            value=""
+                            placeholder="Optional campaign premise or overarching scenario guide..."
                         />
                     </label>
                     <label>
@@ -529,7 +530,7 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                             id="scenario-planned-beats"
                             class="gm-doc-textarea"
                             rows="3"
-                            placeholder="e.g.\nEncrypted distress beacon from Bio-Lab 3 reveals a survivor.\nSyndicate enforcers lock down the tramway where the crew is operating."
+                            placeholder="Optional planned milestones or plot beats, one per line..."
                         ></textarea>
                     </label>
                     <div>
@@ -787,7 +788,7 @@ pub fn NotebookGmAndNpcPanes() -> impl IntoView {
                         <input
                             id="gm-memory-title"
                             type="text"
-                            placeholder="e.g. Dock 7 Ambush Trigger or Ruling: Zero-G Recoil"
+                            placeholder="e.g. Clinic Basement Contact or Ruling: Cover & Concealment"
                         />
                     </label>
                     <label>

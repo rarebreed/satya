@@ -5,8 +5,9 @@
 //! quick Ally / Enemy / Hidden GM-Only templates onto any floor of the active tactical map.
 
 use crate::wasm_client::dom::{
-    escape_html, input_value, select_value, set_class, set_display, set_html, set_input_value,
-    set_select_value, set_text, slugify_identifier,
+    escape_html, escape_js_single_quoted_attr, input_value, select_value, set_button_disabled,
+    set_class, set_display, set_html, set_input_value, set_select_value, set_text,
+    slugify_identifier,
 };
 use crate::wasm_client::map_2d_camera::local_user_can_author_map;
 use crate::wasm_client::map_3d::{
@@ -20,8 +21,9 @@ use crate::wasm_client::state::with_state;
 use satya_maps::tactical_map_geom::resolve_token_destination_cm;
 use satya_maps::tactical_map_ops::find_unblocked_spawn_pos_cm;
 use satya_schema::{
-    CharacterSheetRecord, MessageVisibility, MoveMapTokenRequest, Participant, SessionNpcEntry,
-    SessionRole, TokenPlacement, TokenStanceKind, TokenVisualSpec, infer_token_model_preset_str,
+    CharacterSheetRecord, GmMapUpdateRequest, MessageVisibility, MoveMapTokenRequest, Participant,
+    SessionNpcEntry, SessionRole, TokenPlacement, TokenStanceKind, TokenVisualSpec,
+    infer_token_model_preset_str,
 };
 use wasm_bindgen::prelude::*;
 
@@ -636,17 +638,56 @@ fn build_pending_spawn_from_form() -> PendingTokenSpawn {
     }
 }
 
+/// Formats the active-floor token roster for `#map-active-tokens-list` with select and 1-click remove controls.
+#[must_use]
+pub fn format_map_active_tokens_list_html(
+    map: &GmMapUpdateRequest,
+    selected_entity_id: Option<&str>,
+    can_remove: bool,
+) -> String {
+    let active_floor = map.active_floor;
+    let tokens: Vec<&TokenPlacement> = map
+        .tokens
+        .iter()
+        .filter(|t| map.token_floor(&t.entity_id) == active_floor)
+        .collect();
+    if tokens.is_empty() {
+        return r#"<span class="stat-note">No miniatures on this floor.</span>"#.to_string();
+    }
+    let mut out = String::new();
+    for tok in tokens {
+        let is_sel = selected_entity_id == Some(tok.entity_id.as_str());
+        let sel_cls = if is_sel { " is-selected" } else { "" };
+        let eid_attr = escape_js_single_quoted_attr(&tok.entity_id);
+        let label_html = escape_html(&tok.label);
+        let rem_btn = if can_remove {
+            format!(
+                r#"<button type="button" class="btn-chip map-token-remove-x" title="Remove miniature from map" onclick="window.satyaRemoveMapTokenById('{eid_attr}')">×</button>"#
+            )
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            r#"<div class="map-active-token-row{sel_cls}"><button type="button" class="btn-chip map-token-select-btn" onclick="window.satyaSelectMapTokenById('{eid_attr}')">{label_html} ({},{})</button>{rem_btn}</div>"#,
+            tok.x, tok.y
+        ));
+    }
+    out
+}
+
 /// Synchronizes `#map-token-spawner-panel` visibility, source dropdown options, and GM-only buttons.
 pub fn sync_map_token_spawner_dom() {
     let can_author = local_user_can_author_map();
     let is_observer = local_user_is_observer_in_session();
-    let (panel_open, click_armed, has_selected) = with_map_ui(|ui| {
+    let (panel_open, click_armed, has_selected, selected_id, map_snapshot) = with_map_ui(|ui| {
         (
             ui.token_spawner_open,
             ui.pending_token_spawn.is_some(),
             ui.selected_entity_id
                 .as_deref()
                 .is_some_and(|id| ui.map.tokens.iter().any(|t| t.entity_id == id)),
+            ui.selected_entity_id.clone(),
+            ui.map.clone(),
         )
     });
 
@@ -656,11 +697,20 @@ pub fn sync_map_token_spawner_dom() {
     );
     set_display(
         "btn-map-remove-token",
-        if can_author && !is_observer && has_selected {
+        if can_author && !is_observer {
             "inline-flex"
         } else {
             "none"
         },
+    );
+    set_button_disabled("btn-map-remove-token", !has_selected);
+    set_html(
+        "map-active-tokens-list",
+        &format_map_active_tokens_list_html(
+            &map_snapshot,
+            selected_id.as_deref(),
+            can_author && !is_observer,
+        ),
     );
     set_display(
         "map-token-visibility-wrap",
@@ -821,6 +871,46 @@ pub fn satya_remove_selected_map_token() {
         apply_remove_token_local(ui, &sel_id)
     });
     let Some(req) = req_opt else {
+        return;
+    };
+    mark_map_wgpu_dirty();
+    refresh_map_dom_and_wgpu();
+    post_move_token_if_in_session(req);
+}
+
+/// Selects a miniature token by `entity_id` from `#map-active-tokens-list`.
+#[wasm_bindgen]
+pub fn satya_select_map_token_by_id(entity_id: String) {
+    let eid = entity_id.trim();
+    if eid.is_empty() {
+        return;
+    }
+    let selected = with_map_ui_mut(|ui| {
+        if ui.map.tokens.iter().any(|t| t.entity_id == eid) {
+            ui.selected_entity_id = Some(eid.to_string());
+            ui.recompute_overlays();
+            true
+        } else {
+            false
+        }
+    });
+    if selected {
+        mark_map_wgpu_dirty();
+        refresh_map_dom_and_wgpu();
+    }
+}
+
+/// Removes a miniature token by `entity_id` directly from `#map-active-tokens-list` (GM / Solo / offline).
+#[wasm_bindgen]
+pub fn satya_remove_map_token_by_id(entity_id: String) {
+    if !local_user_can_author_map() || local_user_is_observer_in_session() {
+        return;
+    }
+    let eid = entity_id.trim();
+    if eid.is_empty() {
+        return;
+    }
+    let Some(req) = with_map_ui_mut(|ui| apply_remove_token_local(ui, eid)) else {
         return;
     };
     mark_map_wgpu_dirty();
@@ -1094,6 +1184,21 @@ mod tests {
         assert!(rem.remove);
         assert!(!ui.map.tokens.iter().any(|t| t.entity_id == r3.entity_id));
         assert!(ui.selected_entity_id.is_some());
+
+        // Active tokens roster formats select + 1-click remove buttons with JS escaping
+        let roster_html = format_map_active_tokens_list_html(
+            &ui.map,
+            ui.selected_entity_id.as_deref(),
+            true,
+        );
+        assert!(roster_html.contains("satyaSelectMapTokenById("));
+        assert!(roster_html.contains("satyaRemoveMapTokenById("));
+        let player_roster_html = format_map_active_tokens_list_html(
+            &ui.map,
+            ui.selected_entity_id.as_deref(),
+            false,
+        );
+        assert!(!player_roster_html.contains("satyaRemoveMapTokenById("));
 
         // Character Sheet miniature resolution integrates with spawner
         let mut sheet = CharacterSheetState::from_preset("sara_valkyrie");

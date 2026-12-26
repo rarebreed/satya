@@ -385,6 +385,8 @@ fn test_ssr_gm_vault_rules_book_npcs_and_markdown_chat() {
         );
     }
     assert!(html.contains("0. GM Archivist (information lookup)"));
+    assert!(!html.contains("Orbital quarantine"));
+    assert!(!html.contains("Aethelgard"));
     assert!(html.contains(r#"class="chat-markdown-input""#));
 
     assert_eq!(

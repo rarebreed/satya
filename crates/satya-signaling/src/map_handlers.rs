@@ -346,6 +346,10 @@ pub(crate) async fn execute_token_move(
     if req.remove {
         map.tokens.retain(|t| t.entity_id != req.entity_id);
         map.token_visuals.retain(|v| v.entity_id != req.entity_id);
+        state
+            .auth
+            .remove_non_player_combatant_from_tracker(move_ctx.session_id, &req.entity_id)
+            .await;
     } else {
         let (req_x_cm, req_y_cm) = req.target_cm(map.cell_size_cm);
         let (board_w_cm, board_h_cm) = map.board_size_cm();

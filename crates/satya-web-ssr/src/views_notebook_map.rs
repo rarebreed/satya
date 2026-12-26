@@ -1110,6 +1110,7 @@ pub fn NotebookMapPane() -> impl IntoView {
                         "Remove Selected"
                     </button>
                 </div>
+                <div id="map-active-tokens-list" class="map-active-tokens-list"></div>
                 <div
                     id="map-token-spawner-panel"
                     class="map-token-spawner-panel"

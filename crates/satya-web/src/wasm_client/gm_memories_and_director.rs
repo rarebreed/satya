@@ -9,7 +9,7 @@ use crate::wasm_client::dom::{
 };
 use crate::wasm_client::gm_docs::format_gm_documents_list_html;
 pub use crate::wasm_client::gm_omnisearch::*;
-use crate::wasm_client::map_3d::{apply_incoming_map_update, request_session_map_post};
+use crate::wasm_client::map_3d::{apply_incoming_map_update, request_session_map_post, with_map_ui};
 use crate::wasm_client::notebook::satya_select_notebook_tab;
 use crate::wasm_client::state::{with_state, with_state_mut};
 use satya_schema::{
@@ -341,6 +341,7 @@ pub fn satya_delete_gm_memory(memory_id: String) {
 pub struct CombatSimLaunchSpec {
     pub flow_mode: ScenarioFlowMode,
     pub combat_mode: &'static str,
+    pub use_current_map: bool,
     pub sector_preset: String,
     pub map_title: String,
     pub opponent_template: String,
@@ -369,7 +370,8 @@ pub fn resolve_combat_sim_setup(
     };
     let is_ranged = sim_mode == ScenarioFlowMode::RangedCombatSim;
     let trimmed_preset = preset_override.trim();
-    let sector_preset = if !trimmed_preset.is_empty() {
+    let use_current_map = trimmed_preset.eq_ignore_ascii_case("current_map");
+    let sector_preset = if !trimmed_preset.is_empty() && !use_current_map {
         trimmed_preset.to_string()
     } else if is_ranged {
         "parking_garage".to_string()
@@ -395,6 +397,7 @@ pub fn resolve_combat_sim_setup(
         CombatSimLaunchSpec {
             flow_mode: sim_mode,
             combat_mode: "ranged",
+            use_current_map,
             sector_preset,
             map_title: "Ranged Firefight Simulator Arena".to_string(),
             opponent_template,
@@ -421,6 +424,7 @@ pub fn resolve_combat_sim_setup(
         CombatSimLaunchSpec {
             flow_mode: sim_mode,
             combat_mode: "melee",
+            use_current_map,
             sector_preset,
             map_title: "Melee Combat Simulator Arena".to_string(),
             opponent_template,
@@ -953,20 +957,30 @@ pub fn satya_launch_combat_simulator() {
             return;
         }
 
-        let map_req = GenerateSessionMapRequest {
-            preset: spec.sector_preset.clone(),
-            title: Some(spec.map_title.clone()),
-            populate_roster_tokens: true,
-            ..Default::default()
-        };
-        let generated_map = match request_session_map_post(&sid, &tok, &map_req).await {
-            Ok(m) => {
-                apply_incoming_map_update(&m);
-                m
-            }
-            Err(err) => {
-                set_feedback("gm-doc-feedback", &err, true);
-                return;
+        let existing_map = with_map_ui(|ui| {
+            (!ui.map.map_id.trim().is_empty()).then(|| ui.map.clone())
+        });
+        let generated_map = if spec.use_current_map
+            && let Some(cur_map) = existing_map
+        {
+            cur_map
+        } else {
+            let map_req = GenerateSessionMapRequest {
+                preset: spec.sector_preset.clone(),
+                title: Some(spec.map_title.clone()),
+                populate_roster_tokens: true,
+                populate_default_hostile: false,
+                ..Default::default()
+            };
+            match request_session_map_post(&sid, &tok, &map_req).await {
+                Ok(m) => {
+                    apply_incoming_map_update(&m);
+                    m
+                }
+                Err(err) => {
+                    set_feedback("gm-doc-feedback", &err, true);
+                    return;
+                }
             }
         };
 
@@ -1020,6 +1034,7 @@ pub fn satya_launch_combat_simulator() {
                 ranged_distance_m: spec.ranged_distance_m,
                 ranged_cover_mod: spec.ranged_cover_mod,
             },
+            reset_non_player_combatants: true,
             ..Default::default()
         };
         if let Err(err) = fetch_json::<_, serde_json::Value>(
@@ -1134,10 +1149,20 @@ mod tests {
     fn test_resolve_combat_sim_setup_melee_and_ranged_defaults() {
         let melee = resolve_combat_sim_setup(ScenarioFlowMode::MeleeCombatSim, "", "", "auto");
         assert_eq!(melee.combat_mode, "melee");
+        assert!(!melee.use_current_map);
         assert_eq!(melee.sector_preset, "urban_back_alley");
         assert_eq!(melee.measure_band.as_deref(), Some("pocket"));
         assert_eq!(melee.ranged_distance_m, None);
         assert_eq!(melee.opponent_template, "COMBAT_SOLDIER");
+
+        let keep_cur = resolve_combat_sim_setup(
+            ScenarioFlowMode::MeleeCombatSim,
+            "current_map",
+            "",
+            "auto",
+        );
+        assert!(keep_cur.use_current_map);
+        assert_eq!(keep_cur.sector_preset, "urban_back_alley");
 
         let melee_clinch = resolve_combat_sim_setup(
             ScenarioFlowMode::MeleeCombatSim,

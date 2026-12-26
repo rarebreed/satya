@@ -164,8 +164,21 @@ impl CombatTableContext {
     }
 
     /// Applies non-`None` sanitized table context fields from `patch`.
+    /// Switching `combat_mode` clears stale cross-mode fields (`ranged_distance_m`/`ranged_cover_mod`
+    /// on `"melee"`, `measure_band` on `"ranged"`) unless explicitly provided in `patch`.
     pub fn apply_patch(&mut self, patch: &Self) {
         if let Some(ref mode) = patch.combat_mode {
+            let trimmed = mode.trim().to_ascii_lowercase();
+            if trimmed == "melee" {
+                if patch.ranged_distance_m.is_none() {
+                    self.ranged_distance_m = None;
+                }
+                if patch.ranged_cover_mod.is_none() {
+                    self.ranged_cover_mod = None;
+                }
+            } else if trimmed == "ranged" && patch.measure_band.is_none() {
+                self.measure_band = None;
+            }
             self.combat_mode = Some(mode.clone());
         }
         if let Some(ref measure) = patch.measure_band {
@@ -349,6 +362,13 @@ pub struct UpdateCombatTrackerRequest {
     /// Updated list of ranged-selected opponent `entity_id`s.
     #[serde(default)]
     pub selected_target_ids: Option<Vec<String>>,
+    /// When `true`, removes all non-player combatants from the Combat Tracker and active map
+    /// before applying the request, resetting active players to clean map coordinates and fresh ticks.
+    #[serde(default)]
+    pub reset_non_player_combatants: bool,
+    /// Optional non-player `entity_id` to prune from the Combat Tracker and active map.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove_entity_id: Option<String>,
 }
 
 impl Deref for UpdateCombatTrackerRequest {
@@ -390,6 +410,8 @@ impl UpdateCombatTrackerRequest {
             && self.grid_y.is_none()
             && self.zone_label.is_none()
             && self.table.is_empty()
+            && !self.reset_non_player_combatants
+            && self.remove_entity_id.is_none()
     }
 }
 

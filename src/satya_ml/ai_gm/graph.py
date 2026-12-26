@@ -1611,6 +1611,8 @@ def build_ai_gm_graph(
         roster = list(state.get("roster") or [])
         combat_tracker = get_session_combat_tracker(session_id)
         active_npcs = dict(state.get("active_npcs") or get_session_npcs(session_id))
+        dir_state = state.get("scenario_director") or get_session_scenario_director(session_id) or {}
+        flow_mode = str(dir_state.get("flow_mode") or "")
         with span_scope("npc_action_resolution_node"):
             npc_res = execute_ready_npc_actions(
                 session_id=session_id,
@@ -1620,6 +1622,7 @@ def build_ai_gm_graph(
                 active_npcs=active_npcs,  # type: ignore[arg-type]
                 is_ooc=is_ooc_or_rules_query(trigger),
                 trigger=trigger,
+                flow_mode=flow_mode,
             )
             summaries = list(npc_res.get("npc_turn_summaries") or [])
             prompt_block = str(npc_res.get("npc_prompt_block") or "").strip()

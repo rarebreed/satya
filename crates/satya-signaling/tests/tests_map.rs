@@ -2916,3 +2916,262 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
     .unwrap();
     assert_eq!(spawned_2f_map.token_floor(&p1_auth.user_id), 1);
 }
+
+#[tokio::test]
+async fn test_combat_sim_reset_clears_old_npcs_places_clear_los_and_remove_prunes_tracker() {
+    let h = TestHarness::new("satya_sig_combat_sim_reset").await;
+    let state = &h.state;
+    let app = &h.app;
+
+    let gm_auth = state
+        .auth
+        .register_user("gm_sim_rst", "satya-truth-2026", "GM Sim")
+        .await
+        .unwrap();
+    let gm_user = state
+        .auth
+        .set_user_account_role("gm_sim_rst", satya_schema::AccountRole::Gm)
+        .await
+        .unwrap();
+    let p1_auth = state
+        .auth
+        .register_user("p1_sim_rst", "satya-truth-2026", "Player Sim")
+        .await
+        .unwrap();
+    let p1_user = state
+        .auth
+        .verify_auth_token(&p1_auth.auth_token)
+        .await
+        .unwrap();
+
+    state
+        .auth
+        .create_session_with_params(
+            &gm_user,
+            satya_signaling::CreateSessionParams {
+                session_id: "ep-sim-rst-1",
+                session_password: "pw",
+                session_mode: SessionMode::Ttrpg,
+                role: SessionRole::Gm,
+                display_name_override: Some("GM Sim".to_string()),
+                enable_ai_gm: false,
+                campaign_id: None,
+                title: Some("Combat Sim Reset Test".to_string()),
+                is_discoverable: false,
+                allow_join_requests: false,
+            },
+        )
+        .await
+        .unwrap();
+    state
+        .auth
+        .join_session(&p1_user, "ep-sim-rst-1", "pw", SessionRole::Player, None)
+        .await
+        .unwrap();
+
+    // 1. Generate urban_back_alley with populate_default_hostile = false -> no npc-secops-1!
+    let gen_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-sim-rst-1/map")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::GenerateSessionMapRequest {
+                    preset: "urban_back_alley".to_string(),
+                    title: Some("Melee Combat Simulator Arena".to_string()),
+                    grid_width: 20,
+                    grid_height: 14,
+                    populate_roster_tokens: true,
+                    populate_default_hostile: false,
+                    ..Default::default()
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(gen_resp.status(), axum::http::StatusCode::OK);
+    let gen_map: GmMapUpdateRequest = serde_json::from_slice(
+        &axum::body::to_bytes(gen_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !gen_map.tokens.iter().any(|t| t.entity_id == "npc-secops-1"),
+        "populate_default_hostile=false must omit dummy npc-secops-1"
+    );
+
+    // 2. Seed a stale prior NPC token + stale combat tracker position inside a south room (1, 12)
+    //    and stale ranged_distance_m = 15.
+    let _ = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-sim-rst-1/map/move")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::MoveMapTokenRequest {
+                    entity_id: "npc-old-lookout".to_string(),
+                    label: Some("Old Lookout".to_string()),
+                    to_x: 15,
+                    to_y: 7,
+                    ..Default::default()
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+
+    state
+        .auth
+        .update_session_combat_tracker(
+            "ep-sim-rst-1",
+            satya_schema::UpdateCombatTrackerRequest {
+                combat_active: Some(true),
+                entity_id: Some(p1_auth.user_id.clone()),
+                grid_x: Some(1),
+                grid_y: Some(12),
+                table: satya_schema::CombatTableContext {
+                    combat_mode: Some("ranged".to_string()),
+                    ranged_distance_m: Some(15),
+                    ranged_cover_mod: Some(4),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    // 3. Launch Melee Sim with reset_non_player_combatants = true.
+    let sim_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/sessions/ep-sim-rst-1/combat")
+            .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::UpdateCombatTrackerRequest {
+                    tick_delta: Some(0),
+                    combat_active: Some(true),
+                    entity_id: Some("npc_kira_sim".to_string()),
+                    active_stance: Some("PROBE".to_string()),
+                    next_action_tick: Some(5),
+                    zone_label: Some("Pocket Exchange (1.5m)".to_string()),
+                    table: satya_schema::CombatTableContext {
+                        combat_mode: Some("melee".to_string()),
+                        measure_band: Some("pocket".to_string()),
+                        ..Default::default()
+                    },
+                    reset_non_player_combatants: true,
+                    ..Default::default()
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(sim_resp.status(), axum::http::StatusCode::OK);
+    let sim_tracker: satya_schema::CombatTrackerState = serde_json::from_slice(
+        &axum::body::to_bytes(sim_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sim_tracker.table.combat_mode.as_deref(), Some("melee"));
+    assert_eq!(sim_tracker.table.ranged_distance_m, None);
+    assert_eq!(sim_tracker.table.ranged_cover_mod, None);
+    assert!(
+        !sim_tracker
+            .combatants
+            .iter()
+            .any(|c| c.entity_id == "npc-old-lookout")
+    );
+
+    let (ctx_after, _) = state
+        .auth
+        .get_session_gm_context("ep-sim-rst-1")
+        .await
+        .unwrap();
+    let map_after = ctx_after.active_map.unwrap();
+    assert!(
+        !map_after.tokens.iter().any(|t| t.entity_id == "npc-old-lookout"),
+        "stale non-player token must be removed on reset_non_player_combatants"
+    );
+    let p_tok = map_after
+        .tokens
+        .iter()
+        .find(|t| t.entity_id == p1_auth.user_id)
+        .unwrap();
+    let o_tok = map_after
+        .tokens
+        .iter()
+        .find(|t| t.entity_id == "npc_kira_sim")
+        .unwrap();
+    let p_pos = map_after.token_pos_m(p_tok);
+    let o_pos = map_after.token_pos_m(o_tok);
+    let scene = satya_maps::tactical_map::TacticalSceneView::from_map(&map_after);
+    let los = satya_maps::tactical_map::evaluate_los_continuous(&scene, p_pos, o_pos);
+    assert!(los.has_los, "sim opponent must spawn with clear LoS to player");
+    assert!(
+        los.distance_m <= 3.0,
+        "melee pocket opponent should be close, got {}m",
+        los.distance_m
+    );
+
+    // 4. GM service remove_entity_id prunes npc_kira_sim from both combat tracker and map.
+    let gm_svc_tok = satya_signaling::gm_api::resolve_effective_gm_service_token(state).unwrap();
+    let rm_resp = tower::ServiceExt::oneshot(
+        app.clone(),
+        axum::http::Request::builder()
+            .method("POST")
+            .uri("/api/gm/sessions/ep-sim-rst-1/combat")
+            .header("Authorization", format!("Bearer {gm_svc_tok}"))
+            .header("Content-Type", "application/json")
+            .body(axum::body::Body::from(
+                serde_json::to_vec(&satya_schema::UpdateCombatTrackerRequest {
+                    remove_entity_id: Some("npc_kira_sim".to_string()),
+                    ..Default::default()
+                })
+                .unwrap(),
+            ))
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(rm_resp.status(), axum::http::StatusCode::OK);
+    let rm_tracker: satya_schema::CombatTrackerState = serde_json::from_slice(
+        &axum::body::to_bytes(rm_resp.into_body(), 256 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !rm_tracker
+            .combatants
+            .iter()
+            .any(|c| c.entity_id == "npc_kira_sim")
+    );
+    let (ctx_final, _) = state
+        .auth
+        .get_session_gm_context("ep-sim-rst-1")
+        .await
+        .unwrap();
+    assert!(
+        !ctx_final
+            .active_map
+            .unwrap()
+            .tokens
+            .iter()
+            .any(|t| t.entity_id == "npc_kira_sim")
+    );
+}

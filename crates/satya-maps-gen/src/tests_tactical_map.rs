@@ -3171,6 +3171,66 @@ fn urban_cqb_alley_and_parking_garage_invariants() {
 }
 
 #[test]
+fn clear_los_opponent_spawn_on_urban_back_alley_has_unobstructed_sightlines() {
+    use crate::tactical_map::build_procedural_map_request;
+    use satya_maps_core::tactical_map_ops::{
+        find_clear_los_opponent_spawn_cm, find_unblocked_spawn_pos_cm,
+    };
+
+    let map = build_procedural_map_request(
+        "alley-los-test",
+        SectorPreset::UrbanBackAlley,
+        Some("Alley LoS"),
+        20,
+        14,
+        42,
+    );
+    let (px_cm, py_cm) = find_unblocked_spawn_pos_cm(&map, 250, 750, &[]);
+    let occupied = vec![(px_cm as f32 / 100.0, py_cm as f32 / 100.0)];
+
+    // Melee ~1.5m spawn
+    let (mx_cm, my_cm) = find_clear_los_opponent_spawn_cm(
+        &map,
+        (px_cm, py_cm),
+        (px_cm + 200, py_cm),
+        1.5,
+        &occupied,
+    );
+    let scene = TacticalSceneView::from_map(&map);
+    let melee_los = evaluate_los_continuous(
+        &scene,
+        (px_cm as f32 / 100.0, py_cm as f32 / 100.0),
+        (mx_cm as f32 / 100.0, my_cm as f32 / 100.0),
+    );
+    assert!(melee_los.has_los, "melee opponent must have clear LoS");
+    assert!(
+        melee_los.distance_m <= 3.0,
+        "melee opponent distance {}m too far",
+        melee_los.distance_m
+    );
+
+    // Ranged ~12m spawn
+    let (rx_cm, ry_cm) = find_clear_los_opponent_spawn_cm(
+        &map,
+        (px_cm, py_cm),
+        (px_cm + 1200, py_cm),
+        12.0,
+        &occupied,
+    );
+    let ranged_los = evaluate_los_continuous(
+        &scene,
+        (px_cm as f32 / 100.0, py_cm as f32 / 100.0),
+        (rx_cm as f32 / 100.0, ry_cm as f32 / 100.0),
+    );
+    assert!(ranged_los.has_los, "ranged opponent must have LoS");
+    assert!(
+        ranged_los.distance_m >= 6.0,
+        "ranged opponent distance {}m unexpectedly short",
+        ranged_los.distance_m
+    );
+}
+
+#[test]
 fn all_presets_expose_every_emitted_surface_kind_and_keep_street_props_off_asphalt() {
     use crate::map_surface_queries::PreparedSurfaceGrid;
     use std::collections::HashSet;

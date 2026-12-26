@@ -285,6 +285,8 @@ macro_rules! for_all_window_callbacks {
             "satyaSpawnMapTokenNow" => satya_spawn_map_token_now(),
             "satyaToggleMapClickPlaceMode" => satya_toggle_map_click_place_mode(),
             "satyaRemoveSelectedMapToken" => satya_remove_selected_map_token(),
+            "satyaSelectMapTokenById" => satya_select_map_token_by_id(String),
+            "satyaRemoveMapTokenById" => satya_remove_map_token_by_id(String),
             "satyaPlaceNpcOnBattlemap" => satya_place_npc_on_battlemap(String),
             "satyaTargetMapTokenInCombat" => satya_target_map_token_in_combat(String),
             "satyaApplyMapCoverToRoller" => satya_apply_map_cover_to_roller(),

@@ -4,12 +4,15 @@
 use std::collections::{BTreeSet, HashSet};
 
 use chrono::Utc;
-use satya_maps_core::sync_combatants_onto_tactical_map;
+use satya_maps_core::{
+    find_clear_los_opponent_spawn_cm, find_unblocked_spawn_pos_cm, is_spawn_point_free,
+    sync_combatants_onto_tactical_map,
+};
 use satya_schema::{
     CharacterSheetRecord, CombatStance, CombatTrackerState, CombatantTickEntry, GmDocumentRecord,
     GmDocumentSource, GmMapUpdateRequest, GmMemoryCategory, GmMemoryNoteRecord, MessageVisibility,
-    Participant, ParticipantKind, UpdateCombatTrackerRequest, UpsertGmMemoryRequest,
-    is_campaign_default_id,
+    Participant, ParticipantKind, TokenPlacement, TokenStanceKind, TokenVisualSpec,
+    UpdateCombatTrackerRequest, UpsertGmMemoryRequest, is_campaign_default_id,
 };
 use sqlx::{Row, SqlitePool};
 use uuid::Uuid;
@@ -1238,6 +1241,172 @@ impl AuthAndSessionManager {
                 .get_mut(sid)
                 .ok_or_else(|| StoreError::NotFound(format!("Session '{sid}' does not exist")))?;
             let is_condition_only_update = req.is_condition_only();
+            let mut opponent_spawn_override_cm: Option<(i32, i32)> = None;
+            if req.reset_non_player_combatants {
+                let active_players: Vec<Participant> = session
+                    .roster
+                    .values()
+                    .filter(|p| p.role.is_player_actor())
+                    .cloned()
+                    .collect();
+                let player_ids: HashSet<String> =
+                    active_players.iter().map(|p| p.user_id.clone()).collect();
+                session
+                    .combat_tracker
+                    .combatants
+                    .retain(|c| player_ids.contains(&c.entity_id));
+                for p in &active_players {
+                    Self::sync_combatant_into_tracker(&mut session.combat_tracker, p);
+                }
+
+                if let Some(map) = session.active_map.as_mut() {
+                    let cell_cm = map.cell_size_cm.max(25);
+                    let mid_y = (map.grid_height / 2).max(1);
+                    map.tokens.retain(|t| player_ids.contains(&t.entity_id));
+                    map.token_visuals
+                        .retain(|v| player_ids.contains(&v.entity_id));
+
+                    let mut occupied_m: Vec<(f32, f32)> = Vec::new();
+                    for (idx, comb) in session.combat_tracker.combatants.iter_mut().enumerate() {
+                        let pref_y =
+                            (mid_y - 2 + (idx as i32) * 2).clamp(1, (map.grid_height - 2).max(1));
+                        let pref_x_cm = 2 * cell_cm + cell_cm / 2;
+                        let pref_y_cm = pref_y * cell_cm + cell_cm / 2;
+                        let existing_cm = map
+                            .tokens
+                            .iter()
+                            .find(|t| t.entity_id == comb.entity_id)
+                            .map(|t| map.token_pos_cm(t));
+                        let (px_cm, py_cm) = match existing_cm {
+                            Some((ex_cm, ey_cm))
+                                if is_spawn_point_free(
+                                    map,
+                                    ex_cm as f32 / 100.0,
+                                    ey_cm as f32 / 100.0,
+                                    &occupied_m,
+                                ) =>
+                            {
+                                (ex_cm, ey_cm)
+                            }
+                            _ => find_unblocked_spawn_pos_cm(
+                                map,
+                                pref_x_cm,
+                                pref_y_cm,
+                                &occupied_m,
+                            ),
+                        };
+                        occupied_m.push((px_cm as f32 / 100.0, py_cm as f32 / 100.0));
+                        let gx = (px_cm / cell_cm).clamp(0, (map.grid_width - 1).max(0));
+                        let gy = (py_cm / cell_cm).clamp(0, (map.grid_height - 1).max(0));
+                        if let Some(tok) =
+                            map.tokens.iter_mut().find(|t| t.entity_id == comb.entity_id)
+                        {
+                            tok.x = gx;
+                            tok.y = gy;
+                        } else {
+                            map.tokens.push(TokenPlacement {
+                                entity_id: comb.entity_id.clone(),
+                                label: comb.display_name.clone(),
+                                x: gx,
+                                y: gy,
+                                visibility: MessageVisibility::Public,
+                            });
+                        }
+                        map.set_token_pos_cm(&comb.entity_id, px_cm, py_cm);
+
+                        comb.grid_x = Some(gx);
+                        comb.grid_y = Some(gy);
+                        comb.active_stance = None;
+                        comb.zone_label = None;
+                        comb.engaged_opponent_ids.clear();
+                        comb.selected_target_ids.clear();
+                        comb.tactical = Default::default();
+                        comb.next_action_tick = satya_engine_core::compute_starting_tick(
+                            comb.ooda_score,
+                            0,
+                            0,
+                            comb.ooda_score + 1,
+                            12,
+                        ) as u32;
+                    }
+
+                    if let Some(ref eid) = req.entity_id
+                        && !player_ids.contains(eid)
+                    {
+                        let anchor_cm = map
+                            .tokens
+                            .first()
+                            .map(|t| map.token_pos_cm(t))
+                            .unwrap_or((
+                                (map.grid_width / 3).max(1) * cell_cm + cell_cm / 2,
+                                mid_y * cell_cm + cell_cm / 2,
+                            ));
+                        let max_dim_m = (map.grid_width.max(map.grid_height) as f32 - 3.0).max(4.0);
+                        let target_dist_m = if let Some(r_m) = req.table.ranged_distance_m {
+                            (r_m as f32).clamp(4.0, max_dim_m)
+                        } else {
+                            match req.table.measure_band.as_deref() {
+                                Some("clinch") => 1.0,
+                                Some("outer_edge") => 3.0,
+                                _ => 1.5,
+                            }
+                        };
+                        let preferred_cm = match (req.grid_x, req.grid_y) {
+                            (Some(gx), Some(gy)) => (
+                                gx.clamp(0, (map.grid_width - 1).max(0)) * cell_cm + cell_cm / 2,
+                                gy.clamp(0, (map.grid_height - 1).max(0)) * cell_cm + cell_cm / 2,
+                            ),
+                            _ => (
+                                anchor_cm.0 + (target_dist_m * 100.0).round() as i32,
+                                anchor_cm.1,
+                            ),
+                        };
+                        let (ox_cm, oy_cm) = find_clear_los_opponent_spawn_cm(
+                            map,
+                            anchor_cm,
+                            preferred_cm,
+                            target_dist_m,
+                            &occupied_m,
+                        );
+                        let ogx = (ox_cm / cell_cm).clamp(0, (map.grid_width - 1).max(0));
+                        let ogy = (oy_cm / cell_cm).clamp(0, (map.grid_height - 1).max(0));
+                        let opp_label = match req.zone_label.as_deref() {
+                            Some(z) if !z.is_empty() => format!("{eid} [{z}]"),
+                            _ => eid.clone(),
+                        };
+                        map.tokens.push(TokenPlacement {
+                            entity_id: eid.clone(),
+                            label: opp_label,
+                            x: ogx,
+                            y: ogy,
+                            visibility: MessageVisibility::Public,
+                        });
+                        map.token_visuals.push(TokenVisualSpec {
+                            entity_id: eid.clone(),
+                            model_preset: "secops_sentry".to_string(),
+                            color_hex: "#f87171".to_string(),
+                            facing_deg: 270,
+                            elevation_cm: map.floor_elevation_cm(map.active_floor),
+                            floor_index: map.active_floor,
+                            stance_pose: TokenStanceKind::Standing,
+                            portrait_url: None,
+                            pos_x_cm: Some(ox_cm),
+                            pos_y_cm: Some(oy_cm),
+                        });
+                        opponent_spawn_override_cm = Some((ox_cm, oy_cm));
+                    }
+                }
+            }
+            if let Some(ref rem_raw) = req.remove_entity_id {
+                let rem_id = rem_raw.trim();
+                if !rem_id.is_empty() {
+                    Self::prune_non_player_combatant_from_session(session, rem_id);
+                    if let Some(map) = session.active_map.as_mut() {
+                        map.tokens.retain(|t| t.entity_id != rem_id);
+                        map.token_visuals.retain(|v| v.entity_id != rem_id);
+                    }
+                }
+            }
             if let Some(ref eid) = req.entity_id
                 && !session
                     .combat_tracker
@@ -1315,6 +1484,20 @@ impl AuthAndSessionManager {
                     let ooda = (12 - idx).clamp(8, 16);
                     let start_tick =
                         satya_engine_core::compute_starting_tick(ooda, 0, 0, ooda + 1, 12) as u32;
+                    let (spawn_gx, spawn_gy) = if let Some((ox_cm, oy_cm)) =
+                        opponent_spawn_override_cm
+                    {
+                        let cell_cm = session
+                            .active_map
+                            .as_ref()
+                            .map_or(100, |m| m.cell_size_cm.max(25));
+                        (Some(ox_cm / cell_cm), Some(oy_cm / cell_cm))
+                    } else {
+                        (
+                            req.grid_x.or(Some(12 - (idx % 3) * 2)),
+                            req.grid_y.or(Some(5 + (idx / 3) * 2)),
+                        )
+                    };
                     tracker.combatants.push(CombatantTickEntry {
                         entity_id: eid.clone(),
                         display_name: eid.clone(),
@@ -1329,8 +1512,8 @@ impl AuthAndSessionManager {
                             .or_else(|| Some(CombatStance::Stability.as_str().to_string())),
                         fatigue_level: req.fatigue_level.unwrap_or(0).max(0),
                         wound_shock: req.wound_shock.unwrap_or(0).max(0),
-                        grid_x: req.grid_x.or(Some(12 - (idx % 3) * 2)),
-                        grid_y: req.grid_y.or(Some(5 + (idx / 3) * 2)),
+                        grid_x: spawn_gx,
+                        grid_y: spawn_gy,
                         zone_label: req
                             .zone_label
                             .clone()
@@ -1363,6 +1546,106 @@ impl AuthAndSessionManager {
         self.persist_combat_tracker_to_db(sid, &updated).await;
 
         Ok(updated)
+    }
+
+    /// Syncs `grid_x`/`grid_y` of existing [`CombatTrackerState`] combatants to match `map.tokens`
+    /// after procedural map regeneration so stale coordinates from an earlier board do not persist.
+    pub async fn sync_combat_tracker_positions_from_map(
+        &self,
+        session_id: &str,
+        map: &GmMapUpdateRequest,
+    ) {
+        let sid = session_id.trim();
+        let maybe_updated = {
+            let mut guard = self.sessions.write().await;
+            let Some(session) = guard.get_mut(sid) else {
+                return;
+            };
+            let mut changed = false;
+            for comb in &mut session.combat_tracker.combatants {
+                if let Some(tok) = map.tokens.iter().find(|t| t.entity_id == comb.entity_id)
+                    && (comb.grid_x != Some(tok.x) || comb.grid_y != Some(tok.y))
+                {
+                    comb.grid_x = Some(tok.x);
+                    comb.grid_y = Some(tok.y);
+                    changed = true;
+                }
+            }
+            if changed {
+                session.combat_tracker.updated_at_us = Utc::now().timestamp_micros();
+                Some(session.combat_tracker.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(updated) = maybe_updated {
+            self.persist_combat_tracker_to_db(sid, &updated).await;
+        }
+    }
+
+    fn prune_non_player_combatant_from_session(
+        session: &mut ProtectedSession,
+        target_id: &str,
+    ) -> bool {
+        let is_player = session
+            .roster
+            .get(target_id)
+            .is_some_and(|p| p.role.is_player_actor());
+        if is_player {
+            return false;
+        }
+        let before_len = session.combat_tracker.combatants.len();
+        session
+            .combat_tracker
+            .combatants
+            .retain(|c| c.entity_id != target_id);
+        let mut changed = session.combat_tracker.combatants.len() != before_len;
+        for comb in &mut session.combat_tracker.combatants {
+            if comb.tactical.primary_target_id.as_deref() == Some(target_id) {
+                comb.tactical.primary_target_id = None;
+                changed = true;
+            }
+            let e_before = comb.engaged_opponent_ids.len();
+            comb.engaged_opponent_ids.retain(|id| id != target_id);
+            if comb.engaged_opponent_ids.len() != e_before {
+                changed = true;
+            }
+            let s_before = comb.selected_target_ids.len();
+            comb.selected_target_ids.retain(|id| id != target_id);
+            if comb.selected_target_ids.len() != s_before {
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Removes `entity_id` from [`CombatTrackerState`] when it is not an active player actor
+    /// and scrubs stale target references so a deleted miniature does not respawn on later syncs.
+    pub async fn remove_non_player_combatant_from_tracker(
+        &self,
+        session_id: &str,
+        entity_id: &str,
+    ) {
+        let sid = session_id.trim();
+        let target_id = entity_id.trim();
+        if target_id.is_empty() {
+            return;
+        }
+        let maybe_updated = {
+            let mut guard = self.sessions.write().await;
+            let Some(session) = guard.get_mut(sid) else {
+                return;
+            };
+            if Self::prune_non_player_combatant_from_session(session, target_id) {
+                session.combat_tracker.updated_at_us = Utc::now().timestamp_micros();
+                Some(session.combat_tracker.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(updated) = maybe_updated {
+            self.persist_combat_tracker_to_db(sid, &updated).await;
+        }
     }
 
     /// Loads player [`CharacterSheetRecord`]s from SQLite bound to participants in `roster`,

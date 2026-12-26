@@ -572,31 +572,33 @@ async fn handle_generate_procedural_map(
                 pos_y_cm: Some(sy_cm),
             });
         }
-        let (hx_cm, hy_cm) = find_unblocked_spawn_pos_cm(
-            &map,
-            (width - 3) * cell_cm + cell_cm / 2,
-            mid_y * cell_cm + cell_cm / 2,
-            &occupied_m,
-        );
-        map.tokens.push(TokenPlacement {
-            entity_id: "npc-secops-1".to_string(),
-            label: pack_defaults.hostile_token_label,
-            x: (hx_cm / cell_cm).clamp(0, width - 1),
-            y: (hy_cm / cell_cm).clamp(0, height - 1),
-            visibility: MessageVisibility::Public,
-        });
-        map.token_visuals.push(TokenVisualSpec {
-            entity_id: "npc-secops-1".to_string(),
-            model_preset: "secops_sentry".to_string(),
-            color_hex: "#f87171".to_string(),
-            facing_deg: 270,
-            elevation_cm: map.floor_elevation_cm(map.active_floor),
-            floor_index: map.active_floor,
-            stance_pose: TokenStanceKind::Standing,
-            portrait_url: None,
-            pos_x_cm: Some(hx_cm),
-            pos_y_cm: Some(hy_cm),
-        });
+        if req.populate_default_hostile {
+            let (hx_cm, hy_cm) = find_unblocked_spawn_pos_cm(
+                &map,
+                (width - 3) * cell_cm + cell_cm / 2,
+                mid_y * cell_cm + cell_cm / 2,
+                &occupied_m,
+            );
+            map.tokens.push(TokenPlacement {
+                entity_id: "npc-secops-1".to_string(),
+                label: pack_defaults.hostile_token_label,
+                x: (hx_cm / cell_cm).clamp(0, width - 1),
+                y: (hy_cm / cell_cm).clamp(0, height - 1),
+                visibility: MessageVisibility::Public,
+            });
+            map.token_visuals.push(TokenVisualSpec {
+                entity_id: "npc-secops-1".to_string(),
+                model_preset: "secops_sentry".to_string(),
+                color_hex: "#f87171".to_string(),
+                facing_deg: 270,
+                elevation_cm: map.floor_elevation_cm(map.active_floor),
+                floor_index: map.active_floor,
+                stance_pose: TokenStanceKind::Standing,
+                portrait_url: None,
+                pos_x_cm: Some(hx_cm),
+                pos_y_cm: Some(hy_cm),
+            });
+        }
     } else if let Some(prev) = auth_ctx.ctx.active_map.as_ref() {
         let mut occupied_m: Vec<(f32, f32)> = Vec::new();
         map.token_visuals = prev.token_visuals.clone();
@@ -617,7 +619,15 @@ async fn handle_generate_procedural_map(
     } else {
         CanvasEventType::MapGenerated
     };
-    finish_map_edit(auth_ctx, ev_type, map).await
+    let resp = finish_map_edit(auth_ctx, ev_type, map.clone()).await?;
+    if req.populate_roster_tokens {
+        auth_ctx
+            .state
+            .auth
+            .sync_combat_tracker_positions_from_map(auth_ctx.session_id, &map)
+            .await;
+    }
+    Ok(resp)
 }
 
 /// Generates a procedural `1.0m` tactical sector map or edits/toggles a wall edge, prop, or legacy cell

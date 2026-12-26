@@ -339,3 +339,206 @@ def test_sync_scenario_director_hydrates_scoped_memory_id() -> None:
         assert hydrated["combat_beat_interval_sec"] == 90.0
     finally:
         reset_session_scenario_director(sid)
+
+
+def test_melee_sim_npc_prefers_melee_respects_los_and_closes_distance() -> None:
+    from satya_ml.ai_gm.maps import (
+        clear_session_map_caches,
+        ensure_or_sync_procedural_tactical_map_stub,
+        generate_tactical_map,
+        get_session_map,
+        remove_map_token,
+        set_session_map,
+    )
+    from satya_ml.ai_gm.party_coordinator import execute_ready_npc_actions
+
+    sid = "dir-melee-los-sim-1"
+    reset_session_scenario_director(sid)
+    reset_session_npcs(sid)
+    clear_session_map_caches(sid)
+    try:
+        configure_scenario_director.invoke(
+            {"session_id": sid, "flow_mode": "melee_combat_sim"}
+        )
+        # Generate an urban_back_alley 20x14 map; player at (1, 12) inside enclosed south room,
+        # NPC Kira at (4, 7) in the open alley -> brick wall blocks LoS!
+        map_state = generate_tactical_map.invoke(
+            {
+                "session_id": sid,
+                "theme": "urban_back_alley",
+                "width": 20,
+                "height": 14,
+                "seed": 42,
+                "initial_tokens": [
+                    {
+                        "entity_id": "u-sean",
+                        "label": "Sean",
+                        "pos_x_cm": 150,
+                        "pos_y_cm": 1250,
+                        "color_hex": "#38bdf8",
+                    },
+                    {
+                        "entity_id": "npc_kira",
+                        "label": "Kira Solis",
+                        "pos_x_cm": 450,
+                        "pos_y_cm": 750,
+                        "color_hex": "#f87171",
+                    },
+                    {
+                        "entity_id": "npc-secops-1",
+                        "label": "DAISE Tactical Agent",
+                        "pos_x_cm": 1750,
+                        "pos_y_cm": 750,
+                        "color_hex": "#f87171",
+                    },
+                ],
+            }
+        )
+        set_session_map(sid, map_state)
+
+        # Tied ranged & melee skills (N=4) -> previously triggered snap_shot!
+        kira_profile: dict[str, Any] = {
+            "npc_id": "npc_kira",
+            "name": "Kira Solis",
+            "combat_stance": "STABILITY",
+            "morale_state": "steady",
+            "skills": {
+                "pistols_handguns": 4,
+                "brawling_unarmed_striking": 4,
+                "hand_striking": 4,
+            },
+            "gm_character": {"characteristics": {"dex": 13, "for_stat": 13, "spd": 13}},
+        }
+        roster = [{"user_id": "u-sean", "display_name": "Sean", "role": "PLAYER", "is_active": True}]
+        tracker_blocked = {
+            "combat_active": True,
+            "tick": 5,
+            "combat_mode": "melee",
+            "combatants": [
+                {"entity_id": "u-sean", "display_name": "Sean", "next_action_tick": 7, "grid_x": 1, "grid_y": 12},
+                {
+                    "entity_id": "npc_kira",
+                    "display_name": "Kira Solis",
+                    "role_or_faction": "NPC",
+                    "next_action_tick": 5,
+                    "grid_x": 4,
+                    "grid_y": 7,
+                    "active_stance": "PROBE",
+                },
+            ],
+        }
+        set_session_combat_tracker(sid, tracker_blocked)
+
+        res_blocked = execute_ready_npc_actions(
+            session_id=sid,
+            operating_mode="solo_co_gm",
+            roster=roster,
+            combat_tracker=tracker_blocked,
+            active_npcs={"npc_kira": kira_profile},
+            is_ooc=False,
+            flow_mode="melee_combat_sim",
+        )
+        assert len(res_blocked["npc_turn_summaries"]) == 1
+        s_blocked = res_blocked["npc_turn_summaries"][0]
+        assert s_blocked["combat_technique"] != "snap_shot"
+        assert s_blocked["degree_of_success"] in {"REPOSITIONED_FOR_LOS", "NO_LOS_HOLD_POSITION"}
+
+        # Move Sean into the open alley at (2, 7) and place Kira at (8, 7) (6m away, clear LoS).
+        # Because distance > 2.5m and Melee mode is active, Kira must close distance instead of shooting!
+        cur_map = get_session_map(sid)
+        assert cur_map is not None
+        for tok in cur_map["tokens"]:
+            if tok["entity_id"] == "u-sean":
+                tok["pos_x_cm"], tok["pos_y_cm"], tok["grid_x"], tok["grid_y"], tok["x"], tok["y"] = 250, 750, 2, 7, 2, 7
+            elif tok["entity_id"] == "npc_kira":
+                tok["pos_x_cm"], tok["pos_y_cm"], tok["grid_x"], tok["grid_y"], tok["x"], tok["y"] = 850, 750, 8, 7, 8, 7
+        set_session_map(sid, cur_map)
+
+        # Verify ensure_or_sync_procedural_tactical_map_stub refuses to overwrite Sean into colliding wall/prop cell (1, 12)
+        synced = ensure_or_sync_procedural_tactical_map_stub(
+            sid,
+            combatants=[{"entity_id": "u-sean", "display_name": "Sean", "grid_x": 0, "grid_y": 0}],
+        )
+        sean_tok_after_sync = next(t for t in synced["tokens"] if t["entity_id"] == "u-sean")
+        assert sean_tok_after_sync["grid_x"] == 2 and sean_tok_after_sync["grid_y"] == 7
+
+        tracker_far = {
+            "combat_active": True,
+            "tick": 5,
+            "combat_mode": "melee",
+            "combatants": [
+                {"entity_id": "u-sean", "display_name": "Sean", "next_action_tick": 9, "grid_x": 2, "grid_y": 7},
+                {
+                    "entity_id": "npc_kira",
+                    "display_name": "Kira Solis",
+                    "role_or_faction": "NPC",
+                    "next_action_tick": 5,
+                    "grid_x": 8,
+                    "grid_y": 7,
+                    "active_stance": "PROBE",
+                },
+            ],
+        }
+        set_session_combat_tracker(sid, tracker_far)
+        res_far = execute_ready_npc_actions(
+            session_id=sid,
+            operating_mode="solo_co_gm",
+            roster=roster,
+            combat_tracker=tracker_far,
+            active_npcs={"npc_kira": kira_profile},
+            is_ooc=False,
+            flow_mode="melee_combat_sim",
+        )
+        s_far = res_far["npc_turn_summaries"][0]
+        assert s_far["degree_of_success"] == "CLOSED_DISTANCE_FOR_MELEE"
+        assert s_far["combat_technique"] in {"probe", "thrust", "parry"}
+
+        # Place Kira within 2.0m melee reach -> executes melee technique (not snap_shot!)
+        cur_map = get_session_map(sid)
+        assert cur_map is not None
+        for tok in cur_map["tokens"]:
+            if tok["entity_id"] == "npc_kira":
+                tok["pos_x_cm"], tok["pos_y_cm"], tok["grid_x"], tok["grid_y"], tok["x"], tok["y"] = 450, 750, 4, 7, 4, 7
+        set_session_map(sid, cur_map)
+        tracker_close = {
+            "combat_active": True,
+            "tick": 5,
+            "combat_mode": "melee",
+            "combatants": [
+                {"entity_id": "u-sean", "display_name": "Sean", "next_action_tick": 9, "grid_x": 2, "grid_y": 7},
+                {
+                    "entity_id": "npc_kira",
+                    "display_name": "Kira Solis",
+                    "role_or_faction": "NPC",
+                    "next_action_tick": 5,
+                    "grid_x": 4,
+                    "grid_y": 7,
+                    "active_stance": "PROBE",
+                },
+            ],
+        }
+        set_session_combat_tracker(sid, tracker_close)
+        res_close = execute_ready_npc_actions(
+            session_id=sid,
+            operating_mode="solo_co_gm",
+            roster=roster,
+            combat_tracker=tracker_close,
+            active_npcs={"npc_kira": kira_profile},
+            is_ooc=False,
+            flow_mode="melee_combat_sim",
+        )
+        s_close = res_close["npc_turn_summaries"][0]
+        assert s_close["combat_technique"] in {"probe", "thrust", "parry"}
+        assert s_close["skill_name"] in {"brawling_unarmed_striking", "hand_striking"}
+
+        # AI GM remove_map_token removes stray token and prunes non-player tracker entry
+        rm_res = remove_map_token.invoke({"session_id": sid, "token_id": "npc_kira"})
+        assert rm_res["status"] == "removed"
+        assert rm_res["removed_entity_id"] == "npc_kira"
+        after_map = get_session_map(sid)
+        assert after_map is not None
+        assert not any(t["entity_id"] == "npc_kira" for t in after_map["tokens"])
+    finally:
+        reset_session_scenario_director(sid)
+        reset_session_npcs(sid)
+        clear_session_map_caches(sid)
