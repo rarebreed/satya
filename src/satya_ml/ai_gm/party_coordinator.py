@@ -21,7 +21,7 @@ from typing import Any, Final, Literal, TypedDict
 from satya_py import awakened as _awakened, maps as _maps
 from satya_py.enums import CombatStance, McpServerTier, normalize_combat_stance
 
-from satya_ml.ai_gm.telemetry import build_tool_invocation_record
+from satya_ml.telemetry import build_tool_invocation_record
 from satya_ml.ai_gm.tools import (
     advance_combat_tracker,
     get_session_combat_tracker,
@@ -804,6 +804,81 @@ def _pick_npc_reachable_advance_cm(
     return None
 
 
+def _attempt_npc_tactical_move(
+    *,
+    move_map_token_fn: Any,
+    session_id: str,
+    map_state: dict[str, Any] | None,
+    eid: str,
+    spatial: dict[str, Any],
+    matched_prof: dict[str, Any],
+    control_c: int,
+    prefer_los: bool,
+    desired_stop_m: float,
+    success_degree: str,
+    hold_degree: str,
+    success_msg_fn: Any,
+    hold_msg: str,
+) -> tuple[dict[str, Any] | None, int | None, int | None, str, dict[str, Any]]:
+    """Advance an NPC toward target LoS or melee reach and return updated `(map_state, gx, gy, note, roll_res)`."""
+    chars = (matched_prof.get("gm_character") or {}).get("characteristics") or {}
+    spd_eff = int(chars.get("spd") or 10)
+    advance = (
+        _pick_npc_reachable_advance_cm(
+            map_state,
+            eid,
+            spatial["npc_pos"],
+            spatial["target_pos"],
+            prefer_los=prefer_los,
+            desired_stop_m=desired_stop_m,
+            spd_eff=spd_eff,
+        )
+        if map_state is not None and spatial["npc_pos"] and spatial["target_pos"]
+        else None
+    )
+    if advance is not None:
+        dest_x_cm, dest_y_cm, new_dist_m, new_has_los = advance
+        mv_res = move_map_token_fn.invoke(
+            {
+                "session_id": session_id,
+                "token_id": eid,
+                "to_x_cm": dest_x_cm,
+                "to_y_cm": dest_y_cm,
+            }
+        )
+        if isinstance(mv_res, dict) and not mv_res.get("error"):
+            moved_gx = dest_x_cm // 100
+            moved_gy = dest_y_cm // 100
+            return (
+                mv_res,
+                moved_gx,
+                moved_gy,
+                success_msg_fn(moved_gx, moved_gy, new_dist_m, new_has_los),
+                {
+                    "degree_of_success": success_degree,
+                    "successes_counted": 0,
+                    "signed_margin": 0,
+                    "effective_tn": 31 - control_c,
+                    "rolled_pairs": [],
+                    "non_attack_action": True,
+                },
+            )
+    return (
+        map_state,
+        None,
+        None,
+        hold_msg,
+        {
+            "degree_of_success": hold_degree,
+            "successes_counted": 0,
+            "signed_margin": 0,
+            "effective_tn": 31 - control_c,
+            "rolled_pairs": [],
+            "non_attack_action": True,
+        },
+    )
+
+
 def execute_ready_npc_actions(
     *,
     session_id: str,
@@ -997,72 +1072,24 @@ def execute_ready_npc_actions(
             elif spatial["evaluated"] and not spatial["has_los"]:
                 eff_tc = 4
                 next_tick = act_tick + eff_tc
-                chars = (matched_prof.get("gm_character") or {}).get("characteristics") or {}
-                spd_eff = int(chars.get("spd") or 10)
-                advance = (
-                    _pick_npc_reachable_advance_cm(
-                        map_state,
-                        eid,
-                        spatial["npc_pos"],
-                        spatial["target_pos"],
-                        prefer_los=True,
-                        desired_stop_m=1.5 if not is_ranged_tech else 6.0,
-                        spd_eff=spd_eff,
-                    )
-                    if map_state is not None and spatial["npc_pos"] and spatial["target_pos"]
-                    else None
+                map_state, moved_gx, moved_gy, movement_note, roll_res = _attempt_npc_tactical_move(
+                    move_map_token_fn=move_map_token,
+                    session_id=session_id,
+                    map_state=map_state,
+                    eid=eid,
+                    spatial=spatial,
+                    matched_prof=matched_prof,
+                    control_c=control_c,
+                    prefer_los=True,
+                    desired_stop_m=1.5 if not is_ranged_tech else 6.0,
+                    success_degree="REPOSITIONED_FOR_LOS",
+                    hold_degree="NO_LOS_HOLD_POSITION",
+                    success_msg_fn=lambda gx, gy, dist, has_los: (
+                        f"Blocked LoS (`{spatial['cover_grade']}`) prevented firing/striking; "
+                        f"advanced to `({gx}, {gy})` ({dist:.1f}m, {'clear LoS' if has_los else 'closing around cover'})."
+                    ),
+                    hold_msg=f"Blocked LoS (`{spatial['cover_grade']}`); held position with no sightline to target.",
                 )
-                if advance is not None:
-                    dest_x_cm, dest_y_cm, new_dist_m, new_has_los = advance
-                    mv_res = move_map_token.invoke(
-                        {
-                            "session_id": session_id,
-                            "token_id": eid,
-                            "to_x_cm": dest_x_cm,
-                            "to_y_cm": dest_y_cm,
-                        }
-                    )
-                    if isinstance(mv_res, dict) and not mv_res.get("error"):
-                        map_state = mv_res
-                        moved_gx = dest_x_cm // 100
-                        moved_gy = dest_y_cm // 100
-                        los_txt = "clear LoS" if new_has_los else "closing around cover"
-                        movement_note = (
-                            f"Blocked LoS (`{spatial['cover_grade']}`) prevented firing/striking; "
-                            f"advanced to `({moved_gx}, {moved_gy})` ({new_dist_m:.1f}m, {los_txt})."
-                        )
-                        roll_res = {
-                            "degree_of_success": "REPOSITIONED_FOR_LOS",
-                            "successes_counted": 0,
-                            "signed_margin": 0,
-                            "effective_tn": 31 - control_c,
-                            "rolled_pairs": [],
-                            "non_attack_action": True,
-                        }
-                    else:
-                        movement_note = (
-                            f"Blocked LoS (`{spatial['cover_grade']}`); held position with no sightline to target."
-                        )
-                        roll_res = {
-                            "degree_of_success": "NO_LOS_HOLD_POSITION",
-                            "successes_counted": 0,
-                            "signed_margin": 0,
-                            "effective_tn": 31 - control_c,
-                            "rolled_pairs": [],
-                            "non_attack_action": True,
-                        }
-                else:
-                    movement_note = (
-                        f"Blocked LoS (`{spatial['cover_grade']}`); held position with no sightline to target."
-                    )
-                    roll_res = {
-                        "degree_of_success": "NO_LOS_HOLD_POSITION",
-                        "successes_counted": 0,
-                        "signed_margin": 0,
-                        "effective_tn": 31 - control_c,
-                        "rolled_pairs": [],
-                        "non_attack_action": True,
-                    }
             elif (
                 spatial["evaluated"]
                 and not is_ranged_tech
@@ -1072,71 +1099,24 @@ def execute_ready_npc_actions(
                 eff_tc = 4
                 next_tick = act_tick + eff_tc
                 old_dist_m = float(spatial["distance_m"])
-                chars = (matched_prof.get("gm_character") or {}).get("characteristics") or {}
-                spd_eff = int(chars.get("spd") or 10)
-                advance = (
-                    _pick_npc_reachable_advance_cm(
-                        map_state,
-                        eid,
-                        spatial["npc_pos"],
-                        spatial["target_pos"],
-                        prefer_los=False,
-                        desired_stop_m=1.5,
-                        spd_eff=spd_eff,
-                    )
-                    if map_state is not None and spatial["npc_pos"] and spatial["target_pos"]
-                    else None
+                map_state, moved_gx, moved_gy, movement_note, roll_res = _attempt_npc_tactical_move(
+                    move_map_token_fn=move_map_token,
+                    session_id=session_id,
+                    map_state=map_state,
+                    eid=eid,
+                    spatial=spatial,
+                    matched_prof=matched_prof,
+                    control_c=control_c,
+                    prefer_los=False,
+                    desired_stop_m=1.5,
+                    success_degree="CLOSED_DISTANCE_FOR_MELEE",
+                    hold_degree="HELD_POSITION_OUT_OF_REACH",
+                    success_msg_fn=lambda gx, gy, dist, _has_los: (
+                        f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); "
+                        f"closed distance to `({gx}, {gy})` (`{dist:.1f}m`)."
+                    ),
+                    hold_msg=f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); held guard.",
                 )
-                if advance is not None:
-                    dest_x_cm, dest_y_cm, new_dist_m, _ = advance
-                    mv_res = move_map_token.invoke(
-                        {
-                            "session_id": session_id,
-                            "token_id": eid,
-                            "to_x_cm": dest_x_cm,
-                            "to_y_cm": dest_y_cm,
-                        }
-                    )
-                    if isinstance(mv_res, dict) and not mv_res.get("error"):
-                        map_state = mv_res
-                        moved_gx = dest_x_cm // 100
-                        moved_gy = dest_y_cm // 100
-                        movement_note = (
-                            f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); "
-                            f"closed distance to `({moved_gx}, {moved_gy})` (`{new_dist_m:.1f}m`)."
-                        )
-                        roll_res = {
-                            "degree_of_success": "CLOSED_DISTANCE_FOR_MELEE",
-                            "successes_counted": 0,
-                            "signed_margin": 0,
-                            "effective_tn": 31 - control_c,
-                            "rolled_pairs": [],
-                            "non_attack_action": True,
-                        }
-                    else:
-                        movement_note = (
-                            f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); held guard."
-                        )
-                        roll_res = {
-                            "degree_of_success": "HELD_POSITION_OUT_OF_REACH",
-                            "successes_counted": 0,
-                            "signed_margin": 0,
-                            "effective_tn": 31 - control_c,
-                            "rolled_pairs": [],
-                            "non_attack_action": True,
-                        }
-                else:
-                    movement_note = (
-                        f"Out of melee reach (`{old_dist_m:.1f}m > {MELEE_MAX_REACH_M:.1f}m`); held guard."
-                    )
-                    roll_res = {
-                        "degree_of_success": "HELD_POSITION_OUT_OF_REACH",
-                        "successes_counted": 0,
-                        "signed_margin": 0,
-                        "effective_tn": 31 - control_c,
-                        "rolled_pairs": [],
-                        "non_attack_action": True,
-                    }
             else:
                 cover_diff = int(spatial["recommended_delta_ext"]) if is_ranged_tech else 0
                 roll_args = {

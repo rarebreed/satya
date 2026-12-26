@@ -25,6 +25,7 @@ from satya_ml.ai_gm.tool_spec import (
     satya_gm_tool,
 )
 from satya_ml.campaign_config import get_active_campaign_pack_name, get_pack_starter_npcs
+from satya_ml.psyche_utils import extract_9axis_psyche_scores
 
 type FactionId = Literal["daise", "big_tech", "satyang", "humanitas_prima", "rogue_ai", "plutonomy"]
 type PsycheResolutionMode = Literal["dissonance", "conviction_surge", "drift_mark"]
@@ -165,23 +166,12 @@ def reset_social_and_world_state(session_id: str | None = None) -> None:
 
 def _parse_psyche_dict(raw_npc: dict[str, Any]) -> dict[str, int]:
     """Extract normalized `1..=20` 9-axis Psyche traits from an NPC or character dictionary."""
-    out = dict(_DEFAULT_PSYCHE)
-    for bucket_key in ("psyche", "characteristics", "psyche_traits"):
-        bucket = raw_npc.get(bucket_key)
-        if isinstance(bucket, dict):
-            for k, v in bucket.items():
-                lk = str(k).strip().lower()
-                if lk in out and isinstance(v, (int, float)):
-                    out[lk] = max(1, min(20, int(v)))
-    for k in list(out):
-        if k in raw_npc and isinstance(raw_npc[k], (int, float)):
-            out[k] = max(1, min(20, int(raw_npc[k])))
-    summary = raw_npc.get("psyche_summary")
-    if isinstance(summary, list):
-        for entry in summary:
-            for match in re.finditer(r"\b(OPN|SLF|BLG|AGG|EGO|CNF|EXT|TRS|CPS)(?:\s*[:=]\s*|\s+)(\d+)", str(entry), re.I):
-                out[match.group(1).lower()] = max(1, min(20, int(match.group(2))))
-    return out
+    return extract_9axis_psyche_scores(
+        raw_npc,
+        container_keys=("psyche", "characteristics", "psyche_traits"),
+        parse_top_level=True,
+        parse_summary=True,
+    )
 
 
 def _resolve_npc_profile(target_npc_id_or_name: str, session_id: str) -> dict[str, Any]:

@@ -1,13 +1,13 @@
 [package]
-name = "satya-py"
+name = "satya-py-maps"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "PyO3 Python bindings for satya-engine (2d20xN Cascade, Tactical Pool, Rules Book) and satya-schema (Avro Schema Registry & GDPR PII tools)."
+description = "PyO3 extension (satya_py._maps) for continuous metric tactical maps, LoS/cover, ballistics, and 2D texture/prop/token sprite catalogs."
 
 [lib]
-name = "satya_py"
+name = "satya_py_maps"
 crate-type = ["cdylib", "rlib"]
 
 [features]
@@ -16,11 +16,10 @@ extension-module = ["pyo3/extension-module"]
 
 [dependencies]
 pyo3.workspace = true
-satya-rules-book = { path = "../satya-rules-book" }
-satya-engine = { path = "../satya-engine" }
+satya-py-bridge = { path = "../satya-py-bridge" }
+satya-schema = { path = "../satya-schema" }
 satya-maps = { path = "../satya-maps" }
 satya-map-art = { path = "../satya-map-art" }
-satya-campaign = { path = "../satya-campaign" }
-satya-schema = { path = "../satya-schema" }
+satya-engine = { path = "../satya-engine" }
 serde.workspace = true
 serde_json.workspace = true

@@ -1,4 +1,4 @@
-"""Auto-generated PEP 484 type stubs for the compiled Rust ``satya_py._native`` PyO3 extension."""
+"""Auto-generated PEP 484 type stubs for the compiled Rust ``satya_py._core`` PyO3 extension."""
 
 from __future__ import annotations
 
@@ -117,6 +117,8 @@ class DistributionStats:
     std_dev: float
     skewness: float
     excess_kurtosis: float
+    @property
+    def bimodality_coefficient(self) -> float: ...
     def __repr__(self) -> str: ...
 
 class ExtendedProjectClock:
@@ -141,36 +143,11 @@ class ExtendedProjectStepResult:
     extra_material_pct: int
     is_completed: bool
 
-class RulesChapterDocument:
-    chapter_id: str
-    part: str
-    title: str
-    relative_path: str
-    description: str
-    headings: list[str]
-    markdown: str
-    rendered_html: str
-
-class RulesChapterSummary:
-    chapter_id: str
-    part: str
-    title: str
-    relative_path: str
-    description: str
-    headings: list[str]
-
-class RulesSearchHit:
-    chapter_id: str
-    chapter_title: str
-    relative_path: str
-    section_heading: str
-    snippet: str
-    score: int
-
 class SchemaRegistry:
     def __init__(self) -> None: ...
     def list_schemas(self) -> list[tuple[str, int, str]]: ...
     def extract_pii_manifest(self) -> str: ...
+    def extract_pii_manifest_dict(self) -> dict[str, Any]: ...
     def get_schema_json(self, subject: str, version: int) -> str: ...
     def extract_record_fields(
         self,
@@ -338,6 +315,8 @@ def exploding_pool_keep_highest_pmf(
     explode_min: int | None = None,
     max_explosions: int = 4,
 ) -> dict[int, float]: ...
+def list_wire_enum_codes(enum_name: str) -> list[str]: ...
+def list_wire_enum_names() -> list[str]: ...
 def median_gated_bimodal_pmf(
     pool_size: int,
     sides: int,
@@ -378,6 +357,7 @@ def resolve_task_gate_and_tools(
     tool_tier: str = "standard_kit",
     min_skill_n: int = 1,
 ) -> TaskGateResolution: ...
+def sarle_bimodal_threshold() -> float: ...
 def single_die_pmf(sides: int, negative: bool = False) -> dict[int, float]: ...
 def single_exploding_die_pmf(
     sides: int,
@@ -392,6 +372,7 @@ def sum_dice_pool_pmf(pos_dice: int, sides: int, neg_dice: int = 0) -> dict[int,
 # ---------------------------------------------------------------------------
 
 def build_martial_style(definition: Mapping[str, Any] | str) -> dict[str, Any]: ...
+def compute_character_tactical_envelope(character: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def compute_effective_melee_reach(
     hgt_m: float = 1.75,
     kin: int = 10,
@@ -571,158 +552,28 @@ def resolve_melee_wound(params: Mapping[str, Any] | str) -> dict[str, Any]: ...
 
 
 # ---------------------------------------------------------------------------
-# Canonical 24-chapter Rules Book catalog, search & Markdown rendering (`rules_book_py.rs`)
+# Canonical satya-schema DTO normalization, validation, config/SSRF & Avro schema registry (`schema_py.rs`)
 # ---------------------------------------------------------------------------
 
-def get_rules_chapter(chapter_id: str) -> RulesChapterDocument | None: ...
-def list_rules_chapters() -> list[RulesChapterSummary]: ...
-def render_rules_markdown_to_html(markdown: str) -> str: ...
-def search_rules_book(query: str, max_results: int = 5) -> list[RulesSearchHit]: ...
-
-
-# ---------------------------------------------------------------------------
-# Canonical satya-schema DTO normalization, validation, wire enums & Avro schema registry (`schema_py.rs`)
-# ---------------------------------------------------------------------------
-
+def apply_combat_tracker_update(tracker: Mapping[str, Any] | str, patch: Mapping[str, Any] | str) -> dict[str, Any]: ...
+def is_campaign_default_id(entity_id: str) -> bool: ...
 def list_schema_dto_names() -> list[str]: ...
-def list_wire_enum_codes(enum_name: str) -> list[str]: ...
-def list_wire_enum_names() -> list[str]: ...
+def load_ai_gm_config(path: str | None = None) -> dict[str, Any]: ...
 def normalize_character_sheet_record(raw: Mapping[str, Any] | str, index: int = 0) -> dict[str, Any]: ...
-def normalize_tactical_map(map_state: Mapping[str, Any] | str) -> dict[str, Any]: ...
+def normalize_combat_stance(raw: str | None = None, default: str = "STABILITY") -> str: ...
 def schema_default_record(dto_name: str) -> dict[str, Any]: ...
+def validate_provider_base_url(
+    provider: str,
+    raw_url: str,
+    default_ollama_url: str = "http://127.0.0.1:11434",
+    allowed_provider_base_urls: Sequence[str] | None = None,
+    allow_loopback_for_custom: bool = True,
+) -> tuple[bool, str]: ...
 def validate_schema_dto(dto_name: str, payload: Mapping[str, Any] | str) -> dict[str, Any]: ...
 
 
 # ---------------------------------------------------------------------------
-# Continuous metric tactical maps, LoS/cover, reachability, ballistics & spatial edits (`tactical_map_py.rs`)
-# ---------------------------------------------------------------------------
-
-def check_tactical_token_collision(
-    map_state: Mapping[str, Any] | str,
-    x_m: float,
-    y_m: float,
-    radius_m: float = 0.3,
-    floor_index: int | None = None,
-) -> bool: ...
-def compute_reachable_zone(
-    map_state: Mapping[str, Any] | str,
-    x_m: float,
-    y_m: float,
-    spd_eff: int = 10,
-    hgt_m: float = 1.75,
-    gait_code: str = "COMBAT_GLIDE",
-    tick_budget: int = 4,
-    floor_index: int | None = None,
-    exclude_entity_id: str | None = None,
-) -> dict[str, Any]: ...
-def continue_procedural_map(
-    map_state: Mapping[str, Any] | str,
-    direction: str,
-    seed: int | None = None,
-    preset_override: str | None = None,
-) -> dict[str, Any]: ...
-def edit_map_feature(
-    map_state: Mapping[str, Any] | str,
-    action: Mapping[str, Any] | str,
-    floor_index: int | None = None,
-) -> dict[str, Any]: ...
-def evaluate_ballistic_shot(
-    map_state: Mapping[str, Any] | str,
-    x1_m: float,
-    y1_m: float,
-    x2_m: float,
-    y2_m: float,
-    firearm_preset_id: str = "hk416_carbine_556",
-    net_successes: int = 0,
-    hit_frame_or_stud: bool = False,
-    floor_index: int | None = None,
-) -> dict[str, Any]: ...
-def evaluate_passive_perceptions(
-    map_state: Mapping[str, Any] | str,
-    moved_entity_id: str,
-    observers: Sequence[Any] | str,
-    pins: Sequence[Any] | str | None = None,
-) -> list[dict[str, Any]]: ...
-def evaluate_spatial_blast_and_breach(
-    map_state: Mapping[str, Any] | str,
-    x_m: float,
-    y_m: float,
-    ordnance_code: str = "M67_FRAG",
-    demolitions_net_successes: int = 0,
-    apply_wall_breaches: bool = True,
-    floor_index: int | None = None,
-) -> dict[str, Any]: ...
-def evaluate_tactical_los_and_cover(
-    map_state: Mapping[str, Any] | str,
-    x1_m: float,
-    y1_m: float,
-    x2_m: float,
-    y2_m: float,
-    floor_index: int | None = None,
-) -> dict[str, Any]: ...
-def evaluate_token_pairs_los_cover(map_state: Mapping[str, Any] | str, points: Sequence[tuple[float, float, int | None]]) -> list[dict[str, Any]]: ...
-def extract_narrative_manifest(map_state: Mapping[str, Any] | str) -> dict[str, Any]: ...
-def find_clear_token_positions_cm(map_state: Mapping[str, Any] | str, desired_positions_cm: Sequence[tuple[int, int, int | None]]) -> list[tuple[int, int]]: ...
-def generate_procedural_sector(
-    map_id: str,
-    preset_or_theme: str,
-    title: str | None = None,
-    width: int | None = None,
-    height: int | None = None,
-    seed: int = 42,
-    economic_tier: str | None = None,
-    zoning: str | None = None,
-    scale: str | None = None,
-) -> dict[str, Any]: ...
-def infer_sector_preset(text: str, default_preset: str | None = None, remap_scifi: bool = False) -> str: ...
-def infer_token_model_preset(label: str, is_hidden: bool = False) -> str: ...
-def inspect_tactical_map_point(
-    map_state: Mapping[str, Any] | str,
-    theme_name: str,
-    x_m: float,
-    y_m: float,
-    floor_index: int | None = None,
-) -> dict[str, Any] | None: ...
-def list_non_solid_prop_kinds() -> list[str]: ...
-def render_tactical_map_svg(
-    map_state: Mapping[str, Any] | str,
-    style: str | None = None,
-    floor_index: int | None = None,
-) -> str: ...
-def resolve_tactical_token_destination_cm(
-    map_state: Mapping[str, Any] | str,
-    moving_entity_id: str,
-    target_x_cm: int,
-    target_y_cm: int,
-    floor_index: int | None = None,
-) -> tuple[int, int]: ...
-def sanitize_tactical_map_for_player(map_state: Mapping[str, Any] | str) -> dict[str, Any]: ...
-def switch_map_floor(map_state: Mapping[str, Any] | str, target_floor_index: int) -> dict[str, Any]: ...
-
-
-# ---------------------------------------------------------------------------
-# Motivational hook weaver, procedural NPCs, lifepath anchors & embedded campaign config (`hooks_and_npc_py.rs`)
-# ---------------------------------------------------------------------------
-
-def compile_party_motivational_hooks(
-    characters: Sequence[Any] | str,
-    scene_context: Mapping[str, Any] | str | None = None,
-    pack_id: str | None = None,
-) -> dict[str, Any]: ...
-def extract_character_lifepath_anchors(character: Mapping[str, Any] | str, index: int = 0) -> dict[str, Any]: ...
-def generate_npc_profile(
-    prompt: str,
-    template: str | None = None,
-    name_override: str | None = None,
-    career_terms: int = 2,
-    seed: int = 0,
-    pack_id: str | None = None,
-) -> dict[str, Any]: ...
-def get_embedded_campaign_config() -> dict[str, Any]: ...
-
-
-# ---------------------------------------------------------------------------
-# Compact character equipment digests, categorized skills, core/combat primers & campaign brief docs (`character_digest_py.rs`)
+# Compact character equipment digests, categorized skills & core/combat primers (`character_digest_py.rs`)
 # ---------------------------------------------------------------------------
 
 def build_character_equipment_digest(character: Mapping[str, Any] | str) -> dict[str, Any]: ...
@@ -730,9 +581,7 @@ def build_character_status_digest(character: Mapping[str, Any] | str) -> dict[st
 def build_character_summary_digest(character: Mapping[str, Any] | str) -> dict[str, Any]: ...
 def format_character_compact_index_line(character: Mapping[str, Any] | str, max_chars: int = 280) -> str: ...
 def get_action_mode_combat_primer() -> str: ...
-def get_campaign_default_gm_docs(pack_name: str | None = None) -> list[dict[str, Any]]: ...
-def get_campaign_player_setting_guardrails(pack_name: str | None = None) -> str: ...
-def get_core_rules_cheatsheet(pack_name: str | None = None) -> str: ...
+def get_core_rules_cheatsheet_base() -> str: ...
 def query_character_skills_digest(
     character: Mapping[str, Any] | str | None = None,
     category: str = "",
@@ -741,7 +590,7 @@ def query_character_skills_digest(
 
 
 # ---------------------------------------------------------------------------
-# 9-axis Psyche, social combat, cognitive dissonance, morale & world ledgers (`psyche_social_py.rs`)
+# 9-axis Psyche, social combat, cognitive dissonance & morale (`psyche_social_py.rs`)
 # ---------------------------------------------------------------------------
 
 def apply_psyche_drift_mark(
@@ -815,72 +664,6 @@ def resolve_cognitive_dissonance(
     violated_trait: str | None = None,
     dis_check_successes: int = 1,
 ) -> dict[str, Any]: ...
-def seed_or_update_world_ledger(
-    session_id: str,
-    current_ledger: Mapping[str, Any] | str | None = None,
-    update_req: Mapping[str, Any] | str | None = None,
-    pack_id: str | None = None,
-    campaign_tag: str | None = None,
-) -> dict[str, Any]: ...
-
-
-# ---------------------------------------------------------------------------
-# Awakened AI substrates, L0/L1 cages, conspiracy ledgers, polycrisis & tradecraft (`awakened_systems_py.rs`)
-# ---------------------------------------------------------------------------
-
-def default_polycrisis_district_state() -> dict[str, Any]: ...
-def derive_dissenter_or_proxy_hook(
-    faction_code: str | None = None,
-    archetype_code: str | None = None,
-    prompt: str = "",
-    seed: int = 0,
-) -> dict[str, Any]: ...
-def evaluate_affective_vector_clamping(
-    state: Mapping[str, Any] | str,
-    mode_code: str,
-    target_calm_pct: int = 85,
-    quota_pressure_pct: int = 60,
-    active_duration_min: float = 30.0,
-) -> dict[str, Any]: ...
-def evaluate_ambiguous_sentience_read(
-    state: Mapping[str, Any] | str,
-    psyche: Mapping[str, Any] | str,
-    observer_successes: int = 1,
-) -> dict[str, Any]: ...
-def evaluate_cage_or_hunter_ai(
-    state: Mapping[str, Any] | str,
-    action_code: str,
-    skill_n: int = 3,
-    control_c: int = 12,
-    roll_params: Mapping[str, Any] | str | None = None,
-) -> dict[str, Any]: ...
-def evaluate_four_bloc_political_economy(
-    district: Mapping[str, Any] | str | None = None,
-    trigger_code: str | None = None,
-    economic_tier: str = "MIDDLE_CLASS",
-    operational_heat: int = 2,
-    intensity_pct: int = 60,
-) -> dict[str, Any]: ...
-def evaluate_polycrisis_grid_step(
-    state: Mapping[str, Any] | str | None = None,
-    mode_code: str | None = None,
-    shard_draw_kw: int = 18,
-    economic_tier: str | None = None,
-    zoning: str | None = None,
-) -> dict[str, Any]: ...
-def evaluate_substrate_condition_impact(state: Mapping[str, Any] | str) -> dict[str, Any]: ...
-def evaluate_synthetic_substrate_action(
-    state: Mapping[str, Any] | str,
-    action_code: str,
-    intensity_pct: int = 70,
-) -> dict[str, Any]: ...
-def evaluate_tradecraft_channel(channel_code: str, params: Mapping[str, Any] | str | None = None) -> dict[str, Any]: ...
-def seed_or_update_conspiracy_ledger(
-    session_id: str,
-    current_ledger: Mapping[str, Any] | str | None = None,
-    update: Mapping[str, Any] | str | None = None,
-) -> dict[str, Any]: ...
-def seed_synthetic_substrate_state(entity_id: str, hint: str = "", seed: int = 0) -> dict[str, Any]: ...
 
 
 # ---------------------------------------------------------------------------

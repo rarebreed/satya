@@ -9,12 +9,14 @@ use satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId;
 use satya_map_art::{
     BATTLEMAP_CELL_PX, BATTLEMAP_PAD_PX, BattlemapInkStyle, BattlemapTextureMode, TokenRenderInput,
     escape_html_attr, format_battlemap_art_layer_for_map, push_token_2d_svg,
+    sprites::BATTLEMAP_PROP_SPRITE_SPECS, token_sprites::BATTLEMAP_TOKEN_SPRITE_SPECS,
 };
 use satya_maps::barrier_ballistics::BallisticShotQuery;
 use satya_maps::map_dressing::{PROP_CATALOG, PropObstruction, make_prop_at_cm};
 use satya_maps::map_narrative_manifest::{
     SpatialSensoryPin, evaluate_passive_movement_perceptions, extract_sector_narrative_manifest,
 };
+use satya_maps::map_theme::BATTLEMAP_TEXTURE_SPECS;
 use satya_maps::tactical_map::{
     GaitReachQuery, SectorPreset, TacticalLosEvaluation, TacticalSceneView,
     build_procedural_map_request_with_options, compute_reachable_continuous,
@@ -34,9 +36,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::fmt::Write as _;
 
-use super::py_bridge::{
+use satya_py_bridge::{
     PyEnum, PyJsonDict, PyJsonInput, PyJsonList, PyListInput, normalize_code,
-    normalize_material_code, parse_coded_enum, py_to_json_value, to_py_err, to_py_object,
+    normalize_material_code, opt_from_py_object, parse_coded_enum,
+    parse_flexible_character_list, py_to_json_value, to_py_err, to_py_object,
 };
 
 fn normalize_wall_edges_and_props(container: &mut Map<String, Value>) {
@@ -574,9 +577,9 @@ pub fn evaluate_passive_perceptions(
     pins: Option<PyListInput<'_>>,
 ) -> PyResult<PyJsonList> {
     let obs_val = py_to_json_value(&observers, "observers")?;
-    let parsed_obs = super::schema_py::parse_flexible_character_list(obs_val).map_err(to_py_err)?;
+    let parsed_obs = parse_flexible_character_list(obs_val).map_err(to_py_err)?;
     let parsed_pins: Vec<SpatialSensoryPin> =
-        super::py_bridge::opt_from_py_object(pins, "sensory pins")?.unwrap_or_default();
+        opt_from_py_object(pins, "sensory pins")?.unwrap_or_default();
     to_py_object(
         py,
         &evaluate_passive_movement_perceptions(
@@ -1253,8 +1256,106 @@ pub fn evaluate_token_pairs_los_cover(
     to_py_object(py, &out)
 }
 
-/// Registers [`satya_maps`] tactical geometry, procedural generator, and Ballistic/AoE wrappers on `satya_py._native`.
+/// Normalizes a flexible Python tactical map dict/JSON string into a canonical [`GmMapUpdateRequest`] dict.
+#[pyfunction]
+#[pyo3(signature = (map_state))]
+pub fn normalize_tactical_map(py: Python<'_>, map_state: PyJsonInput<'_>) -> PyResult<PyJsonDict> {
+    let val = py_to_json_value(&map_state, "tactical map")?;
+    let map = parse_flexible_map_value(val).map_err(to_py_err)?;
+    to_py_object(py, &map)
+}
+
+#[derive(Serialize)]
+struct PyBattlemapTextureSpec {
+    pattern_id: &'static str,
+    asset_file: &'static str,
+    span_px: i32,
+    fallback_hex: &'static str,
+}
+
+/// Returns the canonical 50-tile 2D battlemap surface texture specs from `satya-maps-core`.
+#[pyfunction]
+pub fn list_battlemap_texture_specs(py: Python<'_>) -> PyResult<PyJsonList> {
+    let specs: Vec<PyBattlemapTextureSpec> = BATTLEMAP_TEXTURE_SPECS
+        .iter()
+        .map(|s| PyBattlemapTextureSpec {
+            pattern_id: s.pattern_id,
+            asset_file: s.asset_file,
+            span_px: s.span_px,
+            fallback_hex: s.fallback_hex,
+        })
+        .collect();
+    to_py_object(py, &specs)
+}
+
+#[derive(Serialize)]
+struct PyPropSpriteSpec {
+    id: &'static str,
+    prop_kind_code: &'static str,
+    variant_files: &'static [&'static str],
+    base_w_cells: i32,
+    base_h_cells: i32,
+    tile_along_width: bool,
+}
+
+/// Returns the canonical 163-prop 2D painted sprite specs from `satya-map-art` + `satya-maps-core`.
+#[pyfunction]
+pub fn list_prop_sprite_specs(py: Python<'_>) -> PyResult<PyJsonList> {
+    let specs: Vec<PyPropSpriteSpec> = BATTLEMAP_PROP_SPRITE_SPECS
+        .iter()
+        .map(|s| PyPropSpriteSpec {
+            id: s.variant_files[0]
+                .strip_suffix(".webp")
+                .unwrap_or(s.variant_files[0]),
+            prop_kind_code: s.kind.code(),
+            variant_files: s.variant_files,
+            base_w_cells: s.base_w_cells,
+            base_h_cells: s.base_h_cells,
+            tile_along_width: s.tile_along_width,
+        })
+        .collect();
+    to_py_object(py, &specs)
+}
+
+#[derive(Serialize)]
+struct PyTokenSpriteSpec {
+    id: &'static str,
+    preset: &'static str,
+    stance_code: &'static str,
+    stance_wire: &'static str,
+    variant_files: &'static [&'static str],
+    render_w_m: f32,
+    render_h_m: f32,
+    is_airborne: bool,
+}
+
+/// Returns the canonical 59-pose 2D Style C token sprite specs from `satya-map-art`.
+#[pyfunction]
+pub fn list_token_sprite_specs(py: Python<'_>) -> PyResult<PyJsonList> {
+    let specs: Vec<PyTokenSpriteSpec> = BATTLEMAP_TOKEN_SPRITE_SPECS
+        .iter()
+        .map(|s| PyTokenSpriteSpec {
+            id: s.variant_files[0]
+                .strip_suffix(".webp")
+                .unwrap_or(s.variant_files[0]),
+            preset: s.preset,
+            stance_code: s.stance.code(),
+            stance_wire: s.stance.as_wire_str(),
+            variant_files: s.variant_files,
+            render_w_m: s.render_w_m,
+            render_h_m: s.render_h_m,
+            is_airborne: s.is_airborne,
+        })
+        .collect();
+    to_py_object(py, &specs)
+}
+
+/// Registers [`satya_maps`] tactical geometry, procedural generator, and Ballistic/AoE wrappers on `satya_py._maps`.
 pub fn register_tactical_map_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(normalize_tactical_map, m)?)?;
+    m.add_function(wrap_pyfunction!(list_battlemap_texture_specs, m)?)?;
+    m.add_function(wrap_pyfunction!(list_prop_sprite_specs, m)?)?;
+    m.add_function(wrap_pyfunction!(list_token_sprite_specs, m)?)?;
     m.add_function(wrap_pyfunction!(check_tactical_token_collision, m)?)?;
     m.add_function(wrap_pyfunction!(resolve_tactical_token_destination_cm, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_tactical_los_and_cover, m)?)?;
@@ -1280,10 +1381,10 @@ pub fn register_tactical_map_functions(m: &Bound<'_, PyModule>) -> PyResult<()> 
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
     use pyo3::types::PyString;
     use satya_maps::tactical_map_inspect::MapHoverCategory;
+    use satya_py_bridge::py_to_value;
 
     fn flex(obj: &Bound<'_, PyAny>) -> PyFlexibleMap {
         obj.extract::<PyFlexibleMap>().unwrap()

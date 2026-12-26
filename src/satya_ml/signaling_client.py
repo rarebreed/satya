@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 import ssl
 import sys
-import tomllib
 from typing import Any, Final
 
 import httpx
@@ -133,15 +132,17 @@ def repo_root() -> Path:
 
 
 def load_ai_gm_toml_config(root: Path | None = None) -> dict[str, Any]:
-    """Load `[ai_gm]` defaults from `config/ai.toml` if present."""
+    """Load `[ai_gm]` defaults from `config/ai.toml` via canonical `satya_py.schema.load_ai_gm_config`."""
     ai_toml_path = (root or repo_root()) / "config" / "ai.toml"
     if not ai_toml_path.exists():
         return {}
     try:
-        raw = tomllib.loads(ai_toml_path.read_text(encoding="utf-8"))
-        ai_gm_cfg = raw.get("ai_gm")
-        return dict(ai_gm_cfg) if isinstance(ai_gm_cfg, dict) else {}
-    except Exception:
+        from satya_py.schema import load_ai_gm_config
+
+        loaded = load_ai_gm_config(str(ai_toml_path))
+        return dict(loaded) if isinstance(loaded, dict) else {}
+    except Exception as exc:
+        logger.warning("Failed to load %s via satya_py: %s", ai_toml_path, exc)
         return {}
 
 
@@ -276,7 +277,7 @@ def service_auth_headers(*, include_trace: bool = True) -> dict[str, str]:
         "Content-Type": "application/json",
     }
     if include_trace:
-        from satya_ml.ai_gm.telemetry import current_trace_headers
+        from satya_ml.telemetry import current_trace_headers
 
         headers.update(current_trace_headers())
     return headers
@@ -290,7 +291,7 @@ def _extract_and_record_event_id(res_dict: dict[str, Any]) -> None:
         else (str(res_dict["message_id"]) if res_dict.get("message_id") else "")
     )
     if event_id:
-        from satya_ml.ai_gm.telemetry import record_emitted_event_id
+        from satya_ml.telemetry import record_emitted_event_id
 
         record_emitted_event_id(event_id)
 

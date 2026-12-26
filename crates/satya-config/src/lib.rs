@@ -5,6 +5,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+pub mod url_validation;
+
+pub use url_validation::{
+    is_disallowed_ip, is_private_or_loopback_ip, parse_http_origin, validate_provider_base_url,
+    validate_provider_base_url_with_policy,
+};
+
 /// Operating mode for the Apache Iggy event stream broker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -315,6 +322,30 @@ pub struct AiGmConfig {
     pub allowed_ai_player_service_urls: Vec<String>,
     /// Optional allowlist of trusted non-loopback custom provider `base_url` origins.
     pub allowed_provider_base_urls: Vec<String>,
+    /// Optional Gemini reasoning depth hint (`"low" | "medium" | "high" | "xhigh"`).
+    pub thinking_level: String,
+    /// Ollama context window size (`num_ctx`, default `131072`).
+    pub num_ctx: u32,
+    /// Maximum generated tokens (`num_predict`, default `2048`).
+    pub num_predict: u32,
+    /// Whether hidden chain-of-thought reasoning tokens are enabled on local Ollama turns.
+    pub reasoning: bool,
+    /// Whether specialized AI GM tool packs are loaded lazily per turn (`true` by default).
+    pub lazy_tool_loading: bool,
+    /// Whether Layer 2/3 dynamic Arc/Theater dossiers and Push-RAG digests are injected (`true` by default).
+    pub proactive_lore_push_rag: bool,
+    /// Managed Ollama parallel request slots (`OLLAMA_NUM_PARALLEL`).
+    pub ollama_num_parallel: u32,
+    /// Managed Ollama max loaded models (`OLLAMA_MAX_LOADED_MODELS`).
+    pub ollama_max_loaded_models: u32,
+    /// Managed Ollama flash attention toggle (`OLLAMA_FLASH_ATTENTION`).
+    pub ollama_flash_attention: u32,
+    /// Managed Ollama KV cache quantization (`OLLAMA_KV_CACHE_TYPE`).
+    pub ollama_kv_cache_type: String,
+    /// Managed Ollama model keep-alive duration (`OLLAMA_KEEP_ALIVE`).
+    pub ollama_keep_alive: String,
+    /// Logging verbosity for `satya_ml.ai_gm` (`"debug" | "info" | "warning" | "error"`).
+    pub log_level: String,
 }
 
 /// Top-level wrapper for `config/ai.toml` containing `[ai_gm]`.
@@ -359,6 +390,18 @@ impl Default for AiGmConfig {
             fail_fast_when_offline: false,
             allowed_ai_player_service_urls: Vec::new(),
             allowed_provider_base_urls: Vec::new(),
+            thinking_level: "medium".to_string(),
+            num_ctx: 131_072,
+            num_predict: 2_048,
+            reasoning: false,
+            lazy_tool_loading: true,
+            proactive_lore_push_rag: true,
+            ollama_num_parallel: 1,
+            ollama_max_loaded_models: 1,
+            ollama_flash_attention: 1,
+            ollama_kv_cache_type: "q8_0".to_string(),
+            ollama_keep_alive: "30m".to_string(),
+            log_level: "info".to_string(),
         }
     }
 }

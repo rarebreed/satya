@@ -1,4 +1,4 @@
-"""Probability mass functions, 2d20xN cascades & task gates backed by Rust."""
+"""Probability mass functions, 2d20xN cascades & task gates backed by Rust (`satya_py._core`)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ import random
 from collections.abc import Sequence
 from typing import Final, TypedDict, cast
 
-from satya_py._native import (
+from satya_py._loader import ensure_extension_loaded
+
+ensure_extension_loaded("_core")
+
+from satya_py._core import (  # noqa: E402
     CascadeRollOutcome,
     CascadeStepTrace,
     CascadeTaskParams,
@@ -38,6 +42,7 @@ from satya_py._native import (
     paired_list_cascade_pmfs,
     paired_list_signed_margin_pmfs,
     resolve_task_gate_and_tools,
+    sarle_bimodal_threshold,
     single_die_pmf,
     single_exploding_die_pmf,
     sum_dice_pool_pmf,
@@ -227,6 +232,7 @@ __all__ = [
     "roll_cascade_local",
     "roll_d20_pair",
     "roll_d20_pairs",
+    "sarle_bimodal_threshold",
     "single_die_pmf",
     "single_exploding_die_pmf",
     "sum_dice_pool_pmf",

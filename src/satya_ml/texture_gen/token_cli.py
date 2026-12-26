@@ -37,7 +37,7 @@ def fetch_raw_token_sprites(
     *,
     raw_dir: Path,
     model: str,
-    variants: int = 1,
+    variants: int = 3,
     workers: int = 6,
     skip_existing: bool = False,
     style_ref: Path | None = None,
@@ -59,7 +59,7 @@ def process_raw_token_sprites(
     *,
     raw_dir: Path,
     out_dir: Path,
-    variants: int = 1,
+    variants: int = 3,
     workers: int = 6,
     skip_existing: bool = False,
     contact_sheet: Path | None,
@@ -84,7 +84,7 @@ def process_raw_token_sprites(
 
 
 def verify_output_token_sprites(
-    specs: list[TokenSpriteSpec], *, out_dir: Path, variants: int = 1
+    specs: list[TokenSpriteSpec], *, out_dir: Path, variants: int = 3
 ) -> None:
     verify_output_sprites(
         specs,
@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         batch_choices=tuple(TokenBatch),
         batch_help="Select token sprite batch.",
         only_help="Comma-separated token sprite IDs.",
-        default_variants=1,
+        default_variants=3,
         default_raw_dir=Path("data/token_sprites_raw"),
         default_out_dir=Path("assets/sprites/tokens"),
     )

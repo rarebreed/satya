@@ -21,15 +21,10 @@ import urllib.parse
 from typing import Any
 
 from satya_py import combat as _combat, dice as _dice, rules as _rules, tech as _tech
+from satya_py.combat import compute_character_tactical_envelope
+from satya_py.dice import roll_d20_pairs as roll_2d20_pairs
 
-from satya_ml.ai_gm.rolls import roll_2d20_pairs
-from satya_ml.ai_gm.tools import (
-    _gm_headers,
-    _http_get_json,
-    _signaling_base_url,
-    compute_character_tactical_envelope,
-    tool,
-)
+from satya_ml.langgraph_utils import tool
 from satya_ml.ai_player.motivation_ledger import (
     ensure_or_sync_motivation_ledger,
     format_motivation_ledger_for_prompt,
@@ -46,7 +41,12 @@ from satya_ml.ai_player.motivation_ledger import (
 )
 from satya_ml.campaign_config import get_pack_default_ai_player
 from satya_ml.session_store import CompositeSessionStore, PLAYER_SESSION_REGISTRY
-from satya_ml.signaling_client import http_post_json_detailed
+from satya_ml.signaling_client import (
+    http_get_json as _http_get_json,
+    http_post_json_detailed,
+    service_auth_headers as _gm_headers,
+    signaling_base_url as _signaling_base_url,
+)
 
 
 def _http_post_json_detailed(

@@ -26,7 +26,11 @@ members = [
     "crates/satya-3d-diorama",
     "crates/satya-3d-assets",
     "crates/satya-web-ssr",
-    "crates/satya-py",
+    "crates/satya-py-bridge",
+    "crates/satya-py-core",
+    "crates/satya-py-rules-book",
+    "crates/satya-py-maps",
+    "crates/satya-py-campaign",
 ]
 
 [workspace.package]

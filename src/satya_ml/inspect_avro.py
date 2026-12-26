@@ -3,51 +3,42 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
-import fastavro
 import lance
 
+from satya_ml.lance_ingest import read_avro_batch_with_metadata
+from satya_ml.signaling_client import repo_root as _default_repo_root
+from satya_py.schema import SchemaRegistry
 
-def inspect_schemas(base_dir: Path) -> None:
-    schemas_dir = base_dir / "schemas"
-    if not schemas_dir.exists():
-        print("No schemas/ directory found.")
-        return
 
+def inspect_schemas(base_dir: Path | None = None) -> None:
+    """Validate and list all registered Avro `.avsc` schemas via `satya_py.schema.SchemaRegistry`."""
+    del base_dir  # Registry embeds canonical schemas under `schemas/v*/`.
+    registry = SchemaRegistry()
     print("=== SATYA VERSIONED AVRO SCHEMAS ===")
-    for avsc_path in sorted(schemas_dir.glob("v*/*.avsc")):
-        raw = json.loads(avsc_path.read_text(encoding="utf-8"))
-        parsed = fastavro.schema.parse_schema(raw)
-        version_dir = avsc_path.parent.name
-        fields = [f["name"] for f in raw.get("fields", [])]
+    for subject, version, fp in registry.list_schemas():
+        fields = registry.extract_record_fields(subject, version)
         print(
-            f"- [{version_dir}] {raw.get('namespace')}.{raw.get('name')} "
-            f"({avsc_path.relative_to(base_dir)}) -> {len(fields)} fields: {', '.join(fields)}"
+            f"- [v{version}] {subject} (fp={fp[:12]}...) "
+            f"-> {len(fields)} fields: {', '.join(fields)}"
         )
-        assert parsed is not None
 
 
-def inspect_topics(base_dir: Path) -> None:
-    topics_dir = base_dir / "data" / "topics"
-    lance_dir = base_dir / "data" / "lance"
+def inspect_topics(base_dir: Path | None = None) -> None:
+    """Inspect flushed `.avro` topic batches and compacted `.lance` datasets under `base_dir`."""
+    root = base_dir or _default_repo_root()
+    topics_dir = root / "data" / "topics"
+    lance_dir = root / "data" / "lance"
 
     print("=== SATYA AVRO TOPIC BATCHES ===")
     if not topics_dir.exists():
         print("No data/topics/ directory found yet. Run the server and flush a batch first.")
     else:
         for batch_file in sorted(topics_dir.glob("*/schema_version=*/partition=*/batch_*.avro")):
-            with batch_file.open("rb") as fp:
-                reader = fastavro.reader(fp)
-                meta = {
-                    k: (v.decode("utf-8") if isinstance(v, bytes) else str(v))
-                    for k, v in reader.metadata.items()
-                    if k.startswith("satya.")
-                }
-                count = sum(1 for _ in reader)
+            meta, records = read_avro_batch_with_metadata(batch_file)
             print(
-                f"- {batch_file.relative_to(base_dir)}: {count} records | "
+                f"- {batch_file.relative_to(root)}: {len(records)} records | "
                 f"offsets=[{meta.get('satya.start_offset')}..{meta.get('satya.end_offset')}] | "
                 f"schema=v{meta.get('satya.schema_version')} ({meta.get('satya.schema_fingerprint_crc64', '')[:10]}...)"
             )
@@ -70,9 +61,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Inspect Satya Avro schemas, batches, and Lance tables.")
     parser.add_argument("--schemas", action="store_true", help="Validate and list all .avsc schemas")
     parser.add_argument("--topics", action="store_true", help="Inspect .avro topic batches and .lance datasets")
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=_default_repo_root(),
+        help="Workspace root containing data/topics/ and data/lance/ (defaults to repo root)",
+    )
     args = parser.parse_args()
 
-    base_dir = Path.cwd()
+    base_dir: Path = args.repo_root.resolve()
     if args.schemas:
         inspect_schemas(base_dir)
     if args.topics:

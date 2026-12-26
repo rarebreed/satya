@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import json
-import sys
 import uuid
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SRC_DIR = str(REPO_ROOT / "src")
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
 
 from satya_ml.ai_gm.audit_and_first_contact import (
     get_session_audit_proofs,

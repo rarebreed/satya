@@ -2,62 +2,22 @@
 //! and Faction/Heat World Clocks (`psyche_social`, `social_combat`, `world_clocks`).
 
 use pyo3::prelude::*;
-use satya_campaign::{apply_world_ledger_update, seed_default_world_ledger};
 use satya_engine::{
     BattlefieldMoraleSituation, CareerEchelonTier, CareerSpecialty, CareerTermConfig,
     CareerTermTrack, CharacterAptitudes, CharacterCharacteristics, CombatMotivationKind,
     ConvictionPrincipleArchetype, DissonanceResolutionPath, EmotionalTriggerKind,
-    LifepathBuildConfig, MilitaryServiceGrade, MoraleState, PsycheProfile, PsycheTraitId,
-    SocialArenaKind, SocialArgumentVector, SocialComposureState, compute_battlefield_morale_delta,
+    LifepathBuildConfig, MilitaryServiceGrade, MoraleState, PsycheTraitId, SocialArenaKind,
+    SocialArgumentVector, SocialComposureState, compute_battlefield_morale_delta,
     compute_lifepath_baseline_from_config, evaluate_combat_motivation_modifier,
     evaluate_social_exchange_wounds, evaluate_social_standing_modifier,
 };
-use satya_schema::{
-    EconomicTier, SessionWorldLedger, UpdateWorldLedgerRequest, WorldLedgerUpdateResponse,
-    ZoningContext,
+use satya_py_bridge::{
+    PyEnum, PyJsonDict, PyJsonInput, PyJsonList, PyListInput, from_py_object,
+    merge_object_defaults, opt_from_py_object, parse_coded_enum, parse_psyche_profile_value,
+    py_to_json_value, to_py_err, to_py_object, unwrap_py_enum_or,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-
-use super::py_bridge::{
-    PyEnum, PyJsonDict, PyJsonInput, PyJsonList, PyListInput, from_py_object,
-    merge_object_defaults, opt_from_py_object, parse_coded_enum, py_to_json_value, to_py_err,
-    to_py_object, unwrap_py_enum_or,
-};
-
-fn read_i32(map: &Map<String, Value>, keys: &[&str], default: i32) -> i32 {
-    for k in keys {
-        if let Some(n) = map.get(*k).and_then(Value::as_i64) {
-            return (n as i32).clamp(1, 20);
-        }
-    }
-    default
-}
-
-/// Normalizes a psyche mapping (`characteristics` / `psyche` / `psyche_traits` / flat dict) to [`PsycheProfile`].
-pub(crate) fn parse_psyche_profile_value(val: &Value) -> PyResult<PsycheProfile> {
-    let root = val
-        .as_object()
-        .ok_or_else(|| to_py_err("Psyche payload must be a mapping/object"))?;
-    let map = root
-        .get("characteristics")
-        .or_else(|| root.get("psyche"))
-        .or_else(|| root.get("psyche_traits"))
-        .and_then(|v| v.as_object())
-        .unwrap_or(root);
-
-    Ok(PsycheProfile {
-        opn: read_i32(map, &["opn", "OPN", "openness"], 10),
-        slf: read_i32(map, &["slf", "SLF", "selfishness"], 10),
-        blg: read_i32(map, &["blg", "BLG", "belonging", "belongingness"], 10),
-        agg: read_i32(map, &["agg", "AGG", "aggression", "aggressiveness"], 10),
-        ego: read_i32(map, &["ego", "EGO"], 10),
-        cnf: read_i32(map, &["cnf", "CNF", "conformity"], 10),
-        ext: read_i32(map, &["ext", "EXT", "extraversion"], 10),
-        trs: read_i32(map, &["trs", "TRS", "trust", "trusting"], 10),
-        cps: read_i32(map, &["cps", "CPS", "compassion"], 10),
-    })
-}
 
 fn normalize_vector_code_and_hints(raw: &str) -> (String, bool, bool) {
     let lower = raw.trim().to_ascii_lowercase();
@@ -382,54 +342,6 @@ pub fn apply_psyche_drift_mark(
             dis,
             target_pole_score,
         ),
-    )
-}
-
-/// Seeds or updates a [`SessionWorldLedger`] (faction clocks + `Heat` x [`EconomicTier`]) returning a native Python dict.
-#[pyfunction]
-#[pyo3(signature = (session_id, current_ledger=None, update_req=None, pack_id=None, campaign_tag=None))]
-pub fn seed_or_update_world_ledger(
-    py: Python<'_>,
-    session_id: &str,
-    current_ledger: Option<PyJsonInput<'_>>,
-    update_req: Option<PyJsonInput<'_>>,
-    pack_id: Option<&str>,
-    campaign_tag: Option<&str>,
-) -> PyResult<PyJsonDict> {
-    let parsed_update = opt_from_py_object::<UpdateWorldLedgerRequest>(update_req, "update_req")?;
-    let mut ledger = opt_from_py_object::<SessionWorldLedger>(current_ledger, "current_ledger")?
-        .unwrap_or_else(|| {
-            let eff_pack = pack_id
-                .or_else(|| parsed_update.as_ref().and_then(|r| r.pack_id.as_deref()))
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or("awakened");
-            let tier = parsed_update
-                .as_ref()
-                .and_then(|r| r.economic_tier)
-                .unwrap_or(EconomicTier::MiddleClass);
-            let zoning = parsed_update
-                .as_ref()
-                .and_then(|r| r.zoning)
-                .unwrap_or(ZoningContext::UrbanResidential);
-            seed_default_world_ledger(
-                session_id,
-                campaign_tag.unwrap_or(session_id),
-                eff_pack,
-                tier,
-                zoning,
-            )
-        });
-    let triggered_events = match parsed_update {
-        Some(ref req) => apply_world_ledger_update(&mut ledger, req),
-        None => Vec::new(),
-    };
-    to_py_object(
-        py,
-        &WorldLedgerUpdateResponse {
-            ledger,
-            triggered_events,
-        },
     )
 }
 
@@ -774,7 +686,7 @@ pub fn compute_lifepath_socioeconomic_profile(
     )
 }
 
-/// Registers social combat, psyche, and world-clock helpers on the `satya_py` module.
+/// Registers social combat and psyche helpers on `satya_py._core`.
 pub fn register_psyche_social_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(evaluate_empathy_read, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_social_exchange, m)?)?;
@@ -783,7 +695,6 @@ pub fn register_psyche_social_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
     m.add_function(wrap_pyfunction!(resolve_cognitive_dissonance, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_conviction_surge, m)?)?;
     m.add_function(wrap_pyfunction!(apply_psyche_drift_mark, m)?)?;
-    m.add_function(wrap_pyfunction!(seed_or_update_world_ledger, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_combat_motivation, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_emotional_trigger, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_combat_morale_roll, m)?)?;
@@ -793,9 +704,9 @@ pub fn register_psyche_social_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
     use pyo3::types::PyString;
+    use satya_py_bridge::py_to_value;
 
     #[test]
     fn test_psyche_social_and_world_clock_py_roundtrip() {
@@ -865,26 +776,6 @@ mod tests {
             let ex_pascal_val = py_to_value(ex_pascal.bind(py)).unwrap();
             assert_eq!(ex_pascal_val["argument_eval"]["resonance_delta_ext"], -16);
             assert_eq!(ex_pascal_val["argument_eval"]["clash_delta_ext"], 0);
-
-            let ledger = seed_or_update_world_ledger(
-                py,
-                "sess-py-wc",
-                None,
-                Some(py_s(
-                    r#"{"economic_tier":"LUXURY_MANSION","incident_severity":"loud_firefight","faction_id":"daise","clock_delta":2}"#,
-                )),
-                Some("awakened"),
-                None,
-            )
-            .unwrap();
-            let ledger_val = py_to_value(ledger.bind(py)).unwrap();
-            assert_eq!(ledger_val["ledger"]["operational_heat"], 4);
-            assert!(
-                !ledger_val["triggered_events"]
-                    .as_array()
-                    .unwrap()
-                    .is_empty()
-            );
         });
     }
 

@@ -3,12 +3,12 @@
 All exact combinatorial and dynamic-programming probability mass functions (PMFs),
 summary statistics (mean, std, skewness, excess kurtosis), `2d20xN` Cascade
 engines, and Rules Book interactive simulators are implemented in Rust in
-`crates/satya-engine` and exposed to Python via the `satya_py` PyO3 extension (`crates/satya-py`).
+`crates/satya-engine` and exposed to Python via the `satya_py` PyO3 extension (`crates/satya-py-*`).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Literal
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import plotly.graph_objects as go
@@ -21,7 +21,6 @@ def _ensure_satya_py_loaded() -> Any:
     return _mod
 
 
-_satya_py = _ensure_satya_py_loaded()
 HAS_SATYA_PY = True
 
 from satya_py import (  # noqa: E402
@@ -44,6 +43,7 @@ from satya_py import (  # noqa: E402
     order_statistic_pmf,
     paired_list_cascade_pmfs,
     paired_list_signed_margin_pmfs,
+    sarle_bimodal_threshold,
     single_die_pmf,
     single_exploding_die_pmf,
     sum_dice_pool_pmf,
@@ -55,14 +55,6 @@ from satya_py.enums import (
     CenterDistanceMode,
     ContestedTieRule,
 )
-
-PMF = Dict[int, float]
-ContestedTieRuleLiteral = Literal[
-    "hybrid_signed_margin",
-    "strict_signed_margin",
-    "active_player_wins_ties",
-]
-ContestedTieRuleArg = ContestedTieRule | ContestedTieRuleLiteral
 
 
 def using_satya_py_backend() -> bool:
@@ -938,7 +930,7 @@ def plot_contested_bimodality_preservation() -> "go.Figure":
         botch_rule=BotchRule.CLOSEST_MISS.value,
     )
     u_stats = compute_stats(uncontested.signed_margin_pmf)
-    u_bc = (u_stats.skewness ** 2 + 1.0) / (u_stats.excess_kurtosis + 3.0)
+    u_bc = u_stats.bimodality_coefficient
 
     tiered_1p = compute_contested_cascade_odds(
         player_skill_n=5,

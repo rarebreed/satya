@@ -1,8 +1,12 @@
-"""Ch. 7, 11, 18, and 20-24 technical/engineering/EW/hazard helpers backed by Rust."""
+"""Ch. 7, 11, 18, and 20-24 technical/engineering/EW/hazard helpers backed by Rust (`satya_py._core`)."""
 
 from __future__ import annotations
 
-from satya_py._native import (
+from satya_py._loader import ensure_extension_loaded
+
+ensure_extension_loaded("_core")
+
+from satya_py._core import (  # noqa: E402
     evaluate_blast_and_fragmentation,
     evaluate_contact_favor,
     evaluate_cover_identity_scrutiny,

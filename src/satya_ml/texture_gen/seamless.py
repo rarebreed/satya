@@ -95,6 +95,7 @@ def _min_seam_cut(err: np.ndarray, *, min_idx: int, max_idx: int, periodic: bool
     length, ov = err.shape
     dp = np.full((length, ov), np.inf, dtype=np.float64)
     back = np.zeros((length, ov), dtype=np.int32)
+    anchor = 0
 
     if periodic:
         anchor = min_idx + int(np.argmin(err[0, min_idx : max_idx + 1] + err[-1, min_idx : max_idx + 1]))

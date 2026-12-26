@@ -4,7 +4,6 @@ passive spatial perception whispers, HookWeaver motivational compilation, and Sc
 
 from __future__ import annotations
 
-import sys
 import uuid
 from pathlib import Path
 from typing import Any
@@ -17,9 +16,6 @@ def _bridge_service_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SATYA_AI_GM_SERVICE_TOKEN", "satya_gm_secret_dev_token")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SRC_DIR = str(REPO_ROOT / "src")
-if SRC_DIR not in sys.path:
-    sys.path.insert(0, SRC_DIR)
 
 from satya_ml.ai_gm.hooks import (
     compile_player_motivational_hooks,

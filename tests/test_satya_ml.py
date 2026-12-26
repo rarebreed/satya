@@ -5,12 +5,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import sys
 import uuid
 from pathlib import Path
 from typing import Any
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import fastavro
 import lance
@@ -67,10 +64,13 @@ from satya_ml.lance_ingest import (
 
 
 def test_all_versioned_avro_schemas_parse_with_fastavro() -> None:
-    """Verify all 14 .avsc schemas under schemas/v1, schemas/v2, and schemas/v3 parse cleanly with fastavro."""
+    """Verify all versioned .avsc schemas under schemas/v* parse cleanly and match SchemaRegistry."""
+    from satya_py.schema import SchemaRegistry
+
     repo_root = Path(__file__).resolve().parent.parent
     avsc_files = sorted((repo_root / "schemas").glob("v*/*.avsc"))
-    assert len(avsc_files) == 14
+    registry_schemas = SchemaRegistry().list_schemas()
+    assert len(avsc_files) == len(registry_schemas) >= 19
 
     for avsc_path in avsc_files:
         raw = json.loads(avsc_path.read_text(encoding="utf-8"))

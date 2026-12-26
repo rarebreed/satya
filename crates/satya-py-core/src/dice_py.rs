@@ -1,6 +1,6 @@
 //! Exact combinatorial & DP dice PMFs, `2d20xN` Cascade task resolution, contested odds, task gates, lifepath & psyche friction checks.
 
-use crate::py_bridge::{
+use satya_py_bridge::{
     PyEnum, PyJsonDict, impl_from_fields, parse_coded_enum, to_py_err, to_py_object,
     unwrap_py_enum_or,
 };
@@ -48,6 +48,19 @@ impl From<DistributionStats> for PyDistributionStats {
 
 #[pymethods]
 impl PyDistributionStats {
+    /// Computes Sarle's Bimodality Coefficient $\text{BC} = (\gamma_1^2 + 1) / (\kappa_2 + 3)$.
+    #[getter]
+    pub fn bimodality_coefficient(&self) -> f64 {
+        DistributionStats {
+            mean: self.mean,
+            variance: self.variance,
+            std: self.std,
+            skewness: self.skewness,
+            excess_kurtosis: self.excess_kurtosis,
+        }
+        .bimodality_coefficient()
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "DistributionStats(mean={:.4}, variance={:.4}, std={:.4}, skewness={:.4}, excess_kurtosis={:.4})",
@@ -1088,7 +1101,14 @@ pub fn evaluate_psyche_friction_check(
     to_py_object(py, &out)
 }
 
+/// Returns Sarle's uniform-distribution bimodality threshold ($5/9 \approx 0.5556$).
+#[pyfunction]
+pub fn sarle_bimodal_threshold() -> f64 {
+    satya_engine::SARLE_BIMODAL_THRESHOLD
+}
+
 pub(crate) fn register_dice_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(sarle_bimodal_threshold, m)?)?;
     m.add_class::<PyDistributionStats>()?;
     m.add_class::<PySignedCascadeResult>()?;
     m.add_class::<PyCascadeStepTrace>()?;

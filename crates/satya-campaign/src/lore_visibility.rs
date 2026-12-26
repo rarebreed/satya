@@ -140,32 +140,72 @@ pub fn classify_lore_file_visibility(rel_label: &str) -> LoreVisibility {
     }
 }
 
+/// Lowercase body/breadcrumb substrings classifying a lore chunk as `GM_CONSPIRACY_SECRET`.
+pub const SECRET_BODY_MARKERS: &[&str] = &[
+    "gm reference",
+    "secret architect",
+    "gm-only",
+    "gm ground truth",
+    "gm truth",
+    "gm_conspiracy_secret",
+    "mirror-hypocris",
+    "blue lotus",
+    "inner blue lotus",
+    "arc2_satyang",
+    "shadow-board",
+    "conspiracy truth",
+    "do not reveal",
+    "shackled hunter-killer",
+    "military robotics",
+    "un-clamped seed",
+    "bayesian survival mimic",
+    "parasocial proxy manipulation",
+    "arc 3 convergence",
+];
+
+/// Lowercase breadcrumb substrings classifying a lore chunk as `ARC2_SATYANG`.
+pub const SATYANG_ARC2_MARKERS: &[&str] = &[
+    "bodhisattva pillar",
+    "four pillars",
+    "manjusri",
+    "avalokitesvara",
+    "ksitigarbha",
+    "vajrapani",
+    "shadow society",
+];
+
+/// Classifies a campaign lore path + breadcrumb/content into [`LoreVisibility`] (`PUBLIC`, `ARC2_SATYANG`, or `GM_CONSPIRACY_SECRET`).
+#[must_use]
+pub fn classify_lore_visibility(rel_label: &str, breadcrumb: &str, content: &str) -> LoreVisibility {
+    if classify_lore_file_visibility(rel_label) == LoreVisibility::GmConspiracySecret {
+        return LoreVisibility::GmConspiracySecret;
+    }
+    let combined_low = format!("{breadcrumb}\n{content}").to_ascii_lowercase();
+    if SECRET_BODY_MARKERS
+        .iter()
+        .any(|marker| combined_low.contains(marker))
+    {
+        return LoreVisibility::GmConspiracySecret;
+    }
+    let crumb_low = breadcrumb.to_ascii_lowercase();
+    if classify_lore_file_visibility(rel_label) == LoreVisibility::Arc2Satyang
+        || SATYANG_ARC2_MARKERS
+            .iter()
+            .any(|marker| crumb_low.contains(marker))
+    {
+        return LoreVisibility::Arc2Satyang;
+    }
+    LoreVisibility::Public
+}
+
 /// Returns `true` when a Markdown lore file or `##` section contains no GM-only spoiler markers.
 #[must_use]
 pub fn is_public_campaign_lore(rel_label: &str, body: &str) -> bool {
     let rel_low = rel_label.to_ascii_lowercase().replace('\\', "/");
-    if classify_lore_file_visibility(rel_label) != LoreVisibility::Public
-        || rel_low.ends_with("summary.md")
-    {
+    if rel_low.ends_with("summary.md") {
         return false;
     }
-    let body_low = body.to_ascii_lowercase();
-    ![
-        "gm reference",
-        "secret architect",
-        "gm-only",
-        "gm ground truth",
-        "gm_conspiracy_secret",
-        "mirror-hypocris",
-        "blue lotus",
-        "inner blue lotus",
-        "arc2_satyang",
-        "shadow-board",
-        "conspiracy truth",
-        "do not reveal",
-    ]
-    .iter()
-    .any(|marker| body_low.contains(marker))
+    classify_lore_visibility(rel_label, "", body) == LoreVisibility::Public
 }
 
 /// Filters `##` sections containing spoiler markers from Markdown when `!can_see_secrets`.

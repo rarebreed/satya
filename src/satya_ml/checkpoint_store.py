@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import builtins
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import AbstractAsyncContextManager, AbstractContextManager
 import os
@@ -161,7 +163,7 @@ class SqliteCheckpointSaver(
         thread_id: str,
         checkpoint_ns: str,
         checkpoint_id: str,
-    ) -> list[tuple[str, str, Any]]:
+    ) -> builtins.list[tuple[str, str, Any]]:
         rows = self._conn.execute(
             "SELECT task_id, idx, channel, type, value, task_path "
             "FROM checkpoint_writes "
@@ -278,8 +280,8 @@ class SqliteCheckpointSaver(
         before: RunnableConfig | None = None,
         limit: int | None = None,
     ) -> Iterator[CheckpointTuple]:
-        clauses: list[str] = []
-        params: list[Any] = []
+        clauses: builtins.list[str] = []
+        params: builtins.list[Any] = []
         if config is not None:
             clauses.append("thread_id = ?")
             params.append(config["configurable"]["thread_id"])
@@ -441,7 +443,7 @@ class SqliteCheckpointSaver(
             self._conn.commit()
 
     async def aget_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
-        return self.get_tuple(config)
+        return await asyncio.to_thread(self.get_tuple, config)
 
     async def alist(
         self,
@@ -451,7 +453,10 @@ class SqliteCheckpointSaver(
         before: RunnableConfig | None = None,
         limit: int | None = None,
     ) -> AsyncIterator[CheckpointTuple]:
-        for item in self.list(config, filter=filter, before=before, limit=limit):
+        items = await asyncio.to_thread(
+            lambda: list(self.list(config, filter=filter, before=before, limit=limit))
+        )
+        for item in items:
             yield item
 
     async def aput(
@@ -461,7 +466,7 @@ class SqliteCheckpointSaver(
         metadata: CheckpointMetadata,
         new_versions: ChannelVersions,
     ) -> RunnableConfig:
-        return self.put(config, checkpoint, metadata, new_versions)
+        return await asyncio.to_thread(self.put, config, checkpoint, metadata, new_versions)
 
     async def aput_writes(
         self,
@@ -470,10 +475,10 @@ class SqliteCheckpointSaver(
         task_id: str,
         task_path: str = "",
     ) -> None:
-        return self.put_writes(config, writes, task_id, task_path)
+        await asyncio.to_thread(self.put_writes, config, writes, task_id, task_path)
 
     async def adelete_thread(self, thread_id: str) -> None:
-        self.delete_thread(thread_id)
+        await asyncio.to_thread(self.delete_thread, thread_id)
 
     def get_next_version(self, current: str | None, channel: None) -> str:
         if current is None:
@@ -485,6 +490,48 @@ class SqliteCheckpointSaver(
         next_v = current_v + 1
         next_h = random.random()
         return f"{next_v:032}.{next_h:016}"
+
+
+def clear_checkpointer_session(
+    checkpointer: Any,
+    session_id: str,
+    *,
+    prefix: str | None = None,
+) -> None:
+    """Delete persisted LangGraph checkpoints for `session_id` (or `prefix`) across SQLite/Memory savers."""
+    if prefix is not None:
+        if hasattr(checkpointer, "delete_threads_with_prefix"):
+            checkpointer.delete_threads_with_prefix(prefix)
+            return
+        storage = getattr(checkpointer, "storage", None)
+        matching_threads = (
+            [tid for tid in list(storage.keys()) if str(tid).startswith(prefix)]
+            if isinstance(storage, dict)
+            else []
+        )
+        if hasattr(checkpointer, "delete_thread"):
+            for tid in matching_threads:
+                checkpointer.delete_thread(tid)
+            return
+        if isinstance(storage, dict):
+            for tid in matching_threads:
+                storage.pop(tid, None)
+        writes = getattr(checkpointer, "writes", None)
+        if isinstance(writes, dict):
+            for key in [k for k in writes if isinstance(k, tuple) and k and str(k[0]).startswith(prefix)]:
+                writes.pop(key, None)
+        return
+
+    if hasattr(checkpointer, "delete_thread"):
+        checkpointer.delete_thread(session_id)
+        return
+    storage = getattr(checkpointer, "storage", None)
+    if isinstance(storage, dict):
+        storage.pop(session_id, None)
+    writes = getattr(checkpointer, "writes", None)
+    if isinstance(writes, dict):
+        for key in [k for k in writes if isinstance(k, tuple) and k and k[0] == session_id]:
+            writes.pop(key, None)
 
 
 def build_default_checkpointer(
@@ -505,4 +552,4 @@ def build_default_checkpointer(
     return SqliteCheckpointSaver(target)
 
 
-__all__ = ["SqliteCheckpointSaver", "build_default_checkpointer"]
+__all__ = ["SqliteCheckpointSaver", "build_default_checkpointer", "clear_checkpointer_session"]

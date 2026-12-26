@@ -1,8 +1,8 @@
 //! Combat Tactical Pool (`Tempo + Control + Force`), action economy, armor/ballistics, health/bleed, encumbrance & martial styles.
 
-use crate::py_bridge::{
+use satya_py_bridge::{
     PyEnum, PyJsonDict, PyJsonInput, from_py_object, merge_object_defaults, parse_coded_enum,
-    py_to_json_value, to_py_err, to_py_object, unwrap_py_enum_or,
+    parse_flexible_character_record, py_to_json_value, to_py_err, to_py_object, unwrap_py_enum_or,
 };
 use pyo3::prelude::*;
 use satya_engine::{MoraleState, TacticalPoolEnvelope, TacticalPoolParams, TacticalTriadEvaluation};
@@ -999,7 +999,142 @@ pub fn resolve_melee_engagement_beat(
     to_py_object(py, &out)
 }
 
+#[derive(serde::Serialize)]
+struct CharacterTacticalEnvelopeDict {
+    p_base: i32,
+    p_eff: i32,
+    neutral_baseline: i32,
+    max_tempo: i32,
+    max_control: i32,
+    max_force: i32,
+    ooda: i32,
+    starting_tick: i32,
+}
+
+/// Computes a normalized character sheet's Satya Tactical Pool and OODA `starting_tick` via Rust.
+#[pyfunction]
+pub fn compute_character_tactical_envelope(
+    py: Python<'_>,
+    character: PyJsonInput<'_>,
+) -> PyResult<PyJsonDict> {
+    let raw_val = py_to_json_value(&character, "character")?;
+    let extra_skill_n = raw_val
+        .get("combat_skill_n")
+        .or_else(|| raw_val.get("skill_n"))
+        .and_then(|v| v.as_i64());
+    let extra_skill_c = raw_val
+        .get("combat_skill_c")
+        .or_else(|| raw_val.get("skill_c"))
+        .and_then(|v| v.as_i64());
+    let leg_pen = raw_val
+        .get("leg_wound_penalty")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .max(0) as i32;
+    let arm_pen = raw_val
+        .get("arm_head_wound_penalty")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .max(0) as i32;
+    let torso_pen = raw_val
+        .get("torso_shoulder_wound_penalty")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0)
+        .max(0) as i32;
+    let is_ranged = raw_val
+        .get("is_ranged")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    let record = parse_flexible_character_record(raw_val, 0).map_err(to_py_err)?;
+    let ch = &record.characteristics;
+    let combat_ranks: Vec<i32> = record
+        .skills
+        .iter()
+        .filter(|(k, _)| {
+            let lk = k.as_str().to_ascii_lowercase();
+            [
+                "unarmed",
+                "melee",
+                "firearms",
+                "ballistics",
+                "archery",
+                "tactics",
+                "cqc",
+                "marksmanship",
+                "blades",
+                "brawling",
+                "pistols",
+                "rifles",
+                "striking",
+                "grappling",
+            ]
+            .iter()
+            .any(|tok| lk.contains(tok))
+        })
+        .map(|(_, &v)| v)
+        .collect();
+    let max_combat = combat_ranks.into_iter().max();
+    let max_any = record.skills.values().copied().max();
+    let skill_n = extra_skill_n
+        .map(|v| v.max(0) as usize)
+        .unwrap_or_else(|| max_combat.or(max_any).unwrap_or(2).max(0) as usize);
+    let skill_c = extra_skill_c
+        .map(|v| v as i32)
+        .unwrap_or_else(|| (ch.spd + ch.dex) / 2 + (skill_n as i32).min(4));
+    let morale = MoraleState::from_code_str(&record.morale_state).unwrap_or(MoraleState::Steady);
+    let chars = satya_engine::CharacterCharacteristics {
+        spd: ch.spd,
+        for_stat: ch.for_stat,
+        dex: ch.dex,
+        kin: ch.kin,
+        sig: ch.sig,
+        ins: ch.ins,
+        itu: ch.itu,
+        ana: ch.ana,
+        cre: ch.cre,
+        foc: ch.foc,
+        dis: ch.dis,
+        fit: ch.fit,
+        hgt_m: ch.hgt_m,
+        mas_kg: ch.mas_kg,
+        ..Default::default()
+    };
+    let env = satya_engine::compute_tactical_pool(&TacticalPoolParams {
+        chars,
+        skill_c,
+        skill_n,
+        is_ranged,
+        fatigue_level: record.fatigue_level.max(0),
+        wound_shock_index: record.wound_shock_index.max(0),
+        wound_cap_penalties: satya_engine::Triad::new(leg_pen, arm_pen, torso_pen),
+        morale_state: morale,
+        ..Default::default()
+    });
+    let start_tick = satya_engine::compute_starting_tick(
+        env.ooda_init,
+        record.fatigue_level.max(0),
+        record.wound_shock_index.max(0),
+        skill_c,
+        ch.dis,
+    );
+    to_py_object(
+        py,
+        &CharacterTacticalEnvelopeDict {
+            p_base: env.p_base,
+            p_eff: env.p_eff,
+            neutral_baseline: env.neutral_baseline_b,
+            max_tempo: env.tempo_cap,
+            max_control: env.control_cap,
+            max_force: env.force_cap,
+            ooda: env.ooda_init,
+            starting_tick: start_tick,
+        },
+    )
+}
+
 pub(crate) fn register_combat_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(compute_character_tactical_envelope, m)?)?;
     m.add_class::<PyTacticalPoolEnvelope>()?;
     m.add_class::<PyTacticalTriadEvaluation>()?;
     m.add_function(wrap_pyfunction!(evaluate_tactical_triad_from_dict, m)?)?;

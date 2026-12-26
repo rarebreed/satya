@@ -16,26 +16,23 @@ from satya_ml.agent_server import (
     BaseTurnEventPayload,
     BodySizeLimitMiddleware,
     SessionLockPool,
+    configure_agent_logging,
     resolve_turn_llm_config,
     verify_service_auth,
 )
-from satya_ml.checkpoint_store import build_default_checkpointer
+from satya_ml.checkpoint_store import build_default_checkpointer, clear_checkpointer_session
 from satya_ml.ai_gm.graph import build_ai_gm_graph
-from satya_ml.ai_gm.models import (
+from satya_ml.llm_models import (
     get_session_usage_summary,
+    install_windows_ssl_fallback,
     redact_api_key,
     verify_provider_credentials,
 )
 from satya_ml.ai_gm.ollama_runner import (
     ensure_ollama_running_and_logged,
-    get_logs_dir,
     get_recent_ollama_logs,
 )
-from satya_ml.ai_gm.telemetry import (
-    SatyaContextLogFormatter,
-    SatyaTurnLogBufferHandler,
-    turn_telemetry_scope,
-)
+from satya_ml.telemetry import turn_telemetry_scope
 from satya_ml.ai_gm.tools import set_session_scenario_director
 from satya_ml.signaling_client import load_ai_gm_toml_config, signaling_transport_scope
 
@@ -51,67 +48,7 @@ def _normalize_operating_mode(raw: str) -> str:
     return "autonomous"
 
 
-def configure_ai_gm_logging(level_override: str | None = None) -> str:
-    """Configure structured console logging, `data/logs/ai-gm.log` file persistence, and turn log buffering.
-
-    Precedence:
-    1. Explicit `level_override` argument (e.g. from `--log-level` or `--debug`)
-    2. `SATYA_AI_GM_LOG_LEVEL` or `LOG_LEVEL` environment variable
-    3. `[ai_gm].log_level` in `config/ai.toml` (defaults to `"info"`)
-    """
-    file_cfg = load_ai_gm_toml_config()
-    raw_level = (
-        level_override
-        or os.environ.get("SATYA_AI_GM_LOG_LEVEL")
-        or os.environ.get("LOG_LEVEL")
-        or str(file_cfg.get("log_level") or "INFO")
-    ).strip().upper()
-    numeric_level = getattr(logging, raw_level, logging.INFO)
-
-    satya_logger = logging.getLogger("satya_ml")
-    satya_logger.setLevel(min(numeric_level, logging.INFO))
-    has_stream = False
-    has_file = False
-    has_buffer = False
-    for h in satya_logger.handlers:
-        if isinstance(h, SatyaTurnLogBufferHandler):
-            has_buffer = True
-        elif isinstance(h, logging.FileHandler):
-            has_file = True
-            h.setLevel(numeric_level)
-            h.setFormatter(SatyaContextLogFormatter())
-        elif isinstance(h, logging.StreamHandler):
-            has_stream = True
-            h.setLevel(numeric_level)
-            h.setFormatter(SatyaContextLogFormatter())
-
-    if not has_stream:
-        stream_handler = logging.StreamHandler()
-        stream_handler.setLevel(numeric_level)
-        stream_handler.setFormatter(SatyaContextLogFormatter())
-        satya_logger.addHandler(stream_handler)
-
-    if not has_file:
-        try:
-            ai_gm_log_path = get_logs_dir() / "ai-gm.log"
-            file_handler = logging.FileHandler(ai_gm_log_path, encoding="utf-8")
-            file_handler.setLevel(numeric_level)
-            file_handler.setFormatter(SatyaContextLogFormatter())
-            satya_logger.addHandler(file_handler)
-        except OSError:
-            pass
-
-    if not has_buffer:
-        satya_logger.addHandler(SatyaTurnLogBufferHandler())
-
-    satya_logger.propagate = False
-
-    if numeric_level <= logging.DEBUG and os.environ.get("SATYA_HTTPX_DEBUG") != "1":
-        # Keep low-level HTTP socket frame noise at INFO unless explicitly requested
-        logging.getLogger("httpcore").setLevel(logging.INFO)
-        logging.getLogger("httpx").setLevel(logging.INFO)
-    return logging.getLevelName(numeric_level).lower()
-
+configure_ai_gm_logging = configure_agent_logging
 
 configure_ai_gm_logging()
 
@@ -138,16 +75,7 @@ _SESSION_LOCK_POOL = SessionLockPool()
 
 def clear_gm_checkpointer_session(session_id: str) -> None:
     """Delete persisted LangGraph checkpoints for `session_id` in `_SHARED_CHECKPOINTER`."""
-    if hasattr(_SHARED_CHECKPOINTER, "delete_thread"):
-        _SHARED_CHECKPOINTER.delete_thread(session_id)
-        return
-    storage = getattr(_SHARED_CHECKPOINTER, "storage", None)
-    if isinstance(storage, dict):
-        storage.pop(session_id, None)
-    writes = getattr(_SHARED_CHECKPOINTER, "writes", None)
-    if isinstance(writes, dict):
-        for key in [k for k in writes if isinstance(k, tuple) and k and k[0] == session_id]:
-            writes.pop(key, None)
+    clear_checkpointer_session(_SHARED_CHECKPOINTER, session_id)
 
 
 def _get_session_lock(session_id: str) -> threading.Lock:
@@ -601,6 +529,7 @@ def main(argv: list[str] | None = None) -> None:
     host = os.environ.get("SATYA_AI_GM_HOST", "127.0.0.1")
     port = int(os.environ.get("SATYA_AI_GM_PORT", "8090"))
     file_cfg = load_ai_gm_toml_config()
+    install_windows_ssl_fallback()
     default_provider = str(file_cfg.get("default_provider", "ollama"))
     if default_provider == "ollama" and not args.no_manage_ollama:
         ollama_url = str(file_cfg.get("ollama_base_url") or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434")

@@ -1,5 +1,13 @@
-//! Shared PyO3 0.27 Zero-JSON bridge helpers (`PySerde<T>`, `PyEnum<T>`, `CodedEnum` parsing,
-//! native Python dict/list <-> `serde_json::Value` serialization) across `crates/satya-py`.
+//! Shared PyO3 Zero-JSON bridge helpers, wire-enum registry macro, and flexible
+//! character/psyche parsers across `crates/satya-py-*`.
+
+pub mod character_parse;
+#[cfg(feature = "engine-character")]
+pub mod psyche_parse;
+
+pub use character_parse::{parse_flexible_character_list, parse_flexible_character_record};
+#[cfg(feature = "engine-character")]
+pub use psyche_parse::parse_psyche_profile_value;
 
 use pyo3::Borrowed;
 use pyo3::conversion::FromPyObjectOwned;
@@ -13,6 +21,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Number, Value};
 
+#[macro_export]
 macro_rules! impl_from_fields {
     ($Src:ty => $Dst:ty { $($field:ident),+ $(,)? }) => {
         impl From<$Src> for $Dst {
@@ -22,7 +31,66 @@ macro_rules! impl_from_fields {
         }
     };
 }
-pub(crate) use impl_from_fields;
+
+/// Normalizes a wire enum or DTO registry lookup key (`snake_case` / `kebab-case` / spaces).
+#[must_use]
+pub fn normalize_registry_key(raw: &str) -> String {
+    raw.trim().to_ascii_lowercase().replace(['-', '_', ' '], "")
+}
+
+/// Collects all canonical wire codes from a [`CodedEnum`] type.
+#[must_use]
+pub fn coded_enum_codes<T: CodedEnum>() -> Vec<String> {
+    T::ALL.iter().map(|v| v.code().to_string()).collect()
+}
+
+/// Defines `WIRE_ENUM_NAMES`, `lookup_wire_enum_codes`, `list_wire_enum_codes`, and
+/// `list_wire_enum_names` inside any `satya-py-*` extension crate.
+#[macro_export]
+macro_rules! define_wire_enum_registry {
+    (
+        coded: [ $( ($canonical:literal, $EnumTy:ty) ),* $(,)? ],
+        custom: [ $( ($custom_name:literal, $custom_fn:path) ),* $(,)? ]
+    ) => {
+        const WIRE_ENUM_NAMES: &[&str] = &[
+            $($canonical,)*
+            $($custom_name,)*
+        ];
+
+        fn lookup_wire_enum_codes(enum_name: &str) -> ::pyo3::PyResult<Vec<String>> {
+            let norm = $crate::normalize_registry_key(enum_name);
+            $(
+                if norm == $crate::normalize_registry_key($canonical) {
+                    return Ok($crate::coded_enum_codes::<$EnumTy>());
+                }
+            )*
+            $(
+                if norm == $crate::normalize_registry_key($custom_name) {
+                    return Ok($custom_fn());
+                }
+            )*
+            let valid = WIRE_ENUM_NAMES.join(", ");
+            Err($crate::to_py_err(format!(
+                "Unknown wire enum '{enum_name}'; expected one of: {valid}"
+            )))
+        }
+
+        /// Returns canonical wire codes from [`CodedEnum::ALL`] for the requested enum.
+        #[::pyo3::pyfunction]
+        #[pyo3(signature = (enum_name))]
+        pub fn list_wire_enum_codes(enum_name: &str) -> ::pyo3::PyResult<Vec<String>> {
+            lookup_wire_enum_codes(enum_name)
+        }
+
+        /// Returns the sorted list of canonical wire/coded enum names supported by [`list_wire_enum_codes`].
+        #[::pyo3::pyfunction]
+        pub fn list_wire_enum_names() -> Vec<String> {
+            let mut names: Vec<String> = WIRE_ENUM_NAMES.iter().map(|s| (*s).to_string()).collect();
+            names.sort();
+            names
+        }
+    };
+}
 
 /// Semantic type alias representing a Python `dict[str, Any]` returned from Rust via `to_py_object`.
 pub type PyJsonDict = Py<PyAny>;
@@ -181,7 +249,6 @@ pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
     if obj.is_none() {
         return Ok(Value::Null);
     }
-    // Check `PyBool` BEFORE `PyInt` because in Python `isinstance(True, int)` is `True`.
     if obj.is_instance_of::<PyBool>() {
         return Ok(Value::Bool(obj.extract::<bool>()?));
     }
@@ -247,8 +314,6 @@ pub fn py_to_value(obj: &Bound<'_, PyAny>) -> PyResult<Value> {
 }
 
 /// Extracts either a native Python dict/list OR a JSON-encoded string into a [`Value`].
-///
-/// Empty/whitespace strings and `None` yield `Value::Null`.
 pub fn py_to_json_value(obj: &Bound<'_, PyAny>, context: &str) -> PyResult<Value> {
     if obj.is_none() {
         return Ok(Value::Null);
@@ -311,7 +376,7 @@ impl<'py, T: Serialize> IntoPyObject<'py> for PySerde<T> {
     }
 }
 
-/// Helper to build a JSON-like `Value` normalization map for default-overlay inputs (e.g. `CharacterCharacteristics` with `"for"` alias).
+/// Helper to build a JSON-like `Value` normalization map for default-overlay inputs.
 pub fn merge_object_defaults<T: Default + Serialize + DeserializeOwned>(
     override_val: Option<&Value>,
     aliases: &[(&str, &str)],
@@ -339,7 +404,6 @@ pub fn merge_object_defaults<T: Default + Serialize + DeserializeOwned>(
     serde_json::from_value(base).map_err(|e| to_py_err(format!("Invalid {context}: {e}")))
 }
 
-/// Helper verifying [`FromPyObjectOwned`] usability with `PySerde<T>`.
 #[allow(dead_code)]
 fn _assert_owned_extract<'py, T: DeserializeOwned>()
 where
@@ -373,14 +437,12 @@ mod tests {
             let roundtrip: PySerde<SamplePayload> = py_obj.extract().unwrap();
             assert_eq!(roundtrip.0, payload);
 
-            // JSON string fallback still works identically for legacy callers
             let json_str = PyString::new(py, r#"{"flag": false, "count": 42, "items": ["z"]}"#);
             let from_json: SamplePayload =
                 from_py_object(&json_str.into_any(), "SamplePayload").unwrap();
             assert!(!from_json.flag);
             assert_eq!(from_json.count, 42);
 
-            // CodedEnum extraction & helpful error listing T::ALL
             let tier: PyEnum<EconomicTier> = PyString::new(py, "low-income").extract().unwrap();
             assert_eq!(tier.0, EconomicTier::LowIncome);
             let err = parse_coded_enum::<EconomicTier>("invalid_tier", "economic_tier")

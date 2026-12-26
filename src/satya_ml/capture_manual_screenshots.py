@@ -2,75 +2,22 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-import re
-import socket
+import importlib
 import subprocess
 import tempfile
-import time
 from typing import Any
 
-import httpx
-import importlib
-
-
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parent.parent.parent
-
-
-def _free_tcp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
-def _write_isolated_storage_config(repo_root: Path, tmp_path: Path) -> Path:
-    src_cfg = (repo_root / "config" / "storage.toml").read_text(encoding="utf-8")
-    db_path = tmp_path / "data" / "auth" / "users.db"
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    db_url = f"sqlite://{db_path.as_posix()}?mode=rwc"
-
-    rewritten = re.sub(
-        r'^database_url\s*=\s*".*"$',
-        f'database_url = "{db_url}"',
-        src_cfg,
-        flags=re.MULTILINE,
-    )
-    rewritten = re.sub(
-        r'^bootstrap_admins\s*=\s*\[.*\]$',
-        'bootstrap_admins = ["e2e_gm"]',
-        rewritten,
-        flags=re.MULTILINE,
-    )
-    rewritten = re.sub(
-        r'^bootstrap_gms\s*=\s*\[.*\]$',
-        'bootstrap_gms = ["e2e_gm"]',
-        rewritten,
-        flags=re.MULTILINE,
-    )
-    cfg_path = tmp_path / "storage.toml"
-    cfg_path.write_text(rewritten, encoding="utf-8")
-    return cfg_path
-
-
-def _resolve_server_binary(repo_root: Path) -> Path:
-    override = os.environ.get("SATYA_E2E_SERVER_BIN", "").strip()
-    if override:
-        path = Path(override)
-        if path.is_file():
-            return path
-    exe_name = "satya-server.exe" if os.name == "nt" else "satya-server"
-    for candidate in (
-        repo_root / "target" / "e2e" / exe_name,
-        repo_root / "target" / "debug" / exe_name,
-        repo_root / "target" / "release" / exe_name,
-    ):
-        if candidate.is_file():
-            return candidate
-    raise FileNotFoundError(
-        "No compiled satya-server binary found. Run `pixi run -e e2e build-server-e2e` first."
-    )
+from satya_ml.playwright_harness import (
+    build_isolated_server_env,
+    free_tcp_port,
+    launch_chromium_browser,
+    resolve_server_binary,
+    stop_server_process,
+    wait_for_server_health,
+    write_isolated_storage_config,
+)
+from satya_ml.signaling_client import repo_root as _repo_root
 
 
 def _resolve_pkg_dir(repo_root: Path) -> Path:
@@ -110,25 +57,20 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
     out_dir = output_dir or (repo_root / "docs" / "assets" / "manuals")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    server_bin = _resolve_server_binary(repo_root)
+    server_bin = resolve_server_binary(repo_root, allow_debug_release_fallback=True)
     pkg_dir = _resolve_pkg_dir(repo_root)
 
     with tempfile.TemporaryDirectory(prefix="satya-manuals-") as tmp_str:
         tmp_path = Path(tmp_str)
-        cfg_path = _write_isolated_storage_config(repo_root, tmp_path)
-        port = _free_tcp_port()
+        cfg_path, _db_path = write_isolated_storage_config(repo_root, tmp_path)
+        port = free_tcp_port()
         base_url = f"http://127.0.0.1:{port}"
 
-        env = os.environ.copy()
-        env.update(
-            {
-                "PORT": str(port),
-                "SATYA_HOST": "127.0.0.1",
-                "SATYA_DATA_DIR": str(tmp_path),
-                "SATYA_STORAGE_CONFIG": str(cfg_path),
-                "SATYA_PKG_DIR": str(pkg_dir),
-                "RUST_LOG": "warn,satya_signaling=info",
-            }
+        env = build_isolated_server_env(
+            port=port,
+            tmp_path=tmp_path,
+            cfg_path=cfg_path,
+            pkg_dir=pkg_dir,
         )
 
         log_path = tmp_path / "satya-server.log"
@@ -143,38 +85,15 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                 stderr=subprocess.STDOUT,
             )
             try:
-                deadline = time.monotonic() + 20.0
-                ready = False
-                while time.monotonic() < deadline:
-                    if proc.poll() is not None:
-                        raise RuntimeError(
-                            f"satya-server exited early ({proc.returncode}):\n"
-                            f"{log_path.read_text(encoding='utf-8', errors='replace')}"
-                        )
-                    try:
-                        resp = httpx.get(f"{base_url}/api/rules", timeout=1.0)
-                        if resp.status_code == 200:
-                            ready = True
-                            break
-                    except httpx.HTTPError:
-                        pass
-                    time.sleep(0.1)
-
-                if not ready:
-                    raise RuntimeError(
-                        f"Timed out waiting for satya-server at {base_url}"
-                    )
+                wait_for_server_health(
+                    base_url=base_url,
+                    proc=proc,
+                    log_path=log_path,
+                    timeout_sec=20.0,
+                )
 
                 with sync_playwright() as pw:
-                    browser = pw.chromium.launch(
-                        headless=True,
-                        args=[
-                            "--enable-unsafe-webgpu",
-                            "--use-angle=swiftshader",
-                            "--use-fake-device-for-media-stream",
-                            "--use-fake-ui-for-media-stream",
-                        ],
-                    )
+                    browser = launch_chromium_browser(pw)
                     try:
                         context = browser.new_context(
                             viewport={"width": 1440, "height": 900},
@@ -477,12 +396,7 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                     finally:
                         browser.close()
             finally:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5.0)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=5.0)
+                stop_server_process(proc)
 
         return saved
 

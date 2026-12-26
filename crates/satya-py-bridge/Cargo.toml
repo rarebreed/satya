@@ -1,0 +1,22 @@
+[package]
+name = "satya-py-bridge"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Shared PyO3 Zero-JSON FFI bridge helpers, wire-enum registry macro, and flexible character/psyche parsers."
+
+[lib]
+name = "satya_py_bridge"
+crate-type = ["rlib"]
+
+[features]
+default = []
+engine-character = ["dep:satya-engine-character"]
+
+[dependencies]
+pyo3.workspace = true
+satya-schema = { path = "../satya-schema" }
+satya-engine-character = { path = "../satya-engine-character", optional = true }
+serde.workspace = true
+serde_json.workspace = true

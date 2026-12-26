@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, MutableMapping
 import threading
-from typing import Final
+from typing import Any, Final
 
 ResetCallback = Callable[[str | None], None]
 
@@ -109,6 +109,24 @@ class CompositeSessionStore[K: tuple[str, ...], T](_LockedStore[K, T]):
                 del self._data[key]
 
 
+_SESSION_NPC_PROVIDER: Callable[[str], dict[str, dict[str, Any]]] | None = None
+
+
+def register_session_npc_provider(
+    provider: Callable[[str], dict[str, dict[str, Any]]],
+) -> None:
+    """Register the active session NPC state lookup so leaf consumers stay decoupled from `ai_gm`."""
+    global _SESSION_NPC_PROVIDER
+    _SESSION_NPC_PROVIDER = provider
+
+
+def get_registered_session_npcs(session_id: str) -> dict[str, dict[str, Any]]:
+    """Return a copy of registered session NPC profiles when an owner package is loaded, else `{}`."""
+    if _SESSION_NPC_PROVIDER is None:
+        return {}
+    return dict(_SESSION_NPC_PROVIDER(session_id))
+
+
 __all__ = [
     "CompositeSessionStore",
     "GM_SESSION_REGISTRY",
@@ -116,4 +134,6 @@ __all__ = [
     "ResetCallback",
     "SessionResetRegistry",
     "SessionStore",
+    "get_registered_session_npcs",
+    "register_session_npc_provider",
 ]

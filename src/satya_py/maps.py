@@ -1,8 +1,12 @@
-"""Continuous metric tactical map generation, LoS/cover, and spatial perception backed by Rust."""
+"""Continuous metric tactical maps, LoS/cover, ballistics, and sprite catalogs backed by Rust (`satya_py._maps`)."""
 
 from __future__ import annotations
 
-from satya_py._native import (
+from satya_py._loader import ensure_extension_loaded
+
+ensure_extension_loaded("_maps")
+
+from satya_py._maps import (  # noqa: E402
     check_tactical_token_collision,
     compute_reachable_zone,
     continue_procedural_map,
@@ -18,7 +22,10 @@ from satya_py._native import (
     infer_sector_preset,
     infer_token_model_preset,
     inspect_tactical_map_point,
+    list_battlemap_texture_specs,
     list_non_solid_prop_kinds,
+    list_prop_sprite_specs,
+    list_token_sprite_specs,
     normalize_tactical_map,
     render_tactical_map_svg,
     resolve_tactical_token_destination_cm,
@@ -50,7 +57,10 @@ __all__ = [
     "infer_token_model_preset",
     "inspect_map_point",
     "inspect_tactical_map_point",
+    "list_battlemap_texture_specs",
     "list_non_solid_prop_kinds",
+    "list_prop_sprite_specs",
+    "list_token_sprite_specs",
     "normalize_tactical_map",
     "render_tactical_map_svg",
     "resolve_tactical_token_destination_cm",

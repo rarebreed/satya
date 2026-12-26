@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from satya_ml.dice_probabilities import (
     center_distance_selection_pmf,
@@ -465,25 +462,21 @@ def test_rules_book_interactive_calculators_and_static_builder(tmp_path) -> None
     )
     assert (tmp_path / "catalog.json").exists()
 
-    # Verify Python fallback renderer also supports TTRPG sidebars, image hints, and breaks
+    # Verify Rust renderer supports TTRPG sidebars, image hints, and breaks
     import satya_ml.build_rules_book as brb
-    orig_py = brb._satya_py
-    try:
-        brb._satya_py = None
-        fallback_html = brb.render_markdown_to_html_python(
-            "![Banner](../../assets/31_ordinary_mortals_analog_table.jpg#half)\n\n"
-            "> [!SIDEBAR] Field Note\n"
-            "> - Keep low\n\n"
-            "<!-- pagebreak -->\n"
-        )
-        assert 'class="rules-figure rules-figure--half" data-layout="half"' in fallback_html
-        assert 'src="/docs-assets/31_ordinary_mortals_analog_table.jpg"' in fallback_html
-        assert '<aside class="rules-alert rules-sidebar">' in fallback_html
-        assert '<div class="rules-alert-title">Field Note</div>' in fallback_html
-        assert '<li>Keep low</li>' in fallback_html
-        assert 'data-break="page"' in fallback_html
-    finally:
-        brb._satya_py = orig_py
+
+    rendered_hint_html = brb.render_markdown_to_html_python(
+        "![Banner](../../assets/31_ordinary_mortals_analog_table.jpg#half)\n\n"
+        "> [!SIDEBAR] Field Note\n"
+        "> - Keep low\n\n"
+        "<!-- pagebreak -->\n"
+    )
+    assert 'class="rules-figure rules-figure--half" data-layout="half"' in rendered_hint_html
+    assert 'src="/docs-assets/31_ordinary_mortals_analog_table.jpg"' in rendered_hint_html
+    assert '<aside class="rules-alert rules-sidebar">' in rendered_hint_html
+    assert '<div class="rules-alert-title">Field Note</div>' in rendered_hint_html
+    assert '<li>Keep low</li>' in rendered_hint_html
+    assert 'data-break="page"' in rendered_hint_html
 
     # Multi-chapter AI GM rules search
     melee_res = query_satya_rules.invoke({"query": "Tactical Triad Tempo Control Force Kuzushi"})
@@ -510,7 +503,7 @@ def test_satya_py_contested_cascade_and_plotly_builders() -> None:
     )
 
     assert using_satya_py_backend() is True
-    assert sum_dice_pool_pmf.__module__ in {"satya_py", "satya_py._native", "_native"}
+    assert sum_dice_pool_pmf.__module__ in {"satya_py", "satya_py._core", "satya_py._native", "_native"}
 
     kind, net_m = classify_contested_outcome(2, 0, 2, 2, 0, 2, "hybrid_signed_margin")
     assert kind == "GRAZING_TIE_SUCCESS"
@@ -579,16 +572,18 @@ def test_satya_py_contested_cascade_and_plotly_builders() -> None:
 
 
 def test_satya_py_stub_matches_compiled_extension_exports() -> None:
-    """Verify ``src/satya_py/_native.pyi`` matches ``satya_py._native`` exports, signatures & defaults."""
+    """Verify Option B ``.pyi`` stubs (`_core`, `_rules_book`, `_maps`, `_campaign`, `enums`) match runtime exports."""
     import ast
     import inspect
     import satya_py
-    from satya_py import _native, _stubgen
+    from satya_py import _campaign, _core, _maps, _rules_book, _stubgen
+    from satya_py import awakened, campaign, combat, dice, maps, psyche, rules, schema, tech
 
-    stub_path = Path(__file__).resolve().parent.parent / "src" / "satya_py" / "_native.pyi"
-    stub_text = stub_path.read_text(encoding="utf-8")
-    assert stub_text == _stubgen.generate_native_stub(), "_native.pyi is out of sync; run `pixi run gen-stubs`"
-    tree = ast.parse(stub_text)
+    pkg_dir = Path(__file__).resolve().parent.parent / "src" / "satya_py"
+    enums_stub_path = pkg_dir / "enums.pyi"
+    assert enums_stub_path.read_text(encoding="utf-8") == _stubgen.generate_enums_stub(), (
+        "enums.pyi is out of sync; run `pixi run gen-stubs`"
+    )
 
     _empty = object()
 
@@ -624,61 +619,78 @@ def test_satya_py_stub_matches_compiled_extension_exports() -> None:
                     f"Default mismatch on {label}.{s_name}: stub={s_def!r} rt={r_def!r}"
                 )
 
-    stub_exports = {
-        node.name
-        for node in tree.body
-        if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and not node.name.startswith("_")
-    }
-    runtime_exports = {name for name in dir(_native) if not name.startswith("_")}
-    assert stub_exports == runtime_exports
-
     top_exports = {name for name in dir(satya_py) if not name.startswith("_")}
-    assert runtime_exports.issubset(top_exports)
-    assert runtime_exports.issubset(set(satya_py.__all__))
-    for submod in ("dice", "combat", "rules", "maps", "campaign", "psyche", "awakened", "tech", "schema"):
-        assert submod in top_exports
+    domain_submods = (dice, combat, rules, maps, campaign, psyche, awakened, tech, schema)
+    domain_exports = {name for mod in domain_submods for name in getattr(mod, "__all__", ())}
+    for submod_name in ("dice", "combat", "rules", "maps", "campaign", "psyche", "awakened", "tech", "schema"):
+        assert submod_name in top_exports
 
-    for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
-            rt_fn = getattr(_native, node.name)
-            _assert_same_sig(
-                node.name,
-                _ast_params(node, strip_receiver=False),
-                _runtime_params(rt_fn),
-            )
-        elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
-            stub_members: set[str] = set()
-            stub_methods: dict[str, ast.FunctionDef] = {}
-            for item in node.body:
-                if isinstance(item, ast.FunctionDef):
-                    stub_methods[item.name] = item
-                    if not item.name.startswith("_"):
-                        stub_members.add(item.name)
-                elif (
-                    isinstance(item, ast.AnnAssign)
-                    and isinstance(item.target, ast.Name)
-                    and not item.target.id.startswith("_")
-                ):
-                    stub_members.add(item.target.id)
-            cls_obj = getattr(_native, node.name)
-            runtime_members = {name for name in dir(cls_obj) if not name.startswith("_")}
-            assert stub_members == runtime_members, f"Stub mismatch on {node.name}"
-            if getattr(cls_obj, "__text_signature__", None) is not None:
-                assert "__init__" in stub_methods, f"Missing __init__ in stub for {node.name}"
+    ext_modules = {
+        "_core": _core,
+        "_rules_book": _rules_book,
+        "_maps": _maps,
+        "_campaign": _campaign,
+    }
+    for spec in _stubgen._EXTENSION_STUB_SPECS:
+        ext_mod = ext_modules[spec.ext_name]
+        stub_path = pkg_dir / spec.stub_filename
+        stub_text = stub_path.read_text(encoding="utf-8")
+        assert stub_text == _stubgen.generate_extension_stub(spec), (
+            f"{spec.stub_filename} is out of sync; run `pixi run gen-stubs`"
+        )
+        tree = ast.parse(stub_text)
+        stub_exports = {
+            node.name
+            for node in tree.body
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and not node.name.startswith("_")
+        }
+        runtime_exports = {name for name in dir(ext_mod) if not name.startswith("_")}
+        assert stub_exports == runtime_exports
+        assert runtime_exports.issubset(top_exports)
+        assert runtime_exports.issubset(set(satya_py.__all__))
+        assert runtime_exports.issubset(domain_exports)
+
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+                rt_fn = getattr(ext_mod, node.name)
                 _assert_same_sig(
-                    f"{node.name}.__init__",
-                    _ast_params(stub_methods["__init__"], strip_receiver=True),
-                    _runtime_params(cls_obj),
+                    f"{spec.ext_name}.{node.name}",
+                    _ast_params(node, strip_receiver=False),
+                    _runtime_params(rt_fn),
                 )
-            for mname, mnode in stub_methods.items():
-                if mname.startswith("_"):
-                    continue
-                rt_member = getattr(cls_obj, mname)
-                if callable(rt_member) and getattr(rt_member, "__text_signature__", None) is not None:
+            elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+                stub_members: set[str] = set()
+                stub_methods: dict[str, ast.FunctionDef] = {}
+                for item in node.body:
+                    if isinstance(item, ast.FunctionDef):
+                        stub_methods[item.name] = item
+                        if not item.name.startswith("_"):
+                            stub_members.add(item.name)
+                    elif (
+                        isinstance(item, ast.AnnAssign)
+                        and isinstance(item.target, ast.Name)
+                        and not item.target.id.startswith("_")
+                    ):
+                        stub_members.add(item.target.id)
+                cls_obj = getattr(ext_mod, node.name)
+                runtime_members = {name for name in dir(cls_obj) if not name.startswith("_")}
+                assert stub_members == runtime_members, f"Stub mismatch on {spec.ext_name}.{node.name}"
+                if getattr(cls_obj, "__text_signature__", None) is not None:
+                    assert "__init__" in stub_methods, f"Missing __init__ in stub for {spec.ext_name}.{node.name}"
                     _assert_same_sig(
-                        f"{node.name}.{mname}",
-                        _ast_params(mnode, strip_receiver=True),
-                        _runtime_params(rt_member),
+                        f"{spec.ext_name}.{node.name}.__init__",
+                        _ast_params(stub_methods["__init__"], strip_receiver=True),
+                        _runtime_params(cls_obj),
                     )
+                for mname, mnode in stub_methods.items():
+                    if mname.startswith("_"):
+                        continue
+                    rt_member = getattr(cls_obj, mname)
+                    if callable(rt_member) and getattr(rt_member, "__text_signature__", None) is not None:
+                        _assert_same_sig(
+                            f"{spec.ext_name}.{node.name}.{mname}",
+                            _ast_params(mnode, strip_receiver=True),
+                            _runtime_params(rt_member),
+                        )
 
 

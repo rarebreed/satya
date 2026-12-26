@@ -1,14 +1,16 @@
-"""Auto-generate and verify ``src/satya_py/_native.pyi`` from Rust PyO3 sources and runtime metadata.
+"""Auto-generate and verify ``src/satya_py/{_core,_rules_book,_maps,_campaign,enums}.pyi``.
 
-Combines Rust AST/regex extraction across ``crates/satya-py/src/*.rs`` (for exact parameter types,
-return types, ``#[pyclass]`` fields, ``#[getter]`` properties, and ``#[staticmethod]``/``#[classmethod]``
-decorators) with compiled ``satya_py._native`` introspection (``inspect.signature``,
-``cls.__text_signature__``, and ``dir(cls)``) so ``_native.pyi`` can never drift silently from Rust.
+Combines Rust AST/regex extraction across ``crates/satya-py-<ext>/src/*.rs`` (for exact parameter
+types, return types, ``#[pyclass]`` fields, ``#[getter]`` properties, and
+``#[staticmethod]``/``#[classmethod]`` decorators) with compiled extension introspection
+(``inspect.signature``, ``cls.__text_signature__``, and ``dir(cls)``) so every ``.pyi`` stub
+stays synchronized with Rust.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import difflib
 import inspect
 import re
@@ -19,7 +21,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Final
 
-from satya_py._loader import ensure_native_loaded
+from satya_py._loader import ensure_extension_loaded
+from satya_py.enums import enum_member_key
+from satya_py.schema import list_schema_dto_names, list_wire_enum_codes, list_wire_enum_names
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,17 +32,59 @@ class _RustSourceSpec:
     section_title: str
 
 
-_RUST_SOURCES: Final[tuple[_RustSourceSpec, ...]] = (
-    _RustSourceSpec("dice_py.rs", "Core dice probabilities, cascading task params, contested odds & progression"),
-    _RustSourceSpec("combat_py.rs", "Combat tactical pools, triad evaluation, armor/health, movement & martial styles"),
-    _RustSourceSpec("rules_book_py.rs", "Canonical 24-chapter Rules Book catalog, search & Markdown rendering"),
-    _RustSourceSpec("schema_py.rs", "Canonical satya-schema DTO normalization, validation, wire enums & Avro schema registry"),
-    _RustSourceSpec("tactical_map_py.rs", "Continuous metric tactical maps, LoS/cover, reachability, ballistics & spatial edits"),
-    _RustSourceSpec("hooks_and_npc_py.rs", "Motivational hook weaver, procedural NPCs, lifepath anchors & embedded campaign config"),
-    _RustSourceSpec("character_digest_py.rs", "Compact character equipment digests, categorized skills, core/combat primers & campaign brief docs"),
-    _RustSourceSpec("psyche_social_py.rs", "9-axis Psyche, social combat, cognitive dissonance, morale & world ledgers"),
-    _RustSourceSpec("awakened_systems_py.rs", "Awakened AI substrates, L0/L1 cages, conspiracy ledgers, polycrisis & tradecraft"),
-    _RustSourceSpec("tech_and_gear_py.rs", "Ch. 7, 11, 18, and 20-24 stealth, contacts, ordnance, vehicles, hazards, drones & EW"),
+@dataclass(frozen=True, slots=True)
+class _ExtensionStubSpec:
+    ext_name: str
+    crate_dir: str
+    stub_filename: str
+    sources: tuple[_RustSourceSpec, ...]
+
+
+_EXTENSION_STUB_SPECS: Final[tuple[_ExtensionStubSpec, ...]] = (
+    _ExtensionStubSpec(
+        ext_name="_core",
+        crate_dir="satya-py-core",
+        stub_filename="_core.pyi",
+        sources=(
+            _RustSourceSpec("dice_py.rs", "Core dice probabilities, cascading task params, contested odds & progression"),
+            _RustSourceSpec("combat_py.rs", "Combat tactical pools, triad evaluation, armor/health, movement & martial styles"),
+            _RustSourceSpec("schema_py.rs", "Canonical satya-schema DTO normalization, validation, config/SSRF & Avro schema registry"),
+            _RustSourceSpec("character_digest_py.rs", "Compact character equipment digests, categorized skills & core/combat primers"),
+            _RustSourceSpec("psyche_social_py.rs", "9-axis Psyche, social combat, cognitive dissonance & morale"),
+            _RustSourceSpec("tech_and_gear_py.rs", "Ch. 7, 11, 18, and 20-24 stealth, contacts, ordnance, vehicles, hazards, drones & EW"),
+        ),
+    ),
+    _ExtensionStubSpec(
+        ext_name="_rules_book",
+        crate_dir="satya-py-rules-book",
+        stub_filename="_rules_book.pyi",
+        sources=(
+            _RustSourceSpec("lib.rs", "Canonical 24-chapter Rules Book catalog, channel parsing, search & Markdown rendering"),
+        ),
+    ),
+    _ExtensionStubSpec(
+        ext_name="_maps",
+        crate_dir="satya-py-maps",
+        stub_filename="_maps.pyi",
+        sources=(
+            _RustSourceSpec("tactical_map_py.rs", "Continuous metric tactical maps, LoS/cover, ballistics, spatial edits & sprite catalogs"),
+            _RustSourceSpec("lib.rs", "Maps extension module root & wire enum registry"),
+        ),
+    ),
+    _ExtensionStubSpec(
+        ext_name="_campaign",
+        crate_dir="satya-py-campaign",
+        stub_filename="_campaign.pyi",
+        sources=(
+            _RustSourceSpec("hooks_and_npc_py.rs", "Motivational hook weaver, procedural/starter NPCs, lore visibility & campaign config"),
+            _RustSourceSpec("awakened_systems_py.rs", "Awakened AI substrates, L0/L1 cages, conspiracy ledgers, world clocks & tradecraft"),
+            _RustSourceSpec("lib.rs", "Campaign extension module root & wire enum registry"),
+        ),
+    ),
+)
+
+_RUST_SOURCES: Final[tuple[_RustSourceSpec, ...]] = tuple(
+    src for ext in _EXTENSION_STUB_SPECS for src in ext.sources
 )
 
 _PYCLASS_HEADER_RE: Final[re.Pattern[str]] = re.compile(
@@ -304,10 +350,13 @@ def _parse_pymethods_block(body: str, py_class_name: str) -> dict[str, _ParsedMe
     return methods
 
 
-def _parse_rust_sources(crates_dir: Path) -> tuple[dict[str, _ParsedClass], dict[str, _ParsedFunction]]:
+def _parse_rust_sources(
+    crates_dir: Path,
+    sources: tuple[_RustSourceSpec, ...],
+) -> tuple[dict[str, _ParsedClass], dict[str, _ParsedFunction]]:
     raw_texts = {
         spec.filename: (crates_dir / spec.filename).read_text(encoding="utf-8")
-        for spec in _RUST_SOURCES
+        for spec in sources
     }
 
     _RUST_CLASS_MAP.clear()
@@ -425,28 +474,42 @@ def _emit_def_lines(
     return lines
 
 
-def generate_native_stub() -> str:
-    """Generate the complete PEP 484 stub content for ``satya_py._native`` with LF endings."""
-    native = ensure_native_loaded()
-    crates_dir = _repo_root() / "crates" / "satya-py" / "src"
-    parsed_classes, parsed_funcs = _parse_rust_sources(crates_dir)
+def generate_extension_stub(spec: _ExtensionStubSpec) -> str:
+    """Generate the complete PEP 484 stub content for one Option B extension with LF endings."""
+    ext_mod = ensure_extension_loaded(spec.ext_name)
+    crates_dir = _repo_root() / "crates" / spec.crate_dir / "src"
+    parsed_classes, parsed_funcs = _parse_rust_sources(crates_dir, spec.sources)
 
     runtime_class_names = sorted(
-        n for n in dir(native) if not n.startswith("_") and isinstance(getattr(native, n), type)
+        n for n in dir(ext_mod) if not n.startswith("_") and isinstance(getattr(ext_mod, n), type)
     )
     runtime_func_names = sorted(
-        n for n in dir(native) if not n.startswith("_") and not isinstance(getattr(native, n), type)
+        n for n in dir(ext_mod) if not n.startswith("_") and not isinstance(getattr(ext_mod, n), type)
     )
+
+    _MACRO_GENERATED_FN_SPECS: dict[str, tuple[dict[str, str], str]] = {
+        "list_wire_enum_codes": ({"enum_name": "str"}, "list[str]"),
+        "list_wire_enum_names": ({}, "list[str]"),
+    }
+    for fn_name in runtime_func_names:
+        if fn_name not in parsed_funcs and fn_name in _MACRO_GENERATED_FN_SPECS:
+            params, ret = _MACRO_GENERATED_FN_SPECS[fn_name]
+            parsed_funcs[fn_name] = _ParsedFunction(
+                name=fn_name,
+                params=params,
+                return_type=ret,
+                source_file=spec.sources[0].filename if spec.sources else "lib.rs",
+            )
 
     missing_cls = [c for c in runtime_class_names if c not in parsed_classes]
     if missing_cls:
-        raise RuntimeError(f"Rust parser missed runtime #[pyclass] types: {missing_cls}")
+        raise RuntimeError(f"Rust parser missed runtime #[pyclass] types in {spec.ext_name}: {missing_cls}")
     missing_fns = [f for f in runtime_func_names if f not in parsed_funcs]
     if missing_fns:
-        raise RuntimeError(f"Rust parser missed runtime #[pyfunction] exports: {missing_fns}")
+        raise RuntimeError(f"Rust parser missed runtime #[pyfunction] exports in {spec.ext_name}: {missing_fns}")
 
     out: list[str] = [
-        '"""Auto-generated PEP 484 type stubs for the compiled Rust ``satya_py._native`` PyO3 extension."""',
+        f'"""Auto-generated PEP 484 type stubs for the compiled Rust ``satya_py.{spec.ext_name}`` PyO3 extension."""',
         "",
         "from __future__ import annotations",
         "",
@@ -456,7 +519,7 @@ def generate_native_stub() -> str:
     ]
 
     for cls_name in runtime_class_names:
-        cls_obj = getattr(native, cls_name)
+        cls_obj = getattr(ext_mod, cls_name)
         cls_spec = parsed_classes[cls_name]
         out.append("")
         out.append(f"class {cls_name}:")
@@ -519,9 +582,9 @@ def generate_native_stub() -> str:
         out.extend(body_lines or ["    ..."])
 
     # Emit module functions grouped by source file
-    for spec in _RUST_SOURCES:
+    for src_spec in spec.sources:
         section_fns = sorted(
-            fn_name for fn_name in runtime_func_names if parsed_funcs[fn_name].source_file == spec.filename
+            fn_name for fn_name in runtime_func_names if parsed_funcs[fn_name].source_file == src_spec.filename
         )
         if not section_fns:
             continue
@@ -530,37 +593,41 @@ def generate_native_stub() -> str:
                 "",
                 "",
                 "# ---------------------------------------------------------------------------",
-                f"# {spec.section_title} (`{spec.filename}`)",
+                f"# {src_spec.section_title} (`{src_spec.filename}`)",
                 "# ---------------------------------------------------------------------------",
                 "",
             ]
         )
         for fn_name in section_fns:
             fspec = parsed_funcs[fn_name]
-            fn_obj = getattr(native, fn_name)
+            fn_obj = getattr(ext_mod, fn_name)
             sig = inspect.signature(fn_obj)
             fparams = _format_param_list(sig, fspec.params)
             out.extend(_emit_def_lines(fn_name, fparams, fspec.return_type))
 
+    # Emit macro-generated wire enum registry functions when present at runtime without explicit #[pyfunction] in source
+    extra_fns = sorted(
+        fn_name
+        for fn_name in runtime_func_names
+        if fn_name not in parsed_funcs
+    )
+    if extra_fns:
+        out.extend(["", ""])
+        for fn_name in extra_fns:
+            fn_obj = getattr(ext_mod, fn_name)
+            sig = inspect.signature(fn_obj)
+            fparams = _format_param_list(sig, {})
+            out.extend(_emit_def_lines(fn_name, fparams, "Any"))
+
     out.append("")
     return "\n".join(out)
-
-
-def _enum_member_key(code: str) -> str:
-    raw = (
-        code
-        if ("_" in code or code == code.upper() or code == code.lower())
-        else re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", code)
-    )
-    key = re.sub(r"[^A-Z0-9_]", "_", raw.upper())
-    return f"_{key}" if key[:1].isdigit() else key
 
 
 def _emit_stub_enum(lines: list[str], name: str, values: list[str]) -> None:
     lines.extend(["", f"class {name}(StrEnum):"])
     seen: set[str] = set()
     for val in values:
-        key = _enum_member_key(val)
+        key = enum_member_key(val)
         if key in seen:
             continue
         seen.add(key)
@@ -568,8 +635,7 @@ def _emit_stub_enum(lines: list[str], name: str, values: list[str]) -> None:
 
 
 def generate_enums_stub() -> str:
-    """Render `src/satya_py/enums.pyi` from compiled `satya_py._native` catalogs."""
-    native = ensure_native_loaded()
+    """Render `src/satya_py/enums.pyi` from compiled `satya_py` Option B wire catalogs."""
     lines: list[str] = [
         '"""AUTO-GENERATED by `python -m satya_py._stubgen` (`pixi run gen-stubs`) — DO NOT EDIT MANUALLY."""',
         "",
@@ -579,16 +645,18 @@ def generate_enums_stub() -> str:
         "from enum import StrEnum",
         "from typing import Final",
     ]
-    _emit_stub_enum(lines, "SchemaDtoName", list(native.list_schema_dto_names()))
-    wire_enum_names = sorted(native.list_wire_enum_names())
+    _emit_stub_enum(lines, "SchemaDtoName", list(list_schema_dto_names()))
+    wire_enum_names = sorted(list_wire_enum_names())
     _emit_stub_enum(lines, "WireEnumName", wire_enum_names)
     for enum_name in wire_enum_names:
-        _emit_stub_enum(lines, enum_name, list(native.list_wire_enum_codes(enum_name)))
+        _emit_stub_enum(lines, enum_name, list(list_wire_enum_codes(enum_name)))
 
     lines.extend(
         [
             "",
             "RUST_ENUM_PARITY_MAP: Final[Mapping[str, type[StrEnum]]]",
+            "",
+            "def enum_member_key(code: str) -> str: ...",
             "",
             "def normalize_combat_stance(",
             "    raw: str | CombatStance | None,",
@@ -597,7 +665,7 @@ def generate_enums_stub() -> str:
             "",
             "def __getattr__(name: str) -> type[StrEnum]: ...",
             "",
-            f"__all__: list[str]",
+            "__all__: list[str]",
             "",
         ]
     )
@@ -605,6 +673,7 @@ def generate_enums_stub() -> str:
 
 
 def _sync_or_check_stub(stub_path: Path, generated: str, *, check: bool) -> bool:
+    ast.parse(generated, filename=str(stub_path))
     if check:
         if not stub_path.exists():
             print(f"Missing stub file: {stub_path}", file=sys.stderr)
@@ -624,7 +693,7 @@ def _sync_or_check_stub(stub_path: Path, generated: str, *, check: bool) -> bool
                 file=sys.stderr,
             )
             return False
-        print(f"OK: {stub_path} matches compiled satya_py._native and Rust sources.")
+        print(f"OK: {stub_path} matches compiled extension and Rust sources.")
         return True
 
     with stub_path.open("w", encoding="utf-8", newline="\n") as fh:
@@ -634,7 +703,9 @@ def _sync_or_check_stub(stub_path: Path, generated: str, *, check: bool) -> bool
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate or verify src/satya_py/{_native,enums}.pyi.")
+    parser = argparse.ArgumentParser(
+        description="Generate or verify src/satya_py/{_core,_rules_book,_maps,_campaign,enums}.pyi."
+    )
     parser.add_argument(
         "--check",
         action="store_true",
@@ -643,10 +714,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     py_pkg_dir = _repo_root() / "src" / "satya_py"
-    targets = (
-        (py_pkg_dir / "_native.pyi", generate_native_stub()),
-        (py_pkg_dir / "enums.pyi", generate_enums_stub()),
-    )
+    targets = [
+        (py_pkg_dir / spec.stub_filename, generate_extension_stub(spec))
+        for spec in _EXTENSION_STUB_SPECS
+    ]
+    targets.append((py_pkg_dir / "enums.pyi", generate_enums_stub()))
+
     ok = True
     for stub_path, content in targets:
         ok = _sync_or_check_stub(stub_path, content, check=args.check) and ok

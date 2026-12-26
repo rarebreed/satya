@@ -1,9 +1,4 @@
-//! Build script for `satya-py`.
-//!
-//! When `PYO3_NO_PYTHON=1` is active on Windows MSVC (such as in a sandboxed offline build),
-//! generates a PEP 384 `python3.lib` import library in `OUT_DIR` from the `pyo3-ffi` symbol
-//! declarations using MSVC `lib.exe` so both `cdylib` (`satya_py.dll` / `.pyd`) and `cargo test`
-//! link cleanly without requiring outside-workspace access to a system Python installation.
+// Shared Windows MSVC `python3.lib` import library generator for `satya-py-*` cdylib crates.
 
 use std::collections::BTreeSet;
 use std::env;
@@ -87,6 +82,7 @@ fn find_msvc_lib_exe() -> PathBuf {
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../satya-py-bridge/build_support.rs");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }

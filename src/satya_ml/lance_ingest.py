@@ -145,7 +145,7 @@ def read_avro_batch_with_metadata(avro_path: Path) -> tuple[dict[str, str], list
 
 def compact_topic_to_lance(
     topic_dir: Path,
-    lance_Root: Path,
+    lance_root: Path,
     state_file: Path,
     *,
     optimize: bool = True,
@@ -160,25 +160,28 @@ def compact_topic_to_lance(
     if state_file.exists():
         watermarks = json.loads(state_file.read_text(encoding="utf-8"))
 
-    high_water = watermarks.get(topic_name, -1)
+    legacy_high_water = int(watermarks.get(topic_name, -1))
     new_records: list[dict[str, Any]] = []
-    max_offset_seen = high_water
+    pending_watermarks: dict[str, int] = {}
 
     for avro_file in avro_files:
         meta, records = read_avro_batch_with_metadata(avro_file)
+        schema_ver = str(meta.get("satya.schema_version") or avro_file.parent.parent.name.removeprefix("schema_version="))
+        part_id = str(meta.get("satya.partition_id") or avro_file.parent.name.removeprefix("partition="))
+        wm_key = f"{topic_name}::{schema_ver}::{part_id}"
+        part_high_water = int(pending_watermarks.get(wm_key, watermarks.get(wm_key, legacy_high_water)))
         end_offset = int(meta.get("satya.end_offset", -1))
-        if end_offset <= high_water:
+        if end_offset <= part_high_water:
             continue
-        for rec in records:
-            new_records.append(rec)
-        if end_offset > max_offset_seen:
-            max_offset_seen = end_offset
+        new_records.extend(records)
+        if end_offset > part_high_water:
+            pending_watermarks[wm_key] = end_offset
 
     if not new_records:
         return 0
 
     arrow_table = pa.Table.from_pylist(new_records)
-    lance_uri = lance_Root / f"{topic_name}.lance"
+    lance_uri = lance_root / f"{topic_name}.lance"
     mode = "append" if lance_uri.exists() else "create"
     wrote_to_disk = False
     try:
@@ -195,9 +198,14 @@ def compact_topic_to_lance(
             retain_versions=retain_versions,
         )
 
-    watermarks[topic_name] = max_offset_seen
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    state_file.write_text(json.dumps(watermarks, indent=2), encoding="utf-8")
+    if wrote_to_disk:
+        for wm_key, max_off in pending_watermarks.items():
+            watermarks[wm_key] = max(int(watermarks.get(wm_key, -1)), max_off)
+        watermarks[topic_name] = max(
+            [legacy_high_water, *pending_watermarks.values()]
+        )
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps(watermarks, indent=2), encoding="utf-8")
     return len(new_records)
 
 

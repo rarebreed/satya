@@ -1,0 +1,24 @@
+[package]
+name = "satya-py-campaign"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "PyO3 extension (satya_py._campaign) for Awakened campaign packs, hooks, NPCs, substrates, conspiracy ledgers, and world clocks."
+
+[lib]
+name = "satya_py_campaign"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3.workspace = true
+satya-py-bridge = { path = "../satya-py-bridge", features = ["engine-character"] }
+satya-schema = { path = "../satya-schema" }
+satya-campaign = { path = "../satya-campaign" }
+satya-engine-core = { path = "../satya-engine-core" }
+serde.workspace = true
+serde_json.workspace = true

@@ -1,7 +1,8 @@
 """Leaf decorator, metadata registry, and shared session-reset hub for Satya AI GM tools.
 
-Eliminates duplicated ``_FallbackToolWrapper`` blocks, hand-maintained tool-name lists across
-``tools.py`` / ``tool_registry.py`` / ``graph.py``, and fragile circular reset imports.
+Eliminates duplicated fallback `@tool` wrappers (delegated to `satya_ml.langgraph_utils`),
+hand-maintained tool-name lists across `tools.py` / `tool_registry.py` / `graph.py`, and
+fragile circular reset imports.
 """
 
 from __future__ import annotations
@@ -15,43 +16,12 @@ from typing import Any, Final, Literal, cast
 
 from satya_py.enums import McpServerTier
 
+from satya_ml.langgraph_utils import tool
 from satya_ml.session_store import (
     CompositeSessionStore,
     GM_SESSION_REGISTRY,
     SessionStore,
 )
-
-try:
-    from langchain_core.tools import tool
-except ImportError:  # pragma: no cover
-
-    class _FallbackToolWrapper:
-        def __init__(self, fn: Callable[..., Any], args_schema: type[Any] | None = None) -> None:
-            self._fn = fn
-            self.func = fn
-            self.name = getattr(fn, "__name__", "tool")
-            self.__doc__ = getattr(fn, "__doc__", "")
-            self.description = str(getattr(fn, "__doc__", "") or "")
-            self.args_schema = args_schema
-            if args_schema is not None and hasattr(args_schema, "model_fields"):
-                self.args = {k: {"title": k} for k in args_schema.model_fields}
-            else:
-                self.args = {p: {"title": p} for p in inspect.signature(fn).parameters}
-
-        def __call__(self, *args: Any, **kwargs: Any) -> Any:
-            return self._fn(*args, **kwargs)
-
-        def invoke(self, input_dict: dict[str, Any]) -> Any:
-            if self.args_schema is not None and hasattr(self.args_schema, "model_validate"):
-                validated = self.args_schema.model_validate(input_dict)
-                kwargs = {k: getattr(validated, k) for k in self.args_schema.model_fields}
-                return self._fn(**kwargs)
-            return self._fn(**input_dict)
-
-    def tool(fn: Any = None, *, args_schema: type[Any] | None = None, **_kwargs: Any) -> Any:
-        if fn is None:
-            return lambda f: _FallbackToolWrapper(f, args_schema=args_schema)
-        return _FallbackToolWrapper(fn, args_schema=args_schema)
 
 
 type ToolTier = Literal["TIER_1_SATYA_CORE", "TIER_2_RULESET_ENGINE", "TIER_3_LORE_PROVIDER"]

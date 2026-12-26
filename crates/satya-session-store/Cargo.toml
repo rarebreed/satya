@@ -11,6 +11,7 @@ cloud = []
 
 [dependencies]
 satya-schema = { path = "../satya-schema" }
+satya-config = { path = "../satya-config" }
 satya-storage = { path = "../satya-storage" }
 satya-engine-core = { path = "../satya-engine-core" }
 satya-engine-character = { path = "../satya-engine-character" }

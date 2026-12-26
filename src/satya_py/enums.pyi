@@ -9,6 +9,7 @@ from typing import Final
 class SchemaDtoName(StrEnum):
     AI_GM_TURN_TRIGGER_REQUEST = "AiGmTurnTriggerRequest"
     ANATOMICAL_ZONE_RECORD = "AnatomicalZoneRecord"
+    CARRIED_EQUIPMENT_RECORD = "CarriedEquipmentRecord"
     CHARACTER_APTITUDES_RECORD = "CharacterAptitudesRecord"
     CHARACTER_ASSET_REF = "CharacterAssetRef"
     CHARACTER_CHARACTERISTICS_RECORD = "CharacterCharacteristicsRecord"
@@ -29,6 +30,7 @@ class SchemaDtoName(StrEnum):
     PLAYER_AI_CHAT_REQUEST = "PlayerAiChatRequest"
     PLAYER_AI_DOOR_REQUEST = "PlayerAiDoorRequest"
     PLAYER_AI_ROLL_REQUEST = "PlayerAiRollRequest"
+    SCENARIO_DIRECTOR_CONFIG = "ScenarioDirectorConfig"
     SESSION_NPC_ENTRY = "SessionNpcEntry"
     SESSION_WORLD_LEDGER = "SessionWorldLedger"
     STEP_AI_PLAYER_REQUEST = "StepAiPlayerRequest"
@@ -90,6 +92,8 @@ class WireEnumName(StrEnum):
     COVER_GRADE = "CoverGrade"
     COVER_IDENTITY_TIER = "CoverIdentityTier"
     CYBER_AUGMENT_ID = "CyberAugmentId"
+    DELIVERY_CHANNEL = "DeliveryChannel"
+    DIRECTORY_MEMBERSHIP_STATUS = "DirectoryMembershipStatus"
     DRONE_CHASSIS_CLASS = "DroneChassisClass"
     DRONE_MODULE_ID = "DroneModuleId"
     ECCM_HARDENING_ID = "EccmHardeningId"
@@ -107,9 +111,11 @@ class WireEnumName(StrEnum):
     HEMORRHAGE_GRADE = "HemorrhageGrade"
     HIGH_SCHOOL_TRACK = "HighSchoolTrack"
     HIT_LOCATION_ID = "HitLocationId"
+    INCIDENT_SEVERITY = "IncidentSeverity"
     JOIN_REQUEST_KIND = "JoinRequestKind"
     JOIN_REQUEST_STATUS = "JoinRequestStatus"
     LOG_LEVEL = "LogLevel"
+    LORE_VISIBILITY = "LoreVisibility"
     MAP_CONTINUATION_DIR = "MapContinuationDir"
     MAP_HOVER_CATEGORY = "MapHoverCategory"
     MAP_SCALE_PRESET = "MapScalePreset"
@@ -180,10 +186,12 @@ class WireEnumName(StrEnum):
     SYNTHETIC_METABOLIC_MODE = "SyntheticMetabolicMode"
     TACTICAL_OPTIC_OR_GEAR_ID = "TacticalOpticOrGearId"
     TACTICAL_TILE_KIND = "TacticalTileKind"
+    TOKEN_FIGURE_PRESET = "TokenFigurePreset"
     TOKEN_STANCE_KIND = "TokenStanceKind"
     TOOL_DEPENDENCY = "ToolDependency"
     TOOL_QUALITY_TIER = "ToolQualityTier"
     TRADECRAFT_CHANNEL_KIND = "TradecraftChannelKind"
+    TRANSCRIPT_EXPORT_FORMAT = "TranscriptExportFormat"
     VEHICLE_CLASS = "VehicleClass"
     VEHICLE_ID = "VehicleId"
     WALL_EDGE_KIND = "WallEdgeKind"
@@ -665,6 +673,22 @@ class CyberAugmentId(StrEnum):
     CORTICAL_OODA = "CORTICAL_OODA"
     SPINAL_REFLEX = "SPINAL_REFLEX"
 
+class DeliveryChannel(StrEnum):
+    LIVE_WS = "LIVE_WS"
+    EMAIL = "EMAIL"
+    LOCAL_OUTBOX = "LOCAL_OUTBOX"
+    EMAIL_FAILED = "EMAIL_FAILED"
+    INBOX_ONLY = "INBOX_ONLY"
+    APPROVAL_TOKEN = "APPROVAL_TOKEN"
+
+class DirectoryMembershipStatus(StrEnum):
+    NONE = "NONE"
+    OWNER = "OWNER"
+    MEMBER = "MEMBER"
+    PENDING_REQUEST = "PENDING_REQUEST"
+    APPROVED_READY = "APPROVED_READY"
+    DENIED = "DENIED"
+
 class DroneChassisClass(StrEnum):
     MICRO_SCOUT_QUAD = "MICRO_SCOUT_QUAD"
     TACTICAL_FPV_QUAD = "TACTICAL_FPV_QUAD"
@@ -840,6 +864,13 @@ class HitLocationId(StrEnum):
     NECK_THROAT_CAROTID_CERVICAL = "neck_throat_carotid_cervical"
     HEAD_CRANIUM_FACE_JAW_EYES = "head_cranium_face_jaw_eyes"
 
+class IncidentSeverity(StrEnum):
+    LOUD_FIREFIGHT = "loud_firefight"
+    CYBER_BREACH = "cyber_breach"
+    PUBLIC_SPECTACLE = "public_spectacle"
+    MINOR = "minor"
+    LAY_LOW = "lay_low"
+
 class JoinRequestKind(StrEnum):
     JOIN_SESSION = "JOIN_SESSION"
     CREATE_SESSION = "CREATE_SESSION"
@@ -859,6 +890,11 @@ class LogLevel(StrEnum):
     WARN = "WARN"
     ERROR = "ERROR"
     FATAL = "FATAL"
+
+class LoreVisibility(StrEnum):
+    PUBLIC = "PUBLIC"
+    ARC2_SATYANG = "ARC2_SATYANG"
+    GM_CONSPIRACY_SECRET = "GM_CONSPIRACY_SECRET"
 
 class MapContinuationDir(StrEnum):
     NORTH = "NORTH"
@@ -1698,6 +1734,20 @@ class TacticalTileKind(StrEnum):
     HAZARD_ZONE = "HAZARD_ZONE"
     ELEVATED_PLATFORM = "ELEVATED_PLATFORM"
 
+class TokenFigurePreset(StrEnum):
+    CIVILIAN_UNARMED = "civilian_unarmed"
+    CIVILIAN_HANDGUN = "civilian_handgun"
+    CIVILIAN_RIFLE = "civilian_rifle"
+    CIVILIAN_KNIFE = "civilian_knife"
+    SECURITY_HANDGUN = "security_handgun"
+    SOLDIER_RIFLE = "soldier_rifle"
+    SNIPER_RIFLE = "sniper_rifle"
+    DRONE_QUAD = "drone_quad"
+    DRONE_AERO = "drone_aero"
+    ANDROID_DOMESTIC = "android_domestic"
+    ANDROID_INDUSTRIAL = "android_industrial"
+    ANDROID_SECURITY = "android_security"
+
 class TokenStanceKind(StrEnum):
     STANDING = "STANDING"
     WALKING_HOLSTERED = "WALKING_HOLSTERED"
@@ -1727,6 +1777,10 @@ class TradecraftChannelKind(StrEnum):
     STEGANOGRAPHIC_DEAD_DROP = "STEGANOGRAPHIC_DEAD_DROP"
     ANALOG_HAM_RELAY = "ANALOG_HAM_RELAY"
     PHYSICAL_AIR_GAPPED_COURIER = "PHYSICAL_AIR_GAPPED_COURIER"
+
+class TranscriptExportFormat(StrEnum):
+    JSON = "json"
+    MARKDOWN = "markdown"
 
 class VehicleClass(StrEnum):
     MOTORCYCLE = "MOTORCYCLE"
@@ -1819,6 +1873,8 @@ class ZoningContext(StrEnum):
     DOWNTOWN_COMMERCIAL = "DOWNTOWN_COMMERCIAL"
 
 RUST_ENUM_PARITY_MAP: Final[Mapping[str, type[StrEnum]]]
+
+def enum_member_key(code: str) -> str: ...
 
 def normalize_combat_stance(
     raw: str | CombatStance | None,

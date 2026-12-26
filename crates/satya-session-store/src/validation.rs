@@ -1,10 +1,9 @@
 //! Pure string, email, SSRF, Google Doc/Sheet JSON extraction, and `GM_ONLY` document sanitization
 //! helpers shared by `satya-session-store` and `satya-signaling`.
 
-use std::net::IpAddr;
-
-use satya_schema::AiProviderKind;
 use serde::Deserialize;
+
+pub use satya_config::{parse_http_origin, validate_provider_base_url};
 
 use crate::error::GmDocSanitizeError;
 
@@ -191,121 +190,6 @@ pub fn normalize_and_validate_email(raw: Option<&str>) -> anyhow::Result<Option<
         anyhow::bail!("Invalid email domain");
     }
     Ok(Some(trimmed))
-}
-
-fn is_disallowed_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            v4.is_unspecified()
-                || v4.is_link_local()
-                || v4.is_multicast()
-                || v4.is_broadcast()
-                || (v4.octets()[0] == 169 && v4.octets()[1] == 254)
-        }
-        IpAddr::V6(v6) => {
-            v6.is_unspecified() || v6.is_multicast() || (v6.segments()[0] & 0xffc0) == 0xfe80
-        }
-    }
-}
-
-fn is_private_or_loopback_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || is_disallowed_ip(ip),
-        IpAddr::V6(v6) => {
-            v6.is_loopback() || (v6.segments()[0] & 0xfe00) == 0xfc00 || is_disallowed_ip(ip)
-        }
-    }
-}
-
-/// Extracts `(scheme, host_lower, scheme_and_authority)` from an `http://` or `https://` URL.
-pub fn parse_http_origin(raw_url: &str) -> Result<(String, String, String), String> {
-    let trimmed = raw_url.trim().trim_end_matches('/');
-    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
-        return Err("URL cannot be empty or contain whitespace/control characters".to_string());
-    }
-    let (scheme, after_scheme) = if let Some(rest) = trimmed.strip_prefix("https://") {
-        ("https".to_string(), rest)
-    } else if let Some(rest) = trimmed.strip_prefix("http://") {
-        ("http".to_string(), rest)
-    } else {
-        return Err("URL must use http:// or https:// scheme".to_string());
-    };
-
-    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
-    if authority.is_empty() || authority.contains('@') {
-        return Err("Invalid URL authority".to_string());
-    }
-    let host = if let Some(rest) = authority.strip_prefix('[') {
-        rest.split(']').next().unwrap_or("").to_ascii_lowercase()
-    } else {
-        authority
-            .split(':')
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase()
-    };
-    if host.is_empty() {
-        return Err("URL host cannot be empty".to_string());
-    }
-    let origin = format!("{scheme}://{authority}");
-    Ok((scheme, host, origin))
-}
-
-/// Validates a BYOK AI GM provider `base_url` against SSRF rules and `allowed_provider_base_urls`.
-pub fn validate_provider_base_url(
-    provider: &str,
-    raw_url: &str,
-    default_ollama_url: &str,
-    allowed_provider_base_urls: &[String],
-) -> Result<String, String> {
-    let (scheme, host, origin) = parse_http_origin(raw_url)?;
-    if let Ok(ip) = host.parse::<IpAddr>()
-        && is_disallowed_ip(ip)
-    {
-        return Err(format!(
-            "Untrusted provider base_url host '{host}'; link-local/metadata addresses are forbidden"
-        ));
-    }
-
-    let in_allowlist = allowed_provider_base_urls.iter().any(|allowed| {
-        let norm = allowed.trim().trim_end_matches('/');
-        !norm.is_empty() && norm.eq_ignore_ascii_case(&origin)
-    });
-    if in_allowlist {
-        return Ok(raw_url.trim().trim_end_matches('/').to_string());
-    }
-
-    let provider_kind = AiProviderKind::from_code_str(provider);
-    if provider_kind == Some(AiProviderKind::Ollama) {
-        let is_loopback = matches!(host.as_str(), "127.0.0.1" | "localhost" | "::1");
-        let matches_default = parse_http_origin(default_ollama_url)
-            .is_ok_and(|(_, _, def_origin)| def_origin.eq_ignore_ascii_case(&origin));
-        if is_loopback || matches_default {
-            return Ok(raw_url.trim().trim_end_matches('/').to_string());
-        }
-        return Err(format!(
-            "Untrusted Ollama base_url host '{host}'; only loopback, configured ollama_base_url, or allowed_provider_base_urls are permitted"
-        ));
-    }
-
-    if let Some(expected_host) = provider_kind.and_then(AiProviderKind::official_https_host)
-        && scheme == "https"
-        && host == expected_host
-    {
-        return Ok(raw_url.trim().trim_end_matches('/').to_string());
-    }
-    if let Ok(ip) = host.parse::<IpAddr>()
-        && is_private_or_loopback_ip(ip)
-    {
-        return Err(format!(
-            "Untrusted provider base_url host '{host}'; private/loopback cloud endpoints require explicit allowlisting"
-        ));
-    }
-
-    let norm_provider = provider.trim().to_ascii_lowercase();
-    Err(format!(
-        "Untrusted provider base_url '{origin}' for provider '{norm_provider}'; add it to allowed_provider_base_urls to permit"
-    ))
 }
 
 /// Sanitizes a document title and body into a clean plain-text/Markdown/CSV snapshot:

@@ -402,13 +402,9 @@ def test_action_mode_tick_barrier_and_autonomous_npc_resolution(space_opera_pack
 def test_tactical_map_vector_wall_collision_and_los_cover(space_opera_pack: Any) -> None:
     """Verify continuous vector scene (`tiles == []`), 360-deg OBB prop collision, sub-meter movement, and LoS cover `Δ_ext` in `maps.py`."""
     import math
-    import sys
     from pathlib import Path
 
     repo_root = Path(__file__).resolve().parent.parent
-    src_dir = str(repo_root / "src")
-    if src_dir not in sys.path:
-        sys.path.insert(0, src_dir)
 
     from satya_ml.ai_gm.maps import (
         ensure_or_sync_procedural_tactical_map_stub,

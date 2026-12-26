@@ -15,46 +15,53 @@ Supports two beat pacing modes (`pacing_mode`):
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import json
 import random
 import re
+from types import MappingProxyType
 from typing import Any, Final
+
+from satya_py.enums import (
+    BeatPacingMode,
+    CombatBeatPolicy,
+    ScenarioDialId,
+    ScenarioFlowMode,
+)
+from satya_py.schema import schema_default_record
 
 from satya_ml.ai_gm.tool_spec import SessionStore, satya_gm_tool
 
 SECONDS_PER_TICK: Final[float] = 0.25
-VALID_FLOW_MODES: Final[frozenset[str]] = frozenset(
-    {
-        "hybrid",
-        "scenario_driven",
-        "free_form",
-        "disabled",
-        "melee_combat_sim",
-        "ranged_combat_sim",
-    }
-)
+VALID_FLOW_MODES: Final[frozenset[str]] = frozenset(m.value for m in ScenarioFlowMode)
 COMBAT_SIM_FLOW_MODES: Final[frozenset[str]] = frozenset(
-    {"melee_combat_sim", "ranged_combat_sim"}
+    {ScenarioFlowMode.MELEE_COMBAT_SIM.value, ScenarioFlowMode.RANGED_COMBAT_SIM.value}
 )
 DIRECTOR_DISABLED_FLOW_MODES: Final[frozenset[str]] = frozenset(
-    {"disabled", "melee_combat_sim", "ranged_combat_sim"}
+    {
+        ScenarioFlowMode.DISABLED.value,
+        ScenarioFlowMode.MELEE_COMBAT_SIM.value,
+        ScenarioFlowMode.RANGED_COMBAT_SIM.value,
+    }
 )
-VALID_PACING_MODES: Final[frozenset[str]] = frozenset({"game_time_subjective", "turn_count"})
-VALID_COMBAT_BEAT_POLICIES: Final[frozenset[str]] = frozenset({"paused", "strict_game_time"})
+VALID_PACING_MODES: Final[frozenset[str]] = frozenset(m.value for m in BeatPacingMode)
+VALID_COMBAT_BEAT_POLICIES: Final[frozenset[str]] = frozenset(p.value for p in CombatBeatPolicy)
 COMBAT_ESCALATION_SLUGS: Final[tuple[str, ...]] = (
-    "combat_encounter",
-    "environmental_hazard",
-    "ticking_clock_escalation",
+    ScenarioDialId.COMBAT_ENCOUNTER.value,
+    ScenarioDialId.ENVIRONMENTAL_HAZARD.value,
+    ScenarioDialId.TICKING_CLOCK_ESCALATION.value,
 )
 
-_FLOW_MODE_ALIASES: Final[dict[str, str]] = {
-    "off": "disabled",
-    "none": "disabled",
-    "melee_sim": "melee_combat_sim",
-    "melee": "melee_combat_sim",
-    "ranged_sim": "ranged_combat_sim",
-    "ranged": "ranged_combat_sim",
-}
+_FLOW_MODE_ALIASES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "off": ScenarioFlowMode.DISABLED.value,
+        "none": ScenarioFlowMode.DISABLED.value,
+        "melee_sim": ScenarioFlowMode.MELEE_COMBAT_SIM.value,
+        "melee": ScenarioFlowMode.MELEE_COMBAT_SIM.value,
+        "ranged_sim": ScenarioFlowMode.RANGED_COMBAT_SIM.value,
+        "ranged": ScenarioFlowMode.RANGED_COMBAT_SIM.value,
+    }
+)
 
 _TIME_EXPR_PATTERNS: Final[tuple[tuple[re.Pattern[str], float], ...]] = (
     (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:days?|nights?)\b", re.IGNORECASE), 480.0),
@@ -269,7 +276,11 @@ def reset_session_scenario_director(session_id: str | None = None) -> None:
 
 def default_event_weights() -> dict[str, float]:
     """Return a fresh copy of the default probability weights for all 12 TTRPG event sub-routines."""
-    return {slug: float(spec["default_weight"]) for slug, spec in SCENARIO_DIRECTOR_TASKS.items()}
+    schema_weights = schema_default_record("ScenarioDirectorConfig").get("event_weights") or {}
+    return {
+        slug: float(schema_weights.get(slug, spec["default_weight"]))
+        for slug, spec in SCENARIO_DIRECTOR_TASKS.items()
+    }
 
 
 def resolve_task_slug(raw_key: str) -> str | None:
@@ -368,16 +379,27 @@ def _normalize_flow_mode(raw: Any) -> str:
 
 
 def _default_director_state() -> dict[str, Any]:
+    cfg_defaults = schema_default_record("ScenarioDirectorConfig")
     weights = default_event_weights()
     starter_premise, starter_beats, active_pack = _load_starter_scenario_defaults()
     return {
-        "flow_mode": "hybrid",
-        "pacing_mode": "game_time_subjective",
-        "narrative_beat_target_minutes": 20.0,
-        "combat_beat_policy": "paused",
-        "combat_beat_interval_sec": 60.0,
-        "combat_sim_opponent_template": "COMBAT_SOLDIER",
-        "combat_sim_sector_preset": "",
+        "flow_mode": str(cfg_defaults.get("flow_mode") or ScenarioFlowMode.HYBRID.value),
+        "pacing_mode": str(
+            cfg_defaults.get("pacing_mode") or BeatPacingMode.GAME_TIME_SUBJECTIVE.value
+        ),
+        "narrative_beat_target_minutes": float(
+            cfg_defaults.get("narrative_beat_target_minutes") or 20.0
+        ),
+        "combat_beat_policy": str(
+            cfg_defaults.get("combat_beat_policy") or CombatBeatPolicy.PAUSED.value
+        ),
+        "combat_beat_interval_sec": float(
+            cfg_defaults.get("combat_beat_interval_sec") or 60.0
+        ),
+        "combat_sim_opponent_template": str(
+            cfg_defaults.get("combat_sim_opponent_template") or "COMBAT_SOLDIER"
+        ),
+        "combat_sim_sector_preset": str(cfg_defaults.get("combat_sim_sector_preset") or ""),
         "campaign_premise": starter_premise,
         "player_desires": ["intrigue", "combat", "thought_provoking_discussions"],
         "planned_beats": starter_beats,
@@ -385,9 +407,11 @@ def _default_director_state() -> dict[str, Any]:
         "seeded_pack": active_pack,
         "event_weights": weights,
         "normalized_probabilities": compute_normalized_probabilities(weights),
-        "beat_probability_per_turn": 0.35,
+        "beat_probability_per_turn": float(
+            cfg_defaults.get("beat_probability_per_turn") or 0.35
+        ),
         "probability_gate_active": False,
-        "beat_interval_turns": 3,
+        "beat_interval_turns": int(cfg_defaults.get("beat_interval_turns") or 3),
         "turns_since_last_beat": 0,
         "elapsed_game_seconds": 0.0,
         "narrative_minutes_since_last_beat": 0.0,

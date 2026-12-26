@@ -1,8 +1,12 @@
-"""9-axis Psyche, social combat, cognitive dissonance & morale resolution backed by Rust."""
+"""9-axis Psyche, social combat, cognitive dissonance & morale resolution backed by Rust (`satya_py._core`)."""
 
 from __future__ import annotations
 
-from satya_py._native import (
+from satya_py._loader import ensure_extension_loaded
+
+ensure_extension_loaded("_core")
+
+from satya_py._core import (  # noqa: E402
     apply_psyche_drift_mark,
     compute_lifepath_socioeconomic_profile,
     compute_social_dissonance_check,

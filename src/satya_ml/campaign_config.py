@@ -9,14 +9,19 @@ and Rust share one single-source truth without duplicated fallback tables.
 from __future__ import annotations
 
 import copy
-import os
-import tomllib
 from functools import lru_cache
+import logging
+import os
 from pathlib import Path
+import tomllib
 from typing import Any, NotRequired, TypedDict
 
 from satya_py import campaign as _campaign
 from satya_py.enums import CombatStance, normalize_combat_stance
+
+from satya_ml.signaling_client import repo_root as _repo_root
+
+logger = logging.getLogger(__name__)
 
 _CAMPAIGN_PACK_OVERRIDE: str | None = None
 
@@ -69,17 +74,14 @@ class CampaignPackConfig(TypedDict, total=False):
     starter_scenario: dict[str, Any]
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parent.parent.parent
-
-
 def _load_toml_file(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except Exception as exc:
+        logger.warning("Failed to parse TOML file %s: %s", path, exc)
         return {}
 
 
@@ -197,28 +199,37 @@ def get_pack_lore_dirs(pack_override: str | None = None) -> list[Path]:
 
 
 def get_pack_starter_npcs(pack_override: str | None = None) -> dict[str, dict[str, Any]]:
-    """Load starter NPC profiles from the active campaign pack's `npc_toml_file`."""
+    """Load starter NPC profiles from the active campaign pack's `npc_toml_file` via Rust `satya_py.campaign`."""
+    from satya_py.campaign import load_starter_npc_entries
+
     pack = get_active_campaign_pack(pack_override)
+    pack_id = str(pack.get("name") or "").strip() or None
     rel = str(pack.get("npc_toml_file") or "data/npcs/awakened_npcs.toml")
-    raw = _load_toml_file(_repo_root() / rel)
+    npc_path = _repo_root() / rel
+    entries = load_starter_npc_entries(
+        npc_toml_path=str(npc_path) if npc_path.exists() else None,
+        pack_id=pack_id,
+        is_gm=True,
+    )
     out: dict[str, dict[str, Any]] = {}
-    for entry in raw.get("npcs") or []:
+    for entry in entries:
         if not isinstance(entry, dict):
             continue
-        npc_id = str(entry.get("npc_id") or "").strip().lower()
+        raw_profile = entry.get("raw_profile")
+        profile = copy.deepcopy(raw_profile) if isinstance(raw_profile, dict) else copy.deepcopy(entry)
+        npc_id = str(entry.get("character_id") or profile.get("npc_id") or "").strip().lower()
         if not npc_id:
             continue
-        npc_copy = copy.deepcopy(entry)
-        npc_copy["npc_id"] = npc_id
-        npc_copy["combat_stance"] = normalize_combat_stance(
-            npc_copy.get("combat_stance"),
+        profile["npc_id"] = npc_id
+        profile["combat_stance"] = normalize_combat_stance(
+            profile.get("combat_stance"),
             default=CombatStance.STABILITY,
         ).value
-        npc_copy.setdefault("fatigue", 0)
-        npc_copy.setdefault("wound_shock", 0)
-        npc_copy.setdefault("disposition", "neutral")
-        npc_copy.setdefault("secrets", [])
-        out[npc_id] = npc_copy
+        profile.setdefault("fatigue", 0)
+        profile.setdefault("wound_shock", 0)
+        profile.setdefault("disposition", "neutral")
+        profile.setdefault("secrets", [])
+        out[npc_id] = profile
     return out
 
 

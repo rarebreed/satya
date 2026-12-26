@@ -1,7 +1,7 @@
-//! Canonical 24-chapter Satya TTRPG Rules Book catalog, Markdown rendering, and search.
+//! Canonical 24-chapter Satya TTRPG Rules Book catalog, Markdown rendering, IC/OOC channel parsing, and search.
 
-use crate::py_bridge::impl_from_fields;
 use pyo3::prelude::*;
+use satya_py_bridge::{PyJsonDict, impl_from_fields, to_py_object};
 use satya_schema::{RulesChapterDocument, RulesChapterSummary, RulesSearchHit};
 
 /// Metadata summary for a canonical chapter in the Satya TTRPG Rules Book.
@@ -126,8 +126,29 @@ pub fn render_rules_markdown_to_html(markdown: &str) -> String {
     satya_rules_book::render_rules_markdown_to_html(markdown)
 }
 
+/// Extracts `##` and `###` section headings from Markdown while skipping fenced code blocks.
+#[pyfunction]
+pub fn extract_markdown_headings(markdown: &str) -> Vec<String> {
+    satya_rules_book::extract_markdown_headings(markdown)
+}
 
-pub(crate) fn register_rules_book_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
+/// Splits embedded `> [!OOC]` / ```` ```ooc ```` and `> [!IC]` / ```` ```ic ```` blocks from outer chat text.
+#[pyfunction]
+#[pyo3(signature = (markdown, channel_context="IN_CHARACTER"))]
+pub fn parse_chat_channel_segments(
+    py: Python<'_>,
+    markdown: &str,
+    channel_context: &str,
+) -> PyResult<PyJsonDict> {
+    to_py_object(
+        py,
+        &satya_rules_book::parse_chat_channel_segments(markdown, channel_context),
+    )
+}
+
+/// PyO3 native extension module (`satya_py._rules_book`).
+#[pymodule(name = "_rules_book")]
+pub fn _rules_book(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyRulesChapterSummary>()?;
     m.add_class::<PyRulesChapterDocument>()?;
     m.add_class::<PyRulesSearchHit>()?;
@@ -135,5 +156,27 @@ pub(crate) fn register_rules_book_functions(m: &Bound<'_, PyModule>) -> PyResult
     m.add_function(wrap_pyfunction!(get_rules_chapter, m)?)?;
     m.add_function(wrap_pyfunction!(search_rules_book, m)?)?;
     m.add_function(wrap_pyfunction!(render_rules_markdown_to_html, m)?)?;
+    m.add_function(wrap_pyfunction!(extract_markdown_headings, m)?)?;
+    m.add_function(wrap_pyfunction!(parse_chat_channel_segments, m)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_rules_book_py_roundtrip() {
+        let chapters = list_rules_chapters();
+        assert_eq!(chapters.len(), 24);
+        let hits = search_rules_book("Tactical Triad", 3);
+        assert!(!hits.is_empty());
+        let segs = satya_rules_book::parse_chat_channel_segments(
+            "I step forward.\n> [!OOC] What TN is this?",
+            "IN_CHARACTER",
+        );
+        assert!(segs.has_embedded_ooc);
+        assert_eq!(segs.ic_text, "I step forward.");
+        assert_eq!(segs.ooc_text, "What TN is this?");
+    }
 }

@@ -9,18 +9,20 @@ use satya_campaign::{
     CampaignConspiracyLedger, ConspiracyLedgerUpdate, FactionArchetypeId, PoliticalEconomyTrigger,
     PolycrisisDistrictState, PolycrisisGridMode, SubstrateCounterplayAction,
     SyntheticSubstrateState, TradecraftChannelKind, TradecraftTransmissionParams,
-    apply_conspiracy_ledger_update, evaluate_cage_or_hunter_ai_intervention,
-    evaluate_substrate_counterplay, evaluate_tradecraft_transmission, seed_conspiracy_ledger,
+    apply_conspiracy_ledger_update, apply_world_ledger_update,
+    evaluate_cage_or_hunter_ai_intervention, evaluate_substrate_counterplay,
+    evaluate_tradecraft_transmission, seed_conspiracy_ledger, seed_default_world_ledger,
 };
-use satya_engine::{ConditionImpact, ConditionSource};
-use satya_schema::{EconomicTier, ZoningContext};
-use serde::Serialize;
-
-use super::psyche_social_py::parse_psyche_profile_value;
-use super::py_bridge::{
+use satya_engine_core::{ConditionImpact, ConditionSource};
+use satya_py_bridge::{
     PyEnum, PyJsonDict, PyJsonInput, from_py_object, normalize_code, opt_from_py_object,
-    py_to_json_value, to_py_object, unwrap_py_enum_or,
+    parse_psyche_profile_value, py_to_json_value, to_py_object, unwrap_py_enum_or,
 };
+use satya_schema::{
+    EconomicTier, SessionWorldLedger, UpdateWorldLedgerRequest, WorldLedgerUpdateResponse,
+    ZoningContext,
+};
+use serde::Serialize;
 
 #[derive(Serialize)]
 struct SubstrateConditionImpactReport {
@@ -269,7 +271,55 @@ pub fn evaluate_four_bloc_political_economy(
     )
 }
 
-/// Registers *Awakened* AI substrate, conspiracy ledger, polycrisis, tradecraft, and dissenter bindings on `satya_py`.
+/// Seeds or updates a [`SessionWorldLedger`] (faction clocks + `Heat` x [`EconomicTier`]) returning a native Python dict.
+#[pyfunction]
+#[pyo3(signature = (session_id, current_ledger=None, update_req=None, pack_id=None, campaign_tag=None))]
+pub fn seed_or_update_world_ledger(
+    py: Python<'_>,
+    session_id: &str,
+    current_ledger: Option<PyJsonInput<'_>>,
+    update_req: Option<PyJsonInput<'_>>,
+    pack_id: Option<&str>,
+    campaign_tag: Option<&str>,
+) -> PyResult<PyJsonDict> {
+    let parsed_update = opt_from_py_object::<UpdateWorldLedgerRequest>(update_req, "update_req")?;
+    let mut ledger = opt_from_py_object::<SessionWorldLedger>(current_ledger, "current_ledger")?
+        .unwrap_or_else(|| {
+            let eff_pack = pack_id
+                .or_else(|| parsed_update.as_ref().and_then(|r| r.pack_id.as_deref()))
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("awakened");
+            let tier = parsed_update
+                .as_ref()
+                .and_then(|r| r.economic_tier)
+                .unwrap_or(EconomicTier::MiddleClass);
+            let zoning = parsed_update
+                .as_ref()
+                .and_then(|r| r.zoning)
+                .unwrap_or(ZoningContext::UrbanResidential);
+            seed_default_world_ledger(
+                session_id,
+                campaign_tag.unwrap_or(session_id),
+                eff_pack,
+                tier,
+                zoning,
+            )
+        });
+    let triggered_events = match parsed_update {
+        Some(ref req) => apply_world_ledger_update(&mut ledger, req),
+        None => Vec::new(),
+    };
+    to_py_object(
+        py,
+        &WorldLedgerUpdateResponse {
+            ledger,
+            triggered_events,
+        },
+    )
+}
+
+/// Registers *Awakened* AI substrate, conspiracy ledger, polycrisis, tradecraft, and dissenter bindings on `satya_py._campaign`.
 pub fn register_awakened_systems_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(seed_synthetic_substrate_state, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_substrate_condition_impact, m)?)?;
@@ -277,6 +327,7 @@ pub fn register_awakened_systems_functions(m: &Bound<'_, PyModule>) -> PyResult<
     m.add_function(wrap_pyfunction!(evaluate_cage_or_hunter_ai, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_ambiguous_sentience_read, m)?)?;
     m.add_function(wrap_pyfunction!(seed_or_update_conspiracy_ledger, m)?)?;
+    m.add_function(wrap_pyfunction!(seed_or_update_world_ledger, m)?)?;
     m.add_function(wrap_pyfunction!(default_polycrisis_district_state, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_polycrisis_grid_step, m)?)?;
     m.add_function(wrap_pyfunction!(evaluate_tradecraft_channel, m)?)?;
@@ -288,9 +339,9 @@ pub fn register_awakened_systems_functions(m: &Bound<'_, PyModule>) -> PyResult<
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
     use pyo3::types::PyString;
+    use satya_py_bridge::py_to_value;
 
     #[test]
     fn test_awakened_systems_py_roundtrips() {

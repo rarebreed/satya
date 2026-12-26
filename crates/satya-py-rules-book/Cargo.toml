@@ -1,0 +1,21 @@
+[package]
+name = "satya-py-rules-book"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "PyO3 extension (satya_py._rules_book) for the 24-chapter Satya Rules Book, Markdown-to-HTML, and IC/OOC channel parsing."
+
+[lib]
+name = "satya_py_rules_book"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3.workspace = true
+satya-py-bridge = { path = "../satya-py-bridge" }
+satya-schema = { path = "../satya-schema" }
+satya-rules-book = { path = "../satya-rules-book" }

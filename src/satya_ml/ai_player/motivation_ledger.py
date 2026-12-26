@@ -15,8 +15,12 @@ import re
 import urllib.parse
 from typing import Any, Final
 
-from satya_ml.ai_gm.tool_spec import tool
-from satya_ml.session_store import CompositeSessionStore, PLAYER_SESSION_REGISTRY
+from satya_ml.langgraph_utils import tool
+from satya_ml.session_store import (
+    CompositeSessionStore,
+    PLAYER_SESSION_REGISTRY,
+    get_registered_session_npcs,
+)
 
 from satya_py import maps as _maps, psyche as _psyche, rules as _rules
 
@@ -165,24 +169,15 @@ def sanitize_map_dict_for_player(raw_map: dict[str, Any] | None) -> dict[str, An
 
 
 def _extract_psyche_scores(sheet: dict[str, Any] | None) -> dict[str, int]:
-    scores = {k: 10 for k in _PSYCHE_POLE_HINTS}
-    if not isinstance(sheet, dict):
-        return scores
-    for container_key in ("characteristics", "psyche_traits", "psyche"):
-        bucket = sheet.get(container_key)
-        if not isinstance(bucket, dict):
-            continue
-        for k, v in bucket.items():
-            lk = str(k).strip().lower()
-            if lk not in scores or not isinstance(v, (int, float)):
-                continue
-            iv = int(v)
-            # Support legacy signed deltas (-10..+10) cleanly while defaulting to canonical 1..=20
-            if container_key == "psyche_traits" and -10 <= iv <= 10 and "characteristics" not in sheet:
-                scores[lk] = max(1, min(20, 10 + iv))
-            else:
-                scores[lk] = max(1, min(20, iv))
-    return scores
+    from satya_ml.psyche_utils import extract_9axis_psyche_scores
+
+    return extract_9axis_psyche_scores(
+        sheet,
+        container_keys=("characteristics", "psyche_traits", "psyche"),
+        parse_top_level=False,
+        parse_summary=False,
+        legacy_signed_traits=True,
+    )
 
 
 def ensure_or_sync_motivation_ledger(
@@ -803,10 +798,8 @@ def _lookup_npc_psyche_only_for_empathy(
     session_id: str,
 ) -> dict[str, int]:
     """Read target NPC `1..=20` Psyche traits ONLY for canonical `evaluate_empathy_read_json` resolution."""
-    from satya_ml.ai_gm.tools import get_session_npcs
-
     needle = target_npc_name.strip().lower()
-    pool = dict(get_session_npcs(session_id))
+    pool = get_registered_session_npcs(session_id)
     for cid, npc in get_pack_starter_npcs().items():
         pool.setdefault(cid, npc)
     matched: dict[str, Any] | None = None
@@ -830,15 +823,22 @@ def _lookup_npc_psyche_only_for_empathy(
     return out
 
 
-def _is_npc_visibly_present_to_player(ctx: dict[str, Any], target_npc_name: str) -> bool:
+def _is_npc_visibly_present_to_player(
+    ctx: dict[str, Any],
+    target_npc_name: str,
+    session_id: str = "default",
+) -> bool:
     needle = target_npc_name.strip().lower()
     if not needle:
         return False
     pub_npcs = ctx.get("public_npcs") or []
-    active_map = sanitize_map_dict_for_player(ctx.get("active_map"))
+    raw_map = ctx.get("active_map")
+    raw_map_tokens = (raw_map.get("tokens") or []) if isinstance(raw_map, dict) else []
+    active_map = sanitize_map_dict_for_player(raw_map)
     vis_tokens = (active_map or {}).get("tokens") or []
-    # Check against explicit public_npcs / public map tokens if present; reject hidden GM_ONLY NPCs.
-    if pub_npcs or vis_tokens:
+
+    # Check against explicit public_npcs / active map tokens if present; reject hidden GM_ONLY NPCs.
+    if pub_npcs or raw_map_tokens:
         for npc in pub_npcs:
             if not isinstance(npc, dict):
                 continue
@@ -854,7 +854,27 @@ def _is_npc_visibly_present_to_player(ctx: dict[str, Any], target_npc_name: str)
             if needle == eid or (eid and needle in eid) or (lbl and needle in lbl):
                 return True
         return False
-    return True
+
+    # Theater-of-the-mind fallback (no public_npcs or map tokens yet): allow matching public
+    # session/starter NPCs, but strictly deny hidden/GM_ONLY or unintroduced targets.
+    session_npcs = get_registered_session_npcs(session_id)
+    for cid, npc in session_npcs.items():
+        if not isinstance(npc, dict):
+            continue
+        nm = str(npc.get("name") or npc.get("character_name") or "").lower()
+        if needle == cid.lower() or (cid and needle in cid.lower()) or (nm and needle in nm):
+            vis = str(npc.get("visibility") or "PUBLIC").strip().upper()
+            if vis == "GM_ONLY" or bool(npc.get("is_hidden")):
+                return False
+            return True
+
+    for cid, npc in get_pack_starter_npcs().items():
+        if not isinstance(npc, dict):
+            continue
+        nm = str(npc.get("name") or npc.get("character_name") or "").lower()
+        if needle == cid.lower() or (cid and needle in cid.lower()) or (nm and needle in nm):
+            return True
+    return False
 
 
 @tool
@@ -868,7 +888,7 @@ def perform_player_empathy_read(
     from satya_ml.ai_player.tools import get_player_session_context, roll_player_d20_action
 
     ctx = get_player_session_context(session_id, player_user_id)
-    if not _is_npc_visibly_present_to_player(ctx, target_npc_name):
+    if not _is_npc_visibly_present_to_player(ctx, target_npc_name, session_id=session_id):
         return {"error": f"Target '{target_npc_name}' is not visibly present in the public scene."}
 
     sheet = ctx.get("character_sheet") or {}

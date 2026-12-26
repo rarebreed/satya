@@ -96,7 +96,7 @@ def test_prop_catalog_integrity_and_variant_selection() -> None:
     assert len(select_prop_sprite_specs(batch="batch12")) == 2
     assert len(select_prop_sprite_specs(batch="batch13")) == 4
     assert len(select_prop_sprite_specs(batch="packs")) == 49
-    assert len(select_prop_sprite_specs(batch="remaining")) == 90
+    assert len(select_prop_sprite_specs(batch="remaining")) == 139
     assert len(select_prop_sprite_specs(batch="all")) == 163
     assert [s.id for s in select_prop_sprite_specs(only="utility_van,cot,car")] == [
         "utility_van",

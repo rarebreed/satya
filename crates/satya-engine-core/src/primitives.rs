@@ -755,7 +755,7 @@ define_coded_enum! {
     #[serde(rename_all = "snake_case")]
     pub enum MoraleState [count = 6] {
         /// Eager and ready to attack (`+2` Pool; `+1` to Force or Tempo ceiling).
-        High => { code: "high", label: "High", aliases: ["conviction", "conviction_surge"] },
+        High => { code: "high", label: "High", aliases: ["conviction", "conviction_surge", "resolute"] },
         /// Default composed condition (`0` Pool modifier; full allocation freedom up to ceilings).
         #[default]
         Steady => { code: "steady", label: "Steady", aliases: ["normal"] },

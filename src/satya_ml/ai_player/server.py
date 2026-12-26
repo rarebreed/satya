@@ -21,14 +21,15 @@ from satya_ml.agent_server import (
     BaseTurnEventPayload,
     BodySizeLimitMiddleware,
     SessionLockPool,
+    configure_agent_logging,
     resolve_turn_llm_config,
     verify_service_auth,
 )
-from satya_ml.ai_gm.models import redact_api_key
-from satya_ml.ai_gm.telemetry import turn_telemetry_scope
+from satya_ml.llm_models import install_windows_ssl_fallback, redact_api_key
+from satya_ml.telemetry import turn_telemetry_scope
 from satya_ml.ai_player.graph import build_ai_player_graph
 from satya_ml.campaign_config import get_pack_default_ai_player
-from satya_ml.checkpoint_store import build_default_checkpointer
+from satya_ml.checkpoint_store import build_default_checkpointer, clear_checkpointer_session
 from satya_ml.debug_dashboard import debug_router, is_debug_ui_enabled, run_observed_graph
 from satya_ml.signaling_client import load_ai_gm_toml_config, signaling_transport_scope
 
@@ -50,27 +51,7 @@ def _get_player_lock(session_id: str, player_user_id: str) -> threading.Lock:
 
 def clear_player_checkpointer_session(session_id: str) -> None:
     """Delete persisted LangGraph checkpoints for all player threads belonging to `session_id`."""
-    prefix = f"{session_id}:player:"
-    if hasattr(_PLAYER_CHECKPOINTER, "delete_threads_with_prefix"):
-        _PLAYER_CHECKPOINTER.delete_threads_with_prefix(prefix)
-        return
-    storage = getattr(_PLAYER_CHECKPOINTER, "storage", None)
-    matching_threads = (
-        [tid for tid in list(storage.keys()) if str(tid).startswith(prefix)]
-        if isinstance(storage, dict)
-        else []
-    )
-    if hasattr(_PLAYER_CHECKPOINTER, "delete_thread"):
-        for tid in matching_threads:
-            _PLAYER_CHECKPOINTER.delete_thread(tid)
-        return
-    if isinstance(storage, dict):
-        for tid in matching_threads:
-            storage.pop(tid, None)
-    writes = getattr(_PLAYER_CHECKPOINTER, "writes", None)
-    if isinstance(writes, dict):
-        for key in [k for k in writes if isinstance(k, tuple) and k and str(k[0]).startswith(prefix)]:
-            writes.pop(key, None)
+    clear_checkpointer_session(_PLAYER_CHECKPOINTER, session_id, prefix=f"{session_id}:player:")
 
 
 def set_player_chat_model_override(model: Any | None) -> None:
@@ -259,7 +240,6 @@ def health() -> dict[str, str]:
 def main(argv: list[str] | None = None) -> None:
     """Run the standalone FastAPI AI Player service via uvicorn on `127.0.0.1:8091`."""
     import uvicorn
-    from satya_ml.ai_gm.server import configure_ai_gm_logging
 
     parser = argparse.ArgumentParser(description="Satya AI Player FastAPI + LangGraph server")
     parser.add_argument("--debug", action="store_true", help="Enable verbose DEBUG logging")
@@ -275,7 +255,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.standalone:
         os.environ["SATYA_SIGNALING_URL"] = "offline"
     level_override = "DEBUG" if args.debug else args.log_level
-    uvicorn_log_level = configure_ai_gm_logging(level_override)
+    uvicorn_log_level = configure_agent_logging(level_override)
+    install_windows_ssl_fallback()
 
     host = os.environ.get("SATYA_AI_PLAYER_HOST", "127.0.0.1")
     port = int(os.environ.get("SATYA_AI_PLAYER_PORT", "8091"))

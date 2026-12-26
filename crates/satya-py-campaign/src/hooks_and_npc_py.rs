@@ -2,17 +2,22 @@
 //! prompt-driven NPC generator (`npc_generator`), and embedded `config/campaign.toml`.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use pyo3::prelude::*;
 use satya_campaign::{
     AwakenedFactionId, FactionArchetypeId, NpcGenerationParams, NpcTemplateKind,
-    compile_party_hooks, derive_dissenter_or_proxy_hook, embedded_campaign_config,
-    generate_npc_from_prompt_with_pack,
+    SATYANG_ARC2_MARKERS, SECRET_BODY_MARKERS, build_campaign_default_gm_docs,
+    build_campaign_player_setting_guardrails, build_campaign_setting_hint, classify_lore_visibility,
+    compile_party_hooks, default_active_pack_name, derive_dissenter_or_proxy_hook,
+    embedded_campaign_config, embedded_pack_spec, find_starter_npc_entry as campaign_find_starter,
+    generate_npc_from_prompt_with_pack, load_starter_npc_entries as campaign_load_starters,
+    starter_npc_to_session_entry as campaign_starter_to_session_entry,
 };
-
-use super::py_bridge::{
-    PyJsonDict, PyJsonInput, PyListInput, opt_from_py_object, py_to_json_value, to_py_err,
-    to_py_object,
+use satya_py_bridge::{
+    PyJsonDict, PyJsonInput, PyJsonList, PyListInput, opt_from_py_object,
+    parse_flexible_character_list, parse_flexible_character_record, py_to_json_value, to_py_err,
+    to_py_object, value_to_bound_py,
 };
 
 /// Compiles per-character motivational hook cards and pairwise party entanglement wedges from
@@ -26,7 +31,7 @@ pub fn compile_party_motivational_hooks(
     pack_id: Option<&str>,
 ) -> PyResult<PyJsonDict> {
     let chars_val = py_to_json_value(&characters, "party characters")?;
-    let party = super::schema_py::parse_flexible_character_list(chars_val).map_err(to_py_err)?;
+    let party = parse_flexible_character_list(chars_val).map_err(to_py_err)?;
     let ctx = opt_from_py_object::<BTreeMap<String, String>>(scene_context, "scene_context")?
         .unwrap_or_default();
     let effective_pack = pack_id
@@ -74,7 +79,7 @@ pub fn generate_npc_profile(
         effective_pack,
     );
     let mut payload = serde_json::to_value(&result)
-        .map_err(|e| super::py_bridge::to_py_err(format!("NPC encode failed: {e}")))?;
+        .map_err(|e| to_py_err(format!("NPC encode failed: {e}")))?;
     if effective_pack.eq_ignore_ascii_case("awakened")
         && let Some(obj) = payload.as_object_mut()
     {
@@ -93,7 +98,7 @@ pub fn generate_npc_profile(
             obj.insert("awakened_social_origin_hook".to_string(), hook_val);
         }
     }
-    super::py_bridge::value_to_bound_py(py, &payload).map(|b| b.unbind())
+    value_to_bound_py(py, &payload).map(|b| b.unbind())
 }
 
 /// Extracts canonical Faction, Personal Hobby Contacts & Formative Life Event anchors from a
@@ -106,8 +111,7 @@ pub fn extract_character_lifepath_anchors(
     index: usize,
 ) -> PyResult<PyJsonDict> {
     let val = py_to_json_value(&character, "character")?;
-    let record =
-        super::schema_py::parse_flexible_character_record(val, index).map_err(to_py_err)?;
+    let record = parse_flexible_character_record(val, index).map_err(to_py_err)?;
     to_py_object(
         py,
         &satya_campaign::extract_character_lifepath_anchors(&record),
@@ -120,20 +124,170 @@ pub fn get_embedded_campaign_config(py: Python<'_>) -> PyResult<PyJsonDict> {
     to_py_object(py, embedded_campaign_config())
 }
 
-/// Registers motivational hook, NPC generator, and campaign config helpers on the `satya_py` module.
+fn resolve_pack_name(pack_name: Option<&str>) -> &str {
+    match pack_name.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => s,
+        None => default_active_pack_name(),
+    }
+}
+
+/// Returns the active campaign setting & faction primer appended to the rules cheatsheet.
+#[pyfunction]
+#[pyo3(signature = (pack_name=None))]
+pub fn get_campaign_setting_hint(pack_name: Option<&str>) -> String {
+    build_campaign_setting_hint(resolve_pack_name(pack_name))
+}
+
+/// Returns the built-in read-only GM Document primer list for `pack_name`.
+#[pyfunction]
+#[pyo3(signature = (pack_name=None))]
+pub fn get_campaign_default_gm_docs(
+    py: Python<'_>,
+    pack_name: Option<&str>,
+) -> PyResult<PyJsonList> {
+    let docs = build_campaign_default_gm_docs(resolve_pack_name(pack_name));
+    to_py_object(py, &docs)
+}
+
+/// Returns the `PUBLIC` (spoiler-free) setting & realism guardrails for AI Player agents.
+#[pyfunction]
+#[pyo3(signature = (pack_name=None))]
+pub fn get_campaign_player_setting_guardrails(pack_name: Option<&str>) -> String {
+    build_campaign_player_setting_guardrails(resolve_pack_name(pack_name))
+}
+
+fn resolve_starter_toml_path(npc_toml_path: Option<&str>, pack_id: Option<&str>) -> PathBuf {
+    if let Some(raw) = npc_toml_path.map(str::trim).filter(|s| !s.is_empty()) {
+        return PathBuf::from(raw);
+    }
+    let rel = embedded_pack_spec(resolve_pack_name(pack_id))
+        .map(|spec| spec.npc_toml_file.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("data/npcs/awakened_starters.toml");
+    PathBuf::from(rel)
+}
+
+/// Loads all starter NPC entries from `npc_toml_path` (or embedded pack default) as canonical [`SessionNpcEntry`] dicts.
+#[pyfunction]
+#[pyo3(signature = (npc_toml_path=None, pack_id=None, is_gm=true))]
+pub fn load_starter_npc_entries(
+    py: Python<'_>,
+    npc_toml_path: Option<&str>,
+    pack_id: Option<&str>,
+    is_gm: bool,
+) -> PyResult<PyJsonList> {
+    let path = resolve_starter_toml_path(npc_toml_path, pack_id);
+    let raw_entries = campaign_load_starters(&path);
+    let entries: Vec<_> = raw_entries
+        .iter()
+        .filter_map(|e| {
+            let mut session_npc = campaign_starter_to_session_entry(e, is_gm)?;
+            let mut val = serde_json::to_value(&session_npc).ok()?;
+            if is_gm && let Some(obj) = val.as_object_mut() {
+                obj.insert("raw_profile".to_string(), serde_json::to_value(e).ok()?);
+                obj.insert(
+                    "attribute_tns".to_string(),
+                    serde_json::to_value(&e.attribute_tns).ok()?,
+                );
+                obj.insert("skills".to_string(), serde_json::to_value(&e.skills).ok()?);
+                obj.insert("psyche".to_string(), serde_json::to_value(&e.psyche).ok()?);
+                obj.insert("secrets".to_string(), serde_json::to_value(&e.secrets).ok()?);
+                obj.insert(
+                    "fatigue_level".to_string(),
+                    serde_json::Value::from(e.fatigue.unwrap_or(0)),
+                );
+                obj.insert(
+                    "wound_shock_index".to_string(),
+                    serde_json::Value::from(e.wound_shock.unwrap_or(0)),
+                );
+                obj.insert(
+                    "npc_id".to_string(),
+                    serde_json::Value::String(std::mem::take(&mut session_npc.character_id)),
+                );
+                obj.insert(
+                    "name".to_string(),
+                    serde_json::Value::String(std::mem::take(&mut session_npc.character_name)),
+                );
+            }
+            Some(val)
+        })
+        .collect();
+    to_py_object(py, &entries)
+}
+
+/// Finds a starter NPC by ID/name and returns its canonical [`SessionNpcEntry`] dict (or `None`).
+#[pyfunction]
+#[pyo3(signature = (npc_id_or_name, npc_toml_path=None, pack_id=None, is_gm=true))]
+pub fn find_starter_npc_entry(
+    py: Python<'_>,
+    npc_id_or_name: &str,
+    npc_toml_path: Option<&str>,
+    pack_id: Option<&str>,
+    is_gm: bool,
+) -> PyResult<PyJsonDict> {
+    let path = resolve_starter_toml_path(npc_toml_path, pack_id);
+    let raw_entries = campaign_load_starters(&path);
+    let Some(found) = campaign_find_starter(&raw_entries, npc_id_or_name) else {
+        return Ok(py.None());
+    };
+    let Some(session_npc) = campaign_starter_to_session_entry(found, is_gm) else {
+        return Ok(py.None());
+    };
+    to_py_object(py, &session_npc)
+}
+
+/// Classifies a campaign lore path + breadcrumb/content into `PUBLIC`, `ARC2_SATYANG`, or `GM_CONSPIRACY_SECRET`.
+#[pyfunction]
+#[pyo3(signature = (rel_path, breadcrumb="", content=""))]
+pub fn classify_lore_visibility_tier(rel_path: &str, breadcrumb: &str, content: &str) -> String {
+    classify_lore_visibility(rel_path, breadcrumb, content)
+        .as_str()
+        .to_string()
+}
+
+/// Returns the canonical Rust lore visibility body & Arc-2 marker tuples.
+#[pyfunction]
+pub fn get_lore_visibility_markers(py: Python<'_>) -> PyResult<PyJsonDict> {
+    to_py_object(
+        py,
+        &serde_json::json!({
+            "secret_body_markers": SECRET_BODY_MARKERS,
+            "satyang_arc2_markers": SATYANG_ARC2_MARKERS,
+        }),
+    )
+}
+
+/// Resolves any Awakened faction alias (e.g. `"daise"`, `"altruist"`, `"blue_lotus"`) to its canonical code.
+#[pyfunction]
+pub fn resolve_awakened_faction_id(raw: &str) -> Option<String> {
+    let norm = raw.trim().to_ascii_uppercase().replace(['-', ' '], "_");
+    AwakenedFactionId::from_code_str(raw)
+        .or_else(|| AwakenedFactionId::from_code_str(&norm))
+        .map(|f| f.code().to_string())
+}
+
+/// Registers motivational hook, NPC generator, lore visibility, and campaign config helpers on `satya_py._campaign`.
 pub fn register_hooks_and_npc_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compile_party_motivational_hooks, m)?)?;
     m.add_function(wrap_pyfunction!(generate_npc_profile, m)?)?;
     m.add_function(wrap_pyfunction!(extract_character_lifepath_anchors, m)?)?;
     m.add_function(wrap_pyfunction!(get_embedded_campaign_config, m)?)?;
+    m.add_function(wrap_pyfunction!(get_campaign_setting_hint, m)?)?;
+    m.add_function(wrap_pyfunction!(get_campaign_default_gm_docs, m)?)?;
+    m.add_function(wrap_pyfunction!(get_campaign_player_setting_guardrails, m)?)?;
+    m.add_function(wrap_pyfunction!(load_starter_npc_entries, m)?)?;
+    m.add_function(wrap_pyfunction!(find_starter_npc_entry, m)?)?;
+    m.add_function(wrap_pyfunction!(classify_lore_visibility_tier, m)?)?;
+    m.add_function(wrap_pyfunction!(get_lore_visibility_markers, m)?)?;
+    m.add_function(wrap_pyfunction!(resolve_awakened_faction_id, m)?)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
     use pyo3::types::{PyList, PyString};
+    use satya_py_bridge::py_to_value;
 
     #[test]
     fn test_hooks_and_npc_py_roundtrip() {

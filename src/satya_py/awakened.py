@@ -1,8 +1,12 @@
-"""Awakened AI substrates, L0/L1 cages, conspiracies, polycrisis & tradecraft backed by Rust."""
+"""Awakened AI substrates, L0/L1 cages, conspiracies, polycrisis & tradecraft backed by Rust (`satya_py._campaign`)."""
 
 from __future__ import annotations
 
-from satya_py._native import (
+from satya_py._loader import ensure_extension_loaded
+
+ensure_extension_loaded("_campaign")
+
+from satya_py._campaign import (  # noqa: E402
     default_polycrisis_district_state,
     derive_dissenter_or_proxy_hook,
     evaluate_affective_vector_clamping,

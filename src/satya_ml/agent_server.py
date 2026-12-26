@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import hmac
+import logging
+import os
+from pathlib import Path
 import threading
 from typing import Any, Callable, cast
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from satya_ml.ai_gm.models import SessionLlmConfig
-from satya_ml.signaling_client import gm_service_token, load_ai_gm_toml_config
+from satya_ml.llm_models import SessionLlmConfig, install_windows_ssl_fallback
+from satya_ml.signaling_client import gm_service_token, load_ai_gm_toml_config, repo_root
+from satya_ml.telemetry import SatyaContextLogFormatter, SatyaTurnLogBufferHandler
 
 MAX_INTERNAL_BODY_BYTES = 4 * 1024 * 1024
 
@@ -215,10 +219,83 @@ def resolve_turn_llm_config(
     return llm_cfg, file_cfg
 
 
+def get_logs_dir(root_override: Path | None = None) -> Path:
+    """Return `data/logs/` under the repository root, creating it if needed."""
+    root = root_override or repo_root()
+    logs_dir = root / "data" / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    return logs_dir
+
+
+def configure_agent_logging(level_override: str | None = None) -> str:
+    """Configure structured console logging, `data/logs/ai-gm.log` persistence, and turn log buffering.
+
+    Precedence:
+    1. Explicit `level_override` argument (e.g. from `--log-level` or `--debug`)
+    2. `SATYA_AI_GM_LOG_LEVEL` or `LOG_LEVEL` environment variable
+    3. `[ai_gm].log_level` in `config/ai.toml` (defaults to `"info"`)
+    """
+    file_cfg = load_ai_gm_toml_config()
+    install_windows_ssl_fallback()
+    raw_level = (
+        level_override
+        or os.environ.get("SATYA_AI_GM_LOG_LEVEL")
+        or os.environ.get("LOG_LEVEL")
+        or str(file_cfg.get("log_level") or "INFO")
+    ).strip().upper()
+    numeric_level = getattr(logging, raw_level, logging.INFO)
+
+    satya_logger = logging.getLogger("satya_ml")
+    satya_logger.setLevel(min(numeric_level, logging.INFO))
+    has_stream = False
+    has_file = False
+    has_buffer = False
+    for h in satya_logger.handlers:
+        if isinstance(h, SatyaTurnLogBufferHandler):
+            has_buffer = True
+        elif isinstance(h, logging.FileHandler):
+            has_file = True
+            h.setLevel(numeric_level)
+            h.setFormatter(SatyaContextLogFormatter())
+        elif isinstance(h, logging.StreamHandler):
+            has_stream = True
+            h.setLevel(numeric_level)
+            h.setFormatter(SatyaContextLogFormatter())
+
+    if not has_stream:
+        stream_handler = logging.StreamHandler()
+        stream_handler.setLevel(numeric_level)
+        stream_handler.setFormatter(SatyaContextLogFormatter())
+        satya_logger.addHandler(stream_handler)
+
+    if not has_file:
+        try:
+            ai_gm_log_path = get_logs_dir() / "ai-gm.log"
+            file_handler = logging.FileHandler(ai_gm_log_path, encoding="utf-8")
+            file_handler.setLevel(numeric_level)
+            file_handler.setFormatter(SatyaContextLogFormatter())
+            satya_logger.addHandler(file_handler)
+        except OSError:
+            pass
+
+    if not has_buffer:
+        satya_logger.addHandler(SatyaTurnLogBufferHandler())
+
+    satya_logger.propagate = False
+
+    if numeric_level <= logging.DEBUG and os.environ.get("SATYA_HTTPX_DEBUG") != "1":
+        # Keep low-level HTTP socket frame noise at INFO unless explicitly requested
+        logging.getLogger("httpcore").setLevel(logging.INFO)
+        logging.getLogger("httpx").setLevel(logging.INFO)
+    return logging.getLevelName(numeric_level).lower()
+
+
 __all__ = [
     "BaseTurnEventPayload",
     "BodySizeLimitMiddleware",
     "SessionLockPool",
+    "configure_agent_logging",
+    "get_logs_dir",
     "resolve_turn_llm_config",
     "verify_service_auth",
 ]

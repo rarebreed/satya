@@ -653,7 +653,7 @@ def test_satya_gm_tool_spec_registry_parity() -> None:
         for p in root.rglob("*.py")
         if "_FallbackToolWrapper" in p.read_text(encoding="utf-8")
     ]
-    assert fallback_files == ["ai_gm/tool_spec.py"]
+    assert fallback_files == ["langgraph_utils.py"]
 
 
 def test_ooc_npc_creation_preactivates_tool_and_syncs_authoritative_list(

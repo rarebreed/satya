@@ -81,7 +81,7 @@
       "part": "Part II: Core Mechanics, Task Resolution & Action Economy",
       "title": "2d20xN Cascade Engine & Task Resolution",
       "relative_path": "02-core-mechanics/cascading_d20_and_tasks.md",
-      "description": "Canonical 2d20xN cascade dice mechanic, TN_eff = 31 - C + Delta_ext, carry modes, signed outcome tiers, 5-step Task Pipeline, Tool Tiers, Gate Classifications, and Extended Project Clocks.",
+      "description": "Canonical 2d20xN cascade dice mechanic, Player Personal Target TN_P = 31 - C_P + Delta_tool vs. Hidden GM Resistance Target TN_GM = 21 - Delta_ext (1-Pair Tiered GM Resistance), carry modes, 7-Way Contested Outcome Matrix, 5-step Task Pipeline, Tool Tiers, Gate Classifications, Extended Project Clocks, and Sarah's lockpicking walkthrough.",
       "headings": [
         "1. The Always-Contested Task Resolution Pipeline",
         "2. Step 1: Task Gate Classifications, Prerequisites & Tools",
@@ -111,9 +111,9 @@
     {
       "chapter_id": "task_requirements_catalog",
       "part": "Part II: Core Mechanics, Task Resolution & Action Economy",
-      "title": "Master Task Requirements Catalog",
+      "title": "Master Task Requirements Catalog (Section 8)",
       "relative_path": "02-core-mechanics/task_requirements_catalog.md",
-      "description": "Reference tables mapping physical, technical, investigative, medical, and social tasks to Governing Skills, Characteristic Triads, Gate Classifications, Tool Tiers, and Time Scales.",
+      "description": "Canonical Section 8 reference table defining gate classes, primary/complementary skills (N_min), controlling characteristics (C_P), mandatory/situational tools (Delta_tool), and hidden GM resistance modifiers (Delta_ext) across all skill categories.",
       "headings": [
         "8. Master Task Requirements Table (Skills, Prerequisites, Tools & Hidden GM Resistance)"
       ],
@@ -202,9 +202,9 @@
     {
       "chapter_id": "skills_and_trees",
       "part": "Part III: Character Architecture, Skills, Lifepaths & Economy",
-      "title": "Skill System & Hierarchical Skill Trees (Trees 1-4)",
+      "title": "Skill System & Hierarchical Skill Trees 1\u20134",
       "relative_path": "03-character/skills_and_trees.md",
-      "description": "Talents (TAL) vs. Physical (PHY), Knowledge (KNO), and Hybrid (PHY/KNO) skills, Multi-Category taxonomy, [Access] restriction tiers, and Hierarchical Skill Trees 1-4.",
+      "description": "Talents (TAL) vs. Physical (PHY), Knowledge (KNO), and Hybrid (PHY/KNO) skills, Multi-Category taxonomy, [Access] restriction tiers, Prerequisite Rules, and Hierarchical Skill Trees 1\u20134 (Mathematics, Physical Sciences/Trades, Computing/AI 2.0, Biology/Medicine).",
       "headings": [
         "1. Core Design Philosophy",
         "2. Skill Classifications, Categories, Access Gates, and Tool Tags",
@@ -224,9 +224,9 @@
     {
       "chapter_id": "skills_trees_tactical_and_social",
       "part": "Part III: Character Architecture, Skills, Lifepaths & Economy",
-      "title": "Hierarchical Skill Trees (Trees 5-8: Combat, Vehicles, Social & Tradecraft)",
+      "title": "Hierarchical Skill Trees 5\u20138: Combat, Vehicles, Social & Tradecraft",
       "relative_path": "03-character/skills_trees_tactical_and_social.md",
-      "description": "Hierarchical Skill Trees 5-8: Close-Quarters & Ranged Combat, Vehicles & Piloting, Social & Psychological Manipulation, and Tradecraft, Intelligence & Survival.",
+      "description": "Hierarchical Skill Trees 5\u20138: Unarmed/Melee/Firearms/Heavy Ordnance (Tree 5), Athletics/Vehicles/Aviation/Drones (Tree 6), Social/Influence/Interrogation/PsyOps (Tree 7), and Literacy/Law/Intelligence/Tradecraft/Artistic (Tree 8).",
       "headings": [
         "3.6 Tree 5: Combat \u2014 Unarmed, Melee, Firearms & Heavy Ordnance (`Combat`, `Athletic`, `Technical`)",
         "3.7 Tree 6: Athletics, Vehicles, Aviation & Drone Operations (`Athletic`, `Technical`, `Fieldcraft`)",
@@ -265,7 +265,7 @@
       "part": "Part III: Character Architecture, Skills, Lifepaths & Economy",
       "title": "Lifepath Hobbies, Formative Life Events, Faction Templates & Walkthroughs",
       "relative_path": "03-character/lifepath_events_hobbies_and_factions.md",
-      "description": "12 Personal Hobbies/Clubs (Experience SP), 2d20 Formative Life Events Table, 5 Awakened Faction Psyche & Lifepath Templates (TRS/CPS), and 4 Worked Walkthroughs.",
+      "description": "12 Personal Hobbies/Clubs (Experience SP), 2d20 Formative Life Events Table, 6 Awakened Faction Psyche & Lifepath Templates (TRS/CPS), and 4 Worked Walkthroughs.",
       "headings": [
         "1. Beyond School & Work: Personal Hobbies, Clubs & Subcultures",
         "1.1 Hobby Acquisition Mechanics (`Experience SP`)",
@@ -288,7 +288,7 @@
       "part": "Part IV: Psyche, Morale & Social Combat",
       "title": "Psyche, Morale & Social Combat",
       "relative_path": "04-psyche-and-social/psyche_morale_and_social_combat.md",
-      "description": "Acting against Psyche (DIS Friction Checks & Trait Drift), Conviction Surges, Psychological Drives (Harm:Other vs. Self:Protect), the 5 Morale Conditions, and Social Combat (Cognitive Dissonance).",
+      "description": "Acting against Psyche (DIS Friction Checks & Trait Drift), Conviction Surges, Psychological Drives (Harm:Other vs. Self:Protect), the 6 Morale Conditions, and Social Combat (Cognitive Dissonance).",
       "headings": [
         "1. Acting Against One's Psyche: Friction Checks & Trait Drift",
         "1.1 When a Psyche Friction Check Triggers",
@@ -364,9 +364,9 @@
     {
       "chapter_id": "firearms_and_ballistics",
       "part": "Part V: Combat Architecture, Close Quarters & Firefights",
-      "title": "Firearm Engineering & Internal/External/Terminal Ballistics",
+      "title": "Granular Ballistics, Ammunition Physics & Firearm Engineering",
       "relative_path": "05-combat/firearms_and_ballistics.md",
-      "description": "Granular ammunition & cartridge physics (E_k = m*v^2/2000), terminal wound channel indices (I_KE + I_cal + W_yaw), firearm action mechanisms, mass/CoG/OAL handling, and barrel dynamics.",
+      "description": "Four coupled firearm engineering chains, Ammunition & Internal/External Ballistics (m_proj, m_prop powder grains -> impact kinetic energy E_k, eta_bbl, eta_action), Master Ammunition Reference Table (9mm to .50 BMG), Feed Systems, Terminal Ballistics (I_KE + I_cal + W_yaw inverse-accuracy tumbling wound channels), Action Types, Weight, Center of Gravity (Delta_CoG), Overall Length (OAL), and Free-Floating vs. Clamped Barrel Specs.",
       "headings": [
         "1. Why Guns Don't Feel the Same in Satya: Granular Engineering Architecture",
         "3. Ammunition Architecture & Internal/External Ballistics",
@@ -385,9 +385,9 @@
     {
       "chapter_id": "ranged_combat_and_armor",
       "part": "Part V: Combat Architecture, Close Quarters & Firefights",
-      "title": "Ranged Combat, Suppression, Armor & Weapon Reliability",
+      "title": "Ranged Combat, Weapon Reliability, Master Catalogs & Armor",
       "relative_path": "05-combat/ranged_combat_and_armor.md",
-      "description": "Ranged fire modes & Recoil Ratings (R), Suppression vs. Morale, Armor Penetration (PR) vs. Behind-Armor Blunt Trauma (BABT), Weapon Reliability (Rel) & Malfunctions, and firefight walkthroughs.",
+      "description": "Ranged Fire Modes & Recoil Bracing (F >= R_eff) in the Tactical Triad, the Accuracy-Reliability Tolerance Trade-Off (tau_tol vs. Rel), Malfunctions, Clear Jam & Field-Strip times, Master Weapons & Armor Catalogs (PR vs. BABT), and worked firefights (Mateo vs. Sgt. Vance & AKM vs. 6.5mm Creedmoor).",
       "headings": [
         "2. Ranged Combat in the Tactical Triad (`Tempo`, `Control`, `Force`)",
         "2.1 Ranged Shot Actions (`5`) & Ranged Maneuvers / Bracing (`4`)",
@@ -555,7 +555,7 @@
       "part": "Part VII: Engineering, Robotics, AI Architectures & Electronic Warfare",
       "title": "Electronic Warfare, 2035 Surveillance, ECM & ECCM",
       "relative_path": "07-engineering-and-tech/electronic_warfare_and_surveillance.md",
-      "description": "7-node 2035 Surveillance Stack, 4-phase Network Intrusion & hard Air-Gap rule, 6 ECM & 5 ECCM methods, active RF DF Triangulation paradox, Optical/Fiber RF immunity, AI uplink severing, and Custom EW Hardware Designer.",
+      "description": "7-node 2035 Surveillance Stack, 4-phase Network Intrusion & hard Air-Gap rule, 9 ECM & 6 ECCM methods, active RF DF Triangulation paradox, Optical/Fiber RF immunity, AI uplink severing, and Custom EW Hardware Designer.",
       "headings": [
         "1. The 2035 Surveillance Stack & Network Intrusion",
         "1.1 Surveillance Node Catalog (`SurveillanceNodeKind`)",

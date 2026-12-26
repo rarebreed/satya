@@ -670,6 +670,12 @@ _BATCH_IDS: dict[PropBatch, tuple[str, ...]] = {
         + BATCH_5_OFFICE_CLINICAL_PORTALS_IDS
         + BATCH_6_LAB_RETAIL_INDUSTRIAL_IDS
         + BATCH_7_OUTDOOR_VEHICLES_INFRA_IDS
+        + BATCH_8_CAFE_RETAIL_IDS
+        + BATCH_9_INDUSTRIAL_FARM_IDS
+        + BATCH_10_SCIFI_OFFICE_STREET_IDS
+        + BATCH_11_RESTROOM_DINER_FARM_IDS
+        + BATCH_12_INDOOR_TRASH_IDS
+        + BATCH_13_URBAN_CQB_IDS
     ),
 }
 
@@ -685,7 +691,7 @@ def get_prop_sprite_spec(sprite_id: str) -> PropSpriteSpec:
 def select_prop_sprite_specs(
     *, pilot: bool = False, batch: PropBatch | str | None = None, only: str | None = None
 ) -> list[PropSpriteSpec]:
-    """Select all, batch (`pilot`, `batch1`..`batch7`, `remaining`, `all`), or comma-separated specs."""
+    """Select all, batch (`pilot`, `batch1`..`batch13`, `packs`, `remaining`, `all`), or comma-separated specs."""
     if only:
         wanted = [item.strip() for item in only.split(",") if item.strip()]
         return [get_prop_sprite_spec(item) for item in wanted]

@@ -1,6 +1,6 @@
 """Isolated LangGraph AI Player Agent (`satya_ml.ai_player`) for Satya TTRPG testing and multi-player simulation.
 
-Reuses multi-provider LLM instantiation (`satya_ml.ai_gm.models`), W3C telemetry (`satya_ml.ai_gm.telemetry`),
+Reuses multi-provider LLM instantiation (`satya_ml.llm_models`), W3C telemetry (`satya_ml.telemetry`),
 and authoritative Satya `2d20` rules/tactical math while enforcing a strict player-only visibility boundary
 (never accessing `GM_ONLY` documents, GM memory notes, or NPC secrets).
 """

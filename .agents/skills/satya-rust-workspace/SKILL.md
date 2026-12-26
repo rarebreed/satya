@@ -3,7 +3,7 @@ name: satya-rust-workspace
 description: >-
   Universal Rust architecture, modularization, and anti-bloat steering guide for all
   crates in the Satya workspace (satya-schema, satya-rules-book, satya-engine,
-  satya-maps, satya-campaign, satya-web, satya-py, satya-signaling, satya-storage).
+  satya-maps, satya-campaign, satya-web, satya-py-*, satya-signaling, satya-storage).
   Activate this skill whenever creating, modifying, or refactoring any Rust (.rs),
   Python (.py), stylesheet (.css), or documentation (.md) file in the repository.
 ---
@@ -31,7 +31,7 @@ Domain-specific workflows and module maps:
    - Keep crates focused by **dependency profile and consumer boundary** (never arbitrary line-count caps). Extract a focused library crate when a subtree has (a) heavy target/framework deps (`web-sys`, `wgpu`, `leptos`, `axum`, `sqlx`, `pyo3`) that unrelated consumers (`satya-signaling`, offline tools, tests) shouldn't pull, (b) pure CPU algorithms/contracts reusable by host tests or another crate, or (c) `> 25–30k` LOC of distinct procedural generators hurting incremental rebuilds.
    - Maintain a clean **unidirectional DAG** (e.g., `satya-schema -> satya-maps-core -> {satya-map-art, satya-3d-core -> satya-3d-diorama -> satya-3d-assets} -> satya-ui-core -> {satya-web, satya-web-ssr}` and `satya-config -> satya-storage -> satya-session-store -> {satya-ai-bridge, satya-cloud-integrations} -> satya-signaling`) so pure data, SVG/mesh math, UI formatters, persistence, and SSR templates stay independently host-testable without framework coupling.
    - **Verified Dependency Firewall (`cargo tree --offline -e normal`)**: Preserve these hard architectural boundaries whenever adding dependencies:
-     - `satya-config`: zero `apache-avro`, `object_store`, or `tokio`.
+     - `satya-config`: zero direct `apache-avro` (transitive via `satya-schema` only) and zero `object_store`, `tokio`, `axum`, `sqlx`, or `satya-signaling`.
      - `satya-ui-core`: zero `web-sys`, `wasm-bindgen`, `js-sys`, `wgpu`, or `leptos`.
      - `satya-web-ssr` & `satya-signaling` (normal `[dependencies]`): zero `satya-web`; `satya-signaling` also keeps `sqlx` in `[dev-dependencies]` only.
      - `satya-3d-core` / `satya-3d-diorama` / `satya-3d-assets`: zero `satya-map-art` and zero `satya-maps-gen`.
@@ -52,10 +52,10 @@ Domain-specific workflows and module maps:
    - **Rust**: Use shared traits + generic parsers (e.g., `CodedEnum` / `FromStr` generic helpers generating valid-value errors from `T::ALL`) instead of per-enum `parse_*` boilerplate; use Serde tagged enums (`#[serde(tag = "action", rename_all = "SCREAMING_SNAKE_CASE")]`) and `#[serde(flatten)]` instead of manual `serde_json::Value` field probing; use PyO3 `FromPyObject`/`IntoPyObject` newtypes or `pythonize` rather than repeated manual JSON encode/decode wrappers.
    - **Python**: Use single-source registration decorators, `ABC` (`@abstractmethod`) + structural `Protocol` contracts, PEP 695 generics (`class SessionStore[T]`) / `type` aliases / `TypedDict` / `Final` + `MappingProxyType` tables, Pydantic v2 discriminated unions (`Annotated[..., Field(discriminator=...)]`), and functional helpers (`next(...)`, `sum(...)`, pure predicates) instead of `if/elif` chains, duplicated roll/reset boilerplate, mutable lookup dicts, or untyped `params_json: str` blobs.
    - **Anti-Bloat Litmus Test (Refactors & Cross-Language Unification)**: A refactor to centralize a single source of truth or extract shared abstractions must **shrink total code**, not expand it (net negative lines outside genuinely new tests or features). Watch out for four common traps:
-     1. *Hand-Copied Cross-Language Mirrors*: Never duplicate Rust enum tables or DTO definitions by hand in Python (`src/satya_py/enums.py` synthesizes all wire `StrEnum`s dynamically from `_native` at import time and relies on `src/satya_py/_stubgen.py` to generate `enums.pyi` for static type checkers).
-     2. *Single-Use FFI Mirror / Projection Structs*: Add `#[serde(default)]` / `#[serde(flatten)]` directly on canonical `satya-engine` / `satya-schema` structs (and use `merge_object_defaults<T>` or `impl_from_fields!` for 1:1 `#[pyclass]` projections) instead of duplicating `*Input` / `*Dict` structs in `crates/satya-py`. (Keep `#[pyclass] pub struct Py*` definitions non-macro because `_stubgen.py` parses struct fields directly from `.rs` text.)
+     1. *Hand-Copied Cross-Language Mirrors*: Never duplicate Rust enum tables, TOML/URL config validators, HTML/Markdown book renderers, or DTO definitions by hand in Python (`src/satya_py/enums.py` synthesizes all wire `StrEnum`s dynamically from `_core` at import time and relies on `src/satya_py/_stubgen.py` to generate `enums.pyi` and `_{core,rules_book,maps,campaign}.pyi` for static type checkers).
+     2. *Single-Use FFI Mirror / Projection Structs*: Add `#[serde(default)]` / `#[serde(flatten)]` directly on canonical `satya-engine` / `satya-schema` structs (and use `merge_object_defaults<T>` or `impl_from_fields!` for 1:1 `#[pyclass]` projections) instead of duplicating `*Input` / `*Dict` structs in `crates/satya-py-*`. (Keep `#[pyclass] pub struct Py*` definitions non-macro because `_stubgen.py` parses struct fields directly from `.rs` text.)
      3. *Multi-Listed Registries & Sibling Containers*: Drive catalog enumeration, default construction, and validation from a single macro/table (e.g., `schema_dto_registry!`) rather than 2–3 parallel `match` lists, and share one generic backing store (`_LockedStore[K, T]`) instead of duplicating CRUD/lock methods across sibling wrappers.
-     4. *Dead Stdlib Fallbacks*: Never keep `urllib` / pure-Python fallback branches alongside guaranteed `pixi.toml` dependencies (`httpx`, `satya_py._native`).
+     4. *Dead Stdlib Fallbacks*: Never keep `urllib` / pure-Python fallback branches alongside guaranteed `pixi.toml` dependencies (`httpx`, `satya_py._{core,rules_book,maps,campaign}`).
 4. **Maximum 5–6 Positional Parameters**:
    - When a function requires more than 6 inputs (`clippy::too_many_arguments`), group related parameters into a typed configuration/context struct or a scoped builder struct (e.g., `FloorCanvas<'a>` instead of threading `edges, w, h` through every helper). Never paper over avoidable parameter sprawl with `#[expect(clippy::too_many_arguments)]`.
 
@@ -100,15 +100,15 @@ Always invoke tools via `pixi run ...` (never call `.pixi/envs/default/*.exe` di
 | **Python-Only** (`src/satya_ml/`, `tests/` without `.rs` or `docs/ttrpg/` edits) | `pixi run pyrefly check <edited_files>` and `PYTHONPATH=src pixi run python -m pytest <targeted_files_or_-n_auto>` | `pixi run test-py` (forces `depends-on = ["build-py"]` release Rust build) |
 | **Targeted Rust Crate Edits** (`crates/satya-{signaling,engine,maps,campaign,rules-book}`) | `pixi run test-{rules-book,engine,maps,campaign}` or filtered `pixi run cargo test --offline -p <crate> <filter>` while iterating | Full multi-crate `clippy` / `test` suites until cross-crate verification or explicit full-suite checks are needed |
 
-- **Core Rust Workspace (25 non-PyO3 crates)**:
+- **Core Rust Workspace (non-PyO3 crates)**:
   ```powershell
-  pixi run cargo clippy --offline --workspace --exclude satya-py --all-targets -- -D warnings
-  pixi run cargo test --offline --workspace --exclude satya-py --no-fail-fast
+  pixi run cargo clippy --offline --workspace --exclude satya-py-bridge --exclude satya-py-core --exclude satya-py-rules-book --exclude satya-py-maps --exclude satya-py-campaign --all-targets -- -D warnings
+  pixi run cargo test --offline --workspace --exclude satya-py-bridge --exclude satya-py-core --exclude satya-py-rules-book --exclude satya-py-maps --exclude satya-py-campaign --no-fail-fast
   ```
-- **PyO3 Extension (`satya-py`)**: use `--no-default-features` (`auto-initialize` off) for Rust unit tests/clippy, and `pixi run build-py` to compile release `src/satya_py/_native.pyd`:
+- **Option B PyO3 Extensions (`satya-py-{bridge,core,rules-book,maps,campaign}`)**: use `--no-default-features` (`auto-initialize` off) for Rust unit tests/clippy, and `pixi run build-py` to compile release extensions into `src/satya_py/_{core,rules_book,maps,campaign}.pyd`:
   ```powershell
-  pixi run cargo clippy --offline --no-default-features -p satya-py --all-targets -- -D warnings
-  pixi run cargo test --offline --no-default-features -p satya-py
+  pixi run cargo clippy --offline --no-default-features -p satya-py-bridge -p satya-py-core -p satya-py-rules-book -p satya-py-maps -p satya-py-campaign --all-targets -- -D warnings
+  pixi run test-py-ext
   pixi run build-py
   ```
 - **Python Static Check, RAG Index & Parallel Pytest (`pytest-xdist`)**:

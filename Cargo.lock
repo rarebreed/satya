@@ -3115,18 +3115,64 @@ dependencies = [
 ]
 
 [[package]]
-name = "satya-py"
+name = "satya-py-bridge"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "satya-engine-character",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-py-campaign"
 version = "0.1.0"
 dependencies = [
  "pyo3",
  "satya-campaign",
- "satya-engine",
- "satya-map-art",
- "satya-maps",
- "satya-rules-book",
+ "satya-engine-core",
+ "satya-py-bridge",
  "satya-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "satya-py-core"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "satya-config",
+ "satya-engine",
+ "satya-py-bridge",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-py-maps"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "satya-engine",
+ "satya-map-art",
+ "satya-maps",
+ "satya-py-bridge",
+ "satya-schema",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "satya-py-rules-book"
+version = "0.1.0"
+dependencies = [
+ "pyo3",
+ "satya-py-bridge",
+ "satya-rules-book",
+ "satya-schema",
 ]
 
 [[package]]
@@ -3163,6 +3209,7 @@ dependencies = [
  "hex",
  "rand 0.10.5",
  "satya-campaign",
+ "satya-config",
  "satya-engine-character",
  "satya-engine-core",
  "satya-maps-core",

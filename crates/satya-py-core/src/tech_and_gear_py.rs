@@ -55,7 +55,7 @@ use satya_schema::{CodedEnum, MaterialClass};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::py_bridge::{
+use satya_py_bridge::{
     PyEnum, PyJsonDict, PyJsonInput, PySerdeEnum, merge_object_defaults, normalize_code,
     parse_coded_enum, parse_serde_enum_ci, py_to_json_value, to_py_err, to_py_object,
     unwrap_py_serde_enum_or,
@@ -1275,9 +1275,9 @@ pub fn register_tech_and_gear_functions(m: &Bound<'_, PyModule>) -> PyResult<()>
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
     use pyo3::types::PyString;
+    use satya_py_bridge::py_to_value;
 
     #[test]
     fn test_tech_and_gear_py_covers_chapters_7_11_18_and_20_to_24() {

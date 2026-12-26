@@ -195,7 +195,9 @@ def embed_rag_text(text: str) -> list[float]:
 
 
 def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+    from satya_ml.signaling_client import repo_root
+
+    return repo_root()
 
 
 def _knowledge_schema() -> pa.Schema:
@@ -299,15 +301,14 @@ class SatyaHybridRagIndex:
         self._load_or_build(force_rebuild=force_rebuild)
 
     def _source_signature(self) -> tuple[int, float]:
+        from satya_ml.rag.corpus_builder import get_rust_engine_src_roots
+
         count = 0
         latest_mtime = 0.0
         for d in (
             self.repo_root / "docs" / "ttrpg",
             self.repo_root / "docs" / "campaign",
-            self.repo_root / "crates" / "satya-engine" / "src",
-            self.repo_root / "crates" / "satya-campaign" / "src",
-            self.repo_root / "crates" / "satya-maps" / "src",
-            self.repo_root / "crates" / "satya-py" / "src",
+            *(src_dir for src_dir, _ in get_rust_engine_src_roots(self.repo_root)),
         ):
             if not d.exists():
                 continue

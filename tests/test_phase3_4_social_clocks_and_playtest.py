@@ -305,8 +305,16 @@ def test_phase4_ai_player_spatial_embodiment_isolation_and_motivation_ledger() -
     assert surr["map_id"] == tactical_map["map_id"]
     assert all(tok["label"] != "GM_SECRET_AMBUSH_SNIPER" for tok in surr["visible_tokens"])
 
+    from satya_py import maps as py_maps
+
+    tx_cm, ty_cm = py_maps.find_clear_token_positions_cm(tactical_map, [(450, 350, 0)])[0]
     moved = move_player_map_token.invoke(
-        {"target_x": 4.5, "target_y": 3.5, "session_id": sid, "player_user_id": uid}
+        {
+            "target_x": tx_cm / 100.0,
+            "target_y": ty_cm / 100.0,
+            "session_id": sid,
+            "player_user_id": uid,
+        }
     )
     assert moved["status"] in {"moved", "moved_offline"}
     assert all(t.get("label") != "GM_SECRET_AMBUSH_SNIPER" for t in moved["active_map"]["tokens"])

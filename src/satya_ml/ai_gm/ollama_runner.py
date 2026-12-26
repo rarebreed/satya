@@ -22,15 +22,20 @@ import shutil
 import subprocess
 import threading
 import time
-from typing import Any
-import urllib.request
+from typing import Any, Final
+
+import httpx
+
+from satya_ml.agent_server import get_logs_dir
+from satya_ml.signaling_client import repo_root as _repo_root
 
 logger = logging.getLogger("satya_ml.ai_gm.ollama")
 
-_MAX_RING_LINES = 500
-_MAX_LOG_FILE_BYTES = 10 * 1024 * 1024  # 10 MiB
+_MAX_RING_LINES: Final[int] = 500
+_MAX_LOG_FILE_BYTES: Final[int] = 10 * 1024 * 1024  # 10 MiB
 
 _RING_LOCK = threading.Lock()
+_SUPERVISOR_LOCK = threading.Lock()
 _OLLAMA_LOG_RING: deque[tuple[int, str]] = deque(maxlen=_MAX_RING_LINES)
 _OLLAMA_LINE_SEQ: int = 0
 _MANAGED_PROCESS: subprocess.Popen[str] | None = None
@@ -45,7 +50,7 @@ _SUPERVISOR_STATUS: dict[str, Any] = {
 }
 
 # High-signal llama.cpp / Ollama server substrings worth surfacing in `satya_ml.ai_gm.ollama`
-_HIGH_SIGNAL_PATTERNS: tuple[str, ...] = (
+_HIGH_SIGNAL_PATTERNS: Final[tuple[str, ...]] = (
     "new prompt, n_ctx_slot",
     "prompt eval time =",
     "eval time =",
@@ -59,16 +64,7 @@ _HIGH_SIGNAL_PATTERNS: tuple[str, ...] = (
 )
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parent.parent.parent.parent
-
-
-def get_logs_dir(repo_root: Path | None = None) -> Path:
-    """Return `data/logs/` under the repository root, creating it if needed."""
-    root = repo_root or _repo_root()
-    logs_dir = root / "data" / "logs"
-    logs_dir.mkdir(parents=True, exist_ok=True)
-    return logs_dir
+# `get_logs_dir` imported from `satya_ml.agent_server` above
 
 
 def get_ollama_log_path(repo_root: Path | None = None) -> Path:
@@ -141,12 +137,14 @@ def get_recent_ollama_logs(limit: int = 100, *, high_signal_only: bool = False) 
     with _RING_LOCK:
         all_lines = [line for _, line in _OLLAMA_LOG_RING]
         seq = _OLLAMA_LINE_SEQ
+    with _SUPERVISOR_LOCK:
+        supervisor_snapshot = dict(_SUPERVISOR_STATUS)
     if high_signal_only:
         all_lines = [
             ln for ln in all_lines if any(pat in ln for pat in _HIGH_SIGNAL_PATTERNS)
         ]
     return {
-        "supervisor": dict(_SUPERVISOR_STATUS),
+        "supervisor": supervisor_snapshot,
         "cursor": seq,
         "line_count": len(all_lines[-capped:]),
         "lines": all_lines[-capped:],
@@ -157,9 +155,9 @@ def is_ollama_running(base_url: str = "http://127.0.0.1:11434", timeout: float =
     """Return `True` if an Ollama HTTP server responds at `GET {base_url}/api/tags`."""
     url = f"{base_url.rstrip('/')}/api/tags"
     try:
-        req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return 200 <= resp.status < 300
+        with httpx.Client(timeout=timeout) as client:
+            resp = client.get(url)
+            return 200 <= resp.status_code < 300
     except Exception:
         return False
 
@@ -261,7 +259,9 @@ def shutdown_managed_ollama() -> None:
     """Terminate the managed `ollama serve` child process if one was spawned by this server."""
     global _MANAGED_PROCESS
     _TAIL_STOP_EVENT.set()
-    proc = _MANAGED_PROCESS
+    with _SUPERVISOR_LOCK:
+        proc = _MANAGED_PROCESS
+        _MANAGED_PROCESS = None
     if proc is not None and proc.poll() is None:
         logger.info("Stopping managed `ollama serve` subprocess (pid=%s)...", proc.pid)
         try:
@@ -272,7 +272,6 @@ def shutdown_managed_ollama() -> None:
                 proc.kill()
             except Exception:
                 pass
-    _MANAGED_PROCESS = None
 
 
 atexit.register(shutdown_managed_ollama)
@@ -311,16 +310,18 @@ def ensure_ollama_running_and_logged(
 
     if already_up:
         sys_log = _find_system_ollama_server_log()
-        _SUPERVISOR_STATUS.update(
-            {
-                "mode": "attached_external",
-                "base_url": base_url,
-                "pid": None,
-                "log_file": str(log_path),
-                "source_log_file": str(sys_log) if sys_log else None,
-                "env_overrides": {},
-            }
-        )
+        with _SUPERVISOR_LOCK:
+            _SUPERVISOR_STATUS.update(
+                {
+                    "mode": "attached_external",
+                    "base_url": base_url,
+                    "pid": None,
+                    "log_file": str(log_path),
+                    "source_log_file": str(sys_log) if sys_log else None,
+                    "env_overrides": {},
+                }
+            )
+            status_copy = dict(_SUPERVISOR_STATUS)
         if sys_log is not None:
             _TAIL_STOP_EVENT.clear()
             t = threading.Thread(
@@ -342,25 +343,27 @@ def ensure_ollama_running_and_logged(
                 base_url,
                 log_path,
             )
-        return dict(_SUPERVISOR_STATUS)
+        return status_copy
 
     ollama_bin = _find_ollama_binary()
     if not ollama_bin:
-        _SUPERVISOR_STATUS.update(
-            {
-                "mode": "binary_not_found",
-                "base_url": base_url,
-                "pid": None,
-                "log_file": str(log_path),
-                "source_log_file": None,
-                "env_overrides": {},
-            }
-        )
+        with _SUPERVISOR_LOCK:
+            _SUPERVISOR_STATUS.update(
+                {
+                    "mode": "binary_not_found",
+                    "base_url": base_url,
+                    "pid": None,
+                    "log_file": str(log_path),
+                    "source_log_file": None,
+                    "env_overrides": {},
+                }
+            )
+            status_copy = dict(_SUPERVISOR_STATUS)
         logger.warning(
             "Ollama is not reachable at %s and `ollama` executable was not found on PATH.",
             base_url,
         )
-        return dict(_SUPERVISOR_STATUS)
+        return status_copy
 
     child_env, applied_env = build_recommended_ollama_env(file_cfg)
     logger.info(
@@ -381,7 +384,8 @@ def ensure_ollama_running_and_logged(
             bufsize=1,
             env=child_env,
         )
-        _MANAGED_PROCESS = proc
+        with _SUPERVISOR_LOCK:
+            _MANAGED_PROCESS = proc
         reader = threading.Thread(
             target=_stream_pipe_worker,
             args=(proc, log_path),
@@ -398,16 +402,18 @@ def ensure_ollama_running_and_logged(
                 break
             time.sleep(0.25)
 
-        _SUPERVISOR_STATUS.update(
-            {
-                "mode": "spawned_managed",
-                "base_url": base_url,
-                "pid": proc.pid,
-                "log_file": str(log_path),
-                "source_log_file": "stdout/stderr pipe",
-                "env_overrides": applied_env,
-            }
-        )
+        with _SUPERVISOR_LOCK:
+            _SUPERVISOR_STATUS.update(
+                {
+                    "mode": "spawned_managed",
+                    "base_url": base_url,
+                    "pid": proc.pid,
+                    "log_file": str(log_path),
+                    "source_log_file": "stdout/stderr pipe",
+                    "env_overrides": applied_env,
+                }
+            )
+            status_copy = dict(_SUPERVISOR_STATUS)
         logger.info(
             "Managed `ollama serve` running (pid=%d, log_file=%s)",
             proc.pid,
@@ -415,17 +421,19 @@ def ensure_ollama_running_and_logged(
         )
     except Exception as exc:
         logger.error("Failed to launch managed `ollama serve`: %s", exc)
-        _SUPERVISOR_STATUS.update(
-            {
-                "mode": "spawn_error",
-                "base_url": base_url,
-                "pid": None,
-                "log_file": str(log_path),
-                "error": str(exc),
-            }
-        )
+        with _SUPERVISOR_LOCK:
+            _SUPERVISOR_STATUS.update(
+                {
+                    "mode": "spawn_error",
+                    "base_url": base_url,
+                    "pid": None,
+                    "log_file": str(log_path),
+                    "error": str(exc),
+                }
+            )
+            status_copy = dict(_SUPERVISOR_STATUS)
 
-    return dict(_SUPERVISOR_STATUS)
+    return status_copy
 
 
 def format_ollama_response_telemetry(response: Any) -> str | None:

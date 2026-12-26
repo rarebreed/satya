@@ -26,7 +26,7 @@ def sync_character_9axis_and_lifepath_anchors(
     scores["cps"] = cps
     ledger["psyche_scores"] = scores
 
-    if trs <= 6:
+    if trs <= 7:
         ledger["personal_trust_posture"] = "zero_trust_guarded"
     elif trs >= 14:
         ledger["personal_trust_posture"] = "high_trust_open"
@@ -73,7 +73,7 @@ def record_empathy_trust_observation(
     if trs_score is None and cps_score is None and not wedge_detected:
         return None
 
-    requires_proof = trs_score is not None and trs_score <= 6
+    requires_proof = trs_score is not None and trs_score <= 7
     stance = (
         "zero_trust_skeptic_requires_audit_proof"
         if requires_proof
@@ -126,7 +126,7 @@ def format_9axis_and_lifepath_prompt_lines(ledger: dict[str, Any]) -> list[str]:
         )
     if ledger.get("boundless_compassion_surge_ready"):
         lines.append(
-            "- BoundlessCompassion Conviction Surge Ready (`CPS >= 15`): Claim `+2` pairs (`0` Fatigue) when intervening to shield innocents or save a life."
+            "- BoundlessCompassion Conviction Surge Ready (`CPS >= 15`): When intervening to shield innocents or save a life under severe pressure (`Delta_int >= +4`), claim `-6` to `Delta_int`, ignore Fatigue/Shock time penalties, and gain `+2` to `P_eff`."
         )
     red_lines = ledger.get("compassion_red_lines") or []
     if red_lines:

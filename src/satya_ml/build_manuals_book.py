@@ -9,18 +9,21 @@ theme.
 from __future__ import annotations
 
 import html
-import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
-from satya_ml.build_campaign_book import CAMPAIGN_CHAPTER_SPECS
-from satya_ml.build_rules_book import (
-    BOOK_CHAPTER_SPECS,
-    _default_repo_root,
+from satya_ml.book_common import (
+    build_toc_by_part_html,
+    copy_book_assets,
+    default_repo_root as _default_repo_root,
     extract_markdown_headings,
-    render_markdown_to_html_python,
-    using_satya_py_backend,
+    render_markdown_to_html as render_markdown_to_html_python,
+    rewrite_links_ordered,
+    wrap_book_page_html,
+    write_catalog_json,
 )
+from satya_ml.build_campaign_book import CAMPAIGN_CHAPTER_SPECS
+from satya_ml.build_rules_book import BOOK_CHAPTER_SPECS, using_satya_py_backend
 
 MANUAL_CHAPTER_SPECS: list[dict[str, str]] = [
     {
@@ -223,24 +226,39 @@ def _build_manual_link_pairs() -> list[tuple[str, str]]:
 
 _MANUAL_LINK_PAIRS = _build_manual_link_pairs()
 
+_MANUAL_THEME_BUTTONS: Final[tuple[tuple[str, str, str], ...]] = (
+    ("tactical-hud", "Tactical HUD", ""),
+    ("sangha-robes", "Sangha Robes", ""),
+    ("awakened-lotus", "Blue Lotus", ""),
+    ("chan-sanctuary", "Chan Wood", ""),
+)
+
+_MANUAL_CROSS_LINKS: Final[tuple[tuple[str, str, bool], ...]] = (
+    ("../book/index.html", "&larr; TTRPG Rules Book", False),
+    ("../campaign-book/index.html", "Awakened Campaign Book &rarr;", False),
+    ("../ttrpg-examples-book/index.html", "Guided Play Examples &rarr;", False),
+)
+
+_MANUAL_BODY_ATTRS: Final[tuple[tuple[str, str], ...]] = (
+    ("data-book-kind", "manuals"),
+    ("data-default-theme", "tactical-hud"),
+    ("data-book-header", "SATYA // USER MANUALS"),
+    ("data-book-footer-left", "SATSANG WEB INTERFACE &amp; AI GM"),
+    ("data-book-footer-right", "SATYA // USER MANUALS"),
+    ("data-book-notes-label", "Operator Field Manual // Notes"),
+)
+
 
 def _rewrite_manual_links(rendered_html: str) -> str:
     """Rewrite relative `.md`, cross-book, and screenshot paths for `docs/manuals-book/`."""
-    out = rendered_html
-    for src, dst in _MANUAL_LINK_PAIRS:
-        out = out.replace(f'href="{src}"', f'href="{dst}"')
-        out = out.replace(f'href="{src}#', f'href="{dst}#')
-    out = out.replace('src="/docs-assets/', 'src="../assets/')
-    out = out.replace('src="../../assets/', 'src="../assets/')
-    return out
-
-
-def _part_index_from_label(part_label: str) -> int:
-    if part_label.startswith("Part III"):
-        return 3
-    if part_label.startswith("Part II"):
-        return 2
-    return 1
+    return rewrite_links_ordered(
+        rendered_html,
+        _MANUAL_LINK_PAIRS,
+        extra_replacements=(
+            ('src="/docs-assets/', 'src="../assets/'),
+            ('src="../../assets/', 'src="../assets/'),
+        ),
+    )
 
 
 def _audience_badge_html(audience: str, include_all: bool = False) -> str:
@@ -257,123 +275,25 @@ def _wrap_manual_page_html(
     prev_spec: dict[str, str] | None = None,
     next_spec: dict[str, str] | None = None,
 ) -> str:
-    nav_items: list[str] = [
-        f'<a href="index.html" class="book-nav-link {"active" if active_chapter_id == "index" else ""}">'
-        "0. Manual Overview &amp; Workspace Tour</a>"
-    ]
-    current_part = ""
-    chapter_num = 0
-    part_label = "Satya User Manuals"
-    for idx, spec in enumerate(MANUAL_CHAPTER_SPECS, start=1):
-        if spec["part"] != current_part:
-            current_part = spec["part"]
-            nav_items.append(f'<div class="book-nav-part">{html.escape(current_part)}</div>')
-        is_active = spec["chapter_id"] == active_chapter_id
-        if is_active:
-            chapter_num = idx
-            part_label = spec["part"]
-        cls = "book-nav-link active" if is_active else "book-nav-link"
-        badge = _audience_badge_html(spec["audience"], include_all=False)
-        nav_items.append(
-            f'<a href="{spec["chapter_id"]}.html" class="{cls}">'
-            f"{idx}. {html.escape(spec['title'])}{badge}</a>"
-        )
-
-    footer_links: list[str] = []
-    if prev_spec is not None:
-        footer_links.append(
-            f'<a class="book-pager-btn" href="{prev_spec["chapter_id"]}.html">&larr; Previous: {html.escape(prev_spec["title"])}</a>'
-        )
-    else:
-        footer_links.append('<a class="book-pager-btn" href="index.html">&larr; Table of Contents</a>')
-    if next_spec is not None:
-        footer_links.append(
-            f'<a class="book-pager-btn" href="{next_spec["chapter_id"]}.html">Next: {html.escape(next_spec["title"])} &rarr;</a>'
-        )
-
-    part_index = _part_index_from_label(part_label)
-    part_short = part_label.split(":", 1)[0].strip()
-    esc_title = html.escape(title)
-    esc_part = html.escape(part_label)
-    esc_part_short = html.escape(part_short)
-    esc_cid = html.escape(active_chapter_id)
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>{esc_title} — Satya User Manuals</title>
-  <link rel="stylesheet" href="satya_book.css"/>
-  <script defer src="satya_book.js"></script>
-</head>
-<body
-  data-book-kind="manuals"
-  data-default-theme="tactical-hud"
-  data-book-theme="tactical-hud"
-  data-book-view="spread"
-  data-book-header="SATYA // USER MANUALS"
-  data-book-footer-left="SATSANG WEB INTERFACE &amp; AI GM"
-  data-book-footer-right="SATYA // USER MANUALS"
-  data-book-notes-label="Operator Field Manual // Notes"
-  data-part-index="{part_index}"
-  data-part-label="{esc_part}"
-  data-chapter-num="{chapter_num}"
-  data-chapter-title="{esc_title}"
-  data-chapter-id="{esc_cid}"
->
-  <header class="book-toolbar">
-    <div class="toolbar-cluster">
-      <button id="btn-toc-toggle" type="button" class="toolbar-btn" title="Toggle Chapters (T)">&#9776; Chapters</button>
-      <a href="index.html" class="toolbar-brand">SATYA // USER MANUALS</a>
-      <span class="toolbar-crumb">{esc_part_short} &middot; {esc_title}</span>
-    </div>
-    <div class="toolbar-cluster">
-      <div class="toolbar-group" role="group" aria-label="Book Theme">
-        <button type="button" class="toolbar-btn is-active" data-set-theme="tactical-hud">Tactical HUD</button>
-        <button type="button" class="toolbar-btn" data-set-theme="sangha-robes">Sangha Robes</button>
-        <button type="button" class="toolbar-btn" data-set-theme="awakened-lotus">Blue Lotus</button>
-        <button type="button" class="toolbar-btn" data-set-theme="chan-sanctuary">Chan Wood</button>
-      </div>
-      <div class="toolbar-group" role="group" aria-label="Page View">
-        <button type="button" class="toolbar-btn is-active" data-set-view="spread">2-Page Spread</button>
-        <button type="button" class="toolbar-btn" data-set-view="single">Single Page</button>
-        <button type="button" class="toolbar-btn" data-set-view="scroll">Scroll</button>
-      </div>
-    </div>
-    <div class="toolbar-cluster">
-      <button id="btn-page-prev" type="button" class="toolbar-btn" title="Previous Page (Left Arrow)">&larr; Prev</button>
-      <label class="page-jump-wrap" aria-label="Jump to Page">
-        <span>Pg</span>
-        <input id="book-page-input" type="number" min="1" value="1"/>
-        <span id="book-page-total">/ 1</span>
-      </label>
-      <button id="btn-page-next" type="button" class="toolbar-btn" title="Next Page (Right Arrow)">Next &rarr;</button>
-      <button id="btn-book-print" type="button" class="toolbar-btn" title="Print or Save PDF">Print / PDF</button>
-    </div>
-  </header>
-  <div class="book-shell">
-    <aside id="book-sidebar" class="book-sidebar">
-      <div class="book-brand">SATYA // USER MANUALS</div>
-      <div class="book-sub">Satsang Web UI &amp; AI GM Operator Guide</div>
-      <a href="../book/index.html" class="book-cross-link">&larr; TTRPG Rules Book</a>
-      <a href="../campaign-book/index.html" class="book-cross-link">Awakened Campaign Book &rarr;</a>
-      <a href="../ttrpg-examples-book/index.html" class="book-cross-link">Guided Play Examples &rarr;</a>
-      {"".join(nav_items)}
-    </aside>
-    <main class="book-workspace">
-      <div id="book-source" class="book-source-content">
-        {body_html}
-      </div>
-      <div id="book-stage" class="book-stage" aria-live="polite"></div>
-      <div class="book-pager">
-        {"".join(footer_links)}
-      </div>
-    </main>
-  </div>
-</body>
-</html>
-"""
+    return wrap_book_page_html(
+        title=title,
+        active_chapter_id=active_chapter_id,
+        body_html=body_html,
+        specs=MANUAL_CHAPTER_SPECS,
+        page_title_suffix="Satya User Manuals",
+        toolbar_brand="SATYA // USER MANUALS",
+        sidebar_brand="SATYA // USER MANUALS",
+        sidebar_sub="Satsang Web UI &amp; AI GM Operator Guide",
+        index_nav_label="0. Manual Overview &amp; Workspace Tour",
+        default_part_label="Satya User Manuals",
+        default_theme="tactical-hud",
+        theme_buttons=_MANUAL_THEME_BUTTONS,
+        cross_links=_MANUAL_CROSS_LINKS,
+        body_extra_attrs=_MANUAL_BODY_ATTRS,
+        nav_badge_fn=lambda spec: _audience_badge_html(spec["audience"], include_all=False),
+        prev_spec=prev_spec,
+        next_spec=next_spec,
+    )
 
 
 def build_static_manuals_book(
@@ -385,16 +305,7 @@ def build_static_manuals_book(
     out_dir = output_dir or (root / "docs" / "manuals-book")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    assets_dir = root / "crates" / "satya-rules-book" / "assets" / "rules_book"
-    if not assets_dir.exists():
-        assets_dir = _default_repo_root() / "crates" / "satya-rules-book" / "assets" / "rules_book"
-    asset_files: list[str] = []
-    for asset_name in ("satya_book.css", "satya_book.js"):
-        src_asset = assets_dir / asset_name
-        dst_asset = out_dir / asset_name
-        if src_asset.exists():
-            dst_asset.write_text(src_asset.read_text(encoding="utf-8"), encoding="utf-8")
-            asset_files.append(str(dst_asset))
+    asset_files = copy_book_assets(out_dir, root=root)
 
     catalog_chapters: list[dict[str, Any]] = []
     generated_files: list[str] = []
@@ -441,30 +352,16 @@ def build_static_manuals_book(
         if readme_md_path.exists()
         else ""
     )
-
-    toc_sections: list[str] = []
-    current_part = ""
-    part_items: list[str] = []
-    for idx, ch in enumerate(catalog_chapters, start=1):
-        if ch["part"] != current_part:
-            if part_items:
-                toc_sections.append(f'<ul class="rules-list">{"".join(part_items)}</ul>')
-                part_items = []
-            current_part = ch["part"]
-            toc_sections.append(f"<h3>{html.escape(current_part)}</h3>")
-        badge = _audience_badge_html(ch["audience"], include_all=True)
-        part_items.append(
-            f'<li><strong><a href="{ch["html_file"]}">{idx}. {html.escape(ch["title"])}</a></strong> {badge} '
-            f'<span class="rules-inline-code">docs/manuals/{html.escape(ch["relative_path"])}</span><br/>'
-            f'{html.escape(ch["description"])}</li>'
-        )
-    if part_items:
-        toc_sections.append(f'<ul class="rules-list">{"".join(part_items)}</ul>')
+    toc_html = build_toc_by_part_html(
+        catalog_chapters,
+        "docs/manuals",
+        badge_fn=lambda ch: _audience_badge_html(str(ch["audience"]), include_all=True),
+    )
 
     index_body = f"""
     {readme_html}
     <h2>Chapter Directory</h2>
-    {"".join(toc_sections)}
+    {toc_html}
     """
 
     index_html = _wrap_manual_page_html(
@@ -478,14 +375,12 @@ def build_static_manuals_book(
     index_path.write_text(index_html, encoding="utf-8")
     generated_files.append(str(index_path))
 
-    catalog_payload = {
-        "book_title": "Satya (Satsang) Web Interface & AI GM User Manuals",
-        "using_satya_py": using_satya_py_backend(),
-        "chapter_count": len(catalog_chapters),
-        "chapters": catalog_chapters,
-    }
-    catalog_path = out_dir / "catalog.json"
-    catalog_path.write_text(json.dumps(catalog_payload, indent=2), encoding="utf-8")
+    catalog_path = write_catalog_json(
+        out_dir,
+        book_title="Satya (Satsang) Web Interface & AI GM User Manuals",
+        catalog_chapters=catalog_chapters,
+        using_satya_py=using_satya_py_backend(),
+    )
     generated_files.append(str(catalog_path))
 
     return {

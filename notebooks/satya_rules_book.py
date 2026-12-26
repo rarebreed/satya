@@ -42,6 +42,8 @@ def _():
     if str(src_path) not in sys.path:
         sys.path.insert(0, str(src_path))
 
+    from satya_py.rules import get_rules_chapter, list_rules_chapters, search_rules_book
+
     from satya_ml.dice_probabilities import (
         SATYA_PALETTE,
         compute_lifepath_skill_progression,
@@ -53,158 +55,15 @@ def _():
         using_satya_py_backend,
     )
 
-    ttrpg_dir = repo_root / "docs" / "ttrpg"
     CHAPTER_SPECS = [
-        (
-            "design_philosophy",
-            "Part I: Foundation & Mathematical Calibration",
-            "1. Design Philosophy & Goals of Satya",
-            "01-foundation/design_philosophy.md",
-        ),
-        (
-            "notation_glossary",
-            "Part I: Foundation & Mathematical Calibration",
-            "2. Mathematical Notation, Variables & Formula Glossary",
-            "01-foundation/mathematical_notation_glossary.md",
-        ),
-        (
-            "probability",
-            "Part I: Foundation & Mathematical Calibration",
-            "3. Probability & Mathematical Calibration",
-            "01-foundation/probability_and_calibration.md",
-        ),
-        (
-            "tasks",
-            "Part II: Core Mechanics, Task Resolution & Action Economy",
-            "4. Cascading 2d20 Engine & Task Resolution",
-            "02-core-mechanics/cascading_d20_and_tasks.md",
-        ),
-        (
-            "task_requirements_catalog",
-            "Part II: Core Mechanics, Task Resolution & Action Economy",
-            "5. Master Task Requirements Catalog",
-            "02-core-mechanics/task_requirements_catalog.md",
-        ),
-        (
-            "action_economy",
-            "Part II: Core Mechanics, Task Resolution & Action Economy",
-            "6. Action Economy, OODA Loop & Time Scales",
-            "02-core-mechanics/action_economy_and_ooda.md",
-        ),
-        (
-            "stealth_and_awareness",
-            "Part II: Core Mechanics, Task Resolution & Action Economy",
-            "7. Stealth, Passive Awareness, Observation & Investigation",
-            "02-core-mechanics/stealth_awareness_and_investigation.md",
-        ),
-        (
-            "characteristics",
-            "Part III: Character Architecture, Skills, Lifepaths & Economy",
-            "8. Characteristics, Senses, Psyche & Aptitudes",
-            "03-character/characteristics_and_aptitudes.md",
-        ),
-        (
-            "skills_and_trees",
-            "Part III: Character Architecture, Skills, Lifepaths & Economy",
-            "9. Skill System & Hierarchical Skill Trees (Trees 1-4)",
-            "03-character/skills_and_trees.md",
-        ),
-        (
-            "skills_trees_tactical_and_social",
-            "Part III: Character Architecture, Skills, Lifepaths & Economy",
-            "10. Hierarchical Skill Trees (Trees 5-8: Combat, Vehicles, Social & Tradecraft)",
-            "03-character/skills_trees_tactical_and_social.md",
-        ),
-        (
-            "lifepaths_and_economy",
-            "Part III: Character Architecture, Skills, Lifepaths & Economy",
-            "11. Lifepath Character Creation, Socioeconomic Upkeep, Contacts, Cover & Heat",
-            "03-character/lifepaths_and_economy.md",
-        ),
-        (
-            "lifepath_events_hobbies_and_factions",
-            "Part III: Character Architecture, Skills, Lifepaths & Economy",
-            "12. Lifepath Hobbies, Formative Life Events, Faction Templates & Walkthroughs",
-            "03-character/lifepath_events_hobbies_and_factions.md",
-        ),
-        (
-            "psyche_and_social",
-            "Part IV: Psyche, Morale & Social Combat",
-            "13. Psyche, Morale & Social Combat",
-            "04-psyche-and-social/psyche_morale_and_social_combat.md",
-        ),
-        (
-            "tactical_triad",
-            "Part V: Combat Architecture, Close Quarters & Firefights",
-            "14. Combat Architecture, Tactical Triad & Pools",
-            "05-combat/tactical_triad_and_pools.md",
-        ),
-        (
-            "melee_combat",
-            "Part V: Combat Architecture, Close Quarters & Firefights",
-            "15. Melee Combat, Close-Quarters Tactics & The Tactical Triad",
-            "05-combat/melee_combat.md",
-        ),
-        (
-            "firearms_and_ballistics",
-            "Part V: Combat Architecture, Close Quarters & Firefights",
-            "16. Firearm Engineering & Internal/External/Terminal Ballistics",
-            "05-combat/firearms_and_ballistics.md",
-        ),
-        (
-            "ranged_combat_and_armor",
-            "Part V: Combat Architecture, Close Quarters & Firefights",
-            "17. Ranged Combat, Suppression, Armor & Weapon Reliability",
-            "05-combat/ranged_combat_and_armor.md",
-        ),
-        (
-            "arsenal_and_explosives",
-            "Part V: Combat Architecture, Close Quarters & Firefights",
-            "18. Expanded Arsenal, Explosives, Breaching & Tactical Gear",
-            "05-combat/arsenal_explosives_and_tactical_gear.md",
-        ),
-        (
-            "health_and_trauma",
-            "Part VI: Health, Trauma, Movement, Vehicles & Survival",
-            "19. Health, Anatomical Trauma, Fatigue & Mental Conditions",
-            "06-health-and-survival/health_and_trauma.md",
-        ),
-        (
-            "movement_and_vehicles",
-            "Part VI: Health, Trauma, Movement, Vehicles & Survival",
-            "20. Movement, Encumbrance & Vehicles",
-            "06-health-and-survival/movement_encumbrance_and_vehicles.md",
-        ),
-        (
-            "environmental_hazards",
-            "Part VI: Health, Trauma, Movement, Vehicles & Survival",
-            "21. Environmental Hazards, Survival & Field Pharmacology",
-            "06-health-and-survival/environmental_hazards_and_survival.md",
-        ),
-        (
-            "engineering_and_weapon_design",
-            "Part VII: Engineering, Robotics, AI Architectures & Electronic Warfare",
-            "22. Engineering, Workshops & Custom Weapon/Armor Design",
-            "07-engineering-and-tech/engineering_and_weapon_design.md",
-        ),
-        (
-            "robotics_and_ai_architecture",
-            "Part VII: Engineering, Robotics, AI Architectures & Electronic Warfare",
-            "23. Robotics, Drones, AI 2.0 Architectures & Cyber-Prosthetics",
-            "07-engineering-and-tech/robotics_drones_and_ai_architecture.md",
-        ),
-        (
-            "electronic_warfare",
-            "Part VII: Engineering, Robotics, AI Architectures & Electronic Warfare",
-            "24. Electronic Warfare, 2035 Surveillance, ECM & ECCM",
-            "07-engineering-and-tech/electronic_warfare_and_surveillance.md",
-        ),
+        (ch.chapter_id, ch.part, ch.title, ch.relative_path)
+        for ch in list_rules_chapters()
     ]
 
     chapters_by_id = {}
     for _idx, (_cid, _part, _title, _rel_path) in enumerate(CHAPTER_SPECS, start=1):
-        _md_path = ttrpg_dir / _rel_path
-        _md_text = _md_path.read_text(encoding="utf-8") if _md_path.exists() else f"# {_title}\n\n*(Missing {_rel_path})*"
+        _doc = get_rules_chapter(_cid)
+        _md_text = _doc.markdown if _doc is not None else f"# {_title}\n\n*(Missing {_rel_path})*"
         chapters_by_id[_cid] = {
             "id": _cid,
             "order": _idx,
@@ -229,6 +88,7 @@ def _():
         mo,
         paired_list_signed_margin_pmfs,
         render_markdown_with_mermaid,
+        search_rules_book,
         using_satya_py_backend,
     )
 
@@ -280,25 +140,23 @@ def _(
     mo,
     render_markdown_with_mermaid,
     search_input,
+    search_rules_book,
 ):
     selected_id = chapter_dropdown.value
-    query_str = (search_input.value or "").strip().lower()
+    query_str = (search_input.value or "").strip()
 
     blocks = []
     if query_str:
-        hits = []
-        for _cid, _ch in chapters_by_id.items():
-            for _sec in _ch["markdown"].split("\n## "):
-                _chunk = _sec.strip()
-                if query_str in _chunk.lower():
-                    _first_line = _chunk.splitlines()[0].lstrip("# ").strip()
-                    _snippet = " ".join(_chunk.split())[:260]
-                    hits.append(f"- **{_ch['title']}** (`{_ch['rel_path']}`) — *{_first_line}*: {_snippet}...")
+        hits = [
+            f"- **{h.chapter_title}** (`docs/ttrpg/{h.relative_path}`) — *{h.section_heading}*: "
+            f"{' '.join(h.snippet.split())[:260]}..."
+            for h in search_rules_book(query_str, max_results=10)
+        ]
         if hits:
             blocks.append(
                 mo.md(
                     f"### Search Results for `{query_str}` ({len(hits)} section matches)\n"
-                    + "\n".join(hits[:10])
+                    + "\n".join(hits)
                 )
             )
         else:

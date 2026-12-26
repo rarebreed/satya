@@ -16,46 +16,56 @@ from satya_ml.ai_gm.tools import get_session_combat_tracker, reset_session_npcs
 from satya_py import _native, campaign, schema
 
 
-def test_character_sheet_and_nested_typed_dicts_match_rust_and_avro_v3() -> None:
+def test_character_sheet_and_nested_typed_dicts_match_rust_and_avro_v5() -> None:
     reg = schema.SchemaRegistry()
 
-    # 1. CharacterSheetRecord (44 fields across TypedDict, Rust Default, and Avro v3)
+    # 1. CharacterSheetRecord (48 fields across TypedDict, Rust Default, and Avro v5)
     rust_char_fields = set(schema.schema_default_record("CharacterSheetRecord").keys())
-    avro_char_fields = set(reg.extract_record_fields("character-sheets", 3, "CharacterSheetRecord"))
+    avro_char_fields = set(reg.extract_record_fields("character-sheets", 5, "CharacterSheetRecord"))
     py_char_fields = set(schema.CharacterSheetRecordDict.__annotations__.keys())
-    assert len(rust_char_fields) == 44
+    assert len(rust_char_fields) == 48
     assert py_char_fields == rust_char_fields == avro_char_fields
 
-    # 2. CharacterCharacteristicsRecord (35 fields: 6 Physical + 2 Dim + 6 Mental + 6 Social + 6 Sensory + 9 Psyche)
+    # 2. CarriedEquipmentRecord (8 fields in Avro v5)
+    eq_item = schema.validate_schema_dto(
+        "CarriedEquipmentRecord",
+        {"item_kind": "FIELD_GEAR", "item_id": "ifak_cat_tourniquet", "carry_slot": "RIG_BELT"},
+    )
+    avro_eq_fields = set(reg.extract_record_fields("character-sheets", 5, "CarriedEquipmentRecord"))
+    py_eq_fields = set(schema.CarriedEquipmentRecordDict.__annotations__.keys())
+    assert len(eq_item) == 8
+    assert py_eq_fields == set(eq_item.keys()) == avro_eq_fields
+
+    # 3. CharacterCharacteristicsRecord (35 fields: 6 Physical + 2 Dim + 6 Mental + 6 Social + 6 Sensory + 9 Psyche)
     rust_stat_fields = set(schema.schema_default_record("CharacterCharacteristicsRecord").keys())
     avro_stat_fields = set(
-        reg.extract_record_fields("character-sheets", 3, "CharacterCharacteristicsRecord")
+        reg.extract_record_fields("character-sheets", 5, "CharacterCharacteristicsRecord")
     )
     py_stat_fields = set(schema.CharacterCharacteristicsRecordDict.__annotations__.keys())
     assert len(rust_stat_fields) == 35
     assert {"sav", "bea", "wrm"}.issubset(rust_stat_fields)
     assert py_stat_fields == rust_stat_fields == avro_stat_fields
 
-    # 3. CharacterAptitudesRecord (9 fields)
+    # 4. CharacterAptitudesRecord (9 fields)
     rust_apt_fields = set(schema.schema_default_record("CharacterAptitudesRecord").keys())
     avro_apt_fields = set(
-        reg.extract_record_fields("character-sheets", 3, "CharacterAptitudesRecord")
+        reg.extract_record_fields("character-sheets", 5, "CharacterAptitudesRecord")
     )
     py_apt_fields = set(schema.CharacterAptitudesRecordDict.__annotations__.keys())
     assert len(rust_apt_fields) == 9
     assert py_apt_fields == rust_apt_fields == avro_apt_fields
 
-    # 4. AnatomicalZoneRecord (4 fields)
+    # 5. AnatomicalZoneRecord (4 fields)
     zone = schema.validate_schema_dto(
         "AnatomicalZoneRecord",
         {"location_code": "TORSO", "wound_tier": 1, "bone_status": "INTACT", "bleed_grade": 0},
     )
-    avro_zone_fields = set(reg.extract_record_fields("character-sheets", 3, "AnatomicalZoneRecord"))
+    avro_zone_fields = set(reg.extract_record_fields("character-sheets", 5, "AnatomicalZoneRecord"))
     py_zone_fields = set(schema.AnatomicalZoneRecordDict.__annotations__.keys())
     assert len(zone) == 4
     assert py_zone_fields == set(zone.keys()) == avro_zone_fields
 
-    # 5. CharacterAssetRef (7 fields)
+    # 6. CharacterAssetRef (7 fields)
     asset = schema.validate_schema_dto(
         "CharacterAssetRef",
         {
@@ -68,7 +78,7 @@ def test_character_sheet_and_nested_typed_dicts_match_rust_and_avro_v3() -> None
             "created_at_us": 123456,
         },
     )
-    avro_asset_fields = set(reg.extract_record_fields("character-sheets", 3, "CharacterAssetRef"))
+    avro_asset_fields = set(reg.extract_record_fields("character-sheets", 5, "CharacterAssetRef"))
     py_asset_fields = set(schema.CharacterAssetRefDict.__annotations__.keys())
     assert len(asset) == 7
     assert py_asset_fields == set(asset.keys()) == avro_asset_fields
@@ -525,20 +535,13 @@ def test_build_rules_book_triad_evaluator_matches_rust_native() -> None:
 
 
 def test_battlemap_2d_texture_catalog_matches_rust_wasm_registry() -> None:
-    import re
-    from pathlib import Path
+    from satya_py.maps import list_battlemap_texture_specs
+
     from satya_ml.texture_gen.catalog import BATTLEMAP_2D_TEXTURE_CATALOG
 
-    repo_root = Path(__file__).resolve().parent.parent
-    rust_src = (
-        repo_root / "crates" / "satya-maps-core" / "src" / "map_theme.rs"
-    ).read_text(encoding="utf-8")
     rust_entries = {
-        asset: (int(span), hex_val.lower())
-        for asset, span, hex_val in re.findall(
-            r'asset_file:\s*"([^"]+)",\s*span_px:\s*(\d+),\s*fallback_hex:\s*"([^"]+)"',
-            rust_src,
-        )
+        spec["asset_file"]: (int(spec["span_px"]), str(spec["fallback_hex"]).lower())
+        for spec in list_battlemap_texture_specs()
     }
     py_entries = {
         spec.filename: (spec.svg_span_px, spec.fallback_hex.lower())
@@ -551,38 +554,26 @@ def test_battlemap_2d_texture_catalog_matches_rust_wasm_registry() -> None:
 
 
 def test_battlemap_prop_and_token_sprite_catalogs_match_rust_registry() -> None:
-    import re
-    from pathlib import Path
+    from satya_py.enums import TokenStanceKind
+    from satya_py.maps import list_prop_sprite_specs, list_token_sprite_specs
+
     from satya_ml.texture_gen.prop_catalog import PROP_SPRITE_CATALOG
     from satya_ml.texture_gen.token_catalog import TOKEN_SPRITE_CATALOG
 
-    repo_root = Path(__file__).resolve().parent.parent
-    prop_src = (
-        repo_root / "crates" / "satya-map-art" / "src" / "sprites.rs"
-    ).read_text(encoding="utf-8")
     rust_props = {
-        stem: (int(w), int(h))
-        for _kind, stem, w, h in re.findall(
-            r'([A-Za-z0-9_]+)\s*=>\s*"([^"]+)"\s*\((\d+)\s*x\s*(\d+)',
-            prop_src,
-        )
+        spec["id"]: (int(spec["base_w_cells"]), int(spec["base_h_cells"]))
+        for spec in list_prop_sprite_specs()
     }
     py_props = {spec.id: (spec.base_w_cells, spec.base_h_cells) for spec in PROP_SPRITE_CATALOG}
-    assert len(py_props) == 159
-    assert len(rust_props) == 159
+    assert len(py_props) == 163
+    assert len(rust_props) == 163
     assert py_props == rust_props
 
-    token_src = (
-        repo_root / "crates" / "satya-map-art" / "src" / "token_sprites.rs"
-    ).read_text(encoding="utf-8")
-    rust_tokens = {
-        (preset, stem)
-        for preset, _stance, stem in re.findall(
-            r'"([^"]+)"\s*:\s*([A-Za-z0-9_]+)\s*=>\s*"([^"]+)"',
-            token_src,
-        )
-    }
+    rust_token_specs = list_token_sprite_specs()
+    rust_tokens = {(spec["preset"], spec["id"]) for spec in rust_token_specs}
     py_tokens = {(spec.preset, spec.id) for spec in TOKEN_SPRITE_CATALOG}
     assert len(py_tokens) == 59
     assert len(rust_tokens) == 59
     assert py_tokens == rust_tokens
+
+    assert {spec["stance_code"] for spec in rust_token_specs} == {s.value for s in TokenStanceKind}

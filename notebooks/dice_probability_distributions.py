@@ -13,11 +13,10 @@ def _():
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
 
-    repo_root = pathlib.Path.cwd()
-    if (repo_root / "src").exists():
-        sys.path.insert(0, str(repo_root / "src"))
-    elif (repo_root.parent / "src").exists():
-        sys.path.insert(0, str(repo_root.parent / "src"))
+    repo_root = pathlib.Path(__file__).resolve().parent.parent
+    src_dir = repo_root / "src"
+    if src_dir.exists() and str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
 
     from satya_ml.dice_probabilities import (
         compute_contested_cascade_odds,
@@ -36,6 +35,7 @@ def _():
         plot_positive_vs_negative_feedback,
         plot_signed_margin_spectrum,
         plot_success_counting_and_satya_d20,
+        sarle_bimodal_threshold,
         using_satya_py_backend,
     )
 
@@ -58,6 +58,7 @@ def _():
         plot_positive_vs_negative_feedback,
         plot_signed_margin_spectrum,
         plot_success_counting_and_satya_d20,
+        sarle_bimodal_threshold,
         using_satya_py_backend,
     )
 
@@ -409,6 +410,7 @@ def _(
     go,
     make_subplots,
     mo,
+    sarle_bimodal_threshold,
 ):
     c_tn_p = 31 - c_control_slider.value + c_tool_slider.value
     c_tn_gm = 21 - c_external_slider.value
@@ -492,7 +494,12 @@ def _(
 
     c_stats = c_odds["net_margin_stats"]
     c_bc = c_odds["bimodality_coefficient"]
-    c_bc_tag = "Bimodal (> 0.555)" if c_bc > 0.555 else "Unimodal / Peaked (<= 0.555)"
+    bc_thresh = sarle_bimodal_threshold()
+    c_bc_tag = (
+        f"Bimodal (> {bc_thresh:.3f})"
+        if c_bc > bc_thresh
+        else f"Unimodal / Peaked (<= {bc_thresh:.3f})"
+    )
 
     mo.vstack(
         [

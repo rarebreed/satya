@@ -266,6 +266,6 @@ This guarantees **bidirectional epistemic uncertainty** on every roll:
 ## 7. Codebase & Interactive Simulation Tools
 
 - **Exact Combinatorial & DP Engine (Python, PyO3 & Rust):**
-  - Python & PyO3 (`satya_py`): [`src/satya_ml/dice_probabilities.py`](../../../src/satya_ml/dice_probabilities.py) & [`crates/satya-py/src/lib.rs`](../../../crates/satya-py/src/lib.rs)
+  - Python & PyO3 (`satya_py`): [`src/satya_ml/dice_probabilities.py`](../../../src/satya_ml/dice_probabilities.py) & [`crates/satya-py-core/src/dice_py.rs`](../../../crates/satya-py-core/src/dice_py.rs)
   - Rust Game Engine Crate (`satya-engine`): [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs)
 - **Interactive Marimo Notebooks & Rules Book:** [`notebooks/dice_probability_distributions.py`](../../../notebooks/dice_probability_distributions.py) & [`notebooks/satya_rules_book.py`](../../../notebooks/satya_rules_book.py) (`pixi run notebook` / `pixi run rules-book`)

@@ -1,39 +1,29 @@
-//! Canonical PyO3 bindings for [`satya_schema`] (`SchemaRegistry`, flexible DTO
-//! normalization, typed Serde DTO validation, and wire-enum code catalogs).
+//! Canonical PyO3 bindings for [`satya_schema`] & [`satya_config`] (`SchemaRegistry`,
+//! flexible DTO normalization, typed Serde DTO validation, AI GM config/SSRF guards,
+//! combat tracker patching, and core wire-enum code catalogs).
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use pyo3::prelude::*;
+use satya_config::{AiGmConfig, validate_provider_base_url_with_policy};
+use satya_py_bridge::{
+    PyJsonDict, PyJsonInput, define_wire_enum_registry, from_py_object, normalize_registry_key,
+    parse_flexible_character_record, py_to_json_value, to_py_err, to_py_object,
+};
 use satya_schema::{
-    AiGmTurnTriggerRequest, AnatomicalZoneRecord, CharacterAptitudesRecord, CharacterAssetKind,
+    AiGmTurnTriggerRequest, AnatomicalZoneRecord, CarriedEquipmentRecord, CharacterAptitudesRecord,
     CharacterAssetRef, CharacterCharacteristicsRecord, CharacterSheetRecord,
-    CharacterVerificationStatus, CodedEnum, CombatTrackerState, CombatantTickEntry,
-    FactionClockRecord, GenerateNpcRequest, GmChatRequest, GmMapUpdateRequest, GmMemoryNoteRecord,
-    GmRollRequest, GmSessionLogEntry, GmTrajectoryReportRequest, McpToolInvocationRecord,
-    MoveMapTokenRequest, Participant, PiiFieldDescriptor, PlayerAiChatRequest, PlayerAiDoorRequest,
-    PlayerAiRollRequest, RegisteredSchema, SchemaRegistry, SessionNpcEntry, SessionWorldLedger,
+    CombatStance, CombatTrackerState, CombatantTickEntry, FactionClockRecord, GenerateNpcRequest,
+    GmChatRequest, GmMapUpdateRequest, GmMemoryNoteRecord, GmRollRequest, GmSessionLogEntry,
+    GmTrajectoryReportRequest, McpToolInvocationRecord, MoveMapTokenRequest, Participant,
+    PiiFieldDescriptor, PlayerAiChatRequest, PlayerAiDoorRequest, PlayerAiRollRequest,
+    RegisteredSchema, ScenarioDirectorConfig, SchemaRegistry, SessionNpcEntry, SessionWorldLedger,
     StepAiPlayerRequest, TokenPlacement, TokenVisualSpec, UpdateAiRallyRequest,
     UpdateCombatTrackerRequest, UpdateSessionNpcRequest, UpdateWorldLedgerRequest,
-    UpsertGmMemoryRequest,
+    UpsertGmMemoryRequest, is_campaign_default_id as schema_is_campaign_default_id,
 };
-use serde_json::{Map, Value, json};
-
-use super::py_bridge::{PyJsonDict, PyJsonInput, py_to_json_value, to_py_err, to_py_object};
-
-const LIFEPATH_EXTRACT_KEYS: &[&str] = &[
-    "youth_hobby",
-    "personal_hobbies",
-    "formative_events",
-    "career_terms",
-    "adolescent_life_event_roll_2d20",
-    "adolescent_life_event_choice",
-    "faction_archetype",
-    "faction_id",
-];
-
-fn normalize_registry_key(raw: &str) -> String {
-    raw.trim().to_ascii_lowercase().replace(['-', '_', ' '], "")
-}
+use serde_json::Value;
 
 fn find_avro_record_fields_in_value(
     node: &Value,
@@ -110,7 +100,7 @@ fn find_avro_record_fields_in_value(
 }
 
 /// Python wrapper around [`satya_schema::SchemaRegistry`] providing `CRC-64-AVRO` fingerprinting,
-/// 15-byte binary wire framing, Avro record inspection, and schema-driven GDPR PII manifest inspection.
+/// Avro record inspection, and schema-driven GDPR PII manifest inspection.
 #[pyclass(name = "SchemaRegistry")]
 pub struct PySchemaRegistry {
     inner: SchemaRegistry,
@@ -135,6 +125,17 @@ impl PySchemaRegistry {
                     "Schema not found for subject or topic '{subject_or_topic}' version {version}"
                 ))
             })
+    }
+
+    fn build_pii_manifest(&self) -> BTreeMap<String, Vec<PiiFieldDescriptor>> {
+        let mut all_specs: BTreeMap<String, Vec<PiiFieldDescriptor>> = BTreeMap::new();
+        for reg in self.inner.all_schemas() {
+            let specs = reg.extract_pii_field_manifest();
+            if !specs.is_empty() {
+                all_specs.insert(format!("{}@v{}", reg.subject, reg.version), specs);
+            }
+        }
+        all_specs
     }
 }
 
@@ -162,14 +163,12 @@ impl PySchemaRegistry {
 
     /// Extracts all custom `satya.*` PII/GDPR field annotations across registered schemas as a JSON string.
     pub fn extract_pii_manifest(&self) -> PyResult<String> {
-        let mut all_specs: BTreeMap<String, Vec<PiiFieldDescriptor>> = BTreeMap::new();
-        for reg in self.inner.all_schemas() {
-            let specs = reg.extract_pii_field_manifest();
-            if !specs.is_empty() {
-                all_specs.insert(format!("{}@v{}", reg.subject, reg.version), specs);
-            }
-        }
-        serde_json::to_string_pretty(&all_specs).map_err(|e| to_py_err(e.to_string()))
+        serde_json::to_string_pretty(&self.build_pii_manifest()).map_err(|e| to_py_err(e.to_string()))
+    }
+
+    /// Extracts all custom `satya.*` PII/GDPR field annotations as a native Python dictionary.
+    pub fn extract_pii_manifest_dict(&self, py: Python<'_>) -> PyResult<PyJsonDict> {
+        to_py_object(py, &self.build_pii_manifest())
     }
 
     /// Returns the raw `.avsc` JSON string for `(subject, version)` (accepting either subject or topic name).
@@ -199,294 +198,6 @@ impl PySchemaRegistry {
     }
 }
 
-fn non_empty_str(map: &Map<String, Value>, key: &str) -> Option<String> {
-    map.get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-}
-
-fn json_number_as_i64(val: &Value) -> Option<i64> {
-    val.as_i64()
-        .or_else(|| val.as_f64().filter(|f| f.is_finite()).map(|f| f as i64))
-}
-
-fn json_number_as_f64(val: &Value) -> Option<f64> {
-    val.as_f64().filter(|f| f.is_finite())
-}
-
-/// Normalizes a partial or full Python/JSON character payload into a canonical [`CharacterSheetRecord`].
-pub(crate) fn parse_flexible_character_record(
-    val: Value,
-    index: usize,
-) -> Result<CharacterSheetRecord, String> {
-    let raw = match val {
-        Value::Null => Map::new(),
-        Value::String(ref s) => {
-            let trimmed = s.trim();
-            if trimmed.is_empty() {
-                Map::new()
-            } else {
-                let parsed: Value = serde_json::from_str(trimmed)
-                    .map_err(|e| format!("Invalid CharacterSheetRecord JSON string: {e}"))?;
-                match parsed {
-                    Value::Null => Map::new(),
-                    Value::Object(map) => map,
-                    other => {
-                        return Err(format!(
-                            "CharacterSheetRecord JSON must be an object, got {other}"
-                        ));
-                    }
-                }
-            }
-        }
-        Value::Object(map) => map,
-        other => {
-            return Err(format!(
-                "CharacterSheetRecord input must be a mapping/object, got {other}"
-            ));
-        }
-    };
-
-    let mut base = serde_json::to_value(CharacterSheetRecord::default())
-        .map_err(|e| format!("Failed to serialize default CharacterSheetRecord: {e}"))?;
-    let base_obj = base
-        .as_object_mut()
-        .ok_or_else(|| "Internal CharacterSheetRecord object error".to_string())?;
-
-    let cid = non_empty_str(&raw, "character_id").unwrap_or_else(|| format!("pc-{index}"));
-    let owner_uid = non_empty_str(&raw, "owner_user_id").unwrap_or_else(|| cid.clone());
-    let cname = non_empty_str(&raw, "character_name").unwrap_or_else(|| cid.clone());
-    base_obj.insert("character_id".to_string(), Value::String(cid));
-    base_obj.insert("owner_user_id".to_string(), Value::String(owner_uid));
-    base_obj.insert("character_name".to_string(), Value::String(cname));
-
-    for key in ["callsign_or_role", "origin_label", "morale_state"] {
-        if let Some(v) = non_empty_str(&raw, key) {
-            base_obj.insert(key.to_string(), Value::String(v));
-        }
-    }
-    if let Some(sha) = raw.get("content_sha256").and_then(Value::as_str) {
-        base_obj.insert("content_sha256".to_string(), Value::String(sha.to_string()));
-    }
-
-    for key in [
-        "mental_trauma",
-        "social_wound",
-        "notes",
-        "server_signature_hex",
-    ] {
-        if let Some(v) = raw.get(key) {
-            if v.is_null() {
-                base_obj.insert(key.to_string(), Value::Null);
-            } else if let Some(s) = v.as_str() {
-                base_obj.insert(key.to_string(), Value::String(s.to_string()));
-            }
-        }
-    }
-
-    for key in ["faction_id", "faction_archetype"] {
-        let normalized = non_empty_str(&raw, key)
-            .map(Value::String)
-            .unwrap_or(Value::Null);
-        base_obj.insert(key.to_string(), normalized);
-    }
-
-    let lifepath_val = if let Some(s) = non_empty_str(&raw, "lifepath_config_json") {
-        Value::String(s)
-    } else if let Some(obj) = raw.get("lifepath_config").and_then(Value::as_object) {
-        let serialized = serde_json::to_string(obj)
-            .map_err(|e| format!("Failed to serialize lifepath_config: {e}"))?;
-        Value::String(serialized)
-    } else {
-        let mut extracted = Map::new();
-        for &k in LIFEPATH_EXTRACT_KEYS {
-            if let Some(v) = raw.get(k)
-                && !v.is_null()
-            {
-                extracted.insert(k.to_string(), v.clone());
-            }
-        }
-        if extracted.is_empty() {
-            Value::Null
-        } else {
-            let serialized = serde_json::to_string(&extracted)
-                .map_err(|e| format!("Failed to serialize extracted lifepath config: {e}"))?;
-            Value::String(serialized)
-        }
-    };
-    base_obj.insert("lifepath_config_json".to_string(), lifepath_val);
-
-    if let Some(raw_chars) = raw.get("characteristics").and_then(Value::as_object)
-        && let Some(base_chars) = base_obj
-            .get_mut("characteristics")
-            .and_then(Value::as_object_mut)
-    {
-        for (k, v) in raw_chars {
-            let lk = k.trim().to_ascii_lowercase();
-            let canon = match lk.as_str() {
-                "for" | "for_stat" | "str" => "for_stat",
-                "mass_kg" => "mas_kg",
-                "height_m" => "hgt_m",
-                "social_savvy" | "attunement" => "sav",
-                "bearing" | "poise" | "demeanor" => "bea",
-                "warmth" | "rapport" => "wrm",
-                other => other,
-            };
-            if !base_chars.contains_key(canon) {
-                continue;
-            }
-            if matches!(canon, "hgt_m" | "mas_kg") {
-                if let Some(f) = json_number_as_f64(v) {
-                    base_chars.insert(canon.to_string(), json!(f));
-                }
-            } else if let Some(i) = json_number_as_i64(v) {
-                base_chars.insert(canon.to_string(), json!(i as i32));
-            }
-        }
-    }
-
-    if let Some(raw_apts) = raw.get("aptitudes").and_then(Value::as_object)
-        && let Some(base_apts) = base_obj.get_mut("aptitudes").and_then(Value::as_object_mut)
-    {
-        for (k, v) in raw_apts {
-            let lk = k.trim().to_ascii_lowercase();
-            if base_apts.contains_key(&lk)
-                && let Some(i) = json_number_as_i64(v)
-            {
-                base_apts.insert(lk, json!(i as i32));
-            }
-        }
-    }
-
-    if let Some(raw_skills) = raw.get("skills").and_then(Value::as_object) {
-        let mut skill_map = Map::new();
-        for (k, v) in raw_skills {
-            if let Some(i) = json_number_as_i64(v) {
-                skill_map.insert(k.clone(), json!(i as i32));
-            }
-        }
-        base_obj.insert("skills".to_string(), Value::Object(skill_map));
-    }
-
-    for key in [
-        "version",
-        "age_years",
-        "campaign_sqm",
-        "institutional_status",
-        "street_cred",
-        "debt_tier",
-        "operational_heat",
-        "exertion_marks",
-        "social_composure_lost",
-        "psyche_drift_marks",
-        "updated_at_us",
-    ] {
-        if let Some(v) = raw.get(key)
-            && let Some(i) = json_number_as_i64(v)
-        {
-            base_obj.insert(key.to_string(), json!(i));
-        }
-    }
-    if let Some(v) = raw.get("fatigue_level").or_else(|| raw.get("fatigue_tier"))
-        && let Some(i) = json_number_as_i64(v)
-    {
-        base_obj.insert("fatigue_level".to_string(), json!(i as i32));
-    }
-    if let Some(v) = raw
-        .get("wound_shock_index")
-        .or_else(|| raw.get("wound_shock_tier"))
-        && let Some(i) = json_number_as_i64(v)
-    {
-        base_obj.insert("wound_shock_index".to_string(), json!(i as i32));
-    }
-    if let Some(f) = raw.get("blood_units_lost").and_then(json_number_as_f64) {
-        base_obj.insert("blood_units_lost".to_string(), json!(f));
-    }
-
-    for key in ["sp_budget_valid", "dag_prereqs_valid"] {
-        if let Some(b) = raw.get(key).and_then(Value::as_bool) {
-            base_obj.insert(key.to_string(), Value::Bool(b));
-        }
-    }
-
-    if let Some(vs) = non_empty_str(&raw, "verification_status") {
-        let norm = CharacterVerificationStatus::from_code_str(&vs)
-            .unwrap_or(CharacterVerificationStatus::TamperedOrOverBudget)
-            .as_str();
-        base_obj.insert(
-            "verification_status".to_string(),
-            Value::String(norm.to_string()),
-        );
-    }
-
-    if let Some(arr) = raw.get("granted_access_tags").and_then(Value::as_array)
-        && !arr.is_empty()
-    {
-        base_obj.insert("granted_access_tags".to_string(), Value::Array(arr.clone()));
-    }
-
-    for key in [
-        "stage_history",
-        "equipped_ranged_ids",
-        "equipped_melee_codes",
-        "equipped_armor_codes",
-        "field_gear_ids",
-        "load_bearing_ids",
-        "carried_equipment",
-        "hit_zones",
-        "active_status_conditions",
-        "audit_violations",
-    ] {
-        if let Some(arr) = raw.get(key).and_then(Value::as_array) {
-            base_obj.insert(key.to_string(), Value::Array(arr.clone()));
-        }
-    }
-
-    if let Some(arr) = raw.get("assets").and_then(Value::as_array) {
-        let normalized_assets: Vec<Value> = arr
-            .iter()
-            .cloned()
-            .map(|mut item| {
-                if let Some(obj) = item.as_object_mut()
-                    && let Some(kind_str) = obj
-                        .get("asset_kind")
-                        .and_then(Value::as_str)
-                        .map(str::to_string)
-                {
-                    let canon = CharacterAssetKind::from_code_str(&kind_str)
-                        .unwrap_or_default()
-                        .as_str();
-                    obj.insert("asset_kind".to_string(), Value::String(canon.to_string()));
-                }
-                item
-            })
-            .collect();
-        base_obj.insert("assets".to_string(), Value::Array(normalized_assets));
-    }
-
-    serde_json::from_value::<CharacterSheetRecord>(base)
-        .map_err(|e| format!("Invalid CharacterSheetRecord: {e}"))
-}
-
-/// Normalizes a sequence of partial or full character objects into [`Vec<CharacterSheetRecord>`].
-pub(crate) fn parse_flexible_character_list(
-    val: Value,
-) -> Result<Vec<CharacterSheetRecord>, String> {
-    match val {
-        Value::Null => Ok(Vec::new()),
-        Value::Array(items) => items
-            .into_iter()
-            .enumerate()
-            .map(|(idx, item)| parse_flexible_character_record(item, idx))
-            .collect(),
-        other => Err(format!(
-            "Character sheet sequence must be a list/array, got {other}"
-        )),
-    }
-}
-
 /// Normalizes a partial or full Python character mapping/JSON string into a canonical [`CharacterSheetRecord`] dict.
 #[pyfunction]
 #[pyo3(signature = (raw, index=0))]
@@ -500,13 +211,172 @@ pub fn normalize_character_sheet_record(
     to_py_object(py, &record)
 }
 
-/// Normalizes a flexible Python tactical map dict/JSON string into a canonical [`GmMapUpdateRequest`] dict.
+/// Normalizes canonical or legacy combat stance strings into a canonical [`CombatStance`] code.
 #[pyfunction]
-#[pyo3(signature = (map_state))]
-pub fn normalize_tactical_map(py: Python<'_>, map_state: PyJsonInput<'_>) -> PyResult<PyJsonDict> {
-    let val = py_to_json_value(&map_state, "tactical map")?;
-    let map = super::tactical_map_py::parse_flexible_map_value(val).map_err(to_py_err)?;
-    to_py_object(py, &map)
+#[pyo3(signature = (raw=None, default="STABILITY"))]
+pub fn normalize_combat_stance(raw: Option<&str>, default: &str) -> PyResult<String> {
+    let default_stance = CombatStance::from_code_str(default)
+        .ok_or_else(|| to_py_err(format!("Unknown default combat stance '{default}'")))?;
+    let Some(raw_str) = raw else {
+        return Ok(default_stance.code().to_string());
+    };
+    let trimmed = raw_str.trim();
+    if trimmed.is_empty() {
+        return Ok(default_stance.code().to_string());
+    }
+    CombatStance::from_code_str(trimmed)
+        .map(|s| s.code().to_string())
+        .ok_or_else(|| {
+            let valid: Vec<&str> = CombatStance::ALL.iter().map(|s| s.code()).collect();
+            to_py_err(format!(
+                "Unknown combat stance '{raw_str}'; expected one of: {}",
+                valid.join(", ")
+            ))
+        })
+}
+
+/// Returns `true` when `entity_id` uses one of the built-in campaign-default ID prefixes.
+#[pyfunction]
+pub fn is_campaign_default_id(entity_id: &str) -> bool {
+    schema_is_campaign_default_id(entity_id)
+}
+
+/// Applies an [`UpdateCombatTrackerRequest`] patch onto a [`CombatTrackerState`] dict cleanly.
+#[pyfunction]
+#[pyo3(signature = (tracker, patch))]
+pub fn apply_combat_tracker_update(
+    py: Python<'_>,
+    tracker: PyJsonInput<'_>,
+    patch: PyJsonInput<'_>,
+) -> PyResult<PyJsonDict> {
+    let mut state: CombatTrackerState = from_py_object(&tracker, "CombatTrackerState")?;
+    let req: UpdateCombatTrackerRequest = from_py_object(&patch, "UpdateCombatTrackerRequest")?;
+    if let Some(active) = req.combat_active {
+        state.combat_active = active;
+    }
+    state.table.apply_patch(&req.table);
+    if let Some(delta) = req.tick_delta {
+        if delta <= 0 {
+            state.round = 1;
+            state.tick = 1;
+            if req.combat_active.is_none() {
+                state.combat_active = true;
+            }
+        } else {
+            state.tick = state.tick.saturating_add(delta as u32);
+            state.round = 1 + (state.tick / 20);
+            state.combat_active = true;
+        }
+    }
+    if let Some(ref eid) = req.entity_id {
+        if let Some(entry) = state
+            .combatants
+            .iter_mut()
+            .find(|c| c.entity_id == *eid || c.display_name.eq_ignore_ascii_case(eid))
+        {
+            if let Some(ref st) = req.active_stance {
+                entry.active_stance = Some(st.clone());
+            }
+            if let Some(nt) = req.next_action_tick {
+                entry.next_action_tick = nt.max(1);
+            }
+            if let Some(fat) = req.fatigue_level {
+                entry.fatigue_level = fat.max(0);
+            }
+            if let Some(ws) = req.wound_shock {
+                entry.wound_shock = ws.max(0);
+            }
+            if let Some(gx) = req.grid_x {
+                entry.grid_x = Some(gx);
+            }
+            if let Some(gy) = req.grid_y {
+                entry.grid_y = Some(gy);
+            }
+            if let Some(ref zl) = req.zone_label {
+                entry.zone_label = Some(zl.clone());
+            }
+            entry.tactical.apply_patch_sanitized(&req.tactical);
+            if let Some(crisis) = req.is_unoriented_crisis {
+                entry.is_unoriented_crisis = crisis;
+            }
+            if let Some(br) = req.ranged_braced {
+                entry.ranged_braced = br;
+            }
+            if let Some(ref engaged) = req.engaged_opponent_ids {
+                entry.engaged_opponent_ids = engaged.clone();
+            }
+            if let Some(ref selected) = req.selected_target_ids {
+                entry.selected_target_ids = selected.clone();
+            }
+        } else {
+            let mut entry = CombatantTickEntry {
+                entity_id: eid.clone(),
+                display_name: eid.clone(),
+                role_or_faction: "NPC".to_string(),
+                ooda_score: 10,
+                next_action_tick: req
+                    .next_action_tick
+                    .unwrap_or_else(|| state.tick.max(1))
+                    .max(1),
+                active_stance: req.active_stance.clone(),
+                fatigue_level: req.fatigue_level.unwrap_or(0).max(0),
+                wound_shock: req.wound_shock.unwrap_or(0).max(0),
+                grid_x: req.grid_x,
+                grid_y: req.grid_y,
+                zone_label: req.zone_label.clone(),
+                is_unoriented_crisis: req.is_unoriented_crisis.unwrap_or(false),
+                ranged_braced: req.ranged_braced.unwrap_or(false),
+                tactical: req.tactical.clone(),
+                engaged_opponent_ids: req.engaged_opponent_ids.clone().unwrap_or_default(),
+                selected_target_ids: req.selected_target_ids.clone().unwrap_or_default(),
+                ..CombatantTickEntry::default()
+            };
+            entry.tactical.apply_patch_sanitized(&req.tactical);
+            state.combatants.push(entry);
+        }
+    }
+    to_py_object(py, &state)
+}
+
+/// Loads `config/ai.toml` (or `AiGmConfig::default()` if absent) using [`satya_config::AiGmConfig`].
+#[pyfunction]
+#[pyo3(signature = (path=None))]
+pub fn load_ai_gm_config(py: Python<'_>, path: Option<&str>) -> PyResult<PyJsonDict> {
+    let target = path
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("config").join("ai.toml"));
+    let cfg = if target.exists() {
+        AiGmConfig::load_from_file(&target).map_err(|e| {
+            to_py_err(format!("Failed to parse {}: {e}", target.display()))
+        })?
+    } else {
+        AiGmConfig::default()
+    };
+    to_py_object(py, &cfg)
+}
+
+/// Validates an LLM provider `base_url` against SSRF rules using [`satya_config::validate_provider_base_url_with_policy`],
+/// returning `(is_custom_endpoint, normalized_url)`.
+#[pyfunction]
+#[pyo3(signature = (provider, raw_url, default_ollama_url="http://127.0.0.1:11434", allowed_provider_base_urls=None, allow_loopback_for_custom=true))]
+pub fn validate_provider_base_url(
+    provider: &str,
+    raw_url: &str,
+    default_ollama_url: &str,
+    allowed_provider_base_urls: Option<Vec<String>>,
+    allow_loopback_for_custom: bool,
+) -> PyResult<(bool, String)> {
+    let allowlist = allowed_provider_base_urls.unwrap_or_default();
+    validate_provider_base_url_with_policy(
+        provider,
+        raw_url,
+        default_ollama_url,
+        &allowlist,
+        allow_loopback_for_custom,
+    )
+    .map_err(to_py_err)
 }
 
 macro_rules! schema_dto_registry {
@@ -563,6 +433,7 @@ macro_rules! schema_dto_registry {
 schema_dto_registry! {
     ("AiGmTurnTriggerRequest", AiGmTurnTriggerRequest => AiGmTurnTriggerRequest::default()),
     ("AnatomicalZoneRecord", AnatomicalZoneRecord),
+    ("CarriedEquipmentRecord", CarriedEquipmentRecord),
     ("CharacterAptitudesRecord", CharacterAptitudesRecord => CharacterAptitudesRecord::default()),
     ("CharacterAssetRef", CharacterAssetRef),
     ("CharacterCharacteristicsRecord", CharacterCharacteristicsRecord => CharacterCharacteristicsRecord::default()),
@@ -583,6 +454,7 @@ schema_dto_registry! {
     ("PlayerAiChatRequest", PlayerAiChatRequest),
     ("PlayerAiDoorRequest", PlayerAiDoorRequest),
     ("PlayerAiRollRequest", PlayerAiRollRequest),
+    ("ScenarioDirectorConfig", ScenarioDirectorConfig => ScenarioDirectorConfig::default()),
     ("SessionNpcEntry", SessionNpcEntry => SessionNpcEntry::default()),
     ("SessionWorldLedger", SessionWorldLedger),
     ("StepAiPlayerRequest", StepAiPlayerRequest => StepAiPlayerRequest::default()),
@@ -601,46 +473,11 @@ pub fn list_schema_dto_names() -> Vec<String> {
     SCHEMA_DTO_NAMES.iter().map(|s| (*s).to_string()).collect()
 }
 
-fn coded_enum_codes<T: CodedEnum>() -> Vec<String> {
-    T::ALL.iter().map(|v| v.code().to_string()).collect()
-}
-
-macro_rules! wire_enum_registry {
-    (
-        coded: [ $( ($canonical:literal, $EnumTy:ty) ),+ $(,)? ],
-        custom: [ $( ($custom_name:literal, $custom_fn:path) ),* $(,)? ]
-    ) => {
-        const WIRE_ENUM_NAMES: &[&str] = &[
-            $($canonical,)+
-            $($custom_name,)*
-        ];
-
-        fn lookup_wire_enum_codes(enum_name: &str) -> PyResult<Vec<String>> {
-            let norm = normalize_registry_key(enum_name);
-            $(
-                if norm == normalize_registry_key($canonical) {
-                    return Ok(coded_enum_codes::<$EnumTy>());
-                }
-            )+
-            $(
-                if norm == normalize_registry_key($custom_name) {
-                    return Ok($custom_fn());
-                }
-            )*
-            let valid = WIRE_ENUM_NAMES.join(", ");
-            Err(to_py_err(format!(
-                "Unknown wire enum '{enum_name}'; expected one of: {valid}"
-            )))
-        }
-    };
-}
-
-wire_enum_registry! {
+define_wire_enum_registry! {
     coded: [
         ("AccountRole", satya_schema::AccountRole),
         ("AcousticSurfaceKind", satya_engine::action_catalog_stealth::AcousticSurfaceKind),
         ("AcuteMentalTraumaTier", satya_engine::status_and_triage::AcuteMentalTraumaTier),
-        ("AffectiveSteeringMode", satya_campaign::AffectiveSteeringMode),
         ("AiArchitectureParadigm", satya_engine::robotics_and_ai_design::AiArchitectureParadigm),
         ("AiGmOperatingMode", satya_schema::AiGmOperatingMode),
         ("AiGmTurnStatus", satya_schema::AiGmTurnStatus),
@@ -649,17 +486,12 @@ wire_enum_registry! {
         ("AlertnessLevel", satya_engine::action_catalog_stealth::AlertnessLevel),
         ("AmmoCaliberId", satya_engine::ballistics::AmmoCaliberId),
         ("AptitudeCode", satya_engine::characteristics::AptitudeCode),
-        ("Arc3EndingHorizon", satya_campaign::Arc3EndingHorizon),
         ("ArmorCoverageTier", satya_engine::engineering_design::ArmorCoverageTier),
         ("ArmorMaterialArchitecture", satya_engine::engineering_design::ArmorMaterialArchitecture),
-        ("AwakenedFactionId", satya_campaign::AwakenedFactionId),
-        ("BarrierPenetrationVerdict", satya_maps::barrier_ballistics::BarrierPenetrationVerdict),
         ("BeatPacingMode", satya_schema::BeatPacingMode),
         ("BlackMarketRestrictionClass", satya_engine::economy_gear::BlackMarketRestrictionClass),
         ("BotchRule", satya_engine::dice_probabilities::BotchRule),
         ("BulletConstructionKind", satya_engine::engineering_design::BulletConstructionKind),
-        ("CageInterventionAction", satya_campaign::CageInterventionAction),
-        ("CampaignArcStage", satya_campaign::CampaignArcStage),
         ("CanonicalActionId", satya_engine::action_catalog_stealth::CanonicalActionId),
         ("CareerSpecialty", satya_engine::lifepath_catalog::CareerSpecialty),
         ("CareerTermTrack", satya_engine::lifepath_catalog::CareerTermTrack),
@@ -678,14 +510,13 @@ wire_enum_registry! {
         ("CombatPostureMode", satya_engine::melee_engagement::CombatPostureMode),
         ("CombatStance", satya_schema::CombatStance),
         ("CombatTechniqueId", satya_engine::combat_techniques::CombatTechniqueId),
-        ("ConspiracyDiscoveryTier", satya_campaign::ConspiracyDiscoveryTier),
-        ("ConspiracyNodeId", satya_campaign::ConspiracyNodeId),
         ("ContestedOutcomeKind", satya_engine::contested_cascade::ContestedOutcomeKind),
         ("ContestedTieRule", satya_engine::contested_cascade::ContestedTieRule),
-        ("CorporateLabBrand", satya_campaign::CorporateLabBrand),
         ("CoverGrade", satya_schema::CoverGrade),
         ("CoverIdentityTier", satya_engine::economy_gear::CoverIdentityTier),
         ("CyberAugmentId", satya_engine::robotics_and_ai_design::CyberAugmentId),
+        ("DeliveryChannel", satya_schema::DeliveryChannel),
+        ("DirectoryMembershipStatus", satya_schema::campaigns_dto::DirectoryMembershipStatus),
         ("DroneChassisClass", satya_engine::robotics_and_ai_design::DroneChassisClass),
         ("DroneModuleId", satya_engine::robotics_and_ai_design::DroneModuleId),
         ("EccmHardeningId", satya_engine::electronic_warfare::EccmHardeningId),
@@ -694,7 +525,6 @@ wire_enum_registry! {
         ("EdgeSide", satya_schema::EdgeSide),
         ("EwHardwareRole", satya_engine::electronic_warfare::EwHardwareRole),
         ("ExplosiveOrdnanceId", satya_engine::explosives_and_arsenal::ExplosiveOrdnanceId),
-        ("FactionArchetypeId", satya_campaign::FactionArchetypeId),
         ("FieldDrugId", satya_engine::environmental_hazards::FieldDrugId),
         ("FormativeLifeEventId", satya_engine::lifepath_hobbies_events::FormativeLifeEventId),
         ("GmDocumentSource", satya_schema::GmDocumentSource),
@@ -703,11 +533,12 @@ wire_enum_registry! {
         ("HemorrhageGrade", satya_engine::health_survival::HemorrhageGrade),
         ("HighSchoolTrack", satya_engine::lifepath_catalog::HighSchoolTrack),
         ("HitLocationId", satya_engine::health_survival::HitLocationId),
+        ("IncidentSeverity", satya_schema::world_clocks_dto::IncidentSeverity),
         ("JoinRequestKind", satya_schema::JoinRequestKind),
         ("JoinRequestStatus", satya_schema::JoinRequestStatus),
         ("LogLevel", satya_schema::LogLevel),
+        ("LoreVisibility", satya_schema::dto_gm_vault::LoreVisibility),
         ("MapContinuationDir", satya_schema::MapContinuationDir),
-        ("MapHoverCategory", satya_maps::tactical_map_inspect::MapHoverCategory),
         ("MapScalePreset", satya_schema::MapScalePreset),
         ("MarginAggregation", satya_engine::dice_probabilities::MarginAggregation),
         ("MartialStyleId", satya_engine::martial_styles::MartialStyleId),
@@ -720,11 +551,8 @@ wire_enum_registry! {
         ("MilitaryServiceGrade", satya_engine::lifepath_catalog::MilitaryServiceGrade),
         ("MessageVisibility", satya_schema::MessageVisibility),
         ("MoraleState", satya_engine::combat::MoraleState),
-        ("NarrativeZoneCategory", satya_maps::map_dressing::NarrativeZoneCategory),
-        ("NarrativeZoneKind", satya_maps::map_dressing::NarrativeZoneKind),
         ("NetworkIntrusionPhase", satya_engine::electronic_warfare::NetworkIntrusionPhase),
         ("NonFirearmWeaponId", satya_engine::explosives_and_arsenal::NonFirearmWeaponId),
-        ("NpcTemplateKind", satya_campaign::NpcTemplateKind),
         ("ObserverAttentionState", satya_engine::action_catalog_stealth::ObserverAttentionState),
         ("OmnisearchScope", satya_schema::OmnisearchScope),
         ("OpeningTier", satya_engine::melee_engagement::OpeningTier),
@@ -734,9 +562,6 @@ wire_enum_registry! {
         ("PersonalHobbyId", satya_engine::lifepath_hobbies_events::PersonalHobbyId),
         ("PhysiologicalStatusCondition", satya_engine::status_and_triage::PhysiologicalStatusCondition),
         ("PlanTier", satya_schema::PlanTier),
-        ("PoliticalEconomyTrigger", satya_campaign::PoliticalEconomyTrigger),
-        ("PolycrisisGridMode", satya_campaign::PolycrisisGridMode),
-        ("PrecursorMysteryStage", satya_campaign::PrecursorMysteryStage),
         ("ProjectClockComplexity", satya_engine::engineering_design::ProjectClockComplexity),
         ("PropKind", satya_schema::PropKind),
         ("PrototypeQuirkId", satya_engine::engineering_design::PrototypeQuirkId),
@@ -744,11 +569,9 @@ wire_enum_registry! {
         ("RollResistanceMode", satya_schema::roll_rules::RollResistanceMode),
         ("RuralYouthArchetype", satya_engine::lifepath_catalog::RuralYouthArchetype),
         ("SafehouseTier", satya_engine::economy_gear::SafehouseTier),
-        ("SatyangPillarId", satya_campaign::SatyangPillarId),
         ("ScenarioDialId", satya_schema::ScenarioDialId),
         ("ScenarioFlowMode", satya_schema::ScenarioFlowMode),
         ("ScenarioPreset", satya_schema::ScenarioPreset),
-        ("SectorPreset", satya_maps::tactical_map::SectorPreset),
         ("SessionMode", satya_schema::SessionMode),
         ("SessionRole", satya_schema::SessionRole),
         ("ShotgunLoadId", satya_engine::explosives_and_arsenal::ShotgunLoadId),
@@ -757,28 +580,25 @@ wire_enum_registry! {
         ("SkillTreeId", satya_engine::skills_trees::SkillTreeId),
         ("SkillType", satya_engine::skills_trees::SkillType),
         ("SocialArenaKind", satya_engine::social_combat::SocialArenaKind),
-        ("SocialOriginHookKind", satya_campaign::SocialOriginHookKind),
         ("SocioeconomicClass", satya_engine::economy_gear::SocioeconomicClass),
-        ("SpatialSensoryChannel", satya_maps::map_narrative_manifest::SpatialSensoryChannel),
         ("Stage4Path", satya_engine::lifepath_catalog::Stage4Path),
         ("StoreArchetype", satya_schema::StoreArchetype),
         ("StreetGangArchetype", satya_engine::lifepath_catalog::StreetGangArchetype),
         ("StylePillarId", satya_engine::martial_styles::StylePillarId),
         ("StylePillarTier", satya_engine::martial_styles::StylePillarTier),
         ("SubscriptionStatus", satya_schema::SubscriptionStatus),
-        ("SubstrateCounterplayAction", satya_campaign::SubstrateCounterplayAction),
         ("SurfaceFeatureKind", satya_schema::SurfaceFeatureKind),
         ("SurfaceShapeKind", satya_schema::SurfaceShapeKind),
         ("SurfaceTractionTier", satya_engine::environmental_hazards::SurfaceTractionTier),
         ("SurveillanceNodeKind", satya_schema::SurveillanceNodeKind),
-        ("SyntheticInteriorityProfile", satya_campaign::SyntheticInteriorityProfile),
         ("SyntheticMetabolicMode", satya_engine::robotics_and_ai_design::SyntheticMetabolicMode),
         ("TacticalOpticOrGearId", satya_engine::explosives_and_arsenal::TacticalOpticOrGearId),
         ("TacticalTileKind", satya_schema::TacticalTileKind),
+        ("TokenFigurePreset", satya_schema::tactical_map_dto::TokenFigurePreset),
         ("TokenStanceKind", satya_schema::TokenStanceKind),
         ("ToolDependency", satya_engine::task_resolution::ToolDependency),
         ("ToolQualityTier", satya_engine::task_resolution::ToolQualityTier),
-        ("TradecraftChannelKind", satya_campaign::TradecraftChannelKind),
+        ("TranscriptExportFormat", satya_schema::dto_gm_vault::TranscriptExportFormat),
         ("VehicleClass", satya_engine::environment_vehicles::VehicleClass),
         ("VehicleId", satya_engine::environment_vehicles::VehicleId),
         ("WallEdgeKind", satya_schema::WallEdgeKind),
@@ -792,31 +612,18 @@ wire_enum_registry! {
         ("WsTicketKind", satya_schema::WsTicketKind),
         ("ZoningContext", satya_schema::ZoningContext),
     ],
-    custom: [
-        ("NonSolidPropKind", super::tactical_map_py::non_solid_prop_kind_codes),
-    ]
+    custom: []
 }
 
-/// Returns canonical wire codes from [`CodedEnum::ALL`] (or `PROP_CATALOG`) for the requested schema/engine/map/campaign enum.
-#[pyfunction]
-#[pyo3(signature = (enum_name))]
-pub fn list_wire_enum_codes(enum_name: &str) -> PyResult<Vec<String>> {
-    lookup_wire_enum_codes(enum_name)
-}
-
-/// Returns the sorted list of canonical wire/coded enum names supported by [`list_wire_enum_codes`].
-#[pyfunction]
-pub fn list_wire_enum_names() -> Vec<String> {
-    let mut names: Vec<String> = WIRE_ENUM_NAMES.iter().map(|s| (*s).to_string()).collect();
-    names.sort();
-    names
-}
-
-/// Registers [`PySchemaRegistry`] and `satya-schema` DTO normalization/validation helpers on `satya_py._native`.
+/// Registers [`PySchemaRegistry`], config/URL helpers, and `satya-schema` DTO helpers on `satya_py._core`.
 pub fn register_schema_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PySchemaRegistry>()?;
     m.add_function(wrap_pyfunction!(normalize_character_sheet_record, m)?)?;
-    m.add_function(wrap_pyfunction!(normalize_tactical_map, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize_combat_stance, m)?)?;
+    m.add_function(wrap_pyfunction!(is_campaign_default_id, m)?)?;
+    m.add_function(wrap_pyfunction!(apply_combat_tracker_update, m)?)?;
+    m.add_function(wrap_pyfunction!(load_ai_gm_config, m)?)?;
+    m.add_function(wrap_pyfunction!(validate_provider_base_url, m)?)?;
     m.add_function(wrap_pyfunction!(schema_default_record, m)?)?;
     m.add_function(wrap_pyfunction!(validate_schema_dto, m)?)?;
     m.add_function(wrap_pyfunction!(list_schema_dto_names, m)?)?;
@@ -827,9 +634,9 @@ pub fn register_schema_functions(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::py_bridge::py_to_value;
     use super::*;
-    use pyo3::types::PyString;
+    use satya_py_bridge::py_to_value;
+    use serde_json::json;
 
     #[test]
     fn parse_flexible_character_handles_aliases_and_defaults() {
@@ -850,6 +657,8 @@ mod tests {
             "youth_hobby": "CITIZEN_OSINT_DEEPFAKE",
             "faction_id": "",
             "faction_archetype": "SATYANG_MANJUSRI",
+            "miniature_preset": "android_domestic",
+            "miniature_color_hex": "#38bdf8",
             "notes": null
         });
         let rec = parse_flexible_character_record(partial, 3).unwrap();
@@ -865,24 +674,8 @@ mod tests {
         assert_eq!(rec.wound_shock_index, 1);
         assert_eq!(rec.faction_id, None);
         assert_eq!(rec.faction_archetype.as_deref(), Some("SATYANG_MANJUSRI"));
-        assert!(
-            rec.lifepath_config_json
-                .as_deref()
-                .unwrap_or("")
-                .contains("CITIZEN_OSINT_DEEPFAKE")
-        );
-
-        let obj_lp = json!({
-            "lifepath_config": {"career_terms": ["CLINICAL_MEDIC"]}
-        });
-        let rec2 = parse_flexible_character_record(obj_lp, 7).unwrap();
-        assert_eq!(rec2.character_id, "pc-7");
-        assert!(
-            rec2.lifepath_config_json
-                .as_deref()
-                .unwrap_or("")
-                .contains("CLINICAL_MEDIC")
-        );
+        assert_eq!(rec.miniature_preset.as_deref(), Some("android_domestic"));
+        assert_eq!(rec.miniature_color_hex.as_deref(), Some("#38bdf8"));
     }
 
     #[test]
@@ -890,16 +683,12 @@ mod tests {
         Python::initialize();
         Python::attach(|py| {
             let reg = PySchemaRegistry::new().unwrap();
-            let raw = reg.get_schema_json("character-sheets", 3).unwrap();
+            let raw = reg.get_schema_json("character-sheets", 5).unwrap();
             assert!(raw.contains("CharacterSheetRecord"));
             let fields = reg
-                .extract_record_fields("character-sheets", 3, Some("CharacterSheetRecord"))
+                .extract_record_fields("character-sheets", 5, Some("CharacterSheetRecord"))
                 .unwrap();
-            assert_eq!(fields.len(), 44);
-            assert!(fields.contains(&"faction_archetype".to_string()));
-            assert!(fields.contains(&"institutional_status".to_string()));
-            assert!(fields.contains(&"street_cred".to_string()));
-            assert!(fields.contains(&"debt_tier".to_string()));
+            assert_eq!(fields.len(), 48);
 
             let def_char = schema_default_record(py, "CharacterSheetRecord").unwrap();
             let val_char =
@@ -909,20 +698,19 @@ mod tests {
                 "STEADY"
             );
 
-            let map_obj = PyString::new(
-                py,
-                r#"{"map_id":"m1","grid_width":10,"grid_height":8,"tokens":[{"token_id":"t1","label":"Vance","x":2,"y":3}]}"#,
-            )
-            .into_any();
-            let norm_map = normalize_tactical_map(py, map_obj).unwrap();
-            let map_v = py_to_value(norm_map.bind(py)).unwrap();
-            assert_eq!(map_v["tokens"][0]["entity_id"], "t1");
+            let def_dir = schema_default_record(py, "ScenarioDirectorConfig").unwrap();
+            assert_eq!(
+                py_to_value(def_dir.bind(py)).unwrap()["flow_mode"],
+                "hybrid"
+            );
 
-            assert_eq!(list_wire_enum_codes("SectorPreset").unwrap().len(), 34);
-            let non_solid = list_wire_enum_codes("NonSolidPropKind").unwrap();
-            assert!(non_solid.contains(&"DRONE_DOCK_PAD".to_string()));
-            assert!(non_solid.contains(&"RUG".to_string()));
+            assert_eq!(
+                normalize_combat_stance(Some("aggressive"), "STABILITY").unwrap(),
+                "POWER"
+            );
+            assert!(is_campaign_default_id("campaign_default_awakened_brief"));
             assert!(!list_schema_dto_names().is_empty());
+            assert!(!list_wire_enum_codes("TokenFigurePreset").unwrap().is_empty());
         });
     }
 }

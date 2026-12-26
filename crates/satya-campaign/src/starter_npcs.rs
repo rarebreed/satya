@@ -6,7 +6,7 @@ use std::path::Path;
 
 use satya_engine_character::{PrerequisiteMode, lookup_skill_node};
 use satya_schema::{CharacterSheetRecord, SessionNpcEntry, SkillId};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::npc_generator::{
     NpcGenerationParams, NpcTemplateKind, generate_npc_from_prompt_with_pack,
@@ -17,7 +17,7 @@ fn default_age_years() -> i32 {
 }
 
 /// Typed representation of one `[[npcs]]` entry in `data/npcs/*.toml`.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StarterNpcTomlEntry {
     #[serde(default)]
     pub npc_id: String,

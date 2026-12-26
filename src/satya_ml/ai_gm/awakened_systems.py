@@ -9,12 +9,12 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any, Final, Literal
 
 from satya_py import awakened as _awakened
+from satya_py.campaign import extract_character_lifepath_anchors
 
 from satya_ml.ai_gm.rolls import ContestedRollRequest
 from satya_ml.ai_gm.social_and_clocks import advance_faction_or_heat_clock, get_session_world_ledger
@@ -368,8 +368,18 @@ def transmit_via_tradecraft_channel(
     for ch in get_session_characters(sid):
         if actor_character_id and str(ch.get("character_id") or "") != actor_character_id:
             continue
-        blob = json.dumps(ch, ensure_ascii=False).upper()
-        if any(k in blob for k in ("HAM_RADIO", "HAM RADIO", "CITIZEN_OSINT_DEEPFAKE", "OSINT", "RADIO_MESH")):
+        anchors = extract_character_lifepath_anchors(ch)
+        raw_hobbies = ch.get("hobbies") or []
+        lp_raw = ch.get("lifepath")
+        lp_hobbies = lp_raw.get("hobbies") or [] if isinstance(lp_raw, Mapping) else []
+        tokens = " ".join(
+            str(x)
+            for x in list(anchors.get("formative_anchors") or [])
+            + list(anchors.get("hobby_contacts") or [])
+            + (list(raw_hobbies) if isinstance(raw_hobbies, list) else [])
+            + (list(lp_hobbies) if isinstance(lp_hobbies, list) else [])
+        ).upper()
+        if any(k in tokens for k in ("HAM_RADIO", "HAM RADIO", "CITIZEN_OSINT_DEEPFAKE", "OSINT", "RADIO_MESH")):
             has_hobby = True
             break
 

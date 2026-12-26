@@ -49,7 +49,7 @@ prep = { depends-on = ["fmt", "lint", "check-wasm"] }
 prepc = { cmd = "git commit -m ",  depends-on = ["check", "check-wasm", "fmt", "lint"] }
 build = { cmd = "cargo build --workspace", description = "Build debug binaries for the workspace" }
 build-release = { cmd = "cargo build --workspace --release", description = "Build optimized release binaries" }
-build-py = { cmd = "cargo build -p satya-py --release && rm -f src/satya_py.pyd && cp target/release/satya_py.dll src/satya_py/_native.pyd", description = "Compile the satya-py PyO3 Rust extension and install src/satya_py/_native.pyd" }
+build-py = { cmd = "cargo build -p satya-py-core -p satya-py-rules-book -p satya-py-maps -p satya-py-campaign --release && python -c \"from satya_py._loader import sync_all_extensions; sync_all_extensions()\"", env = { PYTHONPATH = "src" }, description = "Compile the 4 Option B PyO3 Rust extensions and install src/satya_py/_{core,rules_book,maps,campaign}.{pyd,so}" }
 build-wasm = { cmd = "wasm-pack build crates/satya-web --target web --no-opt --out-dir ../../pkg", description = "Compile satya-web Rust/Leptos frontend to WebAssembly in pkg/" }
 audit-deps = { cmd = "python -m satya_ml.audit_deps", env = { PYTHONPATH = "src" }, description = "Audit Rust (Cargo) and Python (Pixi/PyPI) dependencies for outdated versions and OSV CVEs" }
 
@@ -93,9 +93,10 @@ build-book = { cmd = "python -m satya_ml.build_rules_book", depends-on = ["build
 build-campaign-book = { cmd = "python -m satya_ml.build_campaign_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML Awakened Campaign Book pages and catalog.json into docs/campaign-book/" }
 build-examples-book = { cmd = "python -m satya_ml.build_examples_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML Guided Play Examples Book pages and catalog.json into docs/ttrpg-examples-book/" }
 build-manuals-book = { cmd = "python -m satya_ml.build_manuals_book", env = { PYTHONPATH = "src" }, description = "Generate static HTML User Manuals Book pages and catalog.json into docs/manuals-book/" }
-check-py-ext = { cmd = "cargo check -p satya-py", description = "Type-check the satya-py PyO3 Python extension crate" }
-gen-stubs = { cmd = "python -m satya_py._stubgen", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Auto-generate src/satya_py/_native.pyi from Rust sources and compiled satya_py._native signatures" }
-check-stubs = { cmd = "python -m satya_py._stubgen --check", env = { PYTHONPATH = "src" }, description = "Verify src/satya_py/_native.pyi matches Rust sources and compiled satya_py._native signatures" }
+check-py-ext = { cmd = "cargo check -p satya-py-bridge -p satya-py-core -p satya-py-rules-book -p satya-py-maps -p satya-py-campaign", description = "Type-check all 5 Option B satya-py-* PyO3 extension crates" }
+test-py-ext = { cmd = "cargo test --no-default-features -p satya-py-bridge -p satya-py-core -p satya-py-rules-book -p satya-py-maps -p satya-py-campaign", description = "Run Rust unit tests across all 5 Option B satya-py-* PyO3 crates" }
+gen-stubs = { cmd = "python -m satya_py._stubgen", depends-on = ["build-py"], env = { PYTHONPATH = "src" }, description = "Auto-generate src/satya_py/{_core,_rules_book,_maps,_campaign,enums}.pyi from Rust sources and compiled extensions" }
+check-stubs = { cmd = "python -m satya_py._stubgen --check", env = { PYTHONPATH = "src" }, description = "Verify src/satya_py/{_core,_rules_book,_maps,_campaign,enums}.pyi match Rust sources and compiled extensions" }
 gen-textures = { cmd = "python -m satya_ml.texture_gen", env = { PYTHONPATH = "src" }, description = "Generate and seam-heal 2D battlemap WebP textures via Gemini Nano Banana" }
 verify-textures = { cmd = "python -m satya_ml.texture_gen --verify-only", env = { PYTHONPATH = "src" }, description = "Verify 2D battlemap WebP tiles exist and pass seamless wrap checks" }
 gen-prop-sprites = { cmd = "python -m satya_ml.texture_gen.prop_cli --batch all --variants 3 --skip-existing", env = { PYTHONPATH = "src" }, description = "Generate and alpha-matte top-down 2D battlemap prop sprites (3 variants each) via Gemini Nano Banana" }

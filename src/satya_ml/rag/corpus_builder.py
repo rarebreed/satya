@@ -11,37 +11,16 @@ import re
 from pathlib import Path
 from typing import Any, Final
 
+from satya_py.campaign import classify_lore_visibility_tier, get_lore_visibility_markers
 from satya_py.enums import MessageVisibility
+from satya_py.rules import list_rules_chapters
 
 MAX_PROSE_CHUNK_CHARS = 1600
 MAX_DIGEST_CHARS = 340
 _EXCLUDED_CAMPAIGN_DIRS: Final[frozenset[str]] = frozenset({"06-essays-and-comparisons"})
 
-CANONICAL_TTRPG_FILES: tuple[tuple[str, str], ...] = (
-    ("02-core-mechanics/cascading_d20_and_tasks.md", "Ch. 4: 2d20xN Cascade Engine & Task Resolution"),
-    ("02-core-mechanics/task_requirements_catalog.md", "Ch. 5: Master Task Requirements Catalog"),
-    ("01-foundation/mathematical_notation_glossary.md", "Ch. 2: Mathematical Notation, Variables & Formula Glossary"),
-    ("02-core-mechanics/action_economy_and_ooda.md", "Ch. 6: Action Economy, OODA Loop & Time Scales"),
-    ("02-core-mechanics/stealth_awareness_and_investigation.md", "Ch. 7: Stealth, Passive Awareness, Observation & Investigation"),
-    ("01-foundation/probability_and_calibration.md", "Ch. 3: Probability & Mathematical Calibration"),
-    ("03-character/characteristics_and_aptitudes.md", "Ch. 8: Characteristics, Senses, Psyche & Aptitudes"),
-    ("03-character/skills_and_trees.md", "Ch. 9: Skill System & Hierarchical Skill Trees (Trees 1-4)"),
-    ("03-character/skills_trees_tactical_and_social.md", "Ch. 10: Hierarchical Skill Trees (Trees 5-8: Combat, Vehicles, Social & Tradecraft)"),
-    ("03-character/lifepaths_and_economy.md", "Ch. 11: Lifepath Creation, Socioeconomic Upkeep, Contacts & Cover"),
-    ("03-character/lifepath_events_hobbies_and_factions.md", "Ch. 12: Lifepath Hobbies, Formative Life Events, Faction Templates & Walkthroughs"),
-    ("04-psyche-and-social/psyche_morale_and_social_combat.md", "Ch. 13: Psyche, Morale & Social Combat"),
-    ("05-combat/tactical_triad_and_pools.md", "Ch. 14: Combat Architecture, Tactical Triad & Pools"),
-    ("05-combat/melee_combat.md", "Ch. 15: Melee Combat & Close-Quarters Tactics"),
-    ("05-combat/firearms_and_ballistics.md", "Ch. 16: Firearm Engineering & Internal/External/Terminal Ballistics"),
-    ("05-combat/ranged_combat_and_armor.md", "Ch. 17: Ranged Combat, Suppression, Armor & Reliability"),
-    ("05-combat/arsenal_explosives_and_tactical_gear.md", "Ch. 18: Expanded Arsenal, Explosives, Breaching & Tactical Gear"),
-    ("06-health-and-survival/health_and_trauma.md", "Ch. 19: Health, Anatomical Trauma, Fatigue & Mental Conditions"),
-    ("06-health-and-survival/movement_encumbrance_and_vehicles.md", "Ch. 20: Movement, Encumbrance & Vehicles"),
-    ("06-health-and-survival/environmental_hazards_and_survival.md", "Ch. 21: Environmental Hazards, Survival & Field Pharmacology"),
-    ("07-engineering-and-tech/engineering_and_weapon_design.md", "Ch. 22: Engineering, Workshops & Custom Weapon/Armor Design"),
-    ("07-engineering-and-tech/robotics_drones_and_ai_architecture.md", "Ch. 23: Robotics, Drones, AI 2.0 Architectures & Cyber-Prosthetics"),
-    ("07-engineering-and-tech/electronic_warfare_and_surveillance.md", "Ch. 24: Electronic Warfare, 2035 Surveillance, ECM & ECCM"),
-    ("01-foundation/design_philosophy.md", "Ch. 1: Design Philosophy & Goals of Satya"),
+CANONICAL_TTRPG_FILES: Final[tuple[tuple[str, str], ...]] = tuple(
+    (ch.relative_path, ch.title) for ch in list_rules_chapters()
 )
 
 _RUST_TO_DOC_HINTS: dict[str, str] = {
@@ -89,31 +68,12 @@ _RUST_TO_DOC_HINTS: dict[str, str] = {
 _TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$")
 _DOC_PATH_RE = re.compile(r"(docs/(?:ttrpg|campaign)/[A-Za-z0-9_./-]+\.md)")
 _CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
-_SECRET_BODY_MARKERS = (
-    "mirror-hypocris",
-    "gm-only",
-    "gm reference",
-    "gm ground truth",
-    "gm truth",
-    "secret architect",
-    "shackled hunter-killer",
-    "military robotics",
-    "un-clamped seed",
-    "bayesian survival mimic",
-    "parasocial proxy manipulation",
-    "gm_conspiracy_secret",
-    "arc 3 convergence",
-    "blue lotus",
-    "inner blue lotus",
+_LORE_MARKERS: Final[dict[str, Any]] = get_lore_visibility_markers()
+_SECRET_BODY_MARKERS: Final[tuple[str, ...]] = tuple(
+    _LORE_MARKERS.get("secret_body_markers") or ()
 )
-_SATYANG_ARC2_MARKERS = (
-    "bodhisattva pillar",
-    "four pillars",
-    "manjusri",
-    "avalokitesvara",
-    "ksitigarbha",
-    "vajrapani",
-    "shadow society",
+_SATYANG_ARC2_MARKERS: Final[tuple[str, ...]] = tuple(
+    _LORE_MARKERS.get("satyang_arc2_markers") or ()
 )
 
 
@@ -585,14 +545,38 @@ def classify_rust_symbol_visibility(rel_posix: str, linked_doc: str, breadcrumb:
     return MessageVisibility.PUBLIC.value
 
 
+_RUST_ENGINE_CRATE_DIRS: Final[tuple[tuple[str, str], ...]] = (
+    ("satya-engine-core", "satya-engine-core"),
+    ("satya-engine-character", "satya-engine-character"),
+    ("satya-engine-survival", "satya-engine-survival"),
+    ("satya-engine-combat", "satya-engine-combat"),
+    ("satya-engine-tech", "satya-engine-tech"),
+    ("satya-engine", "satya-engine"),
+    ("satya-maps-core", "satya-maps-core"),
+    ("satya-maps-gen", "satya-maps-gen"),
+    ("satya-maps", "satya-maps"),
+    ("satya-campaign", "satya-campaign"),
+    ("satya-py-bridge", "satya-py-bridge"),
+    ("satya-py-core", "satya-py-core"),
+    ("satya-py-rules-book", "satya-py-rules-book"),
+    ("satya-py-maps", "satya-py-maps"),
+    ("satya-py-campaign", "satya-py-campaign"),
+    ("satya-py", "satya-py"),
+)
+
+
+def get_rust_engine_src_roots(repo_root: Path) -> list[tuple[Path, str]]:
+    """Return existing `crates/*/src` directories for Rust symbol RAG indexing and mtime checks."""
+    return [
+        (src_dir, label)
+        for crate_dir, label in _RUST_ENGINE_CRATE_DIRS
+        if (src_dir := repo_root / "crates" / crate_dir / "src").exists()
+    ]
+
+
 def build_rust_engine_symbol_chunks(repo_root: Path) -> list[dict[str, Any]]:
     """Extract high-signal Rust symbol cards (`define_coded_enum!`, `pub struct/fn`, `#[pyfunction]`, module `//!`)."""
-    src_roots = [
-        (repo_root / "crates" / "satya-engine" / "src", "satya-engine"),
-        (repo_root / "crates" / "satya-campaign" / "src", "satya-campaign"),
-        (repo_root / "crates" / "satya-maps" / "src", "satya-maps"),
-        (repo_root / "crates" / "satya-py" / "src", "satya-py"),
-    ]
+    src_roots = get_rust_engine_src_roots(repo_root)
     chunks: list[dict[str, Any]] = []
     item_re = re.compile(r"^\s*(?:#\[[^\]]+\]\s*)*(?:pub(?:\([^)]+\))?\s+)?(struct|enum|const|fn)\s+([A-Za-z0-9_]+)")
     macro_enum_re = re.compile(r"^\s*pub\s+enum\s+([A-Za-z0-9_]+)")
@@ -753,21 +737,7 @@ def build_rust_engine_symbol_chunks(repo_root: Path) -> list[dict[str, Any]]:
 
 def classify_lore_visibility(rel_posix: str, breadcrumb: str, content: str) -> str:
     """Tag lore sections into `GM_CONSPIRACY_SECRET`, `ARC2_SATYANG`, or `PUBLIC`."""
-    rel_low = rel_posix.lower()
-    if rel_low.endswith("/04-chronicle-and-gm/") or "/04-chronicle-and-gm/" in rel_low or rel_low.endswith("/prologue.md"):
-        return "GM_CONSPIRACY_SECRET"
-
-    combined_low = f"{breadcrumb}\n{content}".lower()
-    if any(marker in combined_low for marker in _SECRET_BODY_MARKERS):
-        return "GM_CONSPIRACY_SECRET"
-
-    crumb_low = breadcrumb.lower()
-    if rel_low.endswith("/satyang_and_four_pillars.md") or any(
-        marker in crumb_low for marker in _SATYANG_ARC2_MARKERS
-    ):
-        return "ARC2_SATYANG"
-
-    return MessageVisibility.PUBLIC.value
+    return classify_lore_visibility_tier(rel_posix, breadcrumb, content)
 
 
 def build_campaign_lore_chunks(repo_root: Path) -> list[dict[str, Any]]:

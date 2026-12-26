@@ -1305,60 +1305,153 @@ fn render_embedded_channel_block(
     html.push_str("</aside>");
 }
 
-/// Scans a Markdown chat body for embedded `> [!OOC]` / ```` ```ooc ```` and `> [!IC]` / ```` ```ic ```` blocks
-/// while ignoring tags nested inside regular fenced code blocks.
-#[must_use]
-pub fn inspect_embedded_chat_channels(markdown: &str) -> EmbeddedChatChannelSummary {
-    let mut summary = EmbeddedChatChannelSummary::default();
-    let lines: Vec<&str> = markdown.lines().collect();
-    let mut i = 0;
+/// Extracted In-Character (`IC`) and Out-of-Character (`OOC`) segments split from a chat message.
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct ParsedChatChannelSegments {
+    /// Primary outer channel (`"IN_CHARACTER"` or `"OUT_OF_CHARACTER"`).
+    pub primary_channel: String,
+    /// Combined In-Character narrative text.
+    pub ic_text: String,
+    /// Combined Out-of-Character table-talk / rules query text.
+    pub ooc_text: String,
+    /// Whether one or more embedded `OUT_OF_CHARACTER` blocks were present.
+    pub has_embedded_ooc: bool,
+    /// Whether one or more embedded `IN_CHARACTER` blocks were present.
+    pub has_embedded_ic: bool,
+}
 
+/// Scans and splits a Markdown chat body into [`ParsedChatChannelSegments`] using the canonical
+/// fenced-block (```` ```ooc ```` / ```` ```ic ````) and callout (`> [!OOC]` / `> [!IC]`) rules.
+#[must_use]
+pub fn parse_chat_channel_segments(
+    markdown: &str,
+    channel_context: &str,
+) -> ParsedChatChannelSegments {
+    let primary_channel = if channel_context.trim().eq_ignore_ascii_case("OUT_OF_CHARACTER") {
+        "OUT_OF_CHARACTER"
+    } else {
+        "IN_CHARACTER"
+    };
+    let lines: Vec<&str> = markdown.lines().collect();
+    let mut outer_lines: Vec<&str> = Vec::new();
+    let mut embedded_ooc_blocks: Vec<String> = Vec::new();
+    let mut embedded_ic_blocks: Vec<String> = Vec::new();
+    let mut has_embedded_ooc = false;
+    let mut has_embedded_ic = false;
+
+    let mut i = 0;
     while i < lines.len() {
         let trimmed = lines[i].trim();
-        if trimmed.is_empty() {
-            i += 1;
-            continue;
-        }
         if let Some(lang) = trimmed.strip_prefix("```") {
+            let start_i = i;
             i += 1;
+            let mut block_lines: Vec<&str> = Vec::new();
             while i < lines.len() && !lines[i].trim().starts_with("```") {
+                block_lines.push(lines[i]);
                 i += 1;
             }
             if i < lines.len() {
                 i += 1;
             }
             match parse_embedded_channel_fence_header(lang) {
-                Some((EmbeddedChatChannel::OutOfCharacter, _)) => summary.has_embedded_ooc = true,
-                Some((EmbeddedChatChannel::InCharacter, _)) => summary.has_embedded_ic = true,
-                None => summary.has_outer_text = true,
+                Some((EmbeddedChatChannel::OutOfCharacter, _)) => {
+                    has_embedded_ooc = true;
+                    let body = block_lines.join("\n").trim().to_string();
+                    if !body.is_empty() {
+                        embedded_ooc_blocks.push(body);
+                    }
+                }
+                Some((EmbeddedChatChannel::InCharacter, _)) => {
+                    has_embedded_ic = true;
+                    let body = block_lines.join("\n").trim().to_string();
+                    if !body.is_empty() {
+                        embedded_ic_blocks.push(body);
+                    }
+                }
+                None => outer_lines.extend_from_slice(&lines[start_i..i]),
             }
             continue;
         }
         if trimmed.starts_with('>') {
-            let mut first_quote_line: Option<&str> = None;
+            let start_i = i;
+            let mut quote_lines: Vec<&str> = Vec::new();
             while i < lines.len() && lines[i].trim().starts_with('>') {
                 let after_gt = lines[i].trim().strip_prefix('>').unwrap_or("");
                 let stripped = after_gt.strip_prefix(' ').unwrap_or(after_gt);
-                if first_quote_line.is_none() {
-                    first_quote_line = Some(stripped);
-                }
+                quote_lines.push(stripped);
                 i += 1;
             }
-            let first = first_quote_line.unwrap_or("");
+            let first = quote_lines.first().copied().unwrap_or("");
             match parse_embedded_channel_callout_first_line(first) {
-                Some((EmbeddedChatChannel::OutOfCharacter, _, _)) => {
-                    summary.has_embedded_ooc = true;
+                Some((channel, _, trailing)) => {
+                    let mut body_parts: Vec<&str> = Vec::new();
+                    if !trailing.is_empty() {
+                        body_parts.push(trailing);
+                    }
+                    body_parts.extend_from_slice(&quote_lines[1..]);
+                    let body = body_parts.join("\n").trim().to_string();
+                    match channel {
+                        EmbeddedChatChannel::OutOfCharacter => {
+                            has_embedded_ooc = true;
+                            if !body.is_empty() {
+                                embedded_ooc_blocks.push(body);
+                            }
+                        }
+                        EmbeddedChatChannel::InCharacter => {
+                            has_embedded_ic = true;
+                            if !body.is_empty() {
+                                embedded_ic_blocks.push(body);
+                            }
+                        }
+                    }
                 }
-                Some((EmbeddedChatChannel::InCharacter, _, _)) => summary.has_embedded_ic = true,
-                None => summary.has_outer_text = true,
+                None => outer_lines.extend_from_slice(&lines[start_i..i]),
             }
             continue;
         }
-        summary.has_outer_text = true;
+        outer_lines.push(lines[i]);
         i += 1;
     }
 
-    summary
+    let outer_text = outer_lines.join("\n").trim().to_string();
+    let (ic_parts, ooc_parts) = if primary_channel == "OUT_OF_CHARACTER" {
+        let mut ooc = Vec::new();
+        if !outer_text.is_empty() {
+            ooc.push(outer_text);
+        }
+        ooc.extend(embedded_ooc_blocks);
+        (embedded_ic_blocks, ooc)
+    } else {
+        let mut ic = Vec::new();
+        if !outer_text.is_empty() {
+            ic.push(outer_text);
+        }
+        ic.extend(embedded_ic_blocks);
+        (ic, embedded_ooc_blocks)
+    };
+
+    ParsedChatChannelSegments {
+        primary_channel: primary_channel.to_string(),
+        ic_text: ic_parts.join("\n\n"),
+        ooc_text: ooc_parts.join("\n\n"),
+        has_embedded_ooc,
+        has_embedded_ic,
+    }
+}
+
+/// Scans a Markdown chat body for embedded `> [!OOC]` / ```` ```ooc ```` and `> [!IC]` / ```` ```ic ```` blocks
+/// while ignoring tags nested inside regular fenced code blocks.
+#[must_use]
+pub fn inspect_embedded_chat_channels(markdown: &str) -> EmbeddedChatChannelSummary {
+    let segs = parse_chat_channel_segments(markdown, "IN_CHARACTER");
+    EmbeddedChatChannelSummary {
+        has_embedded_ooc: segs.has_embedded_ooc,
+        has_embedded_ic: segs.has_embedded_ic,
+        has_outer_text: !segs.ic_text.is_empty()
+            && !markdown
+                .lines()
+                .all(|l| l.trim().is_empty()),
+    }
 }
 
 /// Renders a canonical Satya TTRPG Markdown chapter into structured, safe HTML suitable for

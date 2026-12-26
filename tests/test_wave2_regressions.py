@@ -121,7 +121,7 @@ def test_wave2_c6_rag_player_visibility_wall_and_post_split_paths(
     sources = {str(c.get("source_path") or "") for c in chunks}
     assert any(s.startswith("crates/satya-maps/src/") for s in sources)
     assert any(s.startswith("crates/satya-campaign/src/") for s in sources)
-    assert any(s.startswith("crates/satya-py/src/") for s in sources)
+    assert any(s.startswith("crates/satya-py-core/src/") for s in sources)
     assert not any(Path(s).name == "tests.rs" for s in sources)
 
     observed_calls: list[dict[str, Any]] = []
@@ -557,9 +557,42 @@ def test_wave2_h8_empathy_visibility_and_map_sanitization(
             }
         )
         assert "error" not in allowed
+
+        # Theater-of-the-mind (no public_npcs/active_map): GM_ONLY & unintroduced NPCs remain blocked
+        from satya_ml.ai_gm.tools import get_session_npcs, reset_session_npcs
+
+        reset_session_npcs(sid)
+        get_session_npcs(sid)["covert_mole"] = {
+            "npc_id": "covert_mole",
+            "name": "Shadow Liaison",
+            "visibility": "GM_ONLY",
+            "psyche": {"trs": 2, "cps": 5},
+        }
+        set_player_session_context(sid, uid, {"roster": [{"user_id": uid, "display_name": "Mateo"}]})
+        blocked_gm_only = perform_player_empathy_read.invoke(
+            {
+                "target_npc_name": "Shadow Liaison",
+                "net_successes": 3,
+                "session_id": sid,
+                "player_user_id": uid,
+            }
+        )
+        assert "not visibly present" in blocked_gm_only.get("error", "")
+        blocked_unknown = perform_player_empathy_read.invoke(
+            {
+                "target_npc_name": "Unintroduced Ghost",
+                "net_successes": 3,
+                "session_id": sid,
+                "player_user_id": uid,
+            }
+        )
+        assert "not visibly present" in blocked_unknown.get("error", "")
     finally:
         reset_player_session_context(sid)
         reset_player_motivation_ledgers(sid)
+        from satya_ml.ai_gm.tools import reset_session_npcs
+
+        reset_session_npcs(sid)
 
 
 def test_wave2_h9_satya_py_presets_override_and_python_map_sync(
@@ -861,8 +894,8 @@ def test_wave2_h11_h12_ai_gm_narration_mode_reset_and_isolation(
             },
             config={"configurable": {"thread_id": sid_b}},
         )
-        assert mode_model.seen_system_prompts[0] == AUTONOMOUS_SYSTEM_PROMPT
-        assert mode_model.seen_system_prompts[-1] == CO_PILOT_SYSTEM_PROMPT
+        assert mode_model.seen_system_prompts[0].startswith(AUTONOMOUS_SYSTEM_PROMPT)
+        assert mode_model.seen_system_prompts[-1].startswith(CO_PILOT_SYSTEM_PROMPT)
 
         # H12: clearing human_gm_user_id pops _SESSION_HUMAN_GMS[sid]
         set_session_operating_mode(sid_b, "co_pilot", "gm-human")

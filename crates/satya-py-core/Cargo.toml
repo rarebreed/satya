@@ -1,0 +1,24 @@
+[package]
+name = "satya-py-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "PyO3 extension (satya_py._core) for satya-engine mechanics, satya-config, and satya-schema Avro/DTO validation."
+
+[lib]
+name = "satya_py_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3.workspace = true
+satya-py-bridge = { path = "../satya-py-bridge", features = ["engine-character"] }
+satya-schema = { path = "../satya-schema" }
+satya-config = { path = "../satya-config" }
+satya-engine = { path = "../satya-engine" }
+serde.workspace = true
+serde_json.workspace = true

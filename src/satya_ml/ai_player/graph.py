@@ -19,24 +19,22 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
-from satya_ml.ai_gm.graph import (
-    _count_turn_tool_rounds,
-    _extract_ai_message_text,
+from satya_py.combat import compute_character_tactical_envelope
+
+from satya_ml.langgraph_utils import (
+    count_turn_tool_rounds as _count_turn_tool_rounds,
+    extract_ai_message_text as _extract_ai_message_text,
     report_trajectory_to_rust,
 )
-from satya_ml.ai_gm.models import SessionLlmConfig, build_gm_chat_model
-from satya_ml.ai_gm.telemetry import (
+from satya_ml.llm_models import SessionLlmConfig, build_gm_chat_model
+from satya_ml.signaling_client import http_post_json, signaling_base_url as _signaling_base_url
+from satya_ml.telemetry import (
     build_tool_invocation_record,
     build_trajectory_report_payload,
     ensure_turn_context,
     redact_sensitive_text,
     span_scope,
 )
-from satya_ml.ai_gm.tools import (
-    _signaling_base_url,
-    compute_character_tactical_envelope,
-)
-from satya_ml.signaling_client import http_post_json
 from satya_ml.ai_player.motivation_ledger import (
     ensure_or_sync_motivation_ledger,
     format_motivation_ledger_for_prompt,
@@ -374,6 +372,7 @@ def build_ai_player_graph(
             t_id = tc.get("id") or f"pcall-{uuid.uuid4().hex[:8]}"
             if t_name in {
                 "read_my_character_sheet",
+                "inspect_my_gear_and_cyber_loadout",
                 "inspect_public_tactical_map",
                 "move_player_map_token",
                 "toggle_player_door",
