@@ -66,7 +66,7 @@ Because three empires ruled adjacent islands, neighboring peoples inherited radi
 
 ### 2.5 Echoes in `2035`: From Spice Monopolies to *Pax Silica*
 
-At a `2035` tabletop, that history is never dead background trivia. **Western *Pax Silica* export walls and offshore `ESZ` land grabs** look to locals like a 21st-century **Spice Monopoly**—just as *New Clark City*'s Aeta displacement echoes **Lumad** dispossession, Johor-Singapore's `RTS Link` still rides the **`1824` Anglo-Dutch split** of Johor-Riau, and centuries of cross-strait **Bandajara / Suluk / Bugis** seafaring explain why smugglers, whistleblowers, and `Satyang` couriers slip effortlessly across borders that only look solid on foreign maps.
+At a `2035` tabletop, that history is never dead background trivia. **Western *Pax Silica* export walls and offshore `ESZ` land grabs** look to locals like a 21st-century **Spice Monopoly**—just as *New Clark City*'s Aeta displacement echoes **Lumad** dispossession, Johor-Singapore's `RTS Link` still rides the **`1824` Anglo-Dutch split** of Johor-Riau, and centuries of cross-strait **Bandajara / Suluk / Bugis** seafaring explain why smugglers, whistleblowers, and `Satyang` couriers slip effortlessly across borders that only look solid on foreign maps *(for how Cold War 2.0 probing amplifies these colonial and cultural currents—including *"Asia for Asians"* sentiment across the Philippines and ASEAN—see [Geopolitics §5.3](geopolitics_and_nations.md#53-cold-war-20-the-ten-year-great-game-of-probing--counter-probing-20262035))*.
 
 ### 2.6 Cryogenic Brains vs. Cheap Atoms on the Ground (`2035` Nusantara)
 

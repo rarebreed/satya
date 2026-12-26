@@ -127,7 +127,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#178`)
+### Embedded Plates (`#01`–`#180`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -309,3 +309,5 @@ Maintain consistent physical appearance across plates:
 | 176 | [176_clinical_prosthetic_codesign_style_b.jpg](assets/176_clinical_prosthetic_codesign_style_b.jpg) | B | `16:9` | Half Page | [08-engineering-workshops-and-custom-gear.md](ttrpg-examples/08-engineering-workshops-and-custom-gear.md) |
 | 177 | [177_harbor_island_airgap_quadruped_style_c.jpg](assets/177_harbor_island_airgap_quadruped_style_c.jpg) | C | `16:9` | Half Page | [09-electronic-warfare-and-surveillance.md](ttrpg-examples/09-electronic-warfare-and-surveillance.md) |
 | 178 | [178_fiber_drone_counter_ew_style_c.jpg](assets/178_fiber_drone_counter_ew_style_c.jpg) | C | `3:2` | Half / Spread | [09-electronic-warfare-and-surveillance.md](ttrpg-examples/09-electronic-warfare-and-surveillance.md) |
+| 179 | [179_shen_automated_shipyard_robotics_style_b.jpg](assets/179_shen_automated_shipyard_robotics_style_b.jpg) | B | `3:2` | Double Spread | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
+| 180 | [180_cold_war_2_maritime_gray_zone_probe_style_c.jpg](assets/180_cold_war_2_maritime_gray_zone_probe_style_c.jpg) | C | `16:9` | Half Page | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
