@@ -78,6 +78,34 @@
 - **Behind-the-Meter Gas, Nuclear `PPAs` & `PJM` Capacity Markets**: Bypassing slow grid connections, tech giants bolted gas turbines directly onto datacenter campuses (**behind-the-meter**) and signed exclusive **Power Purchase Agreements (`PPAs`)** to buy entire nuclear plants' output—pushing public utilities onto expensive fossil peakers. Inside regional electricity auctions like **`PJM`** (serving `67M` U.S. ratepayers), skyrocketing datacenter demand drove capacity prices up (`$325–$329/MW-day`), spiking household power bills `+35–85%`.
 - ***Pax Silica*, `EUV` Lithography & Unmanned Underwater Vehicles (`UUVs`)**: ***Pax Silica*** (*"Silicon Peace"*) is the U.S.-led techno-alliance building duplicate semiconductor and `3 GW` AI enclaves outside China's reach (such as **New Clark City** in the Philippines). Ironically, decoupling deepened short-term reliance on Taiwan (`TSMC`) for **Extreme Ultraviolet (`EUV`)** chip lithography—ultra-short-wavelength mirror-and-laser printing machines built solely by Dutch **ASML** to etch the smallest, bleeding-edge (`sub-2 nm`) silicon circuits—turning First Island Chain undersea fiber cables and rare earths into targets for deniable autonomous **Unmanned Underwater Vehicles (`UUVs`)** ([Geopolitics §5](../02-world-of-2035/geopolitics_and_nations.md#5-pax-silica-taiwan-brinkmanship--global-resource-brush-wars)).
 
+### 4.1 Regional Institutions & Straits Corridor Shorthand (Singapore, Malaysia & ASEAN)
+
+- **Semiconductor, Outsourcing & Defense Shorthand (`DUV`, `EDA`, `OSAT`, `BPO`, `FEOC`, `ISR`, `SSBN`)**:
+  - **Deep Ultraviolet (`DUV`)**: Older-generation chip-printing lasers (`193 nm` immersion) pushed via multi-pass patterning when `EUV` tools are blocked—producing advanced chips at much lower yields and higher cost.
+  - **Electronic Design Automation (`EDA`)**: Specialized chip-layout and simulation software dominated by U.S. firms (Synopsys, Cadence).
+  - **Outsourced Semiconductor Assembly and Test (`OSAT`)**: Backend chip packaging, wiring, and testing after wafers leave the fab—a critical bottleneck where **Penang, Malaysia** commands roughly `13%` of global capacity.
+  - **Business Process Outsourcing (`BPO`)**: Call centers, customer support, and remote back-office outsourcing (`~8–10%` of Philippine GDP, acutely exposed to sub-`$0.40/hr` **AI 2.0** automation).
+  - **Foreign Entity of Concern (`FEOC`)**: U.S. statutory designation disqualifying Chinese-linked battery, solar, and chip supply chains from Western clean-tech subsidies and tax credits.
+  - **Intelligence, Surveillance, and Reconnaissance (`ISR`)**: Satellite, drone, radar, and maritime monitoring networks.
+  - **Nuclear-Powered Ballistic-Missile Submarine (`SSBN`)**: Strategic nuclear-deterrent submarines requiring deep-water ocean access (such as Taiwan's eastern Pacific coast) to stay undetected.
+- **Singapore Socioeconomic & Governance Terms (`PAP`, `WP`, `PSP`, `HDB`, `CPF`, `PMET`, `GIC`, `Temasek`, `MAS`, `NIRC`, `CDC`, `ISD`, `FICA`, `NS`, `SAF`)**:
+  - **People's Action Party (`PAP`)**, **Workers' Party (`WP`)** & **Progress Singapore Party (`PSP`)**: Singapore's long-ruling technocratic party (`PAP`, in power since `1965`) versus its institutional, moderate parliamentary opposition (`WP` and `PSP`).
+  - **Housing & Development Board (`HDB`)**: Singapore's public housing authority providing long-lease apartments on state-acquired land to roughly **`80%` of resident citizens**—insulating households against U.S.-style private landlord rent capture.
+  - **Central Provident Fund (`CPF`)**: Singapore's mandatory national savings account funding retirement, `HDB` housing mortgages, and healthcare.
+  - **Professionals, Managers, Executives, and Technicians (`PMET`s)**: Singapore's white-collar workforce, heavily concentrated in banking, legal, corporate HQ, and tech roles exposed to **AI 2.0**.
+  - **GIC, Temasek, Monetary Authority of Singapore (`MAS`) & Net Investment Returns Contribution (`NIRC`)**: Singapore's sovereign wealth funds (**GIC** and **Temasek**) and central bank (**`MAS`**), whose investment income feeds the annual government budget through the constitutional **`NIRC`** framework (allowing up to `50%` of expected long-term reserve returns to fund public spending without deficit borrowing).
+  - **Community Development Council (`CDC`) Vouchers**: Digital household cost-of-living credits issued by the government and spendable at neighborhood hawkers, clinics, and supermarkets.
+  - **Internal Security Department (`ISD`) & Foreign Interference (Countermeasures) Act (`FICA`)**: Singapore's domestic counter-intelligence and internal security agency (**`ISD`**) alongside its anti-espionage/anti-psyop statute (**`FICA`**), fiercely guarding against foreign interference from both Washington and Beijing.
+  - **National Service (`NS`) & Singapore Armed Forces (`SAF`)**: Mandatory military/civil-defense conscription (`NS`) for male citizens and permanent residents feeding the **`SAF`**.
+- **Malaysia & ASEAN Institutions (`ASEAN`, `JS-SEZ`, `RTS Link`, `PH`, `PN`/`PAS`, `GPS`/`GRS`, `MA63`, `B40`, `PDRM`, *Bebas Aktif*)**:
+  - **Association of Southeast Asian Nations (`ASEAN`)**: The ten-nation regional diplomatic and economic bloc (including Singapore, Malaysia, Indonesia, the Philippines, Thailand, and Vietnam).
+  - **Johor–Singapore Special Economic Zone (`JS-SEZ`) & Rapid Transit System (`RTS`) Link**: The cross-border industrial and gigawatt-datacenter zone in southern Johor linked to northern Singapore (`Woodlands North` $\leftrightarrow$ `Bukit Chagar`) by a `5`-minute commuter rail line (**`RTS Link`**).
+  - **Pakatan Harapan (`PH`) vs. Perikatan Nasional (`PN`) / Malaysian Islamic Party (`PAS`)**: Malaysia's urban multi-ethnic reformist coalition (**`PH`**, *"Alliance of Hope"*) versus its Malay-nationalist and Islamist conservative opposition (**`PN`**, *"National Alliance"*, anchored by **`PAS`**).
+  - **Gabungan Parti Sarawak (`GPS`), Gabungan Rakyat Sabah (`GRS`) & Malaysia Agreement 1963 (`MA63`)**: Borneo state ruling coalitions (**`GPS`** in Sarawak, **`GRS`** in Sabah) acting as pragmatic parliamentary kingmakers while defending regional oil, gas, hydroelectric, and fiscal autonomy guaranteed under Malaysia's founding **`MA63`** treaty.
+  - **Bottom 40% (`B40`)**: Malaysia's official lower-income household tier receiving targeted government cash transfers and utility/fuel subsidies.
+  - **Royal Malaysia Police (`PDRM`) Special Branch**: Malaysia's domestic intelligence and counter-espionage service (*Polis Diraja Malaysia*).
+  - ***Bebas Aktif* ("Free and Active")**: Indonesia's historic foreign-policy doctrine of pragmatic non-alignment between rival great powers.
+
 ---
 
 ## 5. Satya Tabletop Rules & Engine Terms

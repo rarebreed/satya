@@ -127,7 +127,7 @@ Maintain consistent physical appearance across plates:
 
 ## 6. Asset Catalog
 
-### Embedded Plates (`#01`–`#180`)
+### Embedded Plates (`#01`–`#190`)
 
 | # | Asset File | Style | Ratio | Slot | Primary Chapters |
 | :-: | :--- | :-: | :-: | :--- | :--- |
@@ -311,3 +311,13 @@ Maintain consistent physical appearance across plates:
 | 178 | [178_fiber_drone_counter_ew_style_c.jpg](assets/178_fiber_drone_counter_ew_style_c.jpg) | C | `3:2` | Half / Spread | [09-electronic-warfare-and-surveillance.md](ttrpg-examples/09-electronic-warfare-and-surveillance.md) |
 | 179 | [179_shen_automated_shipyard_robotics_style_b.jpg](assets/179_shen_automated_shipyard_robotics_style_b.jpg) | B | `3:2` | Double Spread | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
 | 180 | [180_cold_war_2_maritime_gray_zone_probe_style_c.jpg](assets/180_cold_war_2_maritime_gray_zone_probe_style_c.jpg) | C | `16:9` | Half Page | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
+| 181 | [181_synthetic_intimacy_empty_nurseries_style_b.jpg](assets/181_synthetic_intimacy_empty_nurseries_style_b.jpg) | B | `16:9` | Half Page | [polycrisis_economy_and_society.md](campaign/02-world-of-2035/polycrisis_economy_and_society.md) |
+| 182 | [182_manila_bpo_exodus_and_asian_street_style_c.jpg](assets/182_manila_bpo_exodus_and_asian_street_style_c.jpg) | C | `16:9` | Half Page | [polycrisis_economy_and_society.md](campaign/02-world-of-2035/polycrisis_economy_and_society.md) |
+| 183 | [183_europe_emergency_cabinet_biometric_checkpoint_style_c.jpg](assets/183_europe_emergency_cabinet_biometric_checkpoint_style_c.jpg) | C | `16:9` | Half Page | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
+| 184 | [184_levant_desalination_laser_drone_dusk_style_b.jpg](assets/184_levant_desalination_laser_drone_dusk_style_b.jpg) | B | `3:2` | Double Spread | [geopolitics_and_nations.md](campaign/02-world-of-2035/geopolitics_and_nations.md) |
+| 185 | [185_patch_cascade_banking_outage_2026_style_c.jpg](assets/185_patch_cascade_banking_outage_2026_style_c.jpg) | C | `16:9` | Half Page | [history_and_ai_revolution.md](campaign/02-world-of-2035/history_and_ai_revolution.md) |
+| 186 | [186_dirty_bridge_gas_turbines_heatdome_2028_style_b.jpg](assets/186_dirty_bridge_gas_turbines_heatdome_2028_style_b.jpg) | B | `3:2` | Double Spread | [history_and_ai_revolution.md](campaign/02-world-of-2035/history_and_ai_revolution.md) |
+| 187 | [187_silent_rack_thermal_dip_observation_style_b.jpg](assets/187_silent_rack_thermal_dip_observation_style_b.jpg) | B | `16:9` | Half Page | [ai_minds_and_consciousness.md](campaign/03-minds-and-factions/ai_minds_and_consciousness.md) |
+| 188 | [188_plutonomy_citadel_hillside_enclave_style_b.jpg](assets/188_plutonomy_citadel_hillside_enclave_style_b.jpg) | B | `3:2` | Double Spread | [factions_of_2035.md](campaign/03-minds-and-factions/factions_of_2035.md) |
+| 189 | [189_sundaland_vertical_bamboo_ecocity_style_b.jpg](assets/189_sundaland_vertical_bamboo_ecocity_style_b.jpg) | B | `3:2` | Double Spread | [precursor_sundaland_science_and_myth.md](campaign/04-chronicle-and-gm/precursor_sundaland_science_and_myth.md) |
+| 190 | [190_sundaland_thalassocracy_pacific_contact_style_c.jpg](assets/190_sundaland_thalassocracy_pacific_contact_style_c.jpg) | C | `16:9` | Half Page | [precursor_sundaland_science_and_myth.md](campaign/04-chronicle-and-gm/precursor_sundaland_science_and_myth.md) |
