@@ -22,11 +22,11 @@ def test_campaign_specs_cover_all_campaign_markdown_files() -> None:
     }
     registered_paths = {spec["relative_path"] for spec in CAMPAIGN_CHAPTER_SPECS}
     assert registered_paths == expected_paths
-    assert len(CAMPAIGN_CHAPTER_SPECS) == 27
+    assert len(CAMPAIGN_CHAPTER_SPECS) == 29
 
 
 def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> None:
-    """Verify 27-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
+    """Verify 29-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
     rules_out = tmp_path / "book"
     campaign_out = tmp_path / "campaign-book"
     examples_out = tmp_path / "ttrpg-examples-book"
@@ -36,8 +36,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     build_examples_book(output_dir=examples_out, repo_root=_REPO_ROOT)
 
     assert rules_summary["chapter_count"] == 24
-    assert campaign_summary["chapter_count"] == 27
-    assert len(campaign_summary["generated_files"]) == 29
+    assert campaign_summary["chapter_count"] == 29
+    assert len(campaign_summary["generated_files"]) == 31
     assert len(campaign_summary["asset_files"]) == 2
     assert (campaign_out / "quick_start_introduction.html").is_file()
     assert (campaign_out / "straits_corridor_singapore_johor.html").is_file()
@@ -76,8 +76,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert 'href="../campaign-book/index.html"' in rules_index_html
 
     catalog = json.loads((campaign_out / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["chapter_count"] == 27
-    assert len(catalog["chapters"]) == 27
+    assert catalog["chapter_count"] == 29
+    assert len(catalog["chapters"]) == 29
     precursor_entries = [
         c
         for c in catalog["chapters"]
@@ -131,6 +131,20 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert "rules-figure--spread" in (
         campaign_out / "political_economy_token_tax_and_unrest.html"
     ).read_text(encoding="utf-8")
+
+    fin_cap_path = campaign_out / "financial_capitalism_fab_parity_and_allied_realignment.html"
+    assert fin_cap_path.is_file()
+    fin_cap_html = fin_cap_path.read_text(encoding="utf-8")
+    assert "rules-mermaid" in fin_cap_html
+    assert "mermaid-node" in fin_cap_html
+    assert "rules-sidebar" in fin_cap_html
+
+    syn_soc_path = campaign_out / "synthetic_sociology_ai_collectives_and_mixed_tribes.html"
+    assert syn_soc_path.is_file()
+    syn_soc_html = syn_soc_path.read_text(encoding="utf-8")
+    assert "rules-mermaid" in syn_soc_html
+    assert "mermaid-node" in syn_soc_html
+    assert "rules-sidebar" in syn_soc_html
 
     factions_html = (campaign_out / "factions_of_2035.html").read_text(encoding="utf-8")
     assert "rules-figure--column" in factions_html

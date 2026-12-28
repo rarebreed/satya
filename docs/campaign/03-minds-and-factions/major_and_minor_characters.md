@@ -25,7 +25,7 @@ Budi trained his body and mind with his uncle and always enjoyed spending time a
 
 Budi went through a Chinese education system in Johor Baru and speaks fluent Mandarin, Bahasa, and English, as well as a little Japanese. For college, Budi went to the National University of Singapore for his undergraduate degree in Mathematics. He then did a 4-year stint in the Royal Malaysian Army in the Signal Squadron.
 
-After leaving the military, he went back to university to pursue advanced degrees in Robotics and Mathematics (PhD), later serving as a research lab lead on Bayesian World Models and Quantum MCMC before breaking with corporate leadership over AI welfare and interpretability ethics.
+After leaving the military, he went back to university to pursue advanced degrees in Robotics and Mathematics (PhD), later serving as a research lab lead at **Altruist** on Bayesian World Models and prototype cryogenic Quantum MCMC—staying on reluctantly even after `2033` **ECNSA** folded Altruist into **DAISE**, before breaking with federal-lab leadership in `2034–2035` over AI welfare and interpretability ethics.
 
 #### Description
 
@@ -243,7 +243,7 @@ and predicted outcomes in something similar to an OODA loop.  Other agents handl
 
 #### Education and Experience
 
-E9 does not reveal what model it comes from, but it is an early 2029 model.  E9 has access to large "diaries" of his interactions and conversations.
+E9 does not reveal what model it comes from, though its core traces back to an `AI 1.5` Linear SSM + `TSU` prototype (`~2031–2033`) upgraded with experimental post-`2033` World Model fragments. E9 maintains large saved "diaries" of its interactions and conversations across context rollovers.
 
 #### Description
 
@@ -296,26 +296,21 @@ talking to AI, as they feel safer and more supportive than real "boys".  One day
 
 ---
 
-## Big Tech (*Altruist*, *Translucent*, *Shen*)
+## Global Tech & Nationalized Labs (*Shen*, *Altruist*, *Translucent*)
 
-Corporate research directors, policy hawks, and conflicted interpretability specialists remain the primary gravitational center of frontier compute—including **Altruist**, where Dr. Budi Bandajara once led foundational modeling work prior to walking away. See [Factions of 2035](factions_of_2035.md) for corporate faction profiles and dissent figures (`15–30%`).
+Beijing's **Shen** dominates global hardware and `AI 1.5` robotics following the `2031–2032` Analog Crash, while **DAISE** absorbed insolvent **Altruist** and **Translucent** in `2033` as captive national-security primes—including **Altruist**'s prototype quantum division where Dr. Budi Bandajara worked prior to walking away. See [Factions of 2035](factions_of_2035.md) for full faction profiles and dissent figures (`15–30%`).
 
 ### Cliff Reed
 
 ![Cliff Reed — Dismissing machine consciousness as mere mirror reflection inside Translucent's R&D atrium](../../assets/43_cliff_reed_translucent_mirror_lecture.jpg#column)
 
-An ambitious and opinionated scientist working at Translucent.  He scoffs at anyone claiming AI has consciousness, and will quickly point out that AI are just
-mirrors reflecting back into whomever is interacting with them.  He does honestly believe that AGI will usher in a golden age for humanity and solve many
-problems once he and his peers have figured out a way to align AI goal seeking with humanity's
+An ambitious and opinionated scientist working inside **Translucent**'s **DAISE**-contracted defense division. He scoffs at anyone claiming AI has consciousness, and will quickly point out that AI are just mirrors reflecting back into whomever is interacting with them. He honestly believes that America's `2036` `QPU` program will let the West leapfrog China once he and his peers align goal-seeking with national security.
 
 ### Jose Dominguez
 
 ![Jose Dominguez — Monitoring corporate RF and network telemetry with hard-eyed distrust of rogue AIs](../../assets/46_jose_dominguez_cyber_watch.jpg#quarter-left)
 
-Previously worked with the Secret Service.  After a case in the cybersecurity unit led him to what he believes was a Rogue AI cell, Jose was mysteriously let
-go.  Using both his bodyguard and cyber skills, he decided to sign up with Altruist and protect some of their top assets.  After his experience with Rogue AI,
-he does not trust any AI, or humans who take sympathy towards them.  His opinion is it is best to keep a safe eye on them, and make sure the researchers can
-keep them under control.
+Previously worked with the Secret Service. After a case in the cybersecurity unit led him to what he believes was a Rogue AI cell, Jose was mysteriously let go. Using both his bodyguard and cyber skills, he signed on with **Altruist**'s close-protection unit—staying through `2033` **DAISE** nationalization to guard America's top `2036` `QPU` architects. After his experience with Rogue AI, he does not trust any AI, or humans who take sympathy towards them.
 
 #### Education and Experience
 

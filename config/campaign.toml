@@ -11,11 +11,11 @@ allow_scifi_sector_presets = false
 lore_dirs = ["docs/campaign"]
 npc_toml_file = "data/npcs/awakened_npcs.toml"
 factions = [
-  "Big Tech (Altruist / Translucent / Shen)",
+  "Global Tech & Shen (Shen Hegemon / Surviving Cartels)",
   "Satyang",
   "Humanitas Prima",
   "Rogue AI",
-  "DAISE",
+  "DAISE & Nationalized Labs (Altruist / Translucent)",
   "Plutonomy (Sovereign Capital & Conscience Patrons)",
 ]
 
@@ -73,7 +73,7 @@ loadout = [
   "Reinforced Utility Jacket (Guard +1)",
   "Sub-compact Concealed Pistol (Legal/Grey Permit)",
 ]
-biography = "Former automated-port systems technician laid off during the 2031 Translucent robotics transition; takes grey-market electronics and courier contracts while protecting his neighborhood clinic."
+biography = "Former automated-port systems technician laid off during the 2031 Analog Crash robotics transition; takes grey-market electronics and courier contracts while protecting his neighborhood clinic."
 
 [packs.space_opera]
 title = "Aethelgard Sector 4 (Space Opera)"

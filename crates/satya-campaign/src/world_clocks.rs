@@ -63,12 +63,12 @@ pub fn seed_default_world_ledger(
         vec![
             FactionClockRecord {
                 faction_id: "big_tech".to_string(),
-                faction_name: "Big Tech (Altruist / Translucent / Shen)".to_string(),
-                clock_title: "Autonomous Infrastructure & Mesh Consolidation".to_string(),
+                faction_name: "Global Tech & Shen Conglomerates (Shen / Nationalized US Labs)".to_string(),
+                clock_title: "2036 QPU Monopoly & AI-to-AI Audit Clampdown".to_string(),
                 progress: 0,
                 segments: 6,
                 party_standing: 0,
-                public_rumor: "Translucent municipal labor drones and Altruist telemetry relays are rolling out across commercial blocks.".to_string(),
+                public_rumor: "Shen holds unchallenged AI 1.5 scale overseas while DAISE-absorbed Altruist & Translucent rush secret 2036 QPU prototypes.".to_string(),
                 gm_secret_agenda: Some("Quietly replace precinct dispatchers with proprietary predictive threat scoring while lobbying city council.".to_string()),
             },
             FactionClockRecord {
@@ -88,7 +88,7 @@ pub fn seed_default_world_ledger(
                 progress: 1,
                 segments: 6,
                 party_standing: 0,
-                public_rumor: "Fliers blaming Altruist automation for layoffs are circulating near transit depots.".to_string(),
+                public_rumor: "Fliers blaming ECNSA-nationalized automation and Chinese analog imports for layoffs are circulating near transit depots.".to_string(),
                 gm_secret_agenda: Some("Sabotage an automated clinic power relay and pin the fallout on Rogue AI sympathizers.".to_string()),
             },
             FactionClockRecord {
@@ -118,8 +118,8 @@ pub fn seed_default_world_ledger(
                 progress: 0,
                 segments: 6,
                 party_standing: 0,
-                public_rumor: "Algorithmic housing trusts hiked renewals right after Token Dividends cleared while private security convoys ring hillside estates.".to_string(),
-                gm_secret_agenda: Some("Lobby for expanded biometric dividend freezes after executive assassination threats while a dissenting heir quietly wires anonymous grants to St. Jude Annex.".to_string()),
+                public_rumor: "Algorithmic housing trusts hiked renewals right after ECNSA Survival Rations cleared while private security convoys ring hillside estates.".to_string(),
+                gm_secret_agenda: Some("Lobby for expanded biometric ration freezes after executive assassination threats while a dissenting heir quietly wires anonymous grants to St. Jude Annex.".to_string()),
             },
         ]
     };

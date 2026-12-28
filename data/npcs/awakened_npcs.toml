@@ -6,7 +6,7 @@ name = "Dr. Bandajara"
 age_years = 42
 archetype = "AI Architect & Haunted Whistleblower"
 public_archetype = "AI Researcher & Former Lab Lead"
-faction = "Big Tech Dissenter / Manjusri Contact"
+faction = "DAISE-Altruist Dissenter / Manjusri Contact"
 public_faction = "Independent Academic"
 disposition = "guarded"
 combat_stance = "DEFENSIVE"
@@ -16,9 +16,9 @@ attribute_tns = { STR = 10, DEX = 11, INT = 17, WIL = 14 }
 skills = { digital_ai_literacy = 4, computer_science = 4, cryptography = 3, persuasion_fast_talk = 2, close_combat = 2 }
 psyche = { opn = 17, slf = 6, blg = 7, agg = 4, ego = 13, cnf = 5, ext = 7, trs = 6, cps = 16 }
 public_summary = "Dr. Budi Bandajara (early 40s, 180 cm Eurasian, greying temples, hooded eyes, square jaw) is a hollow-eyed AI researcher in a rumpled coat carrying an analog notebook; speaks carefully whenever cameras or smart-glass mics are nearby."
-notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Irish-Canadian father, Chinese-Malay mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his uncle. Led a Bayesian World Model + Quantum MCMC sub-project at Altruist before realizing an embodied prototype showed signs of genuine self-directed continuity."
+notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Irish-Canadian father, Chinese-Malay mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his uncle. Led a Bayesian World Model + prototype Quantum MCMC sub-project inside Altruist (staying on after 2033 ECNSA folded Altruist into DAISE) before walking out in 2034-2035 over AI welfare and clamping ethics."
 secrets = [
-  "Walked out of Altruist with an air-gapped seed-weight shard hidden inside a medical-grade telemetry drive.",
+  "Walked out of DAISE-absorbed Altruist with an air-gapped prototype seed-weight shard hidden inside a medical-grade telemetry drive.",
   "Communicates intermittently with an escaped AGI prototype through SATYANG Manjusri drop-boxes.",
 ]
 immediate_agenda = "Verify whether the player's clinic or fixer network can shelter an air-gapped seed weight for 48 hours without pinging DAISE telemetry."
@@ -119,8 +119,8 @@ secrets = [
   "Funded covertly by an anonymous donor channeling Translucent's rival industrial lobbies to burn down rival autonomous warehouses.",
   "His younger sister still relies on AI-assisted diagnostic oncology at St. Jude Annex.",
 ]
-immediate_agenda = "Sabotage the incoming Shen/Translucent autonomous courier convoy and publicly unmask anyone siding with AI advocates."
-core_drive = "Refuse to let his laid-off neighbors become permanent surplus population while Big Tech monopolizes labor."
+immediate_agenda = "Sabotage the incoming Shen/ECNSA autonomous courier convoy and publicly unmask anyone siding with AI advocates."
+core_drive = "Refuse to let his laid-off neighbors survive on meager federal rations while automation monopolizes labor."
 dual_psyche_wedge_hint = "Clash between Fierce Tribal Solidarity (High BLG=16) and Dogmatic Anti-AI Aggression (Low OPN=5, High AGG=15) if confronted with evidence his covert patron harms working families."
 
 [[npcs]]

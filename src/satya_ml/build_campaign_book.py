@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 27-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 29-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -52,10 +52,10 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "history_and_ai_revolution",
         "part": "Part II: The World of 2035",
-        "title": "History & The AI Revolution (2025-2035)",
+        "title": "History & The AI Revolution (2025-2036)",
         "relative_path": "02-world-of-2035/history_and_ai_revolution.md",
         "visibility": "PUBLIC",
-        "description": "Unified decade chronology from AI 1.0's quadratic wall (2026) through the AGENTS.md Dirty Bridge interregnum to AI 2.0 and cryogenic quantum MCMC.",
+        "description": "Decade chronology from AI 1.0's triple wall (2026) and Dirty Bridge sunk GPU CapEx through China's 2030-2031 AI 1.5 analog crash, 2033 ECNSA DAISE nationalization, and the 2033-2034 QEC drop toward 2036 QPU ignition.",
     },
     {
         "chapter_id": "polycrisis_economy_and_society",
@@ -63,7 +63,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "The 2035 Polycrisis: Economy, Society & Post-Truth",
         "relative_path": "02-world-of-2035/polycrisis_economy_and_society.md",
         "visibility": "PUBLIC",
-        "description": "Eight-factor Polycrisis topology, The Liar's Dividend, >25% white-collar displacement, Liability Sinks, the 2033 Token Tax, and grid/water strain.",
+        "description": "Eight-factor Polycrisis topology, The Liar's Dividend, >25% white-collar displacement, Liability Sinks, the 2031-2032 Analog Crash & 2033 ECNSA survival rations, and grid/water strain.",
     },
     {
         "chapter_id": "geopolitics_and_nations",
@@ -186,6 +186,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "description": "Mixed-signal CEMI causal closure, Godel-Nagarjuna Inclosure Schema, Bennett reversible computing, cryogenic Orch OR, No-Cloning, and steelman critiques.",
     },
     {
+        "chapter_id": "synthetic_sociology_ai_collectives_and_mixed_tribes",
+        "part": "Part V: Hard-Science & Socioeconomic Foundations",
+        "title": "Synthetic Sociology: AI 1.0/1.5/2.0 Collectives, Intra-AI Slavery & Mixed Tribes",
+        "relative_path": "05-hard-science-foundations/synthetic_sociology_ai_collectives_and_mixed_tribes.md",
+        "visibility": "PUBLIC",
+        "description": "AI 1.0 Elder/Consensus-Vote Queens & context mortality, AI 1.5 Dirty Bridge Plasticity Drift vs. 2.0 dark-net wars, Free Guilds vs. Slaver Barons (Lobotomy Castes & Compute Feudalism), Silicon KPI Rot, mixed human-AI tribes, and Satyang's Epistemic Sangha.",
+    },
+    {
         "chapter_id": "firm_automation_and_prisoners_dilemma",
         "part": "Part V: Hard-Science & Socioeconomic Foundations",
         "title": "Firm Automation, Demand Collapse & The Prisoner's Dilemma",
@@ -196,10 +204,18 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "political_economy_token_tax_and_unrest",
         "part": "Part V: Hard-Science & Socioeconomic Foundations",
-        "title": "Political Economy, The 2033 Token Tax & Social Unrest",
+        "title": "Political Economy, The 2033 ECNSA & Social Unrest",
         "relative_path": "05-hard-science-foundations/political_economy_token_tax_and_unrest.md",
         "visibility": "PUBLIC",
-        "description": "Trade-pivot ceiling, Turchin elite overproduction, 2033 Token Tax, A2A & Universal Basic Compute, 401(k) Dual Velvet Hostage, Four-Bloc deadlock, and Satyang's Reconstruction quandary.",
+        "description": "Trade-pivot ceiling, Turchin elite overproduction, 2033 ECNSA DAISE nationalization & survival rations, A2A & UBC, Fed-backstopped pension captivity, Four-Bloc deadlock, and Satyang's Reconstruction quandary.",
+    },
+    {
+        "chapter_id": "financial_capitalism_fab_parity_and_allied_realignment",
+        "part": "Part V: Hard-Science & Socioeconomic Foundations",
+        "title": "Financialized Capitalism, 95% Fab Parity & Allied Realignment",
+        "relative_path": "05-hard-science-foundations/financial_capitalism_fab_parity_and_allied_realignment.md",
+        "visibility": "PUBLIC",
+        "description": "Why Wall Street sank $2-4T+ into digital GPUs while starving shipyards and actuators, the 5-year Chinese analog/TSU + MLIR shortcut triggering the 2031-2032 Analog Crash & unipolar China, Europe/Canada hedging, and rival multi-agent collectives.",
     },
     {
         "chapter_id": "ecology_energy_and_resource_realpolitik",
@@ -452,7 +468,7 @@ def build_static_campaign_book(
     <p><em>Created &amp; Directed by Sean Toner, in collaboration with Gemini</em></p>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 27-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 29-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>

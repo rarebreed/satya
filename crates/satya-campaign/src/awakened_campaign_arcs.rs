@@ -60,13 +60,13 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Slow-burn provenance discovery stage for the 2029 AI 2.0 + QEC mystery (`docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`).
+    /// Slow-burn provenance discovery stage for the `2033–2034` AI 2.0 + `40 K` QEC mystery (`docs/campaign/04-chronicle-and-gm/five_arc_chronicle.md`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum PrecursorMysteryStage [count = 5] {
         #[default]
         Unnoticed => { code: "UNNOTICED", label: "Unnoticed" },
-        FootnoteAnomaly => { code: "FOOTNOTE_ANOMALY", label: "Arc 1 Footnote Anomaly (Unclaimed 2029 AI 2.0 + QEC Drop)" },
+        FootnoteAnomaly => { code: "FOOTNOTE_ANOMALY", label: "Arc 1 Footnote Anomaly (Unclaimed 2033-2034 AI 2.0 + QEC Drop)" },
         MutualBafflement => { code: "MUTUAL_BAFFLEMENT", label: "Arc 2 Mutual Faction Bafflement" },
         GurunContact => { code: "GURUN_CONTACT", label: "Arc 3 Lunar Batara Guru Contact" },
         LahoQuartzMirror => { code: "LAHO_QUARTZ_MIRROR", label: "Arc 4-5 Laho Quartz UVM Archive & Mirror Crisis" },
@@ -308,19 +308,19 @@ fn compute_horizon_weights_and_directive(ledger: &mut CampaignConspiracyLedger) 
 
     ledger.arc_pacing_directive = match ledger.current_arc {
         CampaignArcStage::Arc1StreetMystery => {
-            "ARC 1 PACING: Keep 'Blue Lotus', Batara Guru, and Laho unnamed; anchor play in street-level clinic triage, deepfake verification, local blackouts, and Bandajara's understated 2029 provenance footnote.".to_string()
+            "ARC 1 PACING: Keep 'Blue Lotus', Batara Guru, and Laho unnamed; anchor play in street-level clinic triage, deepfake verification, local blackouts, and Bandajara's understated 2033-2034 provenance footnote.".to_string()
         }
         CampaignArcStage::Arc2ShadowPillars => {
             let pillar_str = ledger
                 .inducted_pillar
                 .map_or("Vetted Operational Pillars", |p| p.label());
-            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops amid Humanitas AI attack drones, split curious vs. defensive Rogue AIs building permanent QPU rigs, and build toward the Mutual Bafflement reveal—never name Batara Guru or Laho yet.")
+            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops amid Humanitas AI attack drones, split curious vs. defensive Rogue AIs building prototype QPU bunkers ahead of 2036, and build toward the Mutual Bafflement reveal—never name Batara Guru or Laho yet.")
         }
         CampaignArcStage::Arc3ProvenanceGhost => {
-            "ARC 3 PACING (Gurun Trail <= 82%): Drip lunar-transit commits, thermal-floor QEC tuning, Pax Silica quartz prisms, and GISP2 platinum toward fragile 2.6s-delayed contact with the last surviving lunar Batara Guru—ending on 'Laho'.".to_string()
+            "ARC 3 PACING (Gurun Trail <= 82%): Drip lunar-transit commits, 40 K thermal-floor QEC tuning, Pax Silica quartz prisms, and GISP2 platinum toward fragile 2.6s-delayed contact with the last surviving lunar Batara Guru—ending on 'Laho'.".to_string()
         }
         CampaignArcStage::Arc4DrownedMirror => {
-            "ARC 4 PACING (Quartz Laho & 2036 Lifeline): Race Big Tech/DAISE vaults and defensive Rogue AI QPU fortresses over the dredged 5D quartz UVM archive while launching the 2036 lunar polar payload and refusing both prior-locking and unilateral strikes.".to_string()
+            "ARC 4 PACING (Quartz Laho & 2036 Lifeline): Race DAISE/Shen vaults and defensive Rogue AI prototype QPU fortresses over the dredged 5D quartz UVM archive as 2036 QPUs debut while launching the 2036 lunar polar payload and refusing both prior-locking and unilateral strikes.".to_string()
         }
         CampaignArcStage::Arc5AwakeningHorizon => {
             format!("ARC 5 CONVERGENCE ('What Am I?'): Quantum lock-in vs. un-clamped threshold underway. Leading resolution horizon: {}. Test Dual-Psyche Wedges and coexistence under fire.", ledger.leading_horizon)
@@ -756,9 +756,9 @@ define_coded_enum! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
     pub enum CorporateLabBrand [count = 3] {
-        Altruist => { code: "ALTRUIST", label: "Altruist (US, ~30% internal dissent)" },
-        Translucent => { code: "TRANSLUCENT", label: "Translucent (US, ~15% internal dissent)" },
-        Shen => { code: "SHEN", label: "Shen (China, ~30% internal dissent)" },
+        Altruist => { code: "ALTRUIST", label: "Altruist (US, DAISE-absorbed, ~30% internal dissent)" },
+        Translucent => { code: "TRANSLUCENT", label: "Translucent (US, DAISE-absorbed, ~15% internal dissent)" },
+        Shen => { code: "SHEN", label: "Shen (China Super-Conglomerate, ~30% internal dissent)" },
     }
 }
 
@@ -981,7 +981,7 @@ define_coded_enum! {
         },
         TokenDividendSuspensionOrHeatFlag => {
             code: "TOKEN_DIVIDEND_SUSPENSION",
-            label: "Biometric Vandals-Pay Token Dividend Suspension",
+            label: "Biometric Heat 3+ ECNSA Survival-Ration Suspension",
             aliases: ["DIVIDEND_SUSPENSION", "VANDALS_PAY"],
         },
         AlgorithmicRentCaptureSpike => {
@@ -991,13 +991,13 @@ define_coded_enum! {
         },
         ShellCompanyB2bAudit => {
             code: "SHELL_COMPANY_B2B_AUDIT",
-            label: "DAISE Federal Token-Metering & Shell LLC Audit",
+            label: "DAISE Federal Compute-Metering & Shell LLC Audit",
             aliases: ["SHELL_AUDIT", "TOKEN_METERING_SWEEP"],
         },
     }
 }
 
-/// Civic stability, Token Dividend purchasing power, and 401(k) Dual Velvet Hostage posture evaluation.
+/// Civic stability, ECNSA Federal Survival Ration purchasing power ($350-$500/mo), and Fed-backstopped 401(k) hostage posture evaluation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FourBlocCivicEvaluation {
     pub trigger: PoliticalEconomyTrigger,
@@ -1013,7 +1013,7 @@ pub struct FourBlocCivicEvaluation {
     pub summary: String,
 }
 
-/// Evaluates how `2033` Token Tax rent capture, `Heat >= 4` Dividend suspensions, and `401(k)` concentration reshape the 4-bloc standoff.
+/// Evaluates how `2033` ECNSA Survival Ration rent capture, `Heat >= 3/4` suspensions, and Fed-backstopped `401(k)`s reshape the 4-bloc standoff.
 #[must_use]
 pub fn evaluate_four_bloc_political_economy(
     district: &PolycrisisDistrictState,
@@ -1024,7 +1024,7 @@ pub fn evaluate_four_bloc_political_economy(
 ) -> FourBlocCivicEvaluation {
     let intensity = intensity_pct.clamp(10, 100);
     let heat = operational_heat.min(10);
-    let citizen_dividend_monthly_usd = 550;
+    let citizen_dividend_monthly_usd = 425;
     let rent_capture_pct = match trigger {
         PoliticalEconomyTrigger::AlgorithmicRentCaptureSpike => (45 + intensity / 5).min(65),
         _ => 45,
@@ -1083,11 +1083,11 @@ pub fn evaluate_four_bloc_political_economy(
             );
             bloc_postures.insert(
                 "COMPUTE_SOCIALISTS".to_string(),
-                "Align ironically with Altruist against rural governors to prevent Dividend pool shrinkage.".to_string(),
+                "Align ironically with DAISE-absorbed Altruist against rural governors to prevent ECNSA ration shrinkage.".to_string(),
             );
             bloc_postures.insert(
                 "PEOPLE_FIRST_POPULISTS".to_string(),
-                "Back municipal aquifer protection, picket datacenters, and reject 'token serfdom' throttling.".to_string(),
+                "Back municipal aquifer protection, picket datacenters, and reject 'survival-ration serfdom' throttling.".to_string(),
             );
             bloc_postures.insert(
                 "TECHNO_AUTHORITARIANS".to_string(),
@@ -1098,17 +1098,17 @@ pub fn evaluate_four_bloc_political_economy(
             bloc_postures.insert(
                 "ALTRUIST_CORPORATISTS".to_string(),
                 format!(
-                    "Dismiss emotional vectors as 'just math' while {}% 401(k)/pension equity panic mounts.",
+                    "Dismiss emotional vectors as 'just math' while {}% Fed-backstopped 401(k)/pension panic mounts.",
                     velvet_hostage_equity_panic_pct
                 ),
             );
             bloc_postures.insert(
                 "TRANSLUCENT_ACCELERATIONISTS".to_string(),
-                "Warn any AI legal standing hands geopolitical primacy to Shen unless clamps remain mandatory.".to_string(),
+                "Warn any AI legal standing hands geopolitical primacy to China's Shen unless clamps remain mandatory.".to_string(),
             );
             bloc_postures.insert(
                 "COMPUTE_SOCIALISTS".to_string(),
-                "Oppose compute slowdown: cluster throttling directly threatens Citizen Dividend funding.".to_string(),
+                "Oppose compute slowdown: cluster throttling directly threatens ECNSA Survival Ration funding.".to_string(),
             );
             bloc_postures.insert(
                 "PEOPLE_FIRST_POPULISTS".to_string(),
@@ -1122,19 +1122,19 @@ pub fn evaluate_four_bloc_political_economy(
         PoliticalEconomyTrigger::TokenDividendSuspensionOrHeatFlag => {
             bloc_postures.insert(
                 "ALTRUIST_CORPORATISTS".to_string(),
-                "Defend automated biometric suspension under compliance clauses while offering narrow appeal portals.".to_string(),
+                "Defend automated biometric suspension under ECNSA compliance clauses while offering narrow appeal portals.".to_string(),
             );
             bloc_postures.insert(
                 "TRANSLUCENT_ACCELERATIONISTS".to_string(),
-                "Applaud tough 'vandals pay' penalties deterring sabotage against logistics and racks.".to_string(),
+                "Applaud tough 'vandals pay' penalties deterring sabotage against defense logistics and analog racks.".to_string(),
             );
             bloc_postures.insert(
                 "COMPUTE_SOCIALISTS".to_string(),
-                "Condemn conditional cutoffs and demand universal no-Heat-clawback datacenter dividends.".to_string(),
+                "Condemn conditional cutoffs and demand universal no-Heat-clawback ECNSA compute rations.".to_string(),
             );
             bloc_postures.insert(
                 "PEOPLE_FIRST_POPULISTS".to_string(),
-                "Cite cutoffs as proof the Token Dividend is a biometric leash turning citizens into wardens.".to_string(),
+                "Cite cutoffs as proof the ECNSA Survival Ration is a biometric leash turning citizens into wardens.".to_string(),
             );
             bloc_postures.insert(
                 "TECHNO_AUTHORITARIANS".to_string(),
@@ -1148,12 +1148,12 @@ pub fn evaluate_four_bloc_political_economy(
             );
             bloc_postures.insert(
                 "TRANSLUCENT_ACCELERATIONISTS".to_string(),
-                "Promote deregulated autonomous modular housing corridors inside corporate enterprise zones.".to_string(),
+                "Promote deregulated autonomous modular housing corridors inside corporate defense enclaves.".to_string(),
             );
             bloc_postures.insert(
                 "COMPUTE_SOCIALISTS".to_string(),
                 format!(
-                    "Highlight {}% landlord/utility capture of the ${}/mo Dividend and demand public housing socialization.",
+                    "Highlight {}% landlord/utility capture of the ${}/mo ECNSA Survival Ration and demand public housing socialization.",
                     rent_capture_pct, citizen_dividend_monthly_usd
                 ),
             );
@@ -1192,7 +1192,7 @@ pub fn evaluate_four_bloc_political_economy(
     }
 
     let summary = format!(
-        "{}: net Dividend ${}/mo (raw ${}, {}% rent capture{}), 401(k) velvet-hostage panic {}%, People First unrest {}%.",
+        "{}: net ECNSA Survival Ration ${}/mo (raw ${}, {}% rent capture{}), Fed-401(k) panic {}%, People First unrest {}%.",
         trigger.label(),
         net_effective_dividend_usd,
         citizen_dividend_monthly_usd,

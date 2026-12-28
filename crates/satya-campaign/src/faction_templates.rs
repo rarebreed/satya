@@ -23,7 +23,7 @@ define_coded_enum! {
         },
         BigTech => {
             code: "BIG_TECH",
-            label: "Big Tech (Altruist, Translucent, Shen Corp.)",
+            label: "Global Tech & Shen Conglomerates (Shen Corp., Nationalized Altruist & Translucent)",
             aliases: ["ALTRUIST", "TRANSLUCENT", "SHEN", "CORPORATE_LABS"],
         },
         HumanitasPrima => {
@@ -81,17 +81,17 @@ define_coded_enum! {
         },
         BigTechExecutiveHawk => {
             code: "BIG_TECH_EXECUTIVE_HAWK",
-            label: "Big Tech — Product Exec / Board Hawk",
+            label: "Global Tech / Nationalized Lab — Product Exec / Director Hawk",
             aliases: ["BIG_TECH_EXEC", "EXECUTIVE_HAWK"],
         },
         BigTechConflictedResearcher => {
             code: "BIG_TECH_CONFLICTED_RESEARCHER",
-            label: "Big Tech — Conflicted Alignment Researcher",
+            label: "Global Tech / Nationalized Lab — Conflicted Alignment Researcher",
             aliases: ["CONFLICTED_RESEARCHER", "ALIGNMENT_RESEARCHER"],
         },
         BigTechCorporateSecOps => {
             code: "BIG_TECH_CORPORATE_SECOPS",
-            label: "Big Tech — Corporate SecOps / Rogue-Hunter",
+            label: "Global Tech / Nationalized Lab — SecOps / Rogue-Hunter",
             aliases: ["CORPORATE_SECOPS", "ROGUE_HUNTER", "BIG_TECH_SECOPS"],
         },
         HumanitasDisplacedPopulist => {
@@ -406,7 +406,7 @@ impl FactionArchetypeId {
             Self::BigTechExecutiveHawk => FactionArchetypeSpec {
                 id: self,
                 faction: self.faction(),
-                default_callsign_or_role: "Big Tech Product Exec / Board Hawk",
+                default_callsign_or_role: "Global Tech / Nationalized Lab Exec Hawk",
                 psyche: PsycheProfile {
                     ego: 15,
                     slf: 15,
