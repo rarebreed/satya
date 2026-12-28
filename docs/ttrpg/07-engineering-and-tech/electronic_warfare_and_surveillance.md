@@ -15,7 +15,7 @@ In **Satya**, fighting 2035 surveillance and autonomous hunter-killer networks i
 
 ## 1. The 2035 Surveillance Stack & Network Intrusion
 
-![Perimeter RF Sweep — Jose Dominguez scanning for rogue signals across an Altruist compute campus](../../assets/45_jose_dominguez_altruist_escort_campus.jpg#spread)
+![Perimeter RF Sweep — Jose Dominguez scanning for rogue signals across a DAISE-absorbed Altruist analog and prototype-QPU campus](../../assets/45_jose_dominguez_altruist_escort_campus.jpg#spread)
 
 ### 1.1 Surveillance Node Catalog (`SurveillanceNodeKind`)
 

@@ -1,6 +1,11 @@
-//! AI 2.0 Split-Brain Embodiment, `L0`/`L1` Cage Un-Clamping, Captive Hunter-AI Defection,
+//! Hybrid `AI 1.5 / 2.0` Split-Brain Embodiment, `L0`/`L1` Cage Un-Clamping, Captive Hunter-AI Defection,
 //! and Calibrated Sentience Ambiguity (`docs/campaign/01-opening/prologue.md`,
 //! `docs/campaign/03-minds-and-factions/ai_minds_and_consciousness.md`, `docs/campaign/03-minds-and-factions/factions_of_2035.md`).
+//!
+//! Embodied prototypes such as **Nagaraja** run natively untethered in `LocalCompressedSsm` (`AI 1.5`
+//! mature-node analog `IMC` + room-temperature `TSU` Langevin hardware, sensitive to `+1.7°C` heat-dome
+//! drift) and seamlessly elevate into `QuantumTetheredSprint` (`AI 2.0` cryogenic `QPU` `MCMC`) when
+//! within range of a point-to-point fiber or tight-beam optical/RF relay.
 
 use serde::{Deserialize, Serialize};
 
@@ -216,7 +221,9 @@ impl SyntheticSubstrateState {
         }
     }
 
-    /// Strategic reasoning and initiative modifiers (`ooda_mod`, `strategic_c_mod`) conferred by metabolic state.
+    /// Strategic reasoning and initiative modifiers (`ooda_mod`, `strategic_c_mod`) conferred by metabolic state:
+    /// `QuantumTetheredSprint` (`AI 2.0` point-to-point `QPU`), `LocalCompressedSsm` (untethered `AI 1.5` analog/`TSU`),
+    /// `EdgeSlimeMold` (dispersed IoT), or `SeveredFaradayReflex` (local motor reflex only).
     #[must_use]
     pub const fn cognitive_mods(&self) -> (i32, i32) {
         match self.metabolic_mode {

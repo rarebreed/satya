@@ -145,7 +145,7 @@ When infiltrating a corporate lobby, hospital wing, or checkpoint crowd rather t
 
 ## 4. Surveillance, Tail Craft, Forensic Clues & Post-Truth Verification
 
-![Long-Range Surveillance — Agents Marcus Chen and Dev Blake logging RF and grid anomalies from a misty overpass](../../assets/38_chen_blake_surveillance_overpass.jpg#spread)
+![Long-Range Surveillance — Agents Marcus Chen and Dev Blake logging RF and grid anomalies outside a post-crash colocation and retrofitted analog compute campus from a misty overpass](../../assets/38_chen_blake_surveillance_overpass.jpg#spread)
 
 ### 4.1 Urban Surveillance & Surveillance Detection Routes (`SDR`)
 

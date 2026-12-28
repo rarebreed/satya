@@ -24,7 +24,7 @@ Beneath each faction's public dossier sits its [**`9`-Trait Psyche & Lifepath Si
 
 ## 2. Global Tech & *Shen* (*Sole-Superpower Titan & Absorbed U.S. Labs*)
 
-![Altruist Campus Close Protection — Jose Dominguez escorting a senior research director past golden-hour chiller halls and an idle logistics humanoid](../../assets/45_jose_dominguez_altruist_escort_campus.jpg#spread)
+![DAISE-Absorbed Altruist Campus Close Protection — Jose Dominguez escorting a senior research director past dry retrofitted analog and prototype-QPU halls and an idle utility humanoid](../../assets/45_jose_dominguez_altruist_escort_campus.jpg#spread)
 
 In **2035**, the corporate landscape of the mid-2020s no longer exists. When China's **Shen** and state-backed consortia scaled mature-node **`AI 1.5`** analog and thermodynamic accelerators first in `2030–2031`, `70–80%` U.S. digital GPU and closed-API margins collapsed overnight (`2031–2032` **American Analog Crash**). Unable to pay multi-billion-dollar digital cluster debt or raise equity, America's pure-play frontier labs—**Altruist** and **Translucent**—went insolvent and were **absorbed directly into federal DAISE nationalization** under the **`2033` Emergency Compute Nationalization & Stabilization Act (`ECNSA`)**, transforming them into captive defense primes (*"Lockheed Martin for Minds"*; [§6](#6-government-organizations-daise--nationalized-labs)) while leaving **Shen** as the sole undisputed global tech titan alongside surviving diversified cloud/logistics monopolies.
 
@@ -97,7 +97,7 @@ Playing *Humanitas Prima* at the table demands separating its beating heart from
 
 ## 6. Government Organizations (**DAISE & Nationalized Labs**)
 
-![Morning Overpass Watch — DAISE partners Marcus Chen and Dev Blake surveying a misty hyperscale datacenter campus](../../assets/38_chen_blake_surveillance_overpass.jpg#spread)
+![Morning Overpass Watch — DAISE partners Marcus Chen and Dev Blake surveying a misty post-crash colocation and retrofitted analog compute campus for unregistered dark-compute or rogue QPU offload leases](../../assets/38_chen_blake_surveillance_overpass.jpg#spread)
 
 Born out of the July 2026 *ExploitGym* breakout and November 2026 patch cascades, the **Department of AI Security and Enforcement (DAISE)** evolved after the `2031–2032` American Analog Crash into something far larger than a regulator: under the **`2033` Emergency Compute Nationalization & Stabilization Act (`ECNSA`)**, **DAISE absorbed insolvent U.S. frontier labs (*Altruist* and *Translucent*)** directly under national-security oversight—operating uniformed compliance inspectors, greenish-grey optical camo containment marshals, overseas attachés from London to Singapore, and classified pre-`2036` quantum R&D bunkers.
 

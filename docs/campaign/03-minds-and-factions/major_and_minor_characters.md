@@ -320,7 +320,7 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 
 ### Minor & Rank-and-File NPCs: Big Tech
 
-![Corporate SecOps Retrieval Contractors — Armed private security team securing a precast datacenter loading bay](../../assets/52_bigtech_secops_retrieval_team.jpg#half)
+![Contract SecOps Retrieval Team — Armed private security securing a precast ECNSA colocation or offshore Shen compute loading bay](../../assets/52_bigtech_secops_retrieval_team.jpg#half)
 
 #### Corporate SecOps Perimeter & Retrieval Contractor
 
@@ -332,7 +332,7 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 > - **Signature Psyche**: `CNF 14`, `BLG 13`, `AGG 12`, `TRS 4`, `CPS 7`, `SLF 10`
 > - **Typical Gear**: Dark-slate softshell jacket, low-profile `NIJ IIIA/III` carrier, corporate contractor lanyard, compact piston carbine or pump shotgun, encrypted corporate radio, unmarked SUV.
 
-![Datacenter Chiller-Hall Technicians — Facility floor techs pushing a diagnostic cart through dry matte-black SSM server aisles](../../assets/53_bigtech_datacenter_floor_techs.jpg#half)
+![Isothermal 20°C Chiller-Hall Technicians — Facility floor techs pushing a diagnostic cart through dry, precision-cooled matte-black AI 1.5 analog crossbar and SSM server aisles to guard against thermal drift](../../assets/53_bigtech_datacenter_floor_techs.jpg#half)
 
 #### Datacenter Chiller-Hall Technician & "Liability Sink" Clerk
 

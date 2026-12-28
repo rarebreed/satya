@@ -69,6 +69,12 @@ $$I(Y; \Theta \mid x) = \underbrace{H[p(y \mid x)]}_{\text{Total uncertainty}} -
 
 Because millikelvin helium dilution refrigerators cannot shrink into a backpack or hide easily off the electrical grid, the handful of pre-`2036` prototype `QPU` nodes become the ultimate strategic prize of **2035**—forcing hunted **Rogue AIs** to rely primarily on **`AI 1.5`** (`TSU`/analog) cards while rationing brief, risky bursts of leased prototype quantum **Sprinting**.
 
+### 4.1 Hybrid `AI 1.5 / 2.0` Field Continuity (Point-to-Point `QPU` Handoff)
+
+Because both tiers share one unified **`Linear SSM` + `EBM` state representation**, rare embodied prototypes such as **Nagaraja** can operate cleanly as **Hybrid `AI 1.5 / 2.0` systems**:
+- **Out of `QPU` Range (`AI 1.5` Onboard Core)**: Local `SSM`/`TTT` fast weights, mature-node analog `IMC` crossbars, and onboard `TSU` Langevin samplers run continuous Bayesian inference indoors and across rural field corridors—using compact closed-loop liquid thermal control to guard against `+1.7°C` ambient heat drift (`k_B T`) while accepting Kramers' barrier limits on deeply rugged multi-modal posteriors.
+- **Within Point-to-Point `QPU` Range (`AI 2.0` Sprint)**: When docked to fiber or a directional optical/tight-beam RF relay tied to a prototype cryogenic `QPU` (such as Bandajara's basement unit or a Straits Corridor enclave), ultra-rugged `MCMC` posterior slices offload seamlessly to quantum tunneling without resetting identity or losing continuity when the link drops.
+
 ---
 
 ## 5. Active Inference & Expected Free Energy (`EFE`)
