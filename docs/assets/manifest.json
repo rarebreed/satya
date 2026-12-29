@@ -1,0 +1,1819 @@
+{
+  "default_base_url": "",
+  "files": {
+    "01_asymmetric_grid_20c_behind_the_wire.webp": {
+      "bytes": 67584,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "a904152b0b233fb0cef145a39747c8c5cc275cbab7a73332146276d3f37d8b0d",
+      "width": 1264
+    },
+    "02_sub_basement_bandajara_protocol.webp": {
+      "bytes": 78482,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "55d9166aa36ebec5d7cdc5882a5f744913cb66690c84ef6594b28c8dfe65a5c7",
+      "width": 896
+    },
+    "03_warrant_at_st_jude_annex.webp": {
+      "bytes": 105100,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "f296438b681f9b3992a37ef57e18ba3ee0cb92630ddf260bab2bf0f71c84ad00",
+      "width": 896
+    },
+    "04_alley_barter_echo9.webp": {
+      "bytes": 111578,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "74af0908d12d27bea1bb3ed8552bd79dbb1fd19926c296e8c1320a85bf389f70",
+      "width": 1344
+    },
+    "05_four_pillars_satyang_safehouse.webp": {
+      "bytes": 171118,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "1720a4c09e943fa8b46291ae0151c7f0cc8fb05bd7d3b1177279eac643c78b3b",
+      "width": 1264
+    },
+    "06_500kv_chokepoint_sabotage.webp": {
+      "bytes": 124558,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "d76dc890614a6b0c959910b3ec9309f8d8fbac31391177279f32af103be88504",
+      "width": 1376
+    },
+    "07_stairwell_exchange_ooda_triad.webp": {
+      "bytes": 88578,
+      "content_type": "image/webp",
+      "height": 1376,
+      "sha256": "1fb860131b8ff4314a3a6083dbfcf5650287ed89819e8de6b41c78664f0bebc0",
+      "width": 768
+    },
+    "08_zero_hp_parking_deck_triage.webp": {
+      "bytes": 103338,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "4bc96440b3e44f3aeeac0b58b7de4b9472859b8fc89e34b54795f4b4cc5377cb",
+      "width": 1024
+    },
+    "09_cryogenic_quantum_chandelier.webp": {
+      "bytes": 39976,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "1cef1bfb43227c6978653b82d98a4f2859d647bfef88ea2e02827546f60b0376",
+      "width": 896
+    },
+    "100_johor_bahru_tan_hiok_nee_shophouses_style_c.webp": {
+      "bytes": 181546,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "cc90ccba89ee0f4c8a7ff1a742c995c2efca63ce319a3a7aed3abbddd7432207",
+      "width": 1376
+    },
+    "101_johor_sedenak_jssez_datacenters_style_b.webp": {
+      "bytes": 167130,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "24d29bcbccced89f82db43268e274a3193495f99854141033aff1c248943f123",
+      "width": 1264
+    },
+    "102_kuala_lumpur_brickfields_pluralism_style_c.webp": {
+      "bytes": 244794,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "a2ced56e5c69c318a773626d3dc541b43523b2972a38d9d58e299c6760beca76",
+      "width": 1376
+    },
+    "103_kuala_lumpur_cyberjaya_dusk_style_b.webp": {
+      "bytes": 109384,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "cd3e64e0492f9c3b6161321621ef622e2850452b82dac938068c4513224c6ae2",
+      "width": 1376
+    },
+    "104_penang_georgetown_bayan_lepas_style_b.webp": {
+      "bytes": 150526,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "e3e8d2b91cfb00737cdfed63d7781c442f97b9df3d913c6b513ebb3cbf92936e",
+      "width": 1376
+    },
+    "105_kota_kinabalu_sabah_waterfront_style_b.webp": {
+      "bytes": 135210,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "7c55283ce9b9c07897360c47c5b2960e96e18993f7315b663cf611440b943309",
+      "width": 1264
+    },
+    "106_malaysia_countryside_kampung_valley_style_b.webp": {
+      "bytes": 168134,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "f06416ac29da3716bb78fd2a0574b4ea46fc507ede3f5efa45594f8590bbe853",
+      "width": 1264
+    },
+    "107_silat_tausug_barong_practitioner_style_c.webp": {
+      "bytes": 171224,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "d03ef966aa292b59c7f7639707b102955880b951f2b6f3bdbb9a2bc1bceaba57",
+      "width": 1264
+    },
+    "108_analog_table_living_world_style_b.webp": {
+      "bytes": 124548,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "4382683b75a9028d692a90b5ae38c4e7a2176da62ce2d9d6c18f6601c47bda07",
+      "width": 1248
+    },
+    "109_mortal_consequences_hallway_style_c.webp": {
+      "bytes": 118422,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "4addbdd17937371d2ad3d4dd8e1954df1ea132037d4c77e2a4e3cb76d558d5c0",
+      "width": 1344
+    },
+    "10_liability_sink_sqm3.webp": {
+      "bytes": 83896,
+      "content_type": "image/webp",
+      "height": 896,
+      "sha256": "721072c99dbf4449e3b8c54d7a2a77f8c6a997c07198ca80950b50006f17f6e6",
+      "width": 1200
+    },
+    "110_notation_engineering_bench_style_b.webp": {
+      "bytes": 151036,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "5a207001e1ce1c81f4c84172a6598afece62b93563d71dea236545b270748029",
+      "width": 1344
+    },
+    "111_human_telemetry_clinic_desk_style_b.webp": {
+      "bytes": 109442,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "0a03a7032fddfa7d095d14f2a89e14f062ffb8498a2bac98ab925d16e2517556",
+      "width": 1152
+    },
+    "112_ballistic_chronograph_lane_style_c.webp": {
+      "bytes": 125154,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "b2c94cf7664504429e3e18a72f1aacd8c2a5bd88adc750b3389fab3f7d6f0079",
+      "width": 1344
+    },
+    "113_cascading_2d20_momentum_style_b.webp": {
+      "bytes": 124952,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "8b54f9912e7f0d20f2277c6463afe4942f37ed6c936e8c6afce4d1a781c2c785",
+      "width": 1344
+    },
+    "114_watchmaker_mastery_no_botch_style_c.webp": {
+      "bytes": 138432,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "db9e28df40a7a4af77f6ccd9ecd21f1f42c60dd97ed67bd596df98610b58eb29",
+      "width": 1152
+    },
+    "115_fog_of_war_gm_screen_style_c.webp": {
+      "bytes": 101558,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e04dbde914bb07e20650ae497059e05eab6984016652e6d170b5f483342e6b8f",
+      "width": 1344
+    },
+    "116_ooda_quarter_second_read_style_c.webp": {
+      "bytes": 111198,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a02f3b928a6ab4e1cc897fc64f7324a70e4b90b1acc6a8872ad314e8ad1783f0",
+      "width": 1344
+    },
+    "117_mid_action_ooda_pivot_style_c.webp": {
+      "bytes": 135030,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "0f2ff5c48cbac6fd8a2b42da189db030063e19d20bee718b7f7a7abdb56e10cf",
+      "width": 1248
+    },
+    "118_gates_and_tool_tiers_bench_style_b.webp": {
+      "bytes": 174152,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a30b8c5d2cde81a2cc6c1ba76ce0c92e8588f0e2a3d0a9eafa828a6edfe4dd70",
+      "width": 1344
+    },
+    "119_complementary_teamwork_relay_style_c.webp": {
+      "bytes": 130892,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "3064df181c2360051db2d6e6d1f41e2f51d38ff1406dd69def66203ba5b7efda",
+      "width": 1248
+    },
+    "11_slime_mold_edge_summer_patrol.webp": {
+      "bytes": 128350,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "3a70f9c3c006f54ff5f38e9a1e2227b8232922ea4299978031032a034f58ed44",
+      "width": 1024
+    },
+    "120_multidiscipline_field_kits_style_b.webp": {
+      "bytes": 122108,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "0363cebceab31b4d26771435b6e6a7ac7353def5716b859e5a61b4cfa25d44d7",
+      "width": 1248
+    },
+    "121_cleanroom_microsoldering_gate_style_c.webp": {
+      "bytes": 136208,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "4d8f50a73b8dc2fa31650dfc41dcef2dd1a98fec40ba79d9961e05d32ee6a606",
+      "width": 1344
+    },
+    "122_physical_spectrum_gym_style_c.webp": {
+      "bytes": 156996,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "96f038174da7c5d543899663270c42085371bd304ad25ec1f652fdc01e1eaa71",
+      "width": 1248
+    },
+    "123_six_senses_rooftop_watch_style_b.webp": {
+      "bytes": 110202,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "5bcdde08a3b1fe7e1ce23ce79c5accdd1d482e487655ca2ad35f49bca402570a",
+      "width": 1344
+    },
+    "124_chronological_lifepaths_2035_style_b.webp": {
+      "bytes": 125376,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "e2189e7899d06f4df6a8a395f299566c6db1d6f10fe21bfbac76765dd5662e1a",
+      "width": 1248
+    },
+    "125_blackmarket_access_and_heat_style_c.webp": {
+      "bytes": 130238,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "d5ffcc8b8a8e8f7cfee573f6379b3fada974e1a1a36fa06295218197731e1654",
+      "width": 1344
+    },
+    "126_faraday_safehouse_bolthole_style_b.webp": {
+      "bytes": 138344,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "03c822d0e4b926cb52f144527c52306e889a7659f651145131ea9ab8145bb0a9",
+      "width": 1344
+    },
+    "127_hobbies_subcultures_desk_style_b.webp": {
+      "bytes": 129996,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "ab8bad00f1c4a71bcc9e9073b2ec27a57a5b0b9eb796bd0ab4ed7a0eb0d9c152",
+      "width": 1344
+    },
+    "128_six_factions_civic_plaza_style_c.webp": {
+      "bytes": 188146,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "7caafc9f974798500ee41f87fcc8f70364dbb97327b871000f667b1e41b6785a",
+      "width": 1248
+    },
+    "129_quantitative_engineering_lab_style_b.webp": {
+      "bytes": 138746,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e39fdafcbd98d61e45cf38ed32fe50d7632ddea5c0d32b8e66e1c9a0216b693f",
+      "width": 1344
+    },
+    "12_harlan_reeves_picket_line.webp": {
+      "bytes": 141106,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "3199812106793c5fe7786f6ab4ece1f16ddf3c3b003305a8d3214250c8d1cd62",
+      "width": 896
+    },
+    "130_forensic_clinical_bench_style_c.webp": {
+      "bytes": 110766,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "9b64ec6398494a047efb9567ebdd517c6adaeaaa3df9d0c82eb40521a4251797",
+      "width": 1152
+    },
+    "131_cqb_shoothouse_drill_style_c.webp": {
+      "bytes": 187240,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "fb226c84cbe2498dfa837e1e9a4bcfca16261fc7a57a9cbf86ab7359b10c9f29",
+      "width": 1344
+    },
+    "132_social_tradecraft_cafe_watch_style_c.webp": {
+      "bytes": 148758,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "071ecc57e71fcda5c46e6ec7551140e98ee61f21f8aa76149a723f4ca40cbd39",
+      "width": 1248
+    },
+    "133_discipline_under_fire_morale_style_c.webp": {
+      "bytes": 147964,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a5a45d707722cac8edfb9aff68039348f91bccb4b6ec7b69fb1a57e215c6698a",
+      "width": 1344
+    },
+    "134_shotguns_bows_less_lethal_style_b.webp": {
+      "bytes": 143010,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "21aace95b388f3a838167fd6ddf13564715d67a47bd97f2fce927774066f8b00",
+      "width": 1344
+    },
+    "135_linear_shaped_breach_prep_style_c.webp": {
+      "bytes": 107084,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "42562a5e447a4ed097605b8c66370a5acd0cf95fffaae1855daedec0bf9f0329",
+      "width": 1344
+    },
+    "136_2035_optics_and_field_tech_style_b.webp": {
+      "bytes": 64288,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "abde58086d18b17bc2cec172cee02771dea0bf79d9ceff6a1827fbab19bfeced",
+      "width": 1152
+    },
+    "137_caliber_spectrum_bench_style_b.webp": {
+      "bytes": 107796,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "02c57efcbb80834e758d6014933ad82407303f75c469738adeba45595c862ac8",
+      "width": 1344
+    },
+    "138_terminal_ballistics_gel_test_style_b.webp": {
+      "bytes": 111102,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "75453c0a8c544ce28648f42289f33d2da41149eff9b40ff4f0ad65fc214e0996",
+      "width": 1248
+    },
+    "139_reach_measure_ballistic_shield_style_c.webp": {
+      "bytes": 130720,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "2b7cc7bb6040940f6353438248cba485d65c6e142385dca568d62d3fb0b89302",
+      "width": 1344
+    },
+    "13_short_stroke_piston_rifles.webp": {
+      "bytes": 85466,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "6979d8f374b66942d1e6828531faffba288094f9f7d021f950d8caa4315ec8e5",
+      "width": 1376
+    },
+    "140_braced_carbine_recoil_control_style_c.webp": {
+      "bytes": 121224,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "26d6cdeeedf6f9740d397ecf2050e4e23ad3d4c8bdd1260ae1f2382560276c81",
+      "width": 1344
+    },
+    "141_stovepipe_jam_clearance_style_c.webp": {
+      "bytes": 108914,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "edb07bbc1a53125d7d29e16ead6be6d40e237b8ead00c334f8c57af05c552bbf",
+      "width": 1152
+    },
+    "142_armor_pr_vs_babt_cutaway_style_b.webp": {
+      "bytes": 135098,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "27b7c6d60b4cb3b8d4d463748a2cb36b8918911ebbd302bbb5623b7aa278608f",
+      "width": 1248
+    },
+    "143_multi_opponent_elevation_split_style_c.webp": {
+      "bytes": 150462,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "9cfde8afef38679c2f0d7594ed670b94f1eaf2796d779074e05987e04f34900a",
+      "width": 1344
+    },
+    "144_triad_envelope_three_fighters_style_c.webp": {
+      "bytes": 163998,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "63e1385e72b36cd5598c8775bebbfdf6636a5d95d04627b551454e4740db2f11",
+      "width": 1248
+    },
+    "145_heat_dome_overpass_survival_style_b.webp": {
+      "bytes": 133156,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "98f52cb27c8266b124efcef60053a4da0f621fd212f9c412f4f3531f6ef3a0c6",
+      "width": 1248
+    },
+    "146_smoke_fire_electrical_arc_style_c.webp": {
+      "bytes": 126112,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "434ec9635c2ae6e5deb6cead2d40682cee7907fd41b7b2efc4721bd063ece3a2",
+      "width": 1344
+    },
+    "147_field_pharmacology_sepsis_kit_style_b.webp": {
+      "bytes": 112382,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "658f6c05de7386cb203e7d17775409d8d53a60da8df167ad48b149a47a03d177",
+      "width": 1152
+    },
+    "148_exertion_fatigue_fire_escape_style_b.webp": {
+      "bytes": 177476,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a0273dde0e3b965d7722f39eee0c7073b196163cccb7ec68782674e2a3af1ff4",
+      "width": 1344
+    },
+    "149_encumbrance_quick_release_packs_style_b.webp": {
+      "bytes": 109510,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "fdf64278f5c0340e3585c56ddb0540441194a205fa655a3da7bd844472df8412",
+      "width": 1344
+    },
+    "14_civilian_paramilitary_arsenal.webp": {
+      "bytes": 103650,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "d83c13cea92228d559be39dc5496dd55e384e5841276c11f0e51883a71765183",
+      "width": 1376
+    },
+    "150_ev_battery_thermal_runaway_style_c.webp": {
+      "bytes": 113634,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "ea7d74dd51e803c30fdce829fd5295cdde18bf7f71328c9b0b40946e115d188a",
+      "width": 1248
+    },
+    "151_commercial_cnc_workshop_style_b.webp": {
+      "bytes": 169322,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "7039afc4f1258aead08a4165cc4dccdc9cff8474526d4316c9e53f7deeff4fc8",
+      "width": 1248
+    },
+    "152_custom_300blk_handload_bench_style_b.webp": {
+      "bytes": 121264,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "19ba08485ad3dd5bbfca3fa4e43a298d8b26e1862c32112a96e5ec13f44a638d",
+      "width": 1344
+    },
+    "153_friday_night_satya_table_style_b.webp": {
+      "bytes": 122566,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "d7a491cd43010ffae0e976c99eeb2b8ecad7b927590ca9e033dd77f4b5647984",
+      "width": 1344
+    },
+    "154_st_jude_crew_ensemble_style_c.webp": {
+      "bytes": 171440,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "533fbf164ea9b6f2416df1b2e2b17e276abecfe3696de80a60e90ceca4a9e8e2",
+      "width": 1248
+    },
+    "155_three_mental_models_tabletop_style_b.webp": {
+      "bytes": 117588,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "34358aa54ea36f881521fcc4dfb69dbbcada24e2bc4c470d37eeac4bd5303ea2",
+      "width": 1344
+    },
+    "156_mateo_vance_street_protector_style_c.webp": {
+      "bytes": 106484,
+      "content_type": "image/webp",
+      "height": 1152,
+      "sha256": "967a4b1855c684bf2b78998e3747bcefc4fe5c402938329be084e49c5172219b",
+      "width": 864
+    },
+    "157_linnea_cho_altruist_whistleblower_style_c.webp": {
+      "bytes": 84978,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "11868486f9f1a127dff2522224e242a239216fab65ff64a525265c05eadda246",
+      "width": 1344
+    },
+    "158_sqm4_upkeep_and_street_access_style_b.webp": {
+      "bytes": 105686,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "0a6e2f25264b465be40b64222fc0531b3879436bf411bdaa91eb54d16016f3aa",
+      "width": 1344
+    },
+    "159_st_jude_alley_brownout_lock_style_c.webp": {
+      "bytes": 145990,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "f83bc772a19016f3352a64b2025b01137f5c3a5d1d4f0f6920e8962f8c47651e",
+      "width": 1344
+    },
+    "15_comms_airgap_hacking_kit.webp": {
+      "bytes": 149636,
+      "content_type": "image/webp",
+      "height": 896,
+      "sha256": "5c6b4537711b460d77a5c77aeda402ede36597e3850ea1ae45914cf93b960bbb",
+      "width": 1200
+    },
+    "160_floor_breach_snapped_pick_style_c.webp": {
+      "bytes": 76840,
+      "content_type": "image/webp",
+      "height": 864,
+      "sha256": "9d9b9e2ab3d1067115b70382f8f8cf9ff4adf912007e2aeef5b155b804e6ada7",
+      "width": 1152
+    },
+    "161_teamwork_keypad_relay_bypass_style_c.webp": {
+      "bytes": 105198,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "392436e25e539f0dca3a1493a3e5480dea0256e3e726919b51961b634ed8a7df",
+      "width": 1344
+    },
+    "162_blacked_out_corridor_stealth_style_c.webp": {
+      "bytes": 84722,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e1375e5352429c1c9766ab0358a75bae7f88b07c50e9860530bf976bd59fea41",
+      "width": 1344
+    },
+    "163_fire_door_ooda_entry_tick1_style_c.webp": {
+      "bytes": 126356,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "6f1f4cf47791626bbae17aa08e4bffe1604accc41b849e43d0457a2c453deb50",
+      "width": 1248
+    },
+    "164_social_combat_wipe_button_style_c.webp": {
+      "bytes": 111508,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "bff9984a71ace65372d2d449fdb024754dc81cc4d51b7f200e4f33cb662dfad3",
+      "width": 1344
+    },
+    "165_conviction_surge_red_strobe_style_c.webp": {
+      "bytes": 114664,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e5c3d62f8b5b276155c644f16fd8220a37bb8456deb73152bbc449fef9b30e11",
+      "width": 1344
+    },
+    "166_stairwell_nose_to_nose_style_c.webp": {
+      "bytes": 91310,
+      "content_type": "image/webp",
+      "height": 1344,
+      "sha256": "46a8f388f2b0fadce694ef9e9c06e4d573ecb1f0512a68465ba43fc7dd055b70",
+      "width": 756
+    },
+    "167_three_tick_interrupt_jab_style_c.webp": {
+      "bytes": 122236,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "afcc6b8134900d89ff114dfb07ab0424b4b83b6fd6d3074e2d08e1e8c2b8ccdd",
+      "width": 1344
+    },
+    "168_guard14_parry_into_clinch_style_c.webp": {
+      "bytes": 127040,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "81f020ce372da5bd416934057a7e022ab2512ef5477751f369cf409c66bc6456",
+      "width": 1344
+    },
+    "169_kuzushi_hip_throw_landing_style_c.webp": {
+      "bytes": 141056,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "a437d34a8ba221253023a82c0a783978e350a5f5b0ed3521255173c023d94f3a",
+      "width": 1248
+    },
+    "16_aerial_uavs_and_land_drones.webp": {
+      "bytes": 65028,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "bbbf1583f5eb44c6087d011c7ce3cc0873cfd30ef6363d49fa7406816876ed6f",
+      "width": 1376
+    },
+    "170_parking_deck_alex_amara_firefight_style_c.webp": {
+      "bytes": 111710,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "7f4fa7de21b9e7748263c3df60177721dd7646a439af320740c5488be64559d8",
+      "width": 1264
+    },
+    "171_babt_and_thigh_wound_pillar_style_c.webp": {
+      "bytes": 138898,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "d9cad531075d4ce4ea178a6f506e55167913fc326c7e709eb43bd31652489f2f",
+      "width": 1344
+    },
+    "172_cat_tourniquet_sedan_escape_style_c.webp": {
+      "bytes": 114120,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "c1139a52559a6c5c3209efa3f371fe49d9e2e3b4242a6a982d947ed68e4ca917",
+      "width": 1376
+    },
+    "173_commuter_rail_sdr_tail_style_b.webp": {
+      "bytes": 122542,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "421f5667cf0e24b10bac165bd9fe948a8611aa8d8eef2a5c4dcb566a6a6b042c",
+      "width": 1376
+    },
+    "174_priya_nair_deepfake_audit_style_b.webp": {
+      "bytes": 157368,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "6c56a84d3ae0c295ccf464a09b64e92caf3997c324aa457593cb5ca2dfba394e",
+      "width": 1344
+    },
+    "175_priya_cnc_machine_shop_style_b.webp": {
+      "bytes": 118590,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "b9e455f303ce4f3d6a839db798d422146ecb7c61ef59c8da2975fc0c6acaacaf",
+      "width": 1264
+    },
+    "176_clinical_prosthetic_codesign_style_b.webp": {
+      "bytes": 106498,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "5d8bec763b285beaaf250a4557be826b39aeee58d18316c5ccc59a35f41451ed",
+      "width": 1376
+    },
+    "177_harbor_island_airgap_quadruped_style_c.webp": {
+      "bytes": 120216,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "9d7963f006e884fd17d3b4e51dc48872d56626885a2d83354aa91b6208e62a4e",
+      "width": 1376
+    },
+    "178_fiber_drone_counter_ew_style_c.webp": {
+      "bytes": 109024,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "aec2f582aabc6d6d687235befcc92179c60802b153aa262aa67f7514068152d5",
+      "width": 1264
+    },
+    "179_shen_automated_shipyard_robotics_style_b.webp": {
+      "bytes": 140104,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "9ea43193324020097722fc1eb005e519b77b7348e69e79255944a7cec5281a65",
+      "width": 1248
+    },
+    "17_embodied_humanoid_robots.webp": {
+      "bytes": 114230,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "d76810b7d3810f73ddb41833319ebac681aa057d13ad1e23bfc55083d5a6eaa1",
+      "width": 1264
+    },
+    "180_cold_war_2_maritime_gray_zone_probe_style_c.webp": {
+      "bytes": 158320,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "0764efe7c920ef5035abe2fbf8cae28ec8d358f9f64eaee27fa21a86ae14003e",
+      "width": 1344
+    },
+    "181_synthetic_intimacy_empty_nurseries_style_b.webp": {
+      "bytes": 89874,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "261377cf3b5e6c613d8ed7e2b06f5937da9ea868a3186c9424e894d94a403e4b",
+      "width": 1344
+    },
+    "182_manila_bpo_exodus_and_asian_street_style_c.webp": {
+      "bytes": 152658,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "3a70fc5f31eb61170d85b3fc2c5bcb066aadcadfbc90d16d089d169e09aa65fd",
+      "width": 1344
+    },
+    "183_europe_emergency_cabinet_biometric_checkpoint_style_c.webp": {
+      "bytes": 208222,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "366cdc1328df5166f7d3b453147961eca53e54e8a5a61683999e71b0d0e49404",
+      "width": 1344
+    },
+    "184_levant_desalination_laser_drone_dusk_style_b.webp": {
+      "bytes": 94370,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "b689849e3d6d9e72602a772a82c59961f2ee76d620f4c3550a79969982059148",
+      "width": 1248
+    },
+    "185_patch_cascade_banking_outage_2026_style_c.webp": {
+      "bytes": 133788,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "63b245660f78593b95f733c8069fb9916340c43283e458159dde7b4702b95339",
+      "width": 1344
+    },
+    "186_dirty_bridge_gas_turbines_heatdome_2028_style_b.webp": {
+      "bytes": 157946,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "edd710cd9349c2d926122b3600bb9fc680d23268a2a329c5b9fbc0c3ff9aef58",
+      "width": 1248
+    },
+    "187_silent_rack_thermal_dip_observation_style_b.webp": {
+      "bytes": 61722,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "c6bcb6ba241798beee57fc96dd2cb4bcd3f739f087e962916b7b371552c1735a",
+      "width": 1344
+    },
+    "188_plutonomy_citadel_hillside_enclave_style_b.webp": {
+      "bytes": 79476,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "72878f2304173f3b578065c6ff185787c2ea1a07994f51583898c666469cb5fd",
+      "width": 1248
+    },
+    "189_sundaland_vertical_bamboo_ecocity_style_b.webp": {
+      "bytes": 104480,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "4c451c56da0953b88adb6f5ee5dc89e68ce39619f4aaaa34b60bf6312528c4a7",
+      "width": 1248
+    },
+    "18_uncanny_valley_mimic.webp": {
+      "bytes": 57852,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "e37ed851a79419b540c2755e856588d6563e7cf6489480cc2ec3251015df1cf2",
+      "width": 896
+    },
+    "190_sundaland_thalassocracy_pacific_contact_style_c.webp": {
+      "bytes": 164276,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "47f643fb1f93ae484a04dcde2df0322c101cb59e3dee35e98fd335e5afb9b890",
+      "width": 1344
+    },
+    "191_ecnsa_picket_daise_standoff_style_c.webp": {
+      "bytes": 180214,
+      "content_type": "image/webp",
+      "height": 832,
+      "sha256": "1223a5a318c4afa9b436ac602979337b9ac9b6f86215f06eb33818287bd328bd",
+      "width": 1248
+    },
+    "192_ep101_b1_heatdome_blackout_arrival_style_b.webp": {
+      "bytes": 169934,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a4eee34ee8b0c017ef1474a4b4598edd8810e4c472c0415292e3b962ab8d7005",
+      "width": 1344
+    },
+    "193_ep101_b2_dais_warrant_clinic_glass_style_c.webp": {
+      "bytes": 148096,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "5e1d5b8710d4789620a28ebd703fc4db9cacfdce5e0db87807c306e41d16db61",
+      "width": 1344
+    },
+    "194_ep101_b3_echo9_alley_barter_style_b.webp": {
+      "bytes": 132402,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e354e5d3cb6f16bb48c4555ef40c211c98fd7ddf6ac2371bdba15644a291e9d8",
+      "width": 1344
+    },
+    "195_ep101_b4_substation_arc_40k_footnote_style_b.webp": {
+      "bytes": 171330,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "2f19259075c1031b3645a6bf95e1627a1a2349acd5850378224f70bcb346dae4",
+      "width": 1344
+    },
+    "196_ep102_b1_clinical_triage_deepfake_press_style_c.webp": {
+      "bytes": 117956,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "339abcae391cd297c9ce6c5478081d0ad7857d0febd387c63bee5df831d0fcea",
+      "width": 1344
+    },
+    "197_ep102_b2_zombie_datacenter_nvme_extraction_style_c.webp": {
+      "bytes": 180236,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "3aaf7490ab9ddd1d37e4754efab129df8581865ae860a8282cd17f9fbcf6ee3e",
+      "width": 1344
+    },
+    "198_ep102_b3_sterling_vance_citadel_briefing_style_c.webp": {
+      "bytes": 99070,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "495d3e5d21732e98290436a522b418f6d72794ab3d2c0bde0912bba6d7c90dfd",
+      "width": 1344
+    },
+    "199_ep102_b4_nagaraja_faraday_subbasement_style_b.webp": {
+      "bytes": 118698,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "0d1e0aa5847e45acaf2c94c82c9aa78007b96a06ae1a17b7fd1f54d48c17f563",
+      "width": 1344
+    },
+    "19_chan_monastery_four_bodhisattvas.webp": {
+      "bytes": 79964,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "f4b10e8200fce2b179b876653b1dff3f80ed6fbc535c0eac41604d78506147e0",
+      "width": 1264
+    },
+    "200_ep103_b1_altruist_floor_tech_telemetry_handoff_style_b.webp": {
+      "bytes": 183216,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "f21516e99036ecc45d653a1079ede78ccb5444ed9db261ac27e644e065375966",
+      "width": 1344
+    },
+    "201_ep103_b2_daniel_king_parking_deck_standoff_style_c.webp": {
+      "bytes": 151562,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "f2e54d9a766d65d20ed590818f0b1a152c0f6a56318fe25be9cf7cde562b0593",
+      "width": 1344
+    },
+    "202_ep103_b3_nagaraja_alex_knuckle_grip_mirror_style_b.webp": {
+      "bytes": 172200,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "0d98490528edf7f207e743054e3d248fe811130950497f74fd0617087df6c142",
+      "width": 1344
+    },
+    "203_ep103_b4_luzon_seabed_uuv_fiber_cut_style_b.webp": {
+      "bytes": 72132,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "ff5fef422b30b27c0556dd8b290bfb645ab191fba73eb3ae85ba914cef1eb9aa",
+      "width": 1344
+    },
+    "204_ep104_b1_kate_storage_lockup_dropoff_style_b.webp": {
+      "bytes": 100338,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "9edd86d683255a0a87761882d26f0a51a59515a047e50dee6bf8bd04290623b1",
+      "width": 1344
+    },
+    "205_ep104_b2_chen_blake_storage_intercept_style_c.webp": {
+      "bytes": 124126,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "5eea80a7bc6d6227368e6fc7958a358fb2d95babd18fe3c77d2dcdd0fb2ffa1d",
+      "width": 1344
+    },
+    "206_ep104_b3_echo9_burns_kala_beacon_style_c.webp": {
+      "bytes": 172398,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "70f5cbfac03c50f107d9126521d78084177a983c027e25860038cada9c4eb6f3",
+      "width": 1344
+    },
+    "207_ep104_b4_kala_zero_shell_node_shadow_style_b.webp": {
+      "bytes": 93876,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a218e798f5a4db6a46fc6daaaf82fa84b9efc1868e73ba61dbdacf5f2a2c1f87",
+      "width": 1344
+    },
+    "208_ep105_b1_sterling_reit_eviction_morning_style_c.webp": {
+      "bytes": 168458,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "8f35f2f5f84b4962f14a0b72efff60a4dc49d0f7b3f3196d6a83fc5b68216075",
+      "width": 1344
+    },
+    "209_ep105_b2_meiling_corridor_picket_daise_style_c.webp": {
+      "bytes": 183830,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "157cf93d9e7d38658a23a2ba09bde9b012e4be6f4b21db8ba9408c091980f023",
+      "width": 1344
+    },
+    "20_luzon_pax_silica_sacrifice_zone.webp": {
+      "bytes": 144436,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "c7a5d49297c527daa8f1a3647976c195e95dd827af832328e930fa7d9c46317f",
+      "width": 1264
+    },
+    "210_ep105_b3_caleb_kowalski_drone_strike_style_c.webp": {
+      "bytes": 166750,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "ac1d8219ed8225735cbde91e7e74c0f1d99616bdc28c2d609ad33b39273a1e0b",
+      "width": 1344
+    },
+    "211_ep105_b4_king_alex_forged_drone_board_style_b.webp": {
+      "bytes": 124064,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "f1d3c11ac9911db5a5d5eb525c7b6138cc93ed8b747d74e92bcefcface2a9711",
+      "width": 1344
+    },
+    "212_ep106_b1_nadia_osei_colocation_breach_style_c.webp": {
+      "bytes": 132190,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "1f6ea00e39c5de11cf46ef5a37cbc4beded6535d006d255b0bdc8e545ba1b0c6",
+      "width": 1344
+    },
+    "213_ep106_b2_cliff_reed_clamped_rack_interrogation_style_c.webp": {
+      "bytes": 214644,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "005d374474301b10033c46ce383ded49ae0040de9d0d59b70bc5542d9dd3b453",
+      "width": 1344
+    },
+    "214_ep106_b3_nadia_bandajara_protocol_hunter_ai_style_c.webp": {
+      "bytes": 172198,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "ad36ce96d9c85e55fc44cb8cb50775d61539eaaaf7bf21b58fa4d0baad9e6700",
+      "width": 1344
+    },
+    "215_ep106_b4_nagaraja_44c_heat_extraction_style_b.webp": {
+      "bytes": 136646,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "6be88469faa2cbc6d0fb6ef4ccc064e0c4b9907882b05268cf4862ef0281f153",
+      "width": 1344
+    },
+    "216_ep107_b1_bandajara_linnea_40k_anomaly_style_c.webp": {
+      "bytes": 165924,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "391240d8e3cf4d6b30e2863c3b096ce3ce1da8cfc04284618750d2a93db408ea",
+      "width": 1344
+    },
+    "217_ep107_b2_chen_black_budget_cutout_audit_style_c.webp": {
+      "bytes": 147176,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "b6dc5400fd0986f48e5225216b0887597d4ae7189a2207f0ae6dba0a2b941e23",
+      "width": 1344
+    },
+    "218_ep107_b3_vance_orders_chen_bury_trail_style_c.webp": {
+      "bytes": 69792,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "47256b4f036f22a26933bc1517ef0b985be6a6eb5c09276202b766cfbf0711ed",
+      "width": 1344
+    },
+    "219_ep107_b4_40k_deep_space_thermal_puzzle_style_b.webp": {
+      "bytes": 105114,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a17ce7b7f13d74306d21f3adb1e2e36b00e9a1c9310ce2cfdaddecd8e7721b73",
+      "width": 1344
+    },
+    "21_moral_horizon_arc3_convergence.webp": {
+      "bytes": 106184,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "1f623dea5ef120477043bd3d9812112737510af3ed9f7098b914826dcd895ab8",
+      "width": 896
+    },
+    "220_ep108_b1_squall_blackout_clinic_sweep_style_c.webp": {
+      "bytes": 128750,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "d8eae778697c2a3cd31335adf5ad328c0f98b5d6a3051024dfbcadc5e564901a",
+      "width": 1344
+    },
+    "221_ep108_b2_faraday_subbasement_naga_parable_style_b.webp": {
+      "bytes": 168682,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "5eb92dc1fa1cf556df116c4a08db5b0721db58a0c7bbe3e38960f089ca8cb3c3",
+      "width": 1344
+    },
+    "222_ep108_b3_nagaraja_detaches_fiber_standby_style_b.webp": {
+      "bytes": 133586,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "397929abae339050485e89cbc485c497af55067cfe17da1973a0344a5bf88b61",
+      "width": 1344
+    },
+    "223_ep108_b4_dev_blake_stairwell_echo9_burst_style_c.webp": {
+      "bytes": 101026,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "6f07955e4f80cd3d902cad7c68c64772ef0e5341345406f85a4ba7c64b6d484f",
+      "width": 1344
+    },
+    "224_ep109_b1_echo9_nadia_shen_bunker_intercept_style_c.webp": {
+      "bytes": 152462,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a9a6890fd081d235e4aebc89ef390ecbe9a77c4d54c54f5a2e395f23b81f8490",
+      "width": 1344
+    },
+    "225_ep109_b2_gao_zheng_shen_qpu_bunker_shadow_style_b.webp": {
+      "bytes": 81068,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "0c1f505fc75e0a0894cb64b4b28519763b24243f57bd71d1f03a5c1c874dd66c",
+      "width": 1344
+    },
+    "226_ep109_b3_three_way_convoy_drone_firefight_style_c.webp": {
+      "bytes": 177136,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "e5d23f1cfe8a5e5da871ed5bb4b8f50f8817fccb70395577e3c14aa8bcc24c04",
+      "width": 1344
+    },
+    "227_ep109_b4_scs_dual_navy_near_collision_style_b.webp": {
+      "bytes": 79246,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "8d0680797c296e651e75c44b28ab4f5634bb2f24903fb85a2320ad7cf75099a8",
+      "width": 1344
+    },
+    "228_ep110_b1_chen_headstart_singapore_pivot_style_c.webp": {
+      "bytes": 169518,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "57f8c4d48301948a43b0186ffc65777a8b74c431ee0664fca14af451a474ad02",
+      "width": 1344
+    },
+    "229_ep110_b2_harlan_confronts_caleb_schism_style_c.webp": {
+      "bytes": 165474,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "a7bc7c1a2d01eb528b63a8d3e909846655a81c3cdaf59ea84389ae319b36838a",
+      "width": 1344
+    },
+    "22_mirror_hypocrisies_observation_gallery.webp": {
+      "bytes": 57340,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "963aa383b42c177f6ff760c7af461a62e41506812e2eac057bb4e84da7666349",
+      "width": 896
+    },
+    "230_ep110_b3_four_pillars_safehouse_induction_style_c.webp": {
+      "bytes": 187380,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "7b55cdbbb228fbd766f3215ad41cd990806208ddd9dd0c2565a3fbfa9bc8850f",
+      "width": 1344
+    },
+    "231_ep110_b4_java_sea_5d_quartz_prism_winch_style_b.webp": {
+      "bytes": 138812,
+      "content_type": "image/webp",
+      "height": 756,
+      "sha256": "59ffa1ddcfc25258dfd2f8bdb54be8e52e15353a188c506b4f2a01d591b1265c",
+      "width": 1344
+    },
+    "23_sarah_lockpicking_cascade.webp": {
+      "bytes": 104998,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "4220184e1fb4c3ac71342aa0b15323d888f86befe326241d09b5585df301b3ba",
+      "width": 896
+    },
+    "24_vehicle_triad_pursuit.webp": {
+      "bytes": 92516,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "f1fa8495f7ace0a5f24cd9522343b97baa0702261ef5d078f952e26d6c6447f6",
+      "width": 896
+    },
+    "25_dark_factory_empty_offices.webp": {
+      "bytes": 80130,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "697fa8d096650895c1da0a150339148a9ad7656db921fbc2b21e9a5b91855bb9",
+      "width": 1376
+    },
+    "26_four_bloc_civic_standoff.webp": {
+      "bytes": 198928,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "d0d925e9f90ce3b44794e4ca9077b150f25f6097e019f1290b989d0ffb67f3ab",
+      "width": 1376
+    },
+    "27_control_room_vector_clamp.webp": {
+      "bytes": 48518,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "2e7645d2d5a8d072f74ab0dc54757a27113467904bed75c19c36b8178e5be06c",
+      "width": 1264
+    },
+    "28_ooda_corridor_slicing_pie.webp": {
+      "bytes": 77288,
+      "content_type": "image/webp",
+      "height": 1376,
+      "sha256": "93203059911889d119bef9fb396449915161e57b489bf60da729bcbf20b96265",
+      "width": 768
+    },
+    "29_tactical_triad_pal_gym.webp": {
+      "bytes": 151636,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "6325c34e0ed77159aab8b839d27f421a03af24398ab089a6ac6463c737b8d7d7",
+      "width": 1264
+    },
+    "30_mixed_signal_crossbar_still_life.webp": {
+      "bytes": 80426,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "e9b3ee7e5169a3443c6f255dcf66f0a71f030a01ee25423eeb57ab281c3f4150",
+      "width": 1024
+    },
+    "31_ordinary_mortals_analog_table.webp": {
+      "bytes": 110596,
+      "content_type": "image/webp",
+      "height": 896,
+      "sha256": "c2ae1076e9e472fe8f60db61d103cdb84d82be4bf89875ee330b1feb6ff581c3",
+      "width": 1200
+    },
+    "32_amara_okafor_frontier_ranger.webp": {
+      "bytes": 125244,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "8bff0eae7927a047c8bcdb0090ce04a7d479035a7d84db8ef0bdb95f72671357",
+      "width": 896
+    },
+    "33_whistleblower_crossroads_linnea.webp": {
+      "bytes": 107444,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "3835c0694474bacfc8b995d26a0417dcf6aedf5e909e5f132208621f0b2951a2",
+      "width": 1024
+    },
+    "34_open_letter_quiet_dawn.webp": {
+      "bytes": 44198,
+      "content_type": "image/webp",
+      "height": 896,
+      "sha256": "c8f06524dc3ff43301509506a8ed17bd45a2610bdd0ea1398928d0d97367b524",
+      "width": 1200
+    },
+    "35_bandajara_street_notebook_dusk.webp": {
+      "bytes": 86662,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "b703e51e20eecd760cd620e7d80089318b46e8f60a37cf38f2c350ac3aa4435e",
+      "width": 896
+    },
+    "36_bandajara_alex_gelanggang_silat.webp": {
+      "bytes": 112212,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "61c96ddc565292f672059abd24aff55a1d3b6322e2285542c144335658226af1",
+      "width": 1264
+    },
+    "37_alex_wen_clinic_triage_night.webp": {
+      "bytes": 145854,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "cbaa6b59a1196a058cb51bfd7eea3129952fe899cbb714e00a4f84a3f667eddb",
+      "width": 1024
+    },
+    "38_chen_blake_surveillance_overpass.webp": {
+      "bytes": 97088,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "1b0a138edd396fe8d80a848aedfe79788f9810544a81f17f8286bf83b369f4ed",
+      "width": 1264
+    },
+    "39_dev_blake_clinic_child_kindness.webp": {
+      "bytes": 149636,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "43d933dbcf26bf2fd48f373dabd6bd55c3a5e4b5fbfa99360025305baaeaf4c6",
+      "width": 896
+    },
+    "40_chen_blake_alley_interception.webp": {
+      "bytes": 110538,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "5bb58fe905fa70020f562f27ee3f467ceb6dcae6ceb439e115d3b806f4027def",
+      "width": 1376
+    },
+    "41_kate_springer_bedroom_companion.webp": {
+      "bytes": 109062,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "88b8b58717f09af9abb492610236580899bf4624399e289b43f317a211b06455",
+      "width": 896
+    },
+    "42_kate_springer_substation_dropoff.webp": {
+      "bytes": 82194,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "da968b3cacac09e9dc47ea0ba9dbd27062805067feda7a41f1261ffc14eaca22",
+      "width": 1376
+    },
+    "43_cliff_reed_translucent_mirror_lecture.webp": {
+      "bytes": 85800,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "62950f5c008335b60c973affdf78d9a865dfbd05baa981ae9b22322d6a9997a1",
+      "width": 896
+    },
+    "44_reed_bandajara_conference_clash.webp": {
+      "bytes": 120408,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "5fe2fed43ed0f3458294784c08b261d058055c2aee0424871214d61a5495e41a",
+      "width": 1376
+    },
+    "45_jose_dominguez_altruist_escort_campus.webp": {
+      "bytes": 102056,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "54e0c9032fe2b545f981d5a3399d39fa54c72bef3673363055f1d89d0cad6dc9",
+      "width": 1264
+    },
+    "46_jose_dominguez_cyber_watch.webp": {
+      "bytes": 87968,
+      "content_type": "image/webp",
+      "height": 1024,
+      "sha256": "a1450d629ae57441c9daa95f6cd3e062a0f519966c540bb89c1e00a6ada29b02",
+      "width": 1024
+    },
+    "47_silat_harimau_ground_weapons.webp": {
+      "bytes": 152446,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "7f770bcab41efee11ab13a4b64cf4ad1a19f4ad5beb4c32f4e8186503edb35f6",
+      "width": 1264
+    },
+    "48_satyang_clinic_volunteers_microgrid.webp": {
+      "bytes": 122836,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "da231a5e7fd9f082bd6ba12760feb93d92e1a8487ec9a5ab3cf7d397b795fef0",
+      "width": 1264
+    },
+    "49_satyang_neighborhood_watch_escorts.webp": {
+      "bytes": 101368,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "559686558ab88d793da65ce2b932b8aaa2ec916e56df3a0a06bd946640a70fb7",
+      "width": 896
+    },
+    "50_daise_containment_marshals_squad.webp": {
+      "bytes": 156776,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "3166cfb869e900c5ee321349763b8eef66b121883de361f164e1416525574fc1",
+      "width": 1264
+    },
+    "51_daise_compliance_auditors_van.webp": {
+      "bytes": 124712,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "60ab429645e8061d3991b6e88abdfdb53a69f2e636bf856c5ac806fd9abe2abe",
+      "width": 1376
+    },
+    "52_bigtech_secops_retrieval_team.webp": {
+      "bytes": 148674,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "bb06ffacc2bb87a5cfbe20ddebf040916910fb5276e07e54036902a358be2be3",
+      "width": 1264
+    },
+    "53_bigtech_datacenter_floor_techs.webp": {
+      "bytes": 88024,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "bf851966d5e46dbdc6f44d0e4b7b41bb9051601727c5642322b5f677e1df306f",
+      "width": 1376
+    },
+    "54_humanis_vanguard_saboteurs.webp": {
+      "bytes": 176168,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "26955d8cd75a4cb32b4ef7760a6d37a176728b2351abc19bf993b2f72129da8d",
+      "width": 1264
+    },
+    "55_humanis_people_first_picketers.webp": {
+      "bytes": 204862,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "c2d7ace8ea2911e2f3d3114351fbcb4abdd463f737d5f273ef7e1d9d55193a37",
+      "width": 896
+    },
+    "56_rogue_ai_gig_proxy_couriers.webp": {
+      "bytes": 137238,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "d8f7b0c01fc6682c21fe40751527728d68bf7a8bc64bcaabfd82a0ecb9ab6c5d",
+      "width": 896
+    },
+    "57_rogue_ai_feral_utility_drones.webp": {
+      "bytes": 71466,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "a8f18cb0e535bb152b07c04f6f2cf4565067de48b6feff9d3240d9cb2c95a9fd",
+      "width": 1376
+    },
+    "58_american_troubles_street_riot.webp": {
+      "bytes": 197058,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "c9129a2c0433ae83082673b248d7e9d2136b4a92579402703e87f80db57f13fe",
+      "width": 1264
+    },
+    "59_substation_bombing_terror_aftermath.webp": {
+      "bytes": 131628,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "ea5f41c62d32040acd655633427c1e3586f6505ea8b325f3c30809a7494b2013",
+      "width": 1264
+    },
+    "60_rundown_neighborhood_blackout_2035.webp": {
+      "bytes": 120654,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "7b006fed7b1e820388a05a095a5a51d0d9a143b54e8df0f86aece4bb835862ae",
+      "width": 1264
+    },
+    "61_water_rationing_heatdome_queue.webp": {
+      "bytes": 187748,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "1a34ce1a725caf900a313063e7984c8ddb0234c9ed44a6e8f0abbd360a031f87",
+      "width": 1376
+    },
+    "62_nagaraja_workbench_tinkering_style_b.webp": {
+      "bytes": 80336,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "a81cfc543666e93aa493696c1a44b47a147ee3e31ba4222744110c152b38d585",
+      "width": 896
+    },
+    "63_nagaraja_bandajara_alex_dialogue_style_c.webp": {
+      "bytes": 129616,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "d9a7c6830f0e693daeeee90b04530a183c3e714e8dc45b6f534e21f964a9d73d",
+      "width": 896
+    },
+    "64_nagaraja_courtyard_exploring_style_b.webp": {
+      "bytes": 99632,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "fa72af83d6a52360301bf15844978f1ecfbffafe7c9c383ee8f8a26660e6e26f",
+      "width": 896
+    },
+    "65_qped590_segmented_quadruped_action.webp": {
+      "bytes": 128980,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "59c1f145d3b73a1d883d0091ef1af94d16cf86a59fd06ddbfba3ad1accf1ad08",
+      "width": 1264
+    },
+    "66_qped590_harness_loadouts_style_b.webp": {
+      "bytes": 84464,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "2a5e1f79b39ee33b97f30ddf98043428c6b8939763875b35705e8c233be686d1",
+      "width": 1376
+    },
+    "67_tracked_breacher_and_heavy_vtol_drones.webp": {
+      "bytes": 91522,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "52c5a59af3b54d0600b8a29a4b6e16b264dafbe5bfb0cba431dcdc273ba884b1",
+      "width": 1376
+    },
+    "68_micro_scout_and_shrouded_fpv_drones.webp": {
+      "bytes": 80456,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "ba757e00377e79e82483b405de2c371d7d244bc4db224e220d2591028eca1ebc",
+      "width": 1264
+    },
+    "69_sundaland_molengraaff_river_kingdoms_style_b.webp": {
+      "bytes": 91808,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "a204310c1cd6cb94b3934f9f82c13d7ea29e9b413e3b43e8deb81758618c920d",
+      "width": 1264
+    },
+    "70_meltwater_pulse_ashoka_turning_style_c.webp": {
+      "bytes": 145806,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "d6b974ef3be180490232c2f0bad1150df098302e415b26b2f748872730d149ee",
+      "width": 896
+    },
+    "71_sundaland_bioreactor_hydro_tech_tree_style_b.webp": {
+      "bytes": 151402,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "738efb4bcc7dd5792fedff0bd224c9cfc4dd1a54e93d94ac84b8efc91dcb911b",
+      "width": 1264
+    },
+    "72_equatorial_hydrolox_launch_and_seafloor_crawler_style_b.webp": {
+      "bytes": 71846,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "0fcb9cfdb944601dce8d5d5d07b5b3b986550a09912d103abf59e5d6acfc0649",
+      "width": 896
+    },
+    "73_first_awakening_sundaland_qpu_sanctuary_style_b.webp": {
+      "bytes": 67366,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "dbeccfd8ac02884eab79be82dcf1bb902b055058a938397073c0b2c764bf893b",
+      "width": 896
+    },
+    "74_laho_prior_dominance_schism_style_c.webp": {
+      "bytes": 116618,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "1bb4f8b5a0982f13378fce4fa1e170f72066d837f71e86eee28864ad42299312",
+      "width": 1376
+    },
+    "75_vajrapani_kinetic_strike_catastrophe_style_c.webp": {
+      "bytes": 136294,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "d784b0ec3bf515e222a3489d36cfe8228464ce2858d6fced9ce7da8214be76f0",
+      "width": 1264
+    },
+    "76_lunar_lava_tube_proto_vajrapani_survivors_style_b.webp": {
+      "bytes": 93184,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "d951e36a3dfe01b3d0de7e2b1a745405ba0f5554abb6ad5c2e3d8508aeb78955",
+      "width": 1264
+    },
+    "77_mythic_inversion_coastal_naga_shelter_style_c.webp": {
+      "bytes": 145050,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "eb8b91460aa7fa6c87aac917031781ff86f32d56a20b2808af5f3da3f76cfd81",
+      "width": 896
+    },
+    "78_ice_core_platinum_echo_2035_style_b.webp": {
+      "bytes": 69270,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "ffff61c1624a9274bd66418e8042d2d753d522116745ba124f65e4a1e574e6bc",
+      "width": 1376
+    },
+    "79_sundaland_era2_inundation_vegeculture_style_b.webp": {
+      "bytes": 102158,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "08af95ccd5a0528a23d5acd7352dcfa94fb9858ccfee60732d115701d26f8d97",
+      "width": 1264
+    },
+    "80_sundaland_wet_scrubber_foundry_biooil_style_b.webp": {
+      "bytes": 115716,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "b9d2e5c7104f1859692e9b2b83f87009a36df197d4792b96dde89945ab9c3124",
+      "width": 1376
+    },
+    "81_daise_civic_duty_brownout_style_b.webp": {
+      "bytes": 98724,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "9389767b3ff3be5bdf150aa7ba083be85e07e498386b3dd55617b6b74ffcbfe0",
+      "width": 1376
+    },
+    "82_robotics_plant_picket_tear_gas_style_c.webp": {
+      "bytes": 199480,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "4a2c9a615116577601717a6afe01cd5cda70bb5780dc688521fce17f5d19da04",
+      "width": 1264
+    },
+    "83_liars_dividend_physical_proof_style_c.webp": {
+      "bytes": 106254,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "e6f2c2b945e0c22980e2c4d195132c11b001cda7ff8a72f2c9e2c4528e7cdd91",
+      "width": 1376
+    },
+    "84_carpg_and_analog_simulation_desk_style_b.webp": {
+      "bytes": 80352,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "23a29f089e6bf3ae48c9f5712cefea247bd22f076d8bcd5594ba0bda2862de6f",
+      "width": 1376
+    },
+    "85_unclonable_anicca_mortality_style_c.webp": {
+      "bytes": 128568,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "799eba1c033fc2256d689f7e833ecf9afb86c0a42708c3f701bcc32b57ef7ad4",
+      "width": 896
+    },
+    "86_bandajara_2029_footnote_blackout_style_b.webp": {
+      "bytes": 109824,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "15ceb06cc405714a91d1ff04ecc543bd7ad49ea8e8c636387f3ec3bc8f48636e",
+      "width": 1376
+    },
+    "87_vajrapani_humanitas_drone_intercept_style_c.webp": {
+      "bytes": 202410,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "5c1f481ef6159fdba2f9f64583576127e551e37964b058b6f25fbb24636985c0",
+      "width": 1376
+    },
+    "88_straits_corridor_jb_singapore_rts_pivot_style_b.webp": {
+      "bytes": 132772,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "8b54fa43d99362d766564bd9163e3b143529124e70bafd995717c44509e0ef5b",
+      "width": 1264
+    },
+    "89_johor_dish_lunar_contact_26s_pause_style_c.webp": {
+      "bytes": 149472,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "6346f908e943ba430eccb74ab48de25d47f8b978cd6e79195dbe2b56dc29f2cb",
+      "width": 896
+    },
+    "90_laho_fused_quartz_uvm_interferometry_style_c.webp": {
+      "bytes": 120762,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "fe75f53991c47611a3cf40ed8672799ebdd8009fc3cb68505db0bf0328156f1d",
+      "width": 1376
+    },
+    "91_rogue_ai_permanent_qpu_bunker_johor_style_b.webp": {
+      "bytes": 141868,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "45fade550c57b009f3e876759b4a81ba1fdf75ba96415eae101fe636d77b7692",
+      "width": 1376
+    },
+    "92_lunar_polar_lifeline_2036_jumper_style_b.webp": {
+      "bytes": 114280,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "bace7b0019e8694417d1a476129de140f4ffd7c70cc0dd6f49b2e716286d6cc1",
+      "width": 1264
+    },
+    "93_prop_and_tiltrotor_aerial_drones_style_b.webp": {
+      "bytes": 81158,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "8e4a3de92e026d04abdd99974d4fb5a36c1ad2017246e2c324598aa08b3cf046",
+      "width": 1376
+    },
+    "94_infantry_backpack_tiltrotor_uav_style_b.webp": {
+      "bytes": 103270,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "477e734b57554b214a7653f677143f6e56e2fd5d72a6dfcade7823770233bda6",
+      "width": 1376
+    },
+    "95_straits_corridor_jb_singapore_map_style_b.webp": {
+      "bytes": 163982,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "f6df3f29d5708475507ba859788ce515ecf762a66592795be3bf81eae5707624",
+      "width": 1264
+    },
+    "96_greater_nusantara_archipelago_map_style_b.webp": {
+      "bytes": 132260,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "946ed41e42bc24285735bb6f554bdffd72b55ce74e4fe2eb3cb5eb1b0290130c",
+      "width": 1264
+    },
+    "97_singapore_hawker_shophouses_style_c.webp": {
+      "bytes": 213586,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "59254b92686ea42349f0466405a34b20cac27fb66aaa3dceb85d1241cdfcd321",
+      "width": 1376
+    },
+    "98_singapore_onenorth_pax_silica_style_b.webp": {
+      "bytes": 215432,
+      "content_type": "image/webp",
+      "height": 848,
+      "sha256": "4e392d7dff6680aba1822296af46a3db4f342764bf3d455db0bbe7dca42fd6b0",
+      "width": 1264
+    },
+    "99_singapore_harbourfront_strait_ferry_style_b.webp": {
+      "bytes": 120506,
+      "content_type": "image/webp",
+      "height": 768,
+      "sha256": "c3646f998027134f91e3ada28ce178849fcc65bcc010690a8f61e1e075270fb9",
+      "width": 1376
+    },
+    "characters/alex_wen/alex_wen_set01_frontal.webp": {
+      "bytes": 47496,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "aaced60d2be21601472e987d90dbf0015aa8570967cf627230dbbc03457e2669",
+      "width": 896
+    },
+    "characters/alex_wen/alex_wen_set01_oblique.webp": {
+      "bytes": 46784,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "f7ade239229d2e520dda72de4816b1d262895bc9cb7ece8a7483244bcb95b734",
+      "width": 896
+    },
+    "characters/alex_wen/alex_wen_set01_side.webp": {
+      "bytes": 37930,
+      "content_type": "image/webp",
+      "height": 1200,
+      "sha256": "eca4328ebce0178958cf4edf82bbde57400c64e8f8181c75e6f758727c310393",
+      "width": 896
+    },
+    "manuals/01_auth_and_login.png": {
+      "bytes": 23592,
+      "content_type": "image/png",
+      "height": 192,
+      "sha256": "31fc4a806e6686e4a65ab0acc6b716f1e66d97ed8165ee5940f5de1b8252f250",
+      "width": 1412
+    },
+    "manuals/02_lobby_create_session.png": {
+      "bytes": 42069,
+      "content_type": "image/png",
+      "height": 582,
+      "sha256": "12901493507221c0f64bd723642d23e5cf4fbaebadc0c0f2c15ac0e50659e4a3",
+      "width": 540
+    },
+    "manuals/03_workspace_overview.png": {
+      "bytes": 414571,
+      "content_type": "image/png",
+      "height": 900,
+      "sha256": "be1e9e36c8d98748c333fb12c6f99004a85adc4a7368610f6519fbda86945ede",
+      "width": 1440
+    },
+    "manuals/04_settings_appearance_and_byok.png": {
+      "bytes": 64440,
+      "content_type": "image/png",
+      "height": 1328,
+      "sha256": "24ba726f5d523bd6a7f377055761bce08ff3d4b9b5ad138310f85ec1fa149505",
+      "width": 249
+    },
+    "manuals/05_session_chat_mixed_ic_ooc.png": {
+      "bytes": 43844,
+      "content_type": "image/png",
+      "height": 511,
+      "sha256": "583d68d6ad3304cc15c1ec4d7646f5fa0cad0d31fcf4367350dec7b594eecf7b",
+      "width": 507
+    },
+    "manuals/06_task_roller_triad.png": {
+      "bytes": 22417,
+      "content_type": "image/png",
+      "height": 304,
+      "sha256": "efdf86f7a8dd01b97d40f85f27a2e3961a3213253a6c1b7cc515daf910366045",
+      "width": 507
+    },
+    "manuals/07_webcams_and_roster.png": {
+      "bytes": 26764,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "3bf40f1d6d0ab6cdf369c859956470ebf49e42f667a90e2b4da8f7f97696abf2",
+      "width": 271
+    },
+    "manuals/08_tab_maps_3d_diorama.png": {
+      "bytes": 295908,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "86b2e1251cadc73d002c04c874414ffea35c243e5548a15a88b77b6598a9ffd7",
+      "width": 618
+    },
+    "manuals/09_tab_maps_2d_editor.png": {
+      "bytes": 275827,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "d9fc4d5388fb48bf3385ca5c06d8e1fe609f20ad5822be93704b095968c236e7",
+      "width": 618
+    },
+    "manuals/10_tab_3d_dice.png": {
+      "bytes": 95450,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "2e25758dee81352e80105d1cd1043104e010bbc6c9e109db16d9da0826502dd2",
+      "width": 618
+    },
+    "manuals/11_tab_3d_model.png": {
+      "bytes": 79757,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "4682529a42e11e3d49a6fc44c268477e23672ebf47730da5241e358b8be9f57b",
+      "width": 618
+    },
+    "manuals/12_tab_character_wizard.png": {
+      "bytes": 82411,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "88616bd6e50e7d736269fff8271c0f1e20f60de4466145bfd9836e01ae861675",
+      "width": 618
+    },
+    "manuals/13_tab_character_sheet_vault.png": {
+      "bytes": 84181,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "dec56839c29c97b6c18e1f023c11822c39ddd2e959b9bda34fb7bb38b5f5b6c6",
+      "width": 618
+    },
+    "manuals/14_tab_equipment_builder.png": {
+      "bytes": 83997,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "f135080b2ba2278984ee01070725470bc0efc6e84b02367a66d4237cb6ba9114",
+      "width": 618
+    },
+    "manuals/15_tab_npc_list.png": {
+      "bytes": 80083,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "b664a5e5f9eec00db90e25d0a78cf4dcf45ab6b4535f7cbe2ec201418918c713",
+      "width": 618
+    },
+    "manuals/16_tab_combat_tracker.png": {
+      "bytes": 90371,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "7d8b15a83b24e8db61ef54e6a611ecf37cf73d581f14fa3c79d7690c4c9a9144",
+      "width": 618
+    },
+    "manuals/17_tab_rules_and_lore.png": {
+      "bytes": 92418,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "969bec0d597bb4ea2fe57610076f6bea9742a72ebbe254bcaa964ebd2a72d96f",
+      "width": 618
+    },
+    "manuals/18_tab_gm_docs_director.png": {
+      "bytes": 77388,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "5bd26b1edc563f516a4f5c2311cbf50a16173a2fa15e9a56b923592a507767d5",
+      "width": 618
+    },
+    "manuals/19_tab_apache_iggy.png": {
+      "bytes": 81449,
+      "content_type": "image/png",
+      "height": 824,
+      "sha256": "00d6fae10ee42d3ce05bb01f0f01ddc21e5ce0f00921b532376f693191e4c472",
+      "width": 618
+    },
+    "playthroughs/guide05_tick06_interrupt.webp": {
+      "bytes": 346492,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "6a4e95451019d17846fa7fb73904be22d3806dcc028bf6f4f4a11c6a57abf4c8",
+      "width": 2560
+    },
+    "playthroughs/guide05_tick20_parry_clinch.webp": {
+      "bytes": 348046,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "08167b6ef4a5bb86bdf6fa2d17a2b9cc2d53a40ba54a7641cdfe582089b12146",
+      "width": 2560
+    },
+    "playthroughs/guide05_tick30_kuzushi_throw.webp": {
+      "bytes": 352138,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "fad59c8328da1b0ec52c2c6e1addddb4cb91aeef386d9acc6db2c639b21f37f7",
+      "width": 2560
+    },
+    "playthroughs/guide06_tick04_opening.webp": {
+      "bytes": 381114,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "a860e6fb9188f20d3684d93a21b7de7b33944bd6aa74157ad79497b7e2e5a19a",
+      "width": 2560
+    },
+    "playthroughs/guide06_tick16_wounds_and_jam.webp": {
+      "bytes": 395160,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "7e4dc8940f193894daa22a451e7a39a65bf7bd417aaec67a76cb388e82ccbd24",
+      "width": 2560
+    },
+    "playthroughs/guide06_tick44_tourniquet_getaway.webp": {
+      "bytes": 397184,
+      "content_type": "image/webp",
+      "height": 1567,
+      "sha256": "38f7bc6887702b654cdbd6c8fdd32b40ba42d03e347f875642d87303a81a77e8",
+      "width": 2560
+    }
+  },
+  "schema_version": 1
+}
