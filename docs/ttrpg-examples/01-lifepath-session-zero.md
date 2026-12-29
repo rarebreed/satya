@@ -105,7 +105,7 @@ And players *always* keep agency over their own characters. These scores simply 
 
 ### 3.1 Sam Builds Mateo Vance (`Working Poor` $\to$ Age-15 Dropout $\to$ Enforcer)
 
-![Mateo Vance — Street-smart ex-syndicate enforcer turned Satyang Vajrapani protector leaning beside an urban overpass pillar](../assets/156_mateo_vance_street_protector_style_c.jpg)
+![Mateo Vance — Street-smart ex-syndicate enforcer turned Satyang Vajrapani protector leaning beside an urban overpass pillar](../assets/156_mateo_vance_street_protector_style_c.webp)
 
 Sam wants Mateo to be a sharp kid from a tough neighborhood who never got a fair shot at college.
 
@@ -166,7 +166,7 @@ Maya draws a crisp line under Mateo's math column:
 
 ### 3.2 Elena Builds Linnea Cho (`Middle Class` $\to$ *Altruist* $\to$ Whistleblower)
 
-![Linnea Cho at Altruist — Slipping a copper-wrapped air-gapped micro-drive into her coat pocket beside flat-panel monitors](../assets/157_linnea_cho_altruist_whistleblower_style_c.jpg)
+![Linnea Cho at Altruist — Slipping a copper-wrapped air-gapped micro-drive into her coat pocket beside flat-panel monitors](../assets/157_linnea_cho_altruist_whistleblower_style_c.webp)
 
 Elena builds a character who had every academic door open—and chose to slam her own career shut rather than stay quiet.
 
@@ -200,7 +200,7 @@ Devon raises an eyebrow. "Wait—Amara grew up in a rural village and stopped fo
 
 ## 4. Living in 2035: `SQM` Upkeep, `[Access]` Procurement & `Heat`
 
-![SQM 4 Upkeep & Street Access — Cash envelope, utility bills, steel ledger box, and padlocked surplus cabinet inside a quiet Seattle corner-shop backroom](../assets/158_sqm4_upkeep_and_street_access_style_b.jpg)
+![SQM 4 Upkeep & Street Access — Cash envelope, utility bills, steel ledger box, and padlocked surplus cabinet inside a quiet Seattle corner-shop backroom](../assets/158_sqm4_upkeep_and_street_access_style_b.webp)
 
 With character sheets finished, Sam checks his loadout notes. "I've got `\$2,400` in cash from my Wealth `4` hustler tier. Can Mateo walk down to a sporting-goods shop and pick up a suppressed `5.56mm` M4A1 carbine (`\$1,850`) before tonight?"
 

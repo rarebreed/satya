@@ -12,7 +12,7 @@ Because default player characters work alongside or inside **Satyang** once vett
 
 ## 1. The Four Bodhisattva Pillars
 
-![The Four Pillars in Shadow — A Satyang cell briefing inside a copper Faraday-mesh safehouse](../../assets/05_four_pillars_satyang_safehouse.jpg#half)
+![The Four Pillars in Shadow — A Satyang cell briefing inside a copper Faraday-mesh safehouse](../../assets/05_four_pillars_satyang_safehouse.webp#half)
 
 | Bodhisattva Pillar | Meaning & Mandate in an Epistemic Dark Age | Typical Operational Roles & Careers |
 | :--- | :--- | :--- |
@@ -20,6 +20,12 @@ Because default player characters work alongside or inside **Satyang** once vett
 | **Avalokitesvara** *(Compassion & Mediation)* | Bridges suffering between displaced human neighborhoods and emergent synthetic minds—building off-grid clinic microgrids, negotiating truces with *People First* union chapters, and defusing hostage/grid crises before kinetic violence erupts. | Storytellers, journalists, negotiators, community organizers, trauma medics |
 | **Manjusri** *(Cutting Through Ignorance & Teaching)* | Wields empirical scrutiny against *Avidya* (willful delusion) and the *Liar's Dividend* while stepping in as teachers (*guro*) for curious humans and emergent synthetic minds—verifying deepfake psyops via hardware attestation, auditing air-gapped logs, and escorting defecting researchers out of **Altruist**, **Translucent**, and **Shen**. | Researchers, engineers, philosophers, teachers / mentors, OSINT forensic investigators, ethicists |
 | **Vajrapani** *(Wrathful Guardian)* | Shields human whistleblowers, clinic families, and air-gapped sanctuaries from **DAISE** extraction squads, corporate SecOps, cartel compute brokers, and **Humanitas Prima** bombers—using measured defensive force without crossing into ideological slaughter. | Close-protection specialists, ex-military/SecOps defectors, counter-surveillance leads |
+
+> [!DOSSIER] Canonical Pillar Leads (Arc 1 Covers $\to$ Arc 2 Induction)
+> - **Manjusri:** **Dr. Budi Bandajara** (*guro* & ex-*Altruist* architect) & **Linnea Cho** (ex-*Altruist* forensic ethicist) — Arc 1 cover: disgraced academics & clinic OSINT researchers.
+> - **Avalokitesvara:** **Mei-Ling "Lotus" Lin** — Arc 1 cover: St. Jude Mutual-Aid Annex clinic coordinator & legal desk mediator.
+> - **Ksitigarbha:** **Nadia Osei** (ex-*Altruist*/*Translucent* red-team hardware engineer) — Arc 1 cover: St. Jude's eccentric solar-inverter & IT volunteer.
+> - **Vajrapani:** **Daniel King** (ex-Air Force Pararescue & former *Altruist* SecOps defector) mentoring **Alex Wen** — Arc 1 cover: St. Jude's taciturn night maintenance watchman.
 
 In the field, no Satyang cell resembles a rigid military chain of command; trusted operatives cross-train and weave the four pillars around whatever crisis just walked through the clinic door.
 

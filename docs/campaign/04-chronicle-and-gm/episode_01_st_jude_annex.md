@@ -19,13 +19,13 @@
 
 ## 2. Starter Scenario: *Cold Storage at St. Jude Annex* (`awakened_ep1_st_jude_seed`)
 
-![Warrant at St. Jude Annex — Mei-Ling Lin holding the clinic threshold against DAISE Agent Marcus Chen](../../assets/03_warrant_at_st_jude_annex.jpg#full)
+![Warrant at St. Jude Annex — Mei-Ling Lin holding the clinic threshold against DAISE Agent Marcus Chen](../../assets/03_warrant_at_st_jude_annex.webp#full)
 
 **Setting Hook**: Rain lashes a darkened city block outside **St. Jude Mutual-Aid Annex**, a neighborhood health clinic and displaced-worker legal desk running off scavenged solar batteries and quiet **Satyang** community funds. Rolling municipal brownouts, simmering anger over white-collar layoffs, and a fortified autonomous courier depot two blocks away have turned the neighborhood into a tinderbox—and over the course of one evening, all five power blocs collide on the clinic's stoop.
 
 ### Starter Cast & `9`-Trait Social Combat Wedges (`data/npcs/awakened_npcs.toml`)
 
-![Blackout Clinic Triage — Alex Wen stabilizing an injured neighbor by emergency worklamp inside St. Jude Annex](../../assets/37_alex_wen_clinic_triage_night.jpg#quarter-right)
+![Blackout Clinic Triage — Alex Wen stabilizing an injured neighbor by emergency worklamp inside St. Jude Annex](../../assets/37_alex_wen_clinic_triage_night.webp#quarter-right)
 
 Every starter NPC carries a built-in **Dual-Psyche Wedge** ([Psyche, Morale & Social Combat](../../ttrpg/04-psyche-and-social/psyche_morale_and_social_combat.md)). Rather than treating persuasion as a flat charisma roll, the GM rewards players who read an NPC's motives (`INS`/`ITU` *Empathy*) and pit two conflicting traits inside that NPC's own nature against one another to inflict **Cognitive Dissonance**:
 
@@ -43,7 +43,7 @@ Every starter NPC carries a built-in **Dual-Psyche Wedge** ([Psyche, Morale & So
 
 ### Five Non-Railroaded Scenario Beats (`config/campaign.toml`)
 
-![Twilight Alley Interception — Alex Wen holding the St. Jude rear door against DAISE partners Marcus Chen and Dev Blake](../../assets/40_chen_blake_alley_interception.jpg#half)
+![Twilight Alley Interception — Alex Wen holding the St. Jude rear door against DAISE partners Marcus Chen and Dev Blake](../../assets/40_chen_blake_alley_interception.webp#half)
 
 These five beats map converging pressure fronts closing around the clinic block—not a scripted railroad. Players can split up, stall at the threshold, slip out the service door, broker quiet deals in the dark, or walk straight into the storm in whatever order their nerve allows.
 

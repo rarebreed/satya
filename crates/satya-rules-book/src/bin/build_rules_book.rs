@@ -47,14 +47,26 @@ fn rewrite_chapter_links(rendered_html: &str) -> String {
     }
     for (src, dst) in [
         ("README.md", "index.html"),
-        ("01-lifepath-session-zero.md", "01_lifepath_session_zero.html"),
-        ("02-cascading-dice-and-tasks.md", "02_cascading_dice_and_tasks.html"),
-        ("03-ooda-clock-and-stealth.md", "03_ooda_clock_and_stealth.html"),
+        (
+            "01-lifepath-session-zero.md",
+            "01_lifepath_session_zero.html",
+        ),
+        (
+            "02-cascading-dice-and-tasks.md",
+            "02_cascading_dice_and_tasks.html",
+        ),
+        (
+            "03-ooda-clock-and-stealth.md",
+            "03_ooda_clock_and_stealth.html",
+        ),
         (
             "04-psyche-morale-and-social-combat.md",
             "04_psyche_morale_and_social_combat.html",
         ),
-        ("05-melee-and-tactical-triad.md", "05_melee_and_tactical_triad.html"),
+        (
+            "05-melee-and-tactical-triad.md",
+            "05_melee_and_tactical_triad.html",
+        ),
         (
             "06-firefights-trauma-and-survival.md",
             "06_firefights_trauma_and_survival.html",

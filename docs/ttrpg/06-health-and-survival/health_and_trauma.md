@@ -79,7 +79,7 @@ When a melee strike, projectile, or shrapnel fragment hits a target, **where** i
 
 ## 2. Physical Short-Term Damage: Fatigue, Exertion & Asphyxiation
 
-![Exertion, Fatigue & Breath Recovery — Exhausted runner braced on a steel fire escape landing in cold morning vapor after a hard sprint](../../assets/148_exertion_fatigue_fire_escape_style_b.jpg#half)
+![Exertion, Fatigue & Breath Recovery — Exhausted runner braced on a steel fire escape landing in cold morning vapor after a hard sprint](../../assets/148_exertion_fatigue_fire_escape_style_b.webp#half)
 
 Short-term physical damage represents reversible metabolic exhaustion, lactic acid accumulation, and oxygen debt that degrade performance within minutes or seconds, but recover with rest, hydration, and breath without requiring surgical intervention.
 
@@ -121,7 +121,7 @@ $$\text{Fatigue Threshold (FT)} = \text{FIT} + \left\lfloor \frac{\text{DIS}}{2}
 
 ## 3. Physical Long-Term Damage: Broken Bones, Hemorrhaging & Shock
 
-![Zero Hit Points: Parking-Deck Triage — Behind-armor blunt impact and emergency windlass tourniquet under fire](../../assets/08_zero_hp_parking_deck_triage.jpg#quarter)
+![Zero Hit Points: Parking-Deck Triage — Behind-armor blunt impact and emergency windlass tourniquet under fire](../../assets/08_zero_hp_parking_deck_triage.webp#quarter)
 
 Long-term physical trauma damages the body's structural skeleton, musculature, vasculature, and organs. Unlike Fatigue, structural wounds do not vanish after a short rest; they require medical stabilization, surgery, and weeks or months of biological healing.
 
@@ -233,7 +233,7 @@ When a character suffers a catastrophic failure on a **Discipline (`DIS`) Morale
 
 ## 6. Medical Triage, Stabilization & Healing Timelines
 
-![Field Trauma Stabilization — Former Navy SARC corpsman Alex Wen dressing a forearm wound during a clinic blackout](../../assets/37_alex_wen_clinic_triage_night.jpg#quarter-right)
+![Field Trauma Stabilization — Former Navy SARC corpsman Alex Wen dressing a forearm wound during a clinic blackout](../../assets/37_alex_wen_clinic_triage_night.webp#quarter-right)
 
 > **See this in play**: [Guide 06 — `4-Tick` Quick-Release & `6`-Second `CAT` Tourniquet](../../ttrpg-examples/06-firefights-trauma-and-survival.md#51-4-tick-quick-release--6-second-cat-tourniquet) and [What Happens Tomorrow Morning](../../ttrpg-examples/06-firefights-trauma-and-survival.md#53-what-happens-tomorrow-morning-why-violence--weather-have-weight).
 

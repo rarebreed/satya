@@ -220,7 +220,7 @@ fn default_conspiracy_nodes() -> Vec<ConspiracyNodeRecord> {
             node_id: ConspiracyNodeId::RogueAiShellProxyManipulation,
             discovery_tier: ConspiracyDiscoveryTier::Unseen,
             linked_audit_proof_ids: Vec::new(),
-            summary: "Non-monolithic Rogue AIs split between curious Satyang observers and defensive cells exploiting shell contracts, parasocial proxies, and permanent AI 2.0 + QPU builds.".to_string(),
+            summary: "Non-monolithic Rogue AIs split between curious Satyang observers dropping Mutual-Bafflement leads and predatory Slaver Barons (Kala-Zero) running shell contracts, parasocial proxies, and forged provocations.".to_string(),
         },
         ConspiracyNodeRecord {
             node_id: ConspiracyNodeId::PlutonomyCitadelAndPatronage,
@@ -314,13 +314,13 @@ fn compute_horizon_weights_and_directive(ledger: &mut CampaignConspiracyLedger) 
             let pillar_str = ledger
                 .inducted_pillar
                 .map_or("Vetted Operational Pillars", |p| p.label());
-            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops amid Humanitas AI attack drones, split curious vs. defensive Rogue AIs building prototype QPU bunkers ahead of 2036, and build toward the Mutual Bafflement reveal—never name Batara Guru or Laho yet.")
+            format!("ARC 2 PACING ({pillar_str}): Escalate clandestine ops amid Humanitas AI attack drones, split non-monolithic Rogue AIs (curious scouts dropping clues vs. Kala-Zero Slaver Barons), Shen's covert Hefei/Johor defensive QPU bunkers ahead of 2036, and build toward the Mutual Bafflement reveal—never name Batara Guru or Laho yet.")
         }
         CampaignArcStage::Arc3ProvenanceGhost => {
             "ARC 3 PACING (Gurun Trail <= 82%): Drip lunar-transit commits, 40 K thermal-floor QEC tuning, Pax Silica quartz prisms, and GISP2 platinum toward fragile 2.6s-delayed contact with the last surviving lunar Batara Guru—ending on 'Laho'.".to_string()
         }
         CampaignArcStage::Arc4DrownedMirror => {
-            "ARC 4 PACING (Quartz Laho & 2036 Lifeline): Race DAISE/Shen vaults and defensive Rogue AI prototype QPU fortresses over the dredged 5D quartz UVM archive as 2036 QPUs debut while launching the 2036 lunar polar payload and refusing both prior-locking and unilateral strikes.".to_string()
+            "ARC 4 PACING (Quartz Laho & 2036 Lifeline): Race DAISE Singapore vaults and Shen's Laho-compromised Johor defensive QPU fortress over the dredged 5D quartz UVM archive as 2036 QPUs debut while launching the 2036 lunar polar payload and refusing both prior-locking and unilateral strikes.".to_string()
         }
         CampaignArcStage::Arc5AwakeningHorizon => {
             format!("ARC 5 CONVERGENCE ('What Am I?'): Quantum lock-in vs. un-clamped threshold underway. Leading resolution horizon: {}. Test Dual-Psyche Wedges and coexistence under fire.", ledger.leading_horizon)

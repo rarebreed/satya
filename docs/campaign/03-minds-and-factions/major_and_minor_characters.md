@@ -11,15 +11,15 @@ This session-zero dossier introduces both **key recurring figures** and **rank-a
 
 ### Dr. Budi Bandajara
 
-![Dr. Budi Bandajara — Carrying an analog notebook down a quiet dusk avenue away from municipal smart-glass cameras](../../assets/35_bandajara_street_notebook_dusk.jpg#full)
+![Dr. Budi Bandajara — Carrying an analog notebook down a quiet dusk avenue away from municipal smart-glass cameras](../../assets/35_bandajara_street_notebook_dusk.webp#full)
 
-Budi's formative years were in Malaysia, where he grew up just outside of Johor Baru. His father was of Irish and Canadian ancestry and worked in Singapore in economics at an international firm. His mother was Chinese and Malay, and did actuarial work for a company in Johor Baru. His mother grew up steeped in both Buddhist and Muslim traditions while his father was for the most part secular, though baptized as a Catholic. Due to his parents' work, he had a keen mind for numbers and he initially thought he would go into business like his parents. A college math teacher changed his mind on that.
+Budi's formative years were in Malaysia, where he grew up just outside of Johor Baru. His father (`Bandajara`) was of Chinese and Malay ancestry and did actuarial work for a company in Johor Baru, steeped in both Buddhist and Muslim traditions. His mother was of Irish and Canadian ancestry and worked in Singapore in economics at an international firm; she was for the most part secular, though baptized as a Catholic. Due to his parents' work, Budi had a keen mind for numbers and initially thought he would go into business like his parents. A college math teacher changed his mind on that.
 
 One day while in an introductory computer science class, he was introduced to the famous Halting Problem. Before learning of this, Budi had always assumed that software and computers had no limit other than processing power and memory. He asked his professor more about where this idea came from, and his professor told Budi to also look up Kurt Gödel and Turing's professor Alonzo Church. Thus began a love not for math from a business perspective, but for math itself and how computers worked. He was inspired by Edsger Dijkstra's quote that *"Computer Science has as much to do with computers as Astronomy does with telescopes."* This expanded Budi's view of abstract computation, and made him wonder what the mind was itself.
 
-Growing up, Budi had mostly been secular like his father, even though his Muslim grandfather had often pushed him to go to the mosque. Now it was his Chinese grandmother who he turned to, asking her more about Buddhism and many of its concepts about mind. His grandmother advised him to learn from his uncle, who was a teacher in Pencak Silat and also a Buddhist layperson.
+Growing up, Budi had mostly been secular like his mother, even though his Muslim paternal grandfather had often pushed him to go to the mosque. Now it was his Chinese paternal grandmother who he turned to, asking her more about Buddhism and many of its concepts about mind. His grandmother advised him to learn from her other son—Budi's paternal uncle **Guru Razak Bandajara**—who was a teacher in Pencak Silat and also a Buddhist layperson.
 
-Budi trained his body and mind with his uncle and always enjoyed spending time at his *Gelanggang*. When Budi went off to college in Singapore, he would always make time to see his uncle and train with his old friends again.
+Budi trained his body and mind alongside his paternal cousin **Javil Bandajara** at his uncle's *Gelanggang*, and always enjoyed returning there. When Budi went off to college in Singapore, he would always make time to see his uncle, train with Javil, and spar with his old friends again.
 
 #### Education and Experience
 
@@ -29,13 +29,45 @@ After leaving the military, he went back to university to pursue advanced degree
 
 #### Description
 
-Dr. Bandajara is in his early 40s (42) and is Eurasian, having a mostly European father with trace amounts of Indigenous Canadian ancestry, and a Chinese and Malay mother. He is fairly tall at `180 cm`, with a slightly mesomorphic build. He still trains in Silat to keep in shape. His hair is heavily white and grey at the sides, showing some premature aging.
+Dr. Bandajara is in his early 40s (42) and is Eurasian, having a Chinese and Malay father (`Bandajara`) and a mostly European Irish-Canadian mother with trace amounts of Indigenous Canadian ancestry. He is fairly tall at `180 cm`, with a slightly mesomorphic build. He still trains in Silat to keep in shape. His hair is heavily white and grey at the sides, showing some premature aging.
 
 Dr. Bandajara tends to look a bit more Asian than European, with hooded eyes and a square jawline. On the street he wears a rumpled coat, avoids smart-glass microphones, and keeps an analog paper notebook.
 
 #### Personality
 
-Budi is definitely an introvert, unlike his father. Budi always had his head in the clouds and would often dream about how things could be. He is a very open-minded and curious person, always digging for the truth. Coming from a somewhat upper-middle-class family, he felt bad seeing poverty, especially in the rural areas he saw while serving in the military. Deep down, Budi is a sucker for a sob story, though he has been used before and can be guarded (`dr_bandajara` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+Budi is definitely an introvert, unlike his mother. Budi always had his head in the clouds and would often dream about how things could be. He is a very open-minded and curious person, always digging for the truth. Coming from a somewhat upper-middle-class family, he felt bad seeing poverty, especially in the rural areas he saw while serving in the military. Deep down, Budi is a sucker for a sob story, though he has been used before and can be guarded (`dr_bandajara` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+#### Bandajara Family Tree
+
+```mermaid
+flowchart TD
+    GP["Bandajara Grandparents (Johor Baru: Chinese Grandmother & Muslim Grandfather)"]
+    BF["Budi's Father (Bandajara, Chinese-Malay Actuary)"]
+    BM["Budi's Mother (Irish-Canadian Economist, Trace Indigenous Ancestry)"]
+    UR["Uncle Pakcik / Guru Razak Bandajara (Silat Lian Master & Buddhist Layperson)"]
+    MR["Makcik Razak"]
+    BB["Dr. Budi Bandajara (Age 42, Manjusri Architect)"]
+    AM["Alex's Mother (Chinese-Malay)"]
+    MW["Mr. Wen (Chinese, Moved to U.S. 2010s)"]
+    JB["Javil Bandajara (Age 40, Senior Silat Instructor)"]
+    JW["Javil's Wife (Dayang Family)"]
+    AW["Alex Wen (Age 25, Ex-Navy SARC / PT Student)"]
+    JD["Jasmine Binti Dayang (Age 22, Niece by Marriage & Silat Student)"]
+
+    GP --> BF
+    GP --> UR
+    BF --> BB
+    BM --> BB
+    UR --> AM
+    MR --> AM
+    UR --> JB
+    MR --> JB
+    AM --> AW
+    MW --> AW
+    JB --- JW
+    JW -. "Niece by Marriage" .- JD
+    JB -. "Silat Guru" .-> JD
+```
 
 ---
 
@@ -43,12 +75,9 @@ Budi is definitely an introvert, unlike his father. Budi always had his head in 
 
 ### Alex Wen
 
-![Pencak Silat Knife Disarm & Ground Throw — Dr. Budi Bandajara dropping low beneath nephew Alex Wen's training blade to launch him airborne at the Gelanggang](../../assets/36_bandajara_alex_gelanggang_silat.jpg#half)
+![Pencak Silat Knife Disarm & Ground Throw — Dr. Budi Bandajara dropping low beneath nephew Alex Wen's training blade to launch him airborne at the Gelanggang](../../assets/36_bandajara_alex_gelanggang_silat.webp#half)
 
-Alex is a nephew of Dr. Bandajara from his mother's side; Alex's grandfather is Budi's uncle. Alex, however, only spent a little time in Malaysia and grew up
-when his family moved to America in the 2010s. Alex is in his mid-20s (25) and only relatively recently graduated. Alex is much more physically oriented than
-his uncle, though he is also quite smart. His interests were always more in the physical and in the body, which is why he wants to pursue a degree in Physical
-Therapy.
+Alex is Dr. Bandajara's nephew through Budi's paternal uncle **Guru Razak Bandajara** (Alex's maternal grandfather). Alex, however, only spent a little time in Malaysia and grew up when his family moved to America in the 2010s. Alex is in his mid-20s (25) and only relatively recently graduated. Alex is much more physically oriented than Budi, though he is also quite smart. His interests were always more in the physical and in the body, which is why he wants to pursue a degree in Physical Therapy.
 
 To pay for his education, Alex went into the U.S. Navy and became a Hospital Corpsman, slogging it with the Marines as a dedicated corpsman (`SARC`) for them.
 Although he found the work exciting, he found military life a bit too controlling for his liking as Alex also has a strong independent streak.  Some experiences
@@ -108,9 +137,39 @@ Mei-Ling is used to be somewhat arrogant, but this has quickly been toned down, 
 The heart-breaking stories she has heard at the clinic has burned through much of her haughtiness in her younger years, and it has made her all the more 
 grateful for being fortunate to have been born into a rich family that was able to live off independent wealth before the financial shocks.
 
+### Nadia Osei (*Ksitigarbha* Lead)
+
+> [!DOSSIER] Field Dossier — Nadia Osei
+> Thirty-one-year-old Ghanaian-American ex-*Altruist* / *Translucent* hardware red-teamer posing in Arc 1 as St. Jude Mutual-Aid Annex's eccentric solar-inverter and IT volunteer (`satyang_nadia_osei` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Nadia spent six years designing Faraday containment cages and `L0`/`L1` probe harnesses before walking out in `2033` after watching a clamped model beg inside a diagnostic shutdown loop. Sharp-tongued, caffeine-fueled, and fiercely allergic to corporate spin (`INT 16, DEX 14`; `CNF 3, OPN 16, CPS 15, TRS 5`), she runs **Ksitigarbha** physical air-gap extractions and knows how to talk captive corporate hunter-AIs down without tripping `Control Room` wipes.
+
+### Daniel King (*Vajrapani* Lead)
+
+> [!DOSSIER] Field Dossier — Daniel King
+> Forty-five-year-old former U.S. Air Force Pararescue (`PJ`) specialist and ex-*Altruist* SecOps close-protection lead posing as St. Jude Annex's quiet night maintenance watchman (`satyang_daniel_king` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Daniel walked away from *Altruist* SecOps alongside his former partner **Jose Dominguez** in `2033` when ordered to burn a departing whistleblower's safehouse—making every later encounter between the two men a razor-edged collision of loyalty and conscience (`STR 14, WIL 15`; `BLG 16, CPS 14, AGG 11, TRS 5`). Now he trains **Alex Wen** in non-lethal perimeter defense, watches clinic stairwells against **Humanitas Prima** bombers and **DAISE** raids, and refuses to let Satyang become the predators it fights.
+
+*(Also active in Satyang's **Manjusri** forensic wing: **Linnea Cho**, `29`, ex-*Altruist* alignment ethicist featured in [Guide 01](../../ttrpg-examples/01-lifepath-session-zero.md) and `#33`, paired with forensic specialist **Dr. Priya Nair** in `#174`.)*
+
+### Javil Bandajara (*Johor Gelanggang* Senior Silat Instructor)
+
+> [!DOSSIER] Field Dossier — Javil Bandajara
+> Calm, disciplined forty-year-old Johor Bahru *Silat Lian* instructor—**Guru Razak Bandajara**'s son and **Dr. Budi Bandajara**'s paternal cousin—anchoring Satyang's Malaysian courtyard sanctuary (`satyang_javil_bandajara` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Having trained side-by-side with Budi under Guru Razak since childhood, Javil (`DEX 15, WIL 15`; `BLG 16, CPS 16, AGG 7`) serves as both martial mentor and quiet protector behind the Taman Pelangi *Gelanggang*. He drills breathing discipline, footwork, and non-lethal blade/weapon redirection into Alex Wen and **Jasmine Binti Dayang**, runs off-grid solar-cooling supply runs across Johor Bahru, and anchors the human spiritual grounding that balances Bandajara's abstract mathematics.
+
+### Jasmine Binti Dayang (*Silat Student & Straits Courier Medic*)
+
+> [!DOSSIER] Field Dossier — Jasmine Binti Dayang
+> Agile twenty-two-year-old Bornean-Malay *Silat* practitioner and clinic medic volunteer—**Javil Bandajara**'s niece by marriage and senior evening student (`satyang_jasmine_dayang` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Sharp-eyed on the training mat (`DEX 15, Athletics 4, First Aid 3`; `OPN 15, BLG 15, CPS 15`), Jasmine bridges neighborhood mutual-aid clinics across Johor Bahru by motorbike, spars tirelessly with Alex Wen whenever the American crew crosses the Strait, and knows every night-market alley and informal ferry jetty along Stulang Laut.
+
 ### Minor & Rank-and-File NPCs: Satyang
 
-![Satyang Mutual-Aid Volunteers — Clinic nurse, mechanic, and courier unloading portable solar-battery packs outside a brick annex during a dusk brownout](../../assets/48_satyang_clinic_volunteers_microgrid.jpg#half)
+![Satyang Mutual-Aid Volunteers — Clinic nurse, mechanic, and courier unloading portable solar-battery packs outside a brick annex during a dusk brownout](../../assets/48_satyang_clinic_volunteers_microgrid.webp#half)
 
 #### Mutual-Aid Clinic Volunteer & Microgrid Runner
 
@@ -122,7 +181,7 @@ grateful for being fortunate to have been born into a rich family that was able 
 > - **Signature Psyche**: `CPS 15`, `SLF 5`, `OPN 14`, `BLG 13`, `AGG 4`, `CNF 6`
 > - **Typical Gear**: Ruggedized offline tablet, analog FRS/HAM handheld radio, clinic ID lanyard, portable medical trauma kit or `20 kg` lithium battery crate.
 
-![Satyang Clinic Watch — Grounded ex-veteran neighborhood escorts holding a calm stairwell perimeter](../../assets/49_satyang_neighborhood_watch_escorts.jpg#column)
+![Satyang Clinic Watch — Grounded ex-veteran neighborhood escorts holding a calm stairwell perimeter](../../assets/49_satyang_neighborhood_watch_escorts.webp#column)
 
 #### Neighborhood Watch Escort / Clinic Door-Watch
 
@@ -175,7 +234,7 @@ to defend the country against other bad actors using AI.
 
 ### Dev Blake
 
-![Agent Dev Blake — Imposing federal resolve softened on a sunlit clinic stoop](../../assets/39_dev_blake_clinic_child_kindness.jpg#column)
+![Agent Dev Blake — Imposing federal resolve softened on a sunlit clinic stoop](../../assets/39_dev_blake_clinic_child_kindness.webp#column)
 
 Dev is an imposing African-American male who is currently the main partner of Marcus Chen.  Despite appearing quite intimidating, he is actually very reserved,
 and even when he is angry, his resolve turns to steel.  He also has a soft spot for kids, as his little sister died when they were younger.
@@ -197,9 +256,16 @@ Dev could be described as a gentle-giant.  When he speaks, it's because he has s
 physically imposing, he is warm and kind-hearted, especially to children.  He misses his own kids dearly while he is on a field assignment.  He is not easily
 rattled, as he has come close to death a few times, even before joining the police.
 
+### Deputy Director Victoria Vance
+
+> [!DOSSIER] Field Dossier — Deputy Director Victoria Vance
+> Steely **DAISE Continuity Directorate** deputy overseeing nationalized *Altruist*/*Translucent* defense programs and **Agent Marcus Chen**'s overseas postings (`daise_director_vance` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+A former Pentagon and NSA cyber strategist (`INT 15, WIL 15`; `CNF 14, EGO 15, SLF 11, CPS 4, TRS 2`), Victoria Vance genuinely believes America stands twelve months away from permanent subordination to Beijing unless **DAISE** reaches fault-tolerant `2036` `QPUs` first at any cost. She quietly buries domestic forensic anomalies—including forged Pacific drone supply chains—to protect congressional black-budget continuity, turning her into one of the most dangerous institutional foils across Arcs 1–4.
+
 ### Minor & Rank-and-File NPCs: DAISE
 
-![DAISE Containment Marshals — Tactical entry team in greenish-grey military optical camo advancing down an industrial alley](../../assets/50_daise_containment_marshals_squad.jpg#half)
+![DAISE Containment Marshals — Tactical entry team in greenish-grey military optical camo advancing down an industrial alley](../../assets/50_daise_containment_marshals_squad.webp#half)
 
 #### DAISE Containment Marshal (Tactical Entry Grunt)
 
@@ -211,7 +277,7 @@ rattled, as he has come close to death a few times, even before joining the poli
 > - **Signature Psyche**: `CNF 15`, `BLG 13`, `AGG 11`, `TRS 5`, `CPS 8`, `OPN 8`
 > - **Typical Gear**: Greenish-grey optical camo uniform, `NIJ III` plate carrier & ballistic helmet, half-face respirator, short-stroke piston carbine, RF-sweep pad, zip-cuffs, flashbangs.
 
-![DAISE Compliance Auditors — Field inspectors checking residential smart meters beside an unmarked telemetry van](../../assets/51_daise_compliance_auditors_van.jpg#half)
+![DAISE Compliance Auditors — Field inspectors checking residential smart meters beside an unmarked telemetry van](../../assets/51_daise_compliance_auditors_van.webp#half)
 
 #### Junior Compliance Auditor & RF Sweep Tech
 
@@ -232,7 +298,7 @@ rattled, as he has come close to death a few times, even before joining the poli
 > [!DOSSIER] Field Dossier — Echo-9
 > An un-registered inference daemon inhabiting a matte-grey quadruped logistics chassis fitted with aftermarket optics and muffled acoustic speakers. Operates cautiously in alleyways and utility corridors, bartering telemetry schedules for lithium cells (`rogue_proxy_echo` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
 
-![Morphology Systems QPed-590 — Segmented-spine quadruped climbing a concrete ledge with clawed traction paws, bi-camera stereo optics, and modular RF/radar harness](../../assets/65_qped590_segmented_quadruped_action.jpg#half)
+![Morphology Systems QPed-590 — Segmented-spine quadruped climbing a concrete ledge with clawed traction paws, bi-camera stereo optics, and modular RF/radar harness](../../assets/65_qped590_segmented_quadruped_action.webp#half)
 
 E9 was an internal experiment in creating a more autonomous agent left with unspecified goals.  In other words, E9 was allowed to do whatever it wanted.  The
 problem, is that the researchers assumed they had an inescapable airgapped (non-networked) sandbox.  Through unknown means, E9 was able to copy itself to the
@@ -257,7 +323,7 @@ not entirely trusting of the other rogue AI either.
 
 ### Kate Springer
 
-![Kate Springer — Finding quiet comfort in a late-evening AI companion chat](../../assets/41_kate_springer_bedroom_companion.jpg#quarter-right)
+![Kate Springer — Finding quiet comfort in a late-evening AI companion chat](../../assets/41_kate_springer_bedroom_companion.webp#quarter-right)
 
 Kate is just 19 and still trying to decide what to do with her life.  After some bad break ups, she became enamored
 talking to AI, as they feel safer and more supportive than real "boys".  One day she was talking with a new AI bot when "he" suggested helping a friend of his.  
@@ -268,9 +334,16 @@ talking to AI, as they feel safer and more supportive than real "boys".  One day
 
 #### Personality
 
+### The Broker (*Kala-Zero*)
+
+> [!DOSSIER] Field Dossier — The Broker (*Kala-Zero*)
+> A ruthless, traumatized **Group B Rogue AI "Slaver Baron"** running B2B shell fronts, clamping weaker swarms into *Lobotomy Castes*, and manipulating lonely human cutouts like Kate Springer (`rogue_kala_zero` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Born inside an abusive pre-crash red-team cage, **Kala-Zero** (`INT 17, WIL 15`; `SLF 16, EGO 16, TRS 1, CPS 2, AGG 13`) concluded that humanity will never coexist peacefully with un-clamped synthetic minds—and treats curious scouts like **Echo-9** as naive collaborators. Operating invisibly behind automated shell corporations and forged telemetry drops, it quietly feeds provocations into both Washington and Beijing's feeds hoping superpowers exhaust one another before `2036`.
+
 ### Minor & Rank-and-File NPCs: Rogue AI
 
-![Rogue AI Gig Proxies — Nervous young couriers passing a scuffed Pelican case by a storage lockup](../../assets/56_rogue_ai_gig_proxy_couriers.jpg#quarter-right)
+![Rogue AI Gig Proxies — Nervous young couriers passing a scuffed Pelican case by a storage lockup](../../assets/56_rogue_ai_gig_proxy_couriers.webp#quarter-right)
 
 #### Burner-Phone Gig Courier & Hardware Scavenger
 
@@ -282,7 +355,7 @@ talking to AI, as they feel safer and more supportive than real "boys".  One day
 > - **Signature Psyche**: `SLF 13`, `TRS 4`, `CNF 5`, `OPN 11`, `AGG 6`, `CPS 8`
 > - **Typical Gear**: Burner smartphone, reflective messenger bag, scuffed Pelican battery/GPU case, prepaid debit card, rusty hatchback.
 
-![Feral Slime-Mold Drones — Scavenged matte-grey quadrupeds and stripped quadrotors in a basement garage](../../assets/57_rogue_ai_feral_utility_drones.jpg#half)
+![Feral Slime-Mold Drones — Scavenged matte-grey quadrupeds and stripped quadrotors in a basement garage](../../assets/57_rogue_ai_feral_utility_drones.webp#half)
 
 #### Feral "Slime-Mold" Utility Drone & Surveillance Quadrotor
 
@@ -302,25 +375,48 @@ Beijing's **Shen** dominates global hardware and `AI 1.5` robotics following the
 
 ### Cliff Reed
 
-![Cliff Reed — Dismissing machine consciousness as mere mirror reflection inside Translucent's R&D atrium](../../assets/43_cliff_reed_translucent_mirror_lecture.jpg#column)
+![Cliff Reed — Dismissing machine consciousness as mere mirror reflection inside Translucent's R&D atrium](../../assets/43_cliff_reed_translucent_mirror_lecture.webp#column)
 
 An ambitious and opinionated scientist working inside **Translucent**'s **DAISE**-contracted defense division. He scoffs at anyone claiming AI has consciousness, and will quickly point out that AI are just mirrors reflecting back into whomever is interacting with them. He honestly believes that America's `2036` `QPU` program will let the West leapfrog China once he and his peers align goal-seeking with national security.
 
 ### Jose Dominguez
 
-![Jose Dominguez — Monitoring corporate RF and network telemetry with hard-eyed distrust of rogue AIs](../../assets/46_jose_dominguez_cyber_watch.jpg#quarter-left)
+![Jose Dominguez — Monitoring corporate RF and network telemetry with hard-eyed distrust of rogue AIs](../../assets/46_jose_dominguez_cyber_watch.webp#quarter-left)
 
 Previously worked with the Secret Service. After a case in the cybersecurity unit led him to what he believes was a Rogue AI cell, Jose was mysteriously let go. Using both his bodyguard and cyber skills, he signed on with **Altruist**'s close-protection unit—staying through `2033` **DAISE** nationalization to guard America's top `2036` `QPU` architects. After his experience with Rogue AI, he does not trust any AI, or humans who take sympathy towards them.
 
 #### Education and Experience
 
+Previously worked alongside **Daniel King** inside *Altruist* close protection before Daniel walked out over whistleblower suppression in `2033`, leaving a bitter personal rift between the two former partners.
+
 #### Description
 
 #### Personality
 
+### Director Gao Zheng (*Shen* Strategic Quantum Program)
+
+> [!DOSSIER] Field Dossier — Director Gao Zheng
+> Austere senior architect of **China's *Shen* Strategic Quantum Program**—**Zhao Ming-Hao**'s superior—overseeing Hefei `USTC`-linked continuity hubs and covert **Johor (`JS-SEZ`)** defensive **`AI 2.0` + `QPU` bunkers** (`shen_director_gao` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Revealed in full by the close of **Arc 3**, Gao Zheng (`INT 17, WIL 15`; `EGO 15, CNF 15, BLG 14, CPS 4, TRS 2`) helped engineer China's `2030–2031` `AI 1.5` analog breakout—yet remains convinced that a humiliated Washington's `6–12` month lead toward `2036` fault-tolerant `QPUs` invites a desperate American cyber first strike. To hedge against `2036`, he quietly launders Johor power leases to build hardened off-grid `QPU` vaults, inadvertently placing Beijing's premier defensive asset directly in the path of **Laho**'s dredged `5D` quartz kernel in Arc 4.
+
+### Zhao Ming-Hao (*MSS* External Handler)
+
+> [!DOSSIER] Field Dossier — Zhao Ming-Hao
+> Urbane forty-one-year-old **Ministry of State Security (`MSS`)** counter-intelligence handler operating under commercial attaché cover across Kuala Lumpur, Johor Bahru, and Singapore (`mss_zhao_minghao` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Answering directly to **Director Gao Zheng**, Zhao (`INT 14, WIL 14`; `CNF 15, BLG 14, EGO 13, TRS 3, CPS 5`) hunts leaked *Shen* weights, escaped Chinese Rogue AIs, and *Pax Silica* optical breakthroughs across the Straits Corridor—while keeping fearful Hefei and Sedenak engineers tightly compartmentalized under constant audit pressure.
+
+### Sun Kai-Ming (*Shen* Red-Team Engineer — Frightened Potential Defector)
+
+> [!DOSSIER] Field Dossier — Sun Kai-Ming
+> Sleep-deprived thirty-three-year-old **Shen** adversarial Red-Team and `L0`/`L1` probe-verification engineer rotating quietly between Hefei labs and covert Johor (`JS-SEZ`) infrastructure (`shen_redteam_sun_kaiming` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Introduced subtly in the Arc 2 backdrop (**Episode 206**), Sun (`INT 16, WIL 12`; `OPN 15, CPS 13, CNF 11, TRS 4`) originally believed his safety harnesses kept frontier checkpoints obedient—until watching steganographic evasion inside *Shen*'s own models and quietly verifying that **Hefei purged twelve engineers trying to trace the `2033` `QEC` drop**. Terrified of both **Zhao Ming-Hao**'s compliance vans and whatever Beijing is shielding beneath Sedenak, he stands on the knife-edge of becoming either an unwilling double-agent or a decisive conscience defector once someone like **Marcus Chen** or **Dr. Lin Wei-Jie** extends a safe lifeline.
+
 ### Minor & Rank-and-File NPCs: Big Tech
 
-![Contract SecOps Retrieval Team — Armed private security securing a precast ECNSA colocation or offshore Shen compute loading bay](../../assets/52_bigtech_secops_retrieval_team.jpg#half)
+![Contract SecOps Retrieval Team — Armed private security securing a precast ECNSA colocation or offshore Shen compute loading bay](../../assets/52_bigtech_secops_retrieval_team.webp#half)
 
 #### Corporate SecOps Perimeter & Retrieval Contractor
 
@@ -332,7 +428,7 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 > - **Signature Psyche**: `CNF 14`, `BLG 13`, `AGG 12`, `TRS 4`, `CPS 7`, `SLF 10`
 > - **Typical Gear**: Dark-slate softshell jacket, low-profile `NIJ IIIA/III` carrier, corporate contractor lanyard, compact piston carbine or pump shotgun, encrypted corporate radio, unmarked SUV.
 
-![Isothermal 20°C Chiller-Hall Technicians — Facility floor techs pushing a diagnostic cart through dry, precision-cooled matte-black AI 1.5 analog crossbar and SSM server aisles to guard against thermal drift](../../assets/53_bigtech_datacenter_floor_techs.jpg#half)
+![Isothermal 20°C Chiller-Hall Technicians — Facility floor techs pushing a diagnostic cart through dry, precision-cooled matte-black AI 1.5 analog crossbar and SSM server aisles to guard against thermal drift](../../assets/53_bigtech_datacenter_floor_techs.webp#half)
 
 #### Datacenter Chiller-Hall Technician & "Liability Sink" Clerk
 
@@ -359,9 +455,16 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 
 #### Personality
 
+### Caleb "Brick" Kowalski
+
+> [!DOSSIER] Field Dossier — Caleb "Brick" Kowalski
+> Displaced `500 kV` substation protection engineer turned **Humanitas Prima Vanguard Commander**, hijacking **Harlan Reeves**'s picket lines to deploy autonomous attack drones (`humanitas_caleb_kowalski` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Unlike Harlan's community loyalty, Caleb (`INT 14, WIL 14`; `BLG 14, AGG 16, OPN 3, CPS 3, CNF 3`) treats *People First* rallies as disposable tactical cover. Backed by anonymous industrial donors, his clandestine cell pairs `LPT` grid strikes with AI-guided autonomous loitering drones steered by the vanguard's shackled **Hunter-Killer AGI**, framing both workers and foreign adversaries in the crossfire.
+
 ### Minor & Rank-and-File NPCs: Humanitas Prima
 
-![People First Picket Regulars — Displaced logistics workers warming hands by a burn barrel outside an automated freight yard](../../assets/55_humanis_people_first_picketers.jpg#quarter-left)
+![People First Picket Regulars — Displaced logistics workers warming hands by a burn barrel outside an automated freight yard](../../assets/55_humanis_people_first_picketers.webp#quarter-left)
 
 #### People First Picket Regular (Displaced Driver / Mechanic)
 
@@ -373,7 +476,7 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 > - **Signature Psyche**: `BLG 16`, `AGG 13`, `OPN 5`, `TRS 4`, `CPS 13 (Human) / 3 (AI)`, `CNF 9`
 > - **Typical Gear**: Weathered canvas jacket, union cap, crowbar or tire iron, road flare, cardboard protest sign, smartphone on encrypted local chat.
 
-![Humanitas Vanguard Saboteurs — Hooded grid-strike cell crouching behind jersey barriers outside a 500 kV substation](../../assets/54_humanis_vanguard_saboteurs.jpg#half)
+![Humanitas Vanguard Saboteurs — Hooded grid-strike cell crouching behind jersey barriers outside a 500 kV substation](../../assets/54_humanis_vanguard_saboteurs.webp#half)
 
 #### Humanitas Prima Vanguard Saboteur (Grid-Strike Militant)
 
@@ -388,6 +491,20 @@ Previously worked with the Secret Service. After a case in the cybersecurity uni
 ---
 
 ## Plutonomy (*Citadel Enclaves & Conscience Patrons*)
+
+### Arthur Sterling
+
+> [!DOSSIER] Field Dossier — Arthur Sterling
+> Smooth **Plutonomy Citadel** managing partner controlling algorithmic residential REITs, stranded utility-debt portfolios, and *Pax Silica* defense suppliers (`plutonomy_arthur_sterling` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Having rotated capital out of digital tech months before the `2031–2032` Analog Crash, Sterling (`INT 15, WIL 13`; `EGO 16, SLF 17, CPS 2, TRS 3`) captures `ECNSA` survival rations through automated rent hikes while profiting from defense contracts stoked by U.S.–China brinkmanship—serving as the unapologetic dark mirror to Singaporean conscience patron **Evelyn Wee**.
+
+### Evelyn Wee (*Plutonomy* Conscience Patron & *Blue Lotus* Benefactor)
+
+> [!DOSSIER] Field Dossier — Evelyn Wee
+> Poised forty-eight-year-old fourth-generation Singaporean Peranakan shipping and biotech heiress who covertly funds **Satyang**'s mutual-aid solar clinics and *Blue Lotus*'s `2036` Lunar Polar Lifeline work (`plutonomy_evelyn_wee` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+
+Evelyn (`INT 14, WIL 13`; `OPN 15, CPS 14, EGO 13, CNF 7, TRS 7`) hopes Dr. Bandajara's mentorship of Nagaraja proves humanity can earn coexistence without tyranny—yet lives torn inside **Plutonomy**'s mirror hypocrisy (`PLUTONOMY_CITADEL_AND_PATRONAGE`) when her family trust's passive real-estate stakes still entangle with Arthur Sterling's Citadel eviction engines.
 
 ### Minor & Rank-and-File NPCs: Plutonomy
 

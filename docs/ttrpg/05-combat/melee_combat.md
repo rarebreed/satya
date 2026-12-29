@@ -9,7 +9,7 @@ Melee combat in **Satya** is fundamentally different from ranged firefights—no
 
 ## 1. Anatomy of a Melee Exchange
 
-![The Stairwell Exchange — Control and Root trapping a lunging opponent's pistol wrist within 0.25 seconds](../../assets/07_stairwell_exchange_ooda_triad.jpg#column)
+![The Stairwell Exchange — Control and Root trapping a lunging opponent's pistol wrist within 0.25 seconds](../../assets/07_stairwell_exchange_ooda_triad.webp#column)
 
 Unlike traditional RPGs where two fighters stand toe-to-toe trading static "I swing / You swing" turns, a melee fight in Satya is a continuous, asymmetric contest for **distance (Reach)**, **timing (Tempo)**, **structural openings (Control / Guard)**, and **grounded kinetic power (Force / Root)**:
 
@@ -107,7 +107,7 @@ Keeping the **3-axis Tactical Triad (`T / C / F`)** intact while preventing offe
 
 ## 3. Canonical Unarmed Martial Arts & Armed Melee Techniques (`CombatTechniqueId`)
 
-![Pencak Silat Knife Disarm & Takedown — Dr. Budi Bandajara dropping low beneath Alex Wen's training blade to lever the wrist and launch a ground throw](../../assets/36_bandajara_alex_gelanggang_silat.jpg#half)
+![Pencak Silat Knife Disarm & Takedown — Dr. Budi Bandajara dropping low beneath Alex Wen's training blade to lever the wrist and launch a ground throw](../../assets/36_bandajara_alex_gelanggang_silat.webp#half)
 
 In Satya, **what move you perform (`CombatTechniqueId`)** is orthogonal to **how you allocate your Tactical Pool ($P_{\text{eff}} = T + C + F$)**. Whether a `Punch` is a quick, guarded range-finding jab (`Tempo + Control`, low `Force`) or a wide-open knockout haymaker (`Force`, low `Tempo` and `Control`) is determined by your **Tactical Triad allotment**—while the **Technique** defines the move's biomechanical baseline (`Reach`, two-component `Base TC = TC_decide + TC_act`, `POW` leverage multiplier, and inherent `Guard` / `Root` modifiers):
 
@@ -230,7 +230,7 @@ Experienced martial artists do not pre-commit to *"I will land a knockout roundh
 
 ## 4. Effective Reach ($R_{\text{eff}}$), Standing + Ground Measure & Melee Weapons (`33`-Entry Catalog)
 
-![Silat Harimau Ground Fighting & Weapons — Dr. Budi Bandajara deflecting Alex Wen's rattan stick with a curved training karambit while executing a low sapuan floor sweep](../../assets/47_silat_harimau_ground_weapons.jpg#half)
+![Silat Harimau Ground Fighting & Weapons — Dr. Budi Bandajara deflecting Alex Wen's rattan stick with a curved training karambit while executing a low sapuan floor sweep](../../assets/47_silat_harimau_ground_weapons.webp#half)
 
 Unlike generic RPGs where weapons are differentiated only by a damage die (`1d6` vs. `1d8`), melee weapons, breaching tools, and shields in Satya (`MELEE_WEAPON_CATALOG` in `combat.rs`) have distinct **Weapon Ergonomic Families** (`WeaponErgonomicFamily` — overall grip & leverage class), **Balance Profiles** (`WeaponBalanceProfile`: `Thruster`, `Slasher`, `Chopper`, `HybridCutThrust`, `Neutral`), **Grip Modes** (`WeaponGripMode`: `OneHanded`, `TwoHanded`, `HalfSwordRicasso`), **Reach Tiers**, **Base Tick Costs (`TC`)**, **Guard / Trap / Disarm Modifiers**, **`POW` Multipliers**, and per-mode **Damage Profiles** (`Cutting`, `Impaling`, `IcepickOrFlechette`, or `Blunt`).
 
@@ -292,7 +292,7 @@ Unlike generic RPGs where weapons are differentiated only by a damage die (`1d6`
 
 ### 4.1 Riot & Ballistic Shields (`shield_ballistic_protection`)
 
-![Effective Reach & Ballistic Shield Standoff — Responder braced behind a polycarbonate-viewport ballistic shield facing a defender holding a hardwood staff at OuterEdge measure](../../assets/139_reach_measure_ballistic_shield_style_c.jpg#half)
+![Effective Reach & Ballistic Shield Standoff — Responder braced behind a polycarbonate-viewport ballistic shield facing a defender holding a hardwood staff at OuterEdge measure](../../assets/139_reach_measure_ballistic_shield_style_c.webp#half)
 
 Actively bracing with a shield uses a **`Block`** (`Base TC 6`, adds `block_sweep_force_bonus` `+4` or `+6`!) or provides directional mobile cover (`PR_Edged / PR_Ballistic / BTD`) against attacks from your front arc:
 - **Clear Polycarbonate Riot Shield (`3.20 kg`)**: Rated **`PR 5` Edged / `PR 1` Ballistic / `BTD 4`**—virtually impervious to bottles, bricks, batons, knives, and thrown projectiles during crowd control, **but perforated cleanly by firearms (`9mm`+) and heavy crossbows**.

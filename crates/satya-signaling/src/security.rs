@@ -157,7 +157,8 @@ pub fn verify_http_same_origin(
 /// Route-level Axum middleware rejecting cross-origin WebSocket upgrades before `WebSocketUpgrade` extraction.
 pub async fn ws_origin_guard_middleware(req: Request, next: Next) -> Response {
     let uri_auth = req.uri().authority().map(|a| a.as_str());
-    if let Err(err_resp) = verify_origin_with_authority(req.headers(), uri_auth, &WS_ORIGIN_MESSAGES)
+    if let Err(err_resp) =
+        verify_origin_with_authority(req.headers(), uri_auth, &WS_ORIGIN_MESSAGES)
     {
         return err_resp.into_response();
     }
@@ -282,4 +283,96 @@ pub async fn get_data_map_asset_handler(
         filename,
         bytes,
     ))
+}
+
+/// Rewrites `/docs-assets/` image `src` attributes in rendered HTML to `base_url` when
+/// cloud media hosting is configured, leaving local offline HTML untouched when `None`.
+#[must_use]
+pub fn rewrite_docs_asset_urls(html: &str, base_url: Option<&str>) -> String {
+    let Some(base) = base_url
+        .map(|s| s.trim().trim_end_matches('/'))
+        .filter(|s| !s.is_empty())
+    else {
+        return html.to_string();
+    };
+    html.replace("src=\"/docs-assets/", &format!("src=\"{base}/"))
+        .replace("src='/docs-assets/", &format!("src='{base}/"))
+}
+
+fn validate_docs_asset_rel_path(raw: &str) -> Result<&str, ApiError> {
+    if raw.is_empty()
+        || raw.starts_with('/')
+        || raw.contains(['\0', '\\', '?', '#'])
+        || !raw.bytes().all(|b| b.is_ascii_graphic())
+    {
+        return Err(ApiError::bad_request("Invalid docs asset path"));
+    }
+    for segment in raw.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." {
+            return Err(ApiError::bad_request("Invalid docs asset path"));
+        }
+    }
+    Ok(raw)
+}
+
+fn docs_asset_content_type(ext_lower: &str) -> Option<&'static str> {
+    match ext_lower {
+        "webp" => Some("image/webp"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "png" => Some("image/png"),
+        "gif" => Some("image/gif"),
+        "avif" => Some("image/avif"),
+        "json" => Some("application/json"),
+        _ => None,
+    }
+}
+
+/// Serves `docs/assets/` files locally with strict path/MIME checks, or redirects (`302 Found`)
+/// to the configured public GCS/CDN media base URL when cloud media hosting is active.
+pub async fn get_docs_asset_handler(
+    State(state): State<Arc<SignalingAppState>>,
+    Path(rel_path): Path<String>,
+) -> Result<Response, ApiError> {
+    let clean_rel = validate_docs_asset_rel_path(&rel_path)?;
+    let remote_base = state.docs_assets_base_url();
+    let prefer_local = state.storage.config().media.prefer_local;
+
+    if remote_base.is_none() || prefer_local {
+        let base_dir = PathBuf::from(crate::resolve_docs_assets_dir());
+        if let Ok(canon_base) = std::fs::canonicalize(&base_dir)
+            && let Ok(canon_target) = std::fs::canonicalize(canon_base.join(clean_rel))
+            && canon_target.starts_with(&canon_base)
+            && canon_target.is_file()
+        {
+            let ext = canon_target
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let content_type = docs_asset_content_type(&ext)
+                .ok_or_else(|| ApiError::not_found("Documentation asset not found"))?;
+            let bytes = tokio::fs::read(&canon_target)
+                .await
+                .map_err(|_| ApiError::not_found("Documentation asset not found"))?;
+            return Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, content_type)
+                .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+                .header(header::CACHE_CONTROL, "public, max-age=86400")
+                .body(axum::body::Body::from(bytes))
+                .map_err(|e| ApiError::internal(format!("Failed to build asset response: {e}")));
+        }
+    }
+
+    if let Some(base) = remote_base {
+        let location = format!("{base}/{clean_rel}");
+        return Response::builder()
+            .status(StatusCode::FOUND)
+            .header(header::LOCATION, location)
+            .header(header::CACHE_CONTROL, "public, max-age=3600")
+            .body(axum::body::Body::empty())
+            .map_err(|e| ApiError::internal(format!("Failed to build redirect response: {e}")));
+    }
+
+    Err(ApiError::not_found("Documentation asset not found"))
 }

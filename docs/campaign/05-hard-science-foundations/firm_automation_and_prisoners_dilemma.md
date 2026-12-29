@@ -14,7 +14,7 @@ This first half of *Awakened*'s macroeconomic model traces the firm-level transf
 
 ## 1. Two Phases of Automation & The Micro–Macro Causal Ratchet (`2025–2035`)
 
-![The Born-Automated Dark Factory — Deserted white-collar cubicles looking through glass into an unlit Asian or defense-contracted autonomous robotic assembly floor](../../assets/25_dark_factory_empty_offices.jpg#spread)
+![The Born-Automated Dark Factory — Deserted white-collar cubicles looking through glass into an unlit Asian or defense-contracted autonomous robotic assembly floor](../../assets/25_dark_factory_empty_offices.webp#spread)
 
 At first glance, the economic arc of `2025–2035` appears paradoxical: productivity indicators soared while neighborhoods hollowed out. The causal flowchart below maps why those two trends are actually gears inside the same ratchet—how rational quarterly decisions inside individual boardrooms (`Micro`) combined with superpower rivalry (`Sov`) to drive firms from early `AGENTS.md` harnesses (`Phase I`) into grounded **AI 2.0** world models (`Phase II`), severing consumer purchasing power and locking ordinary pensions and dividends onto `24/7` clamped machine output.
 

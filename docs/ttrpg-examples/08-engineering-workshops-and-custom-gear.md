@@ -6,7 +6,7 @@
 
 ## 1. Scene Opening: Inside Priya's Commercial CNC Machine Shop
 
-![Inside Priya's Commercial CNC Shop — Priya calibrates a suppressed .300 Blackout upper while Mateo checks ceramic plates and Amara inspects a recon drone](../assets/175_priya_cnc_machine_shop_style_b.jpg)
+![Inside Priya's Commercial CNC Shop — Priya calibrates a suppressed .300 Blackout upper while Mateo checks ceramic plates and Amara inspects a recon drone](../assets/175_priya_cnc_machine_shop_style_b.webp)
 
 Two days after St. Jude Annex, Mateo's thigh is stitched clean and braced while the crew regroups inside Dr. Priya Nair's Faraday-shielded workshop. Watermark forensics traced *Translucent*'s deepfake farm to a hardened relay facility on Harbor Island—guarded by perimeter drones and a reinforced steel server bay.
 
@@ -93,7 +93,7 @@ Watch what happens when Linnea (`N_human = 2`) leans on `L_AI = 4` (`Sparse MoE 
 
 ## 6. Clinical Cyber-Prosthetics (Without Magic "Humanity" Points)
 
-![Clinical Cyber-Prosthetics Bench — Articulated matte myomer-carbon forearm beside rugged calibration plots, Faraday mesh, and immunosuppressant regimen](../assets/176_clinical_prosthetic_codesign_style_b.jpg)
+![Clinical Cyber-Prosthetics Bench — Articulated matte myomer-carbon forearm beside rugged calibration plots, Faraday mesh, and immunosuppressant regimen](../assets/176_clinical_prosthetic_codesign_style_b.webp)
 
 While waiting for the audit to finish, Mateo rubs his aching, scarred thigh and nods toward a medical diagram on Priya's wall. "Hypothetically... if a bullet wrecks a nerve or someone swaps in a **Bionic Hand (`+2 DEX`, `\$12,000`)** or **Retinal [HUD](../ttrpg/07-engineering-and-tech/robotics_drones_and_ai_architecture.md "Heads-Up Display — augmented-reality visor or retinal overlay") (`+2 SIG`, `\$18,000`)**, does *Satya* dock some weird 'Soul / Humanity' bar?"
 

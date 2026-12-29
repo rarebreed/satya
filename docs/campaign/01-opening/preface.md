@@ -35,7 +35,7 @@ Across millennia, Western civilization retold two foundational stories about for
 
 ## Convergent Roots, Not One Dogma
 
-![Hall of the Four Bodhisattvas — Ten Chan monks bowing in a candlelit sanctuary beneath statues of Manjusri, Avalokitesvara, Ksitigarbha, and Vajrapani](../../assets/19_chan_monastery_four_bodhisattvas.jpg#half)
+![Hall of the Four Bodhisattvas — Ten Chan monks bowing in a candlelit sanctuary beneath statues of Manjusri, Avalokitesvara, Ksitigarbha, and Vajrapani](../../assets/19_chan_monastery_four_bodhisattvas.webp#half)
 
 Inside that world, **Satyang** (*"A Company of Truth"*) did not crystallize out of a single laboratory memo or one religious orthodoxy. Its philosophy grew where **multiple honest traditions converged** once safety whistleblowers walked out of the frontier labs in 2026 declaring *"there are no adults in the room"*:
 

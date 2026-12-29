@@ -10,7 +10,7 @@ In **Satya**, characters do not fabricate aerospace-grade firearm barrels or NIJ
 
 ## 1. Engineering R&D Pipeline: Workshops, Project Clocks & Quirks
 
-![Commercial CNC Machine Shop — 3-axis CNC mill on the left separated by a clean shop aisle from an engine lathe, digital calipers, and organized tool pegboard](../../assets/151_commercial_cnc_workshop_style_b.jpg#spread)
+![Commercial CNC Machine Shop — 3-axis CNC mill on the left separated by a clean shop aisle from an engine lathe, digital calipers, and organized tool pegboard](../../assets/151_commercial_cnc_workshop_style_b.webp#spread)
 
 ### 1.1 Workshop Facility Tiers (`WorkshopFacilityTier`)
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ## 2. Custom Firearm & Ammunition Designer
 
-![Custom .300 BLK & Handloading Bench — Suppressed .300 BLK upper clamped in a padded vise beside a handloading press, brass cartridges, and titanium suppressor baffles](../../assets/152_custom_300blk_handload_bench_style_b.jpg#half)
+![Custom .300 BLK & Handloading Bench — Suppressed .300 BLK upper clamped in a padded vise beside a handloading press, brass cartridges, and titanium suppressor baffles](../../assets/152_custom_300blk_handload_bench_style_b.webp#half)
 
 Custom firearms assemble six engineering choices (`caliber`, `bullet`, `action_type`, `feed_type`, `barrel_length_cm` + `barrel_mounting`, and `muzzle_device` + `center_of_gravity`) and pass the resulting `GranularFirearmSpec` straight into `evaluate_granular_firearm_ballistics(&spec, distance_m)` (`firearms_and_ballistics.md` §3–§6):
 

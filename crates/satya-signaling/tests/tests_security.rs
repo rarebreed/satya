@@ -1,9 +1,9 @@
 mod common;
-use common::TestHarness;
 use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, HeaderValue, Request, StatusCode, header},
 };
+use common::TestHarness;
 use satya_schema::{
     AiGmProviderConfig, CharacterSheetRecord, GmMapUpdateRequest, GmMemoryCategory,
     GmMemoryNoteRecord, ImportSessionSnapshotRequest, ResumeSessionRequest, SaveCharacterRequest,
@@ -150,8 +150,10 @@ async fn test_wave2_login_rate_limit_retry_after_and_xff_spoof_ignored() {
     // Confirm extract_client_ip ignores X-Forwarded-For by default.
     let mut hdrs = HeaderMap::new();
     hdrs.insert("x-forwarded-for", HeaderValue::from_static("1.2.3.4"));
-    let extracted =
-        satya_signaling::rate_limit::extract_client_ip(&hdrs, Some("198.51.100.7".parse().unwrap()));
+    let extracted = satya_signaling::rate_limit::extract_client_ip(
+        &hdrs,
+        Some("198.51.100.7".parse().unwrap()),
+    );
     assert_eq!(extracted, "198.51.100.7");
 }
 
@@ -665,7 +667,11 @@ async fn test_wave3_fail_closed_service_token_ssrf_and_crlf_api_key_guards() {
         .is_err()
     );
     assert!(
-        satya_signaling::player_ai_api::validate_ai_player_service_url("http://127.0.0.1:8091", &[]).is_ok()
+        satya_signaling::player_ai_api::validate_ai_player_service_url(
+            "http://127.0.0.1:8091",
+            &[]
+        )
+        .is_ok()
     );
 }
 
@@ -710,8 +716,9 @@ async fn test_wave4_path_traversal_unicode_panic_idor_observer_and_body_limit() 
         .unwrap();
 
     // 1. Unicode 'İ' in HTML/media stripper must not panic.
-    let (stripped, modified) =
-        satya_signaling::gm_docs::strip_html_and_media_tags("İstanbul <script>alert(1)</script> ok");
+    let (stripped, modified) = satya_signaling::gm_docs::strip_html_and_media_tags(
+        "İstanbul <script>alert(1)</script> ok",
+    );
     assert!(modified);
     assert!(stripped.contains("İstanbul"));
     assert!(!stripped.contains("alert"));
@@ -1392,7 +1399,11 @@ async fn test_phase1_hashed_256bit_tokens_legacy_migration_and_zeroized_byok_deb
         serde_json::from_slice(&to_bytes(reg.into_body(), 1024 * 1024).await.unwrap()).unwrap();
     let raw_tok = reg_json["auth_token"].as_str().unwrap().to_string();
     assert!(raw_tok.starts_with("satya_tok_"));
-    assert!(raw_tok.len() >= 53, "expected 256-bit token, got {}", raw_tok.len());
+    assert!(
+        raw_tok.len() >= 53,
+        "expected 256-bit token, got {}",
+        raw_tok.len()
+    );
 
     let expected_hash = satya_session_store::hash_auth_token(&raw_tok);
     let stored_tokens: Vec<String> = sqlx::query_scalar("SELECT token FROM auth_tokens")
@@ -1428,7 +1439,9 @@ async fn test_phase1_hashed_256bit_tokens_legacy_migration_and_zeroized_byok_deb
         .unwrap();
     assert_eq!(create_resp.status(), StatusCode::OK);
     let create_json: serde_json::Value = serde_json::from_slice(
-        &to_bytes(create_resp.into_body(), 1024 * 1024).await.unwrap(),
+        &to_bytes(create_resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap(),
     )
     .unwrap();
     let join_tok = create_json["join_token"].as_str().unwrap();
@@ -1480,7 +1493,11 @@ async fn test_phase1_hashed_256bit_tokens_legacy_migration_and_zeroized_byok_deb
         )
         .await
         .unwrap();
-    let (_, vault_opt) = state.auth.get_session_gm_context("pqc-room-1").await.unwrap();
+    let (_, vault_opt) = state
+        .auth
+        .get_session_gm_context("pqc-room-1")
+        .await
+        .unwrap();
     let vault = vault_opt.unwrap();
     let dbg = format!("{vault:?}");
     assert!(dbg.contains("[REDACTED]"));
@@ -1500,12 +1517,10 @@ async fn test_phase1_hashed_256bit_tokens_legacy_migration_and_zeroized_byok_deb
     .await
     .unwrap();
 
-    let reloaded = satya_session_store::AuthAndSessionManager::new(
-        &h.temp_dir,
-        &state.storage.config().auth,
-    )
-    .await
-    .unwrap();
+    let reloaded =
+        satya_session_store::AuthAndSessionManager::new(&h.temp_dir, &state.storage.config().auth)
+            .await
+            .unwrap();
     assert!(reloaded.verify_auth_token(legacy_raw).await.is_some());
     let after_rows: Vec<String> = sqlx::query_scalar("SELECT token FROM auth_tokens")
         .fetch_all(reloaded.db_pool())
@@ -1733,9 +1748,13 @@ async fn test_phase1_httponly_cookie_auth_and_csrf_protection() {
         .await
         .unwrap();
     assert_eq!(h2_cross_origin.status(), StatusCode::FORBIDDEN);
-    let h2_cross_body =
-        String::from_utf8(to_bytes(h2_cross_origin.into_body(), 1024 * 1024).await.unwrap().to_vec())
-            .unwrap();
+    let h2_cross_body = String::from_utf8(
+        to_bytes(h2_cross_origin.into_body(), 1024 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
     assert!(h2_cross_body.contains("Cross-origin request rejected"));
 
     // 6. Logout via cookie clears Set-Cookie (Max-Age=0) and revokes the token.
@@ -1965,9 +1984,12 @@ async fn test_phase2_ai_agent_bridge_session_isolation_and_turn_dispatch() {
         .await
         .unwrap();
     assert_eq!(status_resp.status(), StatusCode::OK);
-    let status_json: serde_json::Value =
-        serde_json::from_slice(&to_bytes(status_resp.into_body(), 1024 * 1024).await.unwrap())
-            .unwrap();
+    let status_json: serde_json::Value = serde_json::from_slice(
+        &to_bytes(status_resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(status_json["has_token"], true);
     assert_eq!(status_json["connected"], true);
 
@@ -2000,7 +2022,10 @@ async fn test_phase2_ai_agent_bridge_session_isolation_and_turn_dispatch() {
     )
     .await;
 
-    let pushed = rx.recv().await.expect("expected TURN_TRIGGER frame on bridge");
+    let pushed = rx
+        .recv()
+        .await
+        .expect("expected TURN_TRIGGER frame on bridge");
     let pushed_json: serde_json::Value = serde_json::from_str(&pushed).unwrap();
     assert_eq!(pushed_json["type"], "TURN_TRIGGER");
     assert_eq!(pushed_json["payload"]["session_id"], "bridge-sess-a");
@@ -2281,8 +2306,7 @@ async fn test_phase3_ice_servers_endpoint_requires_membership_and_defaults_to_st
         .unwrap();
     assert_eq!(ok_resp.status(), StatusCode::OK);
     let body: satya_schema::SessionIceServersResponse =
-        serde_json::from_slice(&to_bytes(ok_resp.into_body(), 1024 * 1024).await.unwrap())
-            .unwrap();
+        serde_json::from_slice(&to_bytes(ok_resp.into_body(), 1024 * 1024).await.unwrap()).unwrap();
     assert_eq!(body.session_id, "ice-room-1");
     assert!(!body.turn_available);
     assert!(!body.relay_only_supported);
@@ -2297,6 +2321,163 @@ async fn test_phase3_ice_servers_endpoint_requires_membership_and_defaults_to_st
             .urls
             .iter()
             .any(|u| u.starts_with("stun:"))
+    );
+}
+
+#[tokio::test]
+async fn test_docs_assets_remote_redirect_and_html_rewriting() {
+    let h = TestHarness::with_config("satya_sec_docs_remote", |_, cfg| {
+        cfg.media.docs_assets_base_url =
+            Some("https://storage.googleapis.com/test-satya-media/docs-assets".to_string());
+        cfg.media.prefer_local = false;
+    })
+    .await;
+    let app = &h.app;
+
+    let redir = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/docs-assets/07_stairwell_exchange_ooda_triad.webp")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(redir.status(), StatusCode::FOUND);
+    assert_eq!(
+        redir.headers().get(header::LOCATION).unwrap(),
+        "https://storage.googleapis.com/test-satya-media/docs-assets/07_stairwell_exchange_ooda_triad.webp"
+    );
+    assert_eq!(
+        redir.headers().get(header::CACHE_CONTROL).unwrap(),
+        "public, max-age=3600"
+    );
+
+    for bad_uri in [
+        "/docs-assets/..%2F..%2FCargo.toml",
+        "/docs-assets/foo%3Fbar=1",
+        "/docs-assets/foo%23frag",
+    ] {
+        let bad = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("GET")
+                    .uri(bad_uri)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), StatusCode::BAD_REQUEST, "uri={bad_uri}");
+    }
+
+    let rules_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/rules/melee_combat")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rules_resp.status(), StatusCode::OK);
+    let rules_doc: satya_schema::RulesChapterDocument = serde_json::from_slice(
+        &to_bytes(rules_resp.into_body(), 2 * 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(rules_doc.rendered_html.contains(
+        r#"src="https://storage.googleapis.com/test-satya-media/docs-assets/07_stairwell_exchange_ooda_triad.webp""#
+    ));
+    assert!(!rules_doc.rendered_html.contains(r#"src="/docs-assets/"#));
+
+    let lore_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/campaign/lore/chapter?path=docs/campaign/01-opening/quick_start_introduction.md")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(lore_resp.status(), StatusCode::OK);
+    let lore_doc: satya_schema::CampaignLoreChapterDocument = serde_json::from_slice(
+        &to_bytes(lore_resp.into_body(), 2 * 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        lore_doc
+            .rendered_html
+            .contains(r#"src="https://storage.googleapis.com/test-satya-media/docs-assets/"#)
+    );
+    assert!(!lore_doc.rendered_html.contains(r#"src="/docs-assets/"#));
+}
+
+#[tokio::test]
+async fn test_docs_assets_local_offline_serving() {
+    let h = TestHarness::with_config("satya_sec_docs_local", |_, cfg| {
+        cfg.media.docs_assets_base_url = None;
+        cfg.media.gcs_bucket = None;
+    })
+    .await;
+    let app = &h.app;
+
+    let manifest_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/docs-assets/manifest.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(manifest_resp.status(), StatusCode::OK);
+    assert_eq!(
+        manifest_resp.headers().get(header::CONTENT_TYPE).unwrap(),
+        "application/json"
+    );
+    assert_eq!(
+        manifest_resp
+            .headers()
+            .get(header::X_CONTENT_TYPE_OPTIONS)
+            .unwrap(),
+        "nosniff"
+    );
+
+    let rules_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/rules/melee_combat")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rules_resp.status(), StatusCode::OK);
+    let rules_doc: satya_schema::RulesChapterDocument = serde_json::from_slice(
+        &to_bytes(rules_resp.into_body(), 2 * 1024 * 1024)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        rules_doc
+            .rendered_html
+            .contains(r#"src="/docs-assets/07_stairwell_exchange_ooda_triad.webp""#)
     );
 }
 

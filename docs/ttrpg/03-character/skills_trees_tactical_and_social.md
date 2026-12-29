@@ -5,7 +5,7 @@
 
 ### 3.6 Tree 5: Combat — Unarmed, Melee, Firearms & Heavy Ordnance (`Combat`, `Athletic`, `Technical`)
 
-![CQB Shoothouse Drill — Instructor timing a trainee running low-ready suppressed carbine corner-clearing drills around plywood barricades](../../assets/131_cqb_shoothouse_drill_style_c.jpg#half)
+![CQB Shoothouse Drill — Instructor timing a trainee running low-ready suppressed carbine corner-clearing drills around plywood barricades](../../assets/131_cqb_shoothouse_drill_style_c.webp#half)
 
 This tree enforces the strict distinction between universal brawling, civilian/street weapon handling, and military/SWAT restricted ordnance, while leveraging Satya's physical and sensory characteristics:
 - **Unarmed & Melee**: Uses **Force (`FOR`)** and **Speed (`SPD`)** ($\text{Power} = \text{Force} \times \text{Speed}$) for raw brawling, **Kinesthesis (`KIN`)** for martial arts footwork and grappling body control, and **Dexterity (`DEX`)** for precise blade work (see **[Melee Combat](../05-combat/melee_combat.md)**).
@@ -110,7 +110,7 @@ The **6 Training Pillars** (*Hand Striking*, *Kicking & Full-Limb*, *Standing Cl
 
 ### 3.7 Tree 6: Athletics, Vehicles, Aviation & Drone Operations (`Athletic`, `Technical`, `Fieldcraft`)
 
-![Near-Future Aerial UAVs & Autonomous Land Drones — Six-wheeled mule UGV, quadruped, quadrotor, and V-tail ISR craft](../../assets/16_aerial_uavs_and_land_drones.jpg#spread)
+![Near-Future Aerial UAVs & Autonomous Land Drones — Six-wheeled mule UGV, quadruped, quadrotor, and V-tail ISR craft](../../assets/16_aerial_uavs_and_land_drones.webp#spread)
 
 Athletics and vehicle handling directly showcase **Fitness (`FIT`)**, **Speed (`SPD`)**, **Force (`FOR`)**, and **Kinesthesis (`KIN`)** (body awareness in 3D space—essential for parkour, gymnastics, motorcycles, and rotary-wing VTOL aircraft; see **[Movement, Encumbrance & Vehicles](../06-health-and-survival/movement_encumbrance_and_vehicles.md)**).
 
@@ -178,7 +178,7 @@ flowchart TD
 
 ### 3.8 Tree 7: Social, Influence, Interrogation & Psychological Warfare (`Social`, `Knowledge`, `Fieldcraft`)
 
-![Social & Tradecraft Cafe Watch — Poised negotiator studying a nervous witness across from a brick courthouse while tracking reflections in the storefront glass](../../assets/132_social_tradecraft_cafe_watch_style_c.jpg#half)
+![Social & Tradecraft Cafe Watch — Poised negotiator studying a nervous witness across from a brick courthouse while tracking reflections in the storefront glass](../../assets/132_social_tradecraft_cafe_watch_style_c.webp#half)
 
 Social skills leverage Satya's six distinct Social Primary Characteristics—**Comeliness (`COM`)** (physical beauty), **Presence (`PRE`)** (silent charisma and command authority), **Eloquence (`ELO`)** (verbal articulateness), **Social Savvy (`SAV`)** (reading room dynamics, pecking orders, and leverage), **Bearing (`BEA`)** (composure, poise, and social camouflage), and **Warmth (`WRM`)** (sincere disarming empathy)—paired with **Insight (`INS`)**, **Intuition (`ITU`)**, **Analysis (`ANA`)**, **Creativity (`CRE`)**, **Memory (`MEM`)**, **Discipline (`DIS`)**, and **Focus (`FOC`)** (see **[Psyche, Morale & Social Combat](../04-psyche-and-social/psyche_morale_and_social_combat.md)**).
 

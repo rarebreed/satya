@@ -22,11 +22,11 @@ def test_campaign_specs_cover_all_campaign_markdown_files() -> None:
     }
     registered_paths = {spec["relative_path"] for spec in CAMPAIGN_CHAPTER_SPECS}
     assert registered_paths == expected_paths
-    assert len(CAMPAIGN_CHAPTER_SPECS) == 29
+    assert len(CAMPAIGN_CHAPTER_SPECS) == 30
 
 
 def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> None:
-    """Verify 29-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
+    """Verify 30-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
     rules_out = tmp_path / "book"
     campaign_out = tmp_path / "campaign-book"
     examples_out = tmp_path / "ttrpg-examples-book"
@@ -36,12 +36,13 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     build_examples_book(output_dir=examples_out, repo_root=_REPO_ROOT)
 
     assert rules_summary["chapter_count"] == 24
-    assert campaign_summary["chapter_count"] == 29
-    assert len(campaign_summary["generated_files"]) == 31
+    assert campaign_summary["chapter_count"] == 30
+    assert len(campaign_summary["generated_files"]) == 32
     assert len(campaign_summary["asset_files"]) == 2
     assert (campaign_out / "quick_start_introduction.html").is_file()
     assert (campaign_out / "straits_corridor_singapore_johor.html").is_file()
     assert (campaign_out / "gm_quick_start_brief.html").is_file()
+    assert (campaign_out / "serialized_arc_storyboards.html").is_file()
     assert (campaign_out / "precursor_sundaland_secret.html").is_file()
     assert (campaign_out / "precursor_sundaland_science_and_myth.html").is_file()
 
@@ -76,8 +77,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert 'href="../campaign-book/index.html"' in rules_index_html
 
     catalog = json.loads((campaign_out / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["chapter_count"] == 29
-    assert len(catalog["chapters"]) == 29
+    assert catalog["chapter_count"] == 30
+    assert len(catalog["chapters"]) == 30
     precursor_entries = [
         c
         for c in catalog["chapters"]

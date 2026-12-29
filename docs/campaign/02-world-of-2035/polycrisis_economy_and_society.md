@@ -2,7 +2,7 @@
 
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [History & The AI Revolution](history_and_ai_revolution.md) · *Polycrisis Economy & Society* · [Geopolitics & Nations](geopolitics_and_nations.md) · **Deep Dives:** [Firm Automation & Prisoner's Dilemma](../05-hard-science-foundations/firm_automation_and_prisoners_dilemma.md) · [Political Economy, Token Tax & Unrest](../05-hard-science-foundations/political_economy_token_tax_and_unrest.md) · [Ecology & Resource Realpolitik](../05-hard-science-foundations/ecology_energy_and_resource_realpolitik.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
-![20°C Behind the Wire — Blacked-out suburbs facing a floodlit DAISE-nationalized compute campus venting evaporative deluge plumes to hold isothermal 20°C stability during a 46°C heat dome](../../assets/01_asymmetric_grid_20c_behind_the_wire.jpg#half-top)
+![20°C Behind the Wire — Blacked-out suburbs facing a floodlit DAISE-nationalized compute campus venting evaporative deluge plumes to hold isothermal 20°C stability during a 46°C heat dome](../../assets/01_asymmetric_grid_20c_behind_the_wire.webp#half-top)
 
 Walk six blocks off almost any American arterial road in **2035** and you can feel the decade's defining irony in your teeth. On one side of a dry drainage culvert sit three-story stucco apartments running warm tap water under a boil-water advisory, extension cords snaking from balcony solar panels into humming refrigerators. Across a concrete service road—floodlit, razor-wired, and refrigerated to an isothermal `20°C ± 0.5°C` so heat-sensitive analog racks don't drown in thermal noise—a nationalized **DAISE** compute bunker vents emergency evaporative steam while neighborhoods absorb the stranded utility debt of half-shuttered commercial halls down the highway.
 
@@ -41,7 +41,7 @@ Nor did truth break the same way on both sides of the Pacific. In the West, unre
 
 ## 2. White-Collar Crash, The `2031–2032` Analog Bust & `ECNSA`
 
-![The Liability Sink — Displaced professionals reduced to rubber-stamping autonomous agent queues](../../assets/10_liability_sink_sqm3.jpg#half)
+![The Liability Sink — Displaced professionals reduced to rubber-stamping autonomous agent queues](../../assets/10_liability_sink_sqm3.webp#half)
 
 Between **2026 and 2035**, businesses and governments tumbled headfirst into a classic **Multi-Player [Prisoner's Dilemma](../07-appendix/plain_english_glossary.md#3-economics-finance--political-economy)**. For any single boardroom, cutting white-collar payroll boosted quarterly operating profit ([`EBITDA`](../07-appendix/plain_english_glossary.md#3-economics-finance--political-economy)) almost overnight—and Wall Street cheered. Yet when *every* firm cut paychecks at the same time, the middle-class customers who bought mortgages, cars, and clinic visits disappeared together. Governments saw the trap coming, yet fierce strategic rivalry with Beijing's **Shen** conglomerate meant neither Washington, Brussels, nor Tokyo dared slam on the brakes alone.
 
@@ -62,7 +62,7 @@ Politically, `ECNSA` split opposition down the middle: urban **"Compute Socialis
 
 ## 3. Demographic Collapse, Gender Alienation & The Automation Catch-22
 
-![Empty Nurseries & Synthetic Intimacy — A weary adult dining beside a warm synthetic companion tablet across from a shuttered neighborhood school playground at dusk](../../assets/181_synthetic_intimacy_empty_nurseries_style_b.jpg#half)
+![Empty Nurseries & Synthetic Intimacy — A weary adult dining beside a warm synthetic companion tablet across from a shuttered neighborhood school playground at dusk](../../assets/181_synthetic_intimacy_empty_nurseries_style_b.webp#half)
 
 Drive through outer suburbs in Ohio, northern Italy, South Korea, or coastal China in **2035** and you notice the silence first: shuttered elementary wings converted into municipal storage, overgrown daycare playgrounds, and half-lit apartment buildings full of single-person leases. Across North America, Europe, and East Asia, total fertility rates sank deep into **`0.5–1.2` territory**—less than half the `2.1` population-replacement floor—as three quiet currents reinforced one another.
 
@@ -74,7 +74,7 @@ That demographic freefall locked governments inside an inescapable **Geopolitica
 
 ## 4. Ecological Fracturing, Zero Grid Margin & Jevons Paradox
 
-![Everyday 2035 Decay — Scavenged balcony solar panels, boarded storefronts, and blacked-out stoops beneath a half-shuttered, repurposed post-crash datacenter shell whose stranded utility debt still weighs on neighborhood rates](../../assets/60_rundown_neighborhood_blackout_2035.jpg#spread)
+![Everyday 2035 Decay — Scavenged balcony solar panels, boarded storefronts, and blacked-out stoops beneath a half-shuttered, repurposed post-crash datacenter shell whose stranded utility debt still weighs on neighborhood rates](../../assets/60_rundown_neighborhood_blackout_2035.webp#spread)
 
 Long before frontier AI clusters tripped a neighborhood breaker, the world's energy and water systems had already burned through their margins. Resource-denial wars—Russia's seizure of Ukraine's shale-gas and lithium basins alongside the **2026 Iran War** choking off liquefied natural gas ([`LNG`](../07-appendix/plain_english_glossary.md#4-energy-climate-infrastructure--geopolitics)) shipments through the **Strait of Hormuz**—convinced import-dependent nations at the **COP31** summit to rush an emergency `35%` electrification target so transport and heating could run on domestic electricity instead of blockaded oil. Yet grids could not wire themselves fast enough to carry the load: years of partisan lawsuits over [**FERC Order 1920**](../07-appendix/plain_english_glossary.md#4-energy-climate-infrastructure--geopolitics) (the U.S. rule splitting interstate transmission costs) trapped thousands of gigawatts of solar, wind, and batteries inside `5–8 year` connection queues while evening electric-vehicle (**EV**) and heat-pump charging hammered aging pole transformers. Over the exact same decade, `+1.6–1.8°C` warming unleashed **hydroclimate whiplash**: early snowpack melt, megafires triggering utility **Public Safety Power Shutoffs (`PSPS`)**, and semiconductor **PFAS** ("forever chemical") plumes left parched cities and incoming datacenters fighting over the final **`5–10%` margin of drinkable municipal water**.
 
@@ -91,7 +91,7 @@ Even nine years of booming renewables couldn't rescue ordinary neighborhoods, be
 
 Because most players begin in North America (*The American Troubles*), it is easy to assume the entire planet cracked along identical U.S. fault lines. In truth, Europe, China, and Southeast Asia entered the **AI 2.0** decade with profoundly different housing institutions, social contracts, and export exposures—producing starkly different street realities when **Arcs 3–5** carry characters across the Pacific.
 
-![Manila BPO Exodus & East Asian Street Shift — Displaced Filipino outsourcing workers descending darkened corporate tower steps past jeepneys toward lively East Asian cafes and an electric shuttle](../../assets/182_manila_bpo_exodus_and_asian_street_style_c.jpg#half)
+![Manila BPO Exodus & East Asian Street Shift — Displaced Filipino outsourcing workers descending darkened corporate tower steps past jeepneys toward lively East Asian cafes and an electric shuttle](../../assets/182_manila_bpo_exodus_and_asian_street_style_c.webp#half)
 
 Across **Europe**, the breaking point ran through sovereign debt and generational math rather than rural transformer bombings. The warning tremors erupted in **October 2026**, when **Strait of Hormuz** energy shocks and France's austerity budget ignited mass strikes, torched civic halls, and *"vandals pay"* protest fines. When post-2030 **AI 1.5** layoffs collided with **`0.7`-range birth rates**, shrinking payroll tax receipts spooked pension bond markets—forcing repeated austerity cuts just as Mediterranean heatwaves drove migration northward. Exhausted center-left and center-right coalitions crumbled, opening the door to border-sealing authoritarian nationalist emergency cabinets ([Geopolitics §2](geopolitics_and_nations.md#2-europe-demographic-strain--authoritarian-emergency-cabinets)).
 

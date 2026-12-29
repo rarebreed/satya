@@ -19,6 +19,7 @@ SA_NAME="${SA_NAME:-satya-vm-sa}"
 SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 ANALYTICS_BUCKET="${ANALYTICS_BUCKET:-${PROJECT_ID}-satya-analytics}"
 BACKUP_BUCKET="${BACKUP_BUCKET:-${PROJECT_ID}-satya-backups}"
+MEDIA_BUCKET="${MEDIA_BUCKET:-${PROJECT_ID}-satya-media}"
 STATIC_IP_NAME="${STATIC_IP_NAME:-satya-prod-ip}"
 
 gcloud config set project "${PROJECT_ID}"
@@ -44,6 +45,32 @@ for bucket in "${ANALYTICS_BUCKET}" "${BACKUP_BUCKET}"; do
     --member="serviceAccount:${SA_EMAIL}" \
     --role="roles/storage.objectAdmin"
 done
+
+echo "==> Creating public read-only GCS media bucket (docs/assets/)..."
+if ! gcloud storage buckets describe "gs://${MEDIA_BUCKET}" >/dev/null 2>&1; then
+  gcloud storage buckets create "gs://${MEDIA_BUCKET}" \
+    --location="${REGION}" \
+    --uniform-bucket-level-access
+fi
+gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
+  --member="allUsers" \
+  --role="roles/storage.objectViewer"
+gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
+  --member="serviceAccount:${SA_EMAIL}" \
+  --role="roles/storage.objectAdmin"
+CORS_TMP="$(mktemp)"
+cat > "${CORS_TMP}" <<'EOF'
+[
+  {
+    "origin": ["*"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Cache-Control"],
+    "maxAgeSeconds": 3600
+  }
+]
+EOF
+gcloud storage buckets update "gs://${MEDIA_BUCKET}" --cors-file="${CORS_TMP}"
+rm -f "${CORS_TMP}"
 
 echo "==> Reserving static external IP ${STATIC_IP_NAME}..."
 if ! gcloud compute addresses describe "${STATIC_IP_NAME}" --region="${REGION}" >/dev/null 2>&1; then
@@ -88,6 +115,8 @@ echo "Provisioning complete!"
 echo "  Static IP        : ${STATIC_IP}"
 echo "  Analytics Bucket : gs://${ANALYTICS_BUCKET}"
 echo "  Backup Bucket    : gs://${BACKUP_BUCKET}"
+echo "  Media Bucket     : gs://${MEDIA_BUCKET}"
+echo "  Media Base URL   : https://storage.googleapis.com/${MEDIA_BUCKET}/docs-assets"
 echo ""
 echo "Next steps:"
 echo "  1. Point DNS A record for app.yourdomain.com -> ${STATIC_IP} (DNS-Only / grey cloud if using Cloudflare)."

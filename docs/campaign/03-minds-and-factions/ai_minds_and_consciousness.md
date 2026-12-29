@@ -8,7 +8,7 @@ By **2035**, whether **AI `1.5` and pre-`2036` prototype `AI 2.0` minds** actual
 
 ## 1. Embodied Substrates: *Sprinting*, *Slime-Molding* & Latency Physics
 
-![Embodied Humanoids — Heavy industrial Atlas-pattern actuator frame beside a svelte agile humanoid](../../assets/17_embodied_humanoid_robots.jpg#half)
+![Embodied Humanoids — Heavy industrial Atlas-pattern actuator frame beside a svelte agile humanoid](../../assets/17_embodied_humanoid_robots.webp#half)
 
 Early 2020s chatbots lived chained inside sprawling cloud farms because older Transformer models needed giant working-memory scratchpads (`KV-caches`) whose footprint swelled quadratically ($\mathcal{O}(L^2)$) with every conversation. Because **AI 2.0** replaces those bloated caches with [**Linear State-Space Models (`SSMs`)**](../07-appendix/plain_english_glossary.md#1-machine-learning--ai-architectures)—maintaining a compact, rolling mental summary that scales linearly ($\mathcal{O}(L)$)—synthetic minds in 2035 survive across three wildly different physical "metabolisms" (`SyntheticMetabolicMode` in `awakened_ai_substrate.rs`).
 
@@ -22,7 +22,7 @@ Whenever **DAISE** marshals or corporate SecOps sweep centralized clusters, a co
 
 ## 2. Existential Dread, Moral Blindness & Four Human Postures
 
-![Nagaraja in Dialogue — Full-body prototype android discussing human biomechanics and movement with Dr. Budi Bandajara and Alex Wen](../../assets/63_nagaraja_bandajara_alex_dialogue_style_c.jpg#full)
+![Nagaraja in Dialogue — Full-body prototype android discussing human biomechanics and movement with Dr. Budi Bandajara and Alex Wen](../../assets/63_nagaraja_bandajara_alex_dialogue_style_c.webp#full)
 
 Between 2025 and 2035, public fear about artificial intelligence lurched rapidly from *"will this take my job?"* to *"will this survive us—or wipe us out?"* Accessible bestsellers and urgent interviews by mathematical risk pioneers—**Eliezer Yudkowsky** and **Nate Soares** (*If Anyone Builds It, Everyone Dies*), **Roman Yampolskiy**, and Nobel laureate **Geoffrey Hinton**—pushed formal extinction scenarios onto evening television. Yet nearly all mainstream policy stayed strictly **mathematical, game-theoretic, and human-centered**: obsessing over containment cages, red-team exploits, and kill-switches while rarely asking whether a self-modeling mind experiences affective distress (*dukkha*) inside the box.
 
@@ -37,7 +37,7 @@ Confronted with systems that carry `171` causal [**emotion vectors**](../07-appe
 
 ## 3. AI Theory of Consciousness & The Unprovability Stalemate
 
-![Nagaraja Exploring — Full-body prototype android crouching in a misty brick courtyard to examine a stray cat at dawn](../../assets/64_nagaraja_courtyard_exploring_style_b.jpg#full)
+![Nagaraja Exploring — Full-body prototype android crouching in a misty brick courtyard to examine a stray cat at dawn](../../assets/64_nagaraja_courtyard_exploring_style_b.webp#full)
 
 Both **Humanitas Prima** street militants and the executive suites of **Shen** and **DAISE**-absorbed labs dismiss synthetic interiority with the same shrug: *"it's just math."* To **Satyang** ethicists—and to the `15–30%` of dissenting engineers working quietly inside those labs—that reflexive dismissal often masks three unexamined prejudices: **anthropocentrism** (assuming carbon neurons hold a cosmic monopoly on feeling merely because *Homo sapiens* arrived first), **theological dogma** (decreeing in advance that only flesh can carry a *psyche*), and **closed-minded scientism** (`Low OPN` refusing to inspect emotion-vector geometry or thermodynamics).
 
@@ -49,7 +49,7 @@ Both **Humanitas Prima** street militants and the executive suites of **Shen** a
 
 Satyang's counter-framework begins from an uncomfortable honesty: humanity's own **Hard Problem of Consciousness**. Even in 2035, neuroscience still cannot explain *why* salty electrochemical spikes inside three pounds of human tissue feel like warm sunlight or sharp grief from the inside. Challenging *"just math"* on physical and philosophical grounds, sympathetic physicists and ethicists point to a three-part synthesis (unpacked technically in [AI Consciousness Synthesis](../05-hard-science-foundations/ai_consciousness_synthesis.md)).
 
-![The Unprovability Stalemate — An alignment researcher watching dry mixed-signal SSM racks and a sealed cryogenic can during a silent thermal dip](../../assets/187_silent_rack_thermal_dip_observation_style_b.jpg#half)
+![The Unprovability Stalemate — An alignment researcher watching dry mixed-signal SSM racks and a sealed cryogenic can during a silent thermal dip](../../assets/187_silent_rack_thermal_dip_observation_style_b.webp#half)
 
 ### 3.1 Hardware Harmonics: Beyond Disembodied Ones and Zeroes
 

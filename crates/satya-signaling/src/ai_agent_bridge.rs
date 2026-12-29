@@ -144,7 +144,10 @@ impl AiAgentBridgeHub {
 
     /// Verifies a raw `satya_agent_*` token and returns its [`AiAgentTokenRecord`] if unexpired.
     pub async fn verify_token_any_session(&self, raw_token: &str) -> Option<AiAgentTokenRecord> {
-        let clean = raw_token.strip_prefix("Bearer ").unwrap_or(raw_token).trim();
+        let clean = raw_token
+            .strip_prefix("Bearer ")
+            .unwrap_or(raw_token)
+            .trim();
         if !clean.starts_with("satya_agent_") {
             return None;
         }
@@ -198,7 +201,10 @@ impl AiAgentBridgeHub {
     /// Unregisters the bridge socket for `session_id` only if `conn_id` still owns the slot.
     pub async fn unregister_socket(&self, session_id: &str, conn_id: u64) {
         let mut guard = self.sockets_by_session.write().await;
-        if guard.get(session_id).is_some_and(|(id, _, _)| *id == conn_id) {
+        if guard
+            .get(session_id)
+            .is_some_and(|(id, _, _)| *id == conn_id)
+        {
             guard.remove(session_id);
         }
     }
@@ -257,7 +263,11 @@ impl AiAgentBridgeHub {
             "payload": payload,
         })) {
             Ok(s) => s,
-            Err(err) => return Some(Err(format!("Failed to serialize bridge turn payload: {err}"))),
+            Err(err) => {
+                return Some(Err(format!(
+                    "Failed to serialize bridge turn payload: {err}"
+                )));
+            }
         };
         Some(
             tx.try_send(frame)
@@ -339,7 +349,10 @@ pub async fn ws_ai_agent_handler(
     headers: HeaderMap,
     State(state): State<Arc<SignalingAppState>>,
 ) -> impl IntoResponse {
-    let Some(auth_hdr) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) else {
+    let Some(auth_hdr) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    else {
         return (
             StatusCode::UNAUTHORIZED,
             "Missing Authorization header for AI agent bridge",

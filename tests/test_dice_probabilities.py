@@ -466,13 +466,13 @@ def test_rules_book_interactive_calculators_and_static_builder(tmp_path) -> None
     import satya_ml.build_rules_book as brb
 
     rendered_hint_html = brb.render_markdown_to_html_python(
-        "![Banner](../../assets/31_ordinary_mortals_analog_table.jpg#half)\n\n"
+        "![Banner](../../assets/31_ordinary_mortals_analog_table.webp#half)\n\n"
         "> [!SIDEBAR] Field Note\n"
         "> - Keep low\n\n"
         "<!-- pagebreak -->\n"
     )
     assert 'class="rules-figure rules-figure--half" data-layout="half"' in rendered_hint_html
-    assert 'src="/docs-assets/31_ordinary_mortals_analog_table.jpg"' in rendered_hint_html
+    assert 'src="/docs-assets/31_ordinary_mortals_analog_table.webp"' in rendered_hint_html
     assert '<aside class="rules-alert rules-sidebar">' in rendered_hint_html
     assert '<div class="rules-alert-title">Field Note</div>' in rendered_hint_html
     assert '<li>Keep low</li>' in rendered_hint_html

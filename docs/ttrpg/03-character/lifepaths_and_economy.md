@@ -11,7 +11,7 @@ This chapter builds directly on [Character Characteristics & Aptitudes](characte
 
 ## 1. Chronological Lifepath Architecture
 
-![Chronological Lifepaths Panorama — Public school yard and independent repair bay contrasted across an elevated commuter rail corridor against mid-rise corporate office parks](../../assets/124_chronological_lifepaths_2035_style_b.jpg#spread)
+![Chronological Lifepaths Panorama — Public school yard and independent repair bay contrasted across an elevated commuter rail corridor against mid-rise corporate office parks](../../assets/124_chronological_lifepaths_2035_style_b.webp#spread)
 
 At every lifepath stage, the character's **Socioeconomic Class**, **School Quality (`SQM`)**, **Discipline (`DIS`)**, **Mental Primary Characteristics (`ANA`, `MEM`, `INS`, `CRE`, `FOC`)**, **Aptitudes (`APT`)**, and **Life Events** determine which skill trees open and how high those skills advance:
 
@@ -341,7 +341,7 @@ Rather than treating every skill rank as a flat 1-for-1 point purchase—which w
 
 ## 2. Campaign Economy, Upkeep (`SQM 1–10`), `[Access]` Procurement & `Heat`
 
-![The Liability Sink — SQM 3 professionals surviving on automated sign-off quotas and overdue bills](../../assets/10_liability_sink_sqm3.jpg#half)
+![The Liability Sink — SQM 3 professionals surviving on automated sign-off quotas and overdue bills](../../assets/10_liability_sink_sqm3.webp#half)
 
 Rather than forcing players to track every cup of coffee while ignoring how a street operative acquires a military-grade anti-materiel rifle, Satya uses a two-tier economic model anchored by the character's post-Lifepath **Socioeconomic / Material Tier (`SQM 1–10`)**:
 
@@ -364,7 +364,7 @@ Post-Lifepath standing splits material resources from social legitimacy along tw
 
 ### 3.2 Black-Market Procurement (`[Access]` Gates) & Law Enforcement `Heat`
 
-![Black-Market Access & Heat — Cautious broker sliding an unmarked parcel across a storage lockup table as an unmarked sedan rolls past the outer chain-link fence](../../assets/125_blackmarket_access_and_heat_style_c.jpg#half)
+![Black-Market Access & Heat — Cautious broker sliding an unmarked parcel across a storage lockup table as an unmarked sedan rolls past the outer chain-link fence](../../assets/125_blackmarket_access_and_heat_style_c.webp#half)
 
 1. **Legality & `[Access]` Procurement Gates**:
    - Money alone cannot buy restricted military ordnance, zero-day exploits, or Schedule-I combat stims at a retail store. Restricted items have an **`[Access]` Gate** (`Class I: Licensed`, `Class II: Illicit / Street`, `Class III: Syndicate / Paramilitary`, `Class IV: State Secret / Black-Ops`).
@@ -419,7 +419,7 @@ Living underground with `Operational Heat >= 3` requires compartmented aliases (
 
 ### 3.5 Safehouses, Bolt-Holes & Compromise Checks
 
-![Hardened Faraday Safehouse — Basement bolt-hole lined with fine copper Faraday mesh behind pegboard shelves, folding cot, corkboard city map, and packed go-bags](../../assets/126_faraday_safehouse_bolthole_style_b.jpg#half)
+![Hardened Faraday Safehouse — Basement bolt-hole lined with fine copper Faraday mesh behind pegboard shelves, folding cot, corkboard city map, and packed go-bags](../../assets/126_faraday_safehouse_bolthole_style_b.webp#half)
 
 Every clandestine crew needs physical refuge off primary tax/lease registries (`SafehouseTier`, `SAFEHOUSE_CATALOG` in `economy_gear.rs`):
 

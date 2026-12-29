@@ -15,7 +15,7 @@ In **Satya**, fighting 2035 surveillance and autonomous hunter-killer networks i
 
 ## 1. The 2035 Surveillance Stack & Network Intrusion
 
-![Perimeter RF Sweep — Jose Dominguez scanning for rogue signals across a DAISE-absorbed Altruist analog and prototype-QPU campus](../../assets/45_jose_dominguez_altruist_escort_campus.jpg#spread)
+![Perimeter RF Sweep — Jose Dominguez scanning for rogue signals across a DAISE-absorbed Altruist analog and prototype-QPU campus](../../assets/45_jose_dominguez_altruist_escort_campus.webp#spread)
 
 ### 1.1 Surveillance Node Catalog (`SurveillanceNodeKind`)
 
@@ -69,7 +69,7 @@ flowchart LR
 
 ## 3. Electronic Counter-Countermeasures (`ECCM`) & Contested EW
 
-![Counter-Intrusion Watch — Ex-Secret Service cyber specialist Jose Dominguez auditing anomaly telemetry](../../assets/46_jose_dominguez_cyber_watch.jpg#quarter-left)
+![Counter-Intrusion Watch — Ex-Secret Service cyber specialist Jose Dominguez auditing anomaly telemetry](../../assets/46_jose_dominguez_cyber_watch.webp#quarter-left)
 
 | Hardening Tier (`EccmHardeningId`) | $P_{\text{ECCM}}$ | RF Immune? | Auto-`DF` Bonus | Cost | `[Access]` |
 | :--- | :---: | :---: | :---: | :---: | :---: |

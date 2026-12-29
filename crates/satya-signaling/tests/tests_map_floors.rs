@@ -916,11 +916,23 @@ async fn wave2_portal_strictness_notes_stripping_and_player_ai_door() {
 
     // H13: Starting far away from origin portal (1100cm, 1100cm) to 2F portal (250cm, 250cm) must be rejected.
     assert!(
-        !satya_signaling::map_handlers::is_near_vertical_portal(&map, 0, 1, Some((1100, 1100)), (250, 250)),
+        !satya_signaling::map_handlers::is_near_vertical_portal(
+            &map,
+            0,
+            1,
+            Some((1100, 1100)),
+            (250, 250)
+        ),
         "Must reject cross-floor jump when origin is far from source-floor stairwell"
     );
     assert!(
-        satya_signaling::map_handlers::is_near_vertical_portal(&map, 0, 1, Some((250, 250)), (250, 250)),
+        satya_signaling::map_handlers::is_near_vertical_portal(
+            &map,
+            0,
+            1,
+            Some((250, 250)),
+            (250, 250)
+        ),
         "Must allow cross-floor jump when both origin and dest are near floor portals"
     );
 

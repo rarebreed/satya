@@ -496,8 +496,13 @@ pub async fn search_gm_directory_handler(
     }
 
     let is_email_query = raw_query.contains('@') && !raw_query.starts_with('@');
-    let (raw_gms, CallerDirectoryParticipation { member_sids, req_by_sid }) =
-        search_directory_in_db(&state.auth, &user.user_id, &raw_query, is_email_query).await;
+    let (
+        raw_gms,
+        CallerDirectoryParticipation {
+            member_sids,
+            req_by_sid,
+        },
+    ) = search_directory_in_db(&state.auth, &user.user_id, &raw_query, is_email_query).await;
 
     let active_guard = state.auth.sessions.read().await;
     let mut gms = Vec::with_capacity(raw_gms.len());
@@ -1152,7 +1157,9 @@ pub async fn cancel_join_request_handler(
     )
     .await;
 
-    state.push_pending_count_sync(&cancelled.owner_user_id).await;
+    state
+        .push_pending_count_sync(&cancelled.owner_user_id)
+        .await;
 
     Ok(Json(CancelJoinRequestResponse {
         status: "cancelled".to_string(),

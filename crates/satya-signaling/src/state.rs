@@ -177,6 +177,12 @@ impl SignalingAppState {
         Ok(app_state)
     }
 
+    /// Returns the resolved public HTTPS base URL for `/docs-assets/`, if cloud media hosting is configured.
+    #[must_use]
+    pub fn docs_assets_base_url(&self) -> Option<String> {
+        self.storage.config().resolved_docs_assets_base_url()
+    }
+
     /// Returns `true` if `user_id` currently has an open `/ws/notifications` or `/ws/session` socket.
     pub async fn is_user_online(&self, user_id: &str) -> bool {
         let has_acct_ws = self

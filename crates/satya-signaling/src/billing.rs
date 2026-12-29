@@ -333,7 +333,9 @@ pub async fn admin_update_entitlement_handler(
         .auth
         .resolve_user_by_id_or_username(None, Some(&req.username))
         .await
-        .ok_or_else(|| ApiError::not_found(format!("Unknown username '{}'", req.username.trim())))?;
+        .ok_or_else(|| {
+            ApiError::not_found(format!("Unknown username '{}'", req.username.trim()))
+        })?;
 
     if req.plan_tier.is_some() || req.subscription_status.is_some() {
         let tier = req.plan_tier.unwrap_or(target.plan_tier);
@@ -355,7 +357,12 @@ pub async fn admin_update_entitlement_handler(
             .map_err(|e| ApiError::internal(format!("Failed to update plan tier: {e}")))?;
     }
 
-    if let Some(pack_id) = req.grant_pack_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(pack_id) = req
+        .grant_pack_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let source = req
             .license_source
             .as_deref()
@@ -369,7 +376,12 @@ pub async fn admin_update_entitlement_handler(
             .map_err(|e| ApiError::bad_request(e.to_string()))?;
     }
 
-    if let Some(pack_id) = req.revoke_pack_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(pack_id) = req
+        .revoke_pack_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         state
             .auth
             .revoke_module_entitlement(&target.user_id, pack_id)
@@ -411,8 +423,9 @@ async fn verify_and_process_webhook(
         }
     };
     verify_res.map_err(ApiError::unauthorized)?;
-    let payload: serde_json::Value = serde_json::from_slice(raw_body)
-        .map_err(|e| ApiError::bad_request(format!("Invalid {} JSON payload: {e}", provider.title())))?;
+    let payload: serde_json::Value = serde_json::from_slice(raw_body).map_err(|e| {
+        ApiError::bad_request(format!("Invalid {} JSON payload: {e}", provider.title()))
+    })?;
     match provider {
         WebhookProvider::Paddle => process_paddle_webhook_event(state, &payload).await,
         WebhookProvider::Stripe => process_stripe_webhook_event(state, &payload).await,
@@ -481,9 +494,15 @@ async fn handle_webhook_http(
         .get(hdr_name)
         .and_then(|v| v.to_str().ok())
         .ok_or_else(|| ApiError::unauthorized(format!("Missing {hdr_label} header")))?;
-    let outcome =
-        verify_and_process_webhook(state, provider, &secret, sig_hdr, raw_body, Utc::now().timestamp())
-            .await?;
+    let outcome = verify_and_process_webhook(
+        state,
+        provider,
+        &secret,
+        sig_hdr,
+        raw_body,
+        Utc::now().timestamp(),
+    )
+    .await?;
     Ok(Json(outcome))
 }
 

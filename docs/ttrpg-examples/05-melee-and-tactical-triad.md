@@ -6,7 +6,7 @@
 
 ## 1. Scene Opening: Nose-to-Nose in the Concrete Stairwell
 
-![Stairwell Standoff — Mateo in Neutral guard facing burly security supervisor Kovacs with his steel baton while Linnea clutches the cold-storage cartridge above](../assets/166_stairwell_nose_to_nose_style_c.jpg)
+![Stairwell Standoff — Mateo in Neutral guard facing burly security supervisor Kovacs with his steel baton while Linnea clutches the cold-storage cartridge above](../assets/166_stairwell_nose_to_nose_style_c.webp)
 
 Linnea clutches the cold-storage cartridge against her chest as the crew pushes through the stairwell fire door toward the underground garage.
 
@@ -121,7 +121,7 @@ Maya drops the red bead (`Mateo`: `OODA 12 -> Tick 3`, **`Neutral`**) and a blac
 
 ### 3.1 Exchange 1: Probing at `OuterEdge`, *Suki* (`Clean` Opening) & Commitment Exposure Collapse
 
-![Three-Tick Interrupt Jab — Mateo stepping inside Kovacs's cocked baton wind-up to land a crisp left jab onto his chin](../assets/167_three_tick_interrupt_jab_style_c.jpg)
+![Three-Tick Interrupt Jab — Mateo stepping inside Kovacs's cocked baton wind-up to land a crisp left jab onto his chin](../assets/167_three_tick_interrupt_jab_style_c.webp)
 
 Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in and throw a knockout `Punch` (`R_eff = 2`) right on `Tick 3`?"
 
@@ -159,7 +159,7 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
 
 ### 3.2 Exchange 2: `Parry`, Armed `Reflex Counter` & Seizing the Initiative (`C_def > C_att`)
 
-![Guard 14 Parry & Check — Mateo redirecting Kovacs's furious baton attack on the concrete landing to seize the initiative](../assets/168_guard14_parry_into_clinch_style_c.jpg)
+![Guard 14 Parry & Check — Mateo redirecting Kovacs's furious baton attack on the concrete landing to seize the initiative](../assets/168_guard14_parry_into_clinch_style_c.webp)
 
 "Whoa—because I probed first, I didn't eat a Stop-Hit, *and* my `Clean` Opening turned a `3`-Force jab into a clean interrupt while keeping `Guard 9`!" Sam grins.
 
@@ -184,7 +184,7 @@ Sam eyeballs Kovacs's baton (`R_eff = 5`) from the steps. "Can I just sprint in 
 
 ### 3.3 Exchange 3: Clinch Polarity Flip, Curriculum Gates, *Kuzushi* `Throw` & Ground Measure
 
-![Kuzushi Hip Throw — Mateo launching Kovacs airborne onto the concrete landing as the baton skitters free toward arriving backup](../assets/169_kuzushi_hip_throw_landing_style_c.jpg)
+![Kuzushi Hip Throw — Mateo launching Kovacs airborne onto the concrete landing as the baton skitters free toward arriving backup](../assets/169_kuzushi_hip_throw_landing_style_c.webp)
 
 "Kovacs just stumbled past you with his back half-turned against the stair landing," Maya narrates, "so you step straight inside into **`Clinch`**!"
 
@@ -298,7 +298,7 @@ Maya unfolds the **St. Jude Annex B1 Stairwell Landing** map: on the left sits t
 
 At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6` with a `Clean` Opening—and Kovacs's `Post-Action Guard` is `0` with his baton still cocked behind his ear until `Tick 16`!"* Sam immediately commits **`9 Tempo / 9 Control / 3 Force`** (`+1` Exertion -> `15 / 17`) on a `Clean`-Opening **`3-Tick` Jab** (`TC_decide -> 0`, `-2` TC, Exposure halved to `1` -> `Guard 9`), landing on **`Tick 9`**.
 
-![Guide 05 Tick 6 Battlemap — Mateo steps inside Kovacs's baton wind-up for a 3-Tick interrupt jab](../assets/playthroughs/guide05_tick06_interrupt.png)
+![Guide 05 Tick 6 Battlemap — Mateo steps inside Kovacs's baton wind-up for a 3-Tick interrupt jab](../assets/playthroughs/guide05_tick06_interrupt.webp)
 
 ### Ticks `9` $\to$ `20`: Bloodied Lip, Forearm Bruise, `Rage` & Armed `Reflex Counter`
 
@@ -314,7 +314,7 @@ At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6` with a `Clea
   - Sam keeps Mateo in **`Neutral`** (`Pool 19`, `F_max 9`) and spends **`7 Tempo / 10 Control / 2 Force`** (`0` Exertion Marks!) on a **`Parry`** (`6 Ticks -> Tick 20`, **`Guard = 10 + 3 + 1 = 14`**).
   - Kovacs whiffs completely against `Guard 14`. Mateo triggers **both** **`Parry`'s `2×` Seize-the-Initiative** (staggering Kovacs `+8` ticks to `Tick 32`) **and `NakedAttackCounter`**—granting Mateo a fresh **`Clean` Reflex Counter-Opening** as they crash chest-to-chest into **`Clinch`**!
 
-![Guide 05 Tick 20 Battlemap — Mateo's Guard 14 Parry redirects Kovacs past him into Clinch](../assets/playthroughs/guide05_tick20_parry_clinch.png)
+![Guide 05 Tick 20 Battlemap — Mateo's Guard 14 Parry redirects Kovacs past him into Clinch](../assets/playthroughs/guide05_tick20_parry_clinch.webp)
 
 ### Ticks `20` $\to$ `44`: *Kuzushi* Hip Throw into `GroundNeutral` & Backup at the Door
 
@@ -323,7 +323,7 @@ At **`Tick 6`**, Maya calls out: *"Lowest bead is Mateo on `Tick 6` with a `Clea
   - On `Tick 30`, Sam rolls `2` pairs (`15 + 11 = 26 > 20`, `10 + 6 + 6 = 22 > 20` -> **`2` vs. `0` Clean Success**). Mateo pivots his hip under Kovacs's center of gravity and slams all `91 kg` flat onto the concrete (`10.5` Blunt Impact -> **`Tier 3` Rib & Lumbar Shock**)!
   - **Kovacs Drops into `GroundNeutral` (`Prone`)**: **Wound Shock jumps to `3`** (`Pool 9 / 17`), not being `Ground Trained` imposes the full **`-4` Prone `T_max` penalty**, he fails `WSR` (`Stunned` `8` Ticks), and his baton clatters across the floor to `(9.8, 5.5)`.
 
-![Guide 05 Tick 30 Battlemap — Mateo throws Kovacs Prone onto the landing as backup guard Bauer arrives](../assets/playthroughs/guide05_tick30_kuzushi_throw.png)
+![Guide 05 Tick 30 Battlemap — Mateo throws Kovacs Prone onto the landing as backup guard Bauer arrives](../assets/playthroughs/guide05_tick30_kuzushi_throw.webp)
 
 - **`Tick 31 -> Tick 44` (Chokepoint Stand & Clean Exit)**:
   - Right on **`Tick 25 -> Tick 31`**, a second guard (**Bauer**, holding a Stun Baton) unlocks the garage door at `(9.5, 6.4)` and rushes onto the lower landing!

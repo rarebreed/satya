@@ -60,7 +60,7 @@ In other words, Satya is designed to dispel two pervasive myths:
 
 ## 2. Design Philosophy of Combat in Satya
 
-![The Tactical Triad PAL Gym — Slipping off centerline with Tempo and Control to jam a heavy rooted Force hook](../../assets/29_tactical_triad_pal_gym.jpg#half)
+![The Tactical Triad PAL Gym — Slipping off centerline with Tempo and Control to jam a heavy rooted Force hook](../../assets/29_tactical_triad_pal_gym.webp#half)
 
 Most combat in RPGs is neither realistic nor narratively interesting. Most games typically allow each participant in the combat an equal number of actions and reactions. And even games that let characters have more actions than others still allow automatic defensive reactions, and generally apply an evenness or "fairness" to combat. Combat, however, is anything but fair—and if you are playing fair, either you are in a sporting duel, or you are doing it wrong. Most games show this fairness by trading action for action:
 
@@ -91,7 +91,7 @@ Even if proponents of traditional turn-based systems argue that a single attack 
 
 ## 3. The Action Economy & Overview of a Combat Exchange
 
-![Multi-Opponent Elevation & Pool Splitting — Defender holding a warehouse stair landing while tracking two attackers converging along stairs and catwalk](../../assets/143_multi_opponent_elevation_split_style_c.jpg#half)
+![Multi-Opponent Elevation & Pool Splitting — Defender holding a warehouse stair landing while tracking two attackers converging along stairs and catwalk](../../assets/143_multi_opponent_elevation_split_style_c.webp#half)
 
 Determining **what** a character does, **how long** it takes, and **when** it resolves is governed by Satya's continuous **[Count-Up Action Clock](../02-core-mechanics/action_economy_and_ooda.md)**:
 
@@ -130,7 +130,7 @@ Determining **what** a character does, **how long** it takes, and **when** it re
 
 ## 4. The Tactical Pool Architecture: "Envelope & Fill"
 
-![The Tactical Triad Envelope & Fill — Three sparring pairs demonstrating Tempo (jab and slip), Control (wrist-trap parry), and Force (low-rooted drive)](../../assets/144_triad_envelope_three_fighters_style_c.jpg#half)
+![The Tactical Triad Envelope & Fill — Three sparring pairs demonstrating Tempo (jab and slip), Control (wrist-trap parry), and Force (low-rooted drive)](../../assets/144_triad_envelope_three_fighters_style_c.webp#half)
 
 In Satya, a combatant's **Tactical Pool ($P_{\text{eff}}$)** and how they can distribute it across **Tempo (`T`)**, **Control (`C`)**, and **Force (`F`)** are governed by the **"Envelope & Fill" Model**:
 

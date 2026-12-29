@@ -37,7 +37,11 @@ pub async fn get_session_ice_servers_handler(
 ) -> Result<Json<SessionIceServersResponse>, ApiError> {
     let caller = CallerIdentity::Human(user.clone());
     let _ = SessionAccess::resolve(&state, &session_id, &caller).await?;
-    let owner_opt = match state.auth.get_saved_session_owner_user_id(&session_id).await {
+    let owner_opt = match state
+        .auth
+        .get_saved_session_owner_user_id(&session_id)
+        .await
+    {
         Some(owner_id) if owner_id != user.user_id => state.auth.get_user_by_id(&owner_id).await,
         _ => None,
     };

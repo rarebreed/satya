@@ -32,6 +32,7 @@ from satya_ml.book_common import (
     extract_markdown_headings,
     load_interactive_widget_html,
     render_markdown_to_html,
+    resolve_book_asset_prefix,
     rewrite_links_ordered,
     wrap_book_page_html,
     write_catalog_json,
@@ -280,8 +281,9 @@ def _build_chapter_link_pairs() -> list[tuple[str, str]]:
 _CHAPTER_LINK_PAIRS: Final[list[tuple[str, str]]] = _build_chapter_link_pairs()
 
 
-def _rewrite_chapter_links(rendered_html: str) -> str:
+def _rewrite_chapter_links(rendered_html: str, asset_base_url: str | None = None) -> str:
     """Rewrite relative `.md` and cross-book links so static Rules Book HTML stays self-contained."""
+    asset_prefix = resolve_book_asset_prefix(asset_base_url)
     return rewrite_links_ordered(
         rendered_html,
         _CHAPTER_LINK_PAIRS,
@@ -289,8 +291,8 @@ def _rewrite_chapter_links(rendered_html: str) -> str:
             ('href="../../ttrpg-examples/', 'href="../ttrpg-examples/'),
             ('href="../ttrpg-examples/', 'href="../ttrpg-examples/'),
             ('href="../../campaign/', 'href="../campaign/'),
-            ('src="/docs-assets/', 'src="../assets/'),
-            ('src="../../assets/', 'src="../assets/'),
+            ('src="/docs-assets/', f'src="{asset_prefix}'),
+            ('src="../../assets/', f'src="{asset_prefix}'),
         ),
     )
 
@@ -324,6 +326,7 @@ def _wrap_book_page_html(
 def build_static_rules_book(
     output_dir: Path | None = None,
     repo_root: Path | None = None,
+    asset_base_url: str | None = None,
 ) -> dict[str, Any]:
     """Compile all 24 `docs/ttrpg/` chapters into static HTML pages and `catalog.json` inside `docs/book/`."""
     root = repo_root or _default_repo_root()
@@ -342,7 +345,10 @@ def build_static_rules_book(
         md = load_chapter_markdown_by_id(cid, repo_root=root)
         total_words += len(md.split())
         headings = extract_markdown_headings(md)
-        rendered = _rewrite_chapter_links(render_markdown_to_html_python(md))
+        rendered = _rewrite_chapter_links(
+            render_markdown_to_html_python(md),
+            asset_base_url=asset_base_url,
+        )
         if cid in _WIDGET_CHAPTER_IDS:
             rendered = f"{rendered}\n{widget_html}"
 
@@ -404,7 +410,10 @@ def build_static_rules_book(
 
     summary_md_path = root / "docs" / "ttrpg" / "SUMMARY.md"
     summary_html = (
-        _rewrite_chapter_links(render_markdown_to_html_python(summary_md_path.read_text(encoding="utf-8")))
+        _rewrite_chapter_links(
+            render_markdown_to_html_python(summary_md_path.read_text(encoding="utf-8")),
+            asset_base_url=asset_base_url,
+        )
         if summary_md_path.exists()
         else ""
     )
@@ -469,7 +478,12 @@ build_rules_book = build_static_rules_book
 
 
 if __name__ == "__main__":
-    summary = build_static_rules_book()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build static Satya TTRPG Rules Book HTML.")
+    parser.add_argument("--asset-base-url", type=str, default=None)
+    args = parser.parse_args()
+    summary = build_static_rules_book(asset_base_url=args.asset_base_url)
     print(
         f"Built Satya Static Rules Book ({summary['chapter_count']} chapters) in {summary['output_dir']} "
         f"(satya_py active: {summary['using_satya_py']})"

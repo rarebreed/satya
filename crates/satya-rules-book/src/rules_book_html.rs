@@ -524,7 +524,10 @@ fn split_image_url_and_layout(url: &str) -> (&str, Option<&'static str>) {
 
 fn resolve_markdown_image_src(url: &str) -> String {
     let trimmed = url.trim();
-    if let Some(rest) = trimmed.strip_prefix("../../assets/") {
+    if let Some(rest) = trimmed
+        .strip_prefix("../../assets/")
+        .or_else(|| trimmed.strip_prefix("../assets/"))
+    {
         format!("/docs-assets/{rest}")
     } else {
         trimmed.to_string()
@@ -1327,7 +1330,10 @@ pub fn parse_chat_channel_segments(
     markdown: &str,
     channel_context: &str,
 ) -> ParsedChatChannelSegments {
-    let primary_channel = if channel_context.trim().eq_ignore_ascii_case("OUT_OF_CHARACTER") {
+    let primary_channel = if channel_context
+        .trim()
+        .eq_ignore_ascii_case("OUT_OF_CHARACTER")
+    {
         "OUT_OF_CHARACTER"
     } else {
         "IN_CHARACTER"
@@ -1447,10 +1453,7 @@ pub fn inspect_embedded_chat_channels(markdown: &str) -> EmbeddedChatChannelSumm
     EmbeddedChatChannelSummary {
         has_embedded_ooc: segs.has_embedded_ooc,
         has_embedded_ic: segs.has_embedded_ic,
-        has_outer_text: !segs.ic_text.is_empty()
-            && !markdown
-                .lines()
-                .all(|l| l.trim().is_empty()),
+        has_outer_text: !segs.ic_text.is_empty() && !markdown.lines().all(|l| l.trim().is_empty()),
     }
 }
 

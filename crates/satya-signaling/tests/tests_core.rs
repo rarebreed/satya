@@ -2,14 +2,16 @@
 //! RBAC, WebRTC disconnect lifecycle, AI GM Co-Pilot vs. Autonomous modes, and fail-fast handling.
 
 mod common;
-use common::TestHarness;
-use satya_signaling::{SignalingAppState, should_trigger_ai_gm_for_chat, should_trigger_ai_gm_for_roll};
 use axum::http::StatusCode;
+use common::TestHarness;
 use satya_engine::{CarryMode, Triad};
 use satya_schema::{
     AccountRole, AiGmOperatingMode, AiGmProviderConfig, AiGmTurnStatus, AiProviderKind,
     ChannelContext, GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest,
     GmSessionLogEntry, GmTrajectoryReportRequest, MessageVisibility, SessionRole,
+};
+use satya_signaling::{
+    SignalingAppState, should_trigger_ai_gm_for_chat, should_trigger_ai_gm_for_roll,
 };
 use serde_json::json;
 
@@ -605,9 +607,7 @@ async fn test_gm_backend_api_byok_vault_and_copilot_vs_autonomous_modes() {
         .await
         .unwrap();
     assert_eq!(
-        vault_before
-            .as_ref()
-            .and_then(|v| v.api_key_str()),
+        vault_before.as_ref().and_then(|v| v.api_key_str()),
         Some("ephemeral-secret-key-xyz999")
     );
     state

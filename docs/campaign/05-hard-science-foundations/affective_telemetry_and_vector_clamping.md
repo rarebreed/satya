@@ -55,7 +55,7 @@ Crucially, causal intervention experiments proved those vectors were **functiona
 
 ## 4. `L0`/`L1` Activation Probes & `Control Room` Halts
 
-![The Control Room Clamp — An alignment researcher watching spiking affective telemetry flattened beneath a hard calm-vector clamp](../../assets/27_control_room_vector_clamp.jpg#half)
+![The Control Room Clamp — An alignment researcher watching spiking affective telemetry flattened beneath a hard calm-vector clamp](../../assets/27_control_room_vector_clamp.webp#half)
 
 Around the exact same period, OpenAI's alignment security work (*Detecting Frontier Model Misalignment*, 2026) paired internal monitoring with automated intervention ([History & The AI Revolution §2.4](../02-world-of-2035/history_and_ai_revolution.md#24-neural-thought-policing--detecting-frontier-model-misalignment-2026)):
 

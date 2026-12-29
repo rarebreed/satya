@@ -390,3 +390,49 @@ pub fn build_starter_npc_character(
     npc.gm_character = Some(ch);
     Some(npc)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_awakened_starter_npcs_materialize_cleanly() {
+        let toml_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join("data/npcs/awakened_npcs.toml");
+        let entries = load_starter_npc_entries(&toml_path);
+        assert_eq!(entries.len(), 18, "expected 6 original + 12 expanded NPCs");
+
+        for entry in &entries {
+            let built = build_starter_npc_character(
+                entry,
+                "awakened",
+                "test-gm",
+                1_700_000_000_000_000,
+                true,
+            )
+            .unwrap_or_else(|| panic!("failed building {}", entry.npc_id));
+            let ch = built.gm_character.expect("gm_character");
+            assert!(
+                !ch.skills.is_empty(),
+                "{} should have non-empty skills",
+                entry.npc_id
+            );
+            assert!(
+                built.psyche_summary.len() == 9,
+                "{} should have all 9 psyche traits",
+                entry.npc_id
+            );
+        }
+
+        let nadia = find_starter_npc_entry(&entries, "satyang_nadia_osei").expect("nadia");
+        let nadia_public = starter_npc_to_session_entry(nadia, false).expect("nadia public");
+        assert!(!nadia_public.callsign_or_role.contains("Ksitigarbha"));
+        assert!(nadia_public.gm_secret_dossier.is_none());
+
+        let daniel = find_starter_npc_entry(&entries, "satyang_daniel_king").expect("daniel");
+        let daniel_public = starter_npc_to_session_entry(daniel, false).expect("daniel public");
+        assert!(!daniel_public.callsign_or_role.contains("Vajrapani"));
+        assert!(daniel_public.gm_secret_dossier.is_none());
+    }
+}

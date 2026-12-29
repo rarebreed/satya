@@ -149,7 +149,7 @@ fn test_rules_book_catalog_search_and_rendering() {
     assert!(
         melee_doc
             .rendered_html
-            .contains("/docs-assets/07_stairwell_exchange_ooda_triad.jpg")
+            .contains("/docs-assets/07_stairwell_exchange_ooda_triad.webp")
     );
     let ranged_doc =
         get_rules_chapter("ranged_combat_and_armor").expect("ranged_combat_and_armor exists");
@@ -157,7 +157,7 @@ fn test_rules_book_catalog_search_and_rendering() {
     assert!(
         ranged_doc
             .rendered_html
-            .contains("/docs-assets/14_civilian_paramilitary_arsenal.jpg")
+            .contains("/docs-assets/14_civilian_paramilitary_arsenal.webp")
     );
     // Verify currency strings in lifepaths_and_economy are preserved as literal $ amounts
     let economy_doc =
@@ -267,17 +267,17 @@ fn test_rules_book_catalog_search_and_rendering() {
 #[test]
 fn test_rules_book_ttrpg_layout_directives_and_sidebars() {
     let md = r#"
-![Quarter Inset](../../assets/33_whistleblower_crossroads_linnea.jpg#quarter)
+![Quarter Inset](../../assets/33_whistleblower_crossroads_linnea.webp#quarter)
 
-![Floated Inset](../../assets/08_zero_hp_parking_deck_triage.jpg#quarter-left)
+![Floated Inset](../../assets/08_zero_hp_parking_deck_triage.webp#quarter-left)
 
-![Tall Panel](../../assets/07_stairwell_exchange_ooda_triad.jpg#column)
+![Tall Panel](../../assets/07_stairwell_exchange_ooda_triad.webp#column)
 
-![Half Banner](../../assets/31_ordinary_mortals_analog_table.jpg#half)
+![Half Banner](../../assets/31_ordinary_mortals_analog_table.webp#half)
 
-![Full Plate](../../assets/23_sarah_lockpicking_cascade.jpg#full)
+![Full Plate](../../assets/23_sarah_lockpicking_cascade.webp#full)
 
-![Panoramic Spread](../../assets/14_civilian_paramilitary_arsenal.jpg#spread)
+![Panoramic Spread](../../assets/14_civilian_paramilitary_arsenal.webp#spread)
 
 > [!SIDEBAR] The Law of Carry
 > Every success injects $+6$ into the next pair.
@@ -310,12 +310,12 @@ fn test_rules_book_ttrpg_layout_directives_and_sidebars() {
     let html = render_rules_markdown_to_html(md);
 
     for (hint, img) in [
-        ("quarter", "33_whistleblower_crossroads_linnea.jpg"),
-        ("quarter-left", "08_zero_hp_parking_deck_triage.jpg"),
-        ("column", "07_stairwell_exchange_ooda_triad.jpg"),
-        ("half", "31_ordinary_mortals_analog_table.jpg"),
-        ("full", "23_sarah_lockpicking_cascade.jpg"),
-        ("spread", "14_civilian_paramilitary_arsenal.jpg"),
+        ("quarter", "33_whistleblower_crossroads_linnea.webp"),
+        ("quarter-left", "08_zero_hp_parking_deck_triage.webp"),
+        ("column", "07_stairwell_exchange_ooda_triad.webp"),
+        ("half", "31_ordinary_mortals_analog_table.webp"),
+        ("full", "23_sarah_lockpicking_cascade.webp"),
+        ("spread", "14_civilian_paramilitary_arsenal.webp"),
     ] {
         assert!(
             html.contains(&format!(
@@ -356,6 +356,13 @@ fn test_rules_book_ttrpg_layout_directives_and_sidebars() {
     assert!(!html.contains("<script>"));
     assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert!(html.contains("&lt;!-- raw comment --&gt;"));
+
+    let single_parent_html =
+        render_rules_markdown_to_html("![Manual Shot](../assets/manuals/01_auth_and_login.png)");
+    assert!(
+        single_parent_html.contains(r#"src="/docs-assets/manuals/01_auth_and_login.png""#),
+        "single-parent ../assets/ image links must normalize to /docs-assets/"
+    );
 }
 
 #[test]

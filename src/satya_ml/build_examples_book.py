@@ -18,6 +18,7 @@ from satya_ml.book_common import (
     default_repo_root as _default_repo_root,
     extract_markdown_headings,
     render_markdown_to_html as render_markdown_to_html_python,
+    resolve_book_asset_prefix,
     rewrite_links_ordered,
     wrap_book_page_html,
     write_catalog_json,
@@ -172,14 +173,15 @@ _EXAMPLES_BODY_ATTRS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 
-def _rewrite_example_links(rendered_html: str) -> str:
+def _rewrite_example_links(rendered_html: str, asset_base_url: str | None = None) -> str:
     """Rewrite relative `.md`, cross-book, and artwork asset paths for `docs/ttrpg-examples-book/`."""
+    asset_prefix = resolve_book_asset_prefix(asset_base_url)
     return rewrite_links_ordered(
         rendered_html,
         _EXAMPLES_LINK_PAIRS,
         extra_replacements=(
-            ('src="/docs-assets/', 'src="../assets/'),
-            ('src="../../assets/', 'src="../assets/'),
+            ('src="/docs-assets/', f'src="{asset_prefix}'),
+            ('src="../../assets/', f'src="{asset_prefix}'),
         ),
     )
 
@@ -216,6 +218,7 @@ def _wrap_example_page_html(
 def build_static_examples_book(
     output_dir: Path | None = None,
     repo_root: Path | None = None,
+    asset_base_url: str | None = None,
 ) -> dict[str, Any]:
     """Compile all 9 `docs/ttrpg-examples/` guides into static HTML pages and `catalog.json` inside `docs/ttrpg-examples-book/`."""
     root = repo_root or _default_repo_root()
@@ -239,7 +242,10 @@ def build_static_examples_book(
         md = load_example_chapter_markdown_by_id(cid, repo_root=root)
         total_words += len(md.split())
         headings = extract_markdown_headings(md)
-        rendered = _rewrite_example_links(render_markdown_to_html_python(md))
+        rendered = _rewrite_example_links(
+            render_markdown_to_html_python(md),
+            asset_base_url=asset_base_url,
+        )
 
         prev_spec = EXAMPLES_CHAPTER_SPECS[idx - 1] if idx > 0 else None
         next_spec = (
@@ -271,7 +277,10 @@ def build_static_examples_book(
 
     readme_md_path = root / "docs" / "ttrpg-examples" / "README.md"
     readme_html = (
-        _rewrite_example_links(render_markdown_to_html_python(readme_md_path.read_text(encoding="utf-8")))
+        _rewrite_example_links(
+            render_markdown_to_html_python(readme_md_path.read_text(encoding="utf-8")),
+            asset_base_url=asset_base_url,
+        )
         if readme_md_path.exists()
         else ""
     )
@@ -316,7 +325,12 @@ build_examples_book = build_static_examples_book
 
 
 if __name__ == "__main__":
-    summary = build_static_examples_book()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build static Guided Examples of Play Book HTML.")
+    parser.add_argument("--asset-base-url", type=str, default=None)
+    args = parser.parse_args()
+    summary = build_static_examples_book(asset_base_url=args.asset_base_url)
     print(
         f"Built Satya Guided Examples of Play Book ({summary['chapter_count']} guides) in {summary['output_dir']} "
         f"(satya_py active: {summary['using_satya_py']})"

@@ -52,7 +52,7 @@ Generative video or text world models waste immense compute predicting irrelevan
 
 ## 4. Calibrated Bayesian Posteriors & Cryogenic Quantum `MCMC`
 
-![The Cryogenic Chandelier — Millikelvin quantum dilution refrigerator suspended beside analog crossbar racks](../../assets/09_cryogenic_quantum_chandelier.jpg#column)
+![The Cryogenic Chandelier — Millikelvin quantum dilution refrigerator suspended beside analog crossbar racks](../../assets/09_cryogenic_quantum_chandelier.webp#column)
 
 An `EBM` scores physical plausibility, yet wise decision-making also requires **calibrated probability**—knowing *how unsure* you are instead of blurting out one confident guess when evidence is ambiguous. Crucially, `MCMC` is not a rival alternative to an `EBM`: it is the sampling engine that turns an unnormalized `EBM` energy surface into a calibrated multi-modal posterior without ever computing $Z$, because Metropolis–Hastings acceptance ratios depend purely on *energy differences* ($e^{-\Delta E / T}$), canceling $Z$ out completely:
 

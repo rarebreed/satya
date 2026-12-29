@@ -385,17 +385,14 @@ pub async fn get_character_asset_handler(
 
     let is_owner_or_admin =
         asset.owner_user_id == user.user_id || user.account_role == AccountRole::Admin;
-    let is_session_visual_asset = matches!(
-        asset.asset_kind,
-        CharacterAssetKind::PortraitImage
-            | CharacterAssetKind::TacticalToken
-            | CharacterAssetKind::Model3dGlb
-    ) && user_shares_session_with_character(
-        state.auth.db_pool(),
-        &user.user_id,
-        &character_id,
-    )
-    .await;
+    let is_session_visual_asset =
+        matches!(
+            asset.asset_kind,
+            CharacterAssetKind::PortraitImage
+                | CharacterAssetKind::TacticalToken
+                | CharacterAssetKind::Model3dGlb
+        ) && user_shares_session_with_character(state.auth.db_pool(), &user.user_id, &character_id)
+            .await;
 
     if !is_owner_or_admin && !is_session_visual_asset {
         return Err(ApiError::not_found("Character asset not found"));

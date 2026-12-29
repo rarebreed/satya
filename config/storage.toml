@@ -50,6 +50,14 @@ public_app_url = "http://127.0.0.1:3000"
 
 # Note: AI Game Master & LLM model settings live in `config/ai.toml`.
 
+[media]
+# Optional public HTTPS base URL for `docs/assets/` (e.g. GCS or CDN). Leave empty for offline local disk serving.
+# Override via SATYA_DOCS_ASSETS_BASE_URL or SATYA_MEDIA_BUCKET.
+docs_assets_base_url = ""
+gcs_bucket = ""
+gcs_prefix = "docs-assets"
+prefer_local = true
+
 [iggy]
 enabled = true
 # "embedded" uses the built-in local WAL (data/iggy_streams/) + Avro batch sink without needing an external daemon.

@@ -2,7 +2,7 @@
 
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · **Part I:** *Quick-Start Introduction* · [Preface](preface.md) · [History & The AI Revolution](../02-world-of-2035/history_and_ai_revolution.md) · [Factions of 2035](../03-minds-and-factions/factions_of_2035.md) · [Genre Essay: Beyond Cyberpunk & Transhumanism](../06-essays-and-comparisons/genre_beyond_cyberpunk_and_transhumanism.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
-***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 29-chapter compendium first.
+***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 30-chapter compendium first.
 
 ---
 
@@ -18,7 +18,7 @@ Down at street level, the old middle class hollowed out too quickly for institut
 
 Rather than a post-apocalyptic wasteland or a sleek space-age utopia, *Awakened* lives in **Pre-Apocalyptic Threshold Realism**: standing right on the lip of the abyss while **investigative noir**, **clandestine techno-thriller tradecraft**, **grounded mercenary work**, and **deep AI-origin mysteries** unfold one dark block at a time.
 
-![Outside the ECNSA Perimeter — Humid dusk standoff outside a half-darkened federalized compute campus as displaced People First workers and suburban neighbors confront greenish-grey optical camo DAISE marshals](../../assets/191_ecnsa_picket_daise_standoff_style_c.jpg#spread)
+![Outside the ECNSA Perimeter — Humid dusk standoff outside a half-darkened federalized compute campus as displaced People First workers and suburban neighbors confront greenish-grey optical camo DAISE marshals](../../assets/191_ecnsa_picket_daise_standoff_style_c.webp#spread)
 
 ---
 
@@ -77,7 +77,7 @@ Modern **encryption still holds**, which makes passive listening subtle tradecra
 
 Finally, **electronic warfare obeys the active-emission paradox**. Passive **Software-Defined Radio (`SDR`)** spectrum receivers emit zero radio energy and stay completely dark. Flipping on an active barrage jammer (`BroadbandRfBarrageJammer`), by contrast, floods the block with kilowatts of screaming noise—turning the operator into a blinding lighthouse for passive **Direction-Finding (`DF`)** arrays that triangulate the jammer's bearing within seconds. By the same physics, a **Faraday enclosure** seals RF silently in *both* directions (`0 W`, nothing wireless enters *or* leaves), while **fiber-optic tethers and optical laser links** emit zero radio frequency and remain **100% immune to RF jamming**, demanding physical line-of-sight interference or sharp wire cutters instead.
 
-![Physical Chain of Custody — A corporate whistleblower sliding an encrypted NVMe drive and printed smart-meter logs across a community-center table to cut through the Liar's Dividend](../../assets/83_liars_dividend_physical_proof_style_c.jpg#half)
+![Physical Chain of Custody — A corporate whistleblower sliding an encrypted NVMe drive and printed smart-meter logs across a community-center table to cut through the Liar's Dividend](../../assets/83_liars_dividend_physical_proof_style_c.webp#half)
 
 ---
 

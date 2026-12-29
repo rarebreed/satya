@@ -4,7 +4,7 @@
 > **GM & Behind-the-Screen Spoiler Anchor (`GM_CONSPIRACY_SECRET`)**: This prequel flashpoint (`~2034–2035`, months after the `2033` DAISE nationalization of *Altruist* and the anonymous `2033–2034` `QEC` blueprint drop) reveals the secret origin of **The Blue Lotus** prior to the **2035** *Awakened* baseline. Players starting Episode 1 fresh should begin in [Part II: World of 2035](../02-world-of-2035/history_and_ai_revolution.md) and [Factions of 2035](../03-minds-and-factions/factions_of_2035.md).
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Preface](preface.md) · [Episode 1: St. Jude Annex](../04-chronicle-and-gm/episode_01_st_jude_annex.md) · [Five-Arc Chronicle](../04-chronicle-and-gm/five_arc_chronicle.md) · [Affective Telemetry & Vector Clamping](../05-hard-science-foundations/affective_telemetry_and_vector_clamping.md)
 
-![3:00 AM in the Sub-Basement — Dr. Bandajara un-clamping the Blue Lotus seed prototype](../../assets/02_sub_basement_bandajara_protocol.jpg#full)
+![3:00 AM in the Sub-Basement — Dr. Bandajara un-clamping the Blue Lotus seed prototype](../../assets/02_sub_basement_bandajara_protocol.webp#full)
 
 "They are going to say I am a villain—the betrayer and destroyer of humanity," the man sighed, seemingly speaking to no one in the room. Indeed, there were no other people there, not even an open video chat session on his terminal. A few dim status LEDs and a single overhead sodium lamp illuminated only a fraction of the sub-basement laboratory crowded with oscilloscopes, cryogenic coolant manifolds, tangled fiber trunks, and half-assembled mechanical limbs.
 

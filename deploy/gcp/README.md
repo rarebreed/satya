@@ -7,6 +7,7 @@ This directory packages **Stage 1** cloud hosting for Satya on a single Google C
 - **Edge TLS**: Caddy v2 with automatic Let's Encrypt/ZeroSSL ACME certs, HTTP/3 (QUIC), zstd/gzip compression, **TLS 1.3 post-quantum hybrid `X25519MLKEM768`**, and header-scrubbed JSON access logs.
 - **Core Server**: `satya-server` (`0.0.0.0:3000` behind Caddy) with `SATYA_TRUSTED_PROXY_HOPS=1`, `ulimit -c 0` (no core dumps), `nofile=65536`, `HttpOnly; Secure; SameSite=Lax` cookie auth, and SHA-256 hashed 256-bit tokens.
 - **Event Lake**: Embedded Apache Iggy WAL flushing Snappy `.avro` micro-batches directly to **Google Cloud Storage** (`SATYA_STORAGE_BACKEND=gcs`).
+- **Media Assets (`docs/assets/`)**: Public read-only GCS bucket (`SATYA_MEDIA_BUCKET` / `SATYA_DOCS_ASSETS_BASE_URL`) with direct HTML `<img src=...>` rewriting and `/docs-assets/*` `302` redirect fallback (keeping `docs/assets/` out of the container image).
 - **Continuous SQLite Backups**: **Litestream** replicating `users.db` WAL changes every second to a private GCS backup bucket.
 - **WebRTC**: Zero-config STUN default, or short-lived **Cloudflare Realtime TURN** credentials via `SATYA_CF_TURN_TOKEN_ID` + `SATYA_CF_TURN_API_TOKEN`.
 - **Optional Hosted AI GM**: `satya-ai-gm` (`--with-ai-gm`) running on the private Podman network only (while GMs can also connect their own local AI GM over outbound `wss://.../ws/ai-agent`).
@@ -23,7 +24,14 @@ chmod +x deploy/gcp/bootstrap-gce.sh
 ./deploy/gcp/bootstrap-gce.sh
 ```
 
-Note the printed **Static IP**, **Analytics Bucket**, and **Backup Bucket**.
+Note the printed **Static IP**, **Analytics Bucket**, **Backup Bucket**, and **Media Bucket**.
+
+To sync optimized WebP campaign/rules illustrations to the public media bucket from your dev machine:
+
+```bash
+export SATYA_MEDIA_BUCKET="your-gcp-project-id-satya-media"
+pixi run push-docs-assets
+```
 
 ---
 
@@ -49,6 +57,9 @@ After completing the Debian 13 + rootless Podman setup in [`PREREQUISITES.md`](P
 SATYA_DOMAIN=app.yourdomain.com
 SATYA_GCS_BUCKET=your-gcp-project-id-satya-analytics
 SATYA_BACKUP_BUCKET=your-gcp-project-id-satya-backups
+SATYA_MEDIA_BUCKET=your-gcp-project-id-satya-media
+# Optional CDN custom domain overriding https://storage.googleapis.com/<bucket>/docs-assets:
+# SATYA_DOCS_ASSETS_BASE_URL=https://media.yourdomain.com/docs-assets
 
 # Generate with: openssl rand -hex 32
 SATYA_AI_GM_SERVICE_TOKEN=replace-with-random-64-char-hex

@@ -33,7 +33,7 @@ flowchart LR
 
 ## 2. Step 1: Task Gate Classifications, Prerequisites & Tools
 
-![Gates and Tool Tiers — Improvised paperclips, pocket knife, and duct tape contrasted against titanium lockpicks, logic analyzer, and calibrated multimeter](../../assets/118_gates_and_tool_tiers_bench_style_b.jpg#half)
+![Gates and Tool Tiers — Improvised paperclips, pocket knife, and duct tape contrasted against titanium lockpicks, logic analyzer, and calibrated multimeter](../../assets/118_gates_and_tool_tiers_bench_style_b.webp#half)
 
 Before any dice are rolled, the GM determines **whether the character is qualified and equipped** to attempt the task.
 
@@ -229,7 +229,7 @@ Once both the Player $(S_P, B_P, M_P)$ and the GM $(S_{GM}, B_{GM}, M_{GM})$ hav
 
 ## 6. Complementary Skills, Composite Tasks & Extended Project Clocks
 
-![Complementary Teamwork (KNO to PHY) — Specialist tracing a wiring schematic on a ruggedized tablet while a teammate clips jumper leads inside an elevator control cabinet](../../assets/119_complementary_teamwork_relay_style_c.jpg#half)
+![Complementary Teamwork (KNO to PHY) — Specialist tracing a wiring schematic on a ruggedized tablet while a teammate clips jumper leads inside an elevator control cabinet](../../assets/119_complementary_teamwork_relay_style_c.webp#half)
 
 ### 6.1 Complementary Knowledge-to-Physical Synergy (`KNO` $\to$ `PHY`)
 
@@ -263,7 +263,7 @@ When characters are between active scenes—recovering from surgery, engineering
 
 ### 7.1 Worked Example 1: Sarah's Lockpicking Task (Player Cascade vs. Hidden 1-Pair Tiered GM Roll)
 
-![Sarah's Lockpicking Cascade — Picking a steel service door lock under 2d20 fog of war as a patrol flashlight rounds the brick corner](../../assets/23_sarah_lockpicking_cascade.jpg#full)
+![Sarah's Lockpicking Cascade — Picking a steel service door lock under 2d20 fog of war as a patrol flashlight rounds the brick corner](../../assets/23_sarah_lockpicking_cascade.webp#full)
 
 > **Scenario**: Sarah needs to pick the mechanical pin-tumbler cylinder on a heavy hardened-steel bike lock in a dimly lit alley before a security patrol rounds the corner. Crucially, Sarah knows her own skill, hands, and tools, **but she does not know whether the lock inside the weathered casing is a cheap standard core ($\Delta_{\text{ext}} = 0$) or fitted with anti-pick security spool pins ($\Delta_{\text{ext}} = +4$)**.
 

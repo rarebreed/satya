@@ -23,10 +23,10 @@ pub use satya_schema::{AiGmConfigStatusResponse, AiGmOpeningSceneResponse};
 use satya_schema::{
     AiGmOperatingMode, AiGmProviderConfig, AiGmTrajectoryEvent, AiGmTurnTriggerRequest,
     AiTurnTriggerKind, CanvasEventType, ChannelContext, ChatMessageEvent, CombatStance,
-    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest,
-    GmTrajectoryReportRequest, LogLevel, MechanicEventType, MessageVisibility, Participant,
-    ParticipantKind, RollResistanceMode, SessionLogEvent, SessionMode, SessionRole,
-    TabletopCanvasEvent, TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
+    GmChatRequest, GmContextResponse, GmMapUpdateRequest, GmRollRequest, GmTrajectoryReportRequest,
+    LogLevel, MechanicEventType, MessageVisibility, Participant, ParticipantKind,
+    RollResistanceMode, SessionLogEvent, SessionMode, SessionRole, TabletopCanvasEvent,
+    TtrpgMechanicsEvent, UpdateCombatTrackerRequest, WgpuDiceSpec, subjects,
 };
 use satya_session_store::validation::{validate_api_key_header_safe, validate_provider_base_url};
 use serde_json::json;

@@ -91,7 +91,7 @@ Locked in a sprint against **Shen**, frontier labs brute-forced past AI 1.0 hall
 
 ## 4. The First Domestic Fracture (`2027–2029`): Where Weather, EVs, Water & Compute Snap
 
-![Stage 3 Water Rationing — Neighborhood families queueing with jerrycans at a guarded municipal water tanker during a summer heat-dome brownout](../../assets/61_water_rationing_heatdome_queue.jpg#half)
+![Stage 3 Water Rationing — Neighborhood families queueing with jerrycans at a guarded municipal water tanker during a summer heat-dome brownout](../../assets/61_water_rationing_heatdome_queue.webp#half)
 
 The **first systemic domestic fracture** strikes grid-choked cluster corridors (`Northern Virginia / PJM`, `Phoenix–Maricopa`, `Texas ERCOT`, `Querétaro`, `Dublin`, `Central Luzon`) during the **compound heat-dome and drought summers of `2027–2029`**, erupting directly in the wake of the **`2026–2027` record Super El Niño**. Four separate physical failures detonate in the exact same afternoon:
 
@@ -104,7 +104,7 @@ The **first systemic domestic fracture** strikes grid-choked cluster corridors (
 
 ## 5. *Pax Silica*, The Dual Mineral Rush & Peripheral Sacrifice Zones (`2026–2033`)
 
-![The Pax Silica Sacrifice Zone — Central Luzon farmers with a motorized trike and carabao facing a fortified 3 GW Economic Security Zone for wafer fabs (UPW), digital training, and isothermal compute across a dry canal](../../assets/20_luzon_pax_silica_sacrifice_zone.jpg#half)
+![The Pax Silica Sacrifice Zone — Central Luzon farmers with a motorized trike and carabao facing a fortified 3 GW Economic Security Zone for wafer fabs (UPW), digital training, and isothermal compute across a dry canal](../../assets/20_luzon_pax_silica_sacrifice_zone.webp#half)
 
 Internationally, extractive demand fused the post-Hormuz **EV / `BESS` / copper transition** (`75–85%` of initial mineral volume) with **Pax Silica**—the U.S. State Department's flagship techno-alliance (*"Silicon Peace"*, launched December 2025 and expanded via the **San Francisco Declaration**) treating silicon wafers, compute clusters, rare earths, gallium, and energy corridors like 20th-century Persian Gulf oil to sever Western dependence on China and **Shen**.
 
@@ -185,6 +185,8 @@ flowchart LR
 ```
 
 To prevent precision collapse, active `AI 1.5` halls cannot use sloppy `45°C` warm-water dry cooling during a `46°C` heat dome—they must actively refrigerate to hold an **isothermal `18–20°C ± 0.5°C` floor**. Because chiller Carnot efficiency ($\text{COP} \propto T_{\text{cold}} / (T_{\text{hot}} - T_{\text{cold}})$) collapses as outdoor $T_{\text{hot}}$ climbs past `42°C`, active campuses still burn heavy compressor megawatts and trip **emergency evaporative water deluge** on the hottest afternoons—giving *People First* neighbors an even sharper grievance: *"They aren't even keeping chips from melting—they're drinking our aquifer dry just to hold their machines at `20°C` while our block hits `45°C`!"*
+
+First-Law thermodynamics still draws a sharp physical line across where water vanishes. Because evaporating water removes a fixed latent heat (`~0.63 kWh/L`) proportional strictly to total heat rejected ($Q_{\text{IT}} + W_{\text{chiller}}$), `AI 1.5` analog chips consume **`~8x–15x` less water per unit of compute**—so half-idle U.S. post-crash zombie shells actually draw **`65–75%` less water** than `2028` GPU peaks. Nor is outside weather leaking directly into the servers: insulated concrete envelopes block ambient swings easily; the bottleneck is **rejecting internal silicon heat from a `20–25°C` loop into `45°C` outdoor air**—and unlike oven-controlled crystal oscillators (`OCXO`s), analog `IMC` memristors and sub-threshold CMOS cannot simply be "ovenized" at `50–55°C` without accelerating Arrhenius weight relaxation and exponentially multiplying leakage current. Consequently, acute `2035` compute water wars concentrate specifically inside **full-capacity Jevons-refilled campuses**—consolidated **DAISE** continuity/pretraining/cryo bunkers and booming **Johor `JS-SEZ` / Chinese** hubs—plus **wafer-fab Ultrapure Water (`UPW`) lines**, landing atop `70–80%` agribusiness consumption and irreversible `2026–2029` clay-aquitard subsidence.
 
 Across the **2035** landscape, that physics splits concrete datacenter campuses into **three distinct physical states**:
 

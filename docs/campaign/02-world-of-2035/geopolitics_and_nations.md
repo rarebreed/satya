@@ -8,7 +8,7 @@ Across the **2035** map, neither liberal democracies nor autocratic regimes esca
 
 ## 1. The United States & "The American Troubles"
 
-![The 500 kV Chokepoint — Saboteurs approaching a substation Large Power Transformer ahead of a federal patrol](../../assets/06_500kv_chokepoint_sabotage.jpg#spread)
+![The 500 kV Chokepoint — Saboteurs approaching a substation Large Power Transformer ahead of a federal patrol](../../assets/06_500kv_chokepoint_sabotage.webp#spread)
 
 By the early 2030s, the United States had entered what historians now call **"The American Troubles."** Caught in bitter bipartisan paralysis—free-market hawks warning that any pause would hand global primacy to Beijing's **Shen** conglomerate, and cautious centrists levying cosmetic fines after watching Chinese humanoid robotics demonstrations—millions of displaced workers concluded both legacy parties had abandoned them. Four interlocking geopolitical and constitutional ruptures turned civic exhaustion into low-intensity national fracture.
 
@@ -20,13 +20,13 @@ Politically, the post-2031 crash finally broke **Duverger's Law**. With independ
 
 Worst of all for U.S. grand strategy, **four-year treaty whiplash alienated historic allies**. Violent partisan reversals every election cycle turned U.S. trade pacts, tariffs, climate commitments, and security guarantees into provisional four-year leases. Threats to exit **NATO**, military coercion floated over **Greenland**, taunting **Canada** as the *"51st state,"* unilateral **late-December 2026 Havana Harbor airstrikes** fueling spheres-of-influence alarm across Europe, allied tariff wars, abrupt subsidy cancellations, and tiered chip export restrictions applied even to friendly nations estranged America's oldest partners—leaving Washington at its weakest diplomatic, industrial, and alliance credibility in generations.
 
-![Aftermath of a Grid-Strike Bombing — DAISE forensic marshals and firefighters inspecting a blasted 500 kV substation beside darkened apartment blocks](../../assets/59_substation_bombing_terror_aftermath.jpg#half)
+![Aftermath of a Grid-Strike Bombing — DAISE forensic marshals and firefighters inspecting a blasted 500 kV substation beside darkened apartment blocks](../../assets/59_substation_bombing_terror_aftermath.webp#half)
 
 ---
 
 ## 2. Europe: Demographic Strain & Authoritarian Emergency Cabinets
 
-![Authoritarian Emergency Cabinet — European commuters queuing through a steel-and-plexiglass biometric checkpoint beside a smoke-scarred classical square](../../assets/183_europe_emergency_cabinet_biometric_checkpoint_style_c.jpg#half)
+![Authoritarian Emergency Cabinet — European commuters queuing through a steel-and-plexiglass biometric checkpoint beside a smoke-scarred classical square](../../assets/183_europe_emergency_cabinet_biometric_checkpoint_style_c.webp#half)
 
 Step off a regional train in Paris, Lyon, or Milan in **2035** and you pass straight into steel-and-plexiglass biometric turnstiles manned by dark-navy gendarmerie scanning citizen IDs beside smoke-scarred classical stone arcades. Across the early 2030s, the collision of **October 2026** energy/austerity riots, `0.7`-range birth rates, pension bond-market panics, **AI 1.5** layoffs, and climate migration across North Africa and the Levant shattered Europe's center-left and center-right coalitions ([Polycrisis §5](polycrisis_economy_and_society.md#5-regional-socioeconomic-divergence-europe-china-singapore-malaysia--asean)). In their place rose **authoritarian nationalist emergency cabinets** promising sealed borders, sovereign European compute nationalism, compulsory biometric citizen registries, collective *"vandals pay"* protest fines, and wartime industrial exemptions—suspending civil liberties in the name of keeping the lights on.
 
@@ -46,7 +46,7 @@ As rapid warming thawed northern permafrost and opened polar shipping lanes—ex
 
 Beijing poured vast sovereign capital into fault-tolerant quantum fabrication, energy infrastructure, and embodied robotics under its flagship conglomerate **Shen**—alongside a fierce domestic ecosystem of open-weight model labs, cloud providers, electric-vehicle (`EV`) and battery giants, and industrial automation firms—treating **AI 2.0** as the indispensable lifeline capable of staffing factories, coastal ports, and eldercare wards amidst a severe **`0.7` demographic contraction** and lingering oil-import vulnerability after the **2026 Iran War** and **Strait of Hormuz** shock.
 
-![Bits to Atoms — Automated coastal shipyard gantry cranes assembling unmanned patrol hulls beside calibrated Shen industrial humanoids and solar-storage banks](../../assets/179_shen_automated_shipyard_robotics_style_b.jpg#spread)
+![Bits to Atoms — Automated coastal shipyard gantry cranes assembling unmanned patrol hulls beside calibrated Shen industrial humanoids and solar-storage banks](../../assets/179_shen_automated_shipyard_robotics_style_b.webp#spread)
 
 ### 4.1 Grand Strategy: Analog Scaling, Sole-Superpower Primacy & Winning in Atoms
 
@@ -69,7 +69,7 @@ By the late 2020s, Pentagon war-gamers, intelligence briefs, and U.S. think tank
 
 China was far from invincible, however. Beijing carried severe internal brakes of its own: a **`0.7` demographic collapse** and **`11–12+ million` annual university graduates** trapped in *kaogong* / *tangping* deflation forcing massive robot deployment just to hold eldercare and GDP upright ([Polycrisis §5](polycrisis_economy_and_society.md#5-regional-socioeconomic-divergence-europe-china-singapore-malaysia--asean)), alongside the silent cognitive brittleness created by state thought-policing. Nor did surveillance prevent friction from spilling into the streets: rather than any nationwide political uprising, Beijing faces **hyper-localized economic flashpoints (*quntixing shijian*)** echoing 2022's COVID-lockdown flare-ups, Foxconn Zhengzhou factory clashes, and Henan rural bank-withdrawal freezes—where masked unpaid contractors, frozen local depositors, or displaced assembly staff clash briefly at night outside *Shen* humanoid plants before rapid riot containment and `CAC` censorship erase the footage before it can spread.
 
-![Localized Economic Flashpoint, Suzhou / Zhengzhou — Masked unpaid contractors and displaced factory workers (shielding faces from gait and facial-recognition cameras) clashing at night outside a Shen humanoid robotics assembly gate against local riot security and teleoperated factory test-frames deploying tear gas—contained rapidly by censorship before coalescing into a national movement](../../assets/82_robotics_plant_picket_tear_gas_style_c.jpg#spread)
+![Localized Economic Flashpoint, Suzhou / Zhengzhou — Masked unpaid contractors and displaced factory workers (shielding faces from gait and facial-recognition cameras) clashing at night outside a Shen humanoid robotics assembly gate against local riot security and teleoperated factory test-frames deploying tear gas—contained rapidly by censorship before coalescing into a national movement](../../assets/82_robotics_plant_picket_tear_gas_style_c.webp#spread)
 
 ### 4.3 Ideological Clamping, `PLA` Battle-AI & The `30%` Conscience Wing
 
@@ -111,7 +111,7 @@ That hardware asymmetry hands Beijing effortless **deniable gray-zone leverage**
 
 ### 5.3 Cold War 2.0: The Ten-Year "Great Game" of Probing & Counter-Probing (`2026–2036`)
 
-![Testing the Waters — Regional coast-guard bridge crew tracking a civilian-flagged trawler deploying matte USVs and a seabed UUV near a First Island Chain fiber buoy as a distant U.S. destroyer watches](../../assets/180_cold_war_2_maritime_gray_zone_probe_style_c.jpg#half)
+![Testing the Waters — Regional coast-guard bridge crew tracking a civilian-flagged trawler deploying matte USVs and a seabed UUV near a First Island Chain fiber buoy as a distant U.S. destroyer watches](../../assets/180_cold_war_2_maritime_gray_zone_probe_style_c.webp#half)
 
 Rather than a static 1980s-style Iron Curtain, **`2026–2036`** unfolds as an asymmetrical **21st-century "Great Game"**: China shifting from challenger (`2026–2031`) to **sole undisputed superpower (`2032+`)**, while a cash-strapped, DAISE-consolidated Washington fights a desperate holding action ahead of **`2036` fault-tolerant `QPUs`**:
 
@@ -137,7 +137,7 @@ Across the ten-year arc, five interlocking pressure points turn this quiet probi
 
 ## 6. The Middle East & Levant: The Post-Umbrella "Great Game"
 
-![Post-Umbrella Levant — A desert-coast desalination fortress guarded by a pad-mounted optical directed-energy laser module tracking three delta loitering drones at twilight](../../assets/184_levant_desalination_laser_drone_dusk_style_b.jpg#spread)
+![Post-Umbrella Levant — A desert-coast desalination fortress guarded by a pad-mounted optical directed-energy laser module tracking three delta loitering drones at twilight](../../assets/184_levant_desalination_laser_drone_dusk_style_b.webp#spread)
 
 At twilight along the eastern Mediterranean and Persian Gulf coasts in **2035**, the new geopolitical order looks like concrete reverse-osmosis desalination halls behind razor wire, guarded by tan containerized directed-energy laser modules scanning the horizon for `$35,000` delta drones. Across the late 2020s and early 2030s, the Middle East evolved from a U.S.-underwritten security order into a volatile multipolar chessboard shaped by cheap autonomous attrition, domestic Western war-weariness, and receding American guarantees.
 

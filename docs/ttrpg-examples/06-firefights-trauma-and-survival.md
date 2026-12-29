@@ -23,7 +23,7 @@ Two figures step out behind concrete support pillars near the exit ramp twenty m
 
 ## 2. Ranged Triad, Bracing, Recoil Climb & Weapon Jams
 
-![Parking Deck Firefight — Alex Wen in tactical gear bracing over a parked SUV's engine block alongside Amara Okafor behind a heavy concrete pillar, returning carbine fire against distant upper-level security guards](../assets/170_parking_deck_alex_amara_firefight_style_c.jpg)
+![Parking Deck Firefight — Alex Wen in tactical gear bracing over a parked SUV's engine block alongside Amara Okafor behind a heavy concrete pillar, returning carbine fire against distant upper-level security guards](../assets/170_parking_deck_alex_amara_firefight_style_c.webp)
 
 ### 2.1 Why Amara Braces First (`Brace: TC 5` $\to$ `Deliberate Aimed Shot: TC 12`)
 
@@ -82,7 +82,7 @@ Concrete dust explodes off the pillar inches from Linnea's face as the security 
 
 ## 4. Zero Hit Points: Armor (`PR` vs. `BABT`), Hit Locations & Hemorrhage
 
-![BABT & Thigh Wound Behind Pillar A — Mateo slumped behind spalling concrete with a flattened 9mm slug crater in his Kevlar vest and a bleeding thigh wound](../assets/171_babt_and_thigh_wound_pillar_style_c.jpg)
+![BABT & Thigh Wound Behind Pillar A — Mateo slumped behind spalling concrete with a flattened 9mm slug crater in his Kevlar vest and a bleeding thigh wound](../assets/171_babt_and_thigh_wound_pillar_style_c.webp)
 
 Now rewind three seconds to resolve those two bullets hitting **Mateo**—because **this is where *Satya* feels completely unlike any Hit-Point game.**
 
@@ -207,7 +207,7 @@ Everyone checks their starting Tick bead and gear limits:
   - **Enforcer `E2` (`OODA 10 -> Tick 5`)**: Steps into the open at `(16.2, 9.8)` holding a cheap sear-modified **`"Switch"` Machine Pistol (`R_wpn 4`, Full-Auto `R_eff 8`, `Acc -2`, `Rel -2`, `Clear Jam 12t`)** in a synth-leather jacket (`PR 1`).
   - **Security Rifleman `R1` (`OODA 9 -> Tick 6`)**: Kneels behind **East Pillar 1 (`(18.3, 5.5)`)** wearing a rigid **UHMWPE Carrier (`PR 6, BTD 4`)** with a **`5.56mm` M4A1 (`R_wpn 3`, `Acc +2`, `Rel +1`, `Impact 7 / Pen 6`)**.
 
-![Guide 06 Tick 4 Battlemap — Opening deployment behind Pillar A and Concrete Bollard](../assets/playthroughs/guide06_tick04_opening.png)
+![Guide 06 Tick 4 Battlemap — Opening deployment behind Pillar A and Concrete Bollard](../assets/playthroughs/guide06_tick04_opening.webp)
 
 ### Ticks `5` $\to$ `16`: Unbraced Full-Auto, Armor `BABT` & The Thigh Shot
 
@@ -224,11 +224,11 @@ Everyone checks their starting Tick bead and gear limits:
   - At the exact same quarter-second, `R1`'s `5.56mm` round (`Impact 8, Pen 7`) catches Mateo's unprotected leg (`1d20 = 5` -> **Right Thigh, `PR 0`**!):
     - **Damage Taken (Mateo — `Tier 3` Thigh Perforation)**: Mateo's **`Tempo Cap` collapses `-10` (`14 -> 4`)** (making sprinting impossible), **Wound Shock jumps to `3`** (`Pool 18 / 24`, **`1.75×` action slowdown!**), Sam fails his `WSR` save (`10 + 7 = 17 <= 20` vs. `TN_GM = 15`), knocking Mateo **`Stunned` for `8 Ticks` (`Tick 16 -> Tick 24`)**, AND a **Grade 3 Hemorrhage** opens—draining **`1.0 Blood Unit` every `20 Ticks` (`Tick 36`, `Tick 56`, ...)**!
 
-![Guide 06 Tick 16 Battlemap — E2 stovepipes while R1 tears Mateo's unarmored thigh and Amara lines up Tick 28](../assets/playthroughs/guide06_tick16_wounds_and_jam.png)
+![Guide 06 Tick 16 Battlemap — E2 stovepipes while R1 tears Mateo's unarmored thigh and Amara lines up Tick 28](../assets/playthroughs/guide06_tick16_wounds_and_jam.webp)
 
 ### Ticks `26` $\to$ `66`: Breaking Morale, Pack Quick-Release & `6`-Second Triage
 
-![6-Second CAT Tourniquet & Sedan Getaway — Amara drops her 22 kg pack to clamp Mateo's thigh behind a pillar while Linnea opens the bullet-dimpled sedan door](../assets/172_cat_tourniquet_sedan_escape_style_c.jpg)
+![6-Second CAT Tourniquet & Sedan Getaway — Amara drops her 22 kg pack to clamp Mateo's thigh behind a pillar while Linnea opens the bullet-dimpled sedan door](../assets/172_cat_tourniquet_sedan_escape_style_c.webp)
 
 - **`Tick 28` (Amara Drops `E2`'s Morale)**: Just two Ticks after `E2` clears his jam, Amara's braced `5.56mm` carbine shot (`-3 Δ_ext` aim bonus, `Acc +2`) punches straight into `E2`'s thigh! Already bleeding and pinned under rifle fire (`Δ_morale +4`), `E2` fails his Discipline Morale check twice in succession (**`Steady -> Wavering -> Broken`**, locking his offensive **`Force = 0`**) and scrambles backward behind East Pillar 2 (`(17.7, 10.7)`).
 - **`Tick 28 -> Tick 32` (`4-Tick` Pack Quick-Release)**: Seeing Mateo clutching a spurting thigh behind Pillar A, Devon hits the quick-release buckle on Amara's `28L` clamshell pack (`4` Ticks). Dropping `22 kg` sheds her Tier 3 penalty cleanly (**`Tier 0`**, restoring **`T_max = 10`** and **`1.88 m/Tick`** sprint speed!).
@@ -238,7 +238,7 @@ Everyone checks their starting Tick bead and gear limits:
 - **`Tick 44` (Linnea's Door & The `PR 3` / `PR 4` Save)**: While Amara works the windlass, Linnea dashes to the Sedan (`(11.6, 3.1)`) and swings the rear door open as `R1` fires a parting `5.56mm` shot (`Impact 7, Pen 6`). The steel car door (`PR 3`) strips off half the round's energy (`Residual Pen 3, Impact 4`), and **Mateo's `PR 4` Kevlar vest catches the weakened slug with a dull thud** as Amara hauls him inside!
 - **`Tick 66+`**: Elena takes the wheel, splits **`5 Tempo / 6 Control / 2 Force`** (`Control`-biased for the wet `+1` ramp curve!), beats `R1`'s heavier patrol truck (`T/C/F 13/11/15`), and vanishes into Seattle's brownout traffic.
 
-![Guide 06 Tick 44 Battlemap — Pack dropped, Amara clamping CAT tourniquet, Linnea opening Sedan door](../assets/playthroughs/guide06_tick44_tourniquet_getaway.png)
+![Guide 06 Tick 44 Battlemap — Pack dropped, Amara clamping CAT tourniquet, Linnea opening Sedan door](../assets/playthroughs/guide06_tick44_tourniquet_getaway.webp)
 
 ### End-of-Firefight Condition Summary
 

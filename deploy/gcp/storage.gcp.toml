@@ -40,6 +40,13 @@ from_address = "noreply@satya.example"
 api_key_env = "SATYA_EMAIL_API_KEY"
 public_app_url = "https://app.satya.example"
 
+[media]
+# Override dynamically with SATYA_MEDIA_BUCKET or SATYA_DOCS_ASSETS_BASE_URL (e.g. Cloudflare/Cloud CDN domain).
+docs_assets_base_url = ""
+gcs_bucket = "satya-media"
+gcs_prefix = "docs-assets"
+prefer_local = false
+
 [iggy]
 enabled = true
 mode = "embedded"

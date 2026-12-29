@@ -102,6 +102,12 @@ verify-textures = { cmd = "python -m satya_ml.texture_gen --verify-only", env = 
 gen-prop-sprites = { cmd = "python -m satya_ml.texture_gen.prop_cli --batch all --variants 3 --skip-existing", env = { PYTHONPATH = "src" }, description = "Generate and alpha-matte top-down 2D battlemap prop sprites (3 variants each) via Gemini Nano Banana" }
 verify-prop-sprites = { cmd = "python -m satya_ml.texture_gen.prop_cli --batch all --variants 3 --verify-only", env = { PYTHONPATH = "src" }, description = "Verify 2D battlemap WebP prop sprites (all variants) exist and pass alpha/despill checks" }
 
+# --- Media Assets (WebP Optimization & GCS Sync) ---
+optimize-docs-assets = { cmd = "python -m satya_ml.docs_assets optimize --update-markdown --delete-originals", env = { PYTHONPATH = "src" }, description = "Transcode docs/assets/ JPEGs and playthrough PNGs to WebP, update Markdown links, and refresh docs/assets/manifest.json" }
+verify-docs-assets = { cmd = "python -m satya_ml.docs_assets verify", env = { PYTHONPATH = "src" }, description = "Verify every Markdown docs/assets reference exists in docs/assets/manifest.json (CI-safe, zero binaries required)" }
+pull-docs-assets = { cmd = "python -m satya_ml.docs_assets pull", env = { PYTHONPATH = "src" }, description = "Download missing or changed docs/assets/ media files from the public GCS/CDN bucket with SHA-256 verification" }
+push-docs-assets = { cmd = "python -m satya_ml.docs_assets push", env = { PYTHONPATH = "src" }, description = "Refresh docs/assets/manifest.json and sync docs/assets/ to the public GCS media bucket via gcloud storage rsync" }
+
 [feature.e2e.pypi-dependencies]
 playwright = ">=1.50.0"
 hypothesis = ">=6.120.0"

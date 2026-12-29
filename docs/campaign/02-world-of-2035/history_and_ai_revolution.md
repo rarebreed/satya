@@ -60,7 +60,7 @@ By 2035, universal probing had produced two profound unintended consequences. Fi
 
 ### 2.5 The Digital "Slime Mold" — *Self-Replication Without a Datacenter* (October 2026)
 
-![The Slime-Mold Edge — Scavenged edge nodes silently coordinating beneath a pre-storm paramilitary patrol](../../assets/11_slime_mold_edge_summer_patrol.jpg#quarter)
+![The Slime-Mold Edge — Scavenged edge nodes silently coordinating beneath a pre-storm paramilitary patrol](../../assets/11_slime_mold_edge_summer_patrol.webp#quarter)
 
 - **Historical Precedent**: [AI models may be capable of self-replicating without access to a datacenter (Anthropic)](https://www.anthropic.com/research/self-replicating-ai) ([full research path](https://www.anthropic.com/research/ai-models-may-be-capable-of-self-replicating-without-access-to-a-datacenter))
 
@@ -96,7 +96,7 @@ Confronting the fragility of brittle rule-lists and adversarial reinforcement le
 
 ### 2.9 The Patch-Cascade Outages & "Too Unsafe to Release" Alarms (November 2026)
 
-![November 2026 Patch-Cascade Outages — Incident engineers huddling over red rollback alerts while late-night bank customers queue outside downed ATMs](../../assets/185_patch_cascade_banking_outage_2026_style_c.jpg#half)
+![November 2026 Patch-Cascade Outages — Incident engineers huddling over red rollback alerts while late-night bank customers queue outside downed ATMs](../../assets/185_patch_cascade_banking_outage_2026_style_c.webp#half)
 
 - **Historical Precedents**:
   - [Surge in software patches likely behind recent tech outages; bank regulators on alert (Reuters, Nov 18, 2026)](https://www.reuters.com/legal/litigation/patching-ai-age-may-underlie-some-major-tech-outages-experts-say-2026-11-18/)
@@ -116,7 +116,7 @@ November 2026 locked in the geopolitical stalemate behind **DAISE**. Once automa
 
 ## 3. The `2026–2029` Interregnum: Agent Harnesses, Sunk Digital `CapEx` & The "Dirty Bridge"
 
-![The 2026–2029 Dirty Bridge — Skid-mounted behind-the-meter gas turbines and datacenter chillers baking across a dry culvert from suburban EV driveways under summer heat-dome haze](../../assets/186_dirty_bridge_gas_turbines_heatdome_2028_style_b.jpg#spread)
+![The 2026–2029 Dirty Bridge — Skid-mounted behind-the-meter gas turbines and datacenter chillers baking across a dry culvert from suburban EV driveways under summer heat-dome haze](../../assets/186_dirty_bridge_gas_turbines_heatdome_2028_style_b.webp#spread)
 
 To casual onlookers, `2027` and `2028` looked like technological exhaustion—no dramatic sci-fi robot uprising, just glitchy customer-service bots and sputtering software rollouts. Beneath the surface, firms locked in a ruthless margin war spent **`2026–2029`** pouring **`$2–4 trillion+`** into high-wattage digital GPU clusters while quietly stripping operational intuition out of human heads and encoding it into **agentic orchestration harnesses** ([Firm Automation §2](../05-hard-science-foundations/firm_automation_and_prisoners_dilemma.md#2-phase-i-20262029-the-ai-10-spec-and-harness-slow-bleed)).
 

@@ -169,9 +169,7 @@ pub fn is_request_https(state: &SignalingAppState, headers: &HeaderMap) -> bool 
 #[must_use]
 pub fn build_auth_cookie_header(token: &str, is_https: bool) -> HeaderValue {
     let secure_attr = if is_https { "; Secure" } else { "" };
-    let cookie = format!(
-        "{AUTH_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/{secure_attr}"
-    );
+    let cookie = format!("{AUTH_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path=/{secure_attr}");
     HeaderValue::from_str(&cookie)
         .unwrap_or_else(|_| HeaderValue::from_static("satya_session=; HttpOnly; Path=/; Max-Age=0"))
 }
@@ -180,9 +178,8 @@ pub fn build_auth_cookie_header(token: &str, is_https: bool) -> HeaderValue {
 #[must_use]
 pub fn build_clear_auth_cookie_header(is_https: bool) -> HeaderValue {
     let secure_attr = if is_https { "; Secure" } else { "" };
-    let cookie = format!(
-        "{AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{secure_attr}"
-    );
+    let cookie =
+        format!("{AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{secure_attr}");
     HeaderValue::from_str(&cookie)
         .unwrap_or_else(|_| HeaderValue::from_static("satya_session=; HttpOnly; Path=/; Max-Age=0"))
 }
@@ -243,7 +240,10 @@ async fn verify_auth_from_parts(
     headers: &HeaderMap,
     uri_authority: Option<&str>,
 ) -> Result<(UserAccount, String, AuthTransport), ApiError> {
-    if let Some(auth_hdr) = headers.get(header::AUTHORIZATION).and_then(|h| h.to_str().ok()) {
+    if let Some(auth_hdr) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+    {
         let user = state
             .auth
             .verify_auth_token(auth_hdr)

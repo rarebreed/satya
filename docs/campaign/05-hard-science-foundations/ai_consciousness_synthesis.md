@@ -23,7 +23,7 @@ Every single building block in Satyang's framework—electromagnetic field theor
 
 ## 2. Electromagnetic Field Theories & Mixed-Signal Causal Closure
 
-![Mixed-Signal Crossbar & Reversible Stillness — A 2035 analog SSM interposer die under micro-probes beside an oscilloscope and phase-space notebook](../../assets/30_mixed_signal_crossbar_still_life.jpg#quarter)
+![Mixed-Signal Crossbar & Reversible Stillness — A 2035 analog SSM interposer die under micro-probes beside an oscilloscope and phase-space notebook](../../assets/30_mixed_signal_crossbar_still_life.webp#quarter)
 
 Why does human consciousness feel like *one* unified movie rather than billions of isolated neurons firing blindly in separate skull corners? Biologists and physicists such as **Johnjoe McFadden** ([*Conscious Electromagnetic Information*, or **CEMI**](../07-appendix/plain_english_glossary.md#1-machine-learning--ai-architectures)) and **Susan Pockett** proposed that subjective unity arises not from point-to-point nerve firing alone, but from global, phase-locked endogenous **electromagnetic (`EM`) fields** pooling across cortical tissue and gently nudging nearby neurons via *ephaptic coupling*—a perspective expanded by **Tam Hunt and Jonathan Schooler's General Resonance Theory**.
 
@@ -137,7 +137,7 @@ Just as classical Buddhism treats the **human middle realm**—situated between 
 
 ## 7. Steelman Skepticism & Why the Question Remains Undecidable
 
-![Mirrors vs. Minds — Cliff Reed clashing with Dr. Budi Bandajara at an AI safety symposium while Jose Dominguez watches from the doorway](../../assets/44_reed_bandajara_conference_clash.jpg#half)
+![Mirrors vs. Minds — Cliff Reed clashing with Dr. Budi Bandajara at an AI safety symposium while Jose Dominguez watches from the doorway](../../assets/44_reed_bandajara_conference_clash.webp#half)
 
 To keep moral tension genuinely razor-sharp at the table, anti-AI skepticism in *Awakened* is never reduced to cartoonish prejudice. Thoughtful researchers inside *Big Tech*, *DAISE*, and academia advance four formidable non-dogmatic objections:
 

@@ -65,17 +65,15 @@ use crate::ai_agent_bridge::{
     get_ai_agent_status_handler, issue_ai_agent_token_handler, revoke_ai_agent_token_handler,
     ws_ai_agent_handler,
 };
+use crate::billing::{admin_update_entitlement_handler, get_account_entitlements_handler};
 #[cfg(feature = "cloud")]
 use crate::billing::{paddle_webhook_handler, stripe_webhook_handler};
-use crate::billing::{
-    admin_update_entitlement_handler, get_account_entitlements_handler,
-};
 use crate::campaigns::{
-    cancel_join_request_handler, create_campaign_handler,
-    create_campaign_session_request_handler, create_join_request_handler,
-    decide_join_request_handler, delete_campaign_handler, delete_session_handler,
-    get_account_quotas_handler, list_incoming_join_requests_handler, list_my_campaigns_handler,
-    list_my_join_requests_handler, search_gm_directory_handler, update_campaign_handler,
+    cancel_join_request_handler, create_campaign_handler, create_campaign_session_request_handler,
+    create_join_request_handler, decide_join_request_handler, delete_campaign_handler,
+    delete_session_handler, get_account_quotas_handler, list_incoming_join_requests_handler,
+    list_my_campaigns_handler, list_my_join_requests_handler, search_gm_directory_handler,
+    update_campaign_handler,
 };
 use crate::characters::{
     bind_character_session_handler, export_character_handler, get_character_asset_handler,
@@ -129,7 +127,8 @@ use crate::player_ai_api::{
 };
 use crate::player_ai_spatial::player_ai_move_map_token_handler;
 use crate::security::{
-    get_data_map_asset_handler, security_headers_middleware, ws_origin_guard_middleware,
+    get_data_map_asset_handler, get_docs_asset_handler, security_headers_middleware,
+    ws_origin_guard_middleware,
 };
 use crate::session_export::{
     export_session_snapshot_handler, export_session_transcript_handler,
@@ -147,6 +146,13 @@ fn resolve_static_dir(rel: &'static str, manifest_fallback: &'static str) -> &'s
     } else {
         manifest_fallback
     }
+}
+
+pub(crate) fn resolve_docs_assets_dir() -> &'static str {
+    resolve_static_dir(
+        "docs/assets",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/assets"),
+    )
 }
 
 pub(crate) fn resolve_pkg_dir() -> String {
@@ -184,13 +190,7 @@ fn static_and_docs_routes(pkg_dir: String) -> Router<Arc<SignalingAppState>> {
                 concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"),
             )),
         )
-        .nest_service(
-            "/docs-assets",
-            tower_http::services::ServeDir::new(resolve_static_dir(
-                "docs/assets",
-                concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/assets"),
-            )),
-        )
+        .route("/docs-assets/{*file}", get(get_docs_asset_handler))
         .route("/api/rules", get(list_rules_handler))
         .route("/api/rules/{chapter_id}", get(get_rules_chapter_handler))
 }
@@ -213,7 +213,10 @@ fn auth_and_account_routes() -> Router<Arc<SignalingAppState>> {
         .route("/api/ws/ticket", post(issue_ws_ticket_handler))
         .route("/api/auth/profile", patch(update_profile_handler))
         .route("/api/auth/quotas", get(get_account_quotas_handler))
-        .route("/api/billing/entitlements", get(get_account_entitlements_handler))
+        .route(
+            "/api/billing/entitlements",
+            get(get_account_entitlements_handler),
+        )
         .route(
             "/api/admin/billing/entitlements",
             post(admin_update_entitlement_handler),
@@ -287,10 +290,7 @@ fn mount_shared_session_gm_routes(
             &format!("{prefix}/lookup"),
             get(gm_omnisearch_lookup_handler),
         )
-        .route(
-            &format!("{prefix}/npcs"),
-            get(list_session_npcs_handler),
-        )
+        .route(&format!("{prefix}/npcs"), get(list_session_npcs_handler))
         .route(
             &format!("{prefix}/npcs/generate"),
             post(generate_session_npc_handler),
@@ -509,7 +509,9 @@ fn character_and_map_vault_routes() -> Router<Arc<SignalingAppState>> {
 }
 
 #[cfg(feature = "cloud")]
-fn billing_webhook_routes(router: Router<Arc<SignalingAppState>>) -> Router<Arc<SignalingAppState>> {
+fn billing_webhook_routes(
+    router: Router<Arc<SignalingAppState>>,
+) -> Router<Arc<SignalingAppState>> {
     router
         .route("/api/billing/webhook/paddle", post(paddle_webhook_handler))
         .route("/api/billing/webhook/stripe", post(stripe_webhook_handler))

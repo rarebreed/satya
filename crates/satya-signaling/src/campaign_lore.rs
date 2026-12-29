@@ -31,6 +31,7 @@ use serde::Deserialize;
 
 use crate::api_auth::{ApiError, CallerIdentity, SessionAccess, SpoilerShieldQuery};
 pub use crate::omnisearch::OmnisearchAccess;
+use crate::security::rewrite_docs_asset_urls;
 use crate::state::SignalingAppState;
 
 /// Resolved configuration defaults for the active campaign pack (`config/campaign.toml`).
@@ -190,6 +191,7 @@ fn read_allowed_lore_chapter(
     root: &Path,
     requested_path: &str,
     can_see_secrets: bool,
+    docs_assets_base_url: Option<&str>,
 ) -> Result<CampaignLoreChapterDocument, ApiError> {
     let norm_req = requested_path.trim().replace('\\', "/");
     if norm_req.is_empty() {
@@ -212,7 +214,10 @@ fn read_allowed_lore_chapter(
         .map_err(|e| ApiError::internal(format!("Failed to read campaign lore chapter: {e}")))?;
     let markdown = filter_markdown_for_viewer(&summary.relative_path, &raw, can_see_secrets);
     summary.headings = extract_markdown_headings(&markdown);
-    let rendered_html = render_rules_markdown_to_html(&markdown);
+    let rendered_html = rewrite_docs_asset_urls(
+        &render_rules_markdown_to_html(&markdown),
+        docs_assets_base_url,
+    );
     Ok(CampaignLoreChapterDocument {
         pack_name: pack.pack_name.clone(),
         summary,
@@ -248,7 +253,15 @@ pub async fn get_public_lore_chapter_handler(
     Query(query): Query<LoreChapterQuery>,
 ) -> Result<Json<CampaignLoreChapterDocument>, ApiError> {
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
-    read_allowed_lore_chapter(&pack, campaign_workspace_root(), &query.path, false).map(Json)
+    let base_url = state.docs_assets_base_url();
+    read_allowed_lore_chapter(
+        &pack,
+        campaign_workspace_root(),
+        &query.path,
+        false,
+        base_url.as_deref(),
+    )
+    .map(Json)
 }
 
 async fn authorize_session_lore_viewer(
@@ -304,11 +317,13 @@ pub async fn get_session_lore_chapter_handler(
     let can_see_secrets =
         authorize_session_lore_viewer(&state, &headers, &session_id, query.spoiler_shield).await?;
     let pack = resolve_pack_defaults(Some(state.campaign_pack.as_str()));
+    let base_url = state.docs_assets_base_url();
     read_allowed_lore_chapter(
         &pack,
         campaign_workspace_root(),
         &query.path,
         can_see_secrets,
+        base_url.as_deref(),
     )
     .map(Json)
 }

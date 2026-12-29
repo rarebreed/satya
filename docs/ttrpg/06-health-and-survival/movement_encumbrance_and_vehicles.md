@@ -77,7 +77,7 @@ For campaign travel across cities, wilderness, or operational theaters, movement
 
 ## 2. Encumbrance & Load-Bearing Architecture
 
-![Encumbrance & Quick-Release Loadouts — Heavy 35 kg quick-release pack and canvas duffel compared against a minimalist chest rig and duty belt](../../assets/149_encumbrance_quick_release_packs_style_b.jpg#half)
+![Encumbrance & Quick-Release Loadouts — Heavy 35 kg quick-release pack and canvas duffel compared against a minimalist chest rig and duty belt](../../assets/149_encumbrance_quick_release_packs_style_b.webp#half)
 
 Every piece of armor, weapon, ammunition magazine, battery, ration, and medical kit has physical mass in kilograms (`kg`). Satya models encumbrance continuously from the character's **Force (`FOR`)**, **Body Mass (`MAS`)**, and **Load-Bearing Ergonomics**.
 
@@ -156,7 +156,7 @@ Mass alone does not capture the difference between dense lead magazines on a che
 
 ## 3. Vehicles, High-Speed Chases, Component Damage & G-Force Physics
 
-![The Vehicle Triad Pursuit — A stripped manual hatchback drifting around an overpass pier ahead of an armored DAISE interceptor SUV](../../assets/24_vehicle_triad_pursuit.jpg#full)
+![The Vehicle Triad Pursuit — A stripped manual hatchback drifting around an overpass pier ahead of an armored DAISE interceptor SUV](../../assets/24_vehicle_triad_pursuit.webp#full)
 
 Satya's **[Tactical Triad (`Tempo`, `Control`, `Force`)](../05-combat/tactical_triad_and_pools.md)** scales seamlessly from close-quarters foot combat to **vehicular pursuits, aerial dogfights, and orbital docking**:
 
@@ -209,7 +209,7 @@ Passengers firing handguns or rifles out of moving windows, pickup beds, or heli
 
 ### 3.6 Vehicle Component Trauma & EV Battery Thermal Runaway
 
-![EV Battery Thermal Runaway — Crashed 2035 electric crossover venting bright white-orange lithium jet flames from its underbody tray while civilians shelter behind a brick bus stop](../../assets/150_ev_battery_thermal_runaway_style_c.jpg#half)
+![EV Battery Thermal Runaway — Crashed 2035 electric crossover venting bright white-orange lithium jet flames from its underbody tray while civilians shelter behind a brick bus stop](../../assets/150_ev_battery_thermal_runaway_style_c.webp#half)
 
 Instead of shooting generically at a vehicle's "hit points," attackers use Called Shots against critical vehicle subsystems. Compare the projectile's **Effective Penetration ($\text{Pen}_{\text{eff}}$)** against the struck zone's **Protection Rating ($\text{PR}$)**:
 

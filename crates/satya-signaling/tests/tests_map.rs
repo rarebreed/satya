@@ -2484,7 +2484,8 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
     .unwrap();
     assert_eq!(save_resp.status(), axum::http::StatusCode::OK);
 
-    let png_b64 = satya_session_store::base64_encode(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+    let png_b64 =
+        satya_session_store::base64_encode(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
     let pdf_b64 = satya_session_store::base64_encode(b"%PDF-1.4\n%test\n");
 
     let tok_up_resp = tower::ServiceExt::oneshot(
@@ -2552,7 +2553,9 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
         app.clone(),
         axum::http::Request::builder()
             .method("GET")
-            .uri(format!("/api/characters/char-mini-p1/assets/{token_asset_id}"))
+            .uri(format!(
+                "/api/characters/char-mini-p1/assets/{token_asset_id}"
+            ))
             .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
             .body(axum::body::Body::empty())
             .unwrap(),
@@ -2565,7 +2568,9 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
         app.clone(),
         axum::http::Request::builder()
             .method("GET")
-            .uri(format!("/api/characters/char-mini-p1/assets/{pdf_asset_id}"))
+            .uri(format!(
+                "/api/characters/char-mini-p1/assets/{pdf_asset_id}"
+            ))
             .header("Authorization", format!("Bearer {}", gm_auth.auth_token))
             .body(axum::body::Body::empty())
             .unwrap(),
@@ -2801,10 +2806,12 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
             .unwrap(),
     )
     .unwrap();
-    assert!(revealed_map
-        .tokens
-        .iter()
-        .any(|t| t.entity_id == "npc-ambush-1" && t.visibility == MessageVisibility::Public));
+    assert!(
+        revealed_map
+            .tokens
+            .iter()
+            .any(|t| t.entity_id == "npc-ambush-1" && t.visibility == MessageVisibility::Public)
+    );
 
     let remove_resp = tower::ServiceExt::oneshot(
         app.clone(),
@@ -2843,7 +2850,12 @@ async fn test_map_token_spawn_visibility_remove_multifloor_and_character_miniatu
             .unwrap(),
     )
     .unwrap();
-    assert!(!removed_map.tokens.iter().any(|t| t.entity_id == "npc-ambush-1"));
+    assert!(
+        !removed_map
+            .tokens
+            .iter()
+            .any(|t| t.entity_id == "npc-ambush-1")
+    );
 
     // 4. Player spawns their own character miniature onto 2F (floor_index = 1) directly without stairwell error.
     let _ = tower::ServiceExt::oneshot(
@@ -3104,7 +3116,10 @@ async fn test_combat_sim_reset_clears_old_npcs_places_clear_los_and_remove_prune
         .unwrap();
     let map_after = ctx_after.active_map.unwrap();
     assert!(
-        !map_after.tokens.iter().any(|t| t.entity_id == "npc-old-lookout"),
+        !map_after
+            .tokens
+            .iter()
+            .any(|t| t.entity_id == "npc-old-lookout"),
         "stale non-player token must be removed on reset_non_player_combatants"
     );
     let p_tok = map_after
@@ -3121,7 +3136,10 @@ async fn test_combat_sim_reset_clears_old_npcs_places_clear_los_and_remove_prune
     let o_pos = map_after.token_pos_m(o_tok);
     let scene = satya_maps::tactical_map::TacticalSceneView::from_map(&map_after);
     let los = satya_maps::tactical_map::evaluate_los_continuous(&scene, p_pos, o_pos);
-    assert!(los.has_los, "sim opponent must spawn with clear LoS to player");
+    assert!(
+        los.has_los,
+        "sim opponent must spawn with clear LoS to player"
+    );
     assert!(
         los.distance_m <= 3.0,
         "melee pocket opponent should be close, got {}m",

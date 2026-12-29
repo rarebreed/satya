@@ -3,9 +3,9 @@
 //! GM/Admin RBAC, and anti-bot quotas & sliding-window rate limits.
 
 mod common;
-use common::TestHarness;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use common::TestHarness;
 use satya_schema::{
     AccountQuotaUsage, AccountWsPacket, CampaignListResponse, CampaignSummary,
     DirectoryMembershipStatus, DirectorySearchResponse, JoinRequestKind, JoinRequestRecord,
@@ -440,7 +440,8 @@ async fn test_directory_search_join_requests_offline_email_live_ws_and_passwordl
     );
 
     // 4. Register an online /ws/notifications channel for GM, then Marcus submits a request -> live WS push, NO email!
-    let (gm_tx, mut gm_rx) = mpsc::channel::<String>(satya_signaling::state::WS_OUTBOUND_CHANNEL_CAP);
+    let (gm_tx, mut gm_rx) =
+        mpsc::channel::<String>(satya_signaling::state::WS_OUTBOUND_CHANNEL_CAP);
     state
         .account_sockets
         .write()

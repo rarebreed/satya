@@ -71,7 +71,7 @@ flowchart TD
 
 ## 3. Ammunition Architecture & Internal/External Ballistics
 
-![Caliber Spectrum Lineup — Ascending cartridges from .22 LR through 9mm, 5.56mm, .300 BLK, 6.5 Creedmoor, hybrid 6.8x51mm, and 12-gauge beside brass calipers and powder scale](../../assets/137_caliber_spectrum_bench_style_b.jpg#half)
+![Caliber Spectrum Lineup — Ascending cartridges from .22 LR through 9mm, 5.56mm, .300 BLK, 6.5 Creedmoor, hybrid 6.8x51mm, and 12-gauge beside brass calipers and powder scale](../../assets/137_caliber_spectrum_bench_style_b.webp#half)
 
 Every cartridge in Satya is defined by **six physical and operational parameters** that drive both kinetic energy and weapon handling:
 
@@ -179,7 +179,7 @@ How a weapon stores and feeds cartridges directly affects its **Capacity**, **Re
 
 ## 4. Terminal Ballistics: How Kinetic Energy, Caliber & Inverse Accuracy Determine Damage
 
-![Terminal Ballistics Gel & Barrier Test Bench — Translucent gelatin blocks showing distinct cavity tracks flanked by perforated steel and concrete coupons](../../assets/138_terminal_ballistics_gel_test_style_b.jpg#half)
+![Terminal Ballistics Gel & Barrier Test Bench — Translucent gelatin blocks showing distinct cavity tracks flanked by perforated steel and concrete coupons](../../assets/138_terminal_ballistics_gel_test_style_b.webp#half)
 
 When a projectile strikes a target, **Satya** computes **Raw Ballistic Impact (`Raw Impact`)** and **Base Armor Penetration (`Pen`)** directly from three physical inputs:
 1. **Impact Kinetic Energy ($E_k(d)$ $\to$ KE Index $I_{\text{KE}}$)**
@@ -261,7 +261,7 @@ When a shot hits (scoring $\text{Net Successes } \Delta M \ge 1$ on the `2d20` c
 
 ## 5. Firearm Architecture, Accuracy ($\text{Acc}$) & Recoil Engineering
 
-![Short-Stroke Piston Rifles — Monolithic Spear-pattern battle rifle and HK416 CQB carbine on the armory mat](../../assets/13_short_stroke_piston_rifles.jpg#spread)
+![Short-Stroke Piston Rifles — Monolithic Spear-pattern battle rifle and HK416 CQB carbine on the armory mat](../../assets/13_short_stroke_piston_rifles.webp#spread)
 
 A weapon's **Intrinsic Accuracy ($\text{Acc} \in [-4, +4]$)** measures its mechanical precision (dispersion in **Minutes of Angle, $\text{MOA}$**, where $1.0\text{ MOA} \approx 2.9\text{ cm}$ at `100m`). In Satya, $\text{Acc}$ is not an arbitrary bonus—it is the sum of **seven physical engineering factors**:
 

@@ -1,7 +1,7 @@
 mod common;
 
-use common::TestHarness;
 use axum::http::StatusCode;
+use common::TestHarness;
 use satya_maps::tactical_map_ops::ensure_vector_map_ready;
 use satya_schema::{
     AiPlayerConfig, AiProviderKind, AuthSuccessResponse, GmDocumentRecord, GmDocumentSource,
@@ -230,7 +230,9 @@ async fn test_player_ai_spatial_move_lookup_and_gm_secret_isolation() {
     let (lookup_status, lookup_bytes) = h
         .json_request(
             "GET",
-            &format!("/api/player-ai/sessions/{sid}/lookup?user_id=ai-player-kaelen&q=Terry&scope=ALL"),
+            &format!(
+                "/api/player-ai/sessions/{sid}/lookup?user_id=ai-player-kaelen&q=Terry&scope=ALL"
+            ),
             Some(&gm_svc_tok),
             None,
         )

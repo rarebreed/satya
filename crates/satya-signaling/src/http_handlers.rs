@@ -39,6 +39,7 @@ use crate::api_auth::{
 };
 use crate::email_notifier::OutboundEmail;
 use crate::rate_limit::{RateLimitBucket, extract_client_ip};
+use crate::security::rewrite_docs_asset_urls;
 use crate::state::SignalingAppState;
 
 fn current_wasm_pkg_version() -> String {
@@ -56,9 +57,11 @@ fn current_wasm_pkg_version() -> String {
 }
 
 /// Renders the Leptos SSR HTML application shell at `GET /`.
-pub async fn index_handler() -> Html<String> {
+pub async fn index_handler(State(state): State<Arc<SignalingAppState>>) -> Html<String> {
     let ver = current_wasm_pkg_version();
-    Html(render_satya_app_html().replace("__SATYA_PKG_VER__", &ver))
+    let html = render_satya_app_html().replace("__SATYA_PKG_VER__", &ver);
+    let base_url = state.docs_assets_base_url();
+    Html(rewrite_docs_asset_urls(&html, base_url.as_deref()))
 }
 
 /// Registers a new user account at `POST /api/auth/register`.
@@ -96,11 +99,14 @@ pub async fn register_handler(
         .await
         .map_err(|e| ApiError::bad_request(e.to_string()))?;
 
-    let cookie = build_auth_cookie_header(
-        &auth_resp.auth_token,
-        is_request_https(&state, &headers),
-    );
-    Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
+    let cookie =
+        build_auth_cookie_header(&auth_resp.auth_token, is_request_https(&state, &headers));
+    Ok((
+        StatusCode::OK,
+        [(header::SET_COOKIE, cookie)],
+        Json(auth_resp),
+    )
+        .into_response())
 }
 
 /// Authenticates an existing user account at `POST /api/auth/login`.
@@ -142,11 +148,14 @@ pub async fn login_handler(
         .authenticate_user(&req.username, &req.password)
         .await?;
 
-    let cookie = build_auth_cookie_header(
-        &auth_resp.auth_token,
-        is_request_https(&state, &headers),
-    );
-    Ok((StatusCode::OK, [(header::SET_COOKIE, cookie)], Json(auth_resp)).into_response())
+    let cookie =
+        build_auth_cookie_header(&auth_resp.auth_token, is_request_https(&state, &headers));
+    Ok((
+        StatusCode::OK,
+        [(header::SET_COOKIE, cookie)],
+        Json(auth_resp),
+    )
+        .into_response())
 }
 
 /// Typed response returned by `POST /api/auth/logout` and `POST /api/auth/logout-all`.
@@ -235,7 +244,10 @@ pub async fn logout_all_handler(
     let disconnected_sessions = state.auth.revoke_all_user_tokens(&user.user_id).await;
     state.disconnect_account_sockets(&user.user_id).await;
     state.disconnect_user_session_sockets(&user.user_id).await;
-    state.ai_agent_bridge.revoke_user_tokens(&user.user_id).await;
+    state
+        .ai_agent_bridge
+        .revoke_user_tokens(&user.user_id)
+        .await;
 
     let mut disconnected_ids = Vec::with_capacity(disconnected_sessions.len());
     for summary in &disconnected_sessions {
@@ -1019,11 +1031,14 @@ pub async fn list_rules_handler(
 
 /// Returns a single Satya TTRPG Rules Book chapter (metadata, raw Markdown, and rendered HTML) at `GET /api/rules/:chapter_id`.
 pub async fn get_rules_chapter_handler(
+    State(state): State<Arc<SignalingAppState>>,
     Path(chapter_id): Path<String>,
 ) -> Result<Json<RulesChapterDocument>, ApiError> {
-    get_rules_chapter(&chapter_id)
-        .map(Json)
-        .ok_or_else(|| ApiError::not_found(format!("Rules chapter '{chapter_id}' not found")))
+    let mut doc = get_rules_chapter(&chapter_id)
+        .ok_or_else(|| ApiError::not_found(format!("Rules chapter '{chapter_id}' not found")))?;
+    let base_url = state.docs_assets_base_url();
+    doc.rendered_html = rewrite_docs_asset_urls(&doc.rendered_html, base_url.as_deref());
+    Ok(Json(doc))
 }
 
 /// Updates the caller's display name and/or private email at `PATCH /api/auth/profile`.

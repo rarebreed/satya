@@ -29,7 +29,7 @@ Priya opens her passive wideband spectrum sniffer (`0` radio emission!) and maps
 
 ## 3. The Hard Air-Gap Rule & 4-Phase Network Intrusion
 
-![Closing the Air Gap on Harbor Island — Silent QPed-590 quadruped clips an optical fiber-bend tap into a SCADA box while Priya monitors her CyberDeck and Alex Wen pulls overwatch behind a concrete Jersey barrier](../assets/177_harbor_island_airgap_quadruped_style_c.jpg)
+![Closing the Air Gap on Harbor Island — Silent QPed-590 quadruped clips an optical fiber-bend tap into a SCADA box while Priya monitors her CyberDeck and Alex Wen pulls overwatch behind a concrete Jersey barrier](../assets/177_harbor_island_airgap_quadruped_style_c.webp)
 
 "Okay," Elena says, checking the map. "How do we reach that **Air-Gapped Enclave** inside the bunker if it has zero Wi-Fi and zero external internet?"
 
@@ -76,7 +76,7 @@ Just as the quadruped backs out of the utility trench, a perimeter motion alarm 
 
 ## 5. Beating Fiber-Optic & AI-Autonomous Drones (Counter-AI EW)
 
-![Counter-AI Electronic Warfare — Optical laser seeker dazzler and High-Power Microwave emitter neutralizing a fiber-tethered strike quadcopter in misty rain](../assets/178_fiber_drone_counter_ew_style_c.jpg)
+![Counter-AI Electronic Warfare — Optical laser seeker dazzler and High-Power Microwave emitter neutralizing a fiber-tethered strike quadcopter in misty rain](../assets/178_fiber_drone_counter_ew_style_c.webp)
 
 Suddenly, a low whining buzz rises from the far loading bay—a **second, heavier strike quadcopter** launches, trailing a hairline glass **optical fiber tether** glistening in the drizzle (`Optical Fiber Tether`, `P_ECCM = 6`, **100% immune to radio jamming!**) and running onboard computer-vision targeting!
 

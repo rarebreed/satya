@@ -3,11 +3,11 @@
 //! Resume, Visibility-Filtered History Replay, Transcript Export (`.md`/`.json`),
 //! and Portable `.satyasession` Snapshot Export/Import.
 
-use satya_signaling::*;
 use satya_signaling::auth::AuthAndSessionManager;
+use satya_signaling::*;
 mod common;
-use common::TestHarness;
 use axum::http::StatusCode;
+use common::TestHarness;
 use satya_schema::{
     ChannelContext, GmMapUpdateRequest, GmRollRequest, MessageVisibility, SessionMode, SessionRole,
     subjects,
@@ -1172,7 +1172,8 @@ async fn test_session_save_resume_across_logout_restart_and_transcript_snapshot_
     drop(app);
     drop(state);
 
-    let state2 = TestHarness::state_with_config(TestHarness::default_test_config(), &temp_dir).await;
+    let state2 =
+        TestHarness::state_with_config(TestHarness::default_test_config(), &temp_dir).await;
     let app2 = build_router(state2.clone());
 
     // GM's auth token was not logged out, so it survives server restart in SQLite `auth_tokens`!
@@ -1801,7 +1802,8 @@ async fn test_npc_dedup_unpersist_and_delete_across_teardown() {
     drop(app);
     drop(state);
 
-    let state2 = TestHarness::state_with_config(TestHarness::default_test_config(), &temp_dir).await;
+    let state2 =
+        TestHarness::state_with_config(TestHarness::default_test_config(), &temp_dir).await;
     let app2 = build_router(state2.clone());
     let gm_user2 = state2
         .auth
@@ -2189,9 +2191,7 @@ async fn wave2_auth_escalation_ssrf_idor_byok_and_visibility_hardening() {
         .await
         .unwrap();
     assert_eq!(
-        vault_after_keep
-            .as_ref()
-            .and_then(|v| v.api_key_str()),
+        vault_after_keep.as_ref().and_then(|v| v.api_key_str()),
         Some("sk-keep-me")
     );
     state

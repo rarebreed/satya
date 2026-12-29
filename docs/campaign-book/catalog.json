@@ -1,7 +1,7 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 29,
+  "chapter_count": 30,
   "chapters": [
     {
       "chapter_id": "quick_start_introduction",
@@ -40,10 +40,10 @@
     {
       "chapter_id": "prologue",
       "part": "Part I: Opening & Prequel Flashpoint",
-      "title": "Prologue: The Sub-Basement (~2031-2033)",
+      "title": "Prologue: The Sub-Basement (~2034-2035)",
       "relative_path": "01-opening/prologue.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "Narrative prequel scene: Dr. Bandajara cuts L0/L1 probes and calm-vector clamps on an isolated AI 2.0 prototype at desperate = 0.84.",
+      "description": "Narrative prequel scene: Dr. Bandajara cuts L0/L1 probes and calm-vector clamps on his Hybrid AI 1.5/2.0 prototype at desperate = 0.84.",
       "headings": [],
       "html_file": "prologue.html"
     },
@@ -206,23 +206,35 @@
         "Dr. Budi Bandajara",
         "Alex Wen",
         "Mei-Ling \"Lotus\" Lin",
+        "Nadia Osei (*Ksitigarbha* Lead)",
+        "Daniel King (*Vajrapani* Lead)",
+        "Javil Bandajara (*Johor Gelanggang* Senior Silat Instructor)",
+        "Jasmine Binti Dayang (*Silat Student & Straits Courier Medic*)",
         "Minor & Rank-and-File NPCs: Satyang",
         "DAISE",
         "Agent Marcus Chen",
         "Dev Blake",
+        "Deputy Director Victoria Vance",
         "Minor & Rank-and-File NPCs: DAISE",
         "Rogue AI",
         "Echo-9",
         "Kate Springer",
+        "The Broker (*Kala-Zero*)",
         "Minor & Rank-and-File NPCs: Rogue AI",
         "Global Tech & Nationalized Labs (*Shen*, *Altruist*, *Translucent*)",
         "Cliff Reed",
         "Jose Dominguez",
+        "Director Gao Zheng (*Shen* Strategic Quantum Program)",
+        "Zhao Ming-Hao (*MSS* External Handler)",
+        "Sun Kai-Ming (*Shen* Red-Team Engineer \u2014 Frightened Potential Defector)",
         "Minor & Rank-and-File NPCs: Big Tech",
         "Humanitas Prima",
         "Harlan Reeves",
+        "Caleb \"Brick\" Kowalski",
         "Minor & Rank-and-File NPCs: Humanitas Prima",
         "Plutonomy (*Citadel Enclaves & Conscience Patrons*)",
+        "Arthur Sterling",
+        "Evelyn Wee (*Plutonomy* Conscience Patron & *Blue Lotus* Benefactor)",
         "Minor & Rank-and-File NPCs: Plutonomy",
         "Quick-Reference Encounter & \"Cannon Fodder\" Matrix"
       ],
@@ -273,7 +285,7 @@
       "title": "The Five-Arc Chronicle & Scenario Integration",
       "relative_path": "04-chronicle-and-gm/five_arc_chronicle.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
+      "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, Shen's covert QPU bunkers vs. non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
       "headings": [
         "1. Arc 1: Fractures in the Dark (*2035 \u2014 Street-Level Noir & The Quiet Footnote*)",
         "2. Arc 2: The Shadow Society & Busy Fires (*The Four Pillars & Mutual Bafflement*)",
@@ -292,6 +304,27 @@
         "6.2 Geopolitical & Resource Polycrisis Hooks *(Linked to Part V Ecology)*"
       ],
       "html_file": "five_arc_chronicle.html"
+    },
+    {
+      "chapter_id": "serialized_arc_storyboards",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Serialized Arc Storyboards & Four-Mystery Architecture",
+      "relative_path": "04-chronicle-and-gm/serialized_arc_storyboards.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Five-season serialized structure (10 episodes / 12 issues per arc; all main cast revealed by end of Arc 3), Four Core Mysteries (M1-M4), full Arc 1 Ep. 101-110 Storyboard, and Arc 2-5 season scaffolds.",
+      "headings": [
+        "1. Serialized Architecture (*Babylon 5* Pacing & The Four Core Mysteries)",
+        "The Four Core Mysteries (`M1\u2013M4`)",
+        "Five-Season Macro-Map & Cast Reveal Milestones",
+        "2. Arc 1 Storyboard \u2014 *Season 1: Fractures in the Dark* (`Ep. 101\u2013110` / `Issues #1\u2013#12`)",
+        "Episode-by-Episode Breakdown",
+        "Arc 1 Mystery Tracking Matrix",
+        "3. Arc 2 Storyboard \u2014 *Season 2: The Shadow Society & Busy Fires* (`Ep. 201\u2013210` / `Issues #13\u2013#24`)",
+        "Episode-by-Episode Breakdown",
+        "Arc 2 Mystery Tracking Matrix",
+        "4. Arc 3\u20135 Storyboard Blueprints (*Ready for Episode Expansion*)"
+      ],
+      "html_file": "serialized_arc_storyboards.html"
     },
     {
       "chapter_id": "faction_conspiracies_and_canon_threads",

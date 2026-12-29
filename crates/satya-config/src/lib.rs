@@ -406,6 +406,60 @@ impl Default for AiGmConfig {
     }
 }
 
+/// Static media / documentation illustration hosting configuration (`[media]` in `config/storage.toml`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MediaAssetsConfig {
+    /// Optional public HTTP/HTTPS base URL serving `docs/assets/` (e.g.
+    /// `"https://storage.googleapis.com/<project>-satya-media/docs-assets"` or
+    /// `"https://media.yourdomain.com/docs-assets"`). When `None`, `/docs-assets/*`
+    /// serves directly from local disk.
+    pub docs_assets_base_url: Option<String>,
+    /// Optional Google Cloud Storage bucket name hosting `docs/assets/` (used by sync CLI
+    /// and auto-derives `docs_assets_base_url` when `docs_assets_base_url` is unset).
+    pub gcs_bucket: Option<String>,
+    /// Object prefix inside `gcs_bucket` (defaults to `"docs-assets"`).
+    pub gcs_prefix: String,
+    /// When `true` (local dev default), serve a matching local file from `docs/assets/`
+    /// before redirecting to `docs_assets_base_url`. Set `false` in cloud containers.
+    pub prefer_local: bool,
+}
+
+impl Default for MediaAssetsConfig {
+    fn default() -> Self {
+        Self {
+            docs_assets_base_url: None,
+            gcs_bucket: None,
+            gcs_prefix: "docs-assets".to_string(),
+            prefer_local: true,
+        }
+    }
+}
+
+/// Normalizes and validates an optional public HTTP/HTTPS base URL for `docs/assets/`.
+///
+/// Rejects empty strings, whitespace, control characters, query/fragment delimiters,
+/// and non-HTTP(S) schemes; strips trailing slashes.
+#[must_use]
+pub fn normalize_docs_assets_base_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.contains(['?', '#']) || parse_http_origin(trimmed).is_err() {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+fn normalize_media_bucket_name(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
 /// Root storage and persistence configuration loaded from `config/storage.toml` (and companion `config/ai.toml`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StorageConfig {
@@ -418,6 +472,9 @@ pub struct StorageConfig {
     /// Outbound email configuration for offline GM join-request alerts (`[email]`).
     #[serde(default)]
     pub email: EmailConfig,
+    /// Static documentation & campaign media hosting configuration (`[media]`).
+    #[serde(default)]
+    pub media: MediaAssetsConfig,
     /// Python LangGraph AI Game Master service configuration (loaded from `config/ai.toml` or `[ai_gm]`).
     #[serde(default)]
     pub ai_gm: AiGmConfig,
@@ -439,20 +496,76 @@ struct TopicSpec {
 }
 
 const TOPIC_SPECS: &[TopicSpec] = &[
-    TopicSpec { name: topics::SCHEMA_REGISTRY, topic_id: 1, partitions: 1 },
-    TopicSpec { name: topics::SESSION_LIFECYCLE, topic_id: 2, partitions: 2 },
-    TopicSpec { name: topics::WEBRTC_TELEMETRY, topic_id: 3, partitions: 2 },
-    TopicSpec { name: topics::CHAT_MESSAGE, topic_id: 4, partitions: 4 },
-    TopicSpec { name: topics::INTERACTION_DYNAMICS, topic_id: 5, partitions: 4 },
-    TopicSpec { name: topics::TTRPG_MECHANICS, topic_id: 6, partitions: 2 },
-    TopicSpec { name: topics::TABLETOP_CANVAS, topic_id: 7, partitions: 2 },
-    TopicSpec { name: topics::AI_GM_TRAJECTORY, topic_id: 8, partitions: 2 },
-    TopicSpec { name: topics::SYSTEM_LOGS, topic_id: 9, partitions: 4 },
-    TopicSpec { name: topics::CHARACTER_SHEETS, topic_id: 10, partitions: 2 },
-    TopicSpec { name: topics::SAVED_MAPS, topic_id: 11, partitions: 2 },
-    TopicSpec { name: topics::CAMPAIGN_DIRECTORY, topic_id: 12, partitions: 2 },
-    TopicSpec { name: topics::SESSION_ACCESS, topic_id: 13, partitions: 2 },
-    TopicSpec { name: topics::ACCOUNT_SECURITY, topic_id: 14, partitions: 2 },
+    TopicSpec {
+        name: topics::SCHEMA_REGISTRY,
+        topic_id: 1,
+        partitions: 1,
+    },
+    TopicSpec {
+        name: topics::SESSION_LIFECYCLE,
+        topic_id: 2,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::WEBRTC_TELEMETRY,
+        topic_id: 3,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::CHAT_MESSAGE,
+        topic_id: 4,
+        partitions: 4,
+    },
+    TopicSpec {
+        name: topics::INTERACTION_DYNAMICS,
+        topic_id: 5,
+        partitions: 4,
+    },
+    TopicSpec {
+        name: topics::TTRPG_MECHANICS,
+        topic_id: 6,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::TABLETOP_CANVAS,
+        topic_id: 7,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::AI_GM_TRAJECTORY,
+        topic_id: 8,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::SYSTEM_LOGS,
+        topic_id: 9,
+        partitions: 4,
+    },
+    TopicSpec {
+        name: topics::CHARACTER_SHEETS,
+        topic_id: 10,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::SAVED_MAPS,
+        topic_id: 11,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::CAMPAIGN_DIRECTORY,
+        topic_id: 12,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::SESSION_ACCESS,
+        topic_id: 13,
+        partitions: 2,
+    },
+    TopicSpec {
+        name: topics::ACCOUNT_SECURITY,
+        topic_id: 14,
+        partitions: 2,
+    },
 ];
 
 /// Returns the default relative local WAL directory path for `topic`.
@@ -485,6 +598,7 @@ impl Default for StorageConfig {
             auth: AuthConfig::default(),
             quotas: QuotaConfig::default(),
             email: EmailConfig::default(),
+            media: MediaAssetsConfig::default(),
             ai_gm: AiGmConfig::default(),
             iggy: IggyConfig::default(),
             batching: BatchingConfig::default(),
@@ -530,7 +644,63 @@ pub fn apply_storage_backend_overrides(
     }
 }
 
+/// Applies optional environment-style overrides (`SATYA_DOCS_ASSETS_BASE_URL` / `SATYA_MEDIA_BUCKET`)
+/// and normalizes `[media]` fields on `cfg`.
+pub fn apply_media_assets_overrides(
+    cfg: &mut StorageConfig,
+    base_url_override: Option<&str>,
+    media_bucket_override: Option<&str>,
+) {
+    cfg.media.docs_assets_base_url = cfg
+        .media
+        .docs_assets_base_url
+        .as_deref()
+        .and_then(normalize_docs_assets_base_url);
+    cfg.media.gcs_bucket = cfg
+        .media
+        .gcs_bucket
+        .as_deref()
+        .and_then(normalize_media_bucket_name);
+    cfg.media.gcs_prefix = cfg.media.gcs_prefix.trim().trim_matches('/').to_string();
+
+    if let Some(bucket) = media_bucket_override.and_then(normalize_media_bucket_name) {
+        cfg.media.gcs_bucket = Some(bucket);
+    }
+    if let Some(raw_base) = base_url_override.map(str::trim).filter(|s| !s.is_empty())
+        && let Some(norm) = normalize_docs_assets_base_url(raw_base)
+    {
+        cfg.media.docs_assets_base_url = Some(norm);
+    }
+}
+
 impl StorageConfig {
+    /// Resolves the active public base URL for `/docs-assets/` (if cloud media hosting is configured).
+    ///
+    /// Returns `None` when neither `media.docs_assets_base_url` nor `media.gcs_bucket` is configured,
+    /// keeping local development 100% offline.
+    #[must_use]
+    pub fn resolved_docs_assets_base_url(&self) -> Option<String> {
+        if let Some(url) = self
+            .media
+            .docs_assets_base_url
+            .as_deref()
+            .and_then(normalize_docs_assets_base_url)
+        {
+            return Some(url);
+        }
+        let bucket = self
+            .media
+            .gcs_bucket
+            .as_deref()
+            .and_then(normalize_media_bucket_name)?;
+        let prefix = self.media.gcs_prefix.trim().trim_matches('/');
+        if prefix.is_empty() {
+            Some(format!("https://storage.googleapis.com/{bucket}"))
+        } else {
+            Some(format!("https://storage.googleapis.com/{bucket}/{prefix}"))
+        }
+    }
+
     /// Loads and parses a [`StorageConfig`] from `config/storage.toml`.
     /// If `[ai_gm]` is not present inline in `storage.toml` and a sibling `ai.toml` file exists
     /// in the same directory, `ai_gm` is automatically loaded from that `ai.toml` file.
@@ -552,11 +722,21 @@ impl StorageConfig {
         }
         let env_backend = std::env::var("SATYA_STORAGE_BACKEND").ok();
         let env_gcs_bucket = std::env::var("SATYA_GCS_BUCKET").ok();
-        apply_storage_backend_overrides(&mut cfg, env_backend.as_deref(), env_gcs_bucket.as_deref());
+        apply_storage_backend_overrides(
+            &mut cfg,
+            env_backend.as_deref(),
+            env_gcs_bucket.as_deref(),
+        );
+        let env_docs_base_url = std::env::var("SATYA_DOCS_ASSETS_BASE_URL").ok();
+        let env_media_bucket = std::env::var("SATYA_MEDIA_BUCKET").ok();
+        apply_media_assets_overrides(
+            &mut cfg,
+            env_docs_base_url.as_deref(),
+            env_media_bucket.as_deref(),
+        );
         Ok(cfg)
     }
 }
-
 
 /// Formats the human-readable destination path or URI (`local`, `s3://`, or `gs://`) for `topic_name`.
 #[must_use]
@@ -677,7 +857,6 @@ thinking_level = "medium"
         assert_eq!(cfg.request_timeout_secs, 180);
     }
 
-
     #[test]
     fn gcs_backend_config_overrides_and_gcp_toml_parse_cleanly() {
         let mut cfg = StorageConfig::default();
@@ -705,6 +884,40 @@ thinking_level = "medium"
                 .topics
                 .values()
                 .all(|t| t.storage_backend == StorageBackendKind::Gcs)
+        );
+        assert!(!loaded.media.prefer_local);
+        assert!(loaded.resolved_docs_assets_base_url().is_some());
+    }
+
+    #[test]
+    fn media_assets_config_defaults_and_overrides() {
+        let def = StorageConfig::default();
+        assert!(def.media.prefer_local);
+        assert_eq!(def.resolved_docs_assets_base_url(), None);
+
+        let mut cfg = StorageConfig::default();
+        apply_media_assets_overrides(&mut cfg, None, Some("satya-media-prod"));
+        assert_eq!(
+            cfg.resolved_docs_assets_base_url().as_deref(),
+            Some("https://storage.googleapis.com/satya-media-prod/docs-assets")
+        );
+
+        apply_media_assets_overrides(
+            &mut cfg,
+            Some("https://media.satya.example/docs-assets/"),
+            Some("satya-media-prod"),
+        );
+        assert_eq!(
+            cfg.resolved_docs_assets_base_url().as_deref(),
+            Some("https://media.satya.example/docs-assets")
+        );
+
+        assert_eq!(normalize_docs_assets_base_url("javascript:alert(1)"), None);
+        assert_eq!(normalize_docs_assets_base_url("file:///etc/passwd"), None);
+        assert_eq!(normalize_docs_assets_base_url("   "), None);
+        assert_eq!(
+            normalize_docs_assets_base_url("https://cdn.example.com/a?x=1"),
+            None
         );
     }
 }

@@ -22,3 +22,15 @@ data/
 
 key.pem
 cert.pem
+
+# Campaign, rules, and manual media assets (synced with GCS via `pixi run pull-docs-assets` / `push-docs-assets`)
+docs/assets/*.jpg
+docs/assets/*.jpeg
+docs/assets/*.png
+docs/assets/*.webp
+docs/assets/*.avif
+docs/assets/**/*.jpg
+docs/assets/**/*.jpeg
+docs/assets/**/*.png
+docs/assets/**/*.webp
+docs/assets/**/*.avif

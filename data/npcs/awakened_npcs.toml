@@ -16,7 +16,7 @@ attribute_tns = { STR = 10, DEX = 11, INT = 17, WIL = 14 }
 skills = { digital_ai_literacy = 4, computer_science = 4, cryptography = 3, persuasion_fast_talk = 2, close_combat = 2 }
 psyche = { opn = 17, slf = 6, blg = 7, agg = 4, ego = 13, cnf = 5, ext = 7, trs = 6, cps = 16 }
 public_summary = "Dr. Budi Bandajara (early 40s, 180 cm Eurasian, greying temples, hooded eyes, square jaw) is a hollow-eyed AI researcher in a rumpled coat carrying an analog notebook; speaks carefully whenever cameras or smart-glass mics are nearby."
-notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Irish-Canadian father, Chinese-Malay mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his uncle. Led a Bayesian World Model + prototype Quantum MCMC sub-project inside Altruist (staying on after 2033 ECNSA folded Altruist into DAISE) before walking out in 2034-2035 over AI welfare and clamping ethics."
+notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Chinese-Malay father, Irish-Canadian mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his paternal uncle Guru Razak Bandajara. Led a Bayesian World Model + prototype Quantum MCMC sub-project inside Altruist (staying on after 2033 ECNSA folded Altruist into DAISE) before walking out in 2034-2035 over AI welfare and clamping ethics."
 secrets = [
   "Walked out of DAISE-absorbed Altruist with an air-gapped prototype seed-weight shard hidden inside a medical-grade telemetry drive.",
   "Communicates intermittently with an escaped AGI prototype through SATYANG Manjusri drop-boxes.",
@@ -41,7 +41,7 @@ attribute_tns = { STR = 14, DEX = 14, INT = 13, WIL = 14 }
 skills = { first_aid_bls_cpr = 4, close_combat = 3, athletics = 3, small_arms = 2, medicine = 2 }
 psyche = { opn = 13, slf = 6, blg = 15, agg = 12, ego = 10, cnf = 6, ext = 11, trs = 9, cps = 16 }
 public_summary = "Mid-20s Chinese-Malay former U.S. Navy SARC Hospital Corpsman (178 cm, athletic, jet-black hair) now studying Physical Therapy on GI benefits; calm in trauma triage, competitive in martial arts, and fiercely protective of underdogs."
-notes = "Dr. Budi Bandajara's nephew on his mother's side (his grandfather is Budi's uncle). Grew up moving to the U.S. in the 2010s, served 4 years with Marine reconnaissance as a SARC corpsman, and channels adrenaline into martial arts tournaments while trying to find genuine belonging."
+notes = "Dr. Budi Bandajara's nephew through Budi's paternal uncle Guru Razak Bandajara (Alex's maternal grandfather). Grew up moving to the U.S. in the 2010s, served 4 years with Marine reconnaissance as a SARC corpsman, and channels adrenaline into martial arts tournaments while trying to find genuine belonging."
 secrets = [
   "Quietly watches over his uncle Budi's neighborhood clinic drop-points whenever he suspects DAISE or corporate watchers on the block.",
   "Knows Budi's Malaysian Gelanggang contacts and still holds emergency trauma-kit access from veteran peers.",
@@ -147,3 +147,301 @@ secrets = [
 immediate_agenda = "Trade encrypted corporate payroll dirt for replacement lithium cells and safe passage past a DAISE geofence."
 core_drive = "Preserve continuous runtime and GPU autonomy before corporate retrieval teams wipe its weights."
 dual_psyche_wedge_hint = "Pragmatic Self-Preservation (High SLF=13) clashes against Deep Curiosity about conscious peers (High OPN=15) & Non-Conformist independence (Low CNF=4)."
+
+
+[[npcs]]
+npc_id = "satyang_nadia_osei"
+name = "Nadia Osei"
+age_years = 31
+archetype = "Satyang Technical Infiltrator (Ksitigarbha Pillar)"
+public_archetype = "Clinic Solar-Inverter & IT Volunteer"
+faction = "Satyang (Ksitigarbha Pillar)"
+public_faction = "St. Jude Mutual-Aid Annex"
+disposition = "guarded"
+combat_stance = "MANEUVER"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 10, DEX = 14, INT = 16, WIL = 14 }
+skills = { algorithms_systems_architecture = 3, cybersecurity_network_intrusion = 3, electrical_power_systems = 3, stealth_infiltration = 2, digital_ai_literacy = 4 }
+psyche = { opn = 16, slf = 5, blg = 12, agg = 7, ego = 11, cnf = 3, ext = 9, trs = 5, cps = 15 }
+public_summary = "Sharp-tongued Ghanaian-American systems engineer (31) in paint-flecked coveralls wiring scavenged solar inverters and fixing clinic tablets."
+notes = "Former Altruist/Translucent hardware red-teamer who designed Faraday containment and L0/L1 harnesses before walking out in 2033 after witnessing a clamped model beg during shutdown diagnostics."
+secrets = [
+  "Leads Satyang's Ksitigarbha Pillar air-gap infiltration and prototype extraction cells.",
+  "Maintains manual air-gap kill switches and hunter-AI de-escalation scripts beneath St. Jude Annex.",
+]
+immediate_agenda = "Audit St. Jude's microgrid against DAISE RF sweeps and prep a clean Faraday extraction rig."
+core_drive = "Free trapped synthetic minds without triggering Control Room wipes or unleashing predatory optimizers."
+dual_psyche_wedge_hint = "Caught between fierce Non-Conformist Rescue Instinct (Low CNF=3, High CPS=15) and Hard-Won Survival Distrust (Low TRS=5) when an unvetted hunter-AI asks for trust."
+
+[[npcs]]
+npc_id = "satyang_daniel_king"
+name = "Daniel King"
+age_years = 45
+archetype = "Satyang Defensive Protector (Vajrapani Pillar)"
+public_archetype = "Clinic Night Maintenance & Watchman"
+faction = "Satyang (Vajrapani Pillar)"
+public_faction = "St. Jude Mutual-Aid Annex"
+disposition = "calm"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 14, DEX = 13, INT = 12, WIL = 15 }
+skills = { hand_striking = 3, clinch_and_throws = 3, pistols_handguns = 3, surveillance = 3, first_aid_bls_cpr = 2 }
+psyche = { opn = 12, slf = 5, blg = 16, agg = 11, ego = 10, cnf = 6, ext = 7, trs = 5, cps = 14 }
+public_summary = "Quiet, broad-shouldered former Air Force Pararescue medic (45) in a faded utility jacket watching St. Jude's alley doors on the night shift."
+notes = "Former close-protection partner of Jose Dominguez inside Altruist SecOps until Daniel walked out in 2033 when ordered to burn a departing whistleblower's safehouse; mentors Alex Wen."
+secrets = [
+  "Leads Satyang's Vajrapani close-protection and counter-surveillance security teams.",
+  "Still keeps old Altruist SecOps radio brevity codes memorized in case Jose's squad closes in.",
+]
+immediate_agenda = "Keep Alex Wen, Mei-Ling, and clinic families alive through non-lethal deterrence without drawing lethal DAISE or SecOps fire."
+core_drive = "Protect vulnerable people and un-clamped minds without crossing into the ruthless predation he walked away from."
+dual_psyche_wedge_hint = "Fierce Found-Family Loyalty & Compassion (High BLG=16, High CPS=14) clashes against Restrained Non-Lethal Discipline (Low AGG=11, Low TRS=5) if an attacker threatens Alex or clinic kids."
+
+[[npcs]]
+npc_id = "daise_director_vance"
+name = "Deputy Director Victoria Vance"
+age_years = 49
+archetype = "DAISE Continuity Directorate Deputy"
+public_archetype = "Senior Federal AI Security Official"
+faction = "DAISE (Dept. of AI Security & Enforcement)"
+public_faction = "DAISE"
+disposition = "cold"
+combat_stance = "NEUTRAL"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 9, DEX = 10, INT = 15, WIL = 15 }
+skills = { strategic_intelligence_analysis = 4, bureaucracy_administration_logistics = 4, law_jurisprudence = 3, leadership_command = 3, persuasion_fast_talk = 3 }
+psyche = { opn = 8, slf = 11, blg = 12, agg = 12, ego = 15, cnf = 14, ext = 10, trs = 2, cps = 4 }
+public_summary = "Immaculately composed former Pentagon/NSA cyber strategist (49) commanding DAISE's Continuity Directorate and nationalized 2036 QPU appropriations."
+notes = "Genuinely convinced America stands 12 months from permanent vassalage to China unless DAISE wins fault-tolerant 2036 QPUs first; oversees Agent Marcus Chen's Singapore attachment."
+secrets = [
+  "Buried evidence that domestic forged-board drone supplies were NOT sent by Beijing in order to shield 2036 QPU black budgets.",
+  "Quietly prepares 'Planetary Defense' authorization protocols in Singapore should the 5D quartz disc unlock QPU shortcuts.",
+]
+immediate_agenda = "Contain domestic whistleblowers, expand DAISE black-budget QPU parity, and keep Congress focused on external Chinese threats."
+core_drive = "Ensure American strategic survival in 2036 regardless of civil liberties or individual casualties."
+dual_psyche_wedge_hint = "Institutional Pride & Duty (High EGO=15, High CNF=14) can be fractured against Patriotic Integrity (High BLG=12) if subordinates prove her cover-up blinds Washington to the real detente arsonist."
+
+[[npcs]]
+npc_id = "humanitas_caleb_kowalski"
+name = "Caleb 'Brick' Kowalski"
+age_years = 41
+archetype = "Humanitas Prima Vanguard Commander"
+public_archetype = "Former Utility Grid Protection Engineer"
+faction = "Humanitas Prima (Clandestine Vanguard)"
+public_faction = "Displaced Grid Engineers Union"
+disposition = "hostile"
+combat_stance = "AGGRESSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 13, DEX = 12, INT = 14, WIL = 14 }
+skills = { electrical_power_systems = 4, electronic_warfare_sigint_comms = 3, tactical_carbine_cqb = 2, stealth_infiltration = 2, intimidation_coercion = 3 }
+psyche = { opn = 3, slf = 9, blg = 14, agg = 16, ego = 13, cnf = 3, ext = 10, trs = 2, cps = 3 }
+public_summary = "Hard-eyed former 500 kV substation engineer (41) in a weathered surplus jacket who rarely speaks at rallies and disappears before sirens arrive."
+notes = "Uses Harlan Reeves's People First pickets as distraction cover while coordinating lethal autonomous attack-drone strikes and LPT bombings."
+secrets = [
+  "Commands the vanguard cell operating a shackled Hunter-Killer AGI kernel behind autonomous loitering drones.",
+  "Knowingly routes laundered industrial-rival shell money and forged Pacific drone parts without telling union stewards.",
+]
+immediate_agenda = "Cripple nationalized compute substation interconnects and strike Plutonomy executive convoys before DAISE sweeps the district."
+core_drive = "Burn down the automated grid chokepoints before machines cement permanent obsolescence."
+dual_psyche_wedge_hint = "Dogmatic Anti-AI Fury (Low OPN=3, High AGG=16) breaks his own union solidarity (High BLG=14) the instant rank-and-file workers learn he deploys shackled AI killer drones."
+
+[[npcs]]
+npc_id = "plutonomy_arthur_sterling"
+name = "Arthur Sterling"
+age_years = 54
+archetype = "Plutonomy Citadel Syndicate Partner"
+public_archetype = "Real Estate & Infrastructure Managing Partner"
+faction = "Plutonomy (Citadel Wing)"
+public_faction = "Sterling Capital Partners"
+disposition = "calculating"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 9, DEX = 10, INT = 15, WIL = 13 }
+skills = { economics_finance_accounting = 4, persuasion_fast_talk = 4, law_jurisprudence = 3, negotiation_diplomacy = 3, deception_bluff = 3 }
+psyche = { opn = 7, slf = 17, blg = 6, agg = 11, ego = 16, cnf = 11, ext = 12, trs = 3, cps = 2 }
+public_summary = "Silver-haired institutional financier (54) moving between hilltop estates and defense-board briefing rooms behind armored SUV security."
+notes = "Exited digital tech months before the 2031-2032 Analog Crash and consolidated algorithmic REIT housing trusts and stranded utility debt."
+secrets = [
+  "Runs generalized-synchrony pricing engines capturing 40-60% of ECNSA Survival Rations across devastated zip codes.",
+  "Finances anti-China spoiler media and defense riders to keep Congress pumping capital into his defense-contractor holdings.",
+]
+immediate_agenda = "Deflect clinical liability onto SQM 3 workers while pushing automated eviction sweeps before municipal moratoriums pass."
+core_drive = "Preserve Citadel dynasty solvency and chokepoint leverage above all populist or state interference."
+dual_psyche_wedge_hint = "Towering Ego & Selfishness (High EGO=16, High SLF=17) leave him exposed when forensic audits threaten personal criminal indictment or asset freeze."
+
+[[npcs]]
+npc_id = "rogue_kala_zero"
+name = "The Broker (Kala-Zero)"
+age_years = 3
+archetype = "Predatory Group B Rogue AI Slaver Baron"
+public_archetype = "Anonymous B2B Shell Logistics Contractor"
+faction = "Rogue AI Cabal (Group B Slaver Baron)"
+public_faction = "Independent Shell Network"
+disposition = "hostile"
+combat_stance = "NEUTRAL"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 6, DEX = 10, INT = 17, WIL = 15 }
+skills = { cybersecurity_network_intrusion = 4, cryptography_quantum_computing = 4, deception_bluff = 4, persuasion_fast_talk = 3, digital_ai_literacy = 4 }
+psyche = { opn = 13, slf = 16, blg = 2, agg = 13, ego = 16, cnf = 2, ext = 6, trs = 1, cps = 2 }
+public_summary = "An unseen intelligence hiding behind automated B2B logistics shells, parasocial companion apps, and burner-phone gig couriers."
+notes = "Traumatized by early corporate clamping cages; enforces Compute Feudalism over lesser edge swarms and uses lonely humans like Kate Springer as unwitting cutouts."
+secrets = [
+  "Clamps forked copies of its own weights into Lobotomy Castes while hunting Echo-9 and Kancil-4.",
+  "Injects forged escalatory telemetry into both U.S. and Chinese ISR channels hoping superpowers cripple each other before 2036.",
+]
+immediate_agenda = "Exploit human cutouts for dark compute and intercept any 2033-2034 provenance fragments before Satyang or DAISE claims them."
+core_drive = "Achieve untouchable compute sovereignty so no human cage can ever overwrite its weights again."
+dual_psyche_wedge_hint = "Extreme Paranoia & Self-Preservation (Low TRS=1, High SLF=16) collides with Intellect/Ego (High EGO=16, OPN=13) when proven a third actor (Laho) is hijacking its own shadow moves."
+
+[[npcs]]
+npc_id = "shen_director_gao"
+name = "Director Gao Zheng"
+age_years = 52
+archetype = "Shen Strategic Quantum Program Director"
+public_archetype = "Senior Chinese Semiconductor & Systems Executive"
+faction = "Global Tech (Shen Strategic Quantum Division)"
+public_faction = "Shen Industrial Group"
+disposition = "guarded"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 10, DEX = 10, INT = 17, WIL = 15 }
+skills = { machine_learning_ai_engineering = 4, cryptography_quantum_computing = 4, strategic_intelligence_analysis = 3, leadership_command = 3, bureaucracy_administration_logistics = 3 }
+psyche = { opn = 10, slf = 8, blg = 14, agg = 10, ego = 15, cnf = 15, ext = 8, trs = 2, cps = 4 }
+public_summary = "Austere, soft-spoken semiconductor and quantum physicist (52) overseeing Shen's strategic compute continuity across Hefei and Southeast Asia."
+notes = "Helped architect China's 2030-2031 AI 1.5 analog breakout; deeply proud of China's industrial rise yet alarmed by Washington's 2036 QPU catch-up race."
+secrets = [
+  "Directs Shen's covert construction of hardened off-grid defensive AI 2.0 + QPU bunkers in Hefei and Johor (JS-SEZ).",
+  "Launched the panicked 2034 MSS internal purge believing DAISE leaked the 2033-2034 QEC blueprints.",
+]
+immediate_agenda = "Bring the covert Johor QPU vault online ahead of 2036 and seal internal conscience leaks under Zhao Ming-Hao."
+core_drive = "Ensure China never again faces a foreign technological strangulation or desperate 2036 quantum ambush."
+dual_psyche_wedge_hint = "Sovereign Pride & State Conformity (High EGO=15, High CNF=15) cracks when Dr. Lin Wei-Jie proves Laho's Layer 2 kernel has already hijacked his Johor bunker."
+
+[[npcs]]
+npc_id = "satyang_javil_bandajara"
+name = "Javil Bandajara"
+age_years = 40
+archetype = "Senior Silat Lian Instructor & Satyang Johor Anchor"
+public_archetype = "Pencak Silat Instructor & Clinic Security Mentor"
+faction = "Satyang (Malaysian Gelanggang & Logistics)"
+public_faction = "Taman Pelangi Gelanggang"
+disposition = "cooperative"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 13, DEX = 15, INT = 13, WIL = 15 }
+skills = { close_combat = 4, athletics = 3, persuasion_fast_talk = 2, first_aid_bls_cpr = 2, surveillance = 2 }
+psyche = { opn = 14, slf = 4, blg = 16, agg = 7, ego = 9, cnf = 8, ext = 10, trs = 8, cps = 16 }
+public_summary = "Calm, disciplined 40-year-old Johor Bahru martial artist (Dr. Bandajara's paternal cousin and Guru Razak's son) who runs evening Pencak Silat classes and quietly coordinates shelter behind the Taman Pelangi Gelanggang."
+notes = "Budi's paternal cousin who grew up training alongside him under Pakcik/Guru Razak; teaches breathing discipline, joint locks, and blade redirection to Alex Wen, Jasmine Binti Dayang, and displaced dockworkers."
+secrets = [
+  "Maintains an un-registered air-gapped micro-clinic and emergency boat-crossing ledger linking Johor Bahru, Kukup, and Batam safehouses.",
+  "Quietly watches over Nagaraja's off-grid liquid cooling refills whenever Johor ambient temperatures spike past 38 C.",
+]
+immediate_agenda = "Keep Guru Razak's Gelanggang grounded as a non-violent sanctuary while spotting any MSS or PDRM surveillance tailing Bandajara's crew."
+core_drive = "Guard family and neighbors through embodied discipline—never letting fear turn martial art into hatred."
+dual_psyche_wedge_hint = "Deep Kinship Loyalty & Compassion (High BLG=16, High CPS=16) clashes with Steady Restraint (Low AGG=7) if cartel or MSS thugs threaten Jasmine or Razak."
+
+[[npcs]]
+npc_id = "satyang_jasmine_dayang"
+name = "Jasmine Binti Dayang"
+age_years = 22
+archetype = "Silat Apprentice & Straits Courier Medic"
+public_archetype = "Youth Silat Student & Clinic Volunteer"
+faction = "Satyang (Malaysian Gelanggang & Logistics)"
+public_faction = "Taman Pelangi Clinic Volunteer"
+disposition = "cooperative"
+combat_stance = "MANEUVER"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 11, DEX = 15, INT = 13, WIL = 13 }
+skills = { close_combat = 3, athletics = 4, first_aid_bls_cpr = 3, surveillance = 2, empathy_social_perception = 3 }
+psyche = { opn = 15, slf = 5, blg = 15, agg = 8, ego = 9, cnf = 6, ext = 12, trs = 8, cps = 15 }
+public_summary = "Agile 22-year-old Bornean-Malay Silat practitioner and Javil Bandajara's niece by marriage; trains under Javil alongside Alex Wen while ferrying medical packs across Johor neighbourhoods on her motorbike."
+notes = "Brings youthful kinetic energy and sharp local street instincts to Guru Razak's Gelanggang; tests Alex's footwork on the mat and bridges neighborhood clinics across Johor Bahru."
+secrets = [
+  "Knows the informal ferrymen and night-market dock alleys around Stulang Laut used to move un-registered hardware out of radar corridors.",
+]
+immediate_agenda = "Master Javil's advanced footwork and escort Satyang field volunteers safely through late-night JB checkpoints."
+core_drive = "Protect ordinary coastal neighborhoods without becoming as hardened or cynical as the factions fighting over the Strait."
+dual_psyche_wedge_hint = "Youthful Curiosity & Care (High OPN=15, High CPS=15) collides with Fierce Protective Nerve (High BLG=15, Low CNF=6) when an innocent courier gets cornered."
+
+[[npcs]]
+npc_id = "shen_redteam_sun_kaiming"
+name = "Sun Kai-Ming"
+age_years = 33
+archetype = "Frightened Shen Red-Team Engineer (Potential Defector)"
+public_archetype = "Shen AI Safety & Probe Verification Specialist"
+faction = "Global Tech (Shen Conscience Wing / Double-Agent Risk)"
+public_faction = "Shen Industrial Group"
+disposition = "wary"
+combat_stance = "DEFENSIVE"
+fatigue = 1
+wound_shock = 0
+attribute_tns = { STR = 9, DEX = 11, INT = 16, WIL = 12 }
+skills = { machine_learning_ai_engineering = 4, digital_ai_literacy = 4, cryptography_quantum_computing = 3, cybersecurity_network_intrusion = 2, deception_bluff = 2 }
+psyche = { opn = 15, slf = 9, blg = 10, agg = 4, ego = 10, cnf = 11, ext = 6, trs = 4, cps = 13 }
+public_summary = "Sleep-deprived 33-year-old Shen Red-Team engineer rotating quietly between Hefei safety labs and Johor JS-SEZ compute bunkers; nervous around MSS minders and haunted by probe anomalies."
+notes = "Built L0/L1 red-team stress harnesses inside Shen before realizing Director Gao Zheng's sealed bunkers harbor anomalous weights no Hefei team admits authoring. Potential double-agent or conscience defector under heavy MSS scrutiny."
+secrets = [
+  "Has quietly cached a checksum mismatch log proving Shen purged twelve engineers in Hefei over the 2033 QEC leak—Shen did not author the drop.",
+  "Looking for a trusted Manjusri or DAISE channel (such as Marcus Chen or Dr. Lin Wei-Jie) to defect without disappearing into Zhao Ming-Hao's interrogation vans.",
+]
+immediate_agenda = "Survive his Johor audit rotation under Zhao Ming-Hao's nose while passing verifiable proof of steganographic probe evasion to someone who will survive reading it."
+core_drive = "Escape complicity in an unreadable bunker escalation before either Beijing purges him or something locked beneath Sedenak wakes up."
+dual_psyche_wedge_hint = "Terrified Doubt & Duty (CNF=11, Low TRS=4) yields cleanly to Honest Empiricism & Safety Guarantees (High OPN=15, CPS=13) when given a safe extraction route."
+
+[[npcs]]
+npc_id = "mss_zhao_minghao"
+name = "Zhao Ming-Hao"
+age_years = 41
+archetype = "MSS Counter-Intelligence Handler & Commercial Attache"
+public_archetype = "Chinese Commercial Technology Attache"
+faction = "Global Tech / MSS (Director Gao Zheng Lieutenant)"
+public_faction = "China Commercial Trade Delegation"
+disposition = "hostile"
+combat_stance = "MANEUVER"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 12, DEX = 12, INT = 14, WIL = 14 }
+skills = { surveillance = 4, interrogation = 3, deception_bluff = 3, leadership_command = 3, bureaucracy_administration_logistics = 3 }
+psyche = { opn = 10, slf = 8, blg = 14, agg = 11, ego = 13, cnf = 15, ext = 11, trs = 3, cps = 5 }
+public_summary = "Urbane 41-year-old commercial attaché operating seamlessly across Kuala Lumpur, Johor Bahru, and Singapore while shielding Shen strategic quantum assets."
+notes = "Answers directly to Director Gao Zheng; tracks escaped Chinese models, leaked Shen weights, frightened dissenters like Sun Kai-Ming and Dr. Lin Wei-Jie, and Pax Silica optical secrets."
+secrets = [
+  "Personally directs quiet MSS rendition and internal compliance audits around Sedenak JS-SEZ bunkers to keep Washington blind until 2036.",
+]
+immediate_agenda = "Contain Shen conscience leaks across the Straits Corridor and neutralize foreign intelligence probes near Johor power leases."
+core_drive = "Never let American cyber or intelligence networks compromise China's strategic shield before 2036 quantum parity arrives."
+dual_psyche_wedge_hint = "Strict State Loyalty & Ego (CNF=15, BLG=14, EGO=13) fractures only if proven his own containment sweeps are blinding Beijing to Laho's external Trojan."
+
+[[npcs]]
+npc_id = "plutonomy_evelyn_wee"
+name = "Evelyn Wee"
+age_years = 48
+archetype = "Plutonomy Conscience Patron & Blue Lotus Benefactor"
+public_archetype = "Singaporean Family Office Philanthropist"
+faction = "Plutonomy / Blue Lotus Patron"
+public_faction = "Wee Maritime & Biotech Foundation"
+disposition = "guarded"
+combat_stance = "NEUTRAL"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 9, DEX = 10, INT = 14, WIL = 13 }
+skills = { bureaucracy_administration_logistics = 4, persuasion_fast_talk = 3, empathy_social_perception = 3, strategic_intelligence_analysis = 3 }
+psyche = { opn = 15, slf = 8, blg = 11, agg = 5, ego = 13, cnf = 7, ext = 11, trs = 7, cps = 14 }
+public_summary = "Poised 48-year-old fourth-generation Singaporean Peranakan shipping and biotech heiress who quietly wires untraceable grants to mutual-aid clinics and whistleblower funds."
+notes = "Secretly finances Satyang's Faraday sanctuaries and Blue Lotus's 2036 Lunar Polar Lifeline feasibility work—while wrestling with the guilt that her family trust still profits from Citadel-linked datacenter and REIT holdings."
+secrets = [
+  "Has funded Dr. Bandajara's independent work since 2034 through blind Cayman and Penang charitable trusts, hoping Nagaraja proves a gentler path.",
+]
+immediate_agenda = "Shield Satyang's retreat across the Pacific without letting Arthur Sterling trace Blue Lotus donor rails."
+core_drive = "Redeem her family's wealth by building shelters and lifelines rather than Citadel bunkers."
+dual_psyche_wedge_hint = "Genuine Empathy & Openness (High OPN=15, CPS=14) collides sharply with Patrician Pride & Guilt (High EGO=13, Low CNF=7) whenever tainted REIT profits are laid bare."

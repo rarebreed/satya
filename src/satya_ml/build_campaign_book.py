@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 29-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 30-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -18,6 +18,7 @@ from satya_ml.book_common import (
     default_repo_root as _default_repo_root,
     extract_markdown_headings,
     render_markdown_to_html as render_markdown_to_html_python,
+    resolve_book_asset_prefix,
     rewrite_links_ordered,
     wrap_book_page_html,
     write_catalog_json,
@@ -44,10 +45,10 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "prologue",
         "part": "Part I: Opening & Prequel Flashpoint",
-        "title": "Prologue: The Sub-Basement (~2031-2033)",
+        "title": "Prologue: The Sub-Basement (~2034-2035)",
         "relative_path": "01-opening/prologue.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "Narrative prequel scene: Dr. Bandajara cuts L0/L1 probes and calm-vector clamps on an isolated AI 2.0 prototype at desperate = 0.84.",
+        "description": "Narrative prequel scene: Dr. Bandajara cuts L0/L1 probes and calm-vector clamps on his Hybrid AI 1.5/2.0 prototype at desperate = 0.84.",
     },
     {
         "chapter_id": "history_and_ai_revolution",
@@ -135,7 +136,15 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "The Five-Arc Chronicle & Scenario Integration",
         "relative_path": "04-chronicle-and-gm/five_arc_chronicle.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
+        "description": "Macro Five-Arc progression (Arc 1 -> Arc 2 -> Arc 3 -> Arc 4 -> Arc 5), Mutual Bafflement twist, Humanitas AI attack drones, Shen's covert QPU bunkers vs. non-monolithic Rogue AIs, slow-drip Batara Guru & Quartz Laho spine, 4 Open-Ended Finale Horizons, and GM scenario hooks.",
+    },
+    {
+        "chapter_id": "serialized_arc_storyboards",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Serialized Arc Storyboards & Four-Mystery Architecture",
+        "relative_path": "04-chronicle-and-gm/serialized_arc_storyboards.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Five-season serialized structure (10 episodes / 12 issues per arc; all main cast revealed by end of Arc 3), Four Core Mysteries (M1-M4), full Arc 1 Ep. 101-110 Storyboard, and Arc 2-5 season scaffolds.",
     },
     {
         "chapter_id": "faction_conspiracies_and_canon_threads",
@@ -352,8 +361,9 @@ _CAMPAIGN_BODY_ATTRS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 
-def _rewrite_campaign_links(rendered_html: str) -> str:
+def _rewrite_campaign_links(rendered_html: str, asset_base_url: str | None = None) -> str:
     """Rewrite relative `.md`, cross-book, repo, and image links for `docs/campaign-book/`."""
+    asset_prefix = resolve_book_asset_prefix(asset_base_url)
     return rewrite_links_ordered(
         rendered_html,
         _CAMPAIGN_LINK_PAIRS,
@@ -361,8 +371,8 @@ def _rewrite_campaign_links(rendered_html: str) -> str:
             ('href="../../ttrpg-examples/', 'href="../ttrpg-examples/'),
             ('href="../ttrpg-examples/', 'href="../ttrpg-examples/'),
             ('href="../../../', 'href="../../'),
-            ('src="/docs-assets/', 'src="../assets/'),
-            ('src="../../assets/', 'src="../assets/'),
+            ('src="/docs-assets/', f'src="{asset_prefix}'),
+            ('src="../../assets/', f'src="{asset_prefix}'),
         ),
     )
 
@@ -405,6 +415,7 @@ def _wrap_campaign_page_html(
 def build_static_campaign_book(
     output_dir: Path | None = None,
     repo_root: Path | None = None,
+    asset_base_url: str | None = None,
 ) -> dict[str, Any]:
     """Compile all 27 `docs/campaign/` chapters into static HTML pages and `catalog.json` inside `docs/campaign-book/`."""
     root = repo_root or _default_repo_root()
@@ -422,7 +433,10 @@ def build_static_campaign_book(
         md = load_campaign_chapter_markdown_by_id(cid, repo_root=root)
         total_words += len(md.split())
         headings = extract_markdown_headings(md)
-        rendered = _rewrite_campaign_links(render_markdown_to_html_python(md))
+        rendered = _rewrite_campaign_links(
+            render_markdown_to_html_python(md),
+            asset_base_url=asset_base_url,
+        )
 
         prev_spec = CAMPAIGN_CHAPTER_SPECS[idx - 1] if idx > 0 else None
         next_spec = CAMPAIGN_CHAPTER_SPECS[idx + 1] if idx + 1 < len(CAMPAIGN_CHAPTER_SPECS) else None
@@ -458,7 +472,10 @@ def build_static_campaign_book(
 
     summary_md_path = root / "docs" / "campaign" / "SUMMARY.md"
     summary_html = (
-        _rewrite_campaign_links(render_markdown_to_html_python(summary_md_path.read_text(encoding="utf-8")))
+        _rewrite_campaign_links(
+            render_markdown_to_html_python(summary_md_path.read_text(encoding="utf-8")),
+            asset_base_url=asset_base_url,
+        )
         if summary_md_path.exists()
         else ""
     )
@@ -468,7 +485,7 @@ def build_static_campaign_book(
     <p><em>Created &amp; Directed by Sean Toner, in collaboration with Gemini</em></p>
     <p>
       Welcome to the static HTML Campaign Compendium generated from <code>docs/campaign/</code>.
-      This 29-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
+      This 30-chapter lore bible pairs with the <a class="rules-link" href="../book/index.html">Satya TTRPG Rules Book</a>
       and mirrors the visibility gates (<code>PUBLIC</code>, <code>ARC2_SATYANG</code>, <code>GM_CONSPIRACY_SECRET</code>)
       enforced in the Web Client and Hybrid PyLance RAG index.
     </p>
@@ -510,7 +527,12 @@ build_campaign_book = build_static_campaign_book
 
 
 if __name__ == "__main__":
-    summary = build_static_campaign_book()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Build static Awakened Campaign Book HTML.")
+    parser.add_argument("--asset-base-url", type=str, default=None)
+    args = parser.parse_args()
+    summary = build_static_campaign_book(asset_base_url=args.asset_base_url)
     print(
         f"Built Satya Awakened Campaign Book ({summary['chapter_count']} chapters) in {summary['output_dir']} "
         f"(satya_py active: {summary['using_satya_py']})"

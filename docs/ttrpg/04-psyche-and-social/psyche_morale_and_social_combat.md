@@ -13,7 +13,7 @@ This chapter defines the canonical **Psyche Mechanics (Behavioral Friction, Trai
 
 ## 1. Acting Against One's Psyche: Friction Checks & Trait Drift
 
-![Parasocial Trust & Belonging — Kate Springer leaning into an attentive AI companion during a quiet suburban evening](../../assets/41_kate_springer_bedroom_companion.jpg#quarter-right)
+![Parasocial Trust & Belonging — Kate Springer leaning into an attentive AI companion during a quiet suburban evening](../../assets/41_kate_springer_bedroom_companion.webp#quarter-right)
 
 While players always retain agency over their characters, acting in direct violation of a deeply ingrained **Psyche** trait ($P \ge 13$ or $P \le 7$; see **[Characteristics](../03-character/characteristics_and_aptitudes.md#7-psyche-the-invisible-traits--behavioral-architecture)**) creates internal psychological friction.
 
@@ -70,7 +70,7 @@ Just as violating one's Psyche imposes friction, acting as a pure vessel of one'
 
 ## 3. Psychological State of Combat, Aggression & Morale
 
-![Discipline Under Fire — Exhausted medic gripping a trembling volunteer's shoulder behind an industrial forklift under flickering amber hazard lamps](../../assets/133_discipline_under_fire_morale_style_c.jpg#half)
+![Discipline Under Fire — Exhausted medic gripping a trembling volunteer's shoulder behind an industrial forklift under flickering amber hazard lamps](../../assets/133_discipline_under_fire_morale_style_c.webp#half)
 
 Combat is greatly affected by the psychological state of the fighters. A combatant's mind and will to fight will often be defeated before their body.
 
@@ -196,7 +196,7 @@ Satya separates **Bravery / Willpower** (**Discipline `DIS`** + **Psyche** drive
 
 ## 4. Social Combat, Debate & Cognitive Dissonance ("Mental Wounds")
 
-![Warrant at St. Jude Annex — Social combat standoff pitting duty against protecting bystanders](../../assets/03_warrant_at_st_jude_annex.jpg#full)
+![Warrant at St. Jude Annex — Social combat standoff pitting duty against protecting bystanders](../../assets/03_warrant_at_st_jude_annex.webp#full)
 
 Satya treats high-stakes debates, ideological arguments, courtroom cross-examinations, boardroom takeovers, and interrogations with the same tactical depth as physical firefights. Just as physical combat targets a body's structural integrity and blood volume, **Social Combat** targets a character's **Psyche** to inflict **Doubt**, **Ego Wounds**, and **Cognitive Dissonance**.
 
@@ -289,7 +289,7 @@ $$\text{CMP} = \left\lfloor \frac{\text{DIS} + \text{FOC} + \text{BEA}}{6} \righ
 
 ### 4.4 Worked Example of Cognitive Dissonance: High `Openness` vs. High `Belongingness`
 
-![Ideological Wedge — Cliff Reed challenging Dr. Bandajara's thesis while corporate security lead Jose Dominguez watches closely](../../assets/44_reed_bandajara_conference_clash.jpg#half)
+![Ideological Wedge — Cliff Reed challenging Dr. Bandajara's thesis while corporate security lead Jose Dominguez watches closely](../../assets/44_reed_bandajara_conference_clash.webp#half)
 
 Consider an NPC scientist or mid-level syndicate lieutenant, **Marcus**:
 - **Marcus's Relevant Psyche Profile**:

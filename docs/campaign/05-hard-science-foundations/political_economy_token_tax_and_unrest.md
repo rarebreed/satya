@@ -25,7 +25,7 @@ Notice the grim arithmetic across that bottom half of the table: **over half (`5
 
 ### 1.2 Elite Overproduction & Civil Unrest: From the October 2026 Europe Riots to "The American Troubles"
 
-![The American Troubles — Displaced citizens clashing across a burning autonomous delivery van with greenish-grey camo DAISE riot marshals](../../assets/58_american_troubles_street_riot.jpg#spread)
+![The American Troubles — Displaced citizens clashing across a burning autonomous delivery van with greenish-grey camo DAISE riot marshals](../../assets/58_american_troubles_street_riot.webp#spread)
 
 Sociologist **Peter Turchin's *Elite Overproduction*** framework and political scientist **Ted Robert Gurr's *Relative Deprivation*** model ([Plain-English Glossary](../07-appendix/plain_english_glossary.md#3-economics-finance--political-economy)) explain why liquidating `>25%` of credentialed professionals destabilized society far more violently than stagnant working-class wages ever did. Stripping status, mortgages, and solvency from millions of highly educated, organizationally disciplined ([`DIS`](../../ttrpg/03-character/characteristics_and_aptitudes.md)) attorneys, systems engineers, middle managers, and clinicians unleashes a **surplus counter-elite**—people who are not merely angry, but deeply fluent in electrical infrastructure, municipal finance, logistics routing, and enterprise software.
 
@@ -60,7 +60,7 @@ In the mid-2020s, policy papers (echoing Anthropic CEO **Dario Amodei's** *Polic
 
 ### 2.2 Capitalists vs. Compute Socialists vs. Populists (*People First*): The Four-Bloc Deadlock
 
-![The Four-Bloc Civic Standoff — Greenish-grey camo DAISE marshals separating People First workers and Compute Socialist counter-protesters](../../assets/26_four_bloc_civic_standoff.jpg#spread)
+![The Four-Bloc Civic Standoff — Greenish-grey camo DAISE marshals separating People First workers and Compute Socialist counter-protesters](../../assets/26_four_bloc_civic_standoff.webp#spread)
 
 Throughout industrial history, exploited workers possessed one ultimate equalizer: withholding labor until production halted. Because `99.99%`-uptime `AI 1.5` clusters stripped human workers of that strike weapon, passing `2033`'s **`ECNSA`** did not produce consensus peace—it shattered politics into **four irreconcilable blocs** and triggered **The Great Socialist–Populist Divorce (`2033–2035`)**:
 

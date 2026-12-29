@@ -10,7 +10,7 @@ In the *Awakened* 2035 setting, autonomous drones, tracked breaching crawlers, A
 
 ## 1. Modular Drones & Autonomous Ground Vehicles (UGVs)
 
-![Morphology Systems QPed-590 — Segmented-spine quadruped flexing mid-climb with clawed traction paws, bi-camera stereo optics, and modular harness](../../assets/65_qped590_segmented_quadruped_action.jpg#half)
+![Morphology Systems QPed-590 — Segmented-spine quadruped flexing mid-climb with clawed traction paws, bi-camera stereo optics, and modular harness](../../assets/65_qped590_segmented_quadruped_action.webp#half)
 
 ### 1.1 Drone, Counter-UAS & UGV Chassis Catalog (`DroneChassisClass`)
 
@@ -35,11 +35,11 @@ Pick a quadruped, tracked, aerial VTOL, tilt-rotor hybrid, fixed-wing prop/delta
 | **`CounterUasMiniTurretRws`** | Automated Turret | `38.0 kg` | `20.0 kg` | `1,200 Wh` | `180 W` | `0.0 m/s` | `4 / 8` | `+1` | `2 / 2 / 2` | `$54,000` | Class III |
 | **`MaritimeStrikeOrReconUsv`** | Maritime USV | `45.0 kg` | `25.0 kg` | `2,400 Wh` | `420 W` | `16.0 m/s` | `3 / 8` | `-2` | `2 / 2 / 2` | `$62,000` | Class III |
 
-![Fixed-Wing Prop & Tilt-Rotor UAVs — Tactical tilt-rotor VTOL transition drone on an overcast apron beneath a twin-boom pusher-prop endurance recon UAV and a swept-wing pusher-prop loitering delta drone](../../assets/93_prop_and_tiltrotor_aerial_drones_style_b.jpg#half)
+![Fixed-Wing Prop & Tilt-Rotor UAVs — Tactical tilt-rotor VTOL transition drone on an overcast apron beneath a twin-boom pusher-prop endurance recon UAV and a swept-wing pusher-prop loitering delta drone](../../assets/93_prop_and_tiltrotor_aerial_drones_style_b.webp#half)
 
 ### 1.2 Modular Payloads (`DroneModuleId`), Powerplants, Thermal Cooling & Artificial Muscles
 
-![QPed-590 Modular Harness Configurations — Recon/comms/radar/cargo rig beside a tactical weapon-mount configuration](../../assets/66_qped590_harness_loadouts_style_b.jpg#half)
+![QPed-590 Modular Harness Configurations — Recon/comms/radar/cargo rig beside a tactical weapon-mount configuration](../../assets/66_qped590_harness_loadouts_style_b.webp#half)
 
 | Module (`DroneModuleId`) | Hardpoint | Mass | Power Draw | Battery Bonus | Special Effect | Cost | `[Access]` |
 | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :---: |
@@ -74,13 +74,13 @@ Pick a quadruped, tracked, aerial VTOL, tilt-rotor hybrid, fixed-wing prop/delta
 
 $$T_{\text{endurance}} = \frac{E_{\text{bat,Wh}}}{P_{\text{base}} + P_{\text{autonomy}} + \sum P_{\text{modules}}} \times 60\text{ min}$$
 
-![Infantry-Deployable Tilt-Rotor VTOL — A field scout launching a backpackable ~1.3–1.5 m slender-wing tricopter tilt-rotor UAV vertically from a gravel ridge beside its open elongated foam-cut rucksack and spare battery packs](../../assets/94_infantry_backpack_tiltrotor_uav_style_b.jpg#half)
+![Infantry-Deployable Tilt-Rotor VTOL — A field scout launching a backpackable ~1.3–1.5 m slender-wing tricopter tilt-rotor UAV vertically from a gravel ridge beside its open elongated foam-cut rucksack and spare battery packs](../../assets/94_infantry_backpack_tiltrotor_uav_style_b.webp#half)
 
 ---
 
 ## 2. Autonomous Chassis Trauma, Thermal Runaway & EMP
 
-![Heavy Ground & Aerial Platforms — Tracked breaching crawler UGV with 6-DoF manipulator arm beneath a heavy-lift cargo/weapon VTOL](../../assets/67_tracked_breacher_and_heavy_vtol_drones.jpg#half)
+![Heavy Ground & Aerial Platforms — Tracked breaching crawler UGV with 6-DoF manipulator arm beneath a heavy-lift cargo/weapon VTOL](../../assets/67_tracked_breacher_and_heavy_vtol_drones.webp#half)
 
 Called shots (`+2` to `+4` $\Delta_{\text{ext}}$ depending on chassis size) or random hits resolve against the drone's `PR` (`Effective Pen = Base Pen + floor(Net Successes / 2)`):
 
@@ -108,7 +108,7 @@ When autonomous onboard AI vision/SLAM or fiber-optic spools defeat classic RF l
 
 ## 3. AI 2.0 Architecture Engineering, Human–AI Co-Design & Verification Debt
 
-![The Alignment Skeptic — Translucent researcher Cliff Reed lecturing beside flat-panel activation monitors](../../assets/43_cliff_reed_translucent_mirror_lecture.jpg#column)
+![The Alignment Skeptic — Translucent researcher Cliff Reed lecturing beside flat-panel activation monitors](../../assets/43_cliff_reed_translucent_mirror_lecture.webp#column)
 
 Engineers in 2035 design model pipelines, autonomous firmware, and drone SLAM stacks across **five architectural paradigms** mapped directly onto `awakened_ai_substrate.rs` (`SyntheticMetabolicMode`):
 
@@ -170,7 +170,7 @@ In keeping with Satya's hard medical realism, **cybernetics do not use an abstra
 
 ## 5. Worked Example: Shrouded Recon FPV, Co-Design Debt & Clinical Suite
 
-![Stealth Recon Quadrotors — Palm-sized micro-scout paired with a toroidal-shrouded tactical FPV recon drone](../../assets/68_micro_scout_and_shrouded_fpv_drones.jpg#half)
+![Stealth Recon Quadrotors — Palm-sized micro-scout paired with a toroidal-shrouded tactical FPV recon drone](../../assets/68_micro_scout_and_shrouded_fpv_drones.webp#half)
 
 > [!EXAMPLE]
 > **1. Shrouded Tactical Recon Quadrotor**:

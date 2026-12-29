@@ -33,7 +33,7 @@ flowchart LR
 
 ## 2. The Full OODA Loop: "Quick Thinking" (`TC_decide`) vs. Physical Execution (`TC_act`)
 
-![OODA Quarter-Second Read — Plainclothes operative spotting an armed silhouette in a brushed-steel column reflection while already shifting toward the stairwell exit bar](../../assets/116_ooda_quarter_second_read_style_c.jpg#half)
+![OODA Quarter-Second Read — Plainclothes operative spotting an armed silhouette in a brushed-steel column reflection while already shifting toward the stairwell exit bar](../../assets/116_ooda_quarter_second_read_style_c.webp#half)
 
 In traditional RPGs, a character with high physical `Speed` or `Dexterity` acts faster at *everything*, even when the situation requires complex tactical judgment or rapid improvisation. In **Satya**, every action on the timeline passes through **two distinct latency phases** mapped across the character's 25 Characteristics (see [Character Characteristics & Aptitudes](../03-character/characteristics_and_aptitudes.md)):
 
@@ -279,7 +279,7 @@ When performing a non-combat action on the clock (such as picking a lock under f
 
 ### 5.5 Aborting or Changing a Committed Action (`OODA Reset / Action Pivot`)
 
-![Mid-Action OODA Pivot — Fast-thinking defender stepping off-line to redirect a guard's raised flashlight mid-swing while backup freezes behind the doorway](../../assets/117_mid_action_ooda_pivot_style_c.jpg#half)
+![Mid-Action OODA Pivot — Fast-thinking defender stepping off-line to redirect a guard's raised flashlight mid-swing while backup freezes behind the doorway](../../assets/117_mid_action_ooda_pivot_style_c.webp#half)
 
 What happens if a character starts a `12-tick` aimed shot or heavy melee swing on `Tick 2` (scheduled to finish on `Tick 14`), but on `Tick 6` an enemy bursts through a side door with a shotgun?
 
@@ -297,7 +297,7 @@ What happens if a character starts a `12-tick` aimed shot or heavy melee swing o
 
 ## 6. Multi-Sensory Perception, Stealth & Illumination (`Observe` Phase)
 
-![Slicing the Pie — An operative peeking around a concrete utility corner with an inspection mirror as a patrol quadruped rounds the corridor](../../assets/28_ooda_corridor_slicing_pie.jpg#column)
+![Slicing the Pie — An operative peeking around a concrete utility corner with an inspection mirror as a patrol quadruped rounds the corridor](../../assets/28_ooda_corridor_slicing_pie.webp#column)
 
 > **See this in play**: [Guide 03 — Multi-Sensory Stealth in the Blacked-Out Corridor (`Observe`)](../../ttrpg-examples/03-ooda-clock-and-stealth.md#2-multi-sensory-stealth-in-the-blacked-out-corridor-observe).  
 > **Complete Stealth, Awareness & Investigation Reference**: See **[Stealth, Passive Awareness, Active Observation & Investigation (`stealth_awareness_and_investigation.md`)](stealth_awareness_and_investigation.md)** for full Passive (`0 Ticks`, `AWR`) vs. Active (`6 Ticks`) rules, Attention States & Watch Fatigue, the 4-stage Alertness Ladder, Acoustic/Thermal/RF/Social Stealth, Tail Craft (`SDR`), and Forensic Trace Decay.

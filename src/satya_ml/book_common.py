@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 import html
 import json
+import os
 from pathlib import Path
 from typing import Any, Final
 
@@ -29,6 +30,19 @@ def book_assets_dir(root: Path | None = None) -> Path:
     if candidate.exists():
         return candidate
     return _default_repo_root() / "crates" / "satya-rules-book" / "assets" / "rules_book"
+
+
+def resolve_book_asset_prefix(asset_base_url: str | None = None) -> str:
+    """Resolve the image `src=` prefix for compiled static HTML books (`../assets/` by default)."""
+    candidate = (
+        asset_base_url
+        if asset_base_url is not None
+        else os.environ.get("SATYA_BOOK_ASSET_BASE_URL", "")
+    )
+    cleaned = candidate.strip().rstrip("/")
+    if cleaned:
+        return f"{cleaned}/"
+    return "../assets/"
 
 
 def load_interactive_widget_html(root: Path | None = None) -> str:

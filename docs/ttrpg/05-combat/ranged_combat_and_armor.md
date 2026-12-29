@@ -13,7 +13,7 @@ This chapter defines the canonical rules for **Ranged Firefights, Internal/Exter
 
 ## 2. Ranged Combat in the Tactical Triad (`Tempo`, `Control`, `Force`)
 
-![Braced Carbine Recoil Control — Scout bracing a compact 5.56mm carbine across a folded canvas pack on a sunlit rooftop parapet](../../assets/140_braced_carbine_recoil_control_style_c.jpg#half)
+![Braced Carbine Recoil Control — Scout bracing a compact 5.56mm carbine across a folded canvas pack on a sunlit rooftop parapet](../../assets/140_braced_carbine_recoil_control_style_c.webp#half)
 
 Ranged combat uses the exact same **Tempo, Control, and Force** triad on the **[Count-Up Action Clock](../02-core-mechanics/action_economy_and_ooda.md)** (`1 Tick = 0.25s`, `4 Ticks = 1.0s`) as close-quarters combat:
 
@@ -59,7 +59,7 @@ Unlike melee weapons where **Force** directly multiplies muscle impact, a firear
 
 ## 6. Reliability ($\text{Rel}$), Tolerances ($\tau_{\text{tol}}$), Jam Clearance & Strip Time
 
-![Stovepipe Jam Clearance — Gloved hands canting a striker service pistol to clear an upright brass stovepipe behind concrete cover](../../assets/141_stovepipe_jam_clearance_style_c.jpg#quarter-right)
+![Stovepipe Jam Clearance — Gloved hands canting a striker service pistol to clear an upright brass stovepipe behind concrete cover](../../assets/141_stovepipe_jam_clearance_style_c.webp#quarter-right)
 
 ### 6.1 The Accuracy–Reliability Tolerance Trade-Off ($\tau_{\text{tol}}$)
 
@@ -113,7 +113,7 @@ Satya integrates weapon malfunctions directly into the **[`2d20` Cascade Outcome
 
 ## 7. Master Granular Firearms Catalog (`2032–2035` Benchmark Weapons)
 
-![Civilian & Paramilitary Arsenal — Chassis bolt-action precision rifle, 12-gauge pump shotgun, and striker service pistol](../../assets/14_civilian_paramilitary_arsenal.jpg#spread)
+![Civilian & Paramilitary Arsenal — Chassis bolt-action precision rifle, 12-gauge pump shotgun, and striker service pistol](../../assets/14_civilian_paramilitary_arsenal.webp#spread)
 
 Every weapon below is derived directly from the engineering equations in **Sections 3–6**:
 
@@ -139,7 +139,7 @@ Every weapon below is derived directly from the engineering equations in **Secti
 
 ## 8. Granular Armor Engineering, Penetration (`PR`) vs. `BABT` & Degradation
 
-![Armor PR vs. BABT — Woven Kevlar panel showing deep clay blunt indentation beside a cracked silicon-carbide ceramic trauma plate](../../assets/142_armor_pr_vs_babt_cutaway_style_b.jpg#half)
+![Armor PR vs. BABT — Woven Kevlar panel showing deep clay blunt indentation beside a cracked silicon-carbide ceramic trauma plate](../../assets/142_armor_pr_vs_babt_cutaway_style_b.webp#half)
 
 In traditional RPGs, armor either makes a character harder to hit ("Armor Class") or subtracts a flat number from a generic Hit Point pool. In reality, armor adds physical **Mass (`kg`)**, **Thermal Insulation (`Heat Retention`)**, and **Encumbrance**, while acting as a **material barrier** over specific anatomical hit locations that stops penetration up to its structural limit (`PR`)—yet still transfers kinetic momentum (**Behind-Armor Blunt Trauma, `BABT`**) into the wearer's ribs, sternum, or skull!
 

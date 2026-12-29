@@ -7,7 +7,7 @@
 
 The following canonical reference table defines the exact skills, minimum skill ranks ($N_{\text{min}}$), controlling characteristics ($C_P$), known tool requirements ($\Delta_{\text{tool}}$), and hidden GM resistance modifiers ($\Delta_{\text{ext}}$ where $\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$ in `1-Pair Tiered GM Resistance` or Opposed NPC cascade) for benchmark tasks across all categories:
 
-![Multi-Discipline Field Kits — Separated trauma roll, forensic swabs, passive RF sniffer, climbing cams, precision torque drivers, and diagnostic tablet on a steel staging table](../../assets/120_multidiscipline_field_kits_style_b.jpg#spread)
+![Multi-Discipline Field Kits — Separated trauma roll, forensic swabs, passive RF sniffer, climbing cams, precision torque drivers, and diagnostic tablet on a steel staging table](../../assets/120_multidiscipline_field_kits_style_b.webp#spread)
 
 | Task Description | Category | Gate Class | Primary Skill ($N_{\text{min}}$) | Complementary / Alt Skill | Control ($C_P$) | Tool Requirement ($\Delta_{\text{tool}}$) | Hidden $\Delta_{\text{ext}}$ ($\text{TN}_{GM} = 21 - \Delta_{\text{ext}}$) | Contested Resolution (`S_P vs. S_GM`) |
 | :--- | :--- | :---: | :--- | :--- | :---: | :--- | :---: | :--- |
@@ -50,4 +50,4 @@ The following canonical reference table defines the exact skills, minimum skill 
 | **Jam an `FHSS` Corporate Drone / Hunter-AI Uplink with a Tight-Beam ECM Jammer** | `Cyber`, `Technical` | Class C (`[Locked]`) | *Electronic Warfare & Signals* (`N>=2`) | *Applied Electromagnetics* (`N>=1`) | `ANA/FOC` | **`[Tool: Mandatory]`** *(`DirectionalTightBeamJammer` or Custom `PortableJammerPod`)* | `(P_ECCM - P_ECM)*2 + RangePen` (`Optical/Fiber` immune) | Clean Win forces AI substrate to `SeveredFaradayReflex`; track $R_{\text{DF}}$ |
 | **Fabricate & RF-Baffle a Custom `PortableJammerPod` in a Commercial CNC Lab** | `Technical`, `Cyber` | Class C (`[Locked]`) | *Electrical & RF Engineering* (`N>=2`) | *Metalworking / CNC* (`N>=1`), *Network Exploitation* (`N>=1`) | `ANA/DEX` | **`[Tool: Mandatory]`** *(`CommercialCncMachineShop` `-2` $\Delta_{\text{tool}}$; `FieldBench` clamps $P_{\text{EW}} \le 2$)* | `0` (`CustomSubassembly` = `8` Successes / `8 h`) | `Masterwork` grants `+1 P_EW` (cap `6`); `Rushed` leaks `+2 R_DF` bleed |
 
-![Cleanroom Micro-Soldering Gate — Specialist working under a binocular stereo microscope with an ESD wrist strap beside a matte digital oscilloscope](../../assets/121_cleanroom_microsoldering_gate_style_c.jpg#half)
+![Cleanroom Micro-Soldering Gate — Specialist working under a binocular stereo microscope with an ESD wrist strap beside a matte digital oscilloscope](../../assets/121_cleanroom_microsoldering_gate_style_c.webp#half)

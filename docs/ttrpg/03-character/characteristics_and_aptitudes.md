@@ -72,7 +72,7 @@ $$\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}, \qquad \text{TN}_{GM} = 21 - \D
 
 ## 3. Physical Primary Characteristics
 
-![Physical Characteristic Spectrum — Agile climber balancing on small bouldering holds (KIN/DEX/SPD) contrasted with a powerful athlete driving a weighted prowler sled (FOR/MAS/FIT)](../../assets/122_physical_spectrum_gym_style_c.jpg#half)
+![Physical Characteristic Spectrum — Agile climber balancing on small bouldering holds (KIN/DEX/SPD) contrasted with a powerful athlete driving a weighted prowler sled (FOR/MAS/FIT)](../../assets/122_physical_spectrum_gym_style_c.webp#half)
 
 **Physical Primary Characteristics** describe character attributes that are expressed physically in the real world. Rather than conflating all agility or all strength into single numbers, Satya separates reaction speed, force transmission, fine finger dexterity, full-body spatial awareness, tissue hardiness, and aerobic stamina.
 
@@ -151,7 +151,7 @@ $$\text{TN}_P = 31 - C_P + \Delta_{\text{tool}}, \qquad \text{TN}_{GM} = 21 - \D
 
 ## 6. Sensory Characteristics
 
-![Six Senses Rooftop Watch — Lookout kneeling beside a rooftop HVAC unit at golden-hour dusk, sensing vibrations while holding matte binoculars over a power corridor](../../assets/123_six_senses_rooftop_watch_style_b.jpg#half)
+![Six Senses Rooftop Watch — Lookout kneeling beside a rooftop HVAC unit at golden-hour dusk, sensing vibrations while holding matte binoculars over a power corridor](../../assets/123_six_senses_rooftop_watch_style_b.webp#half)
 
 Rather than lumping all five senses and sixth-sense danger awareness into a single generic "Perception" stat, Satya models **six distinct Sensory Characteristics**. This allows characters to have realistic sensory profiles (e.g., an aging watchmaker with nearsighted `Sight 8` but razor-sharp `Tactile 15` and `Hearing 13`, or a combat veteran with `Hearing 7` from tinnitus but `Sight 14` and `Intuition 15`).
 
@@ -168,7 +168,7 @@ Rather than lumping all five senses and sixth-sense danger awareness into a sing
 
 ## 7. Psyche: The Invisible Traits & Behavioral Architecture
 
-![The 9-Axis Psyche: Whistleblower Crossroads — Linnea Cho weighing a corporate access badge against a copper-wrapped air-gapped micro-drive](../../assets/33_whistleblower_crossroads_linnea.jpg#quarter)
+![The 9-Axis Psyche: Whistleblower Crossroads — Linnea Cho weighing a corporate access badge against a copper-wrapped air-gapped micro-drive](../../assets/33_whistleblower_crossroads_linnea.webp#quarter)
 
 ### 7.1 Design Philosophy: Quantifying `Role` Playing & NPC Agency
 
