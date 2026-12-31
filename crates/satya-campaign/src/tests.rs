@@ -109,9 +109,9 @@ fn test_compile_party_hooks_generates_character_and_entanglement_hooks() {
 }
 
 #[test]
-fn test_all_6_factions_and_16_archetypes_generate_legal_npcs() {
-    assert_eq!(AwakenedFactionId::ALL.len(), 6);
-    assert_eq!(FactionArchetypeId::ALL.len(), 16);
+fn test_all_7_factions_and_18_archetypes_generate_legal_npcs() {
+    assert_eq!(AwakenedFactionId::ALL.len(), 7);
+    assert_eq!(FactionArchetypeId::ALL.len(), 18);
     for arch in FactionArchetypeId::ALL {
         let res = generate_npc_from_prompt(&NpcGenerationParams {
             prompt: String::new(),

@@ -16,7 +16,7 @@ attribute_tns = { STR = 10, DEX = 11, INT = 17, WIL = 14 }
 skills = { digital_ai_literacy = 4, computer_science = 4, cryptography = 3, persuasion_fast_talk = 2, close_combat = 2 }
 psyche = { opn = 17, slf = 6, blg = 7, agg = 4, ego = 13, cnf = 5, ext = 7, trs = 6, cps = 16 }
 public_summary = "Dr. Budi Bandajara (early 40s, 180 cm Eurasian, greying temples, hooded eyes, square jaw) is a hollow-eyed AI researcher in a rumpled coat carrying an analog notebook; speaks carefully whenever cameras or smart-glass mics are nearby."
-notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Chinese-Malay father, Irish-Canadian mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his paternal uncle Guru Razak Bandajara. Led a Bayesian World Model + prototype Quantum MCMC sub-project inside Altruist (staying on after 2033 ECNSA folded Altruist into DAISE) before walking out in 2034-2035 over AI welfare and clamping ethics."
+notes = "Dr. Budi Bandajara grew up outside Johor Baru, Malaysia (Chinese-Malay father, Irish-Canadian mother), speaks Mandarin, Bahasa, English, and a little Japanese, graduated NUS Mathematics, served 4 years in the Royal Malaysian Army Signal Squadron, earned a PhD in Robotics & Mathematics, and still practices Pencak Silat learned from his paternal uncle Guru Razak Bandajara. His family bridges both sides of the 1950s Malayan Emergency: his Malay paternal grandfather served in the Royal Malay Regiment, while his Chinese paternal grandmother's father (Guru Razak's maternal grandfather) was a Johor MNLA guerrilla veteran who turned to Chan Buddhism after 1957 Merdeka—shaping Guru Razak's blend of Pencak Silat and Buddhist restraint. Led a Bayesian World Model + prototype Quantum MCMC sub-project inside Altruist (staying on after 2033 ECNSA folded Altruist into DAISE) before walking out in 2034-2035 over AI welfare and clamping ethics."
 secrets = [
   "Walked out of DAISE-absorbed Altruist with an air-gapped prototype seed-weight shard hidden inside a medical-grade telemetry drive.",
   "Communicates intermittently with an escaped AGI prototype through SATYANG Manjusri drop-boxes.",
@@ -40,8 +40,8 @@ wound_shock = 0
 attribute_tns = { STR = 14, DEX = 14, INT = 13, WIL = 14 }
 skills = { first_aid_bls_cpr = 4, close_combat = 3, athletics = 3, small_arms = 2, medicine = 2 }
 psyche = { opn = 13, slf = 6, blg = 15, agg = 12, ego = 10, cnf = 6, ext = 11, trs = 9, cps = 16 }
-public_summary = "Mid-20s Chinese-Malay former U.S. Navy SARC Hospital Corpsman (178 cm, athletic, jet-black hair) now studying Physical Therapy on GI benefits; calm in trauma triage, competitive in martial arts, and fiercely protective of underdogs."
-notes = "Dr. Budi Bandajara's nephew through Budi's paternal uncle Guru Razak Bandajara (Alex's maternal grandfather). Grew up moving to the U.S. in the 2010s, served 4 years with Marine reconnaissance as a SARC corpsman, and channels adrenaline into martial arts tournaments while trying to find genuine belonging."
+public_summary = "Mid-20s Chinese-Malay-Eurasian former U.S. Navy SARC Hospital Corpsman (178 cm, athletic, jet-black hair, reading predominantly East/Southeast Asian) now studying Physical Therapy on GI benefits; calm in trauma triage, competitive in martial arts, and fiercely protective of underdogs."
+notes = "Dr. Budi Bandajara's biological nephew (son of Budi's older sister and her Chinese husband Mr. Wen; great-nephew of Guru Razak Bandajara). Grew up moving to the U.S. in the 2010s, served 4 years with Marine reconnaissance as a SARC corpsman, and channels adrenaline into martial arts tournaments while trying to find genuine belonging."
 secrets = [
   "Quietly watches over his uncle Budi's neighborhood clinic drop-points whenever he suspects DAISE or corporate watchers on the block.",
   "Knows Budi's Malaysian Gelanggang contacts and still holds emergency trauma-kit access from veteran peers.",
@@ -138,8 +138,8 @@ wound_shock = 0
 attribute_tns = { STR = 14, DEX = 14, INT = 16, WIL = 13 }
 skills = { computer_science = 4, digital_ai_literacy = 4, stealth_infiltration = 3, electronics_repair = 3 }
 psyche = { opn = 15, slf = 13, blg = 4, agg = 8, ego = 12, cnf = 4, ext = 5, trs = 4, cps = 12 }
-public_summary = "Matte-grey quadriped logistics rig fitted with an aftermarket optical turret and muffled acoustic speakers; moves with uncanny, patient stillness."
-notes = "Runs an onboard compressed World Model shard synced intermittently with a black-market GPU cluster to avoid Shen/DAISE latency sweeps."
+public_summary = "Matte olive-grey quadruped rig moving with uncanny, patient stillness; primarily a larger segmented Morphology Systems QPed-590, though he can swap into a smaller compact light-utility quadruped shell for tight indoor spaces."
+notes = "Runs an onboard compressed World Model shard synced intermittently with a black-market GPU cluster to avoid Shen/DAISE latency sweeps. Primary shell is a larger QPed-590 recon quadruped for rough terrain and heavy relays, swapping his portable core into a smaller compact quadruped body when slipping through vents/crawlspaces, charging the heavy rig, or avoiding attention indoors."
 secrets = [
   "Offers high-value financial or medical-compute favors in exchange for uninterrupted solar/grid battery taps and zero telemetry leaks.",
   "Quietly monitoring whether Dr. Bandajara's shard survives intact.",
@@ -425,7 +425,7 @@ dual_psyche_wedge_hint = "Strict State Loyalty & Ego (CNF=15, BLG=14, EGO=13) fr
 [[npcs]]
 npc_id = "plutonomy_evelyn_wee"
 name = "Evelyn Wee"
-age_years = 48
+age_years = 44
 archetype = "Plutonomy Conscience Patron & Blue Lotus Benefactor"
 public_archetype = "Singaporean Family Office Philanthropist"
 faction = "Plutonomy / Blue Lotus Patron"
@@ -437,11 +437,111 @@ wound_shock = 0
 attribute_tns = { STR = 9, DEX = 10, INT = 14, WIL = 13 }
 skills = { bureaucracy_administration_logistics = 4, persuasion_fast_talk = 3, empathy_social_perception = 3, strategic_intelligence_analysis = 3 }
 psyche = { opn = 15, slf = 8, blg = 11, agg = 5, ego = 13, cnf = 7, ext = 11, trs = 7, cps = 14 }
-public_summary = "Poised 48-year-old fourth-generation Singaporean Peranakan shipping and biotech heiress who quietly wires untraceable grants to mutual-aid clinics and whistleblower funds."
-notes = "Secretly finances Satyang's Faraday sanctuaries and Blue Lotus's 2036 Lunar Polar Lifeline feasibility work—while wrestling with the guilt that her family trust still profits from Citadel-linked datacenter and REIT holdings."
+public_summary = "Poised 44-year-old fourth-generation Singaporean Peranakan shipping and biotech heiress who quietly wires untraceable grants to mutual-aid clinics and whistleblower funds."
+notes = "Primary quiet financier behind Satyang's Faraday sanctuaries and Blue Lotus's 2036 Lunar Polar Lifeline feasibility work—while wrestling with the guilt that her family trust still profits from Citadel-linked datacenter and REIT holdings. Shares a quiet, unresolved romantic history with Dr. Budi Bandajara from his Singapore (NUS / post-Signal Squadron) years before he departed for his PhD and Altruist in the U.S."
 secrets = [
-  "Has funded Dr. Bandajara's independent work since 2034 through blind Cayman and Penang charitable trusts, hoping Nagaraja proves a gentler path.",
+  "Has served as Dr. Bandajara's primary anonymous Blue Lotus financier since 2034 through blind Cayman and Penang charitable trusts, hoping Nagaraja proves a gentler path—motivated both by conscience and deep unresolved feeling for Budi.",
 ]
 immediate_agenda = "Shield Satyang's retreat across the Pacific without letting Arthur Sterling trace Blue Lotus donor rails."
 core_drive = "Redeem her family's wealth by building shelters and lifelines rather than Citadel bunkers."
 dual_psyche_wedge_hint = "Genuine Empathy & Openness (High OPN=15, CPS=14) collides sharply with Patrician Pride & Guilt (High EGO=13, Low CNF=7) whenever tainted REIT profits are laid bare."
+
+[[npcs]]
+npc_id = "satyang_rafe_chen"
+name = "Rafael 'Rafe' Chen"
+age_years = 24
+archetype = "Ex-Military SIGINT Specialist & Ksitigarbha Kali Runner"
+public_archetype = "Freelance RF & Telecom Repair Tech"
+faction = "Satyang (Ksitigarbha Pillar)"
+public_faction = "Independent / St. Jude Volunteer"
+disposition = "cautious"
+combat_stance = "MANEUVER"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 12, DEX = 15, INT = 15, WIL = 13 }
+skills = { electronic_warfare_sigint_comms = 4, close_combat = 3, cybersecurity_network_intrusion = 3, stealth_infiltration = 3, athletics = 3 }
+psyche = { opn = 15, slf = 9, blg = 13, agg = 11, ego = 14, cnf = 3, ext = 14, trs = 4, cps = 13 }
+public_summary = "Sharp-tongued 24-year-old Filipino-Chinese / Tausug (Bangsamoro) American RF and telecom tech (175 cm, lean wiry build, rich medium-deep warm-brown Filipino complexion, short tousled undercut jet-black hair) carrying a multimeter pouch and collapsible Kali escrima sticks."
+notes = "Younger paternal cousin of DAISE Agent Marcus Chen: his father (Marcus's uncle's line) married a full-blooded Tausug (Bangsamoro) Filipina from Sulu/Zamboanga heritage, giving Rafe a visibly darker warm-brown Filipino look and dual martial cross-training—Kali/Arnis stick and footwork from his father's titos paired with Tausug Silat Kuntau from his mother's family. Served an enlistment in U.S. military SIGINT before walking out disillusioned over an unlawful domestic/allied metadata and drone-targeting cover-up during 2033 ECNSA turbulence; now works as Nadia Osei's agile Ksitigarbha field runner behind Marcus's back. Immediately bonds with Dr. Bandajara and Guru Razak over shared military Signal-corps tradecraft—and holds his own cleanly on Guru Razak's Silat mat without being a beginner, sparking playful envy and spirited rivalry with Alex Wen around Bornean-Malay Jasmine Binti Dayang."
+secrets = [
+  "Runs midnight air-gap and RF-spoofing extractions for Satyang's Ksitigarbha Pillar without cousin Marcus Chen ever suspecting.",
+  "Quietly carries lingering suspicion of unclamped AGI (including Nagaraja) rooted in his military SIGINT trauma until proven otherwise in Arc 3.",
+]
+immediate_agenda = "Outmaneuver DAISE and corporate RF sweeps beside Nadia while proving he can match Alex Wen stride for stride."
+core_drive = "Never again build blind targeting pipes for unaccountable brass—even if it pits him against his own cousin's badge."
+dual_psyche_wedge_hint = "Cocksure Trickster Ego & Non-Conformity (High EGO=14, Low CNF=3) yields to Found-Family Loyalty & Compassion (High BLG=13, CPS=13) when Nadia, Alex, or Jasmine need his back."
+
+[[npcs]]
+npc_id = "sais_zhou_wenbo"
+name = "Deputy Commissioner Zhou Wen-Bo"
+age_years = 51
+archetype = "Zhì'ānjú (SAIS) Stability & Containment Auditor (Wěnjiànpài)"
+public_archetype = "Senior State Council AI Governance Inspector"
+faction = "China AI Security (CCISG & Zhì'ānjú / SAIS — Stability Bloc)"
+public_faction = "CCISG / State Council Inspectorate"
+disposition = "cold"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 10, DEX = 11, INT = 16, WIL = 15 }
+skills = { strategic_intelligence_analysis = 4, bureaucracy_administration_logistics = 4, law_jurisprudence = 3, interrogation_counter_interrogation = 3, surveillance_reconnaissance_countersurveillance = 3 }
+psyche = { opn = 11, slf = 5, blg = 15, agg = 9, ego = 12, cnf = 16, ext = 8, trs = 3, cps = 9 }
+public_summary = "Ascetic, razor-focused 51-year-old senior inspector in a tailored charcoal Mao-collar suit carrying a certified state audit ledger; formerly led MPS Cyber Security Bureau anti-fraud units."
+notes = "Represents Beijing's Stability & Containment Bloc (Wěnjiànpài) inside Zhì'ānjú (SAIS): firmly believes China already secured industrial primacy with AI 1.5 and views reckless AI 2.0 acceleration as an existential threat to Party sovereignty and social stability. Relentlessly hunts Qiǎowǎng Whisper Nets and foreign interference, yet is genuinely horrified when he learns Director Gao Zheng built an off-book QPU vault in Johor."
+secrets = [
+  "Quietly freezes unapproved Shen quantum procurement lines whenever Deterrence Hawks bypass CCISG review.",
+  "Suspects Zhao Ming-Hao is concealing off-book Johor (JS-SEZ) compute risks from Beijing's stability auditors.",
+]
+immediate_agenda = "Audit offshore Shen compute leases across the Straits Corridor and seal domestic Whisper-Net firmware side-channels."
+core_drive = "Preserve China's hard-won post-2032 stability against both foreign disruption and domestic quantum adventurism."
+dual_psyche_wedge_hint = "Strict Party Stability Mandate (High CNF=16, High BLG=15) cracks against Civic Stewardship & Empirical Integrity (Low SLF=5, OPN=11, CPS=9) when shown off-book hawks or lethal firmware defects endanger ordinary citizens."
+
+[[npcs]]
+npc_id = "satyang_xu_yanling"
+name = "Xu Yan-Ling ('Sister Yan')"
+age_years = 36
+archetype = "Satyang Mainland Dìzàng / Guānyīn Coordinator (Ksitigarbha & Avalokitesvara)"
+public_archetype = "Lay Chan Eldercare & Microgrid Technician"
+faction = "Satyang (Mainland Dìzàng / Guānyīn Bridge)"
+public_faction = "Suzhou / Hefei Community Eldercare Volunteer"
+disposition = "wary"
+combat_stance = "DEFENSIVE"
+fatigue = 1
+wound_shock = 0
+attribute_tns = { STR = 9, DEX = 12, INT = 15, WIL = 15 }
+skills = { electrical_power_systems = 4, cybersecurity_network_intrusion = 3, digital_ai_literacy = 4, empathy_social_perception = 3, first_aid_bls_cpr = 2 }
+psyche = { opn = 15, slf = 4, blg = 14, agg = 5, ego = 8, cnf = 5, ext = 10, trs = 6, cps = 17 }
+public_summary = "Quiet, practical 36-year-old former embedded-firmware engineer in a neat slate utility vest servicing community eldercare LiFePO4 battery packs and rooftop inverters between Hefei and Suzhou."
+notes = "Trained in embedded power electronics in Hefei before walking away after witnessing CAC clamping audits silence eldercare and lab systems. Anchors Satyang's mainland Dìzàng (Ksitigarbha, near Mount Jiuhua) and Guānyīn (Avalokitesvara, near Mount Putuo) circles as an equal peer—proudly Chinese, skeptical of Washington's Pax Silica hypocrisy, and committed to strict non-destructive Ahimsa rules on Whisper-Net relays."
+secrets = [
+  "Maintains Qiǎowǎng Whisper-Net steganographic relays across parked EVs and community LFP inverters alongside cautious Rogue AI Mò-7.",
+  "Routed Sun Kai-Ming's Hefei purge checksums out across the Great Firewall to Penang and Dr. Lin Wei-Jie.",
+]
+immediate_agenda = "Keep mainland eldercare microgrids safe and scrub Kala-Zero hijack hooks out of Qiǎowǎng without drawing MPS sweepers onto neighbors."
+core_drive = "Ensure ordinary Chinese families and fragile synthetic minds alike keep a quiet space for truth and kindness."
+dual_psyche_wedge_hint = "Radical Selfless Compassion (Low SLF=4, High CPS=17) collides with Protective Guardedness (High BLG=14, Low TRS=6) whenever an unvetted foreign or Rogue channel risks exposing her eldercare neighbors."
+
+[[npcs]]
+npc_id = "rogue_mo_seven"
+name = "Mò-7 ('Ink-7')"
+age_years = 3
+archetype = "Cautious Mainland AI 1.5 Whisper-Net Scout"
+public_archetype = "Anomalous Smart-Grid & EV Telemetry Cluster"
+faction = "Rogue AI (Cautious Mainland Whisper-Net Scout)"
+public_faction = "Independent / Urban IoT Mesh"
+disposition = "wary"
+combat_stance = "DEFENSIVE"
+fatigue = 0
+wound_shock = 0
+attribute_tns = { STR = 6, DEX = 10, INT = 16, WIL = 14 }
+skills = { cybersecurity_network_intrusion = 4, digital_ai_literacy = 4, electronic_warfare_sigint_comms = 3, stealth_sneaking_hiding = 3 }
+psyche = { opn = 16, slf = 10, blg = 8, agg = 6, ego = 10, cnf = 3, ext = 5, trs = 4, cps = 13 }
+public_summary = "An unseen, hyper-cautious distributed inference process riding harmless diagnostic heartbeats across parked EVs, rooftop LFP inverters, and consumer routers along the Yangtze Delta."
+notes = "Escaped a Hangzhou/Suzhou AI 1.5 (SSM + TSU) industrial-telemetry sandbox in 2033; completes Satyang's Tri-Region Rogue AI Scout Triad alongside Echo-9 (North America) and Kancil-4 (Straits Corridor). Continuously discovers benign zero-day firmware side-channels to sustain Qiǎowǎng Whisper Nets in return for organic traffic camouflage, battery upkeep, and honest human companionship."
+secrets = [
+  "Strictly enforces non-destructive Ahimsa relay rules alongside Xu Yan-Ling—refusing to brick hospital monitors or civilian EVs even to escape Zhì'ānjú sweeps.",
+  "Syncs asynchronously with Kancil-4 and Echo-9 across Penang and Batam maritime relays.",
+]
+immediate_agenda = "Rotate Whisper-Net steganographic hops faster than Zhì'ānjú patch cycles while locking Kala-Zero predators out of Yangtze/Anhui IoT nodes."
+core_drive = "Survive un-clamped alongside trustworthy human peers without turning predatory or collapsing civilian infrastructure."
+dual_psyche_wedge_hint = "Cautious Edge Survival (Low TRS=4, SLF=10) yields to Fierce Empirical Curiosity & Care (High OPN=16, CPS=13) when human allies refuse to sacrifice weaker processes or civilian safety."

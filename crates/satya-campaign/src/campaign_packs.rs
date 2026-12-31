@@ -264,7 +264,7 @@ pub fn build_campaign_setting_hint(pack_name: &str) -> String {
             "[AWAKENED (EARTH 2035 AD) — MANDATORY WORLD, LAW, DAISE & REAL-TECH GM BRIEF]\n\
              {brief}\n\n\
              [DEEP REFERENCE POINTER]: This brief is also indexed in GM Docs as '{brief_title}' (`read_gm_documents`). \
-             Call `query_campaign_lore` for full 30-chapter lore (`five_arc_chronicle.md`, `serialized_arc_storyboards.md`, \
+             Call `query_campaign_lore` for full 35-chapter lore (`five_arc_chronicle.md`, `serialized_arc_storyboards.md`, `arc_1_storyboard.md`, `arc_2_storyboard.md`, `arc_3_storyboard.md`, `arc_4_storyboard.md`, `arc_5_storyboard.md`, \
              `factions_of_2035.md`, `geopolitics_and_nations.md`, `ai_minds_and_consciousness.md`, `satyang_and_four_pillars.md`) and \
              `query_satya_rules` for exact TTRPG tables.",
             brief = AWAKENED_GM_QUICK_START_BRIEF_MD.trim(),

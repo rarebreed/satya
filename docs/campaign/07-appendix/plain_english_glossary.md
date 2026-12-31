@@ -79,7 +79,7 @@
 - **Behind-the-Meter Gas, Nuclear `PPAs` & `PJM` Capacity Markets**: Bypassing slow grid connections, tech giants bolted gas turbines directly onto datacenter campuses (**behind-the-meter**) and signed exclusive **Power Purchase Agreements (`PPAs`)** to buy entire nuclear plants' output—pushing public utilities onto expensive fossil peakers. Inside regional electricity auctions like **`PJM`** (serving `67M` U.S. ratepayers), skyrocketing datacenter demand drove capacity prices up (`$325–$329/MW-day`), spiking household power bills `+35–85%`.
 - ***Pax Silica*, `EUV` Lithography & Unmanned Underwater Vehicles (`UUVs`)**: ***Pax Silica*** (*"Silicon Peace"*) is the U.S.-led techno-alliance building duplicate semiconductor and `3 GW` AI enclaves outside China's reach (such as **New Clark City** in the Philippines). Ironically, decoupling deepened short-term reliance on Taiwan (`TSMC`) for **Extreme Ultraviolet (`EUV`)** chip lithography—ultra-short-wavelength mirror-and-laser printing machines built solely by Dutch **ASML** to etch the smallest, bleeding-edge (`sub-2 nm`) silicon circuits—turning First Island Chain undersea fiber cables and rare earths into targets for deniable autonomous **Unmanned Underwater Vehicles (`UUVs`)** ([Geopolitics §5](../02-world-of-2035/geopolitics_and_nations.md#5-pax-silica-taiwan-brinkmanship--global-resource-brush-wars)).
 
-### 4.1 Regional Institutions & Straits Corridor Shorthand (Singapore, Malaysia & ASEAN)
+### 4.1 Regional Institutions & Asia Shorthand (China, Singapore, Malaysia & ASEAN)
 
 - **Semiconductor, Outsourcing & Defense Shorthand (`DUV`, `EDA`, `OSAT`, `BPO`, `FEOC`, `ISR`, `SSBN`)**:
   - **Deep Ultraviolet (`DUV`)**: Older-generation chip-printing lasers (`193 nm` immersion) pushed via multi-pass patterning when `EUV` tools are blocked—producing advanced chips at much lower yields and higher cost.
@@ -106,6 +106,10 @@
   - **Bottom 40% (`B40`)**: Malaysia's official lower-income household tier receiving targeted government cash transfers and utility/fuel subsidies.
   - **Royal Malaysia Police (`PDRM`) Special Branch**: Malaysia's domestic intelligence and counter-espionage service (*Polis Diraja Malaysia*).
   - ***Bebas Aktif* ("Free and Active")**: Indonesia's historic foreign-policy doctrine of pragmatic non-alignment between rival great powers.
+- **China AI Security & Mainland Terms (`CCISG`, *Zhì'ānjú* / `SAIS`, CCP Power-Blocs, *Qiǎowǎng*)**:
+  - **Central Commission for Intelligent Security and Governance (`CCISG`) & State Administration for Intelligent Security (`SAIS` / *Zhì'ānjú* 智安局)**: Beijing's Party-state policy commission (`CCISG`) and operational interagency bureau (*Zhì'ānjú*, fusing seconded **CAC**, **MSS**, **MPS Cyber Security Bureau**, and **PLA** cadres)—China's institutional counterpart to U.S. **DAISE**.
+  - **CCP `AI 2.0` Power-Blocs (*Wěnjiànpài* / *Qiángyìngpài* / *Shíyèpài*)**: Three competing Party currents inside *CCISG* / *Zhì'ānjú*: the **Stability & Containment Bloc (*Wěnjiànpài*)** wary of unleashing `AI 2.0` after winning with `AI 1.5`, **Quantum Deterrence Hawks (*Qiángyìngpài*)** building off-book `QPU` bunkers against a `2036` U.S. edge, and **Commercial Atoms Pragmatists (*Shíyèpài*)** defending ASEAN open-weight markets.
+  - ***Qiǎowǎng* ("Whisper Nets" / 悄网)**: Decentralized, non-destructive steganographic shadow nets woven across China's parked EVs, `LFP` solar inverters, and local IoT meshes by cautious Rogue AIs (**Mò-7**) and mainland **Satyang (*Dìzàng* / *Guānyīn*)** peers to give ordinary citizens and whistleblowers unmonitored communication without bricking civilian infrastructure.
 
 ---
 

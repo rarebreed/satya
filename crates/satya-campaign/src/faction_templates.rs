@@ -12,10 +12,10 @@ use satya_engine_character::psyche_social::PsycheProfile;
 use satya_engine_core::define_coded_enum;
 
 define_coded_enum! {
-    /// The 6 canonical ideological & operational factions of the *Awakened* (2035) campaign.
+    /// The 7 canonical ideological & operational factions of the *Awakened* (2035) campaign.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum AwakenedFactionId [count = 6] {
+    pub enum AwakenedFactionId [count = 7] {
         Satyang => {
             code: "SATYANG",
             label: "Satyang (\"A Company of Truth\" & Inner Blue Lotus)",
@@ -33,8 +33,13 @@ define_coded_enum! {
         },
         GovernmentDaise => {
             code: "GOVERNMENT_DAISE",
-            label: "Government Containment (DAISE & Defense Oversight)",
+            label: "Government Containment (DAISE & U.S. Defense Oversight)",
             aliases: ["DAISE", "GOVERNMENT", "FEDERAL_OVERSIGHT"],
+        },
+        GovernmentSais => {
+            code: "GOVERNMENT_SAIS",
+            label: "China AI Security (CCISG & Zhì'ānjú / SAIS)",
+            aliases: ["SAIS", "ZHIANJU", "CCISG", "CHINA_AI_SECURITY", "MSS_SAIS"],
         },
         RogueAi => {
             code: "ROGUE_AI",
@@ -50,10 +55,10 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// The 16 canonical Faction Sub-Archetypes (`lifepath_events_hobbies_and_factions.md` §3.1).
+    /// The 18 canonical Faction Sub-Archetypes (`lifepath_events_hobbies_and_factions.md` §3.1).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum FactionArchetypeId [count = 16] {
+    pub enum FactionArchetypeId [count = 18] {
         SatyangManjusri => {
             code: "SATYANG_MANJUSRI",
             label: "Satyang — Manjusri (Researcher / Ethicist)",
@@ -126,6 +131,16 @@ define_coded_enum! {
             code: "GOV_BLACK_BUDGET_HANDLER",
             label: "Government — Black-Budget Defense Handler",
             aliases: ["BLACK_BUDGET_HANDLER", "DAISE_CONTAINMENT_HAWK"],
+        },
+        SaisStabilityAuditor => {
+            code: "SAIS_STABILITY_AUDITOR",
+            label: "Zhì'ānjú (SAIS) — Stability & Containment Auditor (Wěnjiànpài)",
+            aliases: ["ZHIANJU_AUDITOR", "SAIS_AUDITOR", "WENJIANPAI_AUDITOR"],
+        },
+        SaisDeterrenceHandler => {
+            code: "SAIS_DETERRENCE_HANDLER",
+            label: "Zhì'ānjú (SAIS) — External Counter-Intel / Deterrence Handler (MSS/PLA)",
+            aliases: ["ZHIANJU_HANDLER", "SAIS_HANDLER", "MSS_HANDLER"],
         },
         RogueAiSlimeMoldSwarm => {
             code: "ROGUE_AI_SLIME_MOLD_SWARM",
@@ -207,6 +222,10 @@ impl AwakenedFactionId {
                 FactionArchetypeId::DaiseContainmentInspector,
                 FactionArchetypeId::GovBlackBudgetHandler,
             ],
+            Self::GovernmentSais => &[
+                FactionArchetypeId::SaisStabilityAuditor,
+                FactionArchetypeId::SaisDeterrenceHandler,
+            ],
             Self::RogueAi => &[
                 FactionArchetypeId::RogueAiSlimeMoldSwarm,
                 FactionArchetypeId::RogueAiAwakenedMind,
@@ -237,6 +256,9 @@ impl FactionArchetypeId {
             }
             Self::DaiseContainmentInspector | Self::GovBlackBudgetHandler => {
                 AwakenedFactionId::GovernmentDaise
+            }
+            Self::SaisStabilityAuditor | Self::SaisDeterrenceHandler => {
+                AwakenedFactionId::GovernmentSais
             }
             Self::RogueAiSlimeMoldSwarm | Self::RogueAiAwakenedMind => AwakenedFactionId::RogueAi,
             Self::PlutonomyCitadelOligarch | Self::PlutonomyConsciencePatron => {
@@ -626,6 +648,73 @@ impl FactionArchetypeId {
                 recommended_life_event_roll_2d20: 40,
                 social_combat_wedge_hint: "TRS 2 / CPS 4 hard realpolitik vs. strategic fear of losing deterrence to rival superpowers or rogues.",
             },
+            Self::SaisStabilityAuditor => FactionArchetypeSpec {
+                id: self,
+                faction: self.faction(),
+                default_callsign_or_role: "Zhì'ānjú (SAIS) Stability & Containment Auditor",
+                psyche: PsycheProfile {
+                    ego: 12,
+                    slf: 5,
+                    opn: 11,
+                    blg: 15,
+                    ext: 8,
+                    cnf: 16,
+                    agg: 9,
+                    trs: 3,
+                    cps: 9,
+                },
+                origin_roll_2d20: 26,
+                stage4_path: Stage4Path::Path4AHighSchool,
+                stage4a_hs_track: Some(HighSchoolTrack::ApHonorsStemMagnet),
+                career_tracks: &[
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::IntelClandestineOps),
+                    ),
+                    (
+                        CareerTermTrack::UniversityUndergraduate,
+                        Some(CareerSpecialty::PreLawPoliticalScience),
+                    ),
+                ],
+                preferred_hobbies: &[
+                    PersonalHobbyId::CitizenOsintDeepfakeVerification,
+                    PersonalHobbyId::DebateTheaterImprov,
+                ],
+                recommended_life_event_roll_2d20: 35,
+                social_combat_wedge_hint: "Party stability mandate (CNF 16, BLG 15) vs. pragmatic human stewardship (SLF 5, CPS 9, OPN 11) when clamping or off-book hawks endanger ordinary citizens.",
+            },
+            Self::SaisDeterrenceHandler => FactionArchetypeSpec {
+                id: self,
+                faction: self.faction(),
+                default_callsign_or_role: "Zhì'ānjú (SAIS) External Deterrence Handler",
+                psyche: PsycheProfile {
+                    ego: 13,
+                    slf: 8,
+                    opn: 10,
+                    blg: 14,
+                    ext: 11,
+                    cnf: 15,
+                    agg: 11,
+                    trs: 3,
+                    cps: 5,
+                },
+                origin_roll_2d20: 28,
+                stage4_path: Stage4Path::Path4AHighSchool,
+                stage4a_hs_track: Some(HighSchoolTrack::StandardCollegePrep),
+                career_tracks: &[
+                    (
+                        CareerTermTrack::SecurityEnforcementIntelligence,
+                        Some(CareerSpecialty::IntelClandestineOps),
+                    ),
+                    (CareerTermTrack::CorporateManagementFinancePolicy, None),
+                ],
+                preferred_hobbies: &[
+                    PersonalHobbyId::CitizenOsintDeepfakeVerification,
+                    PersonalHobbyId::CombatSportsMartialArtsGym,
+                ],
+                recommended_life_event_roll_2d20: 38,
+                social_combat_wedge_hint: "Sovereign state loyalty (CNF 15, BLG 14, EGO 13) vs. cold pragmatism (TRS 3) when off-book hawk secrecy blinds Beijing to external threats.",
+            },
             Self::RogueAiSlimeMoldSwarm => FactionArchetypeSpec {
                 id: self,
                 faction: self.faction(),
@@ -756,6 +845,7 @@ impl FactionArchetypeId {
             Self::SatyangKsitigarbha
             | Self::SatyangBlueLotus
             | Self::GovBlackBudgetHandler
+            | Self::SaisDeterrenceHandler
             | Self::RogueAiSlimeMoldSwarm => NpcTemplateKind::IntelligenceOperative,
             Self::SatyangVajrapani
             | Self::BigTechCorporateSecOps
@@ -764,6 +854,7 @@ impl FactionArchetypeId {
             | Self::BigTechExecutiveHawk
             | Self::HumanitasDisplacedPopulist
             | Self::DaiseContainmentInspector
+            | Self::SaisStabilityAuditor
             | Self::PlutonomyCitadelOligarch
             | Self::PlutonomyConsciencePatron => NpcTemplateKind::DetectiveInvestigator,
         }
@@ -849,6 +940,13 @@ pub fn infer_faction_archetype_from_prompt(prompt: &str) -> Option<FactionArchet
                 FactionArchetypeId::PlutonomyCitadelOligarch
             },
         );
+    }
+    if has_any(&["zhianju", "zhi'anju", "sais", "ccisg", "wenjianpai"]) {
+        return Some(if has_any(&["mss", "handler", "deterrence", "hawk", "qiángyìngpài", "qiangyingpai"]) {
+            FactionArchetypeId::SaisDeterrenceHandler
+        } else {
+            FactionArchetypeId::SaisStabilityAuditor
+        });
     }
     if has_any(&["black budget", "black-budget", "defense handler"]) {
         return Some(FactionArchetypeId::GovBlackBudgetHandler);

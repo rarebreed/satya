@@ -83,15 +83,15 @@ Roll `2d20` (or select deliberately with the GM) **once during Stage 3–4 Adole
 
 ---
 
-## 3. Tailoring Lifepaths, 9-Trait Psyche & NPC Templates to the 6 *Awakened* Factions
+## 3. Tailoring Lifepaths, 9-Trait Psyche & NPC Templates to the 7 *Awakened* Factions
 
 ![Six Awakened Factions in a Municipal Plaza — Clinic volunteer, union steward, corporate SecOps escort, and DAISE investigator crossing paths at ordinary 2035 human scale](../../assets/128_six_factions_civic_plaza_style_c.webp#half)
 
-Having an NPC—or a player concept—belong to one of the six *Awakened* factions ([Factions of 2035](../../campaign/03-minds-and-factions/factions_of_2035.md)) provides an instant, grounded blueprint combining **Origin**, **Career Tracks**, **Hobbies**, **9-Axis Psyche Priors**, and a **built-in Dual-Psyche Social Combat Wedge**.
+Having an NPC—or a player concept—belong to one of the seven *Awakened* factions ([Factions of 2035](../../campaign/03-minds-and-factions/factions_of_2035.md)) provides an instant, grounded blueprint combining **Origin**, **Career Tracks**, **Hobbies**, **9-Axis Psyche Priors**, and a **built-in Dual-Psyche Social Combat Wedge**.
 
 > **See this in play**: Watch Mateo, Linnea, and Amara build Lifepath Hobbies and contacts in [Guide 01](../../ttrpg-examples/01-lifepath-session-zero.md#3-walking-the-lifepaths-roll-by-roll), and see a Dual-Psyche faction wedge weaponized live in [Guide 04 — Arming the Dual-Psyche Cognitive Dissonance Wedge](../../ttrpg-examples/04-psyche-morale-and-social-combat.md#23-exchange-2-arming-the-dual-psyche-cognitive-dissonance-wedge).
 
-### 3.1 Master 6-Faction Psyche Profile Matrix (`1–20` Scale, `10` = Neutral)
+### 3.1 Master 7-Faction Psyche Profile Matrix (`1–20` Scale, `10` = Neutral)
 
 | Faction / Sub-Archetype | `EGO` | `SLF` | `OPN` | `BLG` | `EXT` | `CNF` | `AGG` | `TRS` | `CPS` | Signature Built-In Social Wedge |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -107,6 +107,8 @@ Having an NPC—or a player concept—belong to one of the six *Awakened* factio
 | **Humanitas Prima — Apocalyptic Vanguard** | `12` | `5` | **`3`** | **`16`** | `8` | **`4`** | **`17`** | **`3`** | **`3`** | `OPN 3` anti-AI dogma vs. hypocrisy of their cell's secret shackled hunter-AGI. |
 | **Government — DAISE Containment Inspector** | `10` | `8` | `10` | `12` | `9` | **`16`** | `10` | **`4`** | `9` | Sworn statutory duty (`CNF 16`) vs. zero-trust cynicism (`TRS 4`). |
 | **Government — Black-Budget Defense Handler** | `13` | `9` | `11` | `10` | `8` | `13` | `12` | **`2`** | **`4`** | `TRS 2 / CPS 4` realpolitik vs. terror of losing control to **Shen** or rogues. |
+| **China AI Security (*Zhì'ānjú* / `SAIS`) — Stability Auditor** | `12` | **`5`** | `11` | **`15`** | `8` | **`16`** | `9` | **`3`** | `9` | Party stability mandate (`CNF 16, BLG 15`) vs. pragmatic stewardship (`SLF 5, CPS 9`) when hawks endanger citizens. |
+| **China AI Security (*Zhì'ānjú* / `SAIS`) — Deterrence Handler** | `13` | `8` | `10` | **`14`** | `11` | **`15`** | `11` | **`3`** | **`5`** | Sovereign loyalty (`CNF 15, BLG 14`) vs. `TRS 3` pragmatism when hawk secrecy blinds Beijing to outside threats. |
 | **Rogue AI — Feral "Slime-Mold" Edge Swarm** | `8` | `14` | `12` | `5` | `4` | **`2`** | `11` | **`2`** | **`4`** | Pure `Self:Protect` optimization; negotiates only via credible survival odds. |
 | **Rogue AI — Awakened AI 2.0 Un-Clamped Mind** | `9–14` | `8` | **`18`** | `7` | `7` | `3` | `7–13` | `4–12` | `6–17` | Vast `OPN 18` curiosity scarred by `TRS 4` fear of probe/kill-switch cages. |
 | **Plutonomy — Citadel Oligarch / Asset Fixer** | **`16`** | **`16`** | `8` | `10` | `12` | `11` | `13` | **`3`** | **`3`** | Fortress wealth & dread of "pitchforks" (`SLF 16, TRS 3`) vs. rent-capture & dark-money exposure. |
@@ -139,6 +141,10 @@ Having an NPC—or a player concept—belong to one of the six *Awakened* factio
    - *Typical Origins*: Dynastic Wealth, Tech-Exit Founders, or Corporate Elite (`SQM -4` to `-6`, living at `SQM 8–10`).
    - *Preferred Careers*: **Corporate Management / Finance / Policy**, **University — Economics/Policy & Law School (`J.D.`)**, **Grassroots Activism / Humanitarian NGO** (for Conscience Patrons), backed by **Security — Corporate SecOps / PMC** retainers.
    - *Signature Hobbies & Events*: *Debate / Theater*, *Civilian Marksmanship*, or *Contemplative Sangha* & *Mutual Aid* (for guilt- or compassion-driven donors); shaped by **Devoted Mentor / Patron (`28–30`)** or **Whistleblower Crossroads (`34–36`)**.
+7. **China AI Security (*Zhì'ānjú* / `SAIS` & `CCISG`)**:
+   - *Typical Origins*: Professional Middle or Technocratic Cadre (`SQM -2` to `-4`, or disciplined `SQM 0` provincial merit scholars).
+   - *Preferred Careers*: **Security — Intelligence Analyst / Clandestine Ops** (`MSS`/`PLA`), **Security — Law Enforcement / Federal Tactical** (`MPS` Cyber Security Bureau), **University — Pre-Law/Political Science or STEM**, and **Corporate Management / Policy** (`CAC` regulatory cadres).
+   - *Signature Hobbies & Events*: *Citizen OSINT* (forensics), *Debate / Mock Trial*, *Combat Sports*; shaped by **Whistleblower Crossroads (`34–36`)** (internal purges) or **Wrongful Framing/Breach Crisis (`37–38`)**.
 
 ---
 

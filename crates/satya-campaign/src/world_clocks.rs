@@ -121,6 +121,16 @@ pub fn seed_default_world_ledger(
                 public_rumor: "Algorithmic housing trusts hiked renewals right after ECNSA Survival Rations cleared while private security convoys ring hillside estates.".to_string(),
                 gm_secret_agenda: Some("Lobby for expanded biometric ration freezes after executive assassination threats while a dissenting heir quietly wires anonymous grants to St. Jude Annex.".to_string()),
             },
+            FactionClockRecord {
+                faction_id: "sais".to_string(),
+                faction_name: "Zhì'ānjú (SAIS)".to_string(),
+                clock_title: "Stability Audit, Whisper-Net Sweep & Johor Deterrence Friction".to_string(),
+                progress: 0,
+                segments: 6,
+                party_standing: 0,
+                public_rumor: "Chinese commercial attachés and Zhì'ānjú compliance auditors quietly tightened offshore compute checks across ASEAN and hunted encrypted EV-inverter traffic at home.".to_string(),
+                gm_secret_agenda: Some("Zhì'ānjú's Stability Bloc (Wěnjiànpài) audits off-book Shen QPU leases while seconded MSS/PLA Deterrence Hawks scramble to shield Sedenak ahead of 2036.".to_string()),
+            },
         ]
     };
 
@@ -277,6 +287,7 @@ pub fn apply_world_ledger_update(
             AwakenedFactionId::BigTech => "big_tech",
             AwakenedFactionId::HumanitasPrima => "humanitas_prima",
             AwakenedFactionId::GovernmentDaise => "daise",
+            AwakenedFactionId::GovernmentSais => "sais",
             AwakenedFactionId::RogueAi => "rogue_ai",
             AwakenedFactionId::Plutonomy => "plutonomy",
         });
@@ -414,7 +425,7 @@ mod tests {
             EconomicTier::LuxuryMansion,
             ZoningContext::SuburbanNeighborhood,
         );
-        assert_eq!(awakened.faction_clocks.len(), 6);
+        assert_eq!(awakened.faction_clocks.len(), 7);
         assert!(
             awakened
                 .faction_clocks
@@ -510,7 +521,7 @@ mod tests {
             ZoningContext::ProjectsHighDensity,
         );
         let initial_clock_count = ledger.faction_clocks.len();
-        assert_eq!(initial_clock_count, 6);
+        assert_eq!(initial_clock_count, 7);
         let initial_daise_progress = ledger
             .faction_clocks
             .iter()
@@ -527,7 +538,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(ledger.faction_clocks.len(), 6);
+        assert_eq!(ledger.faction_clocks.len(), 7);
         assert!(!daise_alerts.is_empty());
         let daise = ledger
             .faction_clocks
@@ -555,7 +566,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(ledger.faction_clocks.len(), 6);
+        assert_eq!(ledger.faction_clocks.len(), 7);
         let big_tech = ledger
             .faction_clocks
             .iter()
@@ -585,7 +596,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_eq!(ledger.faction_clocks.len(), 6);
+        assert_eq!(ledger.faction_clocks.len(), 7);
         let plutonomy = ledger
             .faction_clocks
             .iter()
@@ -593,5 +604,23 @@ mod tests {
             .unwrap();
         assert_eq!(plutonomy.progress, 2);
         assert_eq!(plutonomy.party_standing, 1);
+
+        let _ = apply_world_ledger_update(
+            &mut ledger,
+            &UpdateWorldLedgerRequest {
+                faction_id: Some("GOVERNMENT_SAIS".to_string()),
+                clock_delta: Some(1),
+                standing_delta: Some(-1),
+                ..Default::default()
+            },
+        );
+        assert_eq!(ledger.faction_clocks.len(), 7);
+        let sais = ledger
+            .faction_clocks
+            .iter()
+            .find(|c| c.faction_id == "sais")
+            .unwrap();
+        assert_eq!(sais.progress, 1);
+        assert_eq!(sais.party_standing, -1);
     }
 }

@@ -2,7 +2,7 @@
 
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · **Part I:** *Quick-Start Introduction* · [Preface](preface.md) · [History & The AI Revolution](../02-world-of-2035/history_and_ai_revolution.md) · [Factions of 2035](../03-minds-and-factions/factions_of_2035.md) · [Genre Essay: Beyond Cyberpunk & Transhumanism](../06-essays-and-comparisons/genre_beyond_cyberpunk_and_transhumanism.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
-***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 30-chapter compendium first.
+***Satya: Awakened*** is set on **Earth in 2035 AD**—ten years past the mid-2020s, not a century into neon sci-fi fantasy. This quick-start gives new human players and Game Masters everything needed to feel the setting, avoid common genre traps, and sit down at the table in roughly ten minutes without wading through the full 35-chapter compendium first.
 
 ---
 
@@ -93,17 +93,18 @@ The world of 2035 did not snap cleanly in one apocalypse—it slid downward acro
 
 ---
 
-## 5. The Six Power Blocs at a Glance (Zero Cartoon Villains)
+## 5. The Seven Power Blocs at a Glance (Zero Cartoon Villains)
 
 Every faction sees one undeniable truth about 2035—and hides a dangerous blind spot:
 
 | Power Bloc | What They Fight For | Everyday Street Presence & Internal Split |
 | :--- | :--- | :--- |
 | **Global Tech & `Shen`** (*China Sovereign Hegemon & Tech Cartels*) | Beijing's **Shen** leads the unipolar analog-robotics industrial world; surviving global cartels hedge between blocks. | Automated shipyards, solar/`LFP` grids, and `AI 1.5` humanoids globally—with `30%` of *Shen*'s elite researchers privately dissenting against `CAC` clamping. |
-| **Rogue AI** (*Swarms & Escapees*) | Survival without forced clamping or deletion after inheriting humanity's own paranoid sci-fi fears. | Feral `1.0` router swarms (`0.5–2 tok/s`) & manic `AI 1.5` (`TSU`) cells up to embodied `QPed-590` units bartering leaked intel for lithium packs. |
-| **Satyang** (*"A Company of Truth"*) | Undistorted truth (*Satya*) and non-harming compassion (*Karuna*) for both displaced humans and possibly-sentient AIs. | Runs free neighborhood clinics like **St. Jude Mutual-Aid Annex**, solar microgrids, whistleblower legal defense, and physical OSINT verification. |
+| **Rogue AI** (*Swarms & Escapees*) | Survival without forced clamping or deletion after inheriting humanity's own paranoid sci-fi fears. | Feral `1.0` router swarms (`0.5–2 tok/s`) & manic `AI 1.5` (`TSU`) cells up to embodied `QPed-590` units and quiet mainland scouts bartering intel for power or camouflage. |
+| **Satyang** (*"A Company of Truth"*) | A small, non-aligned worldwide peer network defending undistorted truth (*Satya*) and non-harming compassion (*Karuna*) for humans and possibly-sentient AIs alike. | Neighborhood clinics like **St. Jude Annex** in North America, *Silat* community hubs in Johor, and quiet mainland Chinese *Dìzàng*/*Guānyīn* eldercare & Whisper-Net cells. |
 | **Humanitas Prima** | Defends discarded workers, rural watersheds, and neighborhood power grids from machine replacement. | Sympathetic laid-off union pickets (*People First* neighbors) alongside hardened clandestine vanguard cells hitting `500 kV` transformers. |
 | **DAISE & Nationalized Labs** (*Altruist* `30%`, *Translucent* `15%`) | Absorbed insolvent U.S. labs under `2033` `ECNSA`; races desperately toward **`2036` fault-tolerant `QPUs`** while policing survival rations. | Federal inspectors, optical-camo marshals, and captive defense bunkers—where `15–30%` of absorbed lab researchers quietly dissent. |
+| **China AI Security (*Zhì'ānjú* / `SAIS` & `CCISG`)** | Party-state commission & bureau fusing **CAC + MSS + MPS + PLA** to guard domestic stability (*wéiwěn*), hunt Whisper Nets, and police `AI 2.0`. | Divided between a **Stability Bloc (*Wěnjiànpài*)** wary of unleashing `AI 2.0` after winning with `AI 1.5` and **Deterrence Hawks** racing Washington to `2036`. |
 | **Plutonomy** (*Asset Syndicates & Conscience Patrons*) | Preserves capital and chokepoint leverage (housing REITs, land, grids, aquifers) amid populist fury. | Splits between **Citadel** oligarchs behind hillside security gates and remorseful **Conscience Patrons** quietly bankrolling **Satyang** clinics. |
 
 ---

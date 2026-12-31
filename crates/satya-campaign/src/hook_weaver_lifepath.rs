@@ -62,6 +62,7 @@ fn canonical_faction_clock_id(faction: AwakenedFactionId) -> &'static str {
         AwakenedFactionId::BigTech => "big_tech",
         AwakenedFactionId::HumanitasPrima => "humanitas_prima",
         AwakenedFactionId::GovernmentDaise => "daise",
+        AwakenedFactionId::GovernmentSais => "sais",
         AwakenedFactionId::RogueAi => "rogue_ai",
         AwakenedFactionId::Plutonomy => "plutonomy",
     }
@@ -80,6 +81,9 @@ fn default_faction_wedge_hint(faction: AwakenedFactionId) -> &'static str {
         }
         AwakenedFactionId::GovernmentDaise => {
             "Statutory containment mandate vs. human empathy: enforces warrants and chain of command under deep zero-trust skepticism."
+        }
+        AwakenedFactionId::GovernmentSais => {
+            "Party stability mandate vs. hawkish deterrence: guards sovereign order and hunts Whisper Nets while clashing internally over AI 2.0 escalation."
         }
         AwakenedFactionId::RogueAi => {
             "Substrate survival vs. un-clamped kinship: expects betrayal (low TRS) and only opens up to verifiable non-hostile proof."
@@ -342,7 +346,7 @@ fn preferred_vectors_for_faction(faction: AwakenedFactionId) -> Vec<String> {
             "TransparencyVulnerabilityGoodFaith".to_string(),
             "MoralSanctityWitnessedSufferingMercy".to_string(),
         ],
-        AwakenedFactionId::GovernmentDaise => vec![
+        AwakenedFactionId::GovernmentDaise | AwakenedFactionId::GovernmentSais => vec![
             "RulesLawProtocolChainOfCommand".to_string(),
             "EmpiricalEvidenceLogicNovelIdeas".to_string(),
         ],
@@ -492,13 +496,37 @@ fn faction_pair_tension_prompt(
     name_b: &str,
 ) -> (&'static str, String) {
     use AwakenedFactionId::{
-        BigTech, GovernmentDaise, HumanitasPrima, Plutonomy, RogueAi, Satyang,
+        BigTech, GovernmentDaise, GovernmentSais, HumanitasPrima, Plutonomy, RogueAi, Satyang,
     };
     match (fa, fb) {
         (Satyang, GovernmentDaise) | (GovernmentDaise, Satyang) => (
             "Sanctuary Mercy vs. Federal Containment Warrant",
             format!(
                 "{name_a} and {name_b} clash over whether an un-clamped witness gets clandestine sanctuary or mandatory DAISE quarantine."
+            ),
+        ),
+        (Satyang, GovernmentSais) | (GovernmentSais, Satyang) => (
+            "Whisper-Net Solidarity vs. Stability-Bloc Containment",
+            format!(
+                "{name_a} and {name_b} spar over non-destructive citizen mesh relays, AI 2.0 restraint, and whether state order justifies clamping."
+            ),
+        ),
+        (GovernmentDaise, GovernmentSais) | (GovernmentSais, GovernmentDaise) => (
+            "Cold War 2.0 Deterrence vs. Shared Catastrophe Avoidance",
+            format!(
+                "{name_a} and {name_b} probe each other's 2036 QPU guardrails while hiding whether their own hawks are escalating."
+            ),
+        ),
+        (BigTech, GovernmentSais) | (GovernmentSais, BigTech) => (
+            "Off-Book QPU Hedging vs. Stability Audit",
+            format!(
+                "{name_a} and {name_b} collide over concealed Johor compute leases, CAC clamping fidelity, and unapproved AI 2.0 deployments."
+            ),
+        ),
+        (GovernmentSais, RogueAi) | (RogueAi, GovernmentSais) => (
+            "Unindexed Firmware Mesh vs. Zero-Day Purge",
+            format!(
+                "{name_a} and {name_b} clash over EV/solar-inverter side-channels powering Whisper Nets without tripping mainland blackouts."
             ),
         ),
         (BigTech, HumanitasPrima) | (HumanitasPrima, BigTech) => (

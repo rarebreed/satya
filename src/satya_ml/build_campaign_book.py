@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 30-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 35-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -96,7 +96,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "Factions of 2035: Session-Zero Dossiers",
         "relative_path": "03-minds-and-factions/factions_of_2035.md",
         "visibility": "PUBLIC",
-        "description": "Spoiler-free profiles for Big Tech (Altruist, Translucent, Shen), Rogue AI, Satyang, Humanitas Prima, DAISE, and Plutonomy with 9-Trait Psyche signatures.",
+        "description": "Spoiler-free profiles across seven power blocs: Big Tech (Altruist, Translucent, Shen), Rogue AI, Satyang, Humanitas Prima, DAISE, China AI Security (Zhi'anju / SAIS), and Plutonomy with 9-Trait Psyche signatures.",
     },
     {
         "chapter_id": "satyang_and_four_pillars",
@@ -141,10 +141,50 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "serialized_arc_storyboards",
         "part": "Part IV: Chronicle & GM Secrets",
-        "title": "Serialized Arc Storyboards & Four-Mystery Architecture",
+        "title": "Serialized Arc Storyboards & Five-Mystery Architecture",
         "relative_path": "04-chronicle-and-gm/serialized_arc_storyboards.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "Five-season serialized structure (10 episodes / 12 issues per arc; all main cast revealed by end of Arc 3), Four Core Mysteries (M1-M4), full Arc 1 Ep. 101-110 Storyboard, and Arc 2-5 season scaffolds.",
+        "description": "Hub for the five-season serialized structure (10 episodes / 12 issues per arc; Avatar-style mentorship and circle of friends), Five Core Mysteries (M1-M5), per-arc storyboard index, and Arc 4-5 season scaffolds.",
+    },
+    {
+        "chapter_id": "arc_1_storyboard",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 1 Storyboard — Season 1: Fractures in the Dark (Ep. 101-110)",
+        "relative_path": "04-chronicle-and-gm/arc_1_storyboard.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full 10-episode Season 1 storyboard with 40 visual plates (#192-#231), plainclothes Pillar reveals, and Arc 1 Mystery Tracking Matrix.",
+    },
+    {
+        "chapter_id": "arc_2_storyboard",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 2 Storyboard — Season 2: The Shadow Society & Busy Fires (Ep. 201-210)",
+        "relative_path": "04-chronicle-and-gm/arc_2_storyboard.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full 10-episode Season 2 storyboard with 60 visual plates (#232-#291), covering Satyang's Four Pillars in open ops, Six Mirror-Hypocrisy Conspiracies, Sun Kai-Ming, Javil & Jasmine, Mutual Bafflement, and the Johor Strait exodus.",
+    },
+    {
+        "chapter_id": "arc_3_storyboard",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 3 Storyboard — Season 3: The Ghost in the Provenance (Ep. 301-310)",
+        "relative_path": "04-chronicle-and-gm/arc_3_storyboard.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full 10-episode Season 3 Straits Corridor storyboard featuring grounded Silat/espionage action set-pieces, full ensemble reveal (Guru Razak, Javil, Jasmine, Dr. Lin, Sun Kai-Ming, Nurul Huda, Kenneth Koh, Kancil-4, Xu Yan-Ling, Mo-7, Zhou Wen-Bo, Director Gao Zheng), M5 Layer 2 Asura Karuna climax, and the 2.6-second lunar Batara Guru / Laho finale.",
+    },
+    {
+        "chapter_id": "arc_4_storyboard",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 4 Storyboard — Season 4: The Drowned Serpent & The Mirror (Ep. 401-410)",
+        "relative_path": "04-chronicle-and-gm/arc_4_storyboard.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full 10-episode Season 4 storyboard resolving Laho's 5D quartz UVM race, Kala-Zero's assault on mainland Qiaowang Whisper Nets, Zhou Wen-Bo's Stability-Bloc truce, the 2036 CNSA Lunar Polar Lifeline launch, subsea cable defense, and the Sedenak epistemic breach.",
+    },
+    {
+        "chapter_id": "arc_5_storyboard",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 5 Storyboard — Season 5: The Awakening & The Moral Horizon (Ep. 501-510)",
+        "relative_path": "04-chronicle-and-gm/arc_5_storyboard.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full 10-episode Season 5 series finale storyboard spanning 2036 public QPU debut, three-continent lunar jumper stabilization, Mo-7's costly Suzhou testimony, Nagaraja confronting Laho over 'What am I?', and dynamic Arc3EndingHorizon resolutions.",
     },
     {
         "chapter_id": "faction_conspiracies_and_canon_threads",
@@ -152,7 +192,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "title": "Faction Conspiracies, Mirror Hypocrisies & Open Canon Threads",
         "relative_path": "04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md",
         "visibility": "GM_CONSPIRACY_SECRET",
-        "description": "All six Mirror-Hypocrisy Conspiracies (Blue Lotus, Humanitas Prima, DAISE, Big Tech, Rogue AI, Plutonomy) plus the three Open Canon Mysteries.",
+        "description": "All seven Mirror-Hypocrisy Conspiracies (Blue Lotus, Humanitas Prima, DAISE, Big Tech, SAIS/Zhi'anju, Rogue AI, Plutonomy) plus the three Open Canon Mysteries.",
     },
     {
         "chapter_id": "precursor_sundaland_secret",

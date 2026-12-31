@@ -594,6 +594,8 @@ def test_post_merge_9axis_vectors_faction_aliases_and_clock_id_mapping() -> None
             ("ROGUE_AI_EMERGENT_MIND", "ROGUE_AI_AWAKENED_MIND", "ROGUE_AI"),
             ("HUMANITAS_DISPLACED_POPULIST", "HUMANITAS_DISPLACED_POPULIST", "HUMANITAS_PRIMA"),
             ("PLUTONOMY_CONSCIENCE_PATRON", "PLUTONOMY_CONSCIENCE_PATRON", "PLUTONOMY"),
+            ("SAIS_STABILITY_AUDITOR", "SAIS_STABILITY_AUDITOR", "GOVERNMENT_SAIS"),
+            ("ZHIANJU_HANDLER", "SAIS_DETERRENCE_HANDLER", "GOVERNMENT_SAIS"),
         ):
             npc_res = generate_npc_from_description.invoke(
                 {
@@ -658,9 +660,11 @@ def test_post_merge_9axis_vectors_faction_aliases_and_clock_id_mapping() -> None
             }
         )
         clocks = updated["ledger"]["faction_clocks"]
-        assert len(clocks) == 6
+        assert len(clocks) == 7
         daise_clock = next(c for c in clocks if c["faction_id"] == "daise")
         assert daise_clock["progress"] == 2
+        sais_clock = next(c for c in clocks if c["faction_id"] == "sais")
+        assert sais_clock["progress"] == 0
 
         # 4. Offline signaling mode short-circuits HTTP calls without waiting on loopback SYN timeouts
         import time

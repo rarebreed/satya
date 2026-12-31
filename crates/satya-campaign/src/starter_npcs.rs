@@ -401,7 +401,7 @@ mod tests {
             .join("../..")
             .join("data/npcs/awakened_npcs.toml");
         let entries = load_starter_npc_entries(&toml_path);
-        assert_eq!(entries.len(), 18, "expected 6 original + 12 expanded NPCs");
+        assert_eq!(entries.len(), 22, "expected 6 original + 16 expanded NPCs");
 
         for entry in &entries {
             let built = build_starter_npc_character(
@@ -434,5 +434,12 @@ mod tests {
         let daniel_public = starter_npc_to_session_entry(daniel, false).expect("daniel public");
         assert!(!daniel_public.callsign_or_role.contains("Vajrapani"));
         assert!(daniel_public.gm_secret_dossier.is_none());
+
+        let yan = find_starter_npc_entry(&entries, "satyang_xu_yanling").expect("yan");
+        let yan_public = starter_npc_to_session_entry(yan, false).expect("yan public");
+        assert!(!yan_public.callsign_or_role.contains("Dìzàng"));
+        assert!(!yan_public.callsign_or_role.contains("Ksitigarbha"));
+        assert!(!yan_public.callsign_or_role.contains("Whisper Net"));
+        assert!(yan_public.gm_secret_dossier.is_none());
     }
 }

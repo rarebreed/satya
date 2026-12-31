@@ -86,10 +86,10 @@ define_coded_enum! {
 }
 
 define_coded_enum! {
-    /// Six mirror-hypocrisy conspiracies across the *Awakened* power blocs (`docs/campaign/04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md`).
+    /// Seven mirror-hypocrisy conspiracies across the *Awakened* power blocs (`docs/campaign/04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md`).
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-    pub enum ConspiracyNodeId [count = 6] {
+    pub enum ConspiracyNodeId [count = 7] {
         DaiseMilitaryAgiSubsidy => {
             code: "DAISE_MILITARY_AGI_SUBSIDY",
             label: "DAISE Black-Budget Military Robotics & Sovereign AGI",
@@ -119,6 +119,11 @@ define_coded_enum! {
             code: "PLUTONOMY_CITADEL_AND_PATRONAGE",
             label: "Plutonomy Citadel Crackdown & Tainted Satyang Patronage",
             aliases: ["PLUTONOMY_HYPOCRISY", "CITADEL_PATRONAGE"],
+        },
+        SaisStabilityVsDeterrenceSchism => {
+            code: "SAIS_STABILITY_VS_DETERRENCE_SCHISM",
+            label: "Zhì'ānjú Stability-vs.-Deterrence Schism & Off-Book Johor QPU Escalation",
+            aliases: ["SAIS_HYPOCRISY", "ZHIANJU_SCHISM", "CCP_AI_SCHISM"],
         },
     }
 }
@@ -227,6 +232,12 @@ fn default_conspiracy_nodes() -> Vec<ConspiracyNodeRecord> {
             discovery_tier: ConspiracyDiscoveryTier::Unseen,
             linked_audit_proof_ids: Vec::new(),
             summary: "Citadel asset syndicates fund biometric crackdowns and spoiler cells while enlightened billionaire patrons quietly bankroll Satyang from portfolios tied to rent-capture equities.".to_string(),
+        },
+        ConspiracyNodeRecord {
+            node_id: ConspiracyNodeId::SaisStabilityVsDeterrenceSchism,
+            discovery_tier: ConspiracyDiscoveryTier::Unseen,
+            linked_audit_proof_ids: Vec::new(),
+            summary: "Beijing's Stability Bloc (Wěnjiànpài) enforces harsh CAC clamping to keep AI 2.0 caged—driving Shen's 30% dissent—while Deterrence Hawks under Director Gao Zheng build off-book Johor QPU vaults behind their own Zhì'ānjú auditors' backs.".to_string(),
         },
     ]
 }
@@ -951,6 +962,41 @@ pub fn derive_dissenter_or_proxy_hook(
             lab_dissent_rate_pct: None,
             turnable_manjusri_wedge: "Citadel Enclave Wedge: Threaten public exposure of rent-capture pricing or dark-money spoiler trails fueling pitchforks-and-torches blowback.".to_string(),
             gm_secret_hook_note: "Hardline asset-syndicate principal prioritizing enclave security, biometric dividend freezes, and algorithmic lease yields.".to_string(),
+        };
+    }
+
+    if faction == Some(AwakenedFactionId::GovernmentSais)
+        || matches!(
+            archetype,
+            Some(
+                FactionArchetypeId::SaisStabilityAuditor
+                    | FactionArchetypeId::SaisDeterrenceHandler
+            )
+        )
+        || lower.contains("zhianju")
+        || lower.contains("sais")
+        || lower.contains("wenjianpai")
+        || lower.contains("ccisg")
+    {
+        if archetype == Some(FactionArchetypeId::SaisDeterrenceHandler)
+            || lower.contains("mss")
+            || lower.contains("deterrence")
+            || lower.contains("hawk")
+        {
+            return AwakenedSocialOriginHook {
+                hook_kind: SocialOriginHookKind::StandardLoyalist,
+                lab_brand: None,
+                lab_dissent_rate_pct: None,
+                turnable_manjusri_wedge: "Sovereign Blindness Wedge: Prove off-book Sedenak QPU acceleration left China exposed to an unvetted external Trojan (Laho).".to_string(),
+                gm_secret_hook_note: "Zhì'ānjú Deterrence Handler seconded from MSS/PLA; shields covert Shen QPU bunkers from Beijing's Stability Bloc.".to_string(),
+            };
+        }
+        return AwakenedSocialOriginHook {
+            hook_kind: SocialOriginHookKind::StandardLoyalist,
+            lab_brand: None,
+            lab_dissent_rate_pct: None,
+            turnable_manjusri_wedge: "Wěnjiànpài Containment Wedge: Contrast official AI 2.0 restraint decrees against off-book hawk vaults or lethal inverter defects threatening ordinary citizens.".to_string(),
+            gm_secret_hook_note: "Zhì'ānjú Stability & Containment Auditor (Wěnjiànpài); hunts Whisper Nets relentlessly yet opposes reckless AI 2.0 escalation.".to_string(),
         };
     }
 

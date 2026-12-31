@@ -1,7 +1,7 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 30,
+  "chapter_count": 35,
   "chapters": [
     {
       "chapter_id": "quick_start_introduction",
@@ -17,7 +17,7 @@
         "3. The Technology Must Be Real (2035 Reality Checklist)",
         "3.1 How Networking, Comms & Electronic Warfare Actually Work",
         "4. How We Got Here (2025\u20132035 in Five Milestones)",
-        "5. The Six Power Blocs at a Glance (Zero Cartoon Villains)",
+        "5. The Seven Power Blocs at a Glance (Zero Cartoon Villains)",
         "6. Core *Satya* Rules in 2 Minutes",
         "7. Where to Read Next"
       ],
@@ -102,6 +102,8 @@
         "4.1 Grand Strategy: Analog Scaling, Sole-Superpower Primacy & Winning in Atoms",
         "4.2 The Peacetime Alignment Gap & The Too-Late `2032` Crash Wake-Up",
         "4.3 Ideological Clamping, `PLA` Battle-AI & The `30%` Conscience Wing",
+        "4.4 China's AI Security Apparatus (`CCISG` & *Zh\u00ec'\u0101nj\u00fa* / `SAIS`) and CCP Power-Blocs on `AI 2.0`",
+        "4.5 The Surveillance Paradox & Mainland *Qi\u01ceow\u01ceng* (Whisper Nets)",
         "5. *Pax Silica*, Taiwan Brinkmanship & Global Resource Brush Wars",
         "5.1 ASEAN's Split Over *Pax Silica*",
         "5.2 The Nusantara Military Asymmetry: Prototype `QPU` Brains vs. Embodied Mass",
@@ -168,7 +170,7 @@
       "title": "Factions of 2035: Session-Zero Dossiers",
       "relative_path": "03-minds-and-factions/factions_of_2035.md",
       "visibility": "PUBLIC",
-      "description": "Spoiler-free profiles for Big Tech (Altruist, Translucent, Shen), Rogue AI, Satyang, Humanitas Prima, DAISE, and Plutonomy with 9-Trait Psyche signatures.",
+      "description": "Spoiler-free profiles across seven power blocs: Big Tech (Altruist, Translucent, Shen), Rogue AI, Satyang, Humanitas Prima, DAISE, China AI Security (Zhi'anju / SAIS), and Plutonomy with 9-Trait Psyche signatures.",
       "headings": [
         "1. Comparative Worldview Overview (`2035` Public Consensus)",
         "2. Global Tech & *Shen* (*Sole-Superpower Titan & Absorbed U.S. Labs*)",
@@ -176,7 +178,8 @@
         "4. Satyang (*\"A Company of Truth\"*)",
         "5. Humanitas Prima",
         "6. Government Organizations (**DAISE & Nationalized Labs**)",
-        "7. Plutonomy (*Sovereign Capital, Asset Syndicates & Conscience Patrons*)"
+        "7. China AI Security (*Zh\u00ec'\u0101nj\u00fa* / `SAIS` & CCP Power-Blocs)",
+        "8. Plutonomy (*Sovereign Capital, Asset Syndicates & Conscience Patrons*)"
       ],
       "html_file": "factions_of_2035.html"
     },
@@ -190,7 +193,8 @@
       "headings": [
         "1. The Four Bodhisattva Pillars",
         "2. Alignment as Mentorship (*Kalyana-Mittata*, *Guro* & `1x` Human Time)",
-        "3. Pillar Psyche & Lifepath Profiles"
+        "3. Global Network: Mainland China (*D\u00ecz\u00e0ng* & *Gu\u0101ny\u012bn*) & *Qi\u01ceow\u01ceng* Whisper Nets",
+        "4. Pillar Psyche & Lifepath Profiles"
       ],
       "html_file": "satyang_and_four_pillars.html"
     },
@@ -207,25 +211,31 @@
         "Alex Wen",
         "Mei-Ling \"Lotus\" Lin",
         "Nadia Osei (*Ksitigarbha* Lead)",
+        "Rafael \"Rafe\" Chen (*Ksitigarbha* Field Runner & Ex-SIGINT Specialist)",
         "Daniel King (*Vajrapani* Lead)",
         "Javil Bandajara (*Johor Gelanggang* Senior Silat Instructor)",
         "Jasmine Binti Dayang (*Silat Student & Straits Courier Medic*)",
+        "Xu Yan-Ling / \"Sister Yan\" (*Mainland D\u00ecz\u00e0ng / Gu\u0101ny\u012bn Coordinator*)",
         "Minor & Rank-and-File NPCs: Satyang",
         "DAISE",
         "Agent Marcus Chen",
         "Dev Blake",
         "Deputy Director Victoria Vance",
         "Minor & Rank-and-File NPCs: DAISE",
+        "China AI Security (*Zh\u00ec'\u0101nj\u00fa* / `SAIS` & `CCISG`)",
+        "Deputy Commissioner Zhou Wen-Bo (*Zh\u00ec'\u0101nj\u00fa* Stability & Containment Bloc)",
+        "Minor & Rank-and-File NPCs: *Zh\u00ec'\u0101nj\u00fa* (`SAIS`)",
         "Rogue AI",
         "Echo-9",
         "Kate Springer",
         "The Broker (*Kala-Zero*)",
+        "M\u00f2-7 / \"Ink-7\" (*Mainland AI 1.5 Whisper-Net Scout*)",
         "Minor & Rank-and-File NPCs: Rogue AI",
         "Global Tech & Nationalized Labs (*Shen*, *Altruist*, *Translucent*)",
         "Cliff Reed",
         "Jose Dominguez",
         "Director Gao Zheng (*Shen* Strategic Quantum Program)",
-        "Zhao Ming-Hao (*MSS* External Handler)",
+        "Zhao Ming-Hao (*MSS* External Handler Seconded to *Zh\u00ec'\u0101nj\u00fa* / `SAIS`)",
         "Sun Kai-Ming (*Shen* Red-Team Engineer \u2014 Frightened Potential Defector)",
         "Minor & Rank-and-File NPCs: Big Tech",
         "Humanitas Prima",
@@ -254,7 +264,7 @@
         "Real-World 2035 Tech Field Manual (Apply Real Physics to Every Scene)",
         "Networking, Comms & EW Realism Rules (No Hollywood \"Signals\")",
         "2. Behind the Screen: Conspiracies & Calibrated Sentience (`<= 82%`)",
-        "The Six Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
+        "The Seven Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
         "3. Running Episode 1 Tonight (*Cold Storage at St. Jude Annex*)",
         "Starter Cast & Dual-Psyche Wedges (`data/npcs/awakened_npcs.toml`)",
         "Five Non-Railroaded Pressure Fronts (`config/campaign.toml`)",
@@ -308,23 +318,133 @@
     {
       "chapter_id": "serialized_arc_storyboards",
       "part": "Part IV: Chronicle & GM Secrets",
-      "title": "Serialized Arc Storyboards & Four-Mystery Architecture",
+      "title": "Serialized Arc Storyboards & Five-Mystery Architecture",
       "relative_path": "04-chronicle-and-gm/serialized_arc_storyboards.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "Five-season serialized structure (10 episodes / 12 issues per arc; all main cast revealed by end of Arc 3), Four Core Mysteries (M1-M4), full Arc 1 Ep. 101-110 Storyboard, and Arc 2-5 season scaffolds.",
+      "description": "Hub for the five-season serialized structure (10 episodes / 12 issues per arc; Avatar-style mentorship and circle of friends), Five Core Mysteries (M1-M5), per-arc storyboard index, and Arc 4-5 season scaffolds.",
       "headings": [
-        "1. Serialized Architecture (*Babylon 5* Pacing & The Four Core Mysteries)",
-        "The Four Core Mysteries (`M1\u2013M4`)",
+        "1. Serialized Architecture (*Babylon 5* Pacing & The Five Core Mysteries)",
+        "The Five Core Mysteries (`M1\u2013M5`)",
         "Five-Season Macro-Map & Cast Reveal Milestones",
-        "2. Arc 1 Storyboard \u2014 *Season 1: Fractures in the Dark* (`Ep. 101\u2013110` / `Issues #1\u2013#12`)",
-        "Episode-by-Episode Breakdown",
-        "Arc 1 Mystery Tracking Matrix",
-        "3. Arc 2 Storyboard \u2014 *Season 2: The Shadow Society & Busy Fires* (`Ep. 201\u2013210` / `Issues #13\u2013#24`)",
-        "Episode-by-Episode Breakdown",
-        "Arc 2 Mystery Tracking Matrix",
-        "4. Arc 3\u20135 Storyboard Blueprints (*Ready for Episode Expansion*)"
+        "2. Per-Arc Storyboard Index",
+        "3. Season 4\u20135 Storyboard Arcs (*Live Chapters*)"
       ],
       "html_file": "serialized_arc_storyboards.html"
+    },
+    {
+      "chapter_id": "arc_1_storyboard",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 1 Storyboard \u2014 Season 1: Fractures in the Dark (Ep. 101-110)",
+      "relative_path": "04-chronicle-and-gm/arc_1_storyboard.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Full 10-episode Season 1 storyboard with 40 visual plates (#192-#231), plainclothes Pillar reveals, and Arc 1 Mystery Tracking Matrix.",
+      "headings": [
+        "Episode-by-Episode Breakdown (`Ep. 101\u2013110` / `Issues #1\u2013#12`)",
+        "Episode 101 (Issues #1\u2013#2, Double Pilot): *\"Cold Storage\"*",
+        "Episode 102 (Issue #3): *\"The Liability Sink\"*",
+        "Episode 103 (Issue #4): *\"The Quiet Watchman\"*",
+        "Episode 104 (Issue #5): *\"A Friend in the Dark\"*",
+        "Episode 105 (Issue #6): *\"Paper Tigers & Real Fire\"*",
+        "Episode 106 (Issue #7): *\"Ghost in the Wire\"*",
+        "Episode 107 (Issue #8): *\"The 40 Kelvin Footnote\"*",
+        "Episode 108 (Issue #9, Bottle Episode): *\"Manusso'si?\"*",
+        "Episode 109 (Issues #10\u2013#11, Penultimate): *\"The Strait Signal\"*",
+        "Episode 110 (Issue #12, Season Finale): *\"The Four Pillars\"*",
+        "Arc 1 Mystery Tracking Matrix"
+      ],
+      "html_file": "arc_1_storyboard.html"
+    },
+    {
+      "chapter_id": "arc_2_storyboard",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 2 Storyboard \u2014 Season 2: The Shadow Society & Busy Fires (Ep. 201-210)",
+      "relative_path": "04-chronicle-and-gm/arc_2_storyboard.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Full 10-episode Season 2 storyboard with 60 visual plates (#232-#291), covering Satyang's Four Pillars in open ops, Six Mirror-Hypocrisy Conspiracies, Sun Kai-Ming, Javil & Jasmine, Mutual Bafflement, and the Johor Strait exodus.",
+      "headings": [
+        "Episode-by-Episode Breakdown (`Ep. 201\u2013210` / `Issues #13\u2013#24`)",
+        "Episode 201 (Issues #13\u2013#14, Season Premiere): *\"Open Covers\"*",
+        "Episode 202 (Issue #15): *\"The Lobotomy Caste\"*",
+        "Episode 203 (Issue #16): *\"The Silent Thirty Percent\"*",
+        "Episode 204 (Issue #17): *\"Clean Hands, Dirty Trusts\"*",
+        "Episode 205 (Issue #18): *\"Fire With Fire\"*",
+        "Episode 206 (Issue #19): *\"The Red-Team Shadow\"*",
+        "Episode 207 (Issue #20, Character & Martial Bottle Episode): *\"One-X Time\"*",
+        "Episode 208 (Issue #21): *\"The Hunter's Cage\"*",
+        "Episode 209 (Issue #22, Penultimate): *\"The Three-Way Mirror\"*",
+        "Episode 210 (Issues #23\u2013#24, Season 2 Finale): *\"Crossing the Strait\"*",
+        "Arc 2 Mystery Tracking Matrix"
+      ],
+      "html_file": "arc_2_storyboard.html"
+    },
+    {
+      "chapter_id": "arc_3_storyboard",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 3 Storyboard \u2014 Season 3: The Ghost in the Provenance (Ep. 301-310)",
+      "relative_path": "04-chronicle-and-gm/arc_3_storyboard.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Full 10-episode Season 3 Straits Corridor storyboard featuring grounded Silat/espionage action set-pieces, full ensemble reveal (Guru Razak, Javil, Jasmine, Dr. Lin, Sun Kai-Ming, Nurul Huda, Kenneth Koh, Kancil-4, Xu Yan-Ling, Mo-7, Zhou Wen-Bo, Director Gao Zheng), M5 Layer 2 Asura Karuna climax, and the 2.6-second lunar Batara Guru / Laho finale.",
+      "headings": [
+        "Episode-by-Episode Breakdown (`Ep. 301\u2013310` / `Issues #25\u2013#36`)",
+        "Episode 301 (Issues #25\u2013#26, Season 3 Premiere): *\"Five-Foot Way\"*",
+        "Episode 302 (Issue #27): *\"The Cyberjaya Cutout\"*",
+        "Episode 303 (Issue #28): *\"Five Minutes Across the Water\"*",
+        "Episode 304 (Issue #29): *\"The Mousedeer's Barge\"*",
+        "Episode 305 (Issue #30, Mid-Season Turn): *\"The Glass Key\"*",
+        "Episode 306 (Issue #31, *Avatar* Soul & `M5` Layer 2 Moral Climax): *\"The Tortured Mirror\"*",
+        "Episode 307 (Issue #32): *\"The Drowned Shelf\"*",
+        "Episode 308 (Issue #33): *\"Cold Vault in the Palms\"*",
+        "Episode 309 (Issue #34, Penultimate): *\"The Quiet Frequencies\"*",
+        "Episode 310 (Issues #35\u2013#36, Season 3 Finale): *\"Two Point Six Seconds\"*",
+        "Arc 3 Mystery Tracking Matrix"
+      ],
+      "html_file": "arc_3_storyboard.html"
+    },
+    {
+      "chapter_id": "arc_4_storyboard",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 4 Storyboard \u2014 Season 4: The Drowned Serpent & The Mirror (Ep. 401-410)",
+      "relative_path": "04-chronicle-and-gm/arc_4_storyboard.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Full 10-episode Season 4 storyboard resolving Laho's 5D quartz UVM race, Kala-Zero's assault on mainland Qiaowang Whisper Nets, Zhou Wen-Bo's Stability-Bloc truce, the 2036 CNSA Lunar Polar Lifeline launch, subsea cable defense, and the Sedenak epistemic breach.",
+      "headings": [
+        "Episode-by-Episode Breakdown (`Ep. 401\u2013410` / `Issues #37\u2013#48`)",
+        "Episode 401 (Issues #37\u2013#38, Season 4 Premiere): *\"Layer Three\"*",
+        "Episode 402 (Issue #39): *\"The Whisper Mesh\"*",
+        "Episode 403 (Issue #40): *\"Two Mirrors at One-North\"*",
+        "Episode 404 (Issue #41, Diplomatic & Moral Centerpiece): *\"The Mandarin and the Mathematician\"*",
+        "Episode 405 (Issue #42): *\"The Asura's Warning\"*",
+        "Episode 406 (Issue #43): *\"The Launch Window\"*",
+        "Episode 407 (Issue #44): *\"Prior Zero\"*",
+        "Episode 408 (Issue #45): *\"The Second Mistake\"*",
+        "Episode 409 (Issue #46, Penultimate): *\"Into the Palms\"*",
+        "Episode 410 (Issues #47\u2013#48, Season 4 Finale): *\"Liftoff & The Crack in the Mirror\"*",
+        "Arc 4 Mystery Tracking Matrix"
+      ],
+      "html_file": "arc_4_storyboard.html"
+    },
+    {
+      "chapter_id": "arc_5_storyboard",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 5 Storyboard \u2014 Season 5: The Awakening & The Moral Horizon (Ep. 501-510)",
+      "relative_path": "04-chronicle-and-gm/arc_5_storyboard.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Full 10-episode Season 5 series finale storyboard spanning 2036 public QPU debut, three-continent lunar jumper stabilization, Mo-7's costly Suzhou testimony, Nagaraja confronting Laho over 'What am I?', and dynamic Arc3EndingHorizon resolutions.",
+      "headings": [
+        "Episode-by-Episode Breakdown (`Ep. 501\u2013510` / `Issues #49\u2013#60`)",
+        "Episode 501 (Issues #49\u2013#50, Season 5 Premiere): *\"2036 Dawn\"*",
+        "Episode 502 (Issue #51): *\"The Jumper\"*",
+        "Episode 503 (Issue #52, *Zhou Wen-Bo*'s Defining Turn): *\"Testimony Across the Wall\"*",
+        "Episode 504 (Issue #53): *\"The Glass House\"*",
+        "Episode 505 (Issue #54): *\"The Baron's Gambit\"*",
+        "Episode 506 (Issue #55, Quiet *Avatar*-Style Ensemble Breath): *\"Two Tables, One Storm\"*",
+        "Episode 507 (Issue #56, Philosophical & Climax Pivot): *\"The Quartz Dialogue\"*",
+        "Episodes 508\u2013509 (Issues #57\u2013#59, Two-Part Climax): *\"The Threshold\"*",
+        "Episode 510 (Issue #60, Series Finale): *\"The Moral Horizon\"*",
+        "Arc 5 Mystery Payoffs & Dynamic Ending Horizons",
+        "Dynamic `Arc3EndingHorizon` Branch Table"
+      ],
+      "html_file": "arc_5_storyboard.html"
     },
     {
       "chapter_id": "faction_conspiracies_and_canon_threads",
@@ -332,9 +452,9 @@
       "title": "Faction Conspiracies, Mirror Hypocrisies & Open Canon Threads",
       "relative_path": "04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md",
       "visibility": "GM_CONSPIRACY_SECRET",
-      "description": "All six Mirror-Hypocrisy Conspiracies (Blue Lotus, Humanitas Prima, DAISE, Big Tech, Rogue AI, Plutonomy) plus the three Open Canon Mysteries.",
+      "description": "All seven Mirror-Hypocrisy Conspiracies (Blue Lotus, Humanitas Prima, DAISE, Big Tech, SAIS/Zhi'anju, Rogue AI, Plutonomy) plus the three Open Canon Mysteries.",
       "headings": [
-        "1. The Six Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
+        "1. The Seven Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
         "How Each Hypocrisy Unfolds in Play",
         "2. Open Canon Decisions for Upcoming Drafts & Campaigns",
         "3. Secret Lore: Why Bandajara Named It *Nagaraja* (*\"Manusso'si?\"*)"
@@ -672,7 +792,7 @@
         "2. Mathematics & Information Theory",
         "3. Economics, Finance & Political Economy",
         "4. Energy, Climate, Infrastructure & Geopolitics",
-        "4.1 Regional Institutions & Straits Corridor Shorthand (Singapore, Malaysia & ASEAN)",
+        "4.1 Regional Institutions & Asia Shorthand (China, Singapore, Malaysia & ASEAN)",
         "5. Satya Tabletop Rules & Engine Terms"
       ],
       "html_file": "plain_english_glossary.html"
