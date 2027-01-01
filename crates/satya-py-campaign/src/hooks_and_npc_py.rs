@@ -325,7 +325,7 @@ mod tests {
             let sheets = PyList::new(py, [&char_obj]).unwrap().into_any();
             let ctx = PyString::new(
                 py,
-                r#"{"location":"St. Jude Clinic","sector_preset":"hospital"}"#,
+                r#"{"location":"Guanyin Community Clinic","sector_preset":"community_clinic_annex"}"#,
             )
             .into_any();
             let hooks =

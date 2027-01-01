@@ -35,6 +35,7 @@ def test_awakened_default_preset_and_infer_sector_preset_mappings() -> None:
         assert pack["default_sector_preset"] == "community_clinic_annex"
 
         assert infer_sector_preset("Triage Annex") == "community_clinic_annex"
+        assert infer_sector_preset("Guanyin Community Clinic") == "community_clinic_annex"
         assert infer_sector_preset("St. Jude Community Clinic") == "community_clinic_annex"
         assert infer_sector_preset("Corporate Server Bunker") == "corporate_server_bunker"
         assert infer_sector_preset("Satyang Safehouse") == "satyang_safehouse"
@@ -54,7 +55,7 @@ def test_awakened_four_presets_generate_continue_and_bridge_tools() -> None:
     sid = f"wave5-gm-{uuid.uuid4().hex[:6]}"
     try:
         for theme_name, expected_preset in (
-            ("St. Jude Community Clinic Annex", "community_clinic_annex"),
+            ("Guanyin Community Clinic Annex", "community_clinic_annex"),
             ("Corporate Server Bunker QPU Hall", "corporate_server_bunker"),
             ("Satyang Safehouse Relay Cellar", "satyang_safehouse"),
             ("Brownout Logistics Depot", "brownout_logistics_depot"),

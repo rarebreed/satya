@@ -244,7 +244,7 @@ define_coded_enum! {
             code: "community_clinic_annex",
             label: "Community Clinic Annex (2035)",
             subtitle: "2035 mutual-aid clinic (1F triage & B1 cold-storage Faraday vault) with service alley and transformer pad",
-            aliases: ["st_jude", "st_jude_annex", "clinic_annex", "mutual_aid_clinic"],
+            aliases: ["guanyin", "guanyin_clinic", "guanyin_community_clinic", "guanyin_annex", "clinic_annex", "mutual_aid_clinic", "st_jude", "st_jude_annex"],
         },
         CorporateServerBunker => {
             code: "corporate_server_bunker",

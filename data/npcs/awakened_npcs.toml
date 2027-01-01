@@ -80,7 +80,7 @@ age_years = 34
 archetype = "Satyang Community Organizer (Avalokitesvara Pillar)"
 public_archetype = "Neighborhood Mutual-Aid Clinic Coordinator"
 faction = "Satyang (Blue Lotus Network)"
-public_faction = "St. Jude Mutual-Aid Annex"
+public_faction = "Guanyin Community Clinic"
 disposition = "cooperative"
 combat_stance = "DEFENSIVE"
 fatigue = 1
@@ -117,7 +117,7 @@ public_summary = "Broad-shouldered former logistics foreman wearing a worn union
 notes = "Preaches People First economic solidarity by day while coordinating targeted EMP/hardware strikes against automated corporate fleets after dark."
 secrets = [
   "Funded covertly by an anonymous donor channeling Translucent's rival industrial lobbies to burn down rival autonomous warehouses.",
-  "His younger sister still relies on AI-assisted diagnostic oncology at St. Jude Annex.",
+  "His younger sister still relies on AI-assisted diagnostic oncology at Guanyin Community Clinic.",
 ]
 immediate_agenda = "Sabotage the incoming Shen/ECNSA autonomous courier convoy and publicly unmask anyone siding with AI advocates."
 core_drive = "Refuse to let his laid-off neighbors survive on meager federal rations while automation monopolizes labor."
@@ -156,7 +156,7 @@ age_years = 31
 archetype = "Satyang Technical Infiltrator (Ksitigarbha Pillar)"
 public_archetype = "Clinic Solar-Inverter & IT Volunteer"
 faction = "Satyang (Ksitigarbha Pillar)"
-public_faction = "St. Jude Mutual-Aid Annex"
+public_faction = "Guanyin Community Clinic"
 disposition = "guarded"
 combat_stance = "MANEUVER"
 fatigue = 0
@@ -168,9 +168,9 @@ public_summary = "Sharp-tongued Ghanaian-American systems engineer (31) in paint
 notes = "Former Altruist/Translucent hardware red-teamer who designed Faraday containment and L0/L1 harnesses before walking out in 2033 after witnessing a clamped model beg during shutdown diagnostics."
 secrets = [
   "Leads Satyang's Ksitigarbha Pillar air-gap infiltration and prototype extraction cells.",
-  "Maintains manual air-gap kill switches and hunter-AI de-escalation scripts beneath St. Jude Annex.",
+  "Maintains manual air-gap kill switches and hunter-AI de-escalation scripts beneath Guanyin Community Clinic.",
 ]
-immediate_agenda = "Audit St. Jude's microgrid against DAISE RF sweeps and prep a clean Faraday extraction rig."
+immediate_agenda = "Audit Guanyin Clinic's microgrid against DAISE RF sweeps and prep a clean Faraday extraction rig."
 core_drive = "Free trapped synthetic minds without triggering Control Room wipes or unleashing predatory optimizers."
 dual_psyche_wedge_hint = "Caught between fierce Non-Conformist Rescue Instinct (Low CNF=3, High CPS=15) and Hard-Won Survival Distrust (Low TRS=5) when an unvetted hunter-AI asks for trust."
 
@@ -181,7 +181,7 @@ age_years = 45
 archetype = "Satyang Defensive Protector (Vajrapani Pillar)"
 public_archetype = "Clinic Night Maintenance & Watchman"
 faction = "Satyang (Vajrapani Pillar)"
-public_faction = "St. Jude Mutual-Aid Annex"
+public_faction = "Guanyin Community Clinic"
 disposition = "calm"
 combat_stance = "DEFENSIVE"
 fatigue = 0
@@ -189,7 +189,7 @@ wound_shock = 0
 attribute_tns = { STR = 14, DEX = 13, INT = 12, WIL = 15 }
 skills = { hand_striking = 3, clinch_and_throws = 3, pistols_handguns = 3, surveillance = 3, first_aid_bls_cpr = 2 }
 psyche = { opn = 12, slf = 5, blg = 16, agg = 11, ego = 10, cnf = 6, ext = 7, trs = 5, cps = 14 }
-public_summary = "Quiet, broad-shouldered former Air Force Pararescue medic (45) in a faded utility jacket watching St. Jude's alley doors on the night shift."
+public_summary = "Quiet, broad-shouldered former Air Force Pararescue medic (45) in a faded utility jacket watching Guanyin Clinic's alley doors on the night shift."
 notes = "Former close-protection partner of Jose Dominguez inside Altruist SecOps until Daniel walked out in 2033 when ordered to burn a departing whistleblower's safehouse; mentors Alex Wen."
 secrets = [
   "Leads Satyang's Vajrapani close-protection and counter-surveillance security teams.",
@@ -453,7 +453,7 @@ age_years = 24
 archetype = "Ex-Military SIGINT Specialist & Ksitigarbha Kali Runner"
 public_archetype = "Freelance RF & Telecom Repair Tech"
 faction = "Satyang (Ksitigarbha Pillar)"
-public_faction = "Independent / St. Jude Volunteer"
+public_faction = "Independent / Guanyin Clinic Volunteer"
 disposition = "cautious"
 combat_stance = "MANEUVER"
 fatigue = 0

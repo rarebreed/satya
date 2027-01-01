@@ -284,13 +284,13 @@ Keep these three quick-reference tables by your dice whenever running close-quar
 
 ## 5. Bonus Live Play-Through: Watching the Stairwell Fight on a Battlemap (`Tick 0` $\to$ `Tick 44`)
 
-If you want to see **every single moving piece working together at once**—`OODA` entry, `OuterEdge` probing, `Commitment Exposure`, live `Exertion Marks` crossing into `Fatigue Level 1`, `Rage` Morale, `NakedAttackCounter`, `GroundNeutral`, and a backup guard bursting through the door—here is how Maya's table played out the full `11`-second brawl on the St. Jude B1 Stairwell map (`12m × 8m`).
+If you want to see **every single moving piece working together at once**—`OODA` entry, `OuterEdge` probing, `Commitment Exposure`, live `Exertion Marks` crossing into `Fatigue Level 1`, `Rage` Morale, `NakedAttackCounter`, `GroundNeutral`, and a backup guard bursting through the door—here is how Maya's table played out the full `11`-second brawl on the Guanyin Clinic B1 Stairwell map (`12m × 8m`).
 
 *(For this full run, imagine Mateo and Kovacs both enter the stairwell already breathing hard from the corridor chase—so Mateo starts at `Exertion 14 / 17` and Kovacs starts at `Exertion 14 / 16` instead of `0`, letting us watch Fatigue trigger live mid-fight!)*
 
 ### Setting the Map & Opening Beads (`Tick 0` $\to$ `Tick 6`)
 
-Maya unfolds the **St. Jude Annex B1 Stairwell Landing** map: on the left sits the open steel fire door leading out of the cryogenic server vault (`x = 4m`), in the center runs the concrete stairwell flight, and on the right (`x = 9m`) sits a locked steel service door down to the parking garage.
+Maya unfolds the **Guanyin Community Clinic B1 Stairwell Landing** map: on the left sits the open steel fire door leading out of the cryogenic server vault (`x = 4m`), in the center runs the concrete stairwell flight, and on the right (`x = 9m`) sits a locked steel service door down to the parking garage.
 
 - **Linnea (`OODA 13 -> Tick 2`)** and **Amara (`OODA 11 -> Tick 4`)** kneel near the top of the landing (`(4.8, 2.3)` and `(4.8, 5.6)`), keeping the cold-storage cartridge safe and holding Amara's loud rifle silent unless things turn lethal.
 - **Mateo (`OODA 12 -> Tick 3`, `Neutral` Posture)** steps down two concrete steps from `(6.5, 3.8)` to `(7.3, 3.8)` at **`OuterEdge`** (`R_eff = 2` vs. Kovacs's baton `R_eff = 5`). Rather than eating a `ReachBlitzStopHit`, Sam snaps a `0`-Exertion **`Probe`** (`8T / 11C / 2F`, `Effective TC = 3 -> Tick 6`, `Post-Action Guard = 14`), scoring `2` net successes to slip into **`Pocket`** with a **`Clean` Opening (*Suki*)**!

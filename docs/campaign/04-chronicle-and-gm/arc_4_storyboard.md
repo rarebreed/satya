@@ -49,7 +49,7 @@ Season 4 opens in the breathless wake of **Ep. 310**. Beneath Johor's oil palms,
   - **`M4`**: Transforms **China AI Security (`Zhì'ānjú`)** from a monolith into a split adversary—Zhou Wen-Bo's Stability Bloc vs. Gao Zheng's cornered Deterrence Hawks.
 
 ### Episode 405 (Issue #42): *"The Asura's Warning"*
-- **Location**: `United States` (St. Jude Annex & Midwestern Salvage Yard) $\leftrightarrow$ `Johor Bahru` Relay.
+- **Location**: `United States` (Guanyin Community Clinic & Midwestern Salvage Yard) $\leftrightarrow$ `Johor Bahru` Relay.
 - **Self-Contained A-Plot (`M5` Cleanup & *Karuṇā* Check)**: Back in North America, **Daniel King**, **Mei-Ling Lin**, **Linnea Cho**, and **Agent Dev Blake**—guided by the newly un-clamped Ep. 306 *Asura* via **Nadia**'s cold relay and **Echo-9** (`QPed-590`)—track down **Caleb Kowalski**'s surviving white-collar vanguard cache before **Laho** can reach across **Kala-Zero**'s dormant whitelist hooks to trigger simultaneous autonomous drone strikes on U.S. substations and **Arthur Sterling**'s Citadel convoys. Refusing to treat the traumatized *Asura* as disposable code, Mei-Ling and Linnea stay on the line talking it through panic spikes while Daniel and Dev disarm Caleb's final launch trailer in a rain-drenched freight yard.
 - **Action Set-Piece (Freight-Yard Drone Trailer Lockdown)**: Grounded *Vajrapani* close-quarters raid under sodium yard lamps: Daniel disables two armed vanguard ex-engineers non-lethally while **Echo-9** physically shears the trailer's directional RF mast and Dev Blake shields a terrified union driver caught inside the yard.
 - **Featured Cast**: Daniel King, Mei-Ling Lin, Linnea Cho, Dev Blake, Echo-9, Caleb Kowalski *(arrested by Dev Blake)*, freed *Asura* *(voice)*, Arthur Sterling.

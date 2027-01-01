@@ -119,7 +119,7 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                         # 2. Lobby Create Campaign & Session Step 3
                         page.locator('#campaign-list-pane button:has-text("+ Create New Campaign")').click()
                         page.locator("#lobby-step-2").wait_for(state="visible", timeout=10_000)
-                        page.locator("#campaign-title-input").fill("St. Jude Cold Storage")
+                        page.locator("#campaign-title-input").fill("Guanyin Cold Storage")
                         page.locator("#campaign-desc-input").fill(
                             "Arc 1 grounded 2035 investigation in Satya: Awakened."
                         )
@@ -127,13 +127,13 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                         page.locator("#lobby-step-3").wait_for(state="visible", timeout=10_000)
 
                         page.locator("#session-title-input").fill("Ep. 1: Sub-Basement Sweep")
-                        page.locator("#session-password-input").fill("st-jude-2035")
+                        page.locator("#session-password-input").fill("guanyin-2035")
                         page.locator("#session-mode-select").select_option("TTRPG_SOLO_AI_GM")
                         page.locator("#session-role-select").select_option("SOLO_GM")
                         details = page.locator("#lobby-advanced-details")
                         if details.get_attribute("open") is None:
                             details.locator("summary").click()
-                        page.locator("#session-id-input").fill("st-jude-ep1")
+                        page.locator("#session-id-input").fill("guanyin-ep1")
                         page.wait_for_timeout(250)
 
                         p = out_dir / "02_lobby_create_session.png"
@@ -200,7 +200,7 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                         )
                         page.locator("#lobby-step-3").wait_for(state="visible", timeout=10_000)
                         page.locator("#session-title-input").fill("Table Chat Demo")
-                        page.locator("#session-password-input").fill("st-jude-2035")
+                        page.locator("#session-password-input").fill("guanyin-2035")
                         page.locator("#session-mode-select").select_option("TTRPG")
                         page.locator("#session-role-select").select_option("GM")
                         page.locator("#btn-lobby-create-submit").click()
@@ -220,8 +220,8 @@ def capture_all_manual_screenshots(output_dir: Path | None = None) -> list[Path]
                         _capture_locator_png(page.locator("#chat-card"), p)
                         saved.append(p)
 
-                        # Rejoin st-jude-ep1 Solo Co-GM session for the remaining captures
-                        page.evaluate("() => window.satyaResumeSelectedSession('st-jude-ep1', true)")
+                        # Rejoin guanyin-ep1 Solo Co-GM session for the remaining captures
+                        page.evaluate("() => window.satyaResumeSelectedSession('guanyin-ep1', true)")
                         page.wait_for_timeout(600)
 
                         # 6. Task Resolution & Action Pool Drawer (uncapped height so Triad + Roll button show cleanly)

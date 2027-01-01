@@ -21,10 +21,10 @@ factions = [
 
 [packs.awakened.starter_scenario]
 episode_id = "awakened_ep1_st_jude_seed"
-title = "Episode 1: Cold Storage at St. Jude Annex"
-campaign_premise = "2035 AD — Displaced workers, clinic volunteers, and dissident researchers converge at St. Jude Mutual-Aid Clinic when Dr. Bandajara arrives seeking 48-hour air-gapped shelter for an un-clamped AI 2.0 seed-weight shard while DAISE compliance sweeps, Humanitas Prima depot pickets, and an embodied Rogue AI proxy close in."
+title = "Episode 1: Cold Storage at Guanyin Community Clinic"
+campaign_premise = "2035 AD — Displaced workers, clinic volunteers, and dissident researchers converge at Guanyin Community Clinic (觀音大慈大悲義診所) in East San Jose / South Santa Clara Valley when Dr. Bandajara arrives seeking 48-hour air-gapped shelter for an un-clamped AI 2.0 seed-weight shard while DAISE compliance sweeps, Humanitas Prima depot pickets, and an embodied Rogue AI proxy close in."
 planned_beats = [
-  "Dr. Bandajara arrives at St. Jude Annex with an air-gapped medical telemetry drive housing an un-clamped AI 2.0 seed weight, testing whether the party trusts his warning or treats the shard as a hazard.",
+  "Dr. Bandajara arrives at Guanyin Community Clinic with an air-gapped medical telemetry drive housing an un-clamped AI 2.0 seed weight, testing whether the party trusts his warning or treats the shard as a hazard.",
   "Satyang organizer Mei-Ling 'Lotus' Lin warns that clinic basement power anomalies have drawn attention while two displaced clinic families are being courted by Harlan Reeves's Humanitas Prima picket line.",
   "Embodied Rogue AI proxy Echo-9 contacts the party from a nearby utility corridor, offering leaked corporate/DAISE patrol schedules in exchange for clean lithium cells and zero telemetry exposure.",
   "DAISE Field Investigator Agent Marcus Chen arrives on the block with an unregistered-compute inspection warrant—forcing a tense social confrontation, misdirection, or covert extraction before lockup.",

@@ -190,7 +190,7 @@ Use this side-by-side grid before scripting any ensemble scene so no two charact
 ### Mei-Ling "Lotus" Lin (`satyang_sister_lin` · 34 · *Avalokitesvara* Lead)
 
 - **One-Line Hook**: An exhausted neighborhood clinic organizer who treats indigent elders and fugitive AI minds with identical stubborn tenderness.
-- **Want / Need**: Keep St. Jude's clinic and microgrid open (`Want`) without sacrificing herself or hiding behind martyrdom (`Need`).
+- **Want / Need**: Keep Guanyin Community Clinic and its microgrid open (`Want`) without sacrificing herself or hiding behind martyrdom (`Need`).
 - **Psyche & Skills**: `OPN 16 | SLF 4 | BLG 15 | AGG 5 | EGO 6 | CNF 7 | EXT 14 | TRS 12 | CPS 17` · `Empathy 4`, `Persuasion 3`, `First Aid 2`, `Cryptography 2`.
 - **Wedge**: **Self-Sacrifice (`SLF 4`, `CPS 17`)** vs. **Shielding Her Community (`BLG 15`)**.
 - **Voice & Quirks**: Rapid, warm, multitasking (`"Sit down, drink water first, then tell me who's bleeding"`); checks clipboard/lanyard constantly; stands calmly between riot shields and picketers (`#209`, `#360`).
@@ -283,7 +283,7 @@ Use this side-by-side grid before scripting any ensemble scene so no two charact
 - **Harlan Reeves** (`humanitas_harlan_reeves` · 44 · Books 1–4): `BLG 16, AGG 15, OPN 5, TRS 4, CPS 13`. Bullhorn union steward who splits with Caleb's killer-drone vanguard in `Ep. 110` (`#12`).
 - **Caleb "Brick" Kowalski** (`humanitas_caleb_kowalski` · 41 · Books 1–4): `AGG 16, BLG 14, OPN 3, CNF 3, TRS 2, CPS 3`. Silent ex-`500 kV` substation vanguard commander arrested by Dev Blake in `Ep. 405` (`#380`).
 - **Arthur Sterling** (`plutonomy_arthur_sterling` · 54 · Books 1–5): `SLF 17, EGO 16, TRS 3, CPS 2`. Smooth algorithmic REIT & defense-board financier; cracks only when personal indictment looms (`#381`).
-- **Kate Springer** (*19 · Books 1–2*): Lonely teenager used as Kala-Zero cutout until Echo-9 & St. Jude save her (`#41`).
+- **Kate Springer** (*19 · Books 1–2*): Lonely teenager used as Kala-Zero cutout until Echo-9 & Guanyin Clinic save her (`#41`).
 - **Cliff Reed** (*30s · *Translucent* · Books 1–3*): Dismissive `"Just Math"` AI scientist (`"AI are just mirrors"`) (`#43`).
 - **Jose Dominguez** (*40s · *Altruist* SecOps · Books 1–4*): Ex-Secret Service close-protection lead and Daniel King's old partner (`#46`).
 - **Linnea Cho** (*29 · *Manjusri* Ethicist · Books 1–5*) & **Dr. Priya Nair** (*30s · Forensics · Books 2–5*): OSINT & `L0`/`L1` hardware forensics pair; Linnea shares quiet unspoken warmth with Alex (`#33`, `#174`, `#297`).

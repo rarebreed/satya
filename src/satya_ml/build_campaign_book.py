@@ -141,7 +141,7 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     {
         "chapter_id": "episode_01_st_jude_annex",
         "part": "Part IV: Chronicle & GM Secrets",
-        "title": "Episode 1: Cold Storage at St. Jude Annex (Arc 1 Starter)",
+        "title": "Episode 1: Cold Storage at Guanyin Community Clinic (Arc 1 Starter)",
         "relative_path": "04-chronicle-and-gm/episode_01_st_jude_annex.md",
         "visibility": "GM_CONSPIRACY_SECRET",
         "description": "Standalone GM dossier for awakened_ep1_st_jude_seed: Arc 1 noir premise, 5 starter NPC Dual-Psyche wedges, 5 non-railroaded beats, and tradecraft notes.",
@@ -193,6 +193,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "relative_path": "04-chronicle-and-gm/arc_4_storyboard.md",
         "visibility": "GM_CONSPIRACY_SECRET",
         "description": "Full 10-episode Season 4 storyboard resolving Laho's 5D quartz UVM race, Kala-Zero's assault on mainland Qiaowang Whisper Nets, Zhou Wen-Bo's Stability-Bloc truce, the 2036 CNSA Lunar Polar Lifeline launch, subsea cable defense, and the Sedenak epistemic breach.",
+    },
+    {
+        "chapter_id": "arc_4_graphic_novel_script",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Arc 4 Graphic Novel Script — The Drowned Serpent & The Mirror (~308p OGN)",
+        "relative_path": "04-chronicle-and-gm/arc_4_graphic_novel_script.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Four-Movement Original Graphic Novel (~308 pages) adaptation of Arc 4 with full 10-page Movement I panel script, dual Style B/C visual prompts, and captions.",
     },
     {
         "chapter_id": "arc_5_storyboard",
@@ -426,6 +434,7 @@ def _rewrite_campaign_links(rendered_html: str, asset_base_url: str | None = Non
         extra_replacements=(
             ('href="../../ttrpg-examples/', 'href="../ttrpg-examples/'),
             ('href="../ttrpg-examples/', 'href="../ttrpg-examples/'),
+            ('href="../../graphic-novel/', 'href="../graphic-novel/'),
             ('href="../../../', 'href="../../'),
             ('src="/docs-assets/', f'src="{asset_prefix}'),
             ('src="../../assets/', f'src="{asset_prefix}'),

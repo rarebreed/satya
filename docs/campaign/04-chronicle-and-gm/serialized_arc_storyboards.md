@@ -2,7 +2,7 @@
 
 > [!CAUTION]
 > **GM Eyes Only (`GM_CONSPIRACY_SECRET`)**: Hub index for the **5-Season Serialized Architecture** (`10` episodes / `12` issues per arc), the **Five Core Mysteries (`M1–M5`)**, links to each standalone per-arc storyboard chapter ([Arc 1](arc_1_storyboard.md), [Arc 2](arc_2_storyboard.md), [Arc 3](arc_3_storyboard.md)), and **Arc 4–5** season scaffolds for *Awakened*. Players should not read this file before sitting down at the table.
-> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Prologue (Prequel)](../01-opening/prologue.md) · [Episode 1: St. Jude Annex](episode_01_st_jude_annex.md) · [Five-Arc Chronicle](five_arc_chronicle.md) · **Part IV:** *Serialized Arc Storyboards* · [Arc 1 Storyboard](arc_1_storyboard.md) · [Arc 2 Storyboard](arc_2_storyboard.md) · [Arc 3 Storyboard](arc_3_storyboard.md) · [Faction Conspiracies & Canon Threads](faction_conspiracies_and_canon_threads.md) · [Major & Minor Characters](major_and_minor_characters.md) · [Character Bible](character_bible.md)
+> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Prologue (Prequel)](../01-opening/prologue.md) · [Episode 1: Guanyin Community Clinic](episode_01_st_jude_annex.md) · [Five-Arc Chronicle](five_arc_chronicle.md) · **Part IV:** *Serialized Arc Storyboards* · [Arc 1 Storyboard](arc_1_storyboard.md) · [Arc 2 Storyboard](arc_2_storyboard.md) · [Arc 3 Storyboard](arc_3_storyboard.md) · [Faction Conspiracies & Canon Threads](faction_conspiracies_and_canon_threads.md) · [Major & Minor Characters](major_and_minor_characters.md) · [Character Bible](character_bible.md)
 
 ---
 

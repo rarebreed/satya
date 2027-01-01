@@ -101,7 +101,7 @@ def test_opp1_lifepath_hobbies_events_and_faction_wedges_in_hooks_and_director()
         assert norm_0.get("lifepath_config_json")
 
         manifest = compile_player_motivational_hooks(
-            party, pack_id="awakened", active_location="St. Jude Clinic"
+            party, pack_id="awakened", active_location="Guanyin Community Clinic"
         )
         categories = {str(h.get("category")) for h in manifest.get("hooks") or []}
         assert {"FACTION_WEDGE", "HOBBY_CONTACT", "FORMATIVE_ANCHOR"}.issubset(categories)
@@ -378,7 +378,7 @@ def test_opp4_auto_seeded_starter_and_faction_standing_trs_leverage() -> None:
         seeded = get_session_scenario_director(sid)
         assert seeded["auto_seeded_starter"] is True
         assert seeded["seeded_pack"] == "awakened"
-        assert "St. Jude" in seeded["campaign_premise"]
+        assert "Guanyin Community Clinic" in seeded["campaign_premise"]
         assert len(seeded["planned_beats"]) >= 3
 
         # Custom campaign_premise without seed_pack_starter clears auto-seeded beats

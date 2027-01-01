@@ -1,7 +1,7 @@
 # Core `2d20xN` Cascade & Always-Contested Task Resolution
 
 > **Rust Engine Implementation**: [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs) (`CascadeTaskParams`, `CarryMode`, `CascadeOutcomeKind`, `evaluate_satya_cascade_task`), [`crates/satya-engine-core/src/contested_cascade.rs`](../../../crates/satya-engine-core/src/contested_cascade.rs) (`ContestedCascadeTaskParams`, `GmResistanceMode`, `ContestedOutcomeKind`, `evaluate_contested_cascade_task`), [`crates/satya-engine-core/src/task_resolution.rs`](../../../crates/satya-engine-core/src/task_resolution.rs) (`TaskGateClass`, `ToolDependencyTier`, `ExtendedProjectClock`), and [`crates/satya-engine-character/src/walkthroughs.rs`](../../../crates/satya-engine-character/src/walkthroughs.rs) (`simulate_sarah_lockpicking_walkthrough`).  
-> **Guided Play Example**: See [Guide 02: Cascading `2d20` Dice, Fog of War & Always-Contested Tasks](../../ttrpg-examples/02-cascading-dice-and-tasks.md) for a step-by-step table walkthrough behind St. Jude Annex.
+> **Guided Play Example**: See [Guide 02: Cascading `2d20` Dice, Fog of War & Always-Contested Tasks](../../ttrpg-examples/02-cascading-dice-and-tasks.md) for a step-by-step table walkthrough behind Guanyin Community Clinic.
 
 Whenever a character performs an action with meaningful stakes and uncertainty that can influence the narrative or tactical situation, the Game Master (or the Satya AI Game Master via `ContestedCascadeTaskParams` and `evaluate_satya_cascade_task` in [`crates/satya-engine-core/src/dice_probabilities.rs`](../../../crates/satya-engine-core/src/dice_probabilities.rs)) calls for an **Always-Contested Task Resolution** roll.
 

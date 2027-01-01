@@ -227,4 +227,4 @@ Maya taps the three numbers beside **Heat** on her GM tracker:
 
 ---
 
-> **Next Step**: **[Guide 02: Cascading `2d20xN` Dice, Fog of War & Tasks](02-cascading-dice-and-tasks.md)** — The crew reaches the St. Jude Annex service door, and Sam rolls his first contested `2d20xN` cascade!
+> **Next Step**: **[Guide 02: Cascading `2d20xN` Dice, Fog of War & Tasks](02-cascading-dice-and-tasks.md)** — The crew reaches the Guanyin Community Clinic service door, and Sam rolls his first contested `2d20xN` cascade!

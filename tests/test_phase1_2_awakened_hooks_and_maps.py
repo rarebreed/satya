@@ -430,7 +430,7 @@ def test_phase2_python_ai_gm_9_psyche_factions_and_starter_scenario() -> None:
         assert norm["faction_id"] == "SATYANG"
         assert norm["faction_archetype"] == "SATYANG_MANJUSRI"
 
-        manifest = compile_player_motivational_hooks([norm], active_location="St. Jude Annex")
+        manifest = compile_player_motivational_hooks([norm], active_location="Guanyin Community Clinic")
         assert manifest["pack_id"] == "awakened"
         assert manifest["hooks"]
         linnea_prof = manifest["character_profiles"].get("pc-linnea") or {}
@@ -463,7 +463,7 @@ def test_phase2_python_ai_gm_9_psyche_factions_and_starter_scenario() -> None:
 
         # 3. Starter Scenario + Preface/Breakdown lore discovery
         starter = get_pack_starter_scenario("awakened")
-        assert "Cold Storage at St. Jude Annex" in starter["title"]
+        assert "Cold Storage at Guanyin Community Clinic" in starter["title"]
         assert len(starter["planned_beats"]) == 5
 
         cfg = configure_scenario_director.invoke(
@@ -473,7 +473,7 @@ def test_phase2_python_ai_gm_9_psyche_factions_and_starter_scenario() -> None:
                 "seed_pack_starter": True,
             }
         )
-        assert "St. Jude Mutual-Aid Clinic" in cfg["campaign_premise"]
+        assert "Guanyin Community Clinic" in cfg["campaign_premise"]
         assert len(cfg["planned_beats"]) == 5
 
         preface_hit = query_campaign_lore.invoke(

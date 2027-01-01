@@ -289,6 +289,8 @@ fn phase5_sector_preset_groups_and_aliases_roundtrip() {
         ("mall", SectorPreset::ShoppingMall),
         ("farm", SectorPreset::Farms),
         ("botanical", SectorPreset::BotanicalGarden),
+        ("guanyin", SectorPreset::CommunityClinicAnnex),
+        ("guanyin_clinic", SectorPreset::CommunityClinicAnnex),
         ("st_jude", SectorPreset::CommunityClinicAnnex),
         ("server_bunker", SectorPreset::CorporateServerBunker),
         ("safehouse", SectorPreset::SatyangSafehouse),

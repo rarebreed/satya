@@ -4,11 +4,11 @@
 
 ---
 
-## 1. Scene Opening: The Service Alley Behind St. Jude Annex
+## 1. Scene Opening: The Service Alley Behind Guanyin Community Clinic
 
-![Service Alley Behind St. Jude Annex — Mateo picking the loading-bay deadbolt under a dim amber sodium lamp while Linnea watches the alley corner and Amara checks the fire-escape ladder](../assets/159_st_jude_alley_brownout_lock_style_c.webp)
+![Service Alley Behind Guanyin Community Clinic — Mateo picking the loading-bay deadbolt under a dim amber sodium lamp while Linnea watches the alley corner and Amara checks the fire-escape ladder](../assets/159_st_jude_alley_brownout_lock_style_c.webp)
 
-Rain slicks the cracked asphalt behind the closed St. Jude Diagnostic Clinic Annex (`11:40 PM`, Seattle South End). A rolling grid brownout has knocked out the alley streetlights, leaving only the dull amber glow of a backup diesel generator behind a chain-link fence.
+Rain slicks the cracked asphalt behind the closed Guanyin Community Clinic (`11:40 PM`, East San Jose). A rolling grid brownout has knocked out the alley streetlights, leaving only the dull amber glow of a backup diesel generator behind a chain-link fence.
 
 Inside the annex basement sits a cold-storage diagnostic rack that *Satyang* suspects holds un-clamped AI patient logs—evidence that *Translucent* contractors quietly silenced before a federal inspection.
 
@@ -105,7 +105,7 @@ While Sam lines up his dice, here is what **Maya does privately behind her scree
 
 1. She decides how nasty the deadbolt actually is:
    - Standard commercial pin-tumbler (`Δ_ext = 0`).
-   - Wait—St. Jude Annex holds cold-storage medical/AI hardware, so it has a **hidden anti-pick security spool pin (`+2`)**, plus the rain-darkened alley gives zero overhead light (**`+2`**).
+   - Wait—Guanyin Clinic holds cold-storage medical/AI hardware, so it has a **hidden anti-pick security spool pin (`+2`)**, plus the rain-darkened alley gives zero overhead light (**`+2`**).
    - Total **Hidden External Difficulty**: **`Δ_ext = +4` (Challenging)**.
 2. She calculates her **Hidden GM Resistance Target ($\text{TN}_{GM}$)**:
    $$\text{TN}_{GM} = 21 - \Delta_{\text{ext}} = 21 - 4 = \mathbf{17}$$

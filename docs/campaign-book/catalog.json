@@ -1,7 +1,7 @@
 {
   "book_title": "Satya: Awakened (Earth 2035 AD) Campaign Compendium",
   "using_satya_py": true,
-  "chapter_count": 37,
+  "chapter_count": 38,
   "chapters": [
     {
       "chapter_id": "quick_start_introduction",
@@ -327,7 +327,7 @@
         "Networking, Comms & EW Realism Rules (No Hollywood \"Signals\")",
         "2. Behind the Screen: Conspiracies & Calibrated Sentience (`<= 82%`)",
         "The Seven Mirror-Hypocrisy Conspiracies (`ConspiracyNodeId`)",
-        "3. Running Episode 1 Tonight (*Cold Storage at St. Jude Annex*)",
+        "3. Running Episode 1 Tonight (*Cold Storage at Guanyin Community Clinic*)",
         "Starter Cast & Dual-Psyche Wedges (`data/npcs/awakened_npcs.toml`)",
         "Five Non-Railroaded Pressure Fronts (`config/campaign.toml`)",
         "4. Five-Arc Progression & Live World-State Levers",
@@ -338,13 +338,13 @@
     {
       "chapter_id": "episode_01_st_jude_annex",
       "part": "Part IV: Chronicle & GM Secrets",
-      "title": "Episode 1: Cold Storage at St. Jude Annex (Arc 1 Starter)",
+      "title": "Episode 1: Cold Storage at Guanyin Community Clinic (Arc 1 Starter)",
       "relative_path": "04-chronicle-and-gm/episode_01_st_jude_annex.md",
       "visibility": "GM_CONSPIRACY_SECRET",
       "description": "Standalone GM dossier for awakened_ep1_st_jude_seed: Arc 1 noir premise, 5 starter NPC Dual-Psyche wedges, 5 non-railroaded beats, and tradecraft notes.",
       "headings": [
         "1. Arc 1 Tone, Premise & Core Questions",
-        "2. Starter Scenario: *Cold Storage at St. Jude Annex* (`awakened_ep1_st_jude_seed`)",
+        "2. Starter Scenario: *Cold Storage at Guanyin Community Clinic* (`awakened_ep1_st_jude_seed`)",
         "Starter Cast & `9`-Trait Social Combat Wedges (`data/npcs/awakened_npcs.toml`)",
         "Five Non-Railroaded Scenario Beats (`config/campaign.toml`)",
         "3. Running *Awakened* at the Table (GM Craft & Mechanics)"
@@ -484,6 +484,31 @@
         "Arc 4 Mystery Tracking Matrix"
       ],
       "html_file": "arc_4_storyboard.html"
+    },
+    {
+      "chapter_id": "arc_4_graphic_novel_script",
+      "part": "Part IV: Chronicle & GM Secrets",
+      "title": "Arc 4 Graphic Novel Script \u2014 The Drowned Serpent & The Mirror (~308p OGN)",
+      "relative_path": "04-chronicle-and-gm/arc_4_graphic_novel_script.md",
+      "visibility": "GM_CONSPIRACY_SECRET",
+      "description": "Four-Movement Original Graphic Novel (~308 pages) adaptation of Arc 4 with full 10-page Movement I panel script, dual Style B/C visual prompts, and captions.",
+      "headings": [
+        "1. Why a ~308-Page Original Graphic Novel (OGN)?",
+        "Four-Movement Continuous Structure (`~308` Pages)",
+        "2. Interactive Web Reader & Style B vs. Style C Comparison",
+        "3. Pages 1\u201310 Script & Panel Breakdown",
+        "Page 1 \u2014 Solo Recto Opener (`full-splash`, `3:4`)",
+        "Page 2 \u2014 Verso / Spread 1L (`cinema-3tier`, `3 \u00d7 16:9`)",
+        "Page 3 \u2014 Recto / Spread 1R (`cinema-3tier`, `3 \u00d7 16:9`)",
+        "Page 4 \u2014 Verso / Spread 2L (`staggered-3`, `16:9`, `3:4`, `3:4`)",
+        "Page 5 \u2014 Recto / Spread 2R (`asymmetric-3`, `1:1`, `1:1`, `16:9`)",
+        "Page 6 \u2014 Verso / Spread 3L (`reveal-2tier`, `4:3`, `16:9`)",
+        "Page 7 \u2014 Recto / Spread 3R (`triad-cross`, `4:3`, `4:3`, `16:9`)",
+        "Page 8 \u2014 Verso / Spread 4L (`triad-cross`, `4:3`, `4:3`, `16:9`)",
+        "Page 9 \u2014 Recto / Spread 4R (`staggered-3`, `16:9`, `3:4`, `3:4`)",
+        "Page 10 \u2014 Verso Closing Hook (`noir-3build`, `16:9`, `4:3`, `4:3`)"
+      ],
+      "html_file": "arc_4_graphic_novel_script.html"
     },
     {
       "chapter_id": "arc_5_storyboard",

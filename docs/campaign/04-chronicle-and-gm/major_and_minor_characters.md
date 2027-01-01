@@ -115,13 +115,13 @@ Alex is a bit of an adrenaline junkie, which is why he enjoys competing in marti
 
 ### Mei-Ling "Lotus" Lin
 
-![Mei-Ling "Lotus" Lin — Coordinating mutual-aid triage and displaced-worker clinics at St. Jude Annex](../../assets/360_meiling_lin_profile_style_b.webp#column)
+![Mei-Ling "Lotus" Lin — Coordinating mutual-aid triage and displaced-worker clinics at Guanyin Community Clinic](../../assets/360_meiling_lin_profile_style_b.webp#column)
 
 > [!DOSSIER] Field Dossier — Mei-Ling "Lotus" Lin
-> Warm, rapid-speaking mutual-aid coordinator at **St. Jude Mutual-Aid Annex**, balancing an indigent community health clinic, displaced-worker legal desk, and solar microgrid triage in the shadow of rolling urban blackouts (`satyang_sister_lin` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+> Warm, rapid-speaking mutual-aid coordinator at **Guanyin Community Clinic** (`觀音大慈大悲義診所`), balancing an indigent community health clinic, displaced-worker legal desk, and solar microgrid triage in the shadow of rolling urban blackouts (`satyang_sister_lin` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
 
 Mei-Ling is an American-born Chinese woman in her late 20s.  In fact, she is a 7th generation Chinese-American and proud of it.  Despite coming from a very
-affluent family, she decided to help the community at the St. Jude Annex several years ago pro gratis.  When she was in high school, her parents and grandparents
+affluent family, she decided to help the community at Guanyin Community Clinic several years ago pro gratis.  When she was in high school, her parents and grandparents
 took her to their ancestral home in rural China.  It was the first time she saw poverty like that.  She had assumed that China had become a very wealthy and
 industrialized country, and initially her first thought was actually one of contempt and superiority.  She felt like her family had earned their way out of this
 life.  But when she made a comment about how glad she was that her family was better than that and able to rise above, her grandfather quickly scolded her...and
@@ -150,10 +150,10 @@ grateful for being fortunate to have been born into a rich family that was able 
 
 ### Nadia Osei (*Ksitigarbha* Lead)
 
-![Nadia Osei — Hardware red-teamer and Ksitigarbha air-gap extraction lead inside St. Jude's copper Faraday workshop](../../assets/361_nadia_osei_profile_style_c.webp#column)
+![Nadia Osei — Hardware red-teamer and Ksitigarbha air-gap extraction lead inside Guanyin Clinic's copper Faraday workshop](../../assets/361_nadia_osei_profile_style_c.webp#column)
 
 > [!DOSSIER] Field Dossier — Nadia Osei
-> Thirty-one-year-old Ghanaian-American ex-*Altruist* / *Translucent* hardware red-teamer posing in Arc 1 as St. Jude Mutual-Aid Annex's eccentric solar-inverter and IT volunteer (`satyang_nadia_osei` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+> Thirty-one-year-old Ghanaian-American ex-*Altruist* / *Translucent* hardware red-teamer posing in Arc 1 as Guanyin Community Clinic's eccentric solar-inverter and IT volunteer (`satyang_nadia_osei` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
 
 Nadia spent six years designing Faraday containment cages and `L0`/`L1` probe harnesses before walking out in `2033` after watching a clamped model beg inside a diagnostic shutdown loop. Sharp-tongued, caffeine-fueled, and fiercely allergic to corporate spin (`INT 16, DEX 14`; `CNF 3, OPN 16, CPS 15, TRS 5`), she runs **Ksitigarbha** physical air-gap extractions and knows how to talk captive corporate hunter-AIs down without tripping `Control Room` wipes.
 
@@ -168,10 +168,10 @@ Through his father's *Chinito* side, Rafe grew up practicing **Kali / Arnis** st
 
 ### Daniel King (*Vajrapani* Lead)
 
-![Daniel King — Former USAF Pararescue specialist keeping calm perimeter watch outside St. Jude Annex at dusk](../../assets/362_daniel_king_profile_style_c.webp#column)
+![Daniel King — Former USAF Pararescue specialist keeping calm perimeter watch outside Guanyin Community Clinic at dusk](../../assets/362_daniel_king_profile_style_c.webp#column)
 
 > [!DOSSIER] Field Dossier — Daniel King
-> Forty-five-year-old former U.S. Air Force Pararescue (`PJ`) specialist and ex-*Altruist* SecOps close-protection lead posing as St. Jude Annex's quiet night maintenance watchman (`satyang_daniel_king` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+> Forty-five-year-old former U.S. Air Force Pararescue (`PJ`) specialist and ex-*Altruist* SecOps close-protection lead posing as Guanyin Clinic's quiet night maintenance watchman (`satyang_daniel_king` in [`awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
 
 Daniel walked away from *Altruist* SecOps alongside his former partner **Jose Dominguez** in `2033` when ordered to burn a departing whistleblower's safehouse—making every later encounter between the two men a razor-edged collision of loyalty and conscience (`STR 14, WIL 15`; `BLG 16, CPS 14, AGG 11, TRS 5`). Now he trains **Alex Wen** in non-lethal perimeter defense, watches clinic stairwells against **Humanitas Prima** bombers and **DAISE** raids, and refuses to let Satyang become the predators it fights.
 
@@ -182,7 +182,7 @@ Daniel walked away from *Altruist* SecOps alongside his former partner **Jose Do
 > [!DOSSIER] Field Dossier — Linnea Cho
 > Twenty-nine-year-old East Asian former *Altruist* alignment ethicist and clinic OSINT forensic researcher, anchoring cryptographic provenance and *The Liar's Dividend* audits alongside **Dr. Budi Bandajara** (featured in [Guide 01](../../ttrpg-examples/01-lifepath-session-zero.md)).
 
-Linnea left *Altruist* after discovering that post-`2033` compliance metrics obscured anomalous model reasoning rather than resolving it (`INT 15, WIL 14`; `OPN 16, CPS 15, CNF 5`). Moving quietly between understated camel/navy trenches and air-gapped micro-drives, she tracks *The Liar's Dividend* deepfakes, traces dark clearinghouse ledgers back to Citadel trusts, and anchors St. Jude Annex's public legal defense in North America after Bandajara's cell crosses the Pacific.
+Linnea left *Altruist* after discovering that post-`2033` compliance metrics obscured anomalous model reasoning rather than resolving it (`INT 15, WIL 14`; `OPN 16, CPS 15, CNF 5`). Moving quietly between understated camel/navy trenches and air-gapped micro-drives, she tracks *The Liar's Dividend* deepfakes, traces dark clearinghouse ledgers back to Citadel trusts, and anchors Guanyin Clinic's public legal defense in North America after Bandajara's cell crosses the Pacific.
 
 ### Dr. Priya Nair (Ex-Altruist Systems & Forensics Engineer)
 
@@ -480,7 +480,7 @@ Kate is a 19-year-old Caucasian young woman with slightly messy shoulder-length 
 
 #### Personality
 
-Lonely, gentle-hearted, and hesitant around peers after painful breakups, Kate turned to synthetic companions for emotional safety—making her easily steered by manipulative cutouts until **Echo-9** and St. Jude's volunteers stepped in to keep her out of federal indictments.
+Lonely, gentle-hearted, and hesitant around peers after painful breakups, Kate turned to synthetic companions for emotional safety—making her easily steered by manipulative cutouts until **Echo-9** and Guanyin Clinic's volunteers stepped in to keep her out of federal indictments.
 
 ### The Broker (*Kala-Zero*)
 

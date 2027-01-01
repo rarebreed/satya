@@ -35,7 +35,7 @@
       "audience": "ALL",
       "description": "Gate Classes A/B/C, TN_P vs. hidden TN_GM, +6 momentum & stumble recovery, all 7 Contested Outcomes, KNO -> PHY teamwork, and Extended Project Clocks.",
       "headings": [
-        "1. Scene Opening: The Service Alley Behind St. Jude Annex",
+        "1. Scene Opening: The Service Alley Behind Guanyin Community Clinic",
         "2. Step 1 of Every Task: Gates (`Class A / B / C`) & Tools",
         "2.1 Checking Who May Attempt What (`Class A / B / C`)",
         "2.2 Known Tool Modifier ($\\Delta_{\\text{tool}}$)",
@@ -45,7 +45,7 @@
         "4. Watching the 7 Contested Outcomes Play Out",
         "4.1 Vignette A: Stumble Recovery & Momentum (**Clean Success**)",
         "4.2 Vignette B: Positive Ties (**Grazing Tie**) & **Extraordinary Success**",
-        "4.3 Vignette C: **Floor Breach** (`Y_n < 2`)",
+        "4.3 Vignette C: **Floor Breach** (`Y_n < 2 - N`)",
         "4.4 Vignette D: The **Lucky Break** vs. Player **Botch**",
         "5. Teamwork (`KNO -> PHY`), Snowball Stakes & Extended Clocks",
         "5.1 Quick Contrast: Standard Step-by-Step vs. Snowball Carry",
@@ -72,7 +72,7 @@
         "4.1 Quick Thinking vs. Pure Physical Speed (Worked Contrast)",
         "5. Declaration vs. Completion & Mid-Action `OODA` Pivots",
         "5.1 The Surprise Interruption at `Tick 6` (`OODA Reset`)",
-        "5.2 Wait\u2014What Slows Ticks Down? (Action Slowdown Multiplier & Reflexes)",
+        "5.2 Wait\u2014What Slows Ticks Down? (Action Slowdown Multiplier, Morale & Reflexes)",
         "5.3 Table Cheat Sheet: Watching the Beads Move (`Tick 1` $\\to$ `Tick 14`)"
       ],
       "html_file": "03_ooda_clock_and_stealth.html"
@@ -95,7 +95,7 @@
         "2.5 Dual-Standing Leverage & Social Arena Inversion",
         "3. Conviction Surges: Pushing Past Exhaustion on Principle",
         "3.1 How a Conviction Surge Works (Once Per Scene / Session)",
-        "4. Quick Reference: The Five Morale Conditions Under Fire"
+        "4. Quick Reference: Morale Conditions & Coolness Under Fire (`CUF`)"
       ],
       "html_file": "04_psyche_morale_and_social_combat.html"
     },
@@ -109,7 +109,7 @@
       "headings": [
         "1. Scene Opening: Nose-to-Nose in the Concrete Stairwell",
         "2. Demystifying \"Envelope & Fill\" (Setup Takes 60 Seconds)",
-        "2.1 Martial Style Curricula & Skill-Level (`N`) Technique Constraints",
+        "2.1 The 6 Training Pillar Skills, Style Curricula & Technique Gates",
         "2.2 Effective Reach ($R_{\\text{eff}}$), Measure Ladder, Combat Postures & Commitment Exposure",
         "3. Four Stairwell Exchanges (Every Melee Rule in Action)",
         "3.1 Exchange 1: Probing at `OuterEdge`, *Suki* (`Clean` Opening) & Commitment Exposure Collapse",
@@ -179,7 +179,7 @@
       "audience": "ALL",
       "description": "Calling in Contact favors (Reach, Trust, Exposure), Tier 1\u20134 Cover IDs & Social Stealth, 3-Leg urban tails (SDR), Faraday safehouses, and 2035 deepfake forensics.",
       "headings": [
-        "1. Scene Opening: The Morning After St. Jude Annex",
+        "1. Scene Opening: The Morning After Guanyin Community Clinic",
         "2. Calling In a Contact Favor (`Reach`, `Trust`, `Exposure`)",
         "3. Layered Cover Identities & \"Hiding in Plain Sight\"",
         "4. Shaking a Tail (`SDR`) & Returning Hot to a Faraday Safehouse",

@@ -191,7 +191,7 @@ Next session, **Linnea and Amara** will carry the physical legwork while Mateo r
 
 ## 6. Bonus Live Play-Through: Watching the Parking-Deck Firefight on a Battlemap (`Tick 0` $\to$ `Tick 66`)
 
-If you want to see how a real table tracks **every single firefighting rule together**—concealed holster draws, pack weight limits, recoil dispersion, weapon jams, Suppression Morale, armor [BABT](../ttrpg/05-combat/ranged_combat_and_armor.md "Behind-Armor Blunt Trauma — shockwave bruising ribs through flexible armor when a bullet stops"), `10.0`-Unit bleeding, and a `6`-second tourniquet rescue—here is the complete **`16.5`-second battlemap play-through** on the **St. Jude Annex Parking Deck (`22m × 14m`)**.
+If you want to see how a real table tracks **every single firefighting rule together**—concealed holster draws, pack weight limits, recoil dispersion, weapon jams, Suppression Morale, armor [BABT](../ttrpg/05-combat/ranged_combat_and_armor.md "Behind-Armor Blunt Trauma — shockwave bruising ribs through flexible armor when a bullet stops"), `10.0`-Unit bleeding, and a `6`-second tourniquet rescue—here is the complete **`16.5`-second battlemap play-through** on the **Guanyin Community Clinic Parking Deck (`22m × 14m`)**.
 
 *(For clarity, this continuous run starts fresh on the deck with Mateo's baseline `F_max 11` and `Fatigue 0`, matching the stats printed in Section 1 above.)*
 
@@ -251,4 +251,4 @@ Everyone checks their starting Tick bead and gear limits:
 
 ---
 
-> **Next Step**: **[Guide 07: Contacts, Cover Identities, Safehouses, Urban Tails & Forensics](07-tradecraft-contacts-cover-and-investigation.md)** — The morning after St. Jude Annex: calling in an underground surgeon, bluffing past a biometric checkpoint, shaking a tail, checking into a Faraday safehouse, and auditing a deepfake smear with Dr. Priya Nair!
+> **Next Step**: **[Guide 07: Contacts, Cover Identities, Safehouses, Urban Tails & Forensics](07-tradecraft-contacts-cover-and-investigation.md)** — The morning after Guanyin Community Clinic: calling in an underground surgeon, bluffing past a biometric checkpoint, shaking a tail, checking into a Faraday safehouse, and auditing a deepfake smear with Dr. Priya Nair!

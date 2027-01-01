@@ -1479,7 +1479,7 @@ async fn test_wave5_gm_only_surveillance_filter_and_passive_movement_whisper() {
 
     let seeded_map = GmMapUpdateRequest {
         map_id: "map-w5-surv".to_string(),
-        title: "St. Jude Clinic Annex".to_string(),
+        title: "Guanyin Community Clinic".to_string(),
         image_url: String::new(),
         grid_width: 12,
         grid_height: 10,

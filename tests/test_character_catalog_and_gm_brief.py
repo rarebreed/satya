@@ -372,7 +372,7 @@ def test_ai_player_graph_includes_spoiler_free_awakened_guardrails() -> None:
                 "trigger_event": {
                     "event_id": "ev-player-1",
                     "player_user_id": "u-mateo",
-                    "content": "You step into the alley behind St. Jude Annex.",
+                    "content": "You step into the alley behind Guanyin Community Clinic.",
                 },
             },
             config={"configurable": {"thread_id": f"{sid}:u-mateo"}},

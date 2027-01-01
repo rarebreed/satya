@@ -548,7 +548,7 @@ def test_compact_world_ledger_and_supervisor_message_decay() -> None:
                 "progress": 2,
                 "segments": 6,
                 "party_standing": -1,
-                "public_rumor": "Inspectors spotted near St. Jude Annex.",
+                "public_rumor": "Inspectors spotted near Guanyin Community Clinic.",
                 "gm_secret_agenda": "Seize un-clamped seed drive.",
             },
             {

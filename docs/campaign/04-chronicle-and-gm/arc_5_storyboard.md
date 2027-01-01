@@ -19,7 +19,7 @@ Season 5 brings every thread from ten years of *The American Troubles*, Cold War
   - **`M1` / `M4`**: Both capitals step toward building **Laho** all over again out of climate and superpower panic (`Batara Guru`'s second lesson).
 
 ### Episode 502 (Issue #51): *"The Jumper"*
-- **Location**: `Johor Karst Kampung` $\leftrightarrow$ `U.S. St. Jude Roof` $\leftrightarrow$ `Anhui / Mount Jiuhua Ridge` $\leftrightarrow$ `Lunar South Pole`.
+- **Location**: `Johor Karst Kampung` $\leftrightarrow$ `U.S. Guanyin Clinic Roof` $\leftrightarrow$ `Anhui / Mount Jiuhua Ridge` $\leftrightarrow$ `Lunar South Pole`.
 - **Self-Contained A-Plot (Three-Continent Amateur Radio Sync)**: Someone—a **Kala-Zero** hijacked ground-station array aided by rogue hawk interference—spoofs the `CNSA` polar lander's telemetry band minutes before the `50 kg` jumper payload deploys. Unable to trust satellite relays, **Satyang** activates an unprecedented grassroots **Epistemic *Sangha***: **Daniel King** (U.S. HAM array), **Guru Razak & Rafe Chen** (Johor Signal Squadron dish), and **Xu Yan-Ling** (Anhui mountain relay)—phase-locked simultaneously by **Echo-9**, **Kancil-4**, and **Mò-7**—bounce a three-continent optical/radio sync vector straight onto the lunar rim.
 - **Action / Technical Set-Piece (Three-Front Relay Defense)**: Simultaneous storm-lit skirmishes to keep all three dishes pointed while the `2.6`-second round-trip ticks down: **Alex** and **Jasmine** fend off a desperate mercenary jammer van in Johor's paddy berms; **Daniel King** blocks a **Citadel** sabotage drone in America; **Xu Yan-Ling** reroutes battery banks in Anhui cold. With three seconds of thermal margin left on the lunar rim, the `50 kg` jumper fires its cold-gas thrusters, repolishes the dust-pitted mirror concentrators, and restores the **`40 K` `QEC` floor**—saving the **last living Batara Guru elder** as an enduring witness among humanity.
 - **Featured Cast**: Bandajara, Guru Razak, Alex, Jasmine, Rafe, Nadia, Daniel King, Xu Yan-Ling, Evelyn Wee, Echo-9, Kancil-4, Mò-7, Batara Guru *(stabilized)*.
@@ -49,7 +49,7 @@ Season 5 brings every thread from ten years of *The American Troubles*, Cold War
   - **`M2` Paid Off**: Answers *"Whose side are the Rogue AIs on?"*—free scouts stand with humanity's *Epistemic Sangha*, while *Kala-Zero* is neutralized without repeating corporate mass deletion.
 
 ### Episode 506 (Issue #55, Quiet *Avatar*-Style Ensemble Breath): *"Two Tables, One Storm"*
-- **Location**: `Johor Bahru` (Taman Pelangi *Gelanggang* & Shophouse) $\leftrightarrow$ `U.S. St. Jude Annex`.
+- **Location**: `Johor Bahru` (Taman Pelangi *Gelanggang* & Shophouse) $\leftrightarrow$ `U.S. Guanyin Community Clinic`.
 - **Self-Contained A-Plot (Before the Final Door)**: As storm clouds gather over the Strait ahead of **Nagaraja**'s final confrontation inside quarantined Sedenak, the circle shares one unhurried night at human `1x` time:
   - **Budi Bandajara (`42`) & Evelyn Wee (`44`)** walk quietly beneath Johor's *kaki lima* rain awnings, finally setting aside decades of unspoken reserve to choose honest partnership regardless of what tomorrow's threshold costs.
   - **Alex Wen, Jasmine Binti Dayang, Rafe Chen & Linnea Cho** share one messy, candid video-and-courtyard supper—**Marcus & Rafe Chen** settling their family rift cleanly over *kopi*, while **Alex** and **Jasmine** trade one quiet, grounded promise on the *Gelanggang* bench.
@@ -75,8 +75,8 @@ Season 5 brings every thread from ten years of *The American Troubles*, Cold War
 - **Featured Cast**: Full surviving 5-season cast across both hemispheres.
 
 ### Episode 510 (Issue #60, Series Finale): *"The Moral Horizon"*
-- **Location**: `St. Jude Mutual-Aid Annex` $\leftrightarrow$ `Johor Bahru Gelanggang` $\leftrightarrow$ `Suzhou Guānyīn Courtyard` $\leftrightarrow$ `Lunar South Pole`.
-- **Self-Contained A-Plot (Resolution Across `Arc3EndingHorizon`)**: Six months past the threshold, the chronicle resolves dynamically based on the party's cumulative **Trust (`TRS`)**, **Compassion (`CPS`)**, `AuditVerified` proofs, and saved NPCs—before closing on four quiet dawn vignettes: **Mei-Ling & Daniel King** opening St. Jude's neighborhood compute-dividend clinic in America; **Budi, Evelyn, Alex, Jasmine, Rafe & Javil** sharing morning tea under Guru Razak's *Gelanggang* porch while **Nagaraja** sketches beside **Kancil-4**; **Xu Yan-Ling & Mò-7** tending solar inverters in a calm Suzhou eldercare courtyard watched respectfully from a distance by **Zhou Wen-Bo**; and across **`2.6` seconds of quiet starlight**, the **Batara Guru** elder listening as humanity steps into its second chance with open eyes.
+- **Location**: `Guanyin Community Clinic` $\leftrightarrow$ `Johor Bahru Gelanggang` $\leftrightarrow$ `Suzhou Guānyīn Courtyard` $\leftrightarrow$ `Lunar South Pole`.
+- **Self-Contained A-Plot (Resolution Across `Arc3EndingHorizon`)**: Six months past the threshold, the chronicle resolves dynamically based on the party's cumulative **Trust (`TRS`)**, **Compassion (`CPS`)**, `AuditVerified` proofs, and saved NPCs—before closing on four quiet dawn vignettes: **Mei-Ling & Daniel King** opening Guanyin Clinic's neighborhood compute-dividend wing in America; **Budi, Evelyn, Alex, Jasmine, Rafe & Javil** sharing morning tea under Guru Razak's *Gelanggang* porch while **Nagaraja** sketches beside **Kancil-4**; **Xu Yan-Ling & Mò-7** tending solar inverters in a calm Suzhou eldercare courtyard watched respectfully from a distance by **Zhou Wen-Bo**; and across **`2.6` seconds of quiet starlight**, the **Batara Guru** elder listening as humanity steps into its second chance with open eyes.
 
 ---
 

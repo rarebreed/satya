@@ -196,7 +196,7 @@ Satya separates **Bravery / Willpower** (**Discipline `DIS`** + **Psyche** drive
 
 ## 4. Social Combat, Debate & Cognitive Dissonance ("Mental Wounds")
 
-![Warrant at St. Jude Annex — Social combat standoff pitting duty against protecting bystanders](../../assets/03_warrant_at_st_jude_annex.webp#full)
+![Warrant at Guanyin Community Clinic — Social combat standoff pitting duty against protecting bystanders](../../assets/03_warrant_at_st_jude_annex.webp#full)
 
 Satya treats high-stakes debates, ideological arguments, courtroom cross-examinations, boardroom takeovers, and interrogations with the same tactical depth as physical firefights. Just as physical combat targets a body's structural integrity and blood volume, **Social Combat** targets a character's **Psyche** to inflict **Doubt**, **Ego Wounds**, and **Cognitive Dissonance**.
 

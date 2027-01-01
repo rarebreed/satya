@@ -153,7 +153,7 @@ _ARC_DOSSIERS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "ARC_1": (
             "ARC 1 (Street Noir & Quiet Footnote): Ground play in blackout survival, physical drive/metadata "
-            "verification, DAISE warrant pressure, and Dual-Psyche dilemmas around St. Jude Annex (or starter JB clinic). "
+            "verification, DAISE warrant pressure, and Dual-Psyche dilemmas around Guanyin Community Clinic in East San Jose / South Santa Clara Valley (or starter JB clinic). "
             "ANTI-SPOILER LOCK: Do NOT name The Blue Lotus, Four Bodhisattva Pillars, Nagaraja, Mutual Bafflement, "
             "Batara Guru, Laho, Sundaland, or the lunar lava tube yet."
         ),
@@ -186,7 +186,8 @@ _ARC_DOSSIERS: Final[Mapping[str, str]] = MappingProxyType(
 _THEATER_DOSSIERS: Final[Mapping[TheaterId, str]] = MappingProxyType(
     {
         "US_ST_JUDE": (
-            "THEATER — U.S. Brownout Corridor (St. Jude Mutual-Aid Annex): Rain-lashed rolling blackouts, rooftop solar + "
+            "THEATER — U.S. Brownout Corridor (Guanyin Community Clinic · 觀音大慈大悲義診所, East San Jose / South Santa Clara Valley): "
+            "Rain-lashed rolling blackouts, rooftop solar + "
             "LiFePO4 inverters, basement air-gapped compute draw spikes, municipal PD/911/ER under strain, ordinary "
             "DAISE white telemetry vans serving federal administrative/power warrants (Marcus Chen & Dev Blake, duty "
             "to render IFAK/911 aid), and Harlan Reeves's *People First* picket outside the autonomous courier depot."
@@ -263,6 +264,13 @@ _CORP_BLACKSITE_KEYWORDS: Final[tuple[str, ...]] = (
 )
 
 _US_ANCHOR_KEYWORDS: Final[tuple[str, ...]] = (
+    "guanyin",
+    "guanyin clinic",
+    "guanyin community clinic",
+    "guanyin annex",
+    "觀音",
+    "san jose",
+    "santa clara",
     "st. jude",
     "st jude",
     "oakland",

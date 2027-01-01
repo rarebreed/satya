@@ -65,7 +65,7 @@ fn test_compile_party_hooks_generates_character_and_entanglement_hooks() {
     pc2.characteristics.trs = 4;
 
     let mut ctx = BTreeMap::new();
-    ctx.insert("location".to_string(), "St. Jude Triage Annex".to_string());
+    ctx.insert("location".to_string(), "Guanyin Triage Annex".to_string());
     ctx.insert("sector_preset".to_string(), "hospital".to_string());
 
     let manifest = compile_party_hooks(&[pc1, pc2], &ctx, "awakened");

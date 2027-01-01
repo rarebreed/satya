@@ -100,18 +100,18 @@ def test_layer1_canon_map_budget_and_coverage() -> None:
 def test_layer2_dynamic_arc_and_theater_switching() -> None:
     assert (
         resolve_active_theater_id(
-            current_scene="Rainy night outside St. Jude Annex",
+            current_scene="Rainy night outside Guanyin Community Clinic",
             current_arc="ARC_1",
         )
         == "US_ST_JUDE"
     )
     arc1_us = build_active_arc_and_theater_dossier(
         current_arc="ARC_1",
-        current_scene="St. Jude clinic alley",
+        current_scene="Guanyin Clinic alley",
     )
     assert "ARC 1" in arc1_us
     assert "ANTI-SPOILER LOCK" in arc1_us
-    assert "St. Jude Mutual-Aid Annex" in arc1_us
+    assert "Guanyin Community Clinic" in arc1_us
 
     assert (
         resolve_active_theater_id(
@@ -154,7 +154,7 @@ def test_layer3_push_rag_digests_and_arc_gating() -> None:
     assert (
         build_ephemeral_push_rag_digests(
             trigger_text="pass",
-            current_scene="St. Jude Annex clinic basement",
+            current_scene="Guanyin Community Clinic basement",
         )
         == []
     )
@@ -293,7 +293,11 @@ def test_ephemeral_lore_context_stripped_on_prior_turns_and_skipped_on_mechanics
         assert "[GM Vault & Session Index]:" in humans_1[-1]
         assert EPHEMERAL_LORE_CONTEXT_START in humans_1[-1]
         assert "THEATER — The Straits Corridor" in humans_1[-1]
-        assert "straits_corridor_singapore_johor.md" in humans_1[-1]
+        assert (
+            "straits_corridor_singapore_johor.md" in humans_1[-1]
+            or "major_and_minor_characters.md" in humans_1[-1]
+        )
+        assert "Razak" in humans_1[-1]
 
         # Turn 2: OOC mechanics question -> MUST omit Ephemeral Lore block AND prior turn's block is stripped!
         graph.invoke(

@@ -704,7 +704,7 @@ mod tests {
         let map = build_procedural_map_request(
             "map-hosp",
             SectorPreset::Hospital,
-            Some("St. Jude Regional Medical"),
+            Some("Santa Clara Regional Medical"),
             36,
             26,
             77,
@@ -714,7 +714,7 @@ mod tests {
         assert!(!manifest.floors.is_empty());
         assert!(!manifest.zones.is_empty());
         assert!(!manifest.walkable_anchors.is_empty());
-        assert!(manifest.concise_brief.contains("St. Jude Regional Medical"));
+        assert!(manifest.concise_brief.contains("Santa Clara Regional Medical"));
     }
 
     #[test]

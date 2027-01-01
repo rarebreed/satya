@@ -8,7 +8,7 @@
 
 ![Inside Priya's Commercial CNC Shop — Priya calibrates a suppressed .300 Blackout upper while Mateo checks ceramic plates and Amara inspects a recon drone](../assets/175_priya_cnc_machine_shop_style_b.webp)
 
-Two days after St. Jude Annex, Mateo's thigh is stitched clean and braced while the crew regroups inside Dr. Priya Nair's Faraday-shielded workshop. Watermark forensics traced *Translucent*'s deepfake farm to a hardened relay facility on Harbor Island—guarded by perimeter drones and a reinforced steel server bay.
+Two days after Guanyin Community Clinic, Mateo's thigh is stitched clean and braced while the crew regroups inside Dr. Priya Nair's Faraday-shielded workshop. Watermark forensics traced *Translucent*'s deepfake farm to a hardened relay facility on Harbor Island—guarded by perimeter drones and a reinforced steel server bay.
 
 Devon eyes the 5-axis [CNC](../ttrpg/07-engineering-and-tech/engineering_and_weapon_design.md "Computer Numerical Control — precision computer-guided milling machine") mill and wire-cutting bench beside the far wall. "Can Amara finally build a whisper-quiet suppressed `.300 Blackout` upper for tonight's op, instead of carrying a loud `5.56mm` carbine?"
 

@@ -288,7 +288,7 @@ pub fn build_campaign_player_setting_guardrails(pack_name: &str) -> String {
     };
     if effective_key == "awakened" {
         "[AWAKENED (EARTH 2035 AD) — PLAYER REALISM GUARDRAILS]\n\
-         - Setting: Near-future Pre-Apocalyptic Earth 2035 (closer to *Mr. Robot*, *Children of Men*, *Sicario* than sci-fi)—rolling brownouts, >25% white-collar layoffs after China's 2031-2032 AI 1.5 Analog Crash, 2033 ECNSA nationalization & Survival Rations, half-shuttered post-crash datacenter shells stranding utility debt beside isothermal `20°C` DAISE bunkers, *Liar's Dividend* deepfake distrust, water/grid strain, and neighborhood clinics like St. Jude Mutual-Aid Annex.\n\
+         - Setting: Near-future Pre-Apocalyptic Earth 2035 (closer to *Mr. Robot*, *Children of Men*, *Sicario* than sci-fi)—rolling brownouts, >25% white-collar layoffs after China's 2031-2032 AI 1.5 Analog Crash, 2033 ECNSA nationalization & Survival Rations, half-shuttered post-crash datacenter shells stranding utility debt beside isothermal `20°C` DAISE bunkers, *Liar's Dividend* deepfake distrust, water/grid strain, and neighborhood clinics like Guanyin Community Clinic (East San Jose / South Santa Clara Valley).\n\
          - Sovereign Law & Civic Reality: There are ZERO domestic \"Special Economic Zones\" or corporate criminal laws—ordinary federal, state, and municipal laws apply everywhere (including inside DAISE-absorbed Altruist/Translucent campuses). Corporate SecOps are licensed private guards with zero arrest authority; *Pax Silica* `ESZs` are strictly overseas treaty industrial enclaves. Municipal police (`PD`), `911`/EMS ambulances, hospital ERs, and courts still operate under strain.\n\
          - DAISE Reality: **DAISE** is a public cabinet-level federal agency modeled on **DHS / FBI / U.S. Marshals** (expanded by 2033 ECNSA to oversee nationalized *Altruist* and *Translucent* labs)—plain white utility telemetry vans, navy windbreakers with gold badges, court-authorized warrants, federal ROE, and a civic/legal duty to render first aid (`IFAK` / `911`) to wounded civilians—NEVER a shadowy Black-Ops death squad.\n\
          - Stay Off Cyberpunk & Transhuman Clichés: NEVER reference *Altered Carbon* cortical stacks, sleeves, or mind backups (death is final); NEVER reference *Blade Runner* flying cars or off-world colonies; NEVER reference *Ghost in the Shell* skull-jacks, cyberbrains, or 3D VR cyberspace; NEVER assume magic nanites, med-gel, cyberpsychosis, or megacorps above sovereign law.\n\
@@ -332,7 +332,7 @@ mod pack_tests {
         assert!(awakened_docs[0].is_persistent);
         assert!(awakened_docs[0].char_count > 4000);
         assert!(awakened_docs[0].char_count < 22_000);
-        assert!(awakened_docs[0].sanitized_content.contains("St. Jude"));
+        assert!(awakened_docs[0].sanitized_content.contains("Guanyin Community Clinic"));
         assert!(awakened_docs[0].sanitized_content.contains("Satyang"));
         assert!(
             awakened_docs[0]

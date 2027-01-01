@@ -1427,7 +1427,7 @@ mod tests {
                 py,
                 "map-hosp",
                 "hospital",
-                Some("St. Jude Hospital"),
+                Some("Santa Clara Regional Hospital"),
                 None,
                 None,
                 77,

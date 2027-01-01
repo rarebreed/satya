@@ -952,7 +952,7 @@ pub fn derive_dissenter_or_proxy_hook(
                 hook_kind: SocialOriginHookKind::EnlightenedPlutonomyPatron,
                 lab_brand: None,
                 lab_dissent_rate_pct: None,
-                turnable_manjusri_wedge: "Patronage vs. Portfolio Wedge: Expose how clinic grants originate from AI-equity and algorithmic-REIT trusts displacing St. Jude families.".to_string(),
+                turnable_manjusri_wedge: "Patronage vs. Portfolio Wedge: Expose how clinic grants originate from AI-equity and algorithmic-REIT trusts displacing Guanyin Clinic families.".to_string(),
                 gm_secret_hook_note: "Secretly channels blind foundation grants to Satyang clinics and The Blue Lotus while guarding portfolio ties to rent-capture syndicates.".to_string(),
             };
         }

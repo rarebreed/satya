@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Scene Opening: The Morning After St. Jude Annex
+## 1. Scene Opening: The Morning After Guanyin Community Clinic
 
 Dawn breaks gray and wet over Seattle. Mateo Vance is slumped across the back seat of his bullet-scarred sedan with an emergency [CAT](../ttrpg/06-health-and-survival/health_and_trauma.md "Combat Application Tourniquet — stops severe limb bleeding in 6 seconds") tourniquet cinched tight above his right thigh wound and two cracked ribs wrapped under his vest. His `9mm` brass and the parking-deck shootout just pushed his **Operational Heat from `2` to `4`** (*Detective Task Force & Facial-Recognition Alerts*).
 
@@ -66,7 +66,7 @@ Maya taps the **Cover Identity (`Tier 1–4`)** table:
   - **HOWEVER**, if she walks straight into a **Biometric Iris & Gait Checkpoint (`+8`)**, any **Non-Biometric (`Tier 1–2`)** cover suffers an **extra `+6` penalty** (`+8 + 6 - 4 = +10` net)! Only **`Tier 3–4` Biometric Legends** survive iris and gait scanners cleanly.
 - **Amara (`Heat 0`)** doesn't even need a forged passport—she slips past the turnstiles using **Social Stealth ("Hiding in Plain Sight")**:
   - Wearing a rented **courier windbreaker and safety vest (`Authentic Uniform: -2` $\Delta_{\text{ext}}$)** while carrying a clipboard blends straight past busy commuters—rolling *Con Artistry / Etiquette* (`BEA 12 / CRE 10 -> C = 11`, `TN_P = 20`) instead of creeping behind pillars! *(Just never walk into a lobby visibly armed or bloodied—that slaps `+8` onto your check, and no fake badge can stop a guard from challenging you!)*
-- **Clean-Burning a Cover**: Later, if Linnea realizes St. Jude's cameras tagged her `Tier 2` alias, she can **burn that alias early** before investigators cross-link it to her real fingerprints, shedding **`-4` Heat** cleanly (or half that if already cross-linked!).
+- **Clean-Burning a Cover**: Later, if Linnea realizes Guanyin Clinic's cameras tagged her `Tier 2` alias, she can **burn that alias early** before investigators cross-link it to her real fingerprints, shedding **`-4` Heat** cleanly (or half that if already cross-linked!).
 
 ---
 
@@ -105,7 +105,7 @@ Sam stares at the screen. "Wait—Mateo didn't shoot Kovacs! We left him bruised
 "Welcome to 2035," Priya says calmly, pulling up the frame telemetry. "Two separate investigative clocks matter right now:"
 
 1. **Physical Forensic Trace Decay**:
-   - Out on the rain-lashed St. Jude parking deck, every **`6 hours` of driving rain adds `+4` $\Delta_{\text{ext}}$** to physical forensic recovery (capped at **`+12`**, compared to just `+1 / 24h` indoors!). By morning, tire tracks and shoe prints outside are washed nearly blank, *though* brass casings inside the covered garage still hold unless swept.
+   - Out on the rain-lashed Guanyin Clinic parking deck, every **`6 hours` of driving rain adds `+4` $\Delta_{\text{ext}}$** to physical forensic recovery (capped at **`+12`**, compared to just `+1 / 24h` indoors!). By morning, tire tracks and shoe prints outside are washed nearly blank, *though* brass casings inside the covered garage still hold unless swept.
 2. **2035 [Synth-Media](../ttrpg/02-core-mechanics/stealth_awareness_and_investigation.md "Synthetic Media Audit — forensic detection of AI-generated video, voice, and telemetry deepfakes") Deepfake Audit (*DFIR* or *AI 2.0 Synth-Media*, `ANA 16 / INS 13 -> C = 14`, `TN_P = 17`)**:
    - Checking a deepfake on a tiny smartphone imposes **`+4` $\Delta_{\text{tool}}$**; running it on Priya's **calibrated forensic workstation** grants **`-2` $\Delta_{\text{tool}}$** (`TN_P = 17 - 2 = 15`)!
    - Priya rolls her `4` pairs against the corporate forger's hidden Net Margin (`2`):

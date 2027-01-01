@@ -22,11 +22,11 @@ def test_campaign_specs_cover_all_campaign_markdown_files() -> None:
     }
     registered_paths = {spec["relative_path"] for spec in CAMPAIGN_CHAPTER_SPECS}
     assert registered_paths == expected_paths
-    assert len(CAMPAIGN_CHAPTER_SPECS) == 35
+    assert len(CAMPAIGN_CHAPTER_SPECS) == 38
 
 
 def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> None:
-    """Verify 35-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
+    """Verify 38-chapter Campaign Book build, Blue Lotus theme, Sangha Robes contrast, and links."""
     rules_out = tmp_path / "book"
     campaign_out = tmp_path / "campaign-book"
     examples_out = tmp_path / "ttrpg-examples-book"
@@ -36,8 +36,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     build_examples_book(output_dir=examples_out, repo_root=_REPO_ROOT)
 
     assert rules_summary["chapter_count"] == 24
-    assert campaign_summary["chapter_count"] == 35
-    assert len(campaign_summary["generated_files"]) == 37
+    assert campaign_summary["chapter_count"] == 38
+    assert len(campaign_summary["generated_files"]) == 40
     assert len(campaign_summary["asset_files"]) == 2
     assert (campaign_out / "quick_start_introduction.html").is_file()
     assert (campaign_out / "straits_corridor_singapore_johor.html").is_file()
@@ -82,8 +82,8 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
     assert 'href="../campaign-book/index.html"' in rules_index_html
 
     catalog = json.loads((campaign_out / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["chapter_count"] == 35
-    assert len(catalog["chapters"]) == 35
+    assert catalog["chapter_count"] == 38
+    assert len(catalog["chapters"]) == 38
     secret_entries = [
         c
         for c in catalog["chapters"]
@@ -216,6 +216,10 @@ def test_build_static_campaign_book_themes_links_and_assets(tmp_path: Path) -> N
                 )
             elif target == "../manuals-book/index.html":
                 continue
+            elif target.startswith("../graphic-novel/"):
+                assert (_REPO_ROOT / "docs" / target[len("../"):]).is_file(), (
+                    f"{html_file.name}: missing {href}"
+                )
             elif target.endswith(".html"):
                 assert target in existing_campaign_html, f"{html_file.name}: missing {href}"
         for src in re.findall(r'src="([^"]+)"', text):

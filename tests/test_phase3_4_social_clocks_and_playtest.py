@@ -467,7 +467,7 @@ class _PlaytestGmLlm:
                         "faction_id": "daise",
                         "clock_delta": 2,
                         "heat_delta": 2,
-                        "public_rumor": "Unmarked DAISE cruisers were spotted two blocks from St. Jude Clinic.",
+                        "public_rumor": "Unmarked DAISE cruisers were spotted two blocks from Guanyin Community Clinic.",
                         "gm_secret_agenda": "GM_PLAYTEST_COVERT_SWEEP",
                         "reason": "Clinic alley camera loop glitch",
                     },
@@ -521,7 +521,7 @@ def test_phase4_awakened_multi_turn_ai_gm_and_ai_player_experience() -> None:
             "active_map": tactical_map,
             "world_ledger": get_world_clocks_and_heat.invoke({"session_id": sid}),
             "trigger_event": {
-                "content": "Rain slicks the alley outside St. Jude Clinic. Dr. Bandajara waves from beneath the awning while sirens murmur a block away.",
+                "content": "Rain slicks the alley outside Guanyin Community Clinic. Dr. Bandajara waves from beneath the awning while sirens murmur a block away.",
                 "auto_trigger_gm": False,
             },
         },

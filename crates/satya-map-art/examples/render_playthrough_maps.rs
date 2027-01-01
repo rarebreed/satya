@@ -427,7 +427,7 @@ fn build_stairwell_map() -> GmMapUpdateRequest {
 
     GmMapUpdateRequest {
         map_id: "guide05-stairwell".to_string(),
-        title: "St. Jude Annex — B1 Stairwell Landing".to_string(),
+        title: "Guanyin Community Clinic — B1 Stairwell Landing".to_string(),
         grid_width: 12,
         grid_height: 8,
         theme_preset: Some("industrial".to_string()),
@@ -467,7 +467,7 @@ fn build_parking_deck_map() -> GmMapUpdateRequest {
 
     GmMapUpdateRequest {
         map_id: "guide06-parking-deck".to_string(),
-        title: "St. Jude Annex — Rain-Lashed Parking Deck".to_string(),
+        title: "Guanyin Community Clinic — Rain-Lashed Parking Deck".to_string(),
         grid_width: 22,
         grid_height: 14,
         theme_preset: Some("urban_street".to_string()),
@@ -507,7 +507,7 @@ fn main() {
         false,
         &HudState {
             title: "Guide 05 · Stairwell Brawl — Exchange 1: Interrupting a Telegraphed Haymaker",
-            subtitle: "St. Jude Annex B1 Concrete Landing (12m × 8m) · Narrow Stairwell Chokepoint",
+            subtitle: "Guanyin Community Clinic B1 Concrete Landing (12m × 8m) · Narrow Stairwell Chokepoint",
             clock_badge: "Clock: Tick 6 (1.50 s)",
             strip: &[("Mateo", "Tick 6 -> 9", true), ("Linnea", "Tick 10", false), ("Amara", "Tick 12", false), ("Kovacs", "Tick 17 (Wind-Up)", false)],
             actors: &[

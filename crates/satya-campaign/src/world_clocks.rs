@@ -119,7 +119,7 @@ pub fn seed_default_world_ledger(
                 segments: 6,
                 party_standing: 0,
                 public_rumor: "Algorithmic housing trusts hiked renewals right after ECNSA Survival Rations cleared while private security convoys ring hillside estates.".to_string(),
-                gm_secret_agenda: Some("Lobby for expanded biometric ration freezes after executive assassination threats while a dissenting heir quietly wires anonymous grants to St. Jude Annex.".to_string()),
+                gm_secret_agenda: Some("Lobby for expanded biometric ration freezes after executive assassination threats while a dissenting heir quietly wires anonymous grants to Guanyin Community Clinic.".to_string()),
             },
             FactionClockRecord {
                 faction_id: "sais".to_string(),

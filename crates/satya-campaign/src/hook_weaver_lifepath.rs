@@ -718,7 +718,7 @@ mod tests {
         );
         assert_eq!(anchors.formative_anchors.len(), 2);
 
-        let cards = compile_lifepath_and_faction_hooks(&pc1, Some("St. Jude Clinic"), "awakened");
+        let cards = compile_lifepath_and_faction_hooks(&pc1, Some("Guanyin Community Clinic"), "awakened");
         assert!(
             cards
                 .iter()
