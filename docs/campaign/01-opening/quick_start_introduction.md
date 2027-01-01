@@ -122,6 +122,6 @@ Every faction sees one undeniable truth about 2035—and hides a dangerous blind
 
 ## 7. Where to Read Next
 
-- **New Players (Spoiler-Free):** Explore [Factions of 2035](../03-minds-and-factions/factions_of_2035.md), meet starter contacts in [Major & Minor Characters](../03-minds-and-factions/major_and_minor_characters.md), skim [History & The AI Revolution](../02-world-of-2035/history_and_ai_revolution.md), or keep the [Plain-English Field Guide](../07-appendix/plain_english_glossary.md) handy at the table.
+- **New Players (Spoiler-Free):** Explore [Factions of 2035](../03-minds-and-factions/factions_of_2035.md), study the [Kinds of AI Minds in 2035](../03-minds-and-factions/ai_archetypes_and_lineages.md), skim [History & The AI Revolution](../02-world-of-2035/history_and_ai_revolution.md), or keep the [Plain-English Field Guide](../07-appendix/plain_english_glossary.md) handy at the table.
 - **Deeper Genre Philosophy:** Read [Beyond Neon & Cortical Stacks](../06-essays-and-comparisons/genre_beyond_cyberpunk_and_transhumanism.md) and [RPG System & Setting Comparisons](../06-essays-and-comparisons/rpg_system_and_setting_comparisons.md).
 - **Game Masters Preparing Behind the Screen:** Turn next to the [GM Quick-Start Brief](../04-chronicle-and-gm/gm_quick_start_brief.md) and [Episode 1: Cold Storage at St. Jude Annex](../04-chronicle-and-gm/episode_01_st_jude_annex.md) for starter secrets, NPC wedges, and session beats.

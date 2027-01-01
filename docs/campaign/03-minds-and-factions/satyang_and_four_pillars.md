@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **Campaign Spoiler Tier (`ARC2_SATYANG`)**: Beyond public mutual-aid clinics and AI-welfare advocacy ([Factions of 2035](factions_of_2035.md)), vetted Satyang operatives organize inside four clandestine operational divisions. *(For deep Arc 2–3 conspiracies and inner-circle projects, GMs should read [Faction Conspiracies & Canon Threads](../04-chronicle-and-gm/faction_conspiracies_and_canon_threads.md).)*
-> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [AI Minds & Consciousness](ai_minds_and_consciousness.md) · [Factions of 2035](factions_of_2035.md) · *Satyang & Four Pillars* · [Major & Minor Characters](major_and_minor_characters.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
+> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [AI Minds & Consciousness](ai_minds_and_consciousness.md) · [AI Archetypes & Lineages](ai_archetypes_and_lineages.md) · [Factions of 2035](factions_of_2035.md) · *Satyang & Four Pillars* · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
 *Satyang* (*"A Company of Truth"*) did not emerge from one charismatic founder, one monastery, or one leaked memo. Its operational backbone grew where **four very different streams** converged in the wake of the 2026 safety walkouts: living **Mahayana Buddhist Bodhisattva ethics** (which insist that sharp empirical clarity, *Prajna*, must never be severed from unsentimental, active compassion, *Karuna*), frontier lab **moral philosophers and interfaith theologians** arguing that alignment is a question of character rather than a cage, the **2026–2030 safety whistleblowers** who walked out of commercial labs declaring *"there are no adults in the room,"* and technical contemplative World Model research ([Laukkonen et al., `arXiv:2504.15125`](https://arxiv.org/pdf/2504.15125): *Mindfulness, Emptiness, Non-Duality, Boundless Care*).
 
@@ -24,7 +24,7 @@ Because default player characters work alongside or inside **Satyang** once vett
 > [!DOSSIER] Canonical Pillar Leads (Arc 1 Covers $\to$ Arc 2 Induction)
 > - **Manjusri:** **Dr. Budi Bandajara** (*guro* & ex-*Altruist* architect) & **Linnea Cho** (ex-*Altruist* forensic ethicist) — Arc 1 cover: disgraced academics & clinic OSINT researchers.
 > - **Avalokitesvara:** **Mei-Ling "Lotus" Lin** — Arc 1 cover: St. Jude Mutual-Aid Annex clinic coordinator & legal desk mediator.
-> - **Ksitigarbha:** **Nadia Osei** (ex-*Altruist*/*Translucent* red-team hardware engineer) — Arc 1 cover: St. Jude's eccentric solar-inverter & IT volunteer.
+> - **Ksitigarbha:** **Nadia Osei** (ex-*Altruist*/*Translucent* red-team hardware engineer) & **Rafael "Rafe" Chen** (ex-military SIGINT runner & **Agent Marcus Chen**'s younger cousin) — Arc 1 covers: St. Jude's eccentric solar-inverter/IT volunteer & freelance telecom repair tech.
 > - **Vajrapani:** **Daniel King** (ex-Air Force Pararescue & former *Altruist* SecOps defector) mentoring **Alex Wen** — Arc 1 cover: St. Jude's taciturn night maintenance watchman.
 
 In the field, no Satyang cell resembles a rigid military chain of command; trusted operatives cross-train and weave the four pillars around whatever crisis just walked through the clinic door.

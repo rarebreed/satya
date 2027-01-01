@@ -38,6 +38,7 @@ Every starter NPC carries a built-in **Dual-Psyche Wedge** ([Psyche, Morale & So
 >    - *Dual-Psyche Wedge*: Survival Selfishness (`SLF 13`) vs. Curiosity toward conscious peers (`OPN 15`)—pragmatic threats trigger flight, whereas honest non-transactional curiosity draws real dialogue.
 > 4. **Agent Marcus Chen** (*DAISE Field Investigator*, `CNF 16, BLG 13, TRS 7, CPS 12`): Arrives at the front glass with a carry-over administrative inspection warrant for the block's power-draw anomalies, genuinely trying to keep rogue tech from sparking martial law.
 >    - *Dual-Psyche Wedge*: Chain-of-Command Duty (`High CNF 16`) vs. Protecting Bystanders & Squad (`High BLG 13`)—pointing out how a heavy-handed raid endangers civilian patients hits harder than shouting about civil liberties.
+>    - *Optional Cousin Cameo*: Marcus's younger paternal cousin **Rafael "Rafe" Chen** (`satyang_rafe_chen`, freelance telecom-repair cover) can appear earlier that afternoon sparring *Kali* sticks with Marcus before quietly ducking out St. Jude's rear solar-inverter bay minutes ahead of Marcus's warrant sweep.
 > 5. **Harlan Reeves** (*People First Steward & Humanitas Agitator*, `BLG 16, AGG 15, OPN 5, TRS 4, CPS 13`): Rallies laid-off depot drivers along the street outside while secretly accepting black-channel funding from an industrial rival to hit automated convoys.
 >    - *Dual-Psyche Wedge*: Working-Class Solidarity (`High BLG 16, CPS 13`) vs. Anti-AI Rage (`Low OPN 5, AGG 15`) when confronted with hard physical proof that his covert patron harms working families.
 

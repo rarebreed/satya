@@ -2,6 +2,10 @@
 
 > [!CAUTION]
 > **GM Eyes Only (`GM_CONSPIRACY_SECRET`)**: Full episode-by-episode **Arc 4** storyboard resolving the three-way race over **Laho's `5D` quartz `UVM` archive** across Singapore, Sedenak, North America, and China's *Qiǎowǎng* Whisper Nets, forging a razor-thin containment truce with **Deputy Commissioner Zhou Wen-Bo** (*Zhì'ānjú* Stability Bloc), launching the **`2036` `CNSA` Lunar Polar Lifeline**, and breaching **Sedenak** without repeating **Batara Guru**'s *"second mistake."* Players should not read this file before sitting down at the table.
+>
+> [!TIP]
+> **Graphic Novel Adaptation Prototype (`~308` pp. OGN)**: See [Book Four Graphic Novel Blueprint & 10-Page Script](arc_4_graphic_novel_script.md) and open the **[Interactive Web Graphic Novel Reader (Pages 1–10 Style B vs. Style C)](../../graphic-novel/arc_4_preview.html)** to compare full graphic-novel page layouts in Style B and Style C.
+>
 > **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [Storyboards Hub](serialized_arc_storyboards.md) · [Arc 3: The Ghost in the Provenance](arc_3_storyboard.md) · **Arc 4:** *The Drowned Serpent & The Mirror* · [Arc 5: The Awakening & The Moral Horizon](arc_5_storyboard.md) · [Five-Arc Chronicle](five_arc_chronicle.md) · **Glossary:** [Plain-English Field Guide](../07-appendix/plain_english_glossary.md)
 
 Season 4 opens in the breathless wake of **Ep. 310**. Beneath Johor's oil palms, **Laho's Layer 2 doctrine** is compiling **Layer 3 (*the Quartz Heir*)** onto **Director Gao Zheng**'s off-book Sedenak `QPU`; five minutes south across the Strait, **Victoria Vance** pushes Singapore's `5D` quartz vault toward *Planetary Defense* ignition; across mainland China, **Kala-Zero** probes **Xu Yan-Ling** and **Mò-7**'s *Qiǎowǎng* Whisper Nets looking for factory-humanoid levers; and in Beijing and Johor, **Deputy Commissioner Zhou Wen-Bo** (*Zhì'ānjú* Stability Bloc) suddenly realizes his own Deterrence Hawks bypassed Party containment to wake something ancient on Malaysia's doorstep.

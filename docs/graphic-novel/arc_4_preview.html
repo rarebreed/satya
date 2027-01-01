@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Satya: Awakened — Arc 4 Graphic Novel Preview (Style B vs. Style C)</title>
+  <link rel="icon" href="data:,"/>
+  <link rel="stylesheet" href="gn_reader.css"/>
+</head>
+<body data-layout-mode="spread" data-style-mode="B" data-lettering="on">
+  <header class="gn-toolbar">
+    <div class="gn-brand">
+      <a class="gn-back-link" href="../campaign-book/arc_4_storyboard.html">&larr; Campaign Book</a>
+      <a class="gn-back-link" href="../campaign/04-chronicle-and-gm/arc_4_graphic_novel_script.md">Script (.md)</a>
+      <a class="gn-back-link" href="../campaign/04-chronicle-and-gm/character_bible.md">Character Bible</a>
+      <div class="gn-titles">
+        <strong>Satya: Awakened — Book Four</strong>
+        <span>The Drowned Serpent &amp; The Mirror &middot; 10-Page Graphic Novel Prototype (~308 pp. OGN)</span>
+      </div>
+    </div>
+
+    <div class="gn-controls">
+      <div class="gn-btn-group" role="group" aria-label="Art Style Comparison">
+        <button type="button" class="gn-btn is-active" data-style="B" title="Lineless Gouache (Hotkey: B)">Style B (27/27)</button>
+        <button type="button" class="gn-btn" data-style="C" title="Bold-Ink Cel 3D (Hotkey: C)">Style C (9/27)</button>
+        <button type="button" class="gn-btn" data-style="hybrid" title="B for Atmosphere, C for Action (Hotkey: H)">Hybrid (H)</button>
+        <button type="button" class="gn-btn" data-style="split" title="Side-by-Side Comparison">Split B|C</button>
+        <button type="button" class="gn-btn" data-style="wipe" title="Interactive Curtain Slider (Hotkey: W)">Wipe B&#8596;C (W)</button>
+      </div>
+
+      <div class="gn-btn-group" role="group" aria-label="Page Layout Mode">
+        <button type="button" class="gn-btn is-active" data-layout="spread">2-Page Spread</button>
+        <button type="button" class="gn-btn" data-layout="single">Single</button>
+        <button type="button" class="gn-btn" data-layout="webtoon">Webtoon</button>
+        <button type="button" class="gn-btn" data-layout="guided">Guided</button>
+      </div>
+
+      <div class="gn-btn-group">
+        <button type="button" class="gn-btn is-active" id="btn-lettering" title="Toggle captions &amp; balloons (Hotkey: L)">Lettering: ON (L)</button>
+        <button type="button" class="gn-btn" id="btn-script" title="Toggle Script &amp; Director Notes (Hotkey: S)">Script (S)</button>
+      </div>
+
+      <div class="gn-nav-group">
+        <button type="button" class="gn-btn" id="btn-prev" title="Previous Page (&larr;)">&larr; Prev</button>
+        <span class="gn-page-indicator" id="gn-page-indicator">Page 1 / 10</span>
+        <button type="button" class="gn-btn" id="btn-next" title="Next Page (&rarr;)">Next &rarr;</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="gn-status-strip">
+    <div>
+      <strong id="gn-scene-label">P.1: Overture</strong>
+      &nbsp;&middot;&nbsp;
+      <span id="gn-style-label">Style B — Painterly Gouache</span>
+    </div>
+    <div class="gn-global-wipe-bar">
+      <label for="gn-global-wipe">Wipe Position:</label>
+      <input type="range" id="gn-global-wipe" min="4" max="96" value="50"/>
+      <span id="gn-global-wipe-pct">50%</span>
+    </div>
+    <div class="gn-quota-note">
+      All 10 pages complete in Style B (27/27) &middot; Pages 1–3 (+ p04_3, p05_1) ready for 1-to-1 Style B &#8596; C compare (remaining 18 Style C panels paused by ~4h image quota reset)
+    </div>
+  </div>
+
+  <main class="gn-workspace">
+    <div class="gn-stage" id="gn-stage"></div>
+    <aside class="gn-drawer" id="gn-drawer" hidden>
+      <h3>Script &amp; Director Notes</h3>
+      <div id="gn-drawer-body"></div>
+    </aside>
+  </main>
+
+  <script src="arc_4_data.js"></script>
+  <script src="gn_reader.js"></script>
+</body>
+</html>

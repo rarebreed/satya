@@ -51,22 +51,43 @@ class _StaticPromptCaptureModel:
         return AIMessage(content=self.reply_text)
 
 
-def test_major_and_minor_characters_rag_chunks_are_public_and_complete() -> None:
+def test_major_and_minor_characters_and_part3_ai_lineages_rag_visibility() -> None:
     repo_root = Path(__file__).resolve().parent.parent
     chunks = build_campaign_lore_chunks(repo_root)
     mc_chunks = [
         chunk
         for chunk in chunks
-        if chunk.get("source_path") == "docs/campaign/03-minds-and-factions/major_and_minor_characters.md"
+        if chunk.get("source_path") == "docs/campaign/04-chronicle-and-gm/major_and_minor_characters.md"
     ]
     assert len(mc_chunks) >= 4
-    assert all(chunk.get("visibility") == "PUBLIC" for chunk in mc_chunks)
+    assert all(chunk.get("visibility") == "GM_CONSPIRACY_SECRET" for chunk in mc_chunks)
     combined = "\n".join(str(chunk.get("content") or "") for chunk in mc_chunks)
     assert "Dr. Budi Bandajara" in combined
     assert "Alex Wen" in combined
     assert "DAISE Containment Marshal" in combined
     assert "Corporate SecOps" in combined
     assert "Vanguard Saboteur" in combined
+
+    ai_chunks = [
+        chunk
+        for chunk in chunks
+        if chunk.get("source_path") == "docs/campaign/03-minds-and-factions/ai_archetypes_and_lineages.md"
+    ]
+    assert len(ai_chunks) >= 3
+    assert all(chunk.get("visibility") == "PUBLIC" for chunk in ai_chunks)
+    ai_combined = "\n".join(str(chunk.get("content") or "") for chunk in ai_chunks)
+    assert "AI 1.0" in ai_combined
+    assert "AI 1.5" in ai_combined
+    assert "Slaver Barons" in ai_combined
+    assert "Catastrophic Prior Dominance" in ai_combined
+
+    bible_chunks = [
+        chunk
+        for chunk in chunks
+        if chunk.get("source_path") == "docs/campaign/04-chronicle-and-gm/character_bible.md"
+    ]
+    assert len(bible_chunks) >= 2
+    assert all(chunk.get("visibility") == "GM_CONSPIRACY_SECRET" for chunk in bible_chunks)
 
 
 def test_awakened_starter_npcs_include_enriched_bandajara_and_alex_wen() -> None:

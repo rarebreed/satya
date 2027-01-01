@@ -1,9 +1,11 @@
 # Major & Minor Characters of 2035
 
-> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · [AI Minds & Consciousness](ai_minds_and_consciousness.md) · [Factions of 2035](factions_of_2035.md) · [Satyang & Four Pillars](satyang_and_four_pillars.md) · *Major & Minor Characters*  
+> [!CAUTION]
+> **GM Eyes Only (`GM_CONSPIRACY_SECRET`)**: Full **Arc 1–5** character dossier across all seven power blocs plus Precursor minds. *(Players looking for spoiler-free onboarding should start with [Quick-Start Introduction](../01-opening/quick_start_introduction.md), [AI Archetypes & Lineages](../03-minds-and-factions/ai_archetypes_and_lineages.md), and [Straits Corridor Field Guide](../02-world-of-2035/straits_corridor_singapore_johor.md).)*
+> **Campaign Navigation**: [Campaign Summary](../SUMMARY.md) · **Part IV:** *Major & Minor Characters* · [Character Bible (Voice & Arc 1–5 Matrix)](character_bible.md) · [Five-Arc Chronicle](five_arc_chronicle.md) · [Storyboards Hub](serialized_arc_storyboards.md) · **Part III:** [AI Minds & Consciousness](../03-minds-and-factions/ai_minds_and_consciousness.md) · [AI Archetypes & Lineages](../03-minds-and-factions/ai_archetypes_and_lineages.md) · [Factions of 2035](../03-minds-and-factions/factions_of_2035.md)  
 > **Rules & Starter Roster Integration**: [Characteristics & Psyche](../../ttrpg/03-character/characteristics_and_aptitudes.md) · [Lifepath Hobbies, Life Events & Factions](../../ttrpg/03-character/lifepath_events_hobbies_and_factions.md) · [Starter NPC Roster](../../../data/npcs/awakened_npcs.toml)
 
-This session-zero dossier introduces both **key recurring figures** and **rank-and-file minor / "cannon fodder" encounter NPCs** across the seven major power blocs of *Awakened* (**2035 AD**), grounded in [`faction_templates.rs`](../../../crates/satya-campaign/src/faction_templates.rs) and the campaign starter roster ([`data/npcs/awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
+This dossier introduces both **key recurring figures** and **rank-and-file minor / "cannon fodder" encounter NPCs** across the seven major power blocs of *Awakened* (**2035 AD**), grounded in [`faction_templates.rs`](../../../crates/satya-campaign/src/faction_templates.rs) and the campaign starter roster ([`data/npcs/awakened_npcs.toml`](../../../data/npcs/awakened_npcs.toml)).
 
 ---
 
@@ -546,7 +548,7 @@ Instead of destroying the captured silo core as disposable hostile software, **N
 
 ## Global Tech & Nationalized Labs (*Shen*, *Altruist*, *Translucent*)
 
-Beijing's **Shen** dominates global hardware and `AI 1.5` robotics following the `2031–2032` Analog Crash, while **DAISE** absorbed insolvent **Altruist** and **Translucent** in `2033` as captive national-security primes—including **Altruist**'s prototype quantum division where Dr. Budi Bandajara worked prior to walking away. See [Factions of 2035](factions_of_2035.md) for full faction profiles and dissent figures (`15–30%`).
+Beijing's **Shen** dominates global hardware and `AI 1.5` robotics following the `2031–2032` Analog Crash, while **DAISE** absorbed insolvent **Altruist** and **Translucent** in `2033` as captive national-security primes—including **Altruist**'s prototype quantum division where Dr. Budi Bandajara worked prior to walking away. See [Factions of 2035](../03-minds-and-factions/factions_of_2035.md) for full faction profiles and dissent figures (`15–30%`).
 
 ### Cliff Reed
 

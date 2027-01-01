@@ -3153,7 +3153,7 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
         .await
         .unwrap();
 
-    // Player catalog exposes major_and_minor_characters.md but excludes GM_CONSPIRACY_SECRET chapters
+    // Player catalog exposes public Part III ai_archetypes_and_lineages.md but excludes GM_CONSPIRACY_SECRET chapters (including moved major_and_minor_characters.md)
     let player_cat: satya_schema::CampaignLoreCatalogResponse = serde_json::from_slice(
         &to_bytes(
             app.clone()
@@ -3175,7 +3175,7 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
     )
     .unwrap();
     assert!(player_cat.chapters.iter().any(|c| {
-        c.relative_path.ends_with("major_and_minor_characters.md")
+        c.relative_path.ends_with("ai_archetypes_and_lineages.md")
             && c.visibility == satya_schema::LoreVisibility::Public
     }));
     assert!(
@@ -3190,7 +3190,7 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/sessions/lore-vis-test/lore/chapter?path=docs/campaign/03-minds-and-factions/major_and_minor_characters.md")
+                .uri("/api/sessions/lore-vis-test/lore/chapter?path=docs/campaign/03-minds-and-factions/ai_archetypes_and_lineages.md")
                 .header("Authorization", format!("Bearer {}", sara_auth.auth_token))
                 .body(Body::empty())
                 .unwrap(),
@@ -3204,8 +3204,8 @@ async fn test_campaign_lore_catalog_visibility_and_traversal_guard() {
             .unwrap(),
     )
     .unwrap();
-    assert!(pub_doc.rendered_html.contains("Dr. Budi Bandajara"));
-    assert!(pub_doc.rendered_html.contains("Alex Wen"));
+    assert!(pub_doc.rendered_html.contains("AI 1.5"));
+    assert!(pub_doc.rendered_html.contains("Slaver Barons"));
 
     let secret_for_player = app
         .clone()

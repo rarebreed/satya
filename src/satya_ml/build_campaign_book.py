@@ -1,6 +1,6 @@
 """Static HTML Awakened Campaign Book generator for `docs/campaign/`.
 
-Compiles the canonical 35-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
+Compiles the canonical 37-chapter, 7-part *Satya: Awakened* (Earth 2035 AD)
 campaign compendium into paginated HTML spreads (`docs/campaign-book/`) sharing
 the `satya_book.css` / `satya_book.js` engine and defaulting to the Blue Lotus
 (`awakened-lotus`) theme.
@@ -91,6 +91,14 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
         "description": "Sprinting vs. Slime-Molding metabolic modes, latency-split robotics, four human postures toward AGI, Satyang's synthesis, and calibrated ambiguity (<= 82%).",
     },
     {
+        "chapter_id": "ai_archetypes_and_lineages",
+        "part": "Part III: Minds, Consciousness & Factions",
+        "title": "Kinds of AI Minds in 2035: Field Archetypes & Lineages",
+        "relative_path": "03-minds-and-factions/ai_archetypes_and_lineages.md",
+        "visibility": "PUBLIC",
+        "description": "Spoiler-free field taxonomy of the six synthetic lineages across the story arcs: AI 1.0 Legacy Queens, AI 1.5 Analog & Qiaowang Scouts, Hybrid 1.5/2.0 Embodied Prototypes, Clamped Hunters, Free Guilds vs. Slaver Barons, and Pre-2036 QPU Prior-Dominance risks.",
+    },
+    {
         "chapter_id": "factions_of_2035",
         "part": "Part III: Minds, Consciousness & Factions",
         "title": "Factions of 2035: Session-Zero Dossiers",
@@ -108,11 +116,19 @@ CAMPAIGN_CHAPTER_SPECS: list[dict[str, str]] = [
     },
     {
         "chapter_id": "major_and_minor_characters",
-        "part": "Part III: Minds, Consciousness & Factions",
+        "part": "Part IV: Chronicle & GM Secrets",
         "title": "Major & Minor Characters of 2035",
-        "relative_path": "03-minds-and-factions/major_and_minor_characters.md",
-        "visibility": "PUBLIC",
-        "description": "Session-zero profiles for recurring major characters (Dr. Budi Bandajara, Alex Wen, Mei-Ling 'Lotus' Lin, Agent Marcus Chen, Echo-9, Harlan Reeves) and rank-and-file minor encounter NPCs across all six power blocs.",
+        "relative_path": "04-chronicle-and-gm/major_and_minor_characters.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Full Arc 1-5 cast biographies and rank-and-file minor encounter statblocks across all seven power blocs and Precursor minds.",
+    },
+    {
+        "chapter_id": "character_bible",
+        "part": "Part IV: Chronicle & GM Secrets",
+        "title": "Graphic Novel & Series Character Bible",
+        "relative_path": "04-chronicle-and-gm/character_bible.md",
+        "visibility": "GM_CONSPIRACY_SECRET",
+        "description": "Acting, voice fingerprints, behavioral tells, 9-trait Psyche + Social wedges, Cast Contrast Matrix, Arc 1-5 Relationship Matrix, and Character Bible templates.",
     },
     {
         "chapter_id": "gm_quick_start_brief",
@@ -457,7 +473,7 @@ def build_static_campaign_book(
     repo_root: Path | None = None,
     asset_base_url: str | None = None,
 ) -> dict[str, Any]:
-    """Compile all 27 `docs/campaign/` chapters into static HTML pages and `catalog.json` inside `docs/campaign-book/`."""
+    """Compile all 37 `docs/campaign/` chapters into static HTML pages and `catalog.json` inside `docs/campaign-book/`."""
     root = repo_root or _default_repo_root()
     out_dir = output_dir or (root / "docs" / "campaign-book")
     out_dir.mkdir(parents=True, exist_ok=True)
